@@ -82,4 +82,4 @@ A channel in `watchlistStreakChannels` must also be in `watchlistChannels`, or i
 ## Things to know
 
 - Lurkloot does not know your streak count on Twitch. It only knows whether Twitch confirmed the streak for a stream it watched, and the history counts those.
-- Kick has its own watch streak, which any Kick watching counts toward. See [Kick daily challenges and level](/guide/farming/kick-challenges).
+- Kick has its own daily streak, kept by claiming its daily reward, which any Kick watching counts toward. See [Kick daily challenges and level](/guide/farming/kick-challenges).

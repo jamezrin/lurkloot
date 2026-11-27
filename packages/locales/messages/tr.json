@@ -2403,7 +2403,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1 günlük izleme serisi"
+    "message": "$1 günlük seri"
+  },
+  "kickStreakTitle": {
+    "message": "Günlük seri"
+  },
+  "kickStreakRecharges": {
+    "message": "Yenileme: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Bugünkü ödül alındı, bu yüzden bugün serine sayılıyor."
+  },
+  "kickStreakTodayReady": {
+    "message": "Bugünkü ödül hazır. Otomatik alma açıksa Lurkloot onu alır."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Bugün: Serini koruyan günlük ödül için $1 / $2 dk izlendi."
+  },
+  "kickStreakHint": {
+    "message": "Günlük ödülü aldığında Kick serini korur."
+  },
+  "kickStreakBroken": {
+    "message": "Serin bozuldu. Yeni bir seri başlatmak için bugünkü ödülü al."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Serin bozulmak üzere. Kaçırılan günleri geri getirmek için Kick'te bir yenileme kullan ($1)."
   },
   "rewardRepeatProgress": {
     "message": "$2 günden $1. gün"

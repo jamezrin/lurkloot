@@ -2403,7 +2403,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "Sequência de $1 dias assistindo"
+    "message": "Sequência de $1 dias"
+  },
+  "kickStreakTitle": {
+    "message": "Sequência diária"
+  },
+  "kickStreakRecharges": {
+    "message": "Recargas: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "A recompensa de hoje foi resgatada, então hoje conta para sua sequência."
+  },
+  "kickStreakTodayReady": {
+    "message": "A recompensa de hoje está pronta. O Lurkloot a resgata quando o resgate automático estiver ativado."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Hoje: $1 / $2 min assistidos para a recompensa diária que mantém sua sequência."
+  },
+  "kickStreakHint": {
+    "message": "O Kick mantém sua sequência quando você resgata a recompensa diária."
+  },
+  "kickStreakBroken": {
+    "message": "Sua sequência foi quebrada. Resgate a recompensa de hoje para começar uma nova."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Sua sequência está prestes a quebrar. Use uma recarga no Kick para restaurar os dias perdidos ($1)."
   },
   "rewardRepeatProgress": {
     "message": "Dia $1 de $2"

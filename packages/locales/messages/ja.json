@@ -2403,7 +2403,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1日連続視聴"
+    "message": "$1日連続"
+  },
+  "kickStreakTitle": {
+    "message": "毎日の連続"
+  },
+  "kickStreakRecharges": {
+    "message": "リチャージ: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "今日の報酬は受け取り済みなので、今日は連続日数に数えられます。"
+  },
+  "kickStreakTodayReady": {
+    "message": "今日の報酬を受け取れます。自動受け取りがオンの場合、Lurkloot が受け取ります。"
+  },
+  "kickStreakTodayProgress": {
+    "message": "今日: 連続を保つ毎日の報酬まで $1 / $2 分視聴"
+  },
+  "kickStreakHint": {
+    "message": "毎日の報酬を受け取ると、Kick で連続記録が維持されます。"
+  },
+  "kickStreakBroken": {
+    "message": "連続記録が途切れました。今日の報酬を受け取って新しく始めましょう。"
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "連続記録が途切れそうです。Kick でリチャージを使うと、欠けた日 ($1) を復元できます。"
   },
   "rewardRepeatProgress": {
     "message": "$1日目（全$2日）"

@@ -2403,7 +2403,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "Серия просмотров: $1 дн."
+    "message": "Серия из $1 дн."
+  },
+  "kickStreakTitle": {
+    "message": "Ежедневная серия"
+  },
+  "kickStreakRecharges": {
+    "message": "Восстановления: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Награда за сегодня получена, поэтому сегодня засчитывается в вашу серию."
+  },
+  "kickStreakTodayReady": {
+    "message": "Награда за сегодня готова. Lurkloot заберёт её, когда включено автополучение."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Сегодня: $1 / $2 мин просмотра до ежедневной награды, которая поддерживает вашу серию."
+  },
+  "kickStreakHint": {
+    "message": "Kick сохраняет вашу серию, когда вы получаете ежедневную награду."
+  },
+  "kickStreakBroken": {
+    "message": "Серия прервалась. Получите награду за сегодня, чтобы начать новую."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Серия вот-вот прервётся. Используйте восстановление на Kick, чтобы вернуть пропущенные дни ($1)."
   },
   "rewardRepeatProgress": {
     "message": "День $1 из $2"
