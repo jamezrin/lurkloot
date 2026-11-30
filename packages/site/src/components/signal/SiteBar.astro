@@ -34,11 +34,15 @@ const isCurrent = (href: string) => current === href || current.startsWith(`${hr
         <span data-github-stars></span><span class="sg-sr"> stars</span>
       </span>
     </a>
-    <a class="sg-pill sg-bar__get" href={LINKS.chrome} target="_blank" rel="noopener">Get Lurkloot</a>
+    <a class="sg-pill sg-bar__get" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">Get Lurkloot</a>
     <slot name="end" />
   </div>
 </div>
 
 <script>
   import "../../scripts/github-stars.ts";
+</script>
+
+<script>
+  import "../../scripts/install-link.ts";
 </script>

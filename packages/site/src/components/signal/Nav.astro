@@ -64,7 +64,7 @@ const path = Astro.url.pathname.replace(/\/$/, "") || "/";
     ))}
   </nav>
   <div class="sg-edge sg-menu__end" style={`--i: ${links.length}`}>
-    <a class="sg-pill sg-pill--lg" href={LINKS.chrome} target="_blank" rel="noopener">Get Lurkloot</a>
+    <a class="sg-pill sg-pill--lg" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">Get Lurkloot</a>
     <a class="sg-pill sg-pill--lg sg-pill--ghost" href={LINKS.github} target="_blank" rel="noopener">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={githubPath} /></svg>
       <span>GitHub</span>

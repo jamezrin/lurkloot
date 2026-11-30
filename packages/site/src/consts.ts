@@ -25,6 +25,8 @@ export const CLI_GUIDE_PATH = "/guide/headless/overview";
 
 export const EXTERNAL_URLS = {
   chrome: "https://chromewebstore.google.com/detail/lurkloot/aobaackpofkghaejdnnmpmeaiaoibhdn",
+  // The listing's slug (docs/store-readiness.md, "First submission").
+  firefox: "https://addons.mozilla.org/firefox/addon/lurkloot/",
   github: "https://github.com/jamezrin/lurkloot",
   ghcr: "https://github.com/jamezrin/lurkloot/pkgs/container/lurkloot-cli",
 } as const;
@@ -39,6 +41,7 @@ function withCampaign(url: string, campaign: "extension_install" | "open_source"
 
 export const LINKS = {
   chrome: withCampaign(EXTERNAL_URLS.chrome, "extension_install"),
+  firefox: withCampaign(EXTERNAL_URLS.firefox, "extension_install"),
   // On-site pages (no trailing slash, matching `trailingSlash: "ignore"`).
   privacy: "/privacy",
   changelog: "/changelog",

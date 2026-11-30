@@ -28,6 +28,9 @@ const NOT_LURKLOOT_UI = new Set([
   "Add to Chrome",
   "Developer mode",
   "Update",
+  // Firefox Add-ons and the browser’s extensions menu
+  "Add to Firefox",
+  "Pin to Toolbar",
   // Windows SmartScreen
   "More info",
   "Run anyway",

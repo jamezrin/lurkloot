@@ -17,7 +17,13 @@ The same Chrome Web Store listing works in **Edge**, **Brave**, **Opera** and **
 
 ## Firefox
 
-Firefox builds are published on [GitHub Releases](https://github.com/jamezrin/lurkloot/releases). They get less testing than the Chrome version, so if something does not work, please [report it](/guide/troubleshooting/report-a-problem).
+Lurkloot requires desktop Firefox 140 or newer.
+
+1. Open [Lurkloot on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/lurkloot/).
+2. Click **Add to Firefox**, then confirm.
+3. To pin Lurkloot, open the Extensions menu, open the menu next to Lurkloot, and choose **Pin to Toolbar**.
+
+Firefox installs updates automatically.
 
 ## What the browser asks for
 
