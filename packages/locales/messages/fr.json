@@ -6,7 +6,7 @@
     "message": "Lurkloot - Farm de drops Twitch et Kick"
   },
   "extensionDescription": {
-    "message": "Farmez les drops Twitch et Kick avec des sessions normales du navigateur, des onglets visibles et muets, et un mode basse consommation optionnel."
+    "message": "Farmez les drops Twitch et Kick en tâche de fond : il choisit un stream, suit l'avancée et réclame vos récompenses."
   },
   "toolbarTitleOff": {
     "message": "Farm désactivé"
@@ -104,6 +104,12 @@
   "navGroupDrops": {
     "message": "Drops"
   },
+  "navSidebarCollapse": {
+    "message": "Réduire la barre latérale"
+  },
+  "navSidebarExpand": {
+    "message": "Développer la barre latérale"
+  },
   "navQueue": {
     "message": "File"
   },
@@ -142,6 +148,9 @@
   },
   "queueSkippedByFilter": {
     "message": "$1 hors de votre filtre de récompenses"
+  },
+  "queueSkippedGuide": {
+    "message": "Pourquoi une campagne est-elle ignorée ?"
   },
   "queueActionRequired": {
     "message": "Action requise"
@@ -203,15 +212,6 @@
   "settingsSearchNoResults": {
     "message": "Aucun paramètre ne correspond à « $1 »."
   },
-  "settingsPlatformSettings": {
-    "message": "Paramètres de $1"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "Afficher les paramètres avancés"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "Aller à la section"
-  },
   "settingsSectionAdvancedActions": {
     "message": "Actions avancées"
   },
@@ -220,9 +220,6 @@
   },
   "activityTitle": {
     "message": "Activité"
-  },
-  "activeStatus": {
-    "message": "Actif"
   },
   "pausedStatus": {
     "message": "En pause"
@@ -233,26 +230,17 @@
   "openInventory": {
     "message": "Ouvrir l’inventaire"
   },
-  "openActivity": {
-    "message": "Ouvrir l’activité"
-  },
-  "closeActivity": {
-    "message": "Fermer l’activité"
+  "openGuide": {
+    "message": "Guide d’utilisation"
   },
   "openSettings": {
     "message": "Ouvrir les paramètres"
-  },
-  "closeSettings": {
-    "message": "Fermer les paramètres"
   },
   "back": {
     "message": "Retour"
   },
   "loading": {
     "message": "Chargement"
-  },
-  "dropsTab": {
-    "message": "Drops"
   },
   "watchlistTab": {
     "message": "Liste de visionnage"
@@ -452,9 +440,6 @@
   "campaignSearchNoResults": {
     "message": "Aucune campagne ne correspond à « $1 »."
   },
-  "closeSearch": {
-    "message": "Fermer la recherche"
-  },
   "search": {
     "message": "Rechercher"
   },
@@ -496,9 +481,6 @@
   },
   "notLinked": {
     "message": "Non lié"
-  },
-  "subscriptionCampaigns": {
-    "message": "Campagnes avec abonnement"
   },
   "subscriptionRequired": {
     "message": "Abonnement requis"
@@ -578,9 +560,6 @@
   "finished": {
     "message": "Terminées"
   },
-  "completedCampaigns": {
-    "message": "Terminées"
-  },
   "upcomingPill": {
     "message": "À venir"
   },
@@ -650,9 +629,6 @@
   "viewerCount": {
     "message": "$1 spectateurs"
   },
-  "settingsGeneralTitle": {
-    "message": "Paramètres généraux"
-  },
   "settingsGeneralDescription": {
     "message": "Langue, démarrage et comportement de la fenêtre contextuelle."
   },
@@ -671,9 +647,6 @@
   "autoStartDescription": {
     "message": "Commence le farm dès que l’extension se charge."
   },
-  "notificationsTitle": {
-    "message": "Notifications"
-  },
   "notificationsDescription": {
     "message": "Alertes lorsque les récompenses sont prêtes ou que les campagnes se terminent."
   },
@@ -691,9 +664,6 @@
   },
   "noDropsLeftDescription": {
     "message": "Avertir lorsque toutes les campagnes actives sont épuisées."
-  },
-  "dropsSettingsTitle": {
-    "message": "Drops"
   },
   "dropsSettingsDescription": {
     "message": "Réclamation, éligibilité, priorités et visibilité des campagnes."
@@ -719,23 +689,11 @@
   "lowAvailabilityFirst": {
     "message": "Faible disponibilité d’abord"
   },
-  "watchlistSettingsTitle": {
-    "message": "Liste de visionnage"
-  },
-  "watchlistSettingsDescription": {
-    "message": "Comportement partagé de la liste de secours."
-  },
   "preferKnownChannelsTitle": {
     "message": "Préférer les chaînes suivies et celles de la Liste de visionnage"
   },
   "preferKnownChannelsDescription": {
     "message": "Lorsqu’un drop est disponible sur plusieurs chaînes, choisit une chaîne que vous suivez ou qui figure dans votre Liste de visionnage plutôt qu’une chaîne inconnue."
-  },
-  "platformSettingsTitle": {
-    "message": "Paramètres de plateforme"
-  },
-  "farmingTabsTitle": {
-    "message": "Onglets de farm"
   },
   "farmingTabsDescription": {
     "message": "Contrôles du farm avec onglets vidéo. Les contrôles propres aux onglets sont désactivés en mode sans onglet basse consommation."
@@ -808,9 +766,6 @@
   },
   "tabAndWindow": {
     "message": "Onglet + fenêtre"
-  },
-  "advancedTitle": {
-    "message": "Avancé"
   },
   "advancedDescription": {
     "message": "Ne modifiez ces options que si vous savez ce que vous faites : elles contrôlent le planificateur et les journaux bas niveau."
@@ -953,17 +908,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "Aucune récompense de cette campagne ne peut être farmée actuellement."
   },
-  "automationSectionTitle": {
-    "message": "Automatisation"
-  },
-  "farmOnPlatform": {
-    "message": "Farme les drops et regarde la liste de visionnage sur $1."
-  },
   "enabled": {
     "message": "Activé"
-  },
-  "watchlistEditHint": {
-    "message": "Modifiez-la depuis l’onglet Liste de visionnage après avoir sélectionné $1."
   },
   "autoClaimChannelPointsTitle": {
     "message": "Réclamer automatiquement les points de chaîne"
@@ -1058,9 +1004,6 @@
   "includeCategoriesInstruction": {
     "message": "Seules ces catégories sont farmées sur $1."
   },
-  "categoriesToFarm": {
-    "message": "Catégories à farmer"
-  },
   "noCategoriesSelected": {
     "message": "Aucune catégorie sélectionnée : rien ne sera farmé sur $1. Ajoutez des catégories ci-dessous."
   },
@@ -1078,15 +1021,6 @@
   },
   "noCategoriesFound": {
     "message": "Aucune catégorie trouvée."
-  },
-  "alreadyAdded": {
-    "message": "Déjà ajouté."
-  },
-  "activityLogLevelsTitle": {
-    "message": "Niveaux du journal d’activité"
-  },
-  "activityLogLevelsDescription": {
-    "message": "Choisissez les niveaux enregistrés dans le journal d’activité. Les erreurs sont toujours conservées."
   },
   "rewardFilterTitle": {
     "message": "Récompenses à farmer"
@@ -1391,6 +1325,9 @@
   "rateNudgeBody": {
     "message": "Un petit avis sur le Chrome Web Store aide beaucoup."
   },
+  "rateNudgeBodyFirefox": {
+    "message": "Un petit avis sur les Modules complémentaires Firefox aide beaucoup."
+  },
   "rateNudgeAction": {
     "message": "Noter"
   },
@@ -1411,9 +1348,6 @@
   },
   "cliExportTitle": {
     "message": "CLI sans navigateur"
-  },
-  "cliExportDescription": {
-    "message": "Exécutez le farming de drops sur un serveur ou dans Docker avec la CLI Lurkloot, en utilisant la session connectée de ce navigateur."
   },
   "cliExportHint": {
     "message": "Exporte vos jetons de session Twitch et Kick pour que « login --import » de la CLI puisse les réutiliser. Gardez le fichier privé : quiconque le possède peut utiliser vos sessions."
@@ -1528,9 +1462,6 @@
   },
   "activitySessionOutside": {
     "message": "Hors session"
-  },
-  "activitySessionEarlier": {
-    "message": "Plus tôt"
   },
   "activitySessionEmpty": {
     "message": "Rien d'obtenu pour l'instant. Les récompenses et les points s'affichent ici au fur et à mesure."
@@ -2138,9 +2069,6 @@
   "campaignRewardsProgress": {
     "message": "$1 récompenses sur $2"
   },
-  "campaignTimeLeft": {
-    "message": "Encore $1"
-  },
   "campaignFactStarts": {
     "message": "Début"
   },
@@ -2357,9 +2285,6 @@
   "gamesNoMoreResults": {
     "message": "Aucun autre jeu trouvé."
   },
-  "navBeta": {
-    "message": "Bêta"
-  },
   "navExtensions": {
     "message": "Extensions"
   },
@@ -2398,5 +2323,242 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "Une lignée ne fait évoluer qu'un badge que vous possédez déjà. Sans ce badge, le visionnage ne rapporte rien."
+  },
+  "activityNoHistoryTitle": {
+    "message": "Aucun historique d’activité ici"
+  },
+  "activityNoHistoryBody": {
+    "message": "Lurkloot consigne ici ce qu’il fait dans son journal, et non dans un historique consultable. Ci-dessous, ce qu’il fait en ce moment."
+  },
+  "activityLastCheck": {
+    "message": "Dernière vérification"
+  },
+  "activityNoCheckYet": {
+    "message": "Pas encore"
+  },
+  "appNavAccounts": {
+    "message": "Comptes"
+  },
+  "windowAccountTitle": {
+    "message": "Compte $1"
+  },
+  "windowAccountManage": {
+    "message": "Gérer les comptes"
+  },
+  "appAccountsIntro": {
+    "message": "Connectez Lurkloot à Twitch et Kick. Votre connexion est enregistrée dans le stockage privé de Lurkloot, sur la machine où il tourne. Cette page n’affiche ni ne conserve jamais de jeton."
+  },
+  "appAccountSignedIn": {
+    "message": "Connecté"
+  },
+  "appAccountChecking": {
+    "message": "Vérification…"
+  },
+  "appAccountSignedOut": {
+    "message": "Non connecté"
+  },
+  "appAccountRejected": {
+    "message": "La connexion n’est plus valide"
+  },
+  "appAccountUnavailable": {
+    "message": "Vérification impossible pour le moment"
+  },
+  "appAccountSourceStored": {
+    "message": "Enregistrée par Lurkloot"
+  },
+  "appAccountSourceEnvironment": {
+    "message": "Depuis une variable d’environnement"
+  },
+  "appAccountEnvironmentNote": {
+    "message": "Une variable d’environnement SA_* fournit toujours cette connexion : Lurkloot continue de l’utiliser, quoi que vous connectiez ou déconnectiez ici. Supprimez la variable et redémarrez Lurkloot pour utiliser la connexion de cette page."
+  },
+  "appAccountSignOut": {
+    "message": "Se déconnecter"
+  },
+  "appAccountSignedOutDone": {
+    "message": "Déconnecté."
+  },
+  "appAccountSignedOutEnvironment": {
+    "message": "Déconnecté, mais une variable d’environnement SA_* connecte toujours Lurkloot."
+  },
+  "appAccountNothingToForget": {
+    "message": "Aucune connexion enregistrée à oublier."
+  },
+  "appRecommended": {
+    "message": "Recommandé"
+  },
+  "appTwitchBrowserLoginTitle": {
+    "message": "Se connecter avec votre navigateur"
+  },
+  "appTwitchBrowserLoginDescription": {
+    "message": "Voit toutes les campagnes de drops."
+  },
+  "appTwitchBrowserLoginStepOpen": {
+    "message": "Ouvrez la page de connexion Twitch et connectez-vous."
+  },
+  "appTwitchBrowserLoginOpen": {
+    "message": "Ouvrir la connexion Twitch"
+  },
+  "appTwitchBrowserLoginStepCopy": {
+    "message": "Twitch vous renvoie ensuite vers $1. Copiez cette adresse complète depuis la barre d’adresse."
+  },
+  "appTwitchBrowserLoginAddressLabel": {
+    "message": "Collez l’adresse vers laquelle Twitch vous a renvoyé"
+  },
+  "appTwitchBrowserLoginSubmit": {
+    "message": "Terminer la connexion"
+  },
+  "appTwitchBrowserLoginDone": {
+    "message": "Connecté à Twitch."
+  },
+  "appTwitchBrowserLoginDoneAs": {
+    "message": "Connecté à Twitch en tant que $1."
+  },
+  "appTwitchBrowserLoginFallbackTitle": {
+    "message": "L’adresse n’a pas de partie #access_token ?"
+  },
+  "appTwitchBrowserLoginFallbackBody": {
+    "message": "twitch.tv peut la retirer de la barre d’adresse presque aussitôt. Avant de vous connecter, ouvrez les outils de développement du navigateur sur l’onglet Network et activez Preserve log. Connectez-vous ensuite, filtrez sur access_token et copiez l’en-tête location de la redirection id.twitch.tv. Collez-le ici à la place."
+  },
+  "appTwitchSignInWindowStep": {
+    "message": "Connectez-vous à Twitch dans la fenêtre qui s’ouvre. Elle se ferme d’elle-même une fois terminé."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "Se connecter à Twitch"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "En attente de la fin de votre connexion…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "La fenêtre de connexion a été fermée avant la fin de la connexion."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "La fenêtre de connexion n’a pas pu lire la réponse de Twitch sur ce système. Suivez plutôt les étapes ci-dessous."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "Coller l’adresse à la place"
+  },
+  "appTwitchDeviceLoginTitle": {
+    "message": "Se connecter avec un code"
+  },
+  "appTwitchDeviceLoginDescription": {
+    "message": "Ne nécessite pas de connexion dans le navigateur ici, mais Twitch ne propose cette connexion que pour les campagnes que vous avez déjà commencées."
+  },
+  "appKickDeviceLoginTitle": {
+    "message": "Lier avec un code TV"
+  },
+  "appKickDeviceLoginDescription": {
+    "message": "Scannez le code avec votre téléphone, dans l’application Kick où vous êtes connecté, et confirmez-le dans l’application."
+  },
+  "appDeviceLoginStart": {
+    "message": "Obtenir un code"
+  },
+  "appDeviceLoginOpen": {
+    "message": "Ouvrir le lien"
+  },
+  "appDeviceLoginQrLabel": {
+    "message": "Code QR du lien de connexion"
+  },
+  "appKickDeviceLoginScan": {
+    "message": "Scannez-le avec l’appareil photo de votre téléphone. Le lien s’ouvre dans l’application Kick, pas dans le navigateur d’un ordinateur."
+  },
+  "appDeviceLoginCode": {
+    "message": "Code"
+  },
+  "appDeviceLoginWaiting": {
+    "message": "En attente de la confirmation du code…"
+  },
+  "appDeviceLoginCancel": {
+    "message": "Annuler"
+  },
+  "appDeviceLoginApproved": {
+    "message": "Connecté."
+  },
+  "appDeviceLoginExpired": {
+    "message": "Le code a expiré. Obtenez-en un nouveau pour réessayer."
+  },
+  "appDeviceLoginFailed": {
+    "message": "La connexion a échoué. Obtenez un nouveau code pour réessayer."
+  },
+  "appDeviceLoginCancelled": {
+    "message": "La connexion a été annulée."
+  },
+  "appErrorInvalidRedirect": {
+    "message": "Cette adresse ne contient pas de jeton de connexion. Copiez l’adresse complète vers laquelle Twitch vous a renvoyé."
+  },
+  "appErrorLoginRejected": {
+    "message": "Twitch a refusé cette connexion. Recommencez depuis la page de connexion."
+  },
+  "appErrorUpstreamUnavailable": {
+    "message": "Impossible de joindre Twitch ou Kick. Réessayez dans un instant."
+  },
+  "appErrorPlatformUnavailable": {
+    "message": "Impossible de joindre $1. Réessayez dans un instant."
+  },
+  "appErrorNetwork": {
+    "message": "Impossible de joindre Lurkloot. lurkloot serve tourne-t-il toujours ?"
+  },
+  "appErrorUnauthorized": {
+    "message": "Le jeton d’accès a été refusé."
+  },
+  "appErrorGeneric": {
+    "message": "La requête a échoué ($1)."
+  },
+  "appErrorSettingsUnrepresentable": {
+    "message": "Lurkloot ne peut pas enregistrer ce paramètre dans son fichier de configuration : $1"
+  },
+  "appErrorSettingsInvalid": {
+    "message": "Lurkloot a refusé cette valeur : $1"
+  },
+  "appErrorSettingsNotSaved": {
+    "message": "Lurkloot n’a pas pu mettre à jour son fichier de configuration. Rien n’a été modifié."
+  },
+  "appErrorUnsupported": {
+    "message": "Lurkloot ne peut pas faire cela ici."
+  },
+  "appConnecting": {
+    "message": "Connexion à Lurkloot…"
+  },
+  "appUnreachableTitle": {
+    "message": "Impossible de joindre Lurkloot"
+  },
+  "appUnreachableBody": {
+    "message": "Démarrez-le avec lurkloot serve, puis réessayez."
+  },
+  "appRetry": {
+    "message": "Réessayer"
+  },
+  "appConnectionLost": {
+    "message": "Connexion à Lurkloot perdue. Nouvelle tentative…"
+  },
+  "appDismiss": {
+    "message": "Ignorer"
+  },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 est prêt à être installé."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "Redémarrer pour mettre à jour"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "Installation de Lurkloot $1. Il redémarre une fois terminé."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Impossible de télécharger Lurkloot $1. Réessayez plus tard."
+  },
+  "appTokenTitle": {
+    "message": "Jeton d’accès"
+  },
+  "appTokenBody": {
+    "message": "Ce Lurkloot a besoin de son jeton d’accès, la valeur de LURKLOOT_SERVE_TOKEN. Il n’est conservé que dans cet onglet du navigateur."
+  },
+  "appTokenRejected": {
+    "message": "Ce jeton a été refusé. Vérifiez-le et réessayez."
+  },
+  "appTokenLabel": {
+    "message": "Jeton d’accès"
+  },
+  "appTokenSubmit": {
+    "message": "Continuer"
   }
 }

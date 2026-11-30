@@ -6,7 +6,7 @@
     "message": "Lurkloot - فارم دراپ‌های Twitch و Kick"
   },
   "extensionDescription": {
-    "message": "دراپ‌های Twitch و Kick را با نشست عادی مرورگر و تب‌های بی‌صدا فارم کنید؛ حالت کم‌مصرف هم اختیاری است."
+    "message": "دراپ‌های Twitch و Kick را خودکار فارم کنید. استریم انتخاب می‌کند، پیشرفت را دنبال می‌کند و جایزه‌ها را می‌گیرد."
   },
   "toolbarTitleOff": {
     "message": "فارم خاموش است"
@@ -104,6 +104,12 @@
   "navGroupDrops": {
     "message": "دراپ‌ها"
   },
+  "navSidebarCollapse": {
+    "message": "جمع کردن نوار کناری"
+  },
+  "navSidebarExpand": {
+    "message": "باز کردن نوار کناری"
+  },
   "navQueue": {
     "message": "صف"
   },
@@ -142,6 +148,9 @@
   },
   "queueSkippedByFilter": {
     "message": "$1 با فیلتر پاداش شما سازگار نیست"
+  },
+  "queueSkippedGuide": {
+    "message": "چرا یک کمپین رد می‌شود؟"
   },
   "queueActionRequired": {
     "message": "نیازمند اقدام"
@@ -203,15 +212,6 @@
   "settingsSearchNoResults": {
     "message": "تنظیمی با «$1» پیدا نشد."
   },
-  "settingsPlatformSettings": {
-    "message": "تنظیمات $1"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "نمایش تنظیمات پیشرفته"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "رفتن به بخش"
-  },
   "settingsSectionAdvancedActions": {
     "message": "کارهای پیشرفته"
   },
@@ -220,9 +220,6 @@
   },
   "activityTitle": {
     "message": "فعالیت"
-  },
-  "activeStatus": {
-    "message": "فعال"
   },
   "pausedStatus": {
     "message": "مکث‌شده"
@@ -233,26 +230,17 @@
   "openInventory": {
     "message": "بازکردن موجودی"
   },
-  "openActivity": {
-    "message": "بازکردن فعالیت‌ها"
-  },
-  "closeActivity": {
-    "message": "بستن فعالیت‌ها"
+  "openGuide": {
+    "message": "راهنمای کاربر"
   },
   "openSettings": {
     "message": "بازکردن تنظیمات"
-  },
-  "closeSettings": {
-    "message": "بستن تنظیمات"
   },
   "back": {
     "message": "بازگشت"
   },
   "loading": {
     "message": "در حال بارگذاری"
-  },
-  "dropsTab": {
-    "message": "دراپ‌ها"
   },
   "watchlistTab": {
     "message": "فهرست تماشا"
@@ -452,9 +440,6 @@
   "campaignSearchNoResults": {
     "message": "کمپینی با «$1» پیدا نشد."
   },
-  "closeSearch": {
-    "message": "بستن جست‌وجو"
-  },
   "search": {
     "message": "جست‌وجو"
   },
@@ -496,9 +481,6 @@
   },
   "notLinked": {
     "message": "پیوند داده نشده"
-  },
-  "subscriptionCampaigns": {
-    "message": "کمپین‌های اشتراکی"
   },
   "subscriptionRequired": {
     "message": "نیازمند اشتراک"
@@ -578,9 +560,6 @@
   "finished": {
     "message": "تمام‌شده"
   },
-  "completedCampaigns": {
-    "message": "کمپین‌های تکمیل‌شده"
-  },
   "upcomingPill": {
     "message": "به‌زودی"
   },
@@ -650,9 +629,6 @@
   "viewerCount": {
     "message": "$1 بیننده"
   },
-  "settingsGeneralTitle": {
-    "message": "تنظیمات عمومی"
-  },
   "settingsGeneralDescription": {
     "message": "زبان، راه‌اندازی و رفتار پنجرهٔ افزونه."
   },
@@ -671,9 +647,6 @@
   "autoStartDescription": {
     "message": "به‌محض بارگذاری افزونه، فارم را شروع کند."
   },
-  "notificationsTitle": {
-    "message": "اعلان‌ها"
-  },
   "notificationsDescription": {
     "message": "هشدار برای آماده‌شدن پاداش‌ها یا پایان کمپین‌ها."
   },
@@ -691,9 +664,6 @@
   },
   "noDropsLeftDescription": {
     "message": "وقتی همهٔ کمپین‌های فعال تمام شدند، اعلان بده."
-  },
-  "dropsSettingsTitle": {
-    "message": "دراپ‌ها"
   },
   "dropsSettingsDescription": {
     "message": "دریافت، واجد شرایط بودن، اولویت‌ها و نمایش کمپین‌ها."
@@ -719,23 +689,11 @@
   "lowAvailabilityFirst": {
     "message": "اول آن‌هایی با کانال کمتر"
   },
-  "watchlistSettingsTitle": {
-    "message": "فهرست تماشا"
-  },
-  "watchlistSettingsDescription": {
-    "message": "کانال‌های جایگزین برای زمان‌هایی که دراپ واجد شرایطی نیست."
-  },
   "preferKnownChannelsTitle": {
     "message": "ترجیح کانال‌های دنبال‌شده و فهرست تماشا"
   },
   "preferKnownChannelsDescription": {
     "message": "اگر دراپ در چند کانال باشد، کانالی را که دنبال می‌کنید یا در فهرست تماشا است به کانال ناآشنا ترجیح می‌دهد."
-  },
-  "platformSettingsTitle": {
-    "message": "تنظیمات پلتفرم"
-  },
-  "farmingTabsTitle": {
-    "message": "تب‌های فارم"
   },
   "farmingTabsDescription": {
     "message": "تنظیمات فارم با تبِ ویدیو. وقتی حالت کم‌مصرف بدون تب روشن باشد، تنظیمات ویژهٔ تب غیرفعال می‌شوند."
@@ -808,9 +766,6 @@
   },
   "tabAndWindow": {
     "message": "تب و پنجره"
-  },
-  "advancedTitle": {
-    "message": "پیشرفته"
   },
   "advancedDescription": {
     "message": "فقط اگر می‌دانید چه می‌کنید این گزینه‌ها را تغییر دهید؛ آن‌ها رفتار زمان‌بند و ثبت گزارش در سطح پایین را کنترل می‌کنند."
@@ -953,17 +908,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "فعلاً هیچ پاداشی در این کمپین قابل فارم نیست."
   },
-  "automationSectionTitle": {
-    "message": "خودکارسازی"
-  },
-  "farmOnPlatform": {
-    "message": "دراپ‌ها را فارم کن و کانال‌های فهرست تماشا را در $1 تماشا کن."
-  },
   "enabled": {
     "message": "فعال"
-  },
-  "watchlistEditHint": {
-    "message": "پس از انتخاب $1، آن را از تبِ فهرست تماشا ویرایش کنید."
   },
   "autoClaimChannelPointsTitle": {
     "message": "دریافت خودکار امتیاز کانال"
@@ -1058,9 +1004,6 @@
   "includeCategoriesInstruction": {
     "message": "در $1 فقط این دسته‌بندی‌ها فارم می‌شوند."
   },
-  "categoriesToFarm": {
-    "message": "دسته‌بندی‌های قابل فارم"
-  },
   "noCategoriesSelected": {
     "message": "دسته‌بندی‌ای انتخاب نشده است — در $1 چیزی فارم نمی‌شود. دسته‌بندی‌ها را در پایین اضافه کنید."
   },
@@ -1078,15 +1021,6 @@
   },
   "noCategoriesFound": {
     "message": "دسته‌بندی‌ای پیدا نشد."
-  },
-  "alreadyAdded": {
-    "message": "از قبل اضافه شده است."
-  },
-  "activityLogLevelsTitle": {
-    "message": "سطح‌های گزارش فعالیت"
-  },
-  "activityLogLevelsDescription": {
-    "message": "مشخص کن کدام سطح‌ها در گزارش فعالیت ثبت شوند. خطاها همیشه نگه داشته می‌شوند."
   },
   "rewardFilterTitle": {
     "message": "پاداش‌های قابل فارم"
@@ -1391,6 +1325,9 @@
   "rateNudgeBody": {
     "message": "یک نظر کوتاه در فروشگاه وب Chrome خیلی کمک می‌کند."
   },
+  "rateNudgeBodyFirefox": {
+    "message": "یک نظر کوتاه در فروشگاه افزونه‌های Firefox خیلی کمک می‌کند."
+  },
   "rateNudgeAction": {
     "message": "امتیاز بده"
   },
@@ -1411,9 +1348,6 @@
   },
   "cliExportTitle": {
     "message": "CLI بدون رابط گرافیکی"
-  },
-  "cliExportDescription": {
-    "message": "با CLI مربوط به Lurkloot، فارم دراپ را روی سرور یا در Docker و با نشست واردشدهٔ این مرورگر اجرا کنید."
   },
   "cliExportHint": {
     "message": "نشست‌های Twitch و Kick شما را صادر می‌کند تا دستور «login --import» در CLI از آن‌ها استفاده کند. فایل را خصوصی نگه دارید؛ هرکس آن را داشته باشد می‌تواند از نشست‌هایتان استفاده کند."
@@ -1528,9 +1462,6 @@
   },
   "activitySessionOutside": {
     "message": "خارج از نشست"
-  },
-  "activitySessionEarlier": {
-    "message": "قبلی‌ها"
   },
   "activitySessionEmpty": {
     "message": "هنوز چیزی به دست نیامده. پاداش‌ها و امتیازها همین‌جا نمایش داده می‌شوند، همان‌طور که می‌رسند."
@@ -2138,9 +2069,6 @@
   "campaignRewardsProgress": {
     "message": "$1 از $2 جایزه"
   },
-  "campaignTimeLeft": {
-    "message": "$1 باقی مانده"
-  },
   "campaignFactStarts": {
     "message": "شروع"
   },
@@ -2357,9 +2285,6 @@
   "gamesNoMoreResults": {
     "message": "بازی دیگری پیدا نشد."
   },
-  "navBeta": {
-    "message": "بتا"
-  },
   "navExtensions": {
     "message": "اکستنشن‌ها"
   },
@@ -2398,5 +2323,242 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "یک خط فقط نشانی را تکامل می‌دهد که از قبل دارید. بدون آن نشان، تماشا هیچ‌چیزی نمی‌دهد."
+  },
+  "activityNoHistoryTitle": {
+    "message": "اینجا تاریخچه فعالیتی نیست"
+  },
+  "activityNoHistoryBody": {
+    "message": "Lurkloot کارهایی را که انجام می‌دهد اینجا در گزارشش ثبت می‌کند، نه در تاریخچه‌ای که بتوانید مرورش کنید. در ادامه آنچه الان انجام می‌دهد آمده است."
+  },
+  "activityLastCheck": {
+    "message": "آخرین بررسی"
+  },
+  "activityNoCheckYet": {
+    "message": "هنوز نه"
+  },
+  "appNavAccounts": {
+    "message": "حساب‌ها"
+  },
+  "windowAccountTitle": {
+    "message": "حساب $1"
+  },
+  "windowAccountManage": {
+    "message": "مدیریت حساب‌ها"
+  },
+  "appAccountsIntro": {
+    "message": "Lurkloot را به Twitch و Kick وصل کنید. ورود شما در فضای خصوصی Lurkloot روی رایانه‌ای که آن را اجرا می‌کند ذخیره می‌شود. این صفحه هرگز توکنی را نشان نمی‌دهد یا نگه نمی‌دارد."
+  },
+  "appAccountSignedIn": {
+    "message": "واردشده"
+  },
+  "appAccountChecking": {
+    "message": "در حال بررسی…"
+  },
+  "appAccountSignedOut": {
+    "message": "واردنشده"
+  },
+  "appAccountRejected": {
+    "message": "ورود دیگر معتبر نیست"
+  },
+  "appAccountUnavailable": {
+    "message": "فعلاً نمی‌توان بررسی کرد"
+  },
+  "appAccountSourceStored": {
+    "message": "ذخیره‌شده توسط Lurkloot"
+  },
+  "appAccountSourceEnvironment": {
+    "message": "از متغیر محیطی"
+  },
+  "appAccountEnvironmentNote": {
+    "message": "متغیر محیطی SA_* هنوز این ورود را تأمین می‌کند، پس Lurkloot هر کاری که اینجا ورود یا خروج کنید، همچنان از آن استفاده می‌کند. متغیر را حذف کنید و Lurkloot را دوباره راه‌اندازی کنید تا از ورود این صفحه استفاده شود."
+  },
+  "appAccountSignOut": {
+    "message": "خروج"
+  },
+  "appAccountSignedOutDone": {
+    "message": "خارج شدید."
+  },
+  "appAccountSignedOutEnvironment": {
+    "message": "خارج شدید، اما متغیر محیطی SA_* هنوز Lurkloot را وارد می‌کند."
+  },
+  "appAccountNothingToForget": {
+    "message": "ورود ذخیره‌شده‌ای برای فراموش‌کردن وجود نداشت."
+  },
+  "appRecommended": {
+    "message": "پیشنهادی"
+  },
+  "appTwitchBrowserLoginTitle": {
+    "message": "با مرورگرتان وارد شوید"
+  },
+  "appTwitchBrowserLoginDescription": {
+    "message": "همهٔ کمپین‌های دراپ را می‌بیند."
+  },
+  "appTwitchBrowserLoginStepOpen": {
+    "message": "صفحهٔ ورود Twitch را باز کنید و وارد شوید."
+  },
+  "appTwitchBrowserLoginOpen": {
+    "message": "باز کردن ورود به Twitch"
+  },
+  "appTwitchBrowserLoginStepCopy": {
+    "message": "سپس Twitch شما را به $1 می‌فرستد. کل آن نشانی را از نوار نشانی کپی کنید."
+  },
+  "appTwitchBrowserLoginAddressLabel": {
+    "message": "نشانی‌ای را که Twitch برایتان فرستاد اینجا بچسبانید"
+  },
+  "appTwitchBrowserLoginSubmit": {
+    "message": "تکمیل ورود"
+  },
+  "appTwitchBrowserLoginDone": {
+    "message": "به Twitch وارد شدید."
+  },
+  "appTwitchBrowserLoginDoneAs": {
+    "message": "به Twitch با نام $1 وارد شدید."
+  },
+  "appTwitchBrowserLoginFallbackTitle": {
+    "message": "نشانی بخش #access_token را ندارد؟"
+  },
+  "appTwitchBrowserLoginFallbackBody": {
+    "message": "twitch.tv ممکن است آن بخش را تقریباً بلافاصله از نوار نشانی حذف کند. پیش از ورود، DevTools مرورگر را روی برگهٔ Network باز کنید و Preserve log را روشن کنید. سپس وارد شوید، با access_token فیلتر کنید و مقدار location را در تغییرمسیر id.twitch.tv کپی کنید. به‌جای نشانی کامل، همان را اینجا بچسبانید."
+  },
+  "appTwitchSignInWindowStep": {
+    "message": "در پنجرهٔ بازشده به Twitch وارد شوید. پس از پایان، خودبه‌خود بسته می‌شود."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "ورود به Twitch"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "در انتظار تکمیل ورود شما…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "پنجرهٔ ورود پیش از تکمیل ورود بسته شد."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "پنجرهٔ ورود در این سیستم نتوانست پاسخ Twitch را بخواند. به‌جای آن از مراحل زیر استفاده کنید."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "به‌جایش نشانی را بچسبانید"
+  },
+  "appTwitchDeviceLoginTitle": {
+    "message": "با کد وارد شوید"
+  },
+  "appTwitchDeviceLoginDescription": {
+    "message": "اینجا به ورود با مرورگر نیاز ندارد، اما Twitch این ورود را فقط برای کمپین‌هایی نشان می‌دهد که قبلاً شروع کرده‌اید."
+  },
+  "appKickDeviceLoginTitle": {
+    "message": "با کد تلویزیون پیوند دهید"
+  },
+  "appKickDeviceLoginDescription": {
+    "message": "کد را با گوشی‌تان اسکن کنید، در برنامه Kick که وارد آن شده‌اید، و آن را همان‌جا تأیید کنید."
+  },
+  "appDeviceLoginStart": {
+    "message": "دریافت کد"
+  },
+  "appDeviceLoginOpen": {
+    "message": "باز کردن لینک"
+  },
+  "appDeviceLoginQrLabel": {
+    "message": "کد QR برای پیوند ورود"
+  },
+  "appKickDeviceLoginScan": {
+    "message": "این را با دوربین گوشی‌تان اسکن کنید. پیوند در برنامه Kick باز می‌شود، نه در مرورگر رایانه."
+  },
+  "appDeviceLoginCode": {
+    "message": "کد"
+  },
+  "appDeviceLoginWaiting": {
+    "message": "در انتظار تأیید کد توسط شما…"
+  },
+  "appDeviceLoginCancel": {
+    "message": "لغو"
+  },
+  "appDeviceLoginApproved": {
+    "message": "وارد شدید."
+  },
+  "appDeviceLoginExpired": {
+    "message": "کد منقضی شد. برای تلاش دوباره کد جدید بگیرید."
+  },
+  "appDeviceLoginFailed": {
+    "message": "ورود ناموفق بود. برای تلاش دوباره کد جدید بگیرید."
+  },
+  "appDeviceLoginCancelled": {
+    "message": "ورود لغو شد."
+  },
+  "appErrorInvalidRedirect": {
+    "message": "این نشانی توکن ورود ندارد. کل نشانی‌ای را که Twitch برایتان فرستاد کپی کنید."
+  },
+  "appErrorLoginRejected": {
+    "message": "Twitch این ورود را رد کرد. از صفحهٔ ورود دوباره شروع کنید."
+  },
+  "appErrorUpstreamUnavailable": {
+    "message": "به Twitch یا Kick نرسیدیم. لحظه‌ای دیگر دوباره امتحان کنید."
+  },
+  "appErrorPlatformUnavailable": {
+    "message": "به $1 نرسیدیم. لحظه‌ای دیگر دوباره امتحان کنید."
+  },
+  "appErrorNetwork": {
+    "message": "به Lurkloot نمی‌رسیم. آیا lurkloot serve هنوز در حال اجراست؟"
+  },
+  "appErrorUnauthorized": {
+    "message": "توکن دسترسی رد شد."
+  },
+  "appErrorGeneric": {
+    "message": "درخواست ناموفق بود ($1)."
+  },
+  "appErrorSettingsUnrepresentable": {
+    "message": "Lurkloot نمی‌تواند این تنظیم را در فایل پیکربندی‌اش ذخیره کند: $1"
+  },
+  "appErrorSettingsInvalid": {
+    "message": "Lurkloot این مقدار را رد کرد: $1"
+  },
+  "appErrorSettingsNotSaved": {
+    "message": "Lurkloot نتوانست فایل پیکربندی‌اش را به‌روز کند. چیزی تغییر نکرد."
+  },
+  "appErrorUnsupported": {
+    "message": "Lurkloot نمی‌تواند این کار را اینجا انجام دهد."
+  },
+  "appConnecting": {
+    "message": "در حال اتصال به Lurkloot…"
+  },
+  "appUnreachableTitle": {
+    "message": "به Lurkloot نمی‌رسیم"
+  },
+  "appUnreachableBody": {
+    "message": "آن را با lurkloot serve راه‌اندازی کنید، سپس دوباره امتحان کنید."
+  },
+  "appRetry": {
+    "message": "تلاش دوباره"
+  },
+  "appConnectionLost": {
+    "message": "اتصال با Lurkloot قطع شد. در حال تلاش مجدد…"
+  },
+  "appDismiss": {
+    "message": "بستن"
+  },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 آماده نصب است."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "راه‌اندازی مجدد برای به‌روزرسانی"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "در حال نصب Lurkloot $1. پس از پایان، دوباره راه‌اندازی می‌شود."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Lurkloot $1 دانلود نشد. بعداً دوباره تلاش کنید."
+  },
+  "appTokenTitle": {
+    "message": "توکن دسترسی"
+  },
+  "appTokenBody": {
+    "message": "این Lurkloot به توکن دسترسی‌اش نیاز دارد، یعنی مقدار LURKLOOT_SERVE_TOKEN. فقط در همین برگهٔ مرورگر نگه داشته می‌شود."
+  },
+  "appTokenRejected": {
+    "message": "این توکن رد شد. آن را بررسی کنید و دوباره امتحان کنید."
+  },
+  "appTokenLabel": {
+    "message": "توکن دسترسی"
+  },
+  "appTokenSubmit": {
+    "message": "ادامه"
   }
 }

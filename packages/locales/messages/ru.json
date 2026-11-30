@@ -6,7 +6,7 @@
     "message": "Lurkloot - Фарм drops Twitch и Kick"
   },
   "extensionDescription": {
-    "message": "Фармите drops Twitch и Kick через обычные сессии браузера, видимые вкладки без звука и дополнительный режим низкого потребления."
+    "message": "Фармите дропы Twitch и Kick автоматически. Выбирает стрим, следит за прогрессом и забирает награды, пока вы заняты."
   },
   "toolbarTitleOff": {
     "message": "Фарм выключен"
@@ -104,6 +104,12 @@
   "navGroupDrops": {
     "message": "Дропы"
   },
+  "navSidebarCollapse": {
+    "message": "Свернуть боковую панель"
+  },
+  "navSidebarExpand": {
+    "message": "Развернуть боковую панель"
+  },
   "navQueue": {
     "message": "Очередь"
   },
@@ -142,6 +148,9 @@
   },
   "queueSkippedByFilter": {
     "message": "$1 вне фильтра наград"
+  },
+  "queueSkippedGuide": {
+    "message": "Почему кампания пропускается?"
   },
   "queueActionRequired": {
     "message": "Требуется действие"
@@ -203,15 +212,6 @@
   "settingsSearchNoResults": {
     "message": "Настройки, соответствующие «$1», не найдены."
   },
-  "settingsPlatformSettings": {
-    "message": "Настройки $1"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "Показать дополнительные настройки"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "Перейти к разделу"
-  },
   "settingsSectionAdvancedActions": {
     "message": "Дополнительные действия"
   },
@@ -220,9 +220,6 @@
   },
   "activityTitle": {
     "message": "Активность"
-  },
-  "activeStatus": {
-    "message": "Активно"
   },
   "pausedStatus": {
     "message": "Пауза"
@@ -233,26 +230,17 @@
   "openInventory": {
     "message": "Открыть инвентарь"
   },
-  "openActivity": {
-    "message": "Открыть активность"
-  },
-  "closeActivity": {
-    "message": "Закрыть активность"
+  "openGuide": {
+    "message": "Руководство пользователя"
   },
   "openSettings": {
     "message": "Открыть настройки"
-  },
-  "closeSettings": {
-    "message": "Закрыть настройки"
   },
   "back": {
     "message": "Назад"
   },
   "loading": {
     "message": "Загрузка"
-  },
-  "dropsTab": {
-    "message": "Drops"
   },
   "watchlistTab": {
     "message": "Список просмотра"
@@ -452,9 +440,6 @@
   "campaignSearchNoResults": {
     "message": "Кампании, соответствующие «$1», не найдены."
   },
-  "closeSearch": {
-    "message": "Закрыть поиск"
-  },
   "search": {
     "message": "Искать"
   },
@@ -496,9 +481,6 @@
   },
   "notLinked": {
     "message": "Не привязано"
-  },
-  "subscriptionCampaigns": {
-    "message": "Кампании за подписку"
   },
   "subscriptionRequired": {
     "message": "Требуется подписка"
@@ -578,9 +560,6 @@
   "finished": {
     "message": "Завершённые"
   },
-  "completedCampaigns": {
-    "message": "Завершённые"
-  },
   "upcomingPill": {
     "message": "Предстоящая"
   },
@@ -650,9 +629,6 @@
   "viewerCount": {
     "message": "$1 зрителей"
   },
-  "settingsGeneralTitle": {
-    "message": "Общие настройки"
-  },
   "settingsGeneralDescription": {
     "message": "Язык, запуск и поведение всплывающего окна."
   },
@@ -671,9 +647,6 @@
   "autoStartDescription": {
     "message": "Начинает фарм, как только расширение загрузится."
   },
-  "notificationsTitle": {
-    "message": "Уведомления"
-  },
   "notificationsDescription": {
     "message": "Оповещения, когда награды готовы или кампании завершаются."
   },
@@ -691,9 +664,6 @@
   },
   "noDropsLeftDescription": {
     "message": "Уведомлять, когда все активные кампании исчерпаны."
-  },
-  "dropsSettingsTitle": {
-    "message": "Drops"
   },
   "dropsSettingsDescription": {
     "message": "Получение, доступность, приоритеты и видимость кампаний."
@@ -719,23 +689,11 @@
   "lowAvailabilityFirst": {
     "message": "Сначала низкая доступность"
   },
-  "watchlistSettingsTitle": {
-    "message": "Список просмотра"
-  },
-  "watchlistSettingsDescription": {
-    "message": "Общее поведение резервного списка."
-  },
   "preferKnownChannelsTitle": {
     "message": "Отдавать предпочтение подписанным каналам и списку просмотра"
   },
   "preferKnownChannelsDescription": {
     "message": "Если drop доступен на нескольких каналах, выбирает тот, на который вы подписаны или который есть в вашем списке просмотра, а не незнакомый канал."
-  },
-  "platformSettingsTitle": {
-    "message": "Настройки платформы"
-  },
-  "farmingTabsTitle": {
-    "message": "Вкладки фарма"
   },
   "farmingTabsDescription": {
     "message": "Управление фармом через видеовкладки. Настройки вкладок отключены, пока активен режим без вкладки."
@@ -808,9 +766,6 @@
   },
   "tabAndWindow": {
     "message": "Вкладка + окно"
-  },
-  "advancedTitle": {
-    "message": "Дополнительно"
   },
   "advancedDescription": {
     "message": "Меняйте только если понимаете последствия: это низкоуровневые настройки планировщика и логов."
@@ -953,17 +908,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "Сейчас ни одну награду этой кампании нельзя фармить."
   },
-  "automationSectionTitle": {
-    "message": "Автоматизация"
-  },
-  "farmOnPlatform": {
-    "message": "Фармит drops и смотрит список просмотра на $1."
-  },
   "enabled": {
     "message": "Включено"
-  },
-  "watchlistEditHint": {
-    "message": "Редактируйте её на вкладке Список просмотра после выбора $1."
   },
   "autoClaimChannelPointsTitle": {
     "message": "Автополучение баллов канала"
@@ -1058,9 +1004,6 @@
   "includeCategoriesInstruction": {
     "message": "На $1 фармятся только эти категории."
   },
-  "categoriesToFarm": {
-    "message": "Категории для фарма"
-  },
   "noCategoriesSelected": {
     "message": "Категории не выбраны: на $1 ничего не будет фармиться. Добавьте категории ниже."
   },
@@ -1078,15 +1021,6 @@
   },
   "noCategoriesFound": {
     "message": "Категории не найдены."
-  },
-  "alreadyAdded": {
-    "message": "Уже добавлено."
-  },
-  "activityLogLevelsTitle": {
-    "message": "Уровни журнала активности"
-  },
-  "activityLogLevelsDescription": {
-    "message": "Выберите уровни для журнала активности. Ошибки всегда сохраняются."
   },
   "rewardFilterTitle": {
     "message": "Награды для фарма"
@@ -1391,6 +1325,9 @@
   "rateNudgeBody": {
     "message": "Короткий отзыв в Chrome Web Store очень помогает."
   },
+  "rateNudgeBodyFirefox": {
+    "message": "Короткий отзыв в Дополнениях Firefox очень помогает."
+  },
   "rateNudgeAction": {
     "message": "Оценить"
   },
@@ -1411,9 +1348,6 @@
   },
   "cliExportTitle": {
     "message": "CLI без браузера"
-  },
-  "cliExportDescription": {
-    "message": "Запускайте фарм дропов на сервере или в Docker с помощью Lurkloot CLI, используя сессию, в которую выполнен вход в этом браузере."
   },
   "cliExportHint": {
     "message": "Экспортирует токены сессий Twitch и Kick, чтобы команда «login --import» в CLI могла их использовать. Храните файл в секрете — любой, у кого он есть, сможет использовать ваши сессии."
@@ -1528,9 +1462,6 @@
   },
   "activitySessionOutside": {
     "message": "Вне сессии"
-  },
-  "activitySessionEarlier": {
-    "message": "Раньше"
   },
   "activitySessionEmpty": {
     "message": "Пока ничего не получено. Награды и баллы появляются здесь по мере поступления."
@@ -2138,9 +2069,6 @@
   "campaignRewardsProgress": {
     "message": "$1 из $2 наград"
   },
-  "campaignTimeLeft": {
-    "message": "Осталось $1"
-  },
   "campaignFactStarts": {
     "message": "Начало"
   },
@@ -2357,9 +2285,6 @@
   "gamesNoMoreResults": {
     "message": "Других игр не найдено."
   },
-  "navBeta": {
-    "message": "Бета"
-  },
   "navExtensions": {
     "message": "Расширения"
   },
@@ -2398,5 +2323,242 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "Линия развивает только значок, который у вас уже есть. Без него просмотр ничего не даёт."
+  },
+  "activityNoHistoryTitle": {
+    "message": "Истории активности здесь нет"
+  },
+  "activityNoHistoryBody": {
+    "message": "Lurkloot записывает свои действия в журнал здесь, а не в историю для просмотра. Ниже показано, что он делает сейчас."
+  },
+  "activityLastCheck": {
+    "message": "Последняя проверка"
+  },
+  "activityNoCheckYet": {
+    "message": "Пока нет"
+  },
+  "appNavAccounts": {
+    "message": "Аккаунты"
+  },
+  "windowAccountTitle": {
+    "message": "Аккаунт $1"
+  },
+  "windowAccountManage": {
+    "message": "Управление аккаунтами"
+  },
+  "appAccountsIntro": {
+    "message": "Войдите в Lurkloot в Twitch и Kick. Вход сохраняется в собственном закрытом хранилище Lurkloot на машине, где он работает. Эта страница никогда не показывает и не хранит токены."
+  },
+  "appAccountSignedIn": {
+    "message": "Вход выполнен"
+  },
+  "appAccountChecking": {
+    "message": "Проверка…"
+  },
+  "appAccountSignedOut": {
+    "message": "Вход не выполнен"
+  },
+  "appAccountRejected": {
+    "message": "Вход больше не действителен"
+  },
+  "appAccountUnavailable": {
+    "message": "Сейчас не удаётся проверить"
+  },
+  "appAccountSourceStored": {
+    "message": "Сохранено Lurkloot"
+  },
+  "appAccountSourceEnvironment": {
+    "message": "Из переменной окружения"
+  },
+  "appAccountEnvironmentNote": {
+    "message": "Переменная окружения SA_* по-прежнему задаёт этот вход, поэтому Lurkloot продолжает использовать её, что бы вы ни делали здесь со входом и выходом. Чтобы использовать вход с этой страницы, удалите переменную и перезапустите Lurkloot."
+  },
+  "appAccountSignOut": {
+    "message": "Выйти"
+  },
+  "appAccountSignedOutDone": {
+    "message": "Вы вышли."
+  },
+  "appAccountSignedOutEnvironment": {
+    "message": "Вы вышли, но переменная окружения SA_* по-прежнему выполняет вход в Lurkloot."
+  },
+  "appAccountNothingToForget": {
+    "message": "Сохранённого входа для удаления не было."
+  },
+  "appRecommended": {
+    "message": "Рекомендуется"
+  },
+  "appTwitchBrowserLoginTitle": {
+    "message": "Войти через браузер"
+  },
+  "appTwitchBrowserLoginDescription": {
+    "message": "Видит все кампании дропов."
+  },
+  "appTwitchBrowserLoginStepOpen": {
+    "message": "Откройте страницу входа в Twitch и войдите."
+  },
+  "appTwitchBrowserLoginOpen": {
+    "message": "Открыть вход в Twitch"
+  },
+  "appTwitchBrowserLoginStepCopy": {
+    "message": "Затем Twitch перенаправит вас на $1. Скопируйте весь этот адрес из адресной строки."
+  },
+  "appTwitchBrowserLoginAddressLabel": {
+    "message": "Вставьте адрес, на который Twitch вас перенаправил"
+  },
+  "appTwitchBrowserLoginSubmit": {
+    "message": "Завершить вход"
+  },
+  "appTwitchBrowserLoginDone": {
+    "message": "Вход в Twitch выполнен."
+  },
+  "appTwitchBrowserLoginDoneAs": {
+    "message": "Вход в Twitch выполнен как $1."
+  },
+  "appTwitchBrowserLoginFallbackTitle": {
+    "message": "В адресе нет части #access_token?"
+  },
+  "appTwitchBrowserLoginFallbackBody": {
+    "message": "twitch.tv может убрать её из адресной строки почти сразу. Перед входом откройте инструменты разработчика браузера на вкладке Network и включите Preserve log. Затем войдите, отфильтруйте по access_token и скопируйте заголовок location из перенаправления id.twitch.tv. Вставьте его сюда."
+  },
+  "appTwitchSignInWindowStep": {
+    "message": "Войдите в Twitch в открывшемся окне. Оно закроется само, когда вы закончите."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "Войти в Twitch"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "Ожидание завершения входа…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "Окно входа было закрыто до завершения входа."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "Окно входа не смогло прочитать ответ Twitch в этой системе. Воспользуйтесь шагами ниже."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "Вставить адрес вместо этого"
+  },
+  "appTwitchDeviceLoginTitle": {
+    "message": "Войти по коду"
+  },
+  "appTwitchDeviceLoginDescription": {
+    "message": "Здесь не нужен вход в браузере, но Twitch показывает этот вход только для кампаний, которые вы уже начали."
+  },
+  "appKickDeviceLoginTitle": {
+    "message": "Привязать по коду с ТВ"
+  },
+  "appKickDeviceLoginDescription": {
+    "message": "Отсканируйте код телефоном в приложении Kick, где вы вошли в аккаунт, и подтвердите его там."
+  },
+  "appDeviceLoginStart": {
+    "message": "Получить код"
+  },
+  "appDeviceLoginOpen": {
+    "message": "Открыть ссылку"
+  },
+  "appDeviceLoginQrLabel": {
+    "message": "QR-код ссылки для входа"
+  },
+  "appKickDeviceLoginScan": {
+    "message": "Отсканируйте камерой телефона. Ссылка откроется в приложении Kick, а не в браузере компьютера."
+  },
+  "appDeviceLoginCode": {
+    "message": "Код"
+  },
+  "appDeviceLoginWaiting": {
+    "message": "Ожидание подтверждения кода…"
+  },
+  "appDeviceLoginCancel": {
+    "message": "Отмена"
+  },
+  "appDeviceLoginApproved": {
+    "message": "Вход выполнен."
+  },
+  "appDeviceLoginExpired": {
+    "message": "Срок действия кода истёк. Получите новый код, чтобы попробовать снова."
+  },
+  "appDeviceLoginFailed": {
+    "message": "Не удалось войти. Получите новый код, чтобы попробовать снова."
+  },
+  "appDeviceLoginCancelled": {
+    "message": "Вход отменён."
+  },
+  "appErrorInvalidRedirect": {
+    "message": "В этом адресе нет токена входа. Скопируйте полный адрес, на который вас перенаправил Twitch."
+  },
+  "appErrorLoginRejected": {
+    "message": "Twitch отклонил этот вход. Начните заново со страницы входа."
+  },
+  "appErrorUpstreamUnavailable": {
+    "message": "Не удалось связаться с Twitch или Kick. Попробуйте через минуту."
+  },
+  "appErrorPlatformUnavailable": {
+    "message": "Не удалось связаться с сервисом $1. Попробуйте через минуту."
+  },
+  "appErrorNetwork": {
+    "message": "Не удаётся связаться с Lurkloot. Работает ли ещё lurkloot serve?"
+  },
+  "appErrorUnauthorized": {
+    "message": "Токен доступа отклонён."
+  },
+  "appErrorGeneric": {
+    "message": "Запрос не выполнен ($1)."
+  },
+  "appErrorSettingsUnrepresentable": {
+    "message": "Lurkloot не может сохранить эту настройку в свой файл конфигурации: $1"
+  },
+  "appErrorSettingsInvalid": {
+    "message": "Lurkloot отклонил это значение: $1"
+  },
+  "appErrorSettingsNotSaved": {
+    "message": "Lurkloot не смог обновить файл конфигурации. Ничего не изменено."
+  },
+  "appErrorUnsupported": {
+    "message": "Lurkloot не может этого сделать здесь."
+  },
+  "appConnecting": {
+    "message": "Подключение к Lurkloot…"
+  },
+  "appUnreachableTitle": {
+    "message": "Не удаётся связаться с Lurkloot"
+  },
+  "appUnreachableBody": {
+    "message": "Запустите его командой lurkloot serve и попробуйте снова."
+  },
+  "appRetry": {
+    "message": "Повторить"
+  },
+  "appConnectionLost": {
+    "message": "Соединение с Lurkloot потеряно. Повторная попытка…"
+  },
+  "appDismiss": {
+    "message": "Закрыть"
+  },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 готов к установке."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "Перезапустить для обновления"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "Установка Lurkloot $1. По завершении приложение перезапустится."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Не удалось загрузить Lurkloot $1. Повторите попытку позже."
+  },
+  "appTokenTitle": {
+    "message": "Токен доступа"
+  },
+  "appTokenBody": {
+    "message": "Этому Lurkloot нужен токен доступа, то есть значение LURKLOOT_SERVE_TOKEN. Он хранится только в этой вкладке браузера."
+  },
+  "appTokenRejected": {
+    "message": "Токен отклонён. Проверьте его и попробуйте снова."
+  },
+  "appTokenLabel": {
+    "message": "Токен доступа"
+  },
+  "appTokenSubmit": {
+    "message": "Продолжить"
   }
 }

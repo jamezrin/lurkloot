@@ -36,21 +36,24 @@ import {
   type SettingsExportEnvelope,
 } from "@lurkloot/shared/settingsExport";
 import { normalizePlatformWatchSourcePriority } from "@lurkloot/shared/watchSources";
-import type {
-  CompatibilitySettings,
-  EngineSettings,
-  KickPlatformSettings,
-  Platform,
-  PlatformSettingsByPlatform,
-  PriorityMode,
-  TwitchPlatformSettings,
+import {
+  PLATFORMS,
+  type CompatibilitySettings,
+  type EngineSettings,
+  type KickPlatformSettings,
+  type Platform,
+  type PlatformSettingsByPlatform,
+  type PriorityMode,
+  type TwitchPlatformSettings,
 } from "@lurkloot/shared/models";
 
 // The CLI's own settings surface — intentionally decoupled from the extension's
 // ExtensionSettings. It only exposes settings that actually do something in the
 // headless, tabless watch path (direct HTTP heartbeats / Kick WebSocket; no
 // browser, no tabs). Anything that only matters with a real browser running is
-// rejected (see EXTENSION_ONLY_KEYS) so the config never carries inert knobs.
+// rejected (see EXTENSION_ONLY_KEYS). Every key it accepts must have an effect,
+// or be a known gap that warns at runtime and links its issue: the guard test
+// (tests/inertSettings.test.ts) fails for an accepted key with neither.
 // Per-platform settings reuse the extension's split platform types; the
 // top-level schema is deliberately not shared.
 export interface CliSettings {
@@ -79,10 +82,10 @@ export interface CliSettings {
   notifyNoDropsLeft: boolean;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;
+  twitchExtensions: EngineSettings["twitchExtensions"];
 }
 
 const PRIORITY_MODES: PriorityMode[] = ["ending_soonest", "lowest_availability"];
-const PLATFORMS: Platform[] = ["twitch", "kick"];
 
 // Defaults are derived from the shared DEFAULT_SETTINGS so there is a single
 // source of truth for values shared with the extension.
@@ -109,6 +112,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
     twitch: { ...DEFAULT_SETTINGS.platform.twitch, enabled: true },
     kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: true },
   },
+  twitchExtensions: structuredClone(DEFAULT_SETTINGS.twitchExtensions),
   compatibility: {
     twitch: { ...DEFAULT_SETTINGS.compatibility.twitch },
     kick: { ...DEFAULT_SETTINGS.compatibility.kick },
@@ -135,6 +139,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "notifyNoDropsLeft",
   "platform",
   "compatibility",
+  "twitchExtensions",
 ]);
 
 const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
@@ -184,6 +189,24 @@ const CLI_COMPATIBILITY_KEYS: Record<Platform, Set<string>> = {
   kick: new Set(["profile", "claimLinkHandling"]),
 };
 
+// Every settings path the CLI accepts, dotted (`platform.kick.alwaysEnterChat`).
+// The `platform` and `compatibility` containers are expanded into their keys.
+export function cliAcceptedSettingPaths(): string[] {
+  const paths = [...CLI_SETTING_KEYS].filter(
+    (key) => key !== "platform" && key !== "compatibility" && key !== "twitchExtensions",
+  );
+  for (const platform of PLATFORMS) {
+    for (const key of CLI_PLATFORM_KEYS[platform]) paths.push(`platform.${platform}.${key}`);
+    for (const key of CLI_COMPATIBILITY_KEYS[platform]) {
+      paths.push(`compatibility.${platform}.${key}`);
+    }
+  }
+  for (const [provider, settings] of Object.entries(DEFAULT_CLI_SETTINGS.twitchExtensions)) {
+    for (const key of Object.keys(settings)) paths.push(`twitchExtensions.${provider}.${key}`);
+  }
+  return paths;
+}
+
 // Settings that exist in the extension but are inert in the CLI's tabless path.
 // Called out by name so a config copy-pasted from the extension gets an
 // actionable error instead of a silently-ignored knob. `running` is deliberately
@@ -191,7 +214,6 @@ const CLI_COMPATIBILITY_KEYS: Record<Platform, Set<string>> = {
 // strips it (with a diagnostic) before this scan ever sees it. So is
 // `tablessMode`, which the CLI accepts and ignores (see withoutTablessMode).
 const EXTENSION_ONLY_KEYS = new Set<string>([
-  "twitchExtensions",
   "muteFarmingTabs",
   "keepFarmingVideosUnmuted",
   "pauseOnManualWatch",
@@ -203,6 +225,26 @@ const EXTENSION_ONLY_KEYS = new Set<string>([
   "githubStarNudgeStatus",
   "diagnosticLogging",
 ]);
+
+// One value the CLI settings rules reject, by dotted settings path.
+interface CliSettingsOffender {
+  path: string;
+  message: string;
+}
+
+// Thrown when the settings block breaks the CLI rules. The message lists every
+// offender; `paths` names them, so a caller can point at each one.
+export class CliSettingsValidationError extends Error {
+  readonly paths: string[];
+
+  constructor(offenders: readonly CliSettingsOffender[]) {
+    super(
+      `Invalid CLI settings:\n  - ${offenders.map((offender) => offender.message).join("\n  - ")}`,
+    );
+    this.name = "CliSettingsValidationError";
+    this.paths = [...new Set(offenders.map((offender) => offender.path))];
+  }
+}
 
 // A migration may rename a legacy key onto one the CLI rejects — `verboseLogging`
 // becomes `diagnosticLogging`, which is extension-only. Name the key the user
@@ -226,7 +268,7 @@ function describeOffender(key: string, diagnostics: CliSettingsDiagnostic[]): st
 // A value the CLI accepted but had to cut down to fit an engine limit. Unlike a
 // migration diagnostic, its message names what was dropped, so the user can
 // fix the config file that still lists it.
-export interface CliSettingsLimitDiagnostic {
+interface CliSettingsLimitDiagnostic {
   code: "limit_exceeded";
   path: string;
   message: string;
@@ -319,33 +361,60 @@ export function parseCliSettingsImportPayload(raw: unknown): CliSettingsParseRes
 // A kind the platform does not support is accepted on purpose: the v8 migration
 // can produce one, and normalizeRewardFilter drops it. Only values that name
 // nothing at all are errors.
-function rewardFilterOffenders(platform: string, raw: unknown): string[] {
+function rewardFilterOffenders(platform: string, raw: unknown): CliSettingsOffender[] {
   const path = `platform.${platform}.rewardFilter`;
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    return [`"${path}" must be a JSON object`];
+    return [{ path, message: `"${path}" must be a JSON object` }];
   }
-  const offenders: string[] = [];
+  const offenders: CliSettingsOffender[] = [];
   const filter = raw as Record<string, unknown>;
   const kindLists = ["kinds", "pinnedKinds", "favouriteKinds"];
   for (const key of Object.keys(filter)) {
     if (!kindLists.includes(key) && key !== "subscriptions")
-      offenders.push(`unknown setting "${key}" under ${path}`);
+      offenders.push({ path: `${path}.${key}`, message: `unknown setting "${key}" under ${path}` });
   }
   for (const key of kindLists) {
     if (!Object.hasOwn(filter, key)) continue;
     const kinds = filter[key];
     if (!Array.isArray(kinds) || !kinds.every((kind) => REWARD_KINDS.includes(kind as never))) {
-      offenders.push(`"${path}.${key}" must be an array of: ${REWARD_KINDS.join(", ")}`);
+      offenders.push({
+        path: `${path}.${key}`,
+        message: `"${path}.${key}" must be an array of: ${REWARD_KINDS.join(", ")}`,
+      });
     }
   }
   if (
     Object.hasOwn(filter, "subscriptions")
     && !SUBSCRIPTION_REWARD_MODES.includes(filter.subscriptions as never)
   ) {
-    offenders.push(
-      `"${path}.subscriptions" must be one of: ${SUBSCRIPTION_REWARD_MODES.join(", ")}`,
-    );
+    offenders.push({
+      path: `${path}.subscriptions`,
+      message: `"${path}.subscriptions" must be one of: ${SUBSCRIPTION_REWARD_MODES.join(", ")}`,
+    });
   }
+  return offenders;
+}
+
+function twitchExtensionOffenders(raw: unknown): CliSettingsOffender[] {
+  const defaults = DEFAULT_CLI_SETTINGS.twitchExtensions;
+  const offenders: CliSettingsOffender[] = [];
+  const check = (value: unknown, fields: object, path: string, providerBlock = false) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      offenders.push({ path, message: `"${path}" must be a JSON object` });
+      return;
+    }
+    for (const [key, entry] of Object.entries(value)) {
+      const child = `${path}.${key}`;
+      if (!Object.hasOwn(fields, key)) {
+        offenders.push({ path: child, message: `unknown setting "${child}"` });
+      } else if (providerBlock) {
+        check(entry, defaults[key as keyof typeof defaults], child);
+      } else if (typeof entry !== "boolean") {
+        offenders.push({ path: child, message: `"${child}" must be a boolean` });
+      }
+    }
+  };
+  check(raw, defaults, "twitchExtensions", true);
   return offenders;
 }
 
@@ -357,27 +426,34 @@ function parseMigratedCliSettings(
   value: Record<string, unknown>,
   diagnostics: CliSettingsDiagnostic[],
 ): CliSettings {
-  const offenders: string[] = [];
+  const offenders: CliSettingsOffender[] = [];
 
   for (const key of Object.keys(value)) {
-    if (!CLI_SETTING_KEYS.has(key)) offenders.push(describeOffender(key, diagnostics));
+    if (!CLI_SETTING_KEYS.has(key))
+      offenders.push({ path: key, message: describeOffender(key, diagnostics) });
   }
 
   const platformRaw = value.platform;
   if (platformRaw !== undefined) {
     if (platformRaw === null || typeof platformRaw !== "object" || Array.isArray(platformRaw)) {
-      offenders.push('"platform" must be a JSON object');
+      offenders.push({ path: "platform", message: '"platform" must be a JSON object' });
     } else {
       for (const [name, entry] of Object.entries(platformRaw as Record<string, unknown>)) {
         if (!PLATFORMS.includes(name as Platform)) {
-          offenders.push(`unknown platform "${name}" (expected one of: ${PLATFORMS.join(", ")})`);
+          offenders.push({
+            path: `platform.${name}`,
+            message: `unknown platform "${name}" (expected one of: ${PLATFORMS.join(", ")})`,
+          });
           continue;
         }
         if (entry && typeof entry === "object" && !Array.isArray(entry)) {
           const block = entry as Record<string, unknown>;
           for (const key of Object.keys(block)) {
             if (!CLI_PLATFORM_KEYS[name as Platform].has(key))
-              offenders.push(`unknown setting "${key}" under platform.${name}`);
+              offenders.push({
+                path: `platform.${name}.${key}`,
+                message: `unknown setting "${key}" under platform.${name}`,
+              });
           }
           // Checked by value, not just name: normalizeCategoryMode would
           // quietly fall back to "all" for a typo such as "exclude_all",
@@ -386,9 +462,10 @@ function parseMigratedCliSettings(
             Object.hasOwn(block, "categoryMode")
             && !CATEGORY_MODES.includes(block.categoryMode as never)
           ) {
-            offenders.push(
-              `"platform.${name}.categoryMode" must be one of: ${CATEGORY_MODES.join(", ")}`,
-            );
+            offenders.push({
+              path: `platform.${name}.categoryMode`,
+              message: `"platform.${name}.categoryMode" must be one of: ${CATEGORY_MODES.join(", ")}`,
+            });
           }
           if (Object.hasOwn(block, "rewardFilter")) {
             offenders.push(...rewardFilterOffenders(name, block.rewardFilter));
@@ -406,7 +483,10 @@ function parseMigratedCliSettings(
                 && (diagnostic.replacement === path || diagnostic.replacements?.includes(path)),
             )?.path;
             const subject = movedFrom ? `"${movedFrom}" (now "${path}")` : `"${path}"`;
-            offenders.push(`${subject} must be one of: ${UNLINKED_CAMPAIGN_MODES.join(", ")}`);
+            offenders.push({
+              path,
+              message: `${subject} must be one of: ${UNLINKED_CAMPAIGN_MODES.join(", ")}`,
+            });
           }
         }
       }
@@ -420,31 +500,39 @@ function parseMigratedCliSettings(
       || typeof compatibilityRaw !== "object"
       || Array.isArray(compatibilityRaw)
     ) {
-      offenders.push('"compatibility" must be a JSON object');
+      offenders.push({ path: "compatibility", message: '"compatibility" must be a JSON object' });
     } else {
       for (const [name, entry] of Object.entries(compatibilityRaw as Record<string, unknown>)) {
         if (!PLATFORMS.includes(name as Platform)) {
-          offenders.push(
-            `unknown compatibility platform "${name}" (expected one of: ${PLATFORMS.join(", ")})`,
-          );
+          offenders.push({
+            path: `compatibility.${name}`,
+            message: `unknown compatibility platform "${name}" (expected one of: ${PLATFORMS.join(", ")})`,
+          });
           continue;
         }
         if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
-          offenders.push(`"compatibility.${name}" must be a JSON object`);
+          offenders.push({
+            path: `compatibility.${name}`,
+            message: `"compatibility.${name}" must be a JSON object`,
+          });
           continue;
         }
         for (const key of Object.keys(entry as Record<string, unknown>)) {
           if (!CLI_COMPATIBILITY_KEYS[name as Platform].has(key)) {
-            offenders.push(`unknown setting "${key}" under compatibility.${name}`);
+            offenders.push({
+              path: `compatibility.${name}.${key}`,
+              message: `unknown setting "${key}" under compatibility.${name}`,
+            });
           }
         }
       }
     }
   }
 
-  if (offenders.length > 0) {
-    throw new Error(`Invalid CLI settings:\n  - ${offenders.join("\n  - ")}`);
-  }
+  if (value.twitchExtensions !== undefined)
+    offenders.push(...twitchExtensionOffenders(value.twitchExtensions));
+
+  if (offenders.length > 0) throw new CliSettingsValidationError(offenders);
 
   const v = value as Partial<EngineSettings>;
   return {
@@ -500,6 +588,13 @@ function parseMigratedCliSettings(
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
     platform: normalizePlatform(v.platform, v.idleWatchlistFallbackOnly, diagnostics),
     compatibility: normalizeCompatibility(v.compatibility),
+    twitchExtensions: {
+      nopixel: { ...DEFAULT_CLI_SETTINGS.twitchExtensions.nopixel, ...v.twitchExtensions?.nopixel },
+      fortnite: {
+        ...DEFAULT_CLI_SETTINGS.twitchExtensions.fortnite,
+        ...v.twitchExtensions?.fortnite,
+      },
+    },
   };
 }
 

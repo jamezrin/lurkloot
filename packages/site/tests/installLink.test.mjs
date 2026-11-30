@@ -43,6 +43,7 @@ test("marks every install button so Firefox visitors get Firefox Add-ons", async
     "index.html",
     "twitch-drops-farmer/index.html",
     "kick-drops-farmer/index.html",
+    "guide/getting-started/install/index.html",
   ]) {
     const html = await readFile(new URL(`../dist/${page}`, import.meta.url), "utf8");
     const anchors = [...html.matchAll(/<a\b[^>]*>/g)]

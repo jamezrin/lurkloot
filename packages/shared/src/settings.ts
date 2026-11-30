@@ -1,18 +1,19 @@
-import type {
-  AdFocusMode,
-  CategoryMode,
-  CategorySelection,
-  CompatibilitySettings,
-  EngineSettings,
-  ExtensionSettings,
-  GithubStarNudgeStatus,
-  KickPlatformSettings,
-  LanguageOverride,
-  Platform,
-  PriorityMode,
-  RateNudgeStatus,
-  SupportedLocale,
-  TwitchPlatformSettings,
+import {
+  PLATFORMS,
+  type AdFocusMode,
+  type CategoryMode,
+  type CategorySelection,
+  type CompatibilitySettings,
+  type EngineSettings,
+  type ExtensionSettings,
+  type GithubStarNudgeStatus,
+  type KickPlatformSettings,
+  type LanguageOverride,
+  type Platform,
+  type PriorityMode,
+  type RateNudgeStatus,
+  type SupportedLocale,
+  type TwitchPlatformSettings,
 } from "./models";
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
@@ -21,7 +22,6 @@ import {
   normalizePlatformWatchSourcePriority,
 } from "./watchSources";
 
-const FARMING_PLATFORMS: Platform[] = ["twitch", "kick"];
 const AD_FOCUS_MODES: AdFocusMode[] = ["none", "tab", "window"];
 const PRIORITY_MODES: PriorityMode[] = ["ending_soonest", "lowest_availability"];
 
@@ -175,6 +175,10 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       claimLinkHandling: "auto",
     },
   },
+  twitchExtensions: {
+    nopixel: { enabled: false, autoOpenPacks: false },
+    fortnite: { enabled: false, allowTakeovers: false },
+  },
   offlineRetryLimit: 3,
   tablessFallbackFailureLimit: 5,
   pollIntervalMinutes: 1,
@@ -191,10 +195,6 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
 // The extension's full defaults: the engine contract plus the host-only knobs.
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   ...DEFAULT_ENGINE_SETTINGS,
-  twitchExtensions: {
-    nopixel: { enabled: false, autoOpenPacks: false },
-    fortnite: { enabled: false, allowTakeovers: false },
-  },
   kickPageContextRecoverySuccesses: 3,
   muteFarmingTabs: true,
   keepFarmingVideosUnmuted: true,
@@ -384,6 +384,16 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       60,
       DEFAULT_ENGINE_SETTINGS.deadlineSafetyMarginMinutes,
     ),
+    twitchExtensions: {
+      nopixel: {
+        enabled: booleanOr(value?.twitchExtensions?.nopixel?.enabled, false),
+        autoOpenPacks: booleanOr(value?.twitchExtensions?.nopixel?.autoOpenPacks, false),
+      },
+      fortnite: {
+        enabled: booleanOr(value?.twitchExtensions?.fortnite?.enabled, false),
+        allowTakeovers: booleanOr(value?.twitchExtensions?.fortnite?.allowTakeovers, false),
+      },
+    },
     criticalFailurePromptEnabled: booleanOr(
       value?.criticalFailurePromptEnabled,
       DEFAULT_ENGINE_SETTINGS.criticalFailurePromptEnabled,
@@ -396,16 +406,6 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
 export function mergeSettings(value: Partial<ExtensionSettings> | undefined): ExtensionSettings {
   return {
     ...mergeEngineSettings(value),
-    twitchExtensions: {
-      nopixel: {
-        enabled: booleanOr(value?.twitchExtensions?.nopixel?.enabled, false),
-        autoOpenPacks: booleanOr(value?.twitchExtensions?.nopixel?.autoOpenPacks, false),
-      },
-      fortnite: {
-        enabled: booleanOr(value?.twitchExtensions?.fortnite?.enabled, false),
-        allowTakeovers: booleanOr(value?.twitchExtensions?.fortnite?.allowTakeovers, false),
-      },
-    },
     kickPageContextRecoverySuccesses: clampInteger(
       value?.kickPageContextRecoverySuccesses,
       1,
@@ -445,17 +445,19 @@ function normalizeLanguageOverride(value: LanguageOverride | undefined): Languag
     : DEFAULT_SETTINGS.languageOverride;
 }
 
-export function applySettingsPatch(
-  current: ExtensionSettings,
+// Layers a patch over settings without normalizing anything: each nested
+// block (platform, compatibility, twitchExtensions) is merged one level deep, and
+// every other key replaces the current value as given. Hosts normalize or
+// validate the result their own way: the extension through applySettingsPatch
+// below, the CLI against its config schema, which rejects what this keeps
+// (an extension-only key, a wrong type) instead of dropping it.
+export function overlaySettingsPatch<S extends EngineSettings>(
+  current: S,
   patch: SettingsPatch,
-): ExtensionSettings {
-  return mergeSettings({
+): S & SettingsPatch {
+  const merged: S & SettingsPatch = {
     ...current,
     ...patch,
-    twitchExtensions: {
-      nopixel: { ...current.twitchExtensions.nopixel, ...patch.twitchExtensions?.nopixel },
-      fortnite: { ...current.twitchExtensions.fortnite, ...patch.twitchExtensions?.fortnite },
-    },
     platform: {
       ...current.platform,
       twitch: {
@@ -467,6 +469,12 @@ export function applySettingsPatch(
         ...patch.platform?.kick,
       },
     },
+    twitchExtensions: {
+      ...current.twitchExtensions,
+      ...patch.twitchExtensions,
+      nopixel: { ...current.twitchExtensions.nopixel, ...patch.twitchExtensions?.nopixel },
+      fortnite: { ...current.twitchExtensions.fortnite, ...patch.twitchExtensions?.fortnite },
+    },
     compatibility: {
       twitch: {
         ...current.compatibility.twitch,
@@ -477,7 +485,15 @@ export function applySettingsPatch(
         ...patch.compatibility?.kick,
       },
     },
-  });
+  };
+  return merged;
+}
+
+export function applySettingsPatch(
+  current: ExtensionSettings,
+  patch: SettingsPatch,
+): ExtensionSettings {
+  return mergeSettings(overlaySettingsPatch(current, patch) as Partial<ExtensionSettings>);
 }
 
 function compatibilitySelectionOrAuto(value: unknown): string {
@@ -664,5 +680,5 @@ export function autoClaimChallengesFor(settings: EngineSettings, platform: Platf
 // former stored `running` master switch: a single source of truth cannot drift
 // out of step with the per-platform flags the way two of them could.
 export function isFarmingActive(settings: EngineSettings): boolean {
-  return FARMING_PLATFORMS.some((platform) => settings.platform[platform].enabled);
+  return PLATFORMS.some((platform) => settings.platform[platform].enabled);
 }

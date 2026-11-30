@@ -86,7 +86,7 @@ export const channel = (
   ...patch,
 });
 
-export class FakeDiscoverySignalController implements DiscoverySignalController {
+class FakeDiscoverySignalController implements DiscoverySignalController {
   readonly platform: Platform;
   targetKey: string | undefined;
   starts: DiscoverySignalTarget[] = [];
@@ -129,7 +129,7 @@ export class FakeDiscoverySignalController implements DiscoverySignalController 
   }
 }
 
-export class FakeChannelPointsPushController {
+class FakeChannelPointsPushController {
   claimsSubscribed = false;
   starts = 0;
   stops = 0;
@@ -254,6 +254,8 @@ export function integrityHeaders(integrity: TwitchIntegrity): IntegrityHeader[] 
     { name: "Client-Integrity", value: integrity.integrity },
     { name: "Client-Session-Id", value: integrity.clientSessionId },
     { name: "X-Device-Id", value: integrity.deviceId },
+    // A signed-in page's request; without it the capture is ignored.
+    { name: "Authorization", value: "OAuth test-session" },
   ];
 }
 
@@ -269,10 +271,7 @@ export function notFarming<T extends ExtensionSettings>(settings: T): T {
   return withPlatformsEnabled(settings, false);
 }
 
-export function withPlatformsEnabled<T extends ExtensionSettings>(
-  settings: T,
-  enabled: boolean,
-): T {
+function withPlatformsEnabled<T extends ExtensionSettings>(settings: T, enabled: boolean): T {
   return {
     ...settings,
     platform: {
@@ -283,7 +282,7 @@ export function withPlatformsEnabled<T extends ExtensionSettings>(
   };
 }
 
-export function adapter(platform: Platform): PlatformAdapter {
+function adapter(platform: Platform): PlatformAdapter {
   return {
     platform,
     checkAuthHealth: vi.fn(async () => ({ status: "healthy" as const })),
@@ -296,7 +295,7 @@ export function adapter(platform: Platform): PlatformAdapter {
 
 // The host's watch tabs, one pair of mocks per platform (#598). The flat
 // openWatchTab/stopWatchTab mocks the controller calls dispatch to these.
-export function watchTabMocks(platform: Platform) {
+function watchTabMocks(platform: Platform) {
   return {
     open: vi.fn(
       async (
@@ -371,6 +370,7 @@ export function harness(
     wait?: (ms: number, signal: AbortSignal) => Promise<void>;
     checkCredentialAvailability?: (platform: Platform) => Promise<CredentialAvailability>;
     authProbeTimeoutMs?: number;
+    credentialLookupTimeoutMs?: number;
     loadTwitchIntegrity?: () => Promise<TwitchIntegrity | undefined>;
     saveTwitchIntegrity?: (value: TwitchIntegrity) => Promise<void>;
     saveSettings?: (value: ExtensionSettings) => Promise<void>;
@@ -534,6 +534,9 @@ export function harness(
     ...(overrides.authProbeTimeoutMs === undefined
       ? {}
       : { authProbeTimeoutMs: overrides.authProbeTimeoutMs }),
+    ...(overrides.credentialLookupTimeoutMs === undefined
+      ? {}
+      : { credentialLookupTimeoutMs: overrides.credentialLookupTimeoutMs }),
     ...(overrides.loadTwitchIntegrity
       ? { loadTwitchIntegrity: vi.fn(overrides.loadTwitchIntegrity) }
       : {}),

@@ -6,7 +6,7 @@
     "message": "Lurkloot - Farmer Drop Twitch & Kick"
   },
   "extensionDescription": {
-    "message": "Farm drop Twitch dan Kick lewat sesi browser biasa, tab bisu yang terlihat, dan mode hemat sumber daya opsional."
+    "message": "Farm drop Twitch dan Kick otomatis. Pilih stream, pantau progres, lalu klaim hadiah saat Anda melakukan hal lain."
   },
   "toolbarTitleOff": {
     "message": "Farm sedang nonaktif"
@@ -104,6 +104,12 @@
   "navGroupDrops": {
     "message": "Drops"
   },
+  "navSidebarCollapse": {
+    "message": "Ciutkan bilah sisi"
+  },
+  "navSidebarExpand": {
+    "message": "Perluas bilah sisi"
+  },
   "navQueue": {
     "message": "Antrean"
   },
@@ -142,6 +148,9 @@
   },
   "queueSkippedByFilter": {
     "message": "$1 di luar filter hadiah Anda"
+  },
+  "queueSkippedGuide": {
+    "message": "Mengapa kampanye dilewati?"
   },
   "queueActionRequired": {
     "message": "Perlu tindakan"
@@ -203,15 +212,6 @@
   "settingsSearchNoResults": {
     "message": "Tidak ada pengaturan yang cocok dengan “$1”."
   },
-  "settingsPlatformSettings": {
-    "message": "Pengaturan $1"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "Tampilkan pengaturan lanjutan"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "Lompat ke bagian"
-  },
   "settingsSectionAdvancedActions": {
     "message": "Tindakan lanjutan"
   },
@@ -220,9 +220,6 @@
   },
   "activityTitle": {
     "message": "Aktivitas"
-  },
-  "activeStatus": {
-    "message": "Aktif"
   },
   "pausedStatus": {
     "message": "Dijeda"
@@ -233,26 +230,17 @@
   "openInventory": {
     "message": "Buka inventaris"
   },
-  "openActivity": {
-    "message": "Buka aktivitas"
-  },
-  "closeActivity": {
-    "message": "Tutup aktivitas"
+  "openGuide": {
+    "message": "Panduan pengguna"
   },
   "openSettings": {
     "message": "Buka pengaturan"
-  },
-  "closeSettings": {
-    "message": "Tutup pengaturan"
   },
   "back": {
     "message": "Kembali"
   },
   "loading": {
     "message": "Memuat"
-  },
-  "dropsTab": {
-    "message": "Drops"
   },
   "watchlistTab": {
     "message": "Daftar pantau"
@@ -452,9 +440,6 @@
   "campaignSearchNoResults": {
     "message": "Tidak ada kampanye yang cocok dengan “$1”."
   },
-  "closeSearch": {
-    "message": "Tutup pencarian"
-  },
   "search": {
     "message": "Cari"
   },
@@ -496,9 +481,6 @@
   },
   "notLinked": {
     "message": "Belum ditautkan"
-  },
-  "subscriptionCampaigns": {
-    "message": "Kampanye langganan"
   },
   "subscriptionRequired": {
     "message": "Langganan diperlukan"
@@ -578,9 +560,6 @@
   "finished": {
     "message": "Selesai"
   },
-  "completedCampaigns": {
-    "message": "Selesai"
-  },
   "upcomingPill": {
     "message": "Akan datang"
   },
@@ -650,9 +629,6 @@
   "viewerCount": {
     "message": "$1 penonton"
   },
-  "settingsGeneralTitle": {
-    "message": "Pengaturan umum"
-  },
   "settingsGeneralDescription": {
     "message": "Bahasa, startup, dan perilaku popup."
   },
@@ -671,9 +647,6 @@
   "autoStartDescription": {
     "message": "Mulai farming segera setelah ekstensi dimuat."
   },
-  "notificationsTitle": {
-    "message": "Notifikasi"
-  },
   "notificationsDescription": {
     "message": "Peringatan saat hadiah siap atau kampanye selesai."
   },
@@ -691,9 +664,6 @@
   },
   "noDropsLeftDescription": {
     "message": "Beritahu saat semua kampanye aktif habis."
-  },
-  "dropsSettingsTitle": {
-    "message": "Drops"
   },
   "dropsSettingsDescription": {
     "message": "Klaim, kelayakan, prioritas, dan visibilitas kampanye."
@@ -719,23 +689,11 @@
   "lowAvailabilityFirst": {
     "message": "Ketersediaan rendah dulu"
   },
-  "watchlistSettingsTitle": {
-    "message": "Daftar pantau"
-  },
-  "watchlistSettingsDescription": {
-    "message": "Saluran cadangan saat tidak ada drop yang memenuhi syarat."
-  },
   "preferKnownChannelsTitle": {
     "message": "Utamakan saluran yang diikuti dan daftar pantau"
   },
   "preferKnownChannelsDescription": {
     "message": "Saat drop tersedia di beberapa saluran, pilih yang Anda ikuti atau ada di daftar pantau, bukan yang asing."
-  },
-  "platformSettingsTitle": {
-    "message": "Pengaturan platform"
-  },
-  "farmingTabsTitle": {
-    "message": "Tab farming"
   },
   "farmingTabsDescription": {
     "message": "Kontrol farming lewat tab video. Kontrol per tab dinonaktifkan saat mode hemat tanpa tab aktif."
@@ -808,9 +766,6 @@
   },
   "tabAndWindow": {
     "message": "Tab + jendela"
-  },
-  "advancedTitle": {
-    "message": "Lanjutan"
   },
   "advancedDescription": {
     "message": "Ubah hanya jika Anda paham — mengontrol perilaku scheduler dan logging tingkat rendah."
@@ -953,17 +908,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "Tidak ada hadiah di kampanye ini yang bisa di-farm saat ini."
   },
-  "automationSectionTitle": {
-    "message": "Otomatisasi"
-  },
-  "farmOnPlatform": {
-    "message": "Farm drop dan tonton saluran daftar pantau di $1."
-  },
   "enabled": {
     "message": "Diaktifkan"
-  },
-  "watchlistEditHint": {
-    "message": "Edit dari tab Daftar pantau setelah memilih $1."
   },
   "autoClaimChannelPointsTitle": {
     "message": "Klaim channel points otomatis"
@@ -1058,9 +1004,6 @@
   "includeCategoriesInstruction": {
     "message": "Hanya kategori ini yang di-farm di $1."
   },
-  "categoriesToFarm": {
-    "message": "Kategori untuk di-farm"
-  },
   "noCategoriesSelected": {
     "message": "Tidak ada kategori dipilih — tidak ada yang akan di-farm di $1. Tambahkan kategori di bawah."
   },
@@ -1078,15 +1021,6 @@
   },
   "noCategoriesFound": {
     "message": "Kategori tidak ditemukan."
-  },
-  "alreadyAdded": {
-    "message": "Sudah ditambahkan."
-  },
-  "activityLogLevelsTitle": {
-    "message": "Level log aktivitas"
-  },
-  "activityLogLevelsDescription": {
-    "message": "Pilih level yang dicatat di log Aktivitas. Error selalu disimpan."
   },
   "rewardFilterTitle": {
     "message": "Hadiah untuk di-farm"
@@ -1391,6 +1325,9 @@
   "rateNudgeBody": {
     "message": "Ulasan singkat di Chrome Web Store sangat membantu."
   },
+  "rateNudgeBodyFirefox": {
+    "message": "Ulasan singkat di Firefox Add-ons sangat membantu."
+  },
   "rateNudgeAction": {
     "message": "Beri rating"
   },
@@ -1411,9 +1348,6 @@
   },
   "cliExportTitle": {
     "message": "CLI headless"
-  },
-  "cliExportDescription": {
-    "message": "Jalankan farming drop di server atau Docker dengan CLI Lurkloot, memakai sesi login browser ini."
   },
   "cliExportHint": {
     "message": "Mengekspor token sesi Twitch dan Kick agar “login --import” CLI bisa memakainya. Jaga file tetap pribadi — siapa pun yang memilikinya bisa memakai sesi Anda."
@@ -1528,9 +1462,6 @@
   },
   "activitySessionOutside": {
     "message": "Di luar sesi"
-  },
-  "activitySessionEarlier": {
-    "message": "Sebelumnya"
   },
   "activitySessionEmpty": {
     "message": "Belum ada yang didapat. Hadiah dan poin akan muncul di sini saat didapatkan."
@@ -2138,9 +2069,6 @@
   "campaignRewardsProgress": {
     "message": "$1 dari $2 hadiah"
   },
-  "campaignTimeLeft": {
-    "message": "$1 tersisa"
-  },
   "campaignFactStarts": {
     "message": "Mulai"
   },
@@ -2357,9 +2285,6 @@
   "gamesNoMoreResults": {
     "message": "Tidak ada game lain ditemukan."
   },
-  "navBeta": {
-    "message": "Beta"
-  },
   "navExtensions": {
     "message": "Ekstensi"
   },
@@ -2398,5 +2323,242 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "Satu jalur hanya mengevolusi lencana yang sudah kamu miliki. Tanpa lencana itu, menonton tidak menghasilkan apa-apa."
+  },
+  "activityNoHistoryTitle": {
+    "message": "Belum ada riwayat aktivitas di sini"
+  },
+  "activityNoHistoryBody": {
+    "message": "Lurkloot mencatat apa yang dilakukannya di sini, bukan di riwayat yang bisa Anda telusuri. Di bawah ini apa yang sedang dilakukannya sekarang."
+  },
+  "activityLastCheck": {
+    "message": "Pemeriksaan terakhir"
+  },
+  "activityNoCheckYet": {
+    "message": "Belum"
+  },
+  "appNavAccounts": {
+    "message": "Akun"
+  },
+  "windowAccountTitle": {
+    "message": "Akun $1"
+  },
+  "windowAccountManage": {
+    "message": "Kelola akun"
+  },
+  "appAccountsIntro": {
+    "message": "Masukkan Lurkloot ke Twitch dan Kick. Sesi masuk Anda disimpan di penyimpanan pribadi Lurkloot di mesin tempat ia berjalan. Halaman ini tidak pernah menampilkan atau menyimpan token."
+  },
+  "appAccountSignedIn": {
+    "message": "Sudah masuk"
+  },
+  "appAccountChecking": {
+    "message": "Memeriksa…"
+  },
+  "appAccountSignedOut": {
+    "message": "Belum masuk"
+  },
+  "appAccountRejected": {
+    "message": "Masuk tidak lagi valid"
+  },
+  "appAccountUnavailable": {
+    "message": "Tidak bisa diperiksa sekarang"
+  },
+  "appAccountSourceStored": {
+    "message": "Disimpan oleh Lurkloot"
+  },
+  "appAccountSourceEnvironment": {
+    "message": "Dari variabel lingkungan"
+  },
+  "appAccountEnvironmentNote": {
+    "message": "Variabel lingkungan SA_* masih menyediakan masuk ini, jadi Lurkloot terus memakainya apa pun yang Anda masuk atau keluarkan di sini. Hapus variabel itu dan mulai ulang Lurkloot untuk memakai masuk dari halaman ini."
+  },
+  "appAccountSignOut": {
+    "message": "Keluar"
+  },
+  "appAccountSignedOutDone": {
+    "message": "Sudah keluar."
+  },
+  "appAccountSignedOutEnvironment": {
+    "message": "Sudah keluar, tetapi variabel lingkungan SA_* masih memasukkan Lurkloot."
+  },
+  "appAccountNothingToForget": {
+    "message": "Tidak ada masuk tersimpan untuk dihapus."
+  },
+  "appRecommended": {
+    "message": "Disarankan"
+  },
+  "appTwitchBrowserLoginTitle": {
+    "message": "Masuk dengan browser Anda"
+  },
+  "appTwitchBrowserLoginDescription": {
+    "message": "Melihat setiap kampanye drop."
+  },
+  "appTwitchBrowserLoginStepOpen": {
+    "message": "Buka halaman masuk Twitch dan masuk."
+  },
+  "appTwitchBrowserLoginOpen": {
+    "message": "Buka masuk Twitch"
+  },
+  "appTwitchBrowserLoginStepCopy": {
+    "message": "Twitch kemudian mengarahkan Anda ke $1. Salin seluruh alamat itu dari bilah alamat."
+  },
+  "appTwitchBrowserLoginAddressLabel": {
+    "message": "Tempel alamat tempat Twitch mengarahkan Anda"
+  },
+  "appTwitchBrowserLoginSubmit": {
+    "message": "Selesaikan masuk"
+  },
+  "appTwitchBrowserLoginDone": {
+    "message": "Sudah masuk ke Twitch."
+  },
+  "appTwitchBrowserLoginDoneAs": {
+    "message": "Sudah masuk ke Twitch sebagai $1."
+  },
+  "appTwitchBrowserLoginFallbackTitle": {
+    "message": "Alamatnya tidak punya bagian #access_token?"
+  },
+  "appTwitchBrowserLoginFallbackBody": {
+    "message": "twitch.tv bisa menghapus bagian itu dari bilah alamat hampir seketika. Sebelum masuk, buka DevTools browser pada tab Network dan aktifkan Preserve log. Lalu masuk, filter dengan access_token, dan salin nilai location dari redirect id.twitch.tv. Tempel nilai itu di sini sebagai gantinya."
+  },
+  "appTwitchSignInWindowStep": {
+    "message": "Masuk ke Twitch di jendela yang terbuka. Jendela akan tertutup sendiri saat Anda selesai."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "Masuk ke Twitch"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "Menunggu Anda menyelesaikan masuk…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "Jendela masuk ditutup sebelum Anda selesai."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "Jendela masuk tidak dapat membaca jawaban Twitch di sistem ini. Gunakan langkah di bawah sebagai gantinya."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "Tempel alamat sebagai gantinya"
+  },
+  "appTwitchDeviceLoginTitle": {
+    "message": "Masuk dengan kode"
+  },
+  "appTwitchDeviceLoginDescription": {
+    "message": "Tidak perlu masuk lewat browser di sini, tetapi Twitch hanya menampilkan masuk ini untuk kampanye yang sudah Anda mulai."
+  },
+  "appKickDeviceLoginTitle": {
+    "message": "Tautkan dengan kode TV"
+  },
+  "appKickDeviceLoginDescription": {
+    "message": "Pindai kode dengan ponsel Anda, di aplikasi Kick tempat Anda sudah masuk, lalu konfirmasi di sana."
+  },
+  "appDeviceLoginStart": {
+    "message": "Dapatkan kode"
+  },
+  "appDeviceLoginOpen": {
+    "message": "Buka tautan"
+  },
+  "appDeviceLoginQrLabel": {
+    "message": "Kode QR untuk tautan masuk"
+  },
+  "appKickDeviceLoginScan": {
+    "message": "Pindai ini dengan kamera ponsel Anda. Tautan akan terbuka di aplikasi Kick, bukan di peramban komputer."
+  },
+  "appDeviceLoginCode": {
+    "message": "Kode"
+  },
+  "appDeviceLoginWaiting": {
+    "message": "Menunggu Anda mengonfirmasi kode…"
+  },
+  "appDeviceLoginCancel": {
+    "message": "Batal"
+  },
+  "appDeviceLoginApproved": {
+    "message": "Sudah masuk."
+  },
+  "appDeviceLoginExpired": {
+    "message": "Kode sudah kedaluwarsa. Dapatkan kode baru untuk mencoba lagi."
+  },
+  "appDeviceLoginFailed": {
+    "message": "Masuk gagal. Dapatkan kode baru untuk mencoba lagi."
+  },
+  "appDeviceLoginCancelled": {
+    "message": "Masuk dibatalkan."
+  },
+  "appErrorInvalidRedirect": {
+    "message": "Alamat itu tidak memiliki token masuk. Salin seluruh alamat yang dikirim Twitch kepada Anda."
+  },
+  "appErrorLoginRejected": {
+    "message": "Twitch menolak masuk ini. Mulai lagi dari halaman masuk."
+  },
+  "appErrorUpstreamUnavailable": {
+    "message": "Tidak dapat menjangkau Twitch atau Kick. Coba lagi sebentar lagi."
+  },
+  "appErrorPlatformUnavailable": {
+    "message": "Tidak dapat menjangkau $1. Coba lagi sebentar lagi."
+  },
+  "appErrorNetwork": {
+    "message": "Tidak dapat menjangkau Lurkloot. Apakah lurkloot serve masih berjalan?"
+  },
+  "appErrorUnauthorized": {
+    "message": "Token akses ditolak."
+  },
+  "appErrorGeneric": {
+    "message": "Permintaan gagal ($1)."
+  },
+  "appErrorSettingsUnrepresentable": {
+    "message": "Lurkloot tidak bisa menyimpan pengaturan ini ke file konfigurasinya: $1"
+  },
+  "appErrorSettingsInvalid": {
+    "message": "Lurkloot menolak nilai ini: $1"
+  },
+  "appErrorSettingsNotSaved": {
+    "message": "Lurkloot tidak dapat memperbarui file konfigurasinya. Tidak ada yang diubah."
+  },
+  "appErrorUnsupported": {
+    "message": "Lurkloot tidak bisa melakukan itu di sini."
+  },
+  "appConnecting": {
+    "message": "Menghubungkan ke Lurkloot…"
+  },
+  "appUnreachableTitle": {
+    "message": "Tidak dapat menjangkau Lurkloot"
+  },
+  "appUnreachableBody": {
+    "message": "Jalankan dengan lurkloot serve, lalu coba lagi."
+  },
+  "appRetry": {
+    "message": "Coba lagi"
+  },
+  "appConnectionLost": {
+    "message": "Koneksi ke Lurkloot terputus. Mencoba lagi…"
+  },
+  "appDismiss": {
+    "message": "Tutup"
+  },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 siap dipasang."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "Mulai ulang untuk memperbarui"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "Memasang Lurkloot $1. Aplikasi akan dimulai ulang setelah selesai."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Lurkloot $1 tidak dapat diunduh. Coba lagi nanti."
+  },
+  "appTokenTitle": {
+    "message": "Token akses"
+  },
+  "appTokenBody": {
+    "message": "Lurkloot ini memerlukan token aksesnya, yaitu nilai LURKLOOT_SERVE_TOKEN. Token hanya disimpan di tab browser ini."
+  },
+  "appTokenRejected": {
+    "message": "Token itu ditolak. Periksa dan coba lagi."
+  },
+  "appTokenLabel": {
+    "message": "Token akses"
+  },
+  "appTokenSubmit": {
+    "message": "Lanjutkan"
   }
 }

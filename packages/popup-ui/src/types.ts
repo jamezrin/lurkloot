@@ -124,7 +124,7 @@ export type CampaignStats = {
   complete: boolean;
 };
 
-export type CampaignTimelineMarker = {
+type CampaignTimelineMarker = {
   id: string;
   name: string;
   // Where on the campaign's watch timeline the reward becomes claimable, 0–1.
@@ -209,8 +209,6 @@ export type CampaignView = {
 
 export type TFunction = (key: string, substitutions?: string | string[]) => string;
 
-export type ScreenshotLayout = "hero" | "extras" | "steps" | "settings" | "updated";
-
 type ScreenshotCopy = {
   glow: string;
   eyebrowKey: string;
@@ -224,7 +222,7 @@ export type ScreenshotPopupVariant = ScreenshotCopy & {
   view: "drops" | "settings" | "watchlist";
 };
 
-export type ScreenshotMarketingVariant = ScreenshotCopy & {
+type ScreenshotMarketingVariant = ScreenshotCopy & {
   layout: "updated";
 };
 
@@ -237,6 +235,8 @@ export function variantShowsPopup(variant: ScreenshotVariant): variant is Screen
 /** Who the first-run tour is offered to: someone who just installed, or an
  * existing user who has just updated. Only the welcome copy differs. */
 export type OnboardingAudience = "new" | "returning";
+
+export type ReviewStore = "chrome-web-store" | "firefox-add-ons";
 
 export interface PopupAdapter {
   requestTwitchExtensionPermission?(provider: TwitchExtensionProviderId): Promise<boolean>;
@@ -275,6 +275,11 @@ export interface PopupAdapter {
   // it with a Blob URL; hosts that omit it (the site demo) hide Export all.
   downloadFile?(filename: string, contents: string, mimeType?: string): void;
   resetExtension?(): Promise<RuntimeSnapshot>;
+  // Optional: the store the rate nudge sends the user to review in. Omitted
+  // means the Chrome Web Store, which the Chromium build and the site demo
+  // are installed from. The Firefox build passes "firefox-add-ons". null
+  // hides the nudge, for a host that no store distributes.
+  reviewStore?: ReviewStore | null;
   compatibilityRegistry?: PopupCompatibilityRegistry;
   resolveCompatibility?(settings: CompatibilitySettings): PopupCompatibilityResolution;
   // Optional: what this host supports. Omitted means every capability, which

@@ -6,7 +6,7 @@
     "message": "Lurkloot - Twitch & Kick ドロップファーマー"
   },
   "extensionDescription": {
-    "message": "通常のブラウザセッション、表示されたミュートタブ、オプションの低リソースモードで Twitch と Kick のドロップをファームします。"
+    "message": "Twitch と Kick のドロップを自動でファームします。配信を選び、進捗を追跡して、他の作業中も報酬を受け取ります。"
   },
   "toolbarTitleOff": {
     "message": "ファームはオフ"
@@ -104,6 +104,12 @@
   "navGroupDrops": {
     "message": "Drops"
   },
+  "navSidebarCollapse": {
+    "message": "サイドバーを折りたたむ"
+  },
+  "navSidebarExpand": {
+    "message": "サイドバーを展開"
+  },
   "navQueue": {
     "message": "キュー"
   },
@@ -142,6 +148,9 @@
   },
   "queueSkippedByFilter": {
     "message": "$1 は報酬フィルターの対象外"
+  },
+  "queueSkippedGuide": {
+    "message": "キャンペーンがスキップされる理由"
   },
   "queueActionRequired": {
     "message": "要対応"
@@ -203,15 +212,6 @@
   "settingsSearchNoResults": {
     "message": "「$1」に一致する設定はありません。"
   },
-  "settingsPlatformSettings": {
-    "message": "$1 の設定"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "詳細設定を表示"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "セクションへ移動"
-  },
   "settingsSectionAdvancedActions": {
     "message": "高度な操作"
   },
@@ -220,9 +220,6 @@
   },
   "activityTitle": {
     "message": "アクティビティ"
-  },
-  "activeStatus": {
-    "message": "有効"
   },
   "pausedStatus": {
     "message": "一時停止"
@@ -233,26 +230,17 @@
   "openInventory": {
     "message": "インベントリを開く"
   },
-  "openActivity": {
-    "message": "アクティビティを開く"
-  },
-  "closeActivity": {
-    "message": "アクティビティを閉じる"
+  "openGuide": {
+    "message": "ユーザーガイド"
   },
   "openSettings": {
     "message": "設定を開く"
-  },
-  "closeSettings": {
-    "message": "設定を閉じる"
   },
   "back": {
     "message": "戻る"
   },
   "loading": {
     "message": "読み込み中"
-  },
-  "dropsTab": {
-    "message": "Drops"
   },
   "watchlistTab": {
     "message": "ウォッチリスト"
@@ -452,9 +440,6 @@
   "campaignSearchNoResults": {
     "message": "「$1」に一致するキャンペーンはありません。"
   },
-  "closeSearch": {
-    "message": "検索を閉じる"
-  },
   "search": {
     "message": "検索"
   },
@@ -496,9 +481,6 @@
   },
   "notLinked": {
     "message": "未連携"
-  },
-  "subscriptionCampaigns": {
-    "message": "サブスクキャンペーン"
   },
   "subscriptionRequired": {
     "message": "サブスク登録が必要"
@@ -578,9 +560,6 @@
   "finished": {
     "message": "完了"
   },
-  "completedCampaigns": {
-    "message": "完了"
-  },
   "upcomingPill": {
     "message": "近日開始"
   },
@@ -650,9 +629,6 @@
   "viewerCount": {
     "message": "視聴者 $1 人"
   },
-  "settingsGeneralTitle": {
-    "message": "一般設定"
-  },
   "settingsGeneralDescription": {
     "message": "言語、起動時の動作、ポップアップの挙動。"
   },
@@ -671,9 +647,6 @@
   "autoStartDescription": {
     "message": "拡張機能の読み込み直後からファームを開始します。"
   },
-  "notificationsTitle": {
-    "message": "通知"
-  },
   "notificationsDescription": {
     "message": "報酬の準備ができたときやキャンペーンが終了したときに通知します。"
   },
@@ -691,9 +664,6 @@
   },
   "noDropsLeftDescription": {
     "message": "有効なキャンペーンがすべて終了したら通知します。"
-  },
-  "dropsSettingsTitle": {
-    "message": "Drops"
   },
   "dropsSettingsDescription": {
     "message": "受け取り、適格性、優先度、キャンペーンの表示。"
@@ -719,23 +689,11 @@
   "lowAvailabilityFirst": {
     "message": "配信が少ない順"
   },
-  "watchlistSettingsTitle": {
-    "message": "ウォッチリスト"
-  },
-  "watchlistSettingsDescription": {
-    "message": "対象ドロップがないときに使う予備チャンネル。"
-  },
   "preferKnownChannelsTitle": {
     "message": "フォロー中とウォッチリストを優先"
   },
   "preferKnownChannelsDescription": {
     "message": "ドロップが複数チャンネルで配信中のとき、フォロー中またはウォッチリストのチャンネルを未知のチャンネルより選びます。"
-  },
-  "platformSettingsTitle": {
-    "message": "プラットフォーム設定"
-  },
-  "farmingTabsTitle": {
-    "message": "ファーム用タブ"
   },
   "farmingTabsDescription": {
     "message": "動画タブでのファームの制御。タブレス低リソースモードが有効な間はタブ固有の設定は無効です。"
@@ -808,9 +766,6 @@
   },
   "tabAndWindow": {
     "message": "タブ + ウィンドウ"
-  },
-  "advancedTitle": {
-    "message": "詳細"
   },
   "advancedDescription": {
     "message": "内容を理解している場合のみ変更してください — 低レベルのスケジューラとログの動作を制御します。"
@@ -953,17 +908,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "このキャンペーンで現在ファームできる報酬はありません。"
   },
-  "automationSectionTitle": {
-    "message": "自動化"
-  },
-  "farmOnPlatform": {
-    "message": "$1 でドロップをファームし、ウォッチリストのチャンネルを視聴します。"
-  },
   "enabled": {
     "message": "有効"
-  },
-  "watchlistEditHint": {
-    "message": "$1 を選択したあと、ウォッチリストタブから編集できます。"
   },
   "autoClaimChannelPointsTitle": {
     "message": "チャンネルポイントを自動受け取り"
@@ -1058,9 +1004,6 @@
   "includeCategoriesInstruction": {
     "message": "$1 ではこれらのカテゴリのみファームします。"
   },
-  "categoriesToFarm": {
-    "message": "ファームするカテゴリ"
-  },
   "noCategoriesSelected": {
     "message": "カテゴリが選択されていません — $1 では何もファームされません。下からカテゴリを追加してください。"
   },
@@ -1078,15 +1021,6 @@
   },
   "noCategoriesFound": {
     "message": "カテゴリが見つかりません。"
-  },
-  "alreadyAdded": {
-    "message": "すでに追加済みです。"
-  },
-  "activityLogLevelsTitle": {
-    "message": "アクティビティログのレベル"
-  },
-  "activityLogLevelsDescription": {
-    "message": "アクティビティログに記録するレベルを選びます。エラーは常に保持されます。"
   },
   "rewardFilterTitle": {
     "message": "ファームする報酬"
@@ -1391,6 +1325,9 @@
   "rateNudgeBody": {
     "message": "Chrome Web Store での短いレビューが大きな助けになります。"
   },
+  "rateNudgeBodyFirefox": {
+    "message": "Firefox アドオンでの短いレビューが大きな助けになります。"
+  },
   "rateNudgeAction": {
     "message": "評価する"
   },
@@ -1411,9 +1348,6 @@
   },
   "cliExportTitle": {
     "message": "ヘッドレス CLI"
-  },
-  "cliExportDescription": {
-    "message": "このブラウザのログインセッションを使い、サーバーまたは Docker 上で Lurkloot CLI によりドロップをファームします。"
   },
   "cliExportHint": {
     "message": "Twitch と Kick のセッショントークンをエクスポートし、CLI の「login --import」で再利用できます。ファイルは秘密にしてください — 持っている人はあなたのセッションを使えます。"
@@ -1528,9 +1462,6 @@
   },
   "activitySessionOutside": {
     "message": "セッション外"
-  },
-  "activitySessionEarlier": {
-    "message": "それ以前"
   },
   "activitySessionEmpty": {
     "message": "まだ何も獲得していません。報酬とポイントは獲得すると、ここに表示されます。"
@@ -2138,9 +2069,6 @@
   "campaignRewardsProgress": {
     "message": "報酬 $1/$2"
   },
-  "campaignTimeLeft": {
-    "message": "残り $1"
-  },
   "campaignFactStarts": {
     "message": "開始"
   },
@@ -2357,9 +2285,6 @@
   "gamesNoMoreResults": {
     "message": "他のゲームは見つかりません。"
   },
-  "navBeta": {
-    "message": "Beta"
-  },
   "navExtensions": {
     "message": "拡張機能"
   },
@@ -2398,5 +2323,242 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "進化ラインは、すでに持っているバッジだけを進化させます。そのバッジがなければ、視聴しても何も獲得できません。"
+  },
+  "activityNoHistoryTitle": {
+    "message": "ここにアクティビティの履歴はありません"
+  },
+  "activityNoHistoryBody": {
+    "message": "Lurkloot は行ったことをここのログに記録します。閲覧できる履歴ではありません。下には、今実行中の内容が表示されます。"
+  },
+  "activityLastCheck": {
+    "message": "最後のチェック"
+  },
+  "activityNoCheckYet": {
+    "message": "まだです"
+  },
+  "appNavAccounts": {
+    "message": "アカウント"
+  },
+  "windowAccountTitle": {
+    "message": "$1 アカウント"
+  },
+  "windowAccountManage": {
+    "message": "アカウントを管理"
+  },
+  "appAccountsIntro": {
+    "message": "Lurkloot を Twitch と Kick にサインインさせます。サインイン情報は、Lurkloot を実行しているマシン上の Lurkloot 専用ストアに保存されます。このページがトークンを表示したり保存したりすることはありません。"
+  },
+  "appAccountSignedIn": {
+    "message": "サインイン済み"
+  },
+  "appAccountChecking": {
+    "message": "確認中…"
+  },
+  "appAccountSignedOut": {
+    "message": "サインインしていません"
+  },
+  "appAccountRejected": {
+    "message": "サインインが無効になりました"
+  },
+  "appAccountUnavailable": {
+    "message": "今は確認できません"
+  },
+  "appAccountSourceStored": {
+    "message": "Lurkloot が保存"
+  },
+  "appAccountSourceEnvironment": {
+    "message": "環境変数から"
+  },
+  "appAccountEnvironmentNote": {
+    "message": "SA_* 環境変数がこのサインインを提供し続けているため、ここでサインインやサインアウトをしても Lurkloot は引き続きそれを使用します。変数を削除して Lurkloot を再起動すると、このページのサインインが使われます。"
+  },
+  "appAccountSignOut": {
+    "message": "サインアウト"
+  },
+  "appAccountSignedOutDone": {
+    "message": "サインアウトしました。"
+  },
+  "appAccountSignedOutEnvironment": {
+    "message": "サインアウトしましたが、SA_* 環境変数が引き続き Lurkloot をサインインさせています。"
+  },
+  "appAccountNothingToForget": {
+    "message": "削除する保存済みのサインインはありませんでした。"
+  },
+  "appRecommended": {
+    "message": "おすすめ"
+  },
+  "appTwitchBrowserLoginTitle": {
+    "message": "ブラウザでサインイン"
+  },
+  "appTwitchBrowserLoginDescription": {
+    "message": "すべてのドロップキャンペーンが表示されます。"
+  },
+  "appTwitchBrowserLoginStepOpen": {
+    "message": "Twitch のサインインページを開き、サインインします。"
+  },
+  "appTwitchBrowserLoginOpen": {
+    "message": "Twitch のサインインを開く"
+  },
+  "appTwitchBrowserLoginStepCopy": {
+    "message": "その後 Twitch はあなたを $1 に移動させます。アドレスバーからアドレス全体をコピーしてください。"
+  },
+  "appTwitchBrowserLoginAddressLabel": {
+    "message": "Twitch が送信したアドレスを貼り付け"
+  },
+  "appTwitchBrowserLoginSubmit": {
+    "message": "サインインを完了"
+  },
+  "appTwitchBrowserLoginDone": {
+    "message": "Twitch にサインインしました。"
+  },
+  "appTwitchBrowserLoginDoneAs": {
+    "message": "$1 として Twitch にサインインしました。"
+  },
+  "appTwitchBrowserLoginFallbackTitle": {
+    "message": "アドレスに #access_token の部分がありませんか？"
+  },
+  "appTwitchBrowserLoginFallbackBody": {
+    "message": "twitch.tv は、ほぼすぐにアドレスバーからその部分を削除することがあります。サインインする前に、ブラウザの開発者ツールを開いて Network タブを表示し、Preserve log をオンにしてください。その後サインインし、access_token で絞り込んで、id.twitch.tv へのリダイレクトの location ヘッダーをコピーします。代わりにそれをここに貼り付けてください。"
+  },
+  "appTwitchSignInWindowStep": {
+    "message": "表示されるウィンドウで Twitch にサインインしてください。完了すると自動的に閉じます。"
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "Twitch にサインイン"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "サインインが完了するのを待っています…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "サインインを完了する前にサインインウィンドウが閉じられました。"
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "このシステムではサインインウィンドウが Twitch の応答を読み取れませんでした。代わりに下の手順を使用してください。"
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "代わりにアドレスを貼り付ける"
+  },
+  "appTwitchDeviceLoginTitle": {
+    "message": "コードでサインイン"
+  },
+  "appTwitchDeviceLoginDescription": {
+    "message": "ここではブラウザでのサインインは不要ですが、Twitch はこのサインインでは、すでに開始したキャンペーンしか表示しません。"
+  },
+  "appKickDeviceLoginTitle": {
+    "message": "TV コードでリンク"
+  },
+  "appKickDeviceLoginDescription": {
+    "message": "電話でコードをスキャンし、サインインしている Kick アプリで確認してください。"
+  },
+  "appDeviceLoginStart": {
+    "message": "コードを取得"
+  },
+  "appDeviceLoginOpen": {
+    "message": "リンクを開く"
+  },
+  "appDeviceLoginQrLabel": {
+    "message": "サインイン用リンクの QR コード"
+  },
+  "appKickDeviceLoginScan": {
+    "message": "スマートフォンのカメラでスキャンしてください。リンクは Kick アプリで開きます。コンピューターのブラウザーでは開きません。"
+  },
+  "appDeviceLoginCode": {
+    "message": "コード"
+  },
+  "appDeviceLoginWaiting": {
+    "message": "コードの確認を待っています…"
+  },
+  "appDeviceLoginCancel": {
+    "message": "キャンセル"
+  },
+  "appDeviceLoginApproved": {
+    "message": "サインインしました。"
+  },
+  "appDeviceLoginExpired": {
+    "message": "コードの有効期限が切れました。新しいコードを取得して、もう一度お試しください。"
+  },
+  "appDeviceLoginFailed": {
+    "message": "サインインに失敗しました。新しいコードを取得して、もう一度お試しください。"
+  },
+  "appDeviceLoginCancelled": {
+    "message": "サインインはキャンセルされました。"
+  },
+  "appErrorInvalidRedirect": {
+    "message": "そのアドレスにはサインイントークンがありません。Twitch が送信したアドレス全体をコピーしてください。"
+  },
+  "appErrorLoginRejected": {
+    "message": "Twitch がこのサインインを拒否しました。サインインページからやり直してください。"
+  },
+  "appErrorUpstreamUnavailable": {
+    "message": "Twitch または Kick に接続できませんでした。しばらくしてから、もう一度お試しください。"
+  },
+  "appErrorPlatformUnavailable": {
+    "message": "$1 に接続できませんでした。しばらくしてから、もう一度お試しください。"
+  },
+  "appErrorNetwork": {
+    "message": "Lurkloot に接続できません。lurkloot serve はまだ実行中ですか？"
+  },
+  "appErrorUnauthorized": {
+    "message": "アクセストークンが拒否されました。"
+  },
+  "appErrorGeneric": {
+    "message": "リクエストが失敗しました（$1）。"
+  },
+  "appErrorSettingsUnrepresentable": {
+    "message": "Lurkloot はこの設定を設定ファイルに保存できません: $1"
+  },
+  "appErrorSettingsInvalid": {
+    "message": "Lurkloot はこの値を受け付けませんでした: $1"
+  },
+  "appErrorSettingsNotSaved": {
+    "message": "Lurkloot は設定ファイルを更新できませんでした。何も変更されていません。"
+  },
+  "appErrorUnsupported": {
+    "message": "Lurkloot はここではその操作を行えません。"
+  },
+  "appConnecting": {
+    "message": "Lurkloot に接続しています…"
+  },
+  "appUnreachableTitle": {
+    "message": "Lurkloot に接続できません"
+  },
+  "appUnreachableBody": {
+    "message": "lurkloot serve で起動してから、もう一度お試しください。"
+  },
+  "appRetry": {
+    "message": "再試行"
+  },
+  "appConnectionLost": {
+    "message": "Lurkloot との接続が切れました。再試行しています…"
+  },
+  "appDismiss": {
+    "message": "閉じる"
+  },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 をインストールできます。"
+  },
+  "appDesktopUpdateRestart": {
+    "message": "再起動して更新"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "Lurkloot $1 をインストールしています。完了後に再起動します。"
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Lurkloot $1 をダウンロードできませんでした。後でもう一度お試しください。"
+  },
+  "appTokenTitle": {
+    "message": "アクセストークン"
+  },
+  "appTokenBody": {
+    "message": "この Lurkloot にはアクセストークンが必要です。値は LURKLOOT_SERVE_TOKEN のものです。このブラウザタブにのみ保持されます。"
+  },
+  "appTokenRejected": {
+    "message": "そのトークンは拒否されました。確認してから、もう一度お試しください。"
+  },
+  "appTokenLabel": {
+    "message": "アクセストークン"
+  },
+  "appTokenSubmit": {
+    "message": "続行"
   }
 }

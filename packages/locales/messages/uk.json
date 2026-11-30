@@ -6,7 +6,7 @@
     "message": "Lurkloot — фармер дропів Twitch і Kick"
   },
   "extensionDescription": {
-    "message": "Фарміть дропи Twitch і Kick через звичайні сесії браузера, видимі вкладки без звуку та необов’язковий режим низького споживання ресурсів."
+    "message": "Фарміть дропи Twitch та Kick автоматично. Обирає стрім, відстежує прогрес і забирає нагороди, поки ви зайняті."
   },
   "toolbarTitleOff": {
     "message": "Фарм вимкнено"
@@ -104,6 +104,12 @@
   "navGroupDrops": {
     "message": "Drops"
   },
+  "navSidebarCollapse": {
+    "message": "Згорнути бічну панель"
+  },
+  "navSidebarExpand": {
+    "message": "Розгорнути бічну панель"
+  },
   "navQueue": {
     "message": "Черга"
   },
@@ -142,6 +148,9 @@
   },
   "queueSkippedByFilter": {
     "message": "$1 поза вашим фільтром нагород"
+  },
+  "queueSkippedGuide": {
+    "message": "Чому кампанію пропущено?"
   },
   "queueActionRequired": {
     "message": "Потрібна дія"
@@ -203,15 +212,6 @@
   "settingsSearchNoResults": {
     "message": "Немає налаштувань за запитом «$1»."
   },
-  "settingsPlatformSettings": {
-    "message": "Налаштування $1"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "Показати додаткові налаштування"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "Перейти до розділу"
-  },
   "settingsSectionAdvancedActions": {
     "message": "Додаткові дії"
   },
@@ -220,9 +220,6 @@
   },
   "activityTitle": {
     "message": "Активність"
-  },
-  "activeStatus": {
-    "message": "Активно"
   },
   "pausedStatus": {
     "message": "На паузі"
@@ -233,26 +230,17 @@
   "openInventory": {
     "message": "Відкрити інвентар"
   },
-  "openActivity": {
-    "message": "Відкрити активність"
-  },
-  "closeActivity": {
-    "message": "Закрити активність"
+  "openGuide": {
+    "message": "Посібник користувача"
   },
   "openSettings": {
     "message": "Відкрити налаштування"
-  },
-  "closeSettings": {
-    "message": "Закрити налаштування"
   },
   "back": {
     "message": "Назад"
   },
   "loading": {
     "message": "Завантаження"
-  },
-  "dropsTab": {
-    "message": "Drops"
   },
   "watchlistTab": {
     "message": "Список перегляду"
@@ -452,9 +440,6 @@
   "campaignSearchNoResults": {
     "message": "Немає кампаній за запитом «$1»."
   },
-  "closeSearch": {
-    "message": "Закрити пошук"
-  },
   "search": {
     "message": "Пошук"
   },
@@ -496,9 +481,6 @@
   },
   "notLinked": {
     "message": "Не прив’язано"
-  },
-  "subscriptionCampaigns": {
-    "message": "Кампанії за підпискою"
   },
   "subscriptionRequired": {
     "message": "Потрібна підписка"
@@ -578,9 +560,6 @@
   "finished": {
     "message": "Завершені"
   },
-  "completedCampaigns": {
-    "message": "Завершені"
-  },
   "upcomingPill": {
     "message": "Незабаром"
   },
@@ -650,9 +629,6 @@
   "viewerCount": {
     "message": "$1 глядачів"
   },
-  "settingsGeneralTitle": {
-    "message": "Загальні налаштування"
-  },
   "settingsGeneralDescription": {
     "message": "Мова, запуск і поведінка спливаючого вікна."
   },
@@ -671,9 +647,6 @@
   "autoStartDescription": {
     "message": "Починає фарм одразу після завантаження розширення."
   },
-  "notificationsTitle": {
-    "message": "Сповіщення"
-  },
   "notificationsDescription": {
     "message": "Сповіщення, коли нагороди готові або кампанії завершуються."
   },
@@ -691,9 +664,6 @@
   },
   "noDropsLeftDescription": {
     "message": "Сповіщати, коли всі активні кампанії вичерпані."
-  },
-  "dropsSettingsTitle": {
-    "message": "Drops"
   },
   "dropsSettingsDescription": {
     "message": "Отримання, доступність, пріоритети та видимість кампаній."
@@ -719,23 +689,11 @@
   "lowAvailabilityFirst": {
     "message": "Спочатку низька доступність"
   },
-  "watchlistSettingsTitle": {
-    "message": "Список перегляду"
-  },
-  "watchlistSettingsDescription": {
-    "message": "Резервні канали, коли немає доступних дропів."
-  },
   "preferKnownChannelsTitle": {
     "message": "Надавати перевагу підписаним каналам і каналам зі списку перегляду"
   },
   "preferKnownChannelsDescription": {
     "message": "Коли дроп доступний на кількох каналах, обирає той, на який ви підписані або який є у списку перегляду, а не незнайомий."
-  },
-  "platformSettingsTitle": {
-    "message": "Налаштування платформи"
-  },
-  "farmingTabsTitle": {
-    "message": "Вкладки фарму"
   },
   "farmingTabsDescription": {
     "message": "Керування фармом через відеовкладки. Налаштування вкладок вимкнено, поки увімкнено режим без вкладок із низьким споживанням."
@@ -808,9 +766,6 @@
   },
   "tabAndWindow": {
     "message": "Вкладка + вікно"
-  },
-  "advancedTitle": {
-    "message": "Додатково"
   },
   "advancedDescription": {
     "message": "Змінюйте лише якщо розумієте наслідки — це низькорівневі налаштування планувальника та журналу."
@@ -953,17 +908,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "Зараз жодну нагороду цієї кампанії не можна фармити."
   },
-  "automationSectionTitle": {
-    "message": "Автоматизація"
-  },
-  "farmOnPlatform": {
-    "message": "Фармить дропи та дивиться канали зі списку перегляду на $1."
-  },
   "enabled": {
     "message": "Увімкнено"
-  },
-  "watchlistEditHint": {
-    "message": "Редагуйте їх на вкладці «Список перегляду» після вибору $1."
   },
   "autoClaimChannelPointsTitle": {
     "message": "Автозабір балів каналу"
@@ -1058,9 +1004,6 @@
   "includeCategoriesInstruction": {
     "message": "На $1 фармляться лише ці категорії."
   },
-  "categoriesToFarm": {
-    "message": "Категорії для фарму"
-  },
   "noCategoriesSelected": {
     "message": "Категорії не обрано — на $1 нічого не фармитиметься. Додайте категорії нижче."
   },
@@ -1078,15 +1021,6 @@
   },
   "noCategoriesFound": {
     "message": "Категорій не знайдено."
-  },
-  "alreadyAdded": {
-    "message": "Вже додано."
-  },
-  "activityLogLevelsTitle": {
-    "message": "Рівні журналу активності"
-  },
-  "activityLogLevelsDescription": {
-    "message": "Оберіть рівні для журналу активності. Помилки завжди зберігаються."
   },
   "rewardFilterTitle": {
     "message": "Нагороди для фарму"
@@ -1391,6 +1325,9 @@
   "rateNudgeBody": {
     "message": "Короткий відгук у Chrome Web Store дуже допомагає."
   },
+  "rateNudgeBodyFirefox": {
+    "message": "Короткий відгук у Додатках Firefox дуже допомагає."
+  },
   "rateNudgeAction": {
     "message": "Оцінити"
   },
@@ -1411,9 +1348,6 @@
   },
   "cliExportTitle": {
     "message": "CLI без браузера"
-  },
-  "cliExportDescription": {
-    "message": "Запускайте фарм дропів на сервері або в Docker через Lurkloot CLI, використовуючи сесію цього браузера."
   },
   "cliExportHint": {
     "message": "Експортує токени сесій Twitch і Kick, щоб «login --import» у CLI міг їх використати. Тримайте файл у секреті — хто має його, може використовувати ваші сесії."
@@ -1528,9 +1462,6 @@
   },
   "activitySessionOutside": {
     "message": "Поза сесією"
-  },
-  "activitySessionEarlier": {
-    "message": "Раніше"
   },
   "activitySessionEmpty": {
     "message": "Поки нічого не отримано. Нагороди та бали з'являтимуться тут у міру надходження."
@@ -2138,9 +2069,6 @@
   "campaignRewardsProgress": {
     "message": "$1 з $2 нагород"
   },
-  "campaignTimeLeft": {
-    "message": "Залишилося $1"
-  },
   "campaignFactStarts": {
     "message": "Початок"
   },
@@ -2357,9 +2285,6 @@
   "gamesNoMoreResults": {
     "message": "Інших ігор не знайдено."
   },
-  "navBeta": {
-    "message": "Beta"
-  },
   "navExtensions": {
     "message": "Розширення"
   },
@@ -2398,5 +2323,242 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "Лінія розвиває лише значок, який у вас уже є. Без нього перегляд нічого не дає."
+  },
+  "activityNoHistoryTitle": {
+    "message": "Історії активності тут немає"
+  },
+  "activityNoHistoryBody": {
+    "message": "Lurkloot записує свої дії до журналу тут, а не до історії для перегляду. Нижче показано, що він робить зараз."
+  },
+  "activityLastCheck": {
+    "message": "Остання перевірка"
+  },
+  "activityNoCheckYet": {
+    "message": "Ще немає"
+  },
+  "appNavAccounts": {
+    "message": "Облікові записи"
+  },
+  "windowAccountTitle": {
+    "message": "Обліковий запис $1"
+  },
+  "windowAccountManage": {
+    "message": "Керувати обліковими записами"
+  },
+  "appAccountsIntro": {
+    "message": "Увійдіть до Lurkloot у Twitch і Kick. Ваш вхід зберігається в приватному сховищі Lurkloot на комп’ютері, де він працює. Ця сторінка ніколи не показує і не зберігає токени."
+  },
+  "appAccountSignedIn": {
+    "message": "Вхід виконано"
+  },
+  "appAccountChecking": {
+    "message": "Перевірка…"
+  },
+  "appAccountSignedOut": {
+    "message": "Вхід не виконано"
+  },
+  "appAccountRejected": {
+    "message": "Вхід більше не дійсний"
+  },
+  "appAccountUnavailable": {
+    "message": "Зараз не можна перевірити"
+  },
+  "appAccountSourceStored": {
+    "message": "Збережено Lurkloot"
+  },
+  "appAccountSourceEnvironment": {
+    "message": "Зі змінної середовища"
+  },
+  "appAccountEnvironmentNote": {
+    "message": "Змінна середовища SA_* досі задає цей вхід, тож Lurkloot продовжує його використовувати, що б ви не робили тут зі входом і виходом. Щоб користуватися входом із цієї сторінки, видаліть змінну й перезапустіть Lurkloot."
+  },
+  "appAccountSignOut": {
+    "message": "Вийти"
+  },
+  "appAccountSignedOutDone": {
+    "message": "Ви вийшли."
+  },
+  "appAccountSignedOutEnvironment": {
+    "message": "Ви вийшли, але змінна середовища SA_* досі входить до Lurkloot."
+  },
+  "appAccountNothingToForget": {
+    "message": "Збереженого входу, який можна було б видалити, не було."
+  },
+  "appRecommended": {
+    "message": "Рекомендовано"
+  },
+  "appTwitchBrowserLoginTitle": {
+    "message": "Увійти через браузер"
+  },
+  "appTwitchBrowserLoginDescription": {
+    "message": "Бачить усі кампанії дропів."
+  },
+  "appTwitchBrowserLoginStepOpen": {
+    "message": "Відкрийте сторінку входу в Twitch і увійдіть."
+  },
+  "appTwitchBrowserLoginOpen": {
+    "message": "Відкрити вхід у Twitch"
+  },
+  "appTwitchBrowserLoginStepCopy": {
+    "message": "Потім Twitch перенаправить вас на $1. Скопіюйте всю цю адресу з адресного рядка."
+  },
+  "appTwitchBrowserLoginAddressLabel": {
+    "message": "Вставте адресу, на яку Twitch вас перенаправив"
+  },
+  "appTwitchBrowserLoginSubmit": {
+    "message": "Завершити вхід"
+  },
+  "appTwitchBrowserLoginDone": {
+    "message": "Вхід у Twitch виконано."
+  },
+  "appTwitchBrowserLoginDoneAs": {
+    "message": "Вхід у Twitch виконано як $1."
+  },
+  "appTwitchBrowserLoginFallbackTitle": {
+    "message": "В адресі немає частини #access_token?"
+  },
+  "appTwitchBrowserLoginFallbackBody": {
+    "message": "twitch.tv може прибрати її з адресного рядка майже одразу. Перед входом відкрийте інструменти розробника браузера на вкладці Network і увімкніть Preserve log. Потім увійдіть, відфільтруйте за access_token і скопіюйте заголовок location перенаправлення id.twitch.tv. Вставте його сюди."
+  },
+  "appTwitchSignInWindowStep": {
+    "message": "Увійдіть у Twitch у вікні, що відкриється. Воно закриється саме, коли ви закінчите."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "Увійти в Twitch"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "Очікування, поки ви завершите вхід…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "Вікно входу було закрито до завершення входу."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "Вікно входу не змогло прочитати відповідь Twitch у цій системі. Скористайтеся кроками нижче."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "Вставити адресу натомість"
+  },
+  "appTwitchDeviceLoginTitle": {
+    "message": "Увійти за кодом"
+  },
+  "appTwitchDeviceLoginDescription": {
+    "message": "Тут не потрібен вхід у браузері, але Twitch показує цей вхід лише для кампаній, які ви вже почали."
+  },
+  "appKickDeviceLoginTitle": {
+    "message": "Прив’язати за кодом із телевізора"
+  },
+  "appKickDeviceLoginDescription": {
+    "message": "Відскануйте код телефоном у застосунку Kick, де ви ввійшли в обліковий запис, і підтвердьте його там."
+  },
+  "appDeviceLoginStart": {
+    "message": "Отримати код"
+  },
+  "appDeviceLoginOpen": {
+    "message": "Відкрити посилання"
+  },
+  "appDeviceLoginQrLabel": {
+    "message": "QR-код посилання для входу"
+  },
+  "appKickDeviceLoginScan": {
+    "message": "Відскануйте камерою телефона. Посилання відкриється в застосунку Kick, а не в браузері комп’ютера."
+  },
+  "appDeviceLoginCode": {
+    "message": "Код"
+  },
+  "appDeviceLoginWaiting": {
+    "message": "Очікування підтвердження коду…"
+  },
+  "appDeviceLoginCancel": {
+    "message": "Скасувати"
+  },
+  "appDeviceLoginApproved": {
+    "message": "Вхід виконано."
+  },
+  "appDeviceLoginExpired": {
+    "message": "Термін дії коду минув. Отримайте новий код, щоб спробувати знову."
+  },
+  "appDeviceLoginFailed": {
+    "message": "Вхід не вдався. Отримайте новий код, щоб спробувати знову."
+  },
+  "appDeviceLoginCancelled": {
+    "message": "Вхід скасовано."
+  },
+  "appErrorInvalidRedirect": {
+    "message": "У цій адресі немає токена входу. Скопіюйте повну адресу, на яку вас перенаправив Twitch."
+  },
+  "appErrorLoginRejected": {
+    "message": "Twitch відхилив цей вхід. Почніть знову зі сторінки входу."
+  },
+  "appErrorUpstreamUnavailable": {
+    "message": "Не вдалося зв’язатися з Twitch або Kick. Спробуйте за хвилину."
+  },
+  "appErrorPlatformUnavailable": {
+    "message": "Не вдалося зв’язатися зі службою $1. Спробуйте за хвилину."
+  },
+  "appErrorNetwork": {
+    "message": "Немає зв’язку з Lurkloot. Чи ще працює lurkloot serve?"
+  },
+  "appErrorUnauthorized": {
+    "message": "Токен доступу відхилено."
+  },
+  "appErrorGeneric": {
+    "message": "Запит не вдався ($1)."
+  },
+  "appErrorSettingsUnrepresentable": {
+    "message": "Lurkloot не може зберегти це налаштування у свій файл конфігурації: $1"
+  },
+  "appErrorSettingsInvalid": {
+    "message": "Lurkloot відхилив це значення: $1"
+  },
+  "appErrorSettingsNotSaved": {
+    "message": "Lurkloot не зміг оновити свій файл конфігурації. Нічого не змінено."
+  },
+  "appErrorUnsupported": {
+    "message": "Lurkloot не може цього зробити тут."
+  },
+  "appConnecting": {
+    "message": "Підключення до Lurkloot…"
+  },
+  "appUnreachableTitle": {
+    "message": "Немає зв’язку з Lurkloot"
+  },
+  "appUnreachableBody": {
+    "message": "Запустіть його командою lurkloot serve і спробуйте знову."
+  },
+  "appRetry": {
+    "message": "Спробувати знову"
+  },
+  "appConnectionLost": {
+    "message": "Втрачено зв’язок із Lurkloot. Повторна спроба…"
+  },
+  "appDismiss": {
+    "message": "Закрити"
+  },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 готовий до встановлення."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "Перезапустити для оновлення"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "Встановлення Lurkloot $1. Після завершення застосунок перезапуститься."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Не вдалося завантажити Lurkloot $1. Спробуйте пізніше."
+  },
+  "appTokenTitle": {
+    "message": "Токен доступу"
+  },
+  "appTokenBody": {
+    "message": "Цей Lurkloot потребує токена доступу, тобто значення LURKLOOT_SERVE_TOKEN. Він зберігається лише в цій вкладці браузера."
+  },
+  "appTokenRejected": {
+    "message": "Токен відхилено. Перевірте його й спробуйте знову."
+  },
+  "appTokenLabel": {
+    "message": "Токен доступу"
+  },
+  "appTokenSubmit": {
+    "message": "Продовжити"
   }
 }

@@ -1,4 +1,4 @@
-import { requestTwitchExtensionGrant } from "../../src/extensions/grantCompletion";
+import { requestTwitchExtensionGrant } from "@lurkloot/core/extensions/host/grantCompletion";
 import { createRuntimeRequestSender } from "../../src/core/runtimeRequests";
 import { browser } from "wxt/browser";
 import type React from "react";
@@ -12,7 +12,6 @@ import {
   type PopupAdapter,
 } from "@lurkloot/popup-ui";
 import { SUPPORTED_LOCALES } from "@lurkloot/shared/settings";
-import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { SupportedLocale } from "@lurkloot/shared/models";
 import { COMPATIBILITY_REGISTRY, resolveCompatibility } from "@lurkloot/core";
 import { dismissPendingOnboarding, loadPendingOnboarding } from "../../src/core/onboarding";
@@ -21,6 +20,7 @@ import {
   dismissPendingChangelogVersion,
   loadPendingChangelogVersion,
 } from "../../src/core/updateNotice";
+import { EXTENSION_REVIEW_STORE } from "../../src/core/reviewStore";
 
 const URL_PARAMS = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
 
@@ -56,6 +56,7 @@ export function createExtensionPopupAdapter(): PopupAdapter {
     getMessage: (key, substitutions) => browser.i18n.getMessage(key as never, substitutions),
     getUiLanguage: () => browser.i18n.getUILanguage(),
     openLink: (url) => openHttpsLink(url, (safeUrl) => void browser.tabs.create({ url: safeUrl })),
+    reviewStore: EXTENSION_REVIEW_STORE,
     getPendingChangelogVersion: loadPendingChangelogVersion,
     dismissPendingChangelogVersion,
     changelogUrl,

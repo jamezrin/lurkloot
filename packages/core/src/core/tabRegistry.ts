@@ -1,12 +1,18 @@
-import type {
-  ManagedPageContextTab,
-  Platform,
-  SchedulerManagedPageContexts,
-  TabClosureOrigin,
+import {
+  PLATFORMS,
+  type ManagedPageContextTab,
+  type Platform,
+  type SchedulerManagedPageContexts,
+  type TabClosureOrigin,
 } from "@lurkloot/shared/models";
-import type { EventEmitter, PageContextCloseReason } from "@lurkloot/shared/events";
+import type {
+  DiagnosticEvent,
+  EventEmitter,
+  PageContextCloseReason,
+} from "@lurkloot/shared/events";
+import type { PageContextOpenAccountingReason } from "./criticalHealth";
 import type { LogLevel } from "@lurkloot/shared/logging";
-import type { TwitchIntegrity, TwitchIntegrityRequest } from "./twitchIntegrity";
+import type { TwitchIntegrity } from "./twitchIntegrity";
 export type { TwitchIntegrityRequest } from "./twitchIntegrity";
 import type { KickPageContextCycleObservation } from "../platforms/adapter";
 import { createTwitchRequestIdentity, type TwitchRequestIdentity } from "./transport";
@@ -39,6 +45,7 @@ export interface PageContextTab {
   createdByExtension: boolean;
   retainedContext?: ManagedPageContextTab;
   openedForRequest?: boolean;
+  recordRejection?: () => Promise<void>;
   source?: PageContextSource;
 }
 
@@ -55,6 +62,18 @@ export interface PageContextEntry {
 // handed the same instance.
 export interface TabRegistry {
   pageContextTabs: Map<string, PageContextEntry>;
+  // Controller-owned persistence, called by the browser tab owner for all
+  // acquisitions, regardless of which adapter operation requested one.
+  managedPageContexts?: {
+    prepare(platform: Platform, criticalFailurePromptEnabled?: boolean): Promise<void>;
+    opened(
+      platform: Platform,
+      at: number,
+      reason: PageContextOpenAccountingReason,
+      tickContext?: Required<Pick<DiagnosticEvent, "globalTickId" | "platformTickId">>,
+    ): Promise<void>;
+    rejected(platform: Platform, at: number): Promise<void>;
+  };
   retainedPageContextTabs: Map<Platform, ManagedPageContextTab>;
   // Tabs the engine is closing or has closed, and why (#598). Recorded before
   // the browser call, so the removal event that follows it finds the entry.
@@ -96,6 +115,16 @@ export interface TabRegistry {
   integrityWaiters: Array<(capture?: TwitchIntegrityCapture) => void>;
   twitchContextBoot: TwitchContextBootTiming | undefined;
   inFlightIntegrityAcquisition: TwitchIntegrityAcquisition | undefined;
+  // The managed mint hold (#1003): see noteTwitchIntegrityRejected.
+  twitchManagedMint: { token: string; capturedAt: number } | undefined;
+  // Freshly minted tokens Twitch rejected, by when it rejected them.
+  twitchFreshMintRejections: Map<string, number>;
+  twitchMintHeld: boolean;
+  // Every tab the extension has created this session (watch tabs and page
+  // contexts). A token from one of them never lifts the mint hold: it comes
+  // from the same environment Twitch is rejecting. Tab ids are not reused
+  // within a browser session, so entries are never removed.
+  extensionCreatedTabs: Set<number>;
   // Replays the valid captured integrity token on background Twitch GQL.
   twitchRequestIdentity: TwitchRequestIdentity;
 }
@@ -119,17 +148,19 @@ export function createTabRegistry(): TabRegistry {
     integrityWaiters: [],
     twitchContextBoot: undefined,
     inFlightIntegrityAcquisition: undefined,
+    twitchManagedMint: undefined,
+    twitchFreshMintRejections: new Map(),
+    twitchMintHeld: false,
+    extensionCreatedTabs: new Set(),
     twitchRequestIdentity: createTwitchRequestIdentity(() => currentValidTwitchIntegrity(registry)),
   };
   return registry;
 }
 
-const ALL_PLATFORMS: readonly Platform[] = ["twitch", "kick"];
-
 export function syncManagedTabBreakers(
   registry: TabRegistry,
   state: { criticalHealth?: Partial<Record<Platform, { breakerOpen?: boolean }>> },
-  platforms: readonly Platform[] = ALL_PLATFORMS,
+  platforms: readonly Platform[] = PLATFORMS,
 ): void {
   for (const platform of platforms) {
     if (state.criticalHealth?.[platform]?.breakerOpen)
@@ -257,6 +288,15 @@ export function setTwitchIntegrity(
   emit: EventEmitter = ignoreEvent,
 ): void {
   registry.twitchIntegrity = value;
+  // A token this browser minted without the extension's help (the user's own
+  // twitch.tv tab) shows Twitch trusts it again, so the hold lifts. One from
+  // any tab the extension opened, watch tab or page context, does not.
+  if (
+    value
+    && !(options?.sourceTabId != null && registry.extensionCreatedTabs.has(options.sourceTabId))
+    && value.integrity !== registry.twitchManagedMint?.token
+  )
+    releaseTwitchMintHold(registry);
   const generation = ++registry.twitchIntegrityCaptureGeneration;
   if (value == null) {
     registry.latestTwitchIntegrityCapture = undefined;
@@ -331,6 +371,60 @@ export interface TwitchIntegrityAcquisition {
 
 export function cancelTwitchIntegrityAcquisition(registry: TabRegistry, reason?: unknown): void {
   registry.inFlightIntegrityAcquisition?.abort.abort(reason);
+  // Only the integrity lifecycle cancels (Twitch disabled, a host reset,
+  // shutdown), and each of those is a fresh start for the hold too.
+  releaseTwitchMintHold(registry);
+}
+
+// Twitch rejecting a token the extension's own page context minted moments
+// ago means the browser itself is not trusted, and minting again only opens
+// another tab to get another rejected token (#1003, two tabs a minute,
+// forever). One such rejection may be a blip and gets one more mint; a second
+// holds every mint (readiness, proactive and recovery alike) until a token
+// arrives from a tab the extension did not open, or the integrity lifecycle
+// restarts. A hold, not a backoff: a capped backoff still reopens forever.
+export const TWITCH_FRESH_MINT_WINDOW_MS = 5 * 60 * 1000;
+export const TWITCH_FRESH_MINT_REJECTION_LIMIT = 2;
+// Rejections further apart than this are unrelated blips, not one episode.
+export const TWITCH_FRESH_MINT_EPISODE_MS = 30 * 60 * 1000;
+
+export function noteManagedTwitchMint(
+  registry: TabRegistry,
+  token: string,
+  at: number = Date.now(),
+): void {
+  registry.twitchManagedMint = { token, capturedAt: at };
+}
+
+// Records that Twitch rejected `rejectedToken`. Returns true when this
+// rejection is the one that engages the hold.
+export function noteTwitchIntegrityRejected(
+  registry: TabRegistry,
+  rejectedToken: string | undefined,
+  at: number = Date.now(),
+): boolean {
+  const mint = registry.twitchManagedMint;
+  if (registry.twitchMintHeld || rejectedToken == null || mint?.token !== rejectedToken)
+    return false;
+  if (at - mint.capturedAt > TWITCH_FRESH_MINT_WINDOW_MS) return false;
+  for (const [token, rejectedAt] of registry.twitchFreshMintRejections) {
+    if (at - rejectedAt > TWITCH_FRESH_MINT_EPISODE_MS)
+      registry.twitchFreshMintRejections.delete(token);
+  }
+  registry.twitchFreshMintRejections.set(rejectedToken, at);
+  if (registry.twitchFreshMintRejections.size < TWITCH_FRESH_MINT_REJECTION_LIMIT) return false;
+  registry.twitchMintHeld = true;
+  return true;
+}
+
+export function twitchMintHeld(registry: TabRegistry): boolean {
+  return registry.twitchMintHeld;
+}
+
+export function releaseTwitchMintHold(registry: TabRegistry): void {
+  registry.twitchMintHeld = false;
+  registry.twitchFreshMintRejections.clear();
+  registry.twitchManagedMint = undefined;
 }
 
 export function hasReplacementTwitchIntegrity(
@@ -456,12 +550,15 @@ export function waitForIntegrityCapture(
 export function registerManagedPageContextTabs(
   registry: TabRegistry,
   contexts: SchedulerManagedPageContexts,
-  platforms: readonly Platform[] = ALL_PLATFORMS,
+  platforms: readonly Platform[] = PLATFORMS,
 ): void {
   for (const platform of platforms) {
     registry.retainedPageContextTabs.delete(platform);
     const context = contexts[platform];
-    if (context) registry.retainedPageContextTabs.set(platform, context);
+    if (context) {
+      registry.retainedPageContextTabs.set(platform, context);
+      noteExtensionCreatedTab(registry, context.tabId);
+    }
     registry.retainedPageContextRevision += 1;
   }
 }
@@ -473,7 +570,7 @@ export function registerManagedPageContextTabs(
 export function hydrateManagedPageContextTabs(
   registry: TabRegistry,
   contexts: SchedulerManagedPageContexts,
-  platforms: readonly Platform[] = ALL_PLATFORMS,
+  platforms: readonly Platform[] = PLATFORMS,
   expectedRevision?: number,
 ): boolean {
   if (expectedRevision !== undefined && expectedRevision !== registry.retainedPageContextRevision)
@@ -483,6 +580,7 @@ export function hydrateManagedPageContextTabs(
     const context = contexts[platform];
     if (!context) continue;
     registry.retainedPageContextTabs.set(platform, context);
+    noteExtensionCreatedTab(registry, context.tabId);
     registry.retainedPageContextRevision += 1;
   }
   return true;
@@ -560,6 +658,11 @@ export function tabClosureOrigin(registry: TabRegistry, tabId: number): TabClosu
 
 // Records a watch tab the engine just created. Call it as soon as the tab has
 // an id: the tab can report playback while it is still being prepared.
+// Records a tab the extension just created, before anything else can run.
+export function noteExtensionCreatedTab(registry: TabRegistry, tabId: number): void {
+  registry.extensionCreatedTabs.add(tabId);
+}
+
 export function noteOpeningWatchTab(
   registry: TabRegistry,
   tabId: number,
@@ -667,7 +770,7 @@ export function forgetRemovedPageContextTab(
 ): { contexts: SchedulerManagedPageContexts; platforms: Platform[] } {
   const next = { ...contexts };
   const platforms: Platform[] = [];
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const retained = registry.retainedPageContextTabs.get(platform);
     const stored = next[platform];
     if (retained?.tabId === tabId) {
@@ -683,9 +786,13 @@ export function forgetRemovedPageContextTab(
 export function forgetManagedPageContextTabs(
   registry: TabRegistry,
   contexts: SchedulerManagedPageContexts,
-  options: { platforms?: Platform[]; reason?: PageContextCloseReason; emit?: EventEmitter } = {},
+  options: {
+    platforms?: readonly Platform[];
+    reason?: PageContextCloseReason;
+    emit?: EventEmitter;
+  } = {},
 ): SchedulerManagedPageContexts {
-  const platforms = options.platforms ?? ["twitch", "kick"];
+  const platforms = options.platforms ?? PLATFORMS;
   const next = { ...contexts };
   for (const platform of platforms) {
     if (!next[platform]) continue;

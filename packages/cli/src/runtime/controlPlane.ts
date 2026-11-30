@@ -1,16 +1,21 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { isIPv4, isIPv6, type AddressInfo } from "node:net";
-import type { CoreRuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
-import type {
-  EngineSettings,
-  Platform,
-  PlatformAuthReasonCode,
-  PlatformAuthStatus,
+import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
+import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
+import {
+  PLATFORMS,
+  type EngineSettings,
+  type Platform,
+  type PlatformAuthReasonCode,
+  type PlatformAuthStatus,
 } from "@lurkloot/shared/models";
 import { errorMessage } from "@lurkloot/shared/errors";
 import type { CredentialSource, LocalCredentialHealth } from "../authStore";
 import type { Logger } from "../logger";
+import { CliSettingsStoreError } from "../settingsStore";
+import { serveAppAsset } from "./appAssets";
 
 // `lurkloot serve`'s local HTTP control plane (#975). It carries the popup's
 // own RuntimeMessage contract to the farming controller, behind a loopback
@@ -21,20 +26,29 @@ export const SERVE_TOKEN_ENV = "LURKLOOT_SERVE_TOKEN";
 export const DEFAULT_SERVE_HOST = "127.0.0.1";
 export const DEFAULT_SERVE_PORT = 8420;
 // A token guarding a non-loopback bind must not be guessable.
-export const MIN_SERVE_TOKEN_LENGTH = 16;
-export const MAX_REQUEST_BODY_BYTES = 64 * 1024;
+const MIN_SERVE_TOKEN_LENGTH = 16;
+const MAX_REQUEST_BODY_BYTES = 64 * 1024;
 // One process serves one account; the id lets a later multi-account host add
 // sessions without changing the protocol.
-export const DEFAULT_SESSION_ID = "default";
+const DEFAULT_SESSION_ID = "default";
 
-const PLATFORMS: readonly Platform[] = ["twitch", "kick"];
+interface MessageTraits {
+  // Names a platform, which must be twitch or kick.
+  platform: boolean;
+  writesSettings: boolean;
+  // Answered from the activity history (#1088), not the controller.
+  activityHistory?: true;
+}
 
-// The messages the CLI host supports: whether each names a platform, and
-// whether it writes settings. Anything else, extension-only messages included
-// (getTabId, playbackTelemetry, getPlaybackControl, exportCliCredentials,
-// resumeAfterManualClose), is refused before it reaches the controller.
+// The messages the CLI host supports: whether each names a platform, whether
+// it writes settings, and whether the activity history answers it. Anything
+// else, extension-only messages included (getTabId, playbackTelemetry,
+// getPlaybackControl, exportCliCredentials, resumeAfterManualClose,
+// resetExtension), is refused before it reaches the controller.
 const SUPPORTED_MESSAGES = {
+  setTwitchExtensionEnabled: { platform: false, writesSettings: true },
   getSnapshot: { platform: false, writesSettings: false },
+  exportDiagnostics: { platform: true, writesSettings: false },
   setPlatformEnabled: { platform: true, writesSettings: true },
   setAutomation: { platform: true, writesSettings: true },
   saveSettings: { platform: false, writesSettings: true },
@@ -44,17 +58,34 @@ const SUPPORTED_MESSAGES = {
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
   dismissCriticalFailure: { platform: true, writesSettings: false },
-} as const satisfies Partial<
-  Record<CoreRuntimeMessage["type"], { platform: boolean; writesSettings: boolean }>
->;
+  getActivity: { platform: false, writesSettings: false, activityHistory: true },
+  getActivitySessions: { platform: true, writesSettings: false, activityHistory: true },
+  clearActivity: { platform: false, writesSettings: false, activityHistory: true },
+} as const satisfies Partial<Record<RuntimeMessage["type"], MessageTraits>>;
 
 export type ControlPlaneMessageType = keyof typeof SUPPORTED_MESSAGES;
-export type ControlPlaneMessage = Extract<CoreRuntimeMessage, { type: ControlPlaneMessageType }>;
+export type ControlPlaneMessage = Extract<RuntimeMessage, { type: ControlPlaneMessageType }>;
+type ActivityHistoryMessageType = {
+  [Type in ControlPlaneMessageType]: (typeof SUPPORTED_MESSAGES)[Type] extends {
+    activityHistory: true;
+  }
+    ? Type
+    : never;
+}[ControlPlaneMessageType];
+export type ControlPlaneActivityMessage = Extract<
+  ControlPlaneMessage,
+  { type: ActivityHistoryMessageType }
+>;
+export function isActivityHistoryMessage(
+  message: ControlPlaneMessage,
+): message is ControlPlaneActivityMessage {
+  return "activityHistory" in SUPPORTED_MESSAGES[message.type];
+}
 export const SUPPORTED_MESSAGE_TYPES = Object.keys(
   SUPPORTED_MESSAGES,
 ) as readonly ControlPlaneMessageType[];
 
-export function isSupportedMessageType(type: string): type is ControlPlaneMessageType {
+function isSupportedMessageType(type: string): type is ControlPlaneMessageType {
   return Object.hasOwn(SUPPORTED_MESSAGES, type);
 }
 
@@ -70,8 +101,18 @@ export type ControlPlaneErrorCode =
   | "invalid_message"
   | "unsupported_message"
   | "settings_read_only"
+  | "settings_unrepresentable"
+  | "settings_invalid"
+  | "settings_unavailable"
+  | "settings_not_saved"
   | "shutting_down"
-  | "internal_error";
+  | "internal_error"
+  // Sign-in routes (controlPlaneAuth.ts).
+  | "invalid_request"
+  | "invalid_redirect"
+  | "login_rejected"
+  | "login_cancelled"
+  | "upstream_unavailable";
 
 export class ServeConfigError extends Error {}
 
@@ -93,7 +134,7 @@ export function isLoopbackHost(name: string): boolean {
 }
 
 // The host name of a Host header value, without its port.
-export function hostHeaderName(value: string): string {
+function hostHeaderName(value: string): string {
   const trimmed = value.trim();
   if (trimmed.startsWith("[")) {
     const end = trimmed.indexOf("]");
@@ -187,30 +228,82 @@ export function buildSessionView(input: {
   };
 }
 
+// A route a feature module adds beside the built-in ones, such as the sign-in
+// routes. It runs behind the same Host, Origin and token guard; a POST body is
+// read with the same content-type requirement and size limit before the
+// handler runs (an empty body reads as {}).
+export interface ControlPlaneRoute {
+  method: "GET" | "POST" | "DELETE";
+  path: string;
+  handle(body: unknown): Promise<{ status?: number; body: unknown }>;
+}
+
 export interface ControlPlaneOptions extends ServeBinding {
-  // False until the settings store can apply and keep a patch (#976); the
-  // settings messages are then refused with settings_read_only.
+  // True when handleMessage answers the activity messages from a history. A
+  // host without one refuses them as unsupported.
+  activityHistory?: boolean;
+  // True when the settings store applies and saves a patch (serve's config-file
+  // store, #1000). A host without one refuses the settings messages with
+  // settings_read_only.
   settingsWritable?: boolean;
   handleMessage(message: ControlPlaneMessage): Promise<unknown>;
   describeSession(): Promise<SessionView>;
   logger: Logger;
   maxBodyBytes?: number;
+  routes?: readonly ControlPlaneRoute[];
+  // The app UI's built bundle (appAssets.ts), served at every path outside
+  // /v1. Without one, those paths are 404s, as before.
+  appRoot?: string;
 }
 
 export interface ControlPlane {
   host: string;
   port: number;
+  // An address that reaches the server from this machine: the bound one, or
+  // 127.0.0.1 for a wildcard bind. What `serve --ready-json` prints.
+  localUrl: string;
   close(): Promise<void>;
 }
 
-class RequestError extends Error {
+export class RequestError extends Error {
   constructor(
     readonly status: number,
     readonly code: ControlPlaneErrorCode,
     message: string,
     readonly headers: Record<string, string> = {},
+    // The settings paths a rejected change is about.
+    readonly paths?: string[],
   ) {
     super(message);
+  }
+}
+
+// A settings change the config-file store refused. A change it cannot hold or
+// accept is the caller's (400, with the offending paths); a config file it
+// cannot read or would not write back is the host's (5xx). Either way nothing
+// was saved, and the controller kept its settings.
+function settingsStoreRequestError(error: CliSettingsStoreError): RequestError {
+  switch (error.code) {
+    case "unrepresentable":
+      return new RequestError(400, "settings_unrepresentable", error.message, {}, error.paths);
+    case "invalid":
+      return new RequestError(400, "settings_invalid", error.message, {}, error.paths);
+    case "config_unreadable":
+      return new RequestError(
+        503,
+        "settings_unavailable",
+        "The config file could not be read; settings were not changed",
+        {},
+        error.paths,
+      );
+    case "verification_failed":
+      return new RequestError(
+        500,
+        "settings_not_saved",
+        "The config file could not be updated; settings were not changed",
+        {},
+        error.paths,
+      );
   }
 }
 
@@ -246,7 +339,13 @@ function sendError(response: ServerResponse, error: RequestError): void {
   sendJson(
     response,
     error.status,
-    { error: { code: error.code, message: error.message } },
+    {
+      error: {
+        code: error.code,
+        message: error.message,
+        ...(error.paths ? { paths: error.paths } : {}),
+      },
+    },
     error.headers,
   );
 }
@@ -256,6 +355,14 @@ const ROUTES: Record<string, "GET" | "POST"> = {
   "/v1/session": "GET",
   "/v1/session/messages": "POST",
 };
+
+function requestPath(request: IncomingMessage): string {
+  try {
+    return new URL(request.url ?? "/", "http://control-plane").pathname;
+  } catch {
+    return "/";
+  }
+}
 
 function readBody(request: IncomingMessage, limit: number): Promise<string> {
   const declared = Number(request.headers["content-length"]);
@@ -297,12 +404,80 @@ function readBody(request: IncomingMessage, limit: number): Promise<string> {
   });
 }
 
+// A JSON content type forces a CORS preflight, which fails with no CORS
+// headers, so a cross-site form or text/plain POST never gets here.
+async function readJsonBody(
+  request: IncomingMessage,
+  limit: number,
+  allowEmpty = false,
+): Promise<unknown> {
+  const contentType = request.headers["content-type"] ?? "";
+  if (!/^application\/json\s*(;|$)/i.test(contentType))
+    throw new RequestError(415, "unsupported_media_type", "Send application/json");
+  const text = await readBody(request, limit);
+  if (allowEmpty && !text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new RequestError(400, "invalid_json", "The body is not valid JSON");
+  }
+}
+
 // Shape checks before the controller sees a message: a supported type, and a
 // known platform on the messages that name one. Field-level validation of a
-// settings patch is the settings store's job (#976).
-export function parseControlPlaneMessage(
+// settings patch is the settings store's job (#976); only the fields the
+// controller reads before the store sees the change are checked here. An
+// activity query is checked whole, since the history reads every field.
+function messageFieldError(
+  type: ControlPlaneMessageType,
+  value: Record<string, unknown>,
+): string | undefined {
+  switch (type) {
+    case "saveSettings": {
+      const patch = value.settingsPatch;
+      return patch === null || typeof patch !== "object" || Array.isArray(patch)
+        ? "saveSettings needs a settingsPatch object"
+        : undefined;
+    }
+    case "setTwitchExtensionEnabled":
+      return typeof value.provider === "string"
+        && twitchExtensionProvider(value.provider)
+        && typeof value.enabled === "boolean"
+        ? undefined
+        : "setTwitchExtensionEnabled needs provider nopixel or fortnite and a boolean enabled";
+    case "setPlatformEnabled":
+    case "setAutomation":
+      return typeof value.enabled === "boolean" ? undefined : `${type} needs a boolean enabled`;
+    case "updateIdleWatchlist":
+      return typeof value.channel === "string"
+        && (value.action === "add" || value.action === "remove")
+        ? undefined
+        : "updateIdleWatchlist needs a string channel and action add or remove";
+    case "getActivity": {
+      if (value.category !== "activity" && value.category !== "diagnostic")
+        return "getActivity needs category activity or diagnostic";
+      if (value.platform !== undefined && !PLATFORMS.includes(value.platform as Platform))
+        return "getActivity platform must be twitch or kick";
+      if (
+        value.limit !== undefined
+        && (typeof value.limit !== "number" || !Number.isFinite(value.limit))
+      )
+        return "getActivity limit must be a number";
+      if (value.cursor !== undefined && typeof value.cursor !== "string")
+        return "getActivity cursor must be a string";
+      if (value.query !== undefined && typeof value.query !== "string")
+        return "getActivity query must be a string";
+      return undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+function parseControlPlaneMessage(
   value: unknown,
   settingsWritable = false,
+  activityHistory = false,
 ): ControlPlaneMessage {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new RequestError(400, "invalid_message", "The body must be a JSON object");
@@ -320,6 +495,14 @@ export function parseControlPlaneMessage(
     if (typeof platform !== "string" || !PLATFORMS.includes(platform as Platform))
       throw new RequestError(400, "invalid_message", `${type} needs platform twitch or kick`);
   }
+  if ("activityHistory" in SUPPORTED_MESSAGES[type] && !activityHistory)
+    throw new RequestError(
+      422,
+      "unsupported_message",
+      `Message type ${JSON.stringify(type)} needs an activity history, which this host does not keep`,
+    );
+  const fieldError = messageFieldError(type, value as Record<string, unknown>);
+  if (fieldError) throw new RequestError(400, "invalid_message", fieldError);
   if (SUPPORTED_MESSAGES[type].writesSettings && !settingsWritable)
     throw new RequestError(
       409,
@@ -336,12 +519,19 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const maxBodyBytes = options.maxBodyBytes ?? MAX_REQUEST_BODY_BYTES;
   let closing = false;
 
-  const guard = (request: IncomingMessage): void => {
+  // The app's files are what a browser loads before it can ask for the
+  // token, so they need no token; the Host check still applies.
+  const guardHost = (request: IncomingMessage): void => {
     const hostHeader = request.headers.host;
     // DNS rebinding: a page on a hostile name that resolves to 127.0.0.1
     // still sends its own name as Host.
     if (loopbackBind && (!hostHeader || !isLoopbackHost(hostHeaderName(hostHeader))))
       throw new RequestError(403, "forbidden_host", "Host header is not a loopback name");
+  };
+
+  const guard = (request: IncomingMessage): void => {
+    const hostHeader = request.headers.host;
+    guardHost(request);
     // Cross-site requests from a browser: only a same-origin page may call.
     const origin = request.headers.origin;
     if (origin !== undefined) {
@@ -363,8 +553,28 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
 
   const route = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     if (closing) throw new RequestError(503, "shutting_down", "The server is shutting down");
+    const path = requestPath(request);
+    if (options.appRoot && path !== "/v1" && !path.startsWith("/v1/")) {
+      guardHost(request);
+      await serveAppAsset(options.appRoot, request, response, path);
+      return;
+    }
     guard(request);
-    const path = new URL(request.url ?? "/", "http://control-plane").pathname;
+    const extra = options.routes?.filter((candidate) => candidate.path === path) ?? [];
+    if (extra.length > 0) {
+      const match = extra.find((candidate) => candidate.method === request.method);
+      if (!match) {
+        const allowed = extra.map((candidate) => candidate.method).join(", ");
+        throw new RequestError(405, "method_not_allowed", `This endpoint allows ${allowed}`, {
+          allow: allowed,
+        });
+      }
+      const body =
+        match.method === "POST" ? await readJsonBody(request, maxBodyBytes, true) : undefined;
+      const result = await match.handle(body);
+      sendJson(response, result.status ?? 200, result.body);
+      return;
+    }
     const method = ROUTES[path];
     if (!method) throw new RequestError(404, "not_found", "No such endpoint");
     if (request.method !== method)
@@ -379,19 +589,12 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       sendJson(response, 200, await options.describeSession());
       return;
     }
-    // A JSON content type forces a CORS preflight, which fails with no CORS
-    // headers, so a cross-site form or text/plain POST never gets here.
-    const contentType = request.headers["content-type"] ?? "";
-    if (!/^application\/json\s*(;|$)/i.test(contentType))
-      throw new RequestError(415, "unsupported_media_type", "Send application/json");
-    const text = await readBody(request, maxBodyBytes);
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      throw new RequestError(400, "invalid_json", "The body is not valid JSON");
-    }
-    const message = parseControlPlaneMessage(body, options.settingsWritable ?? false);
+    const body = await readJsonBody(request, maxBodyBytes);
+    const message = parseControlPlaneMessage(
+      body,
+      options.settingsWritable ?? false,
+      options.activityHistory ?? false,
+    );
     const result = await options.handleMessage(message);
     sendJson(response, 200, { result: result ?? null });
   };
@@ -399,8 +602,25 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const server = createServer((request, response) => {
     route(request, response)
       .catch((error: unknown) => {
+        // A file that failed mid-stream: its status is already out.
+        if (response.headersSent) {
+          logger.error(errorMessage(error), "serve");
+          response.destroy();
+          return;
+        }
         if (error instanceof RequestError) {
           sendError(response, error);
+          return;
+        }
+        // A page cursor this history did not issue is the caller's mistake.
+        if (error instanceof InvalidActivityCursorError) {
+          sendError(response, new RequestError(400, "invalid_message", error.message));
+          return;
+        }
+        if (error instanceof CliSettingsStoreError) {
+          const mapped = settingsStoreRequestError(error);
+          if (mapped.status >= 500) logger.error(errorMessage(error), "serve");
+          sendError(response, mapped);
           return;
         }
         // Engine errors are English diagnostics with no credential values,
@@ -409,7 +629,8 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         sendError(response, new RequestError(500, "internal_error", "The request failed"));
       })
       .finally(() => {
-        logger.debug(`${request.method} ${request.url} ${response.statusCode}`, "serve");
+        // The path only: a query string is the client's and could carry anything.
+        logger.debug(`${request.method} ${requestPath(request)} ${response.statusCode}`, "serve");
         // An unread body (refused or over the limit) must not keep the socket.
         if (!request.complete) response.once("finish", () => request.destroy());
       });
@@ -427,14 +648,23 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   server.on("error", (error) => logger.error(errorMessage(error), "serve"));
   const address = server.address() as AddressInfo;
   const shownHost = address.family === "IPv6" ? `[${address.address}]` : address.address;
+  const url = `http://${shownHost}:${address.port}/`;
+  // A wildcard bind is no address to open: name the one that works here.
+  const wildcard = address.address === "0.0.0.0" || address.address === "::";
+  const localUrl = wildcard ? `http://127.0.0.1:${address.port}/` : url;
+  const localNote = wildcard ? `, on this machine ${localUrl}` : "";
+  const tokenNote = expectedToken ? " (bearer token required)" : "";
   logger.info(
-    `Control plane listening on http://${shownHost}:${address.port}${expectedToken ? " (bearer token required)" : ""}`,
+    options.appRoot
+      ? `App and control plane at ${url}${tokenNote}${localNote}`
+      : `Control plane listening on ${url.slice(0, -1)}${tokenNote}`,
     "serve",
   );
 
   return {
     host: address.address,
     port: address.port,
+    localUrl,
     close: () =>
       new Promise<void>((resolveClose) => {
         if (closing) {

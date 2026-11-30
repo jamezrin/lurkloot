@@ -6,7 +6,7 @@
     "message": "Lurkloot - Twitch 与 Kick 掉宝挂机助手"
   },
   "extensionDescription": {
-    "message": "通过正常的浏览器登录会话、可见的静音标签页和可选的低资源模式，在 Twitch 与 Kick 上挂机获取掉宝。"
+    "message": "自动挂机获取 Twitch 和 Kick 掉宝。自动选择直播间、跟踪进度并领取奖励，您可以同时做其他事情。"
   },
   "toolbarTitleOff": {
     "message": "挂机已关闭"
@@ -104,6 +104,12 @@
   "navGroupDrops": {
     "message": "掉宝"
   },
+  "navSidebarCollapse": {
+    "message": "收起侧边栏"
+  },
+  "navSidebarExpand": {
+    "message": "展开侧边栏"
+  },
   "navQueue": {
     "message": "队列"
   },
@@ -142,6 +148,9 @@
   },
   "queueSkippedByFilter": {
     "message": "$1 不在你的奖励筛选范围内"
+  },
+  "queueSkippedGuide": {
+    "message": "为什么会跳过某个活动？"
   },
   "queueActionRequired": {
     "message": "需要操作"
@@ -203,15 +212,6 @@
   "settingsSearchNoResults": {
     "message": "未找到与“$1”匹配的设置。"
   },
-  "settingsPlatformSettings": {
-    "message": "$1 设置"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "显示高级设置"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "跳转到设置分组"
-  },
   "settingsSectionAdvancedActions": {
     "message": "高级操作"
   },
@@ -220,9 +220,6 @@
   },
   "activityTitle": {
     "message": "运行记录"
-  },
-  "activeStatus": {
-    "message": "活动中"
   },
   "pausedStatus": {
     "message": "已暂停"
@@ -233,26 +230,17 @@
   "openInventory": {
     "message": "打开掉宝库存"
   },
-  "openActivity": {
-    "message": "打开运行记录"
-  },
-  "closeActivity": {
-    "message": "关闭运行记录"
+  "openGuide": {
+    "message": "用户指南"
   },
   "openSettings": {
     "message": "打开设置"
-  },
-  "closeSettings": {
-    "message": "关闭设置"
   },
   "back": {
     "message": "返回"
   },
   "loading": {
     "message": "加载中"
-  },
-  "dropsTab": {
-    "message": "掉宝"
   },
   "watchlistTab": {
     "message": "观看列表"
@@ -452,9 +440,6 @@
   "campaignSearchNoResults": {
     "message": "未找到与“$1”匹配的掉宝活动。"
   },
-  "closeSearch": {
-    "message": "关闭搜索"
-  },
   "search": {
     "message": "搜索"
   },
@@ -496,9 +481,6 @@
   },
   "notLinked": {
     "message": "未关联"
-  },
-  "subscriptionCampaigns": {
-    "message": "订阅活动"
   },
   "subscriptionRequired": {
     "message": "需要订阅"
@@ -578,9 +560,6 @@
   "finished": {
     "message": "已完成"
   },
-  "completedCampaigns": {
-    "message": "已完成"
-  },
   "upcomingPill": {
     "message": "即将开始"
   },
@@ -650,9 +629,6 @@
   "viewerCount": {
     "message": "$1 名观众"
   },
-  "settingsGeneralTitle": {
-    "message": "常规设置"
-  },
   "settingsGeneralDescription": {
     "message": "语言、启动和弹窗行为。"
   },
@@ -671,9 +647,6 @@
   "autoStartDescription": {
     "message": "扩展加载后立即开始挂机。"
   },
-  "notificationsTitle": {
-    "message": "通知"
-  },
   "notificationsDescription": {
     "message": "奖励可领取或掉宝活动结束时提醒你。"
   },
@@ -691,9 +664,6 @@
   },
   "noDropsLeftDescription": {
     "message": "所有进行中的掉宝活动都已无奖励可挂机时通知你。"
-  },
-  "dropsSettingsTitle": {
-    "message": "掉宝"
   },
   "dropsSettingsDescription": {
     "message": "领取、参与资格、优先级和掉宝活动显示设置。"
@@ -719,23 +689,11 @@
   "lowAvailabilityFirst": {
     "message": "可用频道较少的优先"
   },
-  "watchlistSettingsTitle": {
-    "message": "观看列表"
-  },
-  "watchlistSettingsDescription": {
-    "message": "没有符合条件的掉宝时使用的备用频道。"
-  },
   "preferKnownChannelsTitle": {
     "message": "优先选择已关注和观看列表中的频道"
   },
   "preferKnownChannelsDescription": {
     "message": "当某个掉宝可在多个频道获取时，优先选择你已关注或已加入观看列表的频道，而非陌生频道。"
-  },
-  "platformSettingsTitle": {
-    "message": "平台设置"
-  },
-  "farmingTabsTitle": {
-    "message": "挂机标签页"
   },
   "farmingTabsDescription": {
     "message": "视频标签页挂机相关设置。启用无标签页低资源模式时，标签页专用设置将不可用。"
@@ -808,9 +766,6 @@
   },
   "tabAndWindow": {
     "message": "标签页 + 窗口"
-  },
-  "advancedTitle": {
-    "message": "高级"
   },
   "advancedDescription": {
     "message": "只有在了解其作用时才更改这些设置——它们控制底层调度和日志行为。"
@@ -953,17 +908,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "此掉宝活动目前没有可挂机获取的奖励。"
   },
-  "automationSectionTitle": {
-    "message": "自动挂机"
-  },
-  "farmOnPlatform": {
-    "message": "在 $1 上挂机获取掉宝，并观看观看列表中的频道。"
-  },
   "enabled": {
     "message": "已启用"
-  },
-  "watchlistEditHint": {
-    "message": "选择 $1 后，可在“观看列表”标签页中编辑。"
   },
   "autoClaimChannelPointsTitle": {
     "message": "自动领取频道点数"
@@ -1058,9 +1004,6 @@
   "includeCategoriesInstruction": {
     "message": "在 $1 上只挂机这些分类。"
   },
-  "categoriesToFarm": {
-    "message": "要挂机的分类"
-  },
   "noCategoriesSelected": {
     "message": "未选择分类：不会在 $1 上挂机获取掉宝。请在下方添加分类。"
   },
@@ -1078,15 +1021,6 @@
   },
   "noCategoriesFound": {
     "message": "未找到分类。"
-  },
-  "alreadyAdded": {
-    "message": "已添加。"
-  },
-  "activityLogLevelsTitle": {
-    "message": "运行记录级别"
-  },
-  "activityLogLevelsDescription": {
-    "message": "选择运行记录中保存哪些级别；错误记录始终保留。"
   },
   "rewardFilterTitle": {
     "message": "要挂机的奖励"
@@ -1391,6 +1325,9 @@
   "rateNudgeBody": {
     "message": "在 Chrome 应用商店留下简短评价会很有帮助。"
   },
+  "rateNudgeBodyFirefox": {
+    "message": "在 Firefox 附加组件商店留下简短评价会很有帮助。"
+  },
   "rateNudgeAction": {
     "message": "去评价"
   },
@@ -1411,9 +1348,6 @@
   },
   "cliExportTitle": {
     "message": "无界面 CLI"
-  },
-  "cliExportDescription": {
-    "message": "使用 Lurkloot CLI 在服务器或 Docker 中挂机获取掉宝，并复用此浏览器的登录会话。"
   },
   "cliExportHint": {
     "message": "导出你的 Twitch 和 Kick 会话令牌，供 CLI 的“login --import”命令使用。请妥善保管文件——任何获得文件的人都能使用你的登录会话。"
@@ -1528,9 +1462,6 @@
   },
   "activitySessionOutside": {
     "message": "不在挂机期间"
-  },
-  "activitySessionEarlier": {
-    "message": "更早"
   },
   "activitySessionEmpty": {
     "message": "尚未获得任何内容。奖励和点数会在获得后显示在这里。"
@@ -2138,9 +2069,6 @@
   "campaignRewardsProgress": {
     "message": "$1/$2 个奖励"
   },
-  "campaignTimeLeft": {
-    "message": "剩余 $1"
-  },
   "campaignFactStarts": {
     "message": "开始"
   },
@@ -2357,9 +2285,6 @@
   "gamesNoMoreResults": {
     "message": "未找到其他游戏。"
   },
-  "navBeta": {
-    "message": "测试版"
-  },
   "navExtensions": {
     "message": "扩展"
   },
@@ -2398,5 +2323,242 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "进化线只会进化你已拥有的徽章。没有该徽章时，观看不会获得任何奖励。"
+  },
+  "activityNoHistoryTitle": {
+    "message": "这里没有活动历史"
+  },
+  "activityNoHistoryBody": {
+    "message": "Lurkloot 会把它所做的事记录到这里的日志中，而不是一份可以浏览的历史。下面是它现在正在做的事。"
+  },
+  "activityLastCheck": {
+    "message": "上次检查"
+  },
+  "activityNoCheckYet": {
+    "message": "尚未"
+  },
+  "appNavAccounts": {
+    "message": "账号"
+  },
+  "windowAccountTitle": {
+    "message": "$1 账号"
+  },
+  "windowAccountManage": {
+    "message": "管理账号"
+  },
+  "appAccountsIntro": {
+    "message": "让 Lurkloot 登录 Twitch 和 Kick。你的登录信息保存在运行 Lurkloot 的机器上 Lurkloot 自己的私有存储中。此页面从不显示或保存令牌。"
+  },
+  "appAccountSignedIn": {
+    "message": "已登录"
+  },
+  "appAccountChecking": {
+    "message": "正在检查…"
+  },
+  "appAccountSignedOut": {
+    "message": "未登录"
+  },
+  "appAccountRejected": {
+    "message": "登录已失效"
+  },
+  "appAccountUnavailable": {
+    "message": "暂时无法检查"
+  },
+  "appAccountSourceStored": {
+    "message": "由 Lurkloot 保存"
+  },
+  "appAccountSourceEnvironment": {
+    "message": "来自环境变量"
+  },
+  "appAccountEnvironmentNote": {
+    "message": "一个 SA_* 环境变量仍在提供此登录，因此无论你在此处登录还是退出，Lurkloot 都会继续使用它。请移除该变量并重启 Lurkloot，才能使用此页面的登录。"
+  },
+  "appAccountSignOut": {
+    "message": "退出登录"
+  },
+  "appAccountSignedOutDone": {
+    "message": "已退出登录。"
+  },
+  "appAccountSignedOutEnvironment": {
+    "message": "已退出登录，但仍有一个 SA_* 环境变量让 Lurkloot 保持登录。"
+  },
+  "appAccountNothingToForget": {
+    "message": "没有需要清除的已保存登录。"
+  },
+  "appRecommended": {
+    "message": "推荐"
+  },
+  "appTwitchBrowserLoginTitle": {
+    "message": "使用浏览器登录"
+  },
+  "appTwitchBrowserLoginDescription": {
+    "message": "可以看到所有掉宝活动。"
+  },
+  "appTwitchBrowserLoginStepOpen": {
+    "message": "打开 Twitch 登录页面并登录。"
+  },
+  "appTwitchBrowserLoginOpen": {
+    "message": "打开 Twitch 登录页面"
+  },
+  "appTwitchBrowserLoginStepCopy": {
+    "message": "Twitch 随后会把你带到 $1。请从地址栏复制完整地址。"
+  },
+  "appTwitchBrowserLoginAddressLabel": {
+    "message": "粘贴 Twitch 发送你到的地址"
+  },
+  "appTwitchBrowserLoginSubmit": {
+    "message": "完成登录"
+  },
+  "appTwitchBrowserLoginDone": {
+    "message": "已登录 Twitch。"
+  },
+  "appTwitchBrowserLoginDoneAs": {
+    "message": "已以 $1 的身份登录 Twitch。"
+  },
+  "appTwitchBrowserLoginFallbackTitle": {
+    "message": "地址中没有 #access_token 部分？"
+  },
+  "appTwitchBrowserLoginFallbackBody": {
+    "message": "twitch.tv 可能几乎立刻就把它从地址栏中移除。登录前，请打开浏览器的开发者工具，切换到 Network 标签页并开启 Preserve log。然后登录，按 access_token 过滤，并复制 id.twitch.tv 重定向的 location 响应头，改为将其粘贴到这里。"
+  },
+  "appTwitchSignInWindowStep": {
+    "message": "在弹出的窗口中登录 Twitch。完成后窗口会自动关闭。"
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "登录 Twitch"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "正在等待你完成登录…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "登录窗口在你完成登录前已被关闭。"
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "登录窗口无法在此系统上读取 Twitch 的响应。请改用下面的步骤。"
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "改为粘贴地址"
+  },
+  "appTwitchDeviceLoginTitle": {
+    "message": "使用代码登录"
+  },
+  "appTwitchDeviceLoginDescription": {
+    "message": "无需在此浏览器登录，但 Twitch 只会在这种登录下显示你已经开始的掉宝活动。"
+  },
+  "appKickDeviceLoginTitle": {
+    "message": "用电视代码关联"
+  },
+  "appKickDeviceLoginDescription": {
+    "message": "用手机在已登录的 Kick 应用中扫描代码，并在应用中确认。"
+  },
+  "appDeviceLoginStart": {
+    "message": "获取代码"
+  },
+  "appDeviceLoginOpen": {
+    "message": "打开链接"
+  },
+  "appDeviceLoginQrLabel": {
+    "message": "登录链接的二维码"
+  },
+  "appKickDeviceLoginScan": {
+    "message": "用手机相机扫描此码。链接会在 Kick 应用中打开，而不会在电脑浏览器中打开。"
+  },
+  "appDeviceLoginCode": {
+    "message": "代码"
+  },
+  "appDeviceLoginWaiting": {
+    "message": "等待你确认代码…"
+  },
+  "appDeviceLoginCancel": {
+    "message": "取消"
+  },
+  "appDeviceLoginApproved": {
+    "message": "已登录。"
+  },
+  "appDeviceLoginExpired": {
+    "message": "代码已过期。请获取新代码后重试。"
+  },
+  "appDeviceLoginFailed": {
+    "message": "登录失败。请获取新代码后重试。"
+  },
+  "appDeviceLoginCancelled": {
+    "message": "登录已取消。"
+  },
+  "appErrorInvalidRedirect": {
+    "message": "该地址中没有登录令牌。请复制 Twitch 发送你到的完整地址。"
+  },
+  "appErrorLoginRejected": {
+    "message": "Twitch 拒绝了此次登录。请从登录页面重新开始。"
+  },
+  "appErrorUpstreamUnavailable": {
+    "message": "无法连接到 Twitch 或 Kick。请稍后再试。"
+  },
+  "appErrorPlatformUnavailable": {
+    "message": "无法连接到 $1。请稍后再试。"
+  },
+  "appErrorNetwork": {
+    "message": "无法连接到 Lurkloot。lurkloot serve 是否仍在运行？"
+  },
+  "appErrorUnauthorized": {
+    "message": "访问令牌被拒绝。"
+  },
+  "appErrorGeneric": {
+    "message": "请求失败（$1）。"
+  },
+  "appErrorSettingsUnrepresentable": {
+    "message": "Lurkloot 无法将此设置保存到其配置文件：$1"
+  },
+  "appErrorSettingsInvalid": {
+    "message": "Lurkloot 拒绝了此值：$1"
+  },
+  "appErrorSettingsNotSaved": {
+    "message": "Lurkloot 无法更新其配置文件。未做任何更改。"
+  },
+  "appErrorUnsupported": {
+    "message": "Lurkloot 无法在此处完成该操作。"
+  },
+  "appConnecting": {
+    "message": "正在连接 Lurkloot…"
+  },
+  "appUnreachableTitle": {
+    "message": "无法连接 Lurkloot"
+  },
+  "appUnreachableBody": {
+    "message": "请使用 lurkloot serve 启动它，然后重试。"
+  },
+  "appRetry": {
+    "message": "重试"
+  },
+  "appConnectionLost": {
+    "message": "与 Lurkloot 的连接已断开。正在重试…"
+  },
+  "appDismiss": {
+    "message": "关闭"
+  },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 已准备好安装。"
+  },
+  "appDesktopUpdateRestart": {
+    "message": "重启以更新"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "正在安装 Lurkloot $1，完成后将重启。"
+  },
+  "appDesktopUpdateFailed": {
+    "message": "无法下载 Lurkloot $1，请稍后重试。"
+  },
+  "appTokenTitle": {
+    "message": "访问令牌"
+  },
+  "appTokenBody": {
+    "message": "此 Lurkloot 需要它的访问令牌，即 LURKLOOT_SERVE_TOKEN 的值。该令牌仅保存在此浏览器标签页中。"
+  },
+  "appTokenRejected": {
+    "message": "该令牌被拒绝。请检查后重试。"
+  },
+  "appTokenLabel": {
+    "message": "访问令牌"
+  },
+  "appTokenSubmit": {
+    "message": "继续"
   }
 }

@@ -1,3 +1,4 @@
+import { PLATFORMS } from "@lurkloot/shared/models";
 import { describe, expect, it } from "vitest";
 import {
   applySettingsPatch,
@@ -5,6 +6,7 @@ import {
   DEFAULT_SETTINGS,
   mergeEngineSettings,
   mergeSettings,
+  overlaySettingsPatch,
   type SettingsPatch,
 } from "@lurkloot/shared/settings";
 import { migrateSettings } from "@lurkloot/shared/settingsSchema";
@@ -44,6 +46,45 @@ describe("engine settings", () => {
     expect(DEFAULT_SETTINGS.languageOverride).toBe("browser");
     expect(DEFAULT_SETTINGS.rateNudgeStatus).toBe("pending");
     expect(DEFAULT_SETTINGS.githubStarNudgeStatus).toBe("pending");
+  });
+});
+
+describe("overlaySettingsPatch", () => {
+  it("layers a patch without normalizing it", () => {
+    const merged = overlaySettingsPatch(DEFAULT_ENGINE_SETTINGS, {
+      pollIntervalMinutes: 999,
+      platform: { kick: { enabled: false } },
+      muteFarmingTabs: false,
+    });
+    // Kept as given, for the host to normalize or reject.
+    expect(merged.pollIntervalMinutes).toBe(999);
+    expect(merged.muteFarmingTabs).toBe(false);
+    expect(merged.platform.kick.enabled).toBe(false);
+    expect(merged.platform.twitch).toEqual(DEFAULT_ENGINE_SETTINGS.platform.twitch);
+  });
+
+  it("preserves the shared Twitch Extension defaults around a partial patch", () => {
+    expect(overlaySettingsPatch(DEFAULT_ENGINE_SETTINGS, {}).twitchExtensions).toEqual(
+      DEFAULT_ENGINE_SETTINGS.twitchExtensions,
+    );
+    expect(
+      overlaySettingsPatch(DEFAULT_ENGINE_SETTINGS, {
+        twitchExtensions: { nopixel: { enabled: true } },
+      }).twitchExtensions,
+    ).toEqual({
+      nopixel: { enabled: true, autoOpenPacks: false },
+      fortnite: DEFAULT_ENGINE_SETTINGS.twitchExtensions.fortnite,
+    });
+  });
+
+  it("is what applySettingsPatch normalizes", () => {
+    const patch: SettingsPatch = {
+      pollIntervalMinutes: 999,
+      platform: { twitch: { enabled: false } },
+    };
+    expect(applySettingsPatch(DEFAULT_SETTINGS, patch)).toEqual(
+      mergeSettings(overlaySettingsPatch(DEFAULT_SETTINGS, patch)),
+    );
   });
 });
 
@@ -575,7 +616,7 @@ describe("per-platform claim settings", () => {
 
 describe("per-platform eligibility in the engine contract", () => {
   it("defaults to farming every reward, unlinked campaigns included, pinned or not", () => {
-    for (const platform of ["twitch", "kick"] as const) {
+    for (const platform of PLATFORMS) {
       expect(DEFAULT_ENGINE_SETTINGS.platform[platform]).toMatchObject({
         rewardFilter: defaultRewardFilter(platform),
         unlinkedCampaigns: "include",
