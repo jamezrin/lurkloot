@@ -1,11 +1,4 @@
-import React, {
-  startTransition,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { DragDropProvider } from "@dnd-kit/react";
 import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
@@ -40,6 +33,7 @@ import {
   type SortableDragEndEvent,
 } from "./primitives";
 import { Dropdown } from "./dropdown";
+import { budgetTaker, useMountBudget } from "./mountBudget";
 import { RewardFilterMenu } from "./rewardFilterMenu";
 
 const TIER_LABEL_KEYS: Record<CampaignRankTier, string> = {
@@ -75,21 +69,6 @@ export const NotInQueueSlotContext = React.createContext<HTMLElement | null>(nul
 // search results, is answered by the first screenful instead of waiting for
 // every card to mount, and the remaining cards render as interruptible work.
 export const FIRST_PAINT_ROWS = 12;
-
-/** How many rows of the list keyed by `resetKey` to render: FIRST_PAINT_ROWS
- * when it is new, then every row once a transition has mounted the rest. A
- * new key (another platform, or search results instead of the queue) starts
- * over. */
-function useMountBudget(resetKey: string, renderAll: boolean): number {
-  const [state, setState] = useState({ key: resetKey, complete: renderAll });
-  if (state.key !== resetKey) setState({ key: resetKey, complete: renderAll });
-  const complete = renderAll || (state.key === resetKey && state.complete);
-  useEffect(() => {
-    if (complete) return;
-    startTransition(() => setState({ key: resetKey, complete: true }));
-  }, [complete, resetKey]);
-  return complete ? Number.POSITIVE_INFINITY : FIRST_PAINT_ROWS;
-}
 
 export function QueuePanel({
   campaigns,
@@ -195,12 +174,13 @@ export function QueuePanel({
     [campaigns, gameMap, query],
   );
   // A campaign asked for from elsewhere must be on the page to scroll to.
-  let mountBudget = useMountBudget(`${platform}:${searching ? "search" : "queue"}`, Boolean(focus));
-  const withinBudget = <T,>(rows: T[]): T[] => {
-    const shown = rows.length <= mountBudget ? rows : rows.slice(0, mountBudget);
-    mountBudget -= shown.length;
-    return shown;
-  };
+  const withinBudget = budgetTaker(
+    useMountBudget(
+      `${platform}:${searching ? "search" : "queue"}`,
+      Boolean(focus),
+      FIRST_PAINT_ROWS,
+    ),
+  );
   const farmingIndex = queued.findIndex((campaign) => Boolean(campaign.farmingChannel));
   const anyFarming = farmingIndex !== -1;
 
