@@ -11,7 +11,12 @@ import { I18nContext } from "../../popup-ui/src/context";
 import { RewardFilterFields, RewardFilterMenu } from "../../popup-ui/src/rewardFilterMenu";
 import type { TFunction } from "../../popup-ui/src/types";
 
-const t: TFunction = (key) => key;
+// Every key the components looked up, so a test can tell which of them rendered.
+const lookedUp: string[] = [];
+const t: TFunction = (key) => {
+  lookedUp.push(key);
+  return key;
+};
 
 // A filter whose groups farm `kinds` unless given their own (#932).
 function filterOf(
@@ -475,5 +480,96 @@ describe("RewardFilterMenu reset", () => {
     );
     act(() => container.querySelector<HTMLElement>("[data-reward-filter]")!.click());
     expect(document.querySelector("[data-reward-filter-reset]")).toBeNull();
+  });
+});
+
+describe("RewardFilterMenu pre-mounting", () => {
+  // Idle callbacks run only when a test says the browser is idle.
+  let idle: Array<() => void>;
+  const stubIdle = () => {
+    idle = [];
+    vi.stubGlobal("requestIdleCallback", (callback: () => void) => idle.push(callback));
+    vi.stubGlobal("cancelIdleCallback", () => undefined);
+  };
+  const render = () =>
+    mount(
+      <RewardFilterMenu
+        platform="twitch"
+        filter={defaultRewardFilter("twitch")}
+        showSubscriptions
+        onChange={() => undefined}
+        unlinkedCampaigns="include"
+        onUnlinkedCampaignsChange={() => undefined}
+      />,
+    );
+  const trigger = () => document.querySelector<HTMLElement>("[data-reward-filter]")!;
+  const grid = () => document.querySelector<HTMLElement>("[data-reward-kinds-grid]");
+  const hidden = (element: HTMLElement) => element.closest("[hidden]") !== null;
+
+  it("mounts the menu hidden once the browser is idle, before it is opened", () => {
+    stubIdle();
+    render();
+    expect(grid()).toBeNull();
+    act(() => idle.forEach((callback) => callback()));
+    expect(grid()).not.toBeNull();
+    expect(hidden(grid()!)).toBe(true);
+    expect(trigger().hasAttribute("data-popup-open")).toBe(false);
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("mounts it as soon as the trigger takes focus, without waiting for idle", () => {
+    stubIdle();
+    render();
+    act(() => trigger().focus());
+    expect(grid()).not.toBeNull();
+    expect(hidden(grid()!)).toBe(true);
+  });
+
+  it("shows the pre-mounted menu on open, and hides it again on Escape", async () => {
+    stubIdle();
+    render();
+    act(() => idle.forEach((callback) => callback()));
+    act(() => trigger().focus());
+    await act(async () => trigger().click());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    // Focus moves into the menu on open, as before.
+    expect(document.querySelector("[role=dialog]")!.contains(document.activeElement)).toBe(true);
+    expect(trigger().hasAttribute("data-popup-open")).toBe(true);
+    expect(hidden(grid()!)).toBe(false);
+    expect(document.querySelector("[role=dialog]")!.contains(grid())).toBe(true);
+    // The same controls as a menu mounted on open, and they still edit.
+    expect(grid()!.querySelectorAll('[role="checkbox"]')).toHaveLength(9);
+
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(trigger().hasAttribute("data-popup-open")).toBe(false);
+    expect(grid()).not.toBeNull();
+    expect(hidden(grid()!)).toBe(true);
+    // And back to the trigger on close.
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("opens and closes without re-rendering the controls it already mounted", async () => {
+    stubIdle();
+    render();
+    act(() => idle.forEach((callback) => callback()));
+    lookedUp.length = 0;
+    await act(async () => trigger().click());
+    expect(trigger().hasAttribute("data-popup-open")).toBe(true);
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(trigger().hasAttribute("data-popup-open")).toBe(false);
+    // The subscription and unlinked questions did not render again. (The grid
+    // does: focus lands on its first heading, which shades its column.)
+    expect(lookedUp).toContain("rewardFilterTitle");
+    expect(lookedUp).not.toContain("subscriptionRewardsTitle");
+    expect(lookedUp).not.toContain("unlinkedCampaignsTitle");
   });
 });

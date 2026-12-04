@@ -1,5 +1,5 @@
 import type React from "react";
-import { useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Popover } from "@base-ui/react/popover";
 import { Radio } from "@base-ui/react/radio";
@@ -413,6 +413,24 @@ export function RewardFilterFields({
   );
 }
 
+/** Whether a popup that mounts on open should already be mounted, hidden,
+ * before it is first opened. It turns true once the browser is first idle
+ * after the trigger mounts, or sooner when the trigger is hovered or focused
+ * (`warmNow`), and stays true. Mounting the menu's controls is a large part of
+ * what its first open costs, so doing it while nothing else runs keeps the click
+ * on the trigger cheaper. */
+function useWarmAfterIdle(): [warm: boolean, warmNow: () => void] {
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    // A browser without idle callbacks (Safari) warms it on hover or focus.
+    if (warm || typeof requestIdleCallback !== "function") return;
+    const id = requestIdleCallback(() => setWarm(true));
+    return () => cancelIdleCallback(id);
+  }, [warm]);
+  const warmNow = useCallback(() => setWarm(true), []);
+  return [warm, warmNow];
+}
+
 /** The Queue's "Rewards to farm" button and menu. The button always reads
  * "Rewards to farm" (#934): no short label can say what the grid and the other
  * questions hold, so it only shows, with its accent and a dot, that something
@@ -422,7 +440,10 @@ export function RewardFilterFields({
  * It is non-modal, like Dropdown: a modal popover locks page scroll by
  * restyling the body, and every body restyle makes Chrome re-measure the
  * extension popup. So any scroll outside the menu closes it
- * (useCloseOnOutsideScroll). */
+ * (useCloseOnOutsideScroll).
+ *
+ * The popup is mounted ahead of its first open and then kept mounted, hidden
+ * while closed (useWarmAfterIdle), so opening only shows and positions it. */
 export function RewardFilterMenu({
   platform,
   filter,
@@ -442,17 +463,57 @@ export function RewardFilterMenu({
   const [portalRef, container] = usePortalContainer();
   const [open, setOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
+  const [warm, warmNow] = useWarmAfterIdle();
   useCloseOnOutsideScroll(open, () => setOpen(false), popupRef, container);
   // The unlinked mode changes what is farmed as much as the filter does, so
   // it counts as customised too.
   const unlinkedChanged = unlinkedCampaigns !== DEFAULT_UNLINKED_CAMPAIGN_MODE;
   const narrowed = unlinkedChanged || isRewardFilterNarrowed(filter, platform);
+  // The controls do not depend on whether the menu is open, so opening it,
+  // which re-renders this component, leaves them be.
+  const fields = useMemo(
+    () => (
+      <div className="grid grid-cols-[minmax(0,1fr)_12.5rem] gap-x-4">
+        <RewardFilterFields
+          platform={platform}
+          filter={filter}
+          showSubscriptions={showSubscriptions}
+          onChange={onChange}
+          parts="kinds"
+        />
+        <div className="space-y-2 border-s border-zinc-200 ps-4 dark:border-zinc-800">
+          {showSubscriptions ? (
+            <RewardFilterFields
+              platform={platform}
+              filter={filter}
+              showSubscriptions={showSubscriptions}
+              onChange={onChange}
+              parts="subscriptions"
+            />
+          ) : null}
+          <div
+            className={cn(
+              showSubscriptions && "border-t border-zinc-200 pt-2 dark:border-zinc-800",
+            )}
+          >
+            <UnlinkedCampaignsField
+              value={unlinkedCampaigns}
+              onChange={onUnlinkedCampaignsChange}
+            />
+          </div>
+        </div>
+      </div>
+    ),
+    [platform, filter, showSubscriptions, onChange, unlinkedCampaigns, onUnlinkedCampaignsChange],
+  );
   return (
     <Popover.Root modal={false} open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         ref={portalRef}
         data-reward-filter=""
         data-tour="reward-filter"
+        onPointerEnter={warmNow}
+        onFocus={warmNow}
         aria-label={t(narrowed ? "rewardFilterTitleCustomized" : "rewardFilterTitle")}
         {...(narrowed ? { "data-narrowed": "" } : {})}
         className="flex max-w-[11rem] shrink-0 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 outline-none transition-colors hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[narrowed]:border-[var(--accent-ring)] data-[narrowed]:bg-[var(--accent-soft)] data-[narrowed]:text-[var(--accent-text)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600"
@@ -471,7 +532,7 @@ export function RewardFilterMenu({
           className="shrink-0 text-zinc-400 transition-transform in-data-[popup-open]:rotate-180 dark:text-zinc-500"
         />
       </Popover.Trigger>
-      <Popover.Portal container={container}>
+      <Popover.Portal container={container} keepMounted={warm}>
         <Popover.Positioner
           align="end"
           sideOffset={4}
@@ -486,36 +547,7 @@ export function RewardFilterMenu({
               "nice-scroll max-h-[var(--available-height)] w-[33rem] max-w-[var(--available-width)] space-y-2 overflow-y-auto overscroll-contain p-3 shadow-lg",
             )}
           >
-            <div className="grid grid-cols-[minmax(0,1fr)_12.5rem] gap-x-4">
-              <RewardFilterFields
-                platform={platform}
-                filter={filter}
-                showSubscriptions={showSubscriptions}
-                onChange={onChange}
-                parts="kinds"
-              />
-              <div className="space-y-2 border-s border-zinc-200 ps-4 dark:border-zinc-800">
-                {showSubscriptions ? (
-                  <RewardFilterFields
-                    platform={platform}
-                    filter={filter}
-                    showSubscriptions={showSubscriptions}
-                    onChange={onChange}
-                    parts="subscriptions"
-                  />
-                ) : null}
-                <div
-                  className={cn(
-                    showSubscriptions && "border-t border-zinc-200 pt-2 dark:border-zinc-800",
-                  )}
-                >
-                  <UnlinkedCampaignsField
-                    value={unlinkedCampaigns}
-                    onChange={onUnlinkedCampaignsChange}
-                  />
-                </div>
-              </div>
-            </div>
+            {fields}
             {narrowed ? (
               <div className="flex justify-end border-t border-zinc-200 pt-1.5 dark:border-zinc-800">
                 <button
