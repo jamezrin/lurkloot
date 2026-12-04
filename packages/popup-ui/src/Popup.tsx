@@ -47,7 +47,7 @@ import {
   SubscriptionMarkContext,
 } from "./context";
 import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
-import { createTranslator } from "./translator";
+import { createTranslator, needsFallbackCatalog } from "./translator";
 import {
   WorkspaceRail,
   viewForHost,
@@ -562,7 +562,12 @@ export function PopupFrame({
     return nextScope;
   }
 
+  const fallbackCatalogNeeded = needsFallbackCatalog(
+    languageOverride,
+    adapter.getMessageFallsBackToEnglish,
+  );
   useEffect(() => {
+    if (!fallbackCatalogNeeded) return;
     let cancelled = false;
     void loadCatalog("en").then((catalog) => {
       if (!cancelled) setFallbackCatalog(catalog);
@@ -570,7 +575,7 @@ export function PopupFrame({
     return () => {
       cancelled = true;
     };
-  }, [adapter]);
+  }, [adapter, fallbackCatalogNeeded]);
 
   useEffect(() => {
     let cancelled = false;

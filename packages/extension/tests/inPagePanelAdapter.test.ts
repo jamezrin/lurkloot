@@ -55,6 +55,12 @@ describe("in-page panel adapter", () => {
     }
   });
 
+  // browser.i18n answers in English for a key the UI locale lacks, so the
+  // panel skips the popup's English catalog while the language follows it.
+  it("declares that its messages fall back to English", () => {
+    expect(createInPagePanelAdapter().getMessageFallsBackToEnglish).toBe(true);
+  });
+
   // The panel shows the rate nudge, and an adapter without reviewStore falls
   // back to the Chrome Web Store, which would be wrong in the Firefox build.
   it("names the store this build is installed from", async () => {

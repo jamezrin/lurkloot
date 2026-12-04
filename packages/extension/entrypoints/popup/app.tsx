@@ -53,6 +53,9 @@ export function createExtensionPopupAdapter(): PopupAdapter {
     getStorage: (keys) => browser.storage.local.get(keys),
     setStorage: (values) => browser.storage.local.set(values),
     getMessage: (key, substitutions) => browser.i18n.getMessage(key as never, substitutions),
+    // browser.i18n answers from the manifest's default_locale (en) for a key
+    // the browser's locale lacks, so the popup needs no English catalog.
+    getMessageFallsBackToEnglish: true,
     getUiLanguage: () => browser.i18n.getUILanguage(),
     openLink: (url) => openHttpsLink(url, (safeUrl) => void browser.tabs.create({ url: safeUrl })),
     reviewStore: EXTENSION_REVIEW_STORE,
