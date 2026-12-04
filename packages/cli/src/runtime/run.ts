@@ -14,7 +14,7 @@ import {
 } from "@lurkloot/core/controller";
 import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
-import { loadState, saveState, stateSidecarPath } from "../storage";
+import { createStateFile, stateSidecarPath } from "../storage";
 import { toEngineSettings, type CliSettings } from "../settings";
 import type { TransportHandle } from "../transport";
 import type { Logger } from "../logger";
@@ -132,8 +132,10 @@ export async function runLoop(options: RunOptions): Promise<void> {
   // The shared engine works on the EngineSettings contract; expand the CLI's
   // schema once, pinning the headless invariants (always running, always tabless).
   const engineSettings = toEngineSettings(settings);
+  // Reads the state file only when it changed on disk (storage.ts).
+  const stateFile = createStateFile(statePath);
   const loadRuntimeState =
-    options.stateStore?.load ?? (async (): Promise<SchedulerState> => loadState(statePath));
+    options.stateStore?.load ?? (async (): Promise<SchedulerState> => stateFile.load());
   const settingsStore: SettingsStore = options.settingsStore ?? {
     load: async () => engineSettings,
     // Settings come from the config file; the run loop never mutates them.
@@ -141,7 +143,7 @@ export async function runLoop(options: RunOptions): Promise<void> {
   };
   const writeRuntimeState =
     options.stateStore?.save
-    ?? (async (state: SchedulerState): Promise<void> => saveState(statePath, state));
+    ?? (async (state: SchedulerState): Promise<void> => stateFile.save(state));
   const storageWrites = new Set<Promise<void>>();
   let storageClosed = false;
   const trackStorageWrite = async (save: () => Promise<void>): Promise<void> => {
