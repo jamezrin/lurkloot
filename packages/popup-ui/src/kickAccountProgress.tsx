@@ -3,6 +3,7 @@ import { Flame } from "lucide-react";
 import type { KickAccountProgress } from "@lurkloot/shared/models";
 import { I18nContext, useT } from "./context";
 import { Tip } from "./tooltip";
+import { numberFormat } from "./intlFormat";
 
 // Kick's viewer level beside its switch, set as an outlined pill held apart
 // from the switch so it reads as a stat rather than the switch's label: the
@@ -29,7 +30,7 @@ export function KickAccountProgressView({
   const t = useT();
   const { locale } = React.useContext(I18nContext);
   const percent = kickLevelPercent(progress);
-  const number = new Intl.NumberFormat(locale.replace(/_/g, "-"));
+  const number = numberFormat(locale.replace(/_/g, "-"));
   const streak = progress.streakDays && progress.streakDays > 0 ? progress.streakDays : undefined;
   const summary = t("kickLevelSummary", [
     number.format(progress.level),

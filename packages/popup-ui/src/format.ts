@@ -1,13 +1,10 @@
 import type { TFunction } from "./types";
+import { dateTimeFormat } from "./intlFormat";
 
 export function formatEventTime(at: string): string {
   const time = Date.parse(at);
   if (Number.isNaN(time)) return "";
-  return new Date(time).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  return dateTimeFormat(undefined, EVENT_TIME).format(time);
 }
 
 export function initials(value: string): string {
@@ -60,6 +57,20 @@ export function formatViewers(count: number): string {
   return String(count);
 }
 
+const EVENT_TIME: Intl.DateTimeFormatOptions = {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+};
+const DATE_TIME: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+};
+const DATE_TIME_WITH_YEAR: Intl.DateTimeFormatOptions = { ...DATE_TIME, year: "numeric" };
+
 // A campaign boundary as a reader wants it: weekday, date and time, in the
 // popup's own language rather than the browser's.
 export function formatDateTime(value: string, locale: string): string {
@@ -70,14 +81,11 @@ export function formatDateTime(value: string, locale: string): string {
     // Year cannot be read as ending before it starts.
     const date = new Date(time);
     // Catalog codes use an underscore (pt_BR, zh_CN); BCP 47 wants a hyphen.
-    return date.toLocaleString(locale.replace(/_/g, "-"), {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const thisYear = date.getFullYear() === new Date().getFullYear();
+    return dateTimeFormat(
+      locale.replace(/_/g, "-"),
+      thisYear ? DATE_TIME : DATE_TIME_WITH_YEAR,
+    ).format(date);
   } catch {
     return new Date(time).toLocaleString();
   }

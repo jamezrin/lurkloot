@@ -50,6 +50,7 @@ import { Menu } from "@base-ui/react/menu";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { usePortalContainer } from "./portal";
 import { Tip } from "./tooltip";
+import { listFormat } from "./intlFormat";
 
 /** Cards start collapsed; only a campaign that is actively being farmed is worth
  * opening on mount. Anything else (completed, upcoming, merely first) would bury
@@ -1467,7 +1468,7 @@ export function campaignRejectionMessage(
 
 function formatDisjunction(items: string[], locale: string): string {
   try {
-    return new Intl.ListFormat(locale, { type: "disjunction" }).format(items);
+    return listFormat(locale, { type: "disjunction" }).format(items);
   } catch {
     return items.join(", ");
   }
