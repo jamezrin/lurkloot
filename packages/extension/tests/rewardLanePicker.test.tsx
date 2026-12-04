@@ -92,7 +92,7 @@ function mount(
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const settings = mergeSettings(undefined);
-  const view = campaignViewFromCampaign(source, 0, idleSession, false, {
+  const view = campaignViewFromCampaign(source, idleSession, false, {
     skipUnfinishableRewards: settings.skipUnfinishableRewards,
     deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
     settings,
@@ -245,7 +245,7 @@ describe("reward lane picker (#904)", () => {
           : reward,
       ),
     };
-    const view = campaignViewFromCampaign(waiting, 0, idleSession, false, {
+    const view = campaignViewFromCampaign(waiting, idleSession, false, {
       skipUnfinishableRewards: settings.skipUnfinishableRewards,
       deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
       settings,
@@ -271,7 +271,6 @@ describe("reward lane picker (#904)", () => {
           isWatchBased: false,
         })),
       },
-      0,
       idleSession,
       false,
       {
@@ -286,7 +285,7 @@ describe("reward lane picker (#904)", () => {
 
   it("names a reward campaign by its brand when no single game matches", () => {
     const settings = mergeSettings(undefined);
-    const view = campaignViewFromCampaign(campaign, 0, idleSession, false, {
+    const view = campaignViewFromCampaign(campaign, idleSession, false, {
       skipUnfinishableRewards: settings.skipUnfinishableRewards,
       deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
       settings,

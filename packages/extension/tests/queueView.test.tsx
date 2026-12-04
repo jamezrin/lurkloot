@@ -58,10 +58,9 @@ function campaign(id: string, patch: Partial<DropCampaign> = {}): DropCampaign {
 }
 
 function views(sources: DropCampaign[], settings: ExtensionSettings): CampaignView[] {
-  return rankCampaigns(sources, settings).map((source, index) =>
+  return rankCampaigns(sources, settings).map((source) =>
     campaignViewFromCampaign(
       source,
-      index,
       idleSession,
       settings.platform.twitch.excludedCampaignIds.includes(source.id),
       {
@@ -715,7 +714,6 @@ describe("campaign status pill", () => {
     const anHourAgo = new Date(Date.now() - 3_600_000).toISOString();
     const passed = campaignViewFromCampaign(
       campaign("passed", { endsAt: anHourAgo }),
-      0,
       idleSession,
       false,
     );
@@ -749,13 +747,11 @@ describe("campaign status pill", () => {
     ];
     const tight = campaignViewFromCampaign(
       campaign("tight", { endsAt: inAnHour, rewards }),
-      0,
       idleSession,
       false,
     );
     const roomy = campaignViewFromCampaign(
       campaign("roomy", { endsAt: new Date(Date.now() + 50 * 3_600_000).toISOString(), rewards }),
-      1,
       idleSession,
       false,
     );

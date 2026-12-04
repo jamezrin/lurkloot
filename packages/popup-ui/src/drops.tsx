@@ -95,7 +95,6 @@ export function SortableCampaign(
 export type CampaignCardProps = {
   campaign: CampaignView;
   index: number;
-  farmingIndex: number;
   anyFarming: boolean;
   game: GameItem;
   expanded: boolean;
@@ -138,7 +137,6 @@ const NO_REWARD_FILTER: RewardFilter = {
 export function CampaignCard({
   campaign,
   index,
-  farmingIndex,
   anyFarming,
   game,
   expanded,
