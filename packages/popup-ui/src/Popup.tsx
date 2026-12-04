@@ -9,6 +9,7 @@ import type {
   CategorySearchResult,
   CliCredentialBlob,
   DiagnosticsExport,
+  RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
@@ -39,9 +40,12 @@ import {
   I18nContext,
   PopupRuntimeContext,
   RewardLaneContext,
+  type RewardLanePicker,
+  rewardLaneKey,
   SignInActionContext,
   SubscriptionMarkContext,
 } from "./context";
+import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
 import { createTranslator } from "./translator";
 import {
   WorkspaceRail,
@@ -154,6 +158,13 @@ function InertDuringTour({
       {children}
     </div>
   );
+}
+
+function withoutKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  if (!set.has(key)) return set;
+  const next = new Set(set);
+  next.delete(key);
+  return next;
 }
 
 function isPlatform(value: unknown): value is Platform {
@@ -463,6 +474,16 @@ export function PopupFrame({
   const [pendingAutomation, setPendingAutomation] = useState<Partial<Record<Platform, boolean>>>(
     {},
   );
+  // Lanes picked in the lane picker (#904), shown as equipped from the click
+  // until the campaign shows them, and the tracks whose last pick failed.
+  const [pendingRewardLanes, setPendingRewardLanes] = useState<
+    Readonly<Record<string, PendingRewardLane>>
+  >({});
+  const [failedRewardLanes, setFailedRewardLanes] = useState<ReadonlySet<string>>(() => new Set());
+  const rewardLaneRequests = useRef<{ next: number; latest: Record<string, number> }>({
+    next: 0,
+    latest: {},
+  });
   // Request to jump to a campaign in the drops list (expand + scroll). The seq
   // counter lets repeated clicks on the same campaign re-trigger the effect.
   const [campaignFocus, setCampaignFocus] = useState<{ id: string; seq: number } | null>(null);
@@ -1252,6 +1273,20 @@ export function PopupFrame({
       rewardLaneHandler.current(campaignId, track, lane),
     [],
   );
+  // A pick stops being shown once the snapshot catches up with it.
+  useEffect(() => {
+    if (!snapshot) return;
+    setPendingRewardLanes((current) =>
+      settlePendingRewardLanes(current, snapshot.state.campaigns, Date.now()),
+    );
+  }, [snapshot]);
+  const rewardLanePicker = useMemo<RewardLanePicker>(() => {
+    const pending: Record<string, string> = {};
+    for (const [key, pick] of Object.entries(pendingRewardLanes)) {
+      if (pick.platform === platform) pending[key] = pick.lane;
+    }
+    return { select: selectRewardLane, pending, failed: failedRewardLanes };
+  }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
 
   if (!snapshot) {
     return (
@@ -1264,17 +1299,40 @@ export function PopupFrame({
   }
 
   const settings = mergeSettings(snapshot.settings);
+  // Shows the pick at once. The background answers when the platform has
+  // taken the lane, before the refresh that shows it in the campaign; a refused
+  // pick goes back to what the campaign shows and says it failed.
   rewardLaneHandler.current = (campaignId, track, lane) => {
-    const generation = snapshotRequestGenerationRef.current;
+    const key = rewardLaneKey(campaignId, track);
+    const requests = rewardLaneRequests.current;
+    const requestId = ++requests.next;
+    requests.latest[key] = requestId;
+    const pick: PendingRewardLane = { platform, campaignId, track, lane, requestId };
+    setPendingRewardLanes((current) => ({ ...current, [key]: pick }));
+    setFailedRewardLanes((current) => withoutKey(current, key));
     void adapter
-      .send<RuntimeSnapshot>({ type: "selectRewardLane", platform, campaignId, track, lane })
+      .send<RewardLaneSelection | undefined>({
+        type: "selectRewardLane",
+        platform,
+        campaignId,
+        track,
+        lane,
+      })
       .then(
-        (next) => {
-          if (generation !== snapshotRequestGenerationRef.current || !next) return;
-          setSnapshot(snapshotPreservingLocalSettings(next));
-        },
-        () => undefined,
-      );
+        // A host that answers with no verdict took the pick.
+        (reply) => reply?.selected !== false,
+        () => false,
+      )
+      .then((selected) => {
+        if (requests.latest[key] !== requestId) return;
+        setPendingRewardLanes((current) => {
+          if (current[key]?.requestId !== requestId) return current;
+          if (selected) return { ...current, [key]: { ...pick, selectedAt: Date.now() } };
+          const { [key]: _refused, ...rest } = current;
+          return rest;
+        });
+        if (!selected) setFailedRewardLanes((current) => new Set(current).add(key));
+      });
   };
   subscriptionMarkHandler.current = (campaignId, rewardId) => {
     const key = subscriptionMarkKey(campaignId, rewardId);
@@ -1715,7 +1773,7 @@ export function PopupFrame({
       <HostCapabilitiesContext.Provider value={hostCapabilities}>
         <I18nContext.Provider value={i18nValue}>
           <SubscriptionMarkContext.Provider value={toggleSubscriptionMark}>
-            <RewardLaneContext.Provider value={selectRewardLane}>
+            <RewardLaneContext.Provider value={rewardLanePicker}>
               <SignInActionContext.Provider value={signInAction}>
                 <main
                   dir={dir}

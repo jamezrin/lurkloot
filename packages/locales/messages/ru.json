@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Линия развивает только значок, который у вас уже есть. Без него просмотр ничего не даёт."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Не удалось выбрать эту линию."
+  },
   "activityNoHistoryTitle": {
     "message": "Истории активности здесь нет"
   },

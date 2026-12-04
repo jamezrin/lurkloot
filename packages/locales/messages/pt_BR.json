@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Uma linha só evolui um emblema que você já tem. Sem ele, assistir não rende nada."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Não foi possível equipar essa linha."
+  },
   "activityNoHistoryTitle": {
     "message": "Não há histórico de atividade aqui"
   },

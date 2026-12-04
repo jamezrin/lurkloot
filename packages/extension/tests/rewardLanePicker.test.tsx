@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DropCampaign, DropReward, WatchSession } from "@lurkloot/shared/models";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext, PopupRuntimeContext, RewardLaneContext } from "../../popup-ui/src/context";
+import {
+  I18nContext,
+  PopupRuntimeContext,
+  RewardLaneContext,
+  type RewardLanePicker,
+  rewardLaneKey,
+} from "../../popup-ui/src/context";
 import { QueuePanel } from "../../popup-ui/src/queue";
 import type { PopupAdapter } from "../../popup-ui/src/types";
 import {
@@ -73,6 +79,7 @@ afterEach(() => {
 function mount(
   selectLane: ((campaignId: string, track: string, lane: string) => void) | null,
   source: DropCampaign = campaign,
+  state: Pick<RewardLanePicker, "pending" | "failed"> = { pending: {}, failed: new Set() },
 ) {
   const { document, window } = parseHTML("<div id=app></div>");
   vi.stubGlobal("window", window);
@@ -112,7 +119,7 @@ function mount(
         }}
       >
         <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
-          <RewardLaneContext.Provider value={selectLane}>
+          <RewardLaneContext.Provider value={selectLane ? { select: selectLane, ...state } : null}>
             <QueuePanel
               campaigns={[view]}
               gameMap={{}}
@@ -158,6 +165,37 @@ describe("reward lane picker (#904)", () => {
 
     act(() => container.querySelector<HTMLButtonElement>('[data-lane="bulbasaur"]')?.click());
     expect(selectLane).toHaveBeenCalledWith("evolutions", "pokemon#t", "bulbasaur");
+  });
+
+  it("shows a pick as equipped until the campaign catches up", () => {
+    const selectLane = vi.fn();
+    const container = mount(selectLane, campaign, {
+      pending: { [rewardLaneKey("evolutions", "pokemon#t")]: "bulbasaur" },
+      failed: new Set(),
+    });
+
+    const picked = container.querySelector<HTMLButtonElement>('[data-lane="bulbasaur"]');
+    expect(picked?.getAttribute("aria-pressed")).toBe("true");
+    expect(picked?.disabled).toBe(true);
+    expect(picked?.hasAttribute("data-lane-pending")).toBe(true);
+    expect(picked?.textContent).toContain("rewardLaneEquipped");
+    const previous = container.querySelector<HTMLButtonElement>('[data-lane="gastly"]');
+    expect(previous?.getAttribute("aria-pressed")).toBe("false");
+    expect(previous?.disabled).toBe(false);
+    expect(container.querySelector("[data-lane-failed]")).toBeNull();
+  });
+
+  it("says when the platform refused the last pick", () => {
+    const container = mount(vi.fn(), campaign, {
+      pending: {},
+      failed: new Set([rewardLaneKey("evolutions", "pokemon#t")]),
+    });
+    expect(container.querySelector("[data-lane-failed]")?.textContent).toBe(
+      "rewardLaneSelectFailed",
+    );
+    expect(container.querySelector('[data-lane="gastly"]')?.getAttribute("aria-pressed")).toBe(
+      "true",
+    );
   });
 
   it("names the day of a reward earned once per window and the lane left unequipped", () => {

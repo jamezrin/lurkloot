@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "يطوّر الخط شارةً تملكها مسبقًا فقط. دونها، لا تكسب المشاهدة شيئًا."
   },
+  "rewardLaneSelectFailed": {
+    "message": "تعذّر تفعيل هذا المسار."
+  },
   "activityNoHistoryTitle": {
     "message": "لا يوجد سجل نشاط هنا"
   },

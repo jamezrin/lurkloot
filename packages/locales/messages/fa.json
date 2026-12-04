@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "یک خط فقط نشانی را تکامل می‌دهد که از قبل دارید. بدون آن نشان، تماشا هیچ‌چیزی نمی‌دهد."
   },
+  "rewardLaneSelectFailed": {
+    "message": "انتخاب آن خط ممکن نشد."
+  },
   "activityNoHistoryTitle": {
     "message": "اینجا تاریخچه فعالیتی نیست"
   },

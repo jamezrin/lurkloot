@@ -2,6 +2,7 @@ import type {
   CategorySearchResult,
   CoreRuntimeMessage,
   PlaybackControl,
+  RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
 import type {
@@ -529,7 +530,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   ): Promise<CategorySearchResult>;
   selectRewardLane(
     message: Extract<CoreRuntimeMessage, { type: "selectRewardLane" }>,
-  ): Promise<void>;
+  ): Promise<boolean>;
   tickNow(): Promise<RuntimeSnapshot<S>>;
   runDropClaims(platform: Platform): Promise<void>;
 
@@ -642,5 +643,7 @@ export interface ControllerCalls<S extends EngineSettings> {
   handleMessage(
     message: CoreRuntimeMessage,
     sender?: { tab?: { id?: number; url?: string } },
-  ): Promise<RuntimeSnapshot<S> | PlaybackControl | CategorySearchResult | void>;
+  ): Promise<
+    RuntimeSnapshot<S> | PlaybackControl | CategorySearchResult | RewardLaneSelection | void
+  >;
 }

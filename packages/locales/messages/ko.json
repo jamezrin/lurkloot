@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "진화 라인은 이미 보유한 배지만 진화시킬 수 있습니다. 해당 배지가 없으면 시청해도 아무것도 얻을 수 없습니다."
   },
+  "rewardLaneSelectFailed": {
+    "message": "해당 라인을 장착하지 못했습니다."
+  },
   "activityNoHistoryTitle": {
     "message": "여기에는 활동 기록이 없습니다"
   },

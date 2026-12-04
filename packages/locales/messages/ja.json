@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "進化ラインは、すでに持っているバッジだけを進化させます。そのバッジがなければ、視聴しても何も獲得できません。"
   },
+  "rewardLaneSelectFailed": {
+    "message": "そのラインを装備できませんでした。"
+  },
   "activityNoHistoryTitle": {
     "message": "ここにアクティビティの履歴はありません"
   },

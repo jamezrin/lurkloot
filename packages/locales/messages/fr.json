@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Une lignée ne fait évoluer qu'un badge que vous possédez déjà. Sans ce badge, le visionnage ne rapporte rien."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Impossible d'équiper cette ligne."
+  },
   "activityNoHistoryTitle": {
     "message": "Aucun historique d’activité ici"
   },

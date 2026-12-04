@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "A line only evolves a badge you already own. Without that badge, watching earns nothing."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Couldn't equip that lane."
+  },
   "activityNoHistoryTitle": {
     "message": "No activity history here"
   },

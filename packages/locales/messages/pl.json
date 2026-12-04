@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Linia ewoluuje tylko odznakę, którą już posiadasz. Bez niej oglądanie nic nie daje."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Nie udało się wybrać tej linii."
+  },
   "activityNoHistoryTitle": {
     "message": "Brak historii aktywności"
   },

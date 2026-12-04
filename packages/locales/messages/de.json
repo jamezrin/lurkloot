@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Eine Linie entwickelt nur ein Abzeichen, das du bereits besitzt. Ohne dieses Abzeichen bringt das Zuschauen nichts."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Diese Linie konnte nicht ausgerüstet werden."
+  },
   "activityNoHistoryTitle": {
     "message": "Hier gibt es keinen Aktivitätsverlauf"
   },

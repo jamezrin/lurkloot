@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Una línea solo evoluciona una insignia que ya tengas. Sin esa insignia, mirar no da nada."
   },
+  "rewardLaneSelectFailed": {
+    "message": "No se pudo equipar esa línea."
+  },
   "activityNoHistoryTitle": {
     "message": "Aquí no hay historial de actividad"
   },

@@ -4,6 +4,7 @@ import type {
   CategorySearchResult,
   DiagnosticsExport,
   PlaybackControl,
+  RewardLaneSelection,
   RuntimeMessage,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
@@ -37,6 +38,7 @@ function handleDemoMessage(
   | ActivityPage
   | ActivitySessionsPage
   | DiagnosticsExport
+  | RewardLaneSelection
   | undefined {
   switch (message.type) {
     case "getSnapshot":
@@ -83,6 +85,8 @@ function handleDemoMessage(
           },
         }),
       };
+    case "selectRewardLane":
+      return { selected: true };
     case "claimReward":
     case "playbackTelemetry":
     case "clearActivity":

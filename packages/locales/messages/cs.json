@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Linie vyvíjí pouze odznak, který už vlastníš. Bez něj sledování nic nepřináší."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Tuto linii nelze vybrat."
+  },
   "activityNoHistoryTitle": {
     "message": "Tady není žádná historie aktivity"
   },

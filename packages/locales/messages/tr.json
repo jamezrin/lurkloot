@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Bir hat yalnızca zaten sahip olduğun rozeti evrimleştirir. Bu rozet olmadan izlemek hiçbir şey kazandırmaz."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Bu hat donatılamadı."
+  },
   "activityNoHistoryTitle": {
     "message": "Burada etkinlik geçmişi yok"
   },
