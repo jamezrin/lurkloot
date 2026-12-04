@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { DragDropProvider } from "@dnd-kit/react";
 import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
@@ -122,7 +122,11 @@ export function QueuePanel({
   ].join("|");
   const rewardFilter = useMemo(() => liveRewardFilter, [kindsKey, liveRewardFilter.subscriptions]);
   const rewardFilterNarrowed = isRewardFilterNarrowed(rewardFilter, platform);
-  const [query, setQuery] = useState("");
+  const [searchInput, setQuery] = useState("");
+  // The box answers every keystroke at once; the filtered list follows as
+  // deferred work, since swapping between the full list and the results
+  // remounts every card and used to hold the keystroke up until it was done.
+  const query = useDeferredValue(searchInput);
   const [showSkipped, setShowSkipped] = useState(false);
   const [showActionRequired, setShowActionRequired] = useState(false);
   const [showUpcoming, setShowUpcoming] = useState(false);
@@ -435,7 +439,7 @@ export function QueuePanel({
         <div className="min-w-0 flex-1">
           <SearchBox
             compact
-            value={query}
+            value={searchInput}
             onChange={setQuery}
             placeholder={t("campaignSearchPlaceholder")}
           />
