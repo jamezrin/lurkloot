@@ -31,7 +31,7 @@ import { createAlarmJobScheduler } from "../src/core/jobs";
 import { resolveCompatibility } from "@lurkloot/core";
 import { applySettingsPatch } from "@lurkloot/shared/settings";
 import { effectiveLocale, translateFromCatalogs, type MessageCatalog } from "@lurkloot/shared/i18n";
-import { loadCatalog } from "@lurkloot/locales";
+import { loadPackagedCatalog } from "../src/core/packagedCatalog";
 import type { ExtensionSettings, Platform, SupportedLocale } from "@lurkloot/shared/models";
 import { withActivityDiagnostics } from "@lurkloot/core/activityDiagnostics";
 import type { EventEmitter } from "@lurkloot/shared/events";
@@ -228,7 +228,8 @@ const checkCredentialAvailability = createCredentialAvailabilityProvider(credent
 
 async function catalog(locale: string): Promise<MessageCatalog | undefined> {
   if (localeCatalogs.has(locale)) return localeCatalogs.get(locale);
-  const loaded = await loadCatalog(locale as SupportedLocale);
+  // The packaged _locales files are not among WXT's typed public paths.
+  const loaded = await loadPackagedCatalog(locale, (path) => fetch(new URL(path, extensionOrigin)));
   localeCatalogs.set(locale, loaded);
   return loaded;
 }
