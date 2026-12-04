@@ -2,7 +2,7 @@ import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { structuralShare } from "./structuralShare";
+import { structuralShare, structuralShareById } from "./structuralShare";
 import { RotateCcw } from "lucide-react";
 import type {
   ActivityPage,
@@ -680,7 +680,7 @@ export function PopupFrame({
         })
         .then((page) => {
           if (!cancelled && isActivityRequestCurrent(requestScope, activityRequestScopeRef.current))
-            setActivitySessions(page?.sessions ?? []);
+            setActivitySessions((current) => structuralShareById(current, page?.sessions ?? []));
         })
         .catch(() => undefined);
     };
