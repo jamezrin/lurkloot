@@ -2,6 +2,7 @@ import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
+import { structuralShare } from "./structuralShare";
 import { RotateCcw } from "lucide-react";
 import type {
   ActivityPage,
@@ -389,7 +390,24 @@ export function PopupFrame({
     && (initialState?.view
       ? initialState.view === "watchlist"
       : variantShowsPopup(initialVariant) && initialVariant.view === "watchlist");
-  const [snapshot, setSnapshot] = useState<RuntimeSnapshot | null>(null);
+  const [snapshot, setSnapshotState] = useState<RuntimeSnapshot | null>(null);
+  // Every snapshot is structurally shared with the one on screen: an
+  // unchanged poll keeps the same object and renders nothing, and a changed
+  // one keeps the identity of every part that did not move, so the
+  // identity-keyed derivations below are reused for it.
+  const setSnapshot = useCallback(
+    (
+      update:
+        | RuntimeSnapshot
+        | null
+        | ((current: RuntimeSnapshot | null) => RuntimeSnapshot | null),
+    ) =>
+      setSnapshotState((current) => {
+        const next = typeof update === "function" ? update(current) : update;
+        return current && next ? structuralShare(current, next) : next;
+      }),
+    [],
+  );
   const [overrideCatalog, setOverrideCatalog] = useState<MessageCatalog | undefined>();
   const [fallbackCatalog, setFallbackCatalog] = useState<MessageCatalog | undefined>();
   const [platform, setPlatform] = useState<Platform>(
