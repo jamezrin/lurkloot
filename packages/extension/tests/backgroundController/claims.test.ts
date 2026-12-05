@@ -63,6 +63,7 @@ describe("background controller", () => {
         runKickChallengeClaims: vi.fn(async () => undefined),
         runAccountProgressPolls: vi.fn(async () => undefined),
         runWatchPauseBoundary: vi.fn(async () => undefined),
+        runWatchlistStatusPolls: vi.fn(async () => undefined),
       };
       for (const name of [
         TWITCH_DROP_CLAIMS_ALARM_NAME,
