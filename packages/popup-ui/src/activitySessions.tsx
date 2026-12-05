@@ -16,6 +16,7 @@ import {
 } from "./activity.logic";
 import { buildRewardView, type RewardView } from "./activityRewards";
 import type { TFunction } from "./types";
+import { dateTimeFormat, numberFormat, relativeTimeFormat } from "./intlFormat";
 
 const RARITY_BORDER: Record<string, string> = {
   common: "border-zinc-400",
@@ -58,11 +59,11 @@ export function CompactActivityRow({
 }
 
 function formatClock(at: string): string {
-  return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return dateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 }
 
 function formatDay(at: string): string {
-  return new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+  return dateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(at));
 }
 
 function pointsTotal(summary: FarmingSessionSummary): number {
@@ -75,7 +76,7 @@ function rewardTotal(summary: FarmingSessionSummary, rows: number): number {
 }
 
 function formatNumber(value: number): string {
-  return value.toLocaleString();
+  return numberFormat(undefined).format(value);
 }
 
 const REASON_KEYS: Record<string, string> = {
@@ -458,10 +459,10 @@ function dayLabel(day: string, locale: string): string {
   today.setHours(12, 0, 0, 0);
   const daysAgo = Math.round((today.getTime() - date.getTime()) / 86_400_000);
   if (daysAgo === 0 || daysAgo === 1) {
-    const label = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
+    const label = relativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
     return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
   }
-  return date.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
+  return dateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(date);
 }
 
 // The Activity view: day sections, newest first, each holding that day's
