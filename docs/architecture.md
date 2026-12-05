@@ -1455,8 +1455,11 @@ watch for one (`knownChannelRanking`). Only a strictly better rank moves the
 watch, so two channels of one rank never trade places, and drop progress, which
 belongs to the account, is kept. A channel the no-progress rotation left is
 recorded on the session (`noProgressChannels`, scoped to the campaign and
-reward) and never takes the watch back while that reward is farmed; selection
-can still fall back to it when no other channel qualifies. `scheduler.test.ts` ("known channels take over
+reward) and does not take the watch back for 30 minutes (`NO_PROGRESS_HOLD_MS`).
+The hold is bounded because a stall is only three flat progress readings and
+platforms report progress late, so a channel that earns can be marked too.
+Selection can still fall back to a held channel when no other channel
+qualifies. `scheduler.test.ts` ("known channels take over
 the drop being farmed") covers both paths and Kick-style batched discovery.
 Per-platform excluded drop channels
 filter campaign and supplemental provider candidates; explicitly listed

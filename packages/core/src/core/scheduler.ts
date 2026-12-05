@@ -318,15 +318,10 @@ function knownChannelRanking(
 } {
   const watchlist = preferredWatchlist(previous.platform, settings);
   const currentLogin = previous.channel?.username.toLowerCase();
-  // A known channel that already earned nothing for this reward does not get
-  // the watch back; the no-progress rotation moved it away for a reason.
-  const recorded = previous.noProgressChannels;
+  // A known channel the no-progress rotation just moved away from does not get
+  // the watch back while its hold lasts.
   const stalled = new Set(
-    recorded
-      && recorded.campaignId === previous.campaignId
-      && recorded.rewardId === previous.rewardId
-      ? recorded.logins
-      : [],
+    heldNoProgressChannels(previous, previous, Date.now()).map(({ login }) => login),
   );
   let followed: Promise<ReadonlySet<string>> | undefined;
   const followedLogins = () => {
@@ -958,22 +953,56 @@ function sessionForDecision(
 // rotation only demotes a stalled channel for the decision that leaves it; this
 // keeps the record for as long as the same reward is farmed, so a known channel
 // that does not pay out is not handed the watch back (knownChannelRanking).
+// How long a channel the no-progress rotation left stays unable to take the
+// watch back. Not the whole reward: a stall is three flat progress readings,
+// and platforms report progress late often enough that a channel which earns
+// gets marked too. Bounded, a channel that really pays nothing costs one short
+// retry per hold, and one that only lagged gets the watch back.
+const NO_PROGRESS_HOLD_MS = 30 * 60_000;
+
+// The no-progress holds on `previous` that apply to the reward `scope` farms
+// and have not expired. A malformed record holds nothing.
+function heldNoProgressChannels(
+  previous: WatchSession,
+  scope: Pick<WatchSession, "campaignId" | "rewardId">,
+  now: number,
+): Array<{ login: string; until: string }> {
+  const recorded = previous.noProgressChannels;
+  if (
+    !recorded
+    || recorded.campaignId !== scope.campaignId
+    || recorded.rewardId !== scope.rewardId
+    || !Array.isArray(recorded.channels)
+  )
+    return [];
+  return recorded.channels.filter(({ until }) => Date.parse(until) > now);
+}
+
 function nextNoProgressChannels(
   previous: WatchSession,
   retention: Pick<WatchRetention, "reasonCode">,
   next: WatchSession,
+  now = Date.now(),
 ): WatchSession["noProgressChannels"] {
   const { campaignId, rewardId } = next;
   if (next.status !== "watching" || !campaignId || !rewardId) return undefined;
-  const sameReward = (scope: { campaignId?: string; rewardId?: string } | undefined) =>
-    scope?.campaignId === campaignId && scope.rewardId === rewardId;
-  const logins = new Set(
-    sameReward(previous.noProgressChannels) ? previous.noProgressChannels?.logins : [],
+  const held = new Map(
+    heldNoProgressChannels(previous, next, now).map(({ login, until }) => [login, until]),
   );
-  if (retention.reasonCode === "no_progress" && previous.channel && sameReward(previous)) {
-    logins.add(previous.channel.username.toLowerCase());
+  if (
+    retention.reasonCode === "no_progress"
+    && previous.channel
+    && previous.campaignId === campaignId
+    && previous.rewardId === rewardId
+  ) {
+    held.set(
+      previous.channel.username.toLowerCase(),
+      new Date(now + NO_PROGRESS_HOLD_MS).toISOString(),
+    );
   }
-  return logins.size > 0 ? { campaignId, rewardId, logins: [...logins] } : undefined;
+  return held.size > 0
+    ? { campaignId, rewardId, channels: [...held].map(([login, until]) => ({ login, until })) }
+    : undefined;
 }
 
 function retainTablessHeartbeat(previous: WatchSession, next: WatchSession): WatchSession {
