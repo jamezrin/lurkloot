@@ -37,7 +37,9 @@ const RARITY_TEXT: Record<string, string> = {
 };
 
 // A compact one-line activity row: status entries and the diagnostics view.
-export function CompactActivityRow({
+// Memoised, like the other rows: the stream keeps an unchanged row's object
+// across polls, so a poll only renders the rows that are new or changed.
+export const CompactActivityRow = React.memo(function CompactActivityRow({
   event,
   ...props
 }: { event: ActivityHistoryRecord } & React.HTMLAttributes<HTMLLIElement>): React.ReactElement {
@@ -56,7 +58,7 @@ export function CompactActivityRow({
       </span>
     </li>
   );
-}
+});
 
 function formatClock(at: string): string {
   return dateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
@@ -186,7 +188,7 @@ function RewardArt({ view }: { view: RewardView }) {
   );
 }
 
-function RewardRow({ event }: { event: ActivityHistoryRecord }) {
+const RewardRow = React.memo(function RewardRow({ event }: { event: ActivityHistoryRecord }) {
   const t = useT();
   const runtime = React.useContext(PopupRuntimeContext);
   const view = buildRewardView(event, t);
@@ -238,9 +240,9 @@ function RewardRow({ event }: { event: ActivityHistoryRecord }) {
       ) : null}
     </li>
   );
-}
+});
 
-function PointsRow({ tally }: { tally: TallyEntry }) {
+const PointsRow = React.memo(function PointsRow({ tally }: { tally: TallyEntry }) {
   const t = useT();
   const name =
     tally.subject.name ?? tally.subject.login ?? t("activityChannelId", tally.subject.id);
@@ -279,7 +281,7 @@ function PointsRow({ tally }: { tally: TallyEntry }) {
       </span>
     </li>
   );
-}
+});
 
 function StatusSection({ rows }: { rows: ActivityHistoryRecord[] }) {
   const t = useT();

@@ -53,3 +53,27 @@ function share(previous: unknown, next: unknown): unknown {
 
   return next;
 }
+
+/** Structural sharing for a list of records keyed by `id`, such as activity
+ * rows or session summaries, where a new record can arrive at the front.
+ *
+ * Index-wise sharing would compare every row with its neighbour after one
+ * insertion and keep nothing. Here each record is shared with the previous
+ * record of the same id, so only new or changed rows get new objects, and the
+ * previous list itself comes back when every record and the order match.
+ */
+export function structuralShareById<T extends { id: string }>(
+  previous: readonly T[],
+  next: readonly T[],
+): T[] {
+  if (Object.is(previous, next)) return previous as T[];
+  const byId = new Map(previous.map((item) => [item.id, item]));
+  let equal = previous.length === next.length;
+  const result = next.map((item, index) => {
+    const before = byId.get(item.id);
+    const shared = before === undefined ? item : structuralShare(before, item);
+    if (shared !== previous[index]) equal = false;
+    return shared;
+  });
+  return equal ? (previous as T[]) : result;
+}
