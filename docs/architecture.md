@@ -1458,8 +1458,12 @@ recorded on the session (`noProgressChannels`, scoped to the campaign and
 reward) and does not take the watch back for 30 minutes (`NO_PROGRESS_HOLD_MS`).
 The hold is bounded because a stall is only three flat progress readings and
 platforms report progress late, so a channel that earns can be marked too.
-Selection can still fall back to a held channel when no other channel
-qualifies. `scheduler.test.ts` ("known channels take over
+Each further stall on the same channel for the same reward doubles the hold, up
+to four hours (`NO_PROGRESS_HOLD_MAX_MS`): a campaign can earn on fewer channels
+than its allow list says, for example one restricted only in its description,
+and retrying such a channel every half hour costs minutes each time. A channel
+that earns a minute loses its entry. Selection can still fall back to a held
+channel when no other channel qualifies. `scheduler.test.ts` ("known channels take over
 the drop being farmed") covers both paths and Kick-style batched discovery.
 Per-platform excluded drop channels
 filter campaign and supplemental provider candidates; explicitly listed

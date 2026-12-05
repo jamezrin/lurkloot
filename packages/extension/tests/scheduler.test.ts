@@ -3123,7 +3123,7 @@ describe("scheduler tick", () => {
           noProgressChannels: {
             campaignId: "drops",
             rewardId: "reward-in_progress",
-            channels: [{ login: "known", until: expect.any(String) }],
+            channels: [{ login: "known", until: expect.any(String), stalls: 1 }],
           },
         });
 
@@ -3156,13 +3156,28 @@ describe("scheduler tick", () => {
             channel: expect.objectContaining({ username: "known" }),
             reasonCode: "higher_priority_watchlist",
           });
+          // The stall count stays until the channel earns, so a second stall
+          // would hold it longer.
+          expect(state.sessions.kick.noProgressChannels?.channels).toEqual([
+            { login: "known", until: "2026-12-01T12:30:00.000Z", stalls: 1 },
+          ]);
+
+          // It earns, so the record goes.
+          for (const [time, minutes] of [
+            ["2026-12-01T12:32:00.000Z", 23],
+            ["2026-12-01T12:33:00.000Z", 24],
+          ] as const) {
+            vi.setSystemTime(time);
+            state = await step(state, minutes);
+            expect(state.sessions.kick.channel?.username).toBe("known");
+          }
           expect(state.sessions.kick.noProgressChannels).toBeUndefined();
         } finally {
           vi.useRealTimers();
         }
       });
 
-      it("holds a channel that stalls again for a fresh period", async () => {
+      it("doubles the hold for a channel that stalls again", async () => {
         vi.useFakeTimers({ toFake: ["Date"] });
         try {
           vi.setSystemTime("2026-12-01T12:00:00.000Z");
@@ -3178,9 +3193,35 @@ describe("scheduler tick", () => {
             channel: expect.objectContaining({ username: "directory" }),
             reasonCode: "no_progress",
             noProgressChannels: {
-              channels: [{ login: "known", until: "2026-12-01T13:10:00.000Z" }],
+              channels: [{ login: "known", until: "2026-12-01T13:40:00.000Z", stalls: 2 }],
             },
           });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it.each([
+        { stalls: 2, until: "2026-12-01T14:40:00.000Z" },
+        { stalls: 5, until: "2026-12-01T16:40:00.000Z" },
+      ])("holds a channel with $stalls earlier stalls until $until", async ({ stalls, until }) => {
+        // A campaign that earns on one channel only, said only in its
+        // description, keeps failing on the others: each retry holds them
+        // longer, up to four hours.
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime("2026-12-01T12:40:00.000Z");
+          const again = stalledOnKnown();
+          again.sessions.kick.noProgressChannels = {
+            campaignId: "drops",
+            rewardId: "reward-in_progress",
+            channels: [{ login: "known", until: "2026-12-01T12:00:00.000Z", stalls }],
+          };
+          const state = await step(again, 20);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+          expect(state.sessions.kick.noProgressChannels?.channels).toEqual([
+            { login: "known", until, stalls: stalls + 1 },
+          ]);
         } finally {
           vi.useRealTimers();
         }

@@ -278,11 +278,13 @@ export interface WatchSession {
   // (lowercased logins), each held until `until` so a preferred channel that
   // does not pay out is not handed the watch straight back. The hold expires:
   // platforms report progress late, so a stall can also mark a channel that
+  // earns. `stalls` counts this reward's stalls on the channel and doubles each
+  // new hold; an entry outlives its hold for that, and goes once the channel
   // earns. Cleared when the farmed campaign or reward changes.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;
-    channels: Array<{ login: string; until: string }>;
+    channels: Array<{ login: string; until: string; stalls: number }>;
   };
   errorChecks?: number;
   retryAfter?: string;
