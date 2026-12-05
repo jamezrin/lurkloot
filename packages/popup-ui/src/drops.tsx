@@ -25,6 +25,7 @@ import {
   I18nContext,
   PopupRuntimeContext,
   RewardLaneContext,
+  rewardLaneKey,
   SubscriptionMarkContext,
   useT,
 } from "./context";
@@ -50,6 +51,7 @@ import { Menu } from "@base-ui/react/menu";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { usePortalContainer } from "./portal";
 import { Tip } from "./tooltip";
+import { listFormat } from "./intlFormat";
 
 /** Cards start collapsed; only a campaign that is actively being farmed is worth
  * opening on mount. Anything else (completed, upcoming, merely first) would bury
@@ -93,7 +95,6 @@ export function SortableCampaign(
 export type CampaignCardProps = {
   campaign: CampaignView;
   index: number;
-  farmingIndex: number;
   anyFarming: boolean;
   game: GameItem;
   expanded: boolean;
@@ -136,7 +137,6 @@ const NO_REWARD_FILTER: RewardFilter = {
 export function CampaignCard({
   campaign,
   index,
-  farmingIndex,
   anyFarming,
   game,
   expanded,
@@ -1467,7 +1467,7 @@ export function campaignRejectionMessage(
 
 function formatDisjunction(items: string[], locale: string): string {
   try {
-    return new Intl.ListFormat(locale, { type: "disjunction" }).format(items);
+    return listFormat(locale, { type: "disjunction" }).format(items);
   } catch {
     return items.join(", ");
   }
@@ -1678,6 +1678,8 @@ function RewardWindowLine({ reward }: { reward: RewardView }) {
 
 // The lanes of a reward campaign's tracks (#904). Only the equipped lane is
 // earned; picking another equips it on the platform, as its own picker does.
+// A pick shows as equipped from the click until the campaign catches up, and
+// goes back, saying so, if the platform refuses it.
 function LanePicker({
   campaignId,
   choices,
@@ -1686,48 +1688,64 @@ function LanePicker({
   choices: NonNullable<CampaignView["laneChoices"]>;
 }) {
   const t = useT();
-  const selectLane = React.useContext(RewardLaneContext);
-  if (!selectLane) return null;
+  const picker = React.useContext(RewardLaneContext);
+  if (!picker) return null;
   return (
     <div data-lane-picker className="space-y-1.5">
-      {choices.map((choice) => (
-        <div key={choice.track}>
-          <div className="mb-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
-            {choice.lanes.some((lane) => lane.equipped)
-              ? t("rewardLanesTitle")
-              : t("rewardLanesPick")}
-          </div>
-          <p data-lane-hint className="mb-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-            {t("rewardLanesOwnedOnly")}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {choice.lanes.map((lane) => (
-              <button
-                key={lane.lane}
-                type="button"
-                data-lane={lane.lane}
-                aria-pressed={lane.equipped}
-                disabled={lane.equipped}
-                onClick={() => selectLane(campaignId, choice.track, lane.lane)}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
-                  lane.equipped
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
-                    : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600",
-                )}
+      {choices.map((choice) => {
+        const key = rewardLaneKey(campaignId, choice.track);
+        const picked = picker.pending[key];
+        const equippedLane = picked ?? choice.lanes.find((lane) => lane.equipped)?.lane;
+        return (
+          <div key={choice.track}>
+            <div className="mb-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+              {equippedLane !== undefined ? t("rewardLanesTitle") : t("rewardLanesPick")}
+            </div>
+            <p data-lane-hint className="mb-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              {t("rewardLanesOwnedOnly")}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {choice.lanes.map((lane) => {
+                const equipped = lane.lane === equippedLane;
+                return (
+                  <button
+                    key={lane.lane}
+                    type="button"
+                    data-lane={lane.lane}
+                    data-lane-pending={picked === lane.lane ? "" : undefined}
+                    aria-pressed={equipped}
+                    disabled={equipped}
+                    onClick={() => picker.select(campaignId, choice.track, lane.lane)}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
+                      equipped
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                        : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600",
+                    )}
+                  >
+                    {lane.imageUrl ? (
+                      <img src={lane.imageUrl} alt="" className="h-4 w-4 object-contain" />
+                    ) : null}
+                    <span>{lane.name}</span>
+                    {equipped ? (
+                      <span className="text-[10px] opacity-80">{t("rewardLaneEquipped")}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {picker.failed.has(key) ? (
+              <p
+                role="alert"
+                data-lane-failed
+                className="mt-1 text-[11px] font-medium text-red-500"
               >
-                {lane.imageUrl ? (
-                  <img src={lane.imageUrl} alt="" className="h-4 w-4 object-contain" />
-                ) : null}
-                <span>{lane.name}</span>
-                {lane.equipped ? (
-                  <span className="text-[10px] opacity-80">{t("rewardLaneEquipped")}</span>
-                ) : null}
-              </button>
-            ))}
+                {t("rewardLaneSelectFailed")}
+              </p>
+            ) : null}
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

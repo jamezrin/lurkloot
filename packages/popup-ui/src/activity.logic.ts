@@ -1,3 +1,4 @@
+import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type {
   ActivityHistoryRecord,
   PageContextCloseReason,
@@ -11,6 +12,7 @@ import type { Platform } from "@lurkloot/shared/models";
 import type { CriticalFailureReason } from "@lurkloot/shared/criticalHealth";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import { isRewardEvent, rewardTitle } from "./activityRewards";
+import { structuralShareById } from "./structuralShare";
 import type { TFunction } from "./types";
 
 export type ActivityStream = {
@@ -87,11 +89,17 @@ export function applyActivityPage(
   const adoptRefreshCursor =
     !current.initialized || Boolean(page.nextCursor && !refreshOverlapsCoverage);
 
-  return {
-    events: mergeActivityPages(current.events, page.events),
-    initialized: true,
-    nextCursor: kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor,
-  };
+  // Every poll's page is a fresh object graph from message passing. Rows that
+  // did not change keep their objects, so memoised rows skip them, and an
+  // unchanged poll returns `current` itself, so its state update is a no-op.
+  const events = structuralShareById(
+    current.events,
+    mergeActivityPages(current.events, page.events),
+  );
+  const nextCursor = kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor;
+  if (current.initialized && events === current.events && nextCursor === current.nextCursor)
+    return current;
+  return { events, initialized: true, nextCursor };
 }
 
 export function createActivityRequestScope(platform: Platform, query = ""): ActivityRequestScope {
@@ -490,8 +498,14 @@ export interface ActivityExportInput {
 // event bodies already decide what user data leaves the machine, and this adds
 // no identity, account or channel information of its own.
 export function buildActivityExport(input: ActivityExportInput, t: TFunction): string {
+  if (input.diagnostics) {
+    return buildDiagnosticsExport({
+      ...input,
+      environment: { label: "browser", value: input.userAgent },
+    }).report;
+  }
   const header = [
-    `Lurkloot ${input.diagnostics ? "diagnostics" : "activity"} log`,
+    "Lurkloot activity log",
     `version: ${input.version}`,
     `platform: ${input.platform}`,
     `locale: ${input.locale}`,
@@ -689,7 +703,7 @@ export function buildActivityTimeline(
 
 // The local day a block is listed under: a session under the day it started,
 // so its header can show just the times.
-export function timelineBlockDay(block: TimelineBlock): string {
+function timelineBlockDay(block: TimelineBlock): string {
   return block.type === "session" ? localDay(block.summary.startedAt) : block.day;
 }
 

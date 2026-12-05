@@ -83,6 +83,13 @@ export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   state: SchedulerState;
 }
 
+// The reply to `selectRewardLane` (#904): whether the platform took the lane.
+// It answers as soon as the platform does; the refresh that shows the campaign
+// with that lane runs after it, so the popup shows the pick until then.
+export interface RewardLaneSelection {
+  selected: boolean;
+}
+
 export interface CategorySearchResult {
   categories: CategorySelection[];
 }

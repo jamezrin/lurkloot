@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./rateNudge": "./src/rateNudge.logic.ts",
     "./popupNoticeSlot": "./src/popupNoticeSlot.ts",
+    "./storeArtwork": "./src/storeArtwork.tsx",
     "./styles.css": "./src/styles.css",
     "./fonts.css": "./src/fonts.css"
   },

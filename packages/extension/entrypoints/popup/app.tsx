@@ -1,18 +1,16 @@
-import { requestTwitchExtensionGrant } from "../../src/extensions/grantCompletion";
+import { requestTwitchExtensionGrant } from "@lurkloot/core/extensions/host/grantCompletion";
 import { createRuntimeRequestSender } from "../../src/core/runtimeRequests";
 import { browser } from "wxt/browser";
 import type React from "react";
+import { lazy, Suspense } from "react";
 import {
   Popup,
-  StoreArtwork,
-  StorePromo,
   createDemoPopupAdapter,
   openHttpsLink,
   screenshotVariant,
   type PopupAdapter,
 } from "@lurkloot/popup-ui";
 import { SUPPORTED_LOCALES } from "@lurkloot/shared/settings";
-import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { SupportedLocale } from "@lurkloot/shared/models";
 import { COMPATIBILITY_REGISTRY, resolveCompatibility } from "@lurkloot/core";
 import { dismissPendingOnboarding, loadPendingOnboarding } from "../../src/core/onboarding";
@@ -55,6 +53,9 @@ export function createExtensionPopupAdapter(): PopupAdapter {
     getStorage: (keys) => browser.storage.local.get(keys),
     setStorage: (values) => browser.storage.local.set(values),
     getMessage: (key, substitutions) => browser.i18n.getMessage(key as never, substitutions),
+    // browser.i18n answers from the manifest's default_locale (en) for a key
+    // the browser's locale lacks, so the popup needs no English catalog.
+    getMessageFallsBackToEnglish: true,
     getUiLanguage: () => browser.i18n.getUILanguage(),
     openLink: (url) => openHttpsLink(url, (safeUrl) => void browser.tabs.create({ url: safeUrl })),
     reviewStore: EXTENSION_REVIEW_STORE,
@@ -149,9 +150,22 @@ export const POPUP_ADAPTER: PopupAdapter =
       })
     : createExtensionPopupAdapter();
 
+// The store artwork and its copy in every locale are only drawn by the
+// listing capture scripts, so they load on demand instead of with every popup.
+const StoreArtwork = lazy(() =>
+  import("@lurkloot/popup-ui/storeArtwork").then((module) => ({ default: module.StoreArtwork })),
+);
+const StorePromo = lazy(() =>
+  import("@lurkloot/popup-ui/storeArtwork").then((module) => ({ default: module.StorePromo })),
+);
+
 export function PopupApp(): React.ReactElement {
   if (PROMO_MODE) {
-    return <StorePromo format={PROMO_FORMAT} locale={POPUP_LOCALE} />;
+    return (
+      <Suspense fallback={null}>
+        <StorePromo format={PROMO_FORMAT} locale={POPUP_LOCALE} />
+      </Suspense>
+    );
   }
 
   if (SCREENSHOT_MODE) {
@@ -164,17 +178,19 @@ export function PopupApp(): React.ReactElement {
         ? requested
         : "queue";
     return (
-      <StoreArtwork story={story} locale={POPUP_LOCALE}>
-        <Popup
-          adapter={POPUP_ADAPTER}
-          initialState={{
-            preview: true,
-            view: story === "games" ? "games" : undefined,
-            locale: POPUP_LOCALE,
-            variant: screenshotVariant(story === "watchlist" ? "extras" : "drops"),
-          }}
-        />
-      </StoreArtwork>
+      <Suspense fallback={null}>
+        <StoreArtwork story={story} locale={POPUP_LOCALE}>
+          <Popup
+            adapter={POPUP_ADAPTER}
+            initialState={{
+              preview: true,
+              view: story === "games" ? "games" : undefined,
+              locale: POPUP_LOCALE,
+              variant: screenshotVariant(story === "watchlist" ? "extras" : "drops"),
+            }}
+          />
+        </StoreArtwork>
+      </Suspense>
     );
   }
 

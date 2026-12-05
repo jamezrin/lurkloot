@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { DragDropProvider } from "@dnd-kit/react";
 import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Clock3, Pin } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Clock3, Pin } from "lucide-react";
 import type {
   CategorySelection,
   Platform,
@@ -11,7 +11,9 @@ import type {
   UnlinkedCampaignMode,
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter, isRewardFilterNarrowed } from "@lurkloot/shared/rewardFilter";
-import { I18nContext, useT } from "./context";
+import { I18nContext, PopupRuntimeContext, useT } from "./context";
+import { GUIDE_SKIPPED_URL } from "./constants";
+import { openHttpsLink } from "./links";
 import { filterCampaigns } from "./campaignSearch";
 import {
   CampaignCard,
@@ -31,6 +33,7 @@ import {
   type SortableDragEndEvent,
 } from "./primitives";
 import { Dropdown } from "./dropdown";
+import { budgetTaker, useMountBudget } from "./mountBudget";
 import { RewardFilterMenu } from "./rewardFilterMenu";
 
 const TIER_LABEL_KEYS: Record<CampaignRankTier, string> = {
@@ -60,6 +63,12 @@ function pinPosition(visiblePins: CampaignView[], toIndex: number): number {
  * the queue's scrolling list, so they stay in view; without one they follow
  * the queue, as in the popup. */
 export const NotInQueueSlotContext = React.createContext<HTMLElement | null>(null);
+
+// Rows a fresh list mounts before its first paint. The rest follow at once,
+// as a transition: a click that opens the list, or a keystroke that swaps in
+// search results, is answered by the first screenful instead of waiting for
+// every card to mount, and the remaining cards render as interruptible work.
+export const FIRST_PAINT_ROWS = 12;
 
 export function QueuePanel({
   campaigns,
@@ -120,7 +129,11 @@ export function QueuePanel({
   ].join("|");
   const rewardFilter = useMemo(() => liveRewardFilter, [kindsKey, liveRewardFilter.subscriptions]);
   const rewardFilterNarrowed = isRewardFilterNarrowed(rewardFilter, platform);
-  const [query, setQuery] = useState("");
+  const [searchInput, setQuery] = useState("");
+  // The box answers every keystroke at once; the filtered list follows as
+  // deferred work, since swapping between the full list and the results
+  // remounts every card and used to hold the keystroke up until it was done.
+  const query = useDeferredValue(searchInput);
   const [showSkipped, setShowSkipped] = useState(false);
   const [showActionRequired, setShowActionRequired] = useState(false);
   const [showUpcoming, setShowUpcoming] = useState(false);
@@ -160,8 +173,15 @@ export function QueuePanel({
     () => filterCampaigns(campaigns, gameMap, query),
     [campaigns, gameMap, query],
   );
-  const farmingIndex = queued.findIndex((campaign) => Boolean(campaign.farmingChannel));
-  const anyFarming = farmingIndex !== -1;
+  // A campaign asked for from elsewhere must be on the page to scroll to.
+  const withinBudget = budgetTaker(
+    useMountBudget(
+      `${platform}:${searching ? "search" : "queue"}`,
+      Boolean(focus),
+      FIRST_PAINT_ROWS,
+    ),
+  );
+  const anyFarming = queued.some((campaign) => Boolean(campaign.farmingChannel));
 
   // Campaigns arrive after mount, and the farmed one changes while the popup is
   // open. Expand the new one when that happens, but never collapse anything: a
@@ -331,7 +351,6 @@ export function QueuePanel({
                 kind="skipped"
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={anyFarming}
                 game={gameMap[campaign.gameId]}
                 expanded={Boolean(expandedIds[campaign.id])}
@@ -382,7 +401,6 @@ export function QueuePanel({
                 kind="skipped"
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={anyFarming}
                 game={gameMap[campaign.gameId]}
                 expanded={Boolean(expandedIds[campaign.id])}
@@ -393,6 +411,7 @@ export function QueuePanel({
               />
             </div>
           ))}
+          <SkippedGuideLink />
         </Disclosure>
       ) : null}
 
@@ -410,7 +429,6 @@ export function QueuePanel({
                 kind="upcoming"
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={anyFarming}
                 game={gameMap[campaign.gameId]}
                 expanded={Boolean(expandedIds[campaign.id])}
@@ -432,7 +450,7 @@ export function QueuePanel({
         <div className="min-w-0 flex-1">
           <SearchBox
             compact
-            value={query}
+            value={searchInput}
             onChange={setQuery}
             placeholder={t("campaignSearchPlaceholder")}
           />
@@ -456,7 +474,7 @@ export function QueuePanel({
           </p>
         ) : (
           <div data-queue-group="search" className="space-y-1">
-            {searchResults.map((campaign, index) => {
+            {withinBudget(searchResults).map((campaign, index) => {
               const queueIndex = queued.findIndex((entry) => entry.id === campaign.id);
               return (
                 <div
@@ -474,7 +492,6 @@ export function QueuePanel({
                           ? index
                           : queueIndex
                     }
-                    farmingIndex={farmingIndex}
                     anyFarming={anyFarming}
                     game={gameMap[campaign.gameId]}
                     expanded={Boolean(expandedIds[campaign.id])}
@@ -531,18 +548,20 @@ export function QueuePanel({
                         : undefined
                   }
                 />
-                {rows.map((campaign) => (
+                {withinBudget(rows).map((campaign) => (
                   <QueueRow
                     key={campaign.id}
                     kind={pinned ? "sortable" : "ranked"}
                     campaign={campaign}
                     index={queued.indexOf(campaign)}
-                    farmingIndex={farmingIndex}
                     anyFarming={anyFarming}
                     game={gameMap[campaign.gameId]}
                     expanded={Boolean(expandedIds[campaign.id])}
                     refreshing={refreshing}
-                    rankCount={rows.length}
+                    // Only pins edit their rank, so only they need the count: a
+                    // ranked row given it would re-render whenever its group
+                    // grows or shrinks, with nothing on it changed.
+                    rankCount={pinned ? rows.length : undefined}
                     rankReason={rankReason(campaign)}
                     actions={actions}
                     rewardFilter={rewardFilter}
@@ -600,7 +619,6 @@ const QueueRow = React.memo(function QueueRow({
   kind,
   campaign,
   index,
-  farmingIndex,
   anyFarming,
   game,
   expanded,
@@ -615,7 +633,6 @@ const QueueRow = React.memo(function QueueRow({
   kind: "search" | "sortable" | "ranked" | "skipped" | "upcoming";
   campaign: CampaignView;
   index: number;
-  farmingIndex: number;
   anyFarming: boolean;
   game?: GameItem;
   expanded: boolean;
@@ -632,7 +649,6 @@ const QueueRow = React.memo(function QueueRow({
   const props = {
     campaign,
     index,
-    farmingIndex,
     anyFarming,
     game: game ?? fallbackGame(campaign, index, t),
     expanded,
@@ -795,6 +811,24 @@ function GroupDivider({
         </button>
       ) : null}
     </div>
+  );
+}
+
+// Under the skipped campaigns: the guide's list of skip reasons and their fixes.
+function SkippedGuideLink(): React.ReactElement | null {
+  const t = useT();
+  const runtime = React.useContext(PopupRuntimeContext);
+  if (!runtime) return null;
+  return (
+    <button
+      type="button"
+      data-queue-guide-link="skipped"
+      onClick={() => openHttpsLink(GUIDE_SKIPPED_URL, runtime.adapter.openLink)}
+      className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-start text-[11px] text-zinc-500 outline-none hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:text-zinc-100"
+    >
+      <span>{t("queueSkippedGuide")}</span>
+      <ArrowUpRight size={11} className="shrink-0 opacity-70" />
+    </button>
   );
 }
 

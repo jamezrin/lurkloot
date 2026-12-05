@@ -124,7 +124,7 @@ export type CampaignStats = {
   complete: boolean;
 };
 
-export type CampaignTimelineMarker = {
+type CampaignTimelineMarker = {
   id: string;
   name: string;
   // Where on the campaign's watch timeline the reward becomes claimable, 0–1.
@@ -209,8 +209,6 @@ export type CampaignView = {
 
 export type TFunction = (key: string, substitutions?: string | string[]) => string;
 
-export type ScreenshotLayout = "hero" | "extras" | "steps" | "settings" | "updated";
-
 type ScreenshotCopy = {
   glow: string;
   eyebrowKey: string;
@@ -224,7 +222,7 @@ export type ScreenshotPopupVariant = ScreenshotCopy & {
   view: "drops" | "settings" | "watchlist";
 };
 
-export type ScreenshotMarketingVariant = ScreenshotCopy & {
+type ScreenshotMarketingVariant = ScreenshotCopy & {
   layout: "updated";
 };
 
@@ -247,6 +245,13 @@ export interface PopupAdapter {
   getStorage(keys?: string | string[]): Promise<Record<string, unknown>>;
   setStorage(values: Record<string, unknown>): Promise<void>;
   getMessage(key: string, substitutions?: string | string[]): string;
+  // Optional: true when getMessage already answers in English for a key the
+  // browser's locale lacks, as browser.i18n does from the manifest's
+  // default_locale. Only the extension's own documents set it; the popup then
+  // skips loading the English catalog while the language follows the browser,
+  // since getMessage answers first there. Omitted means false: the app UI and
+  // the site demo have no browser i18n and need the catalog.
+  getMessageFallsBackToEnglish?: boolean;
   getUiLanguage(): string;
   openLink(url: string): void;
   // Optional extension lifecycle hooks. Demo/site hosts omit these, which also
