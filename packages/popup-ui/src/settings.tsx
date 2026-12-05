@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Download, RotateCcw, Terminal, Upload } from "lucide-react";
 import type {
   CategorySelection,
@@ -72,7 +72,11 @@ export function SettingsView({
   const extensionEnabledChange = hostCapabilities.twitchExtensions
     ? onExtensionEnabledChange
     : undefined;
-  const [query, setQuery] = useState("");
+  const [searchInput, setQuery] = useState("");
+  // The box answers every keystroke at once; the filtered list follows as
+  // deferred work, since swapping between the full list and the results
+  // remounts every card and used to hold the keystroke up until it was done.
+  const query = useDeferredValue(searchInput);
   const [exportArmed, setExportArmed] = useState(false);
   const [exportingSettings, setExportingSettings] = useState(false);
   const [exportSettingsFailed, setExportSettingsFailed] = useState(false);
@@ -256,7 +260,7 @@ export function SettingsView({
     <div ref={rootRef} className="space-y-3">
       <ViewToolbar>
         <div className="ms-auto w-full max-w-[16rem]">
-          <SettingsSearchBox compact value={query} onChange={setQuery} />
+          <SettingsSearchBox compact value={searchInput} onChange={setQuery} />
         </div>
       </ViewToolbar>
 
