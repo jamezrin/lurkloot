@@ -947,10 +947,6 @@ function sessionForDecision(
   return retainTablessHeartbeat(previous, next);
 }
 
-// The channels that earned nothing for the reward being farmed. The no-progress
-// rotation only demotes a stalled channel for the decision that leaves it; this
-// keeps the record for as long as the same reward is farmed, so a known channel
-// that does not pay out is not handed the watch back (knownChannelRanking).
 // How long a channel the no-progress rotation left stays unable to take the
 // watch back. Not the whole reward: a stall is three flat progress readings,
 // and platforms report progress late often enough that a channel which earns
@@ -976,6 +972,9 @@ function heldNoProgressChannels(
   return recorded.channels.filter(({ until }) => Date.parse(until) > now);
 }
 
+// The no-progress record for the session `next`: the unexpired holds for its
+// reward, plus a fresh hold on the channel the rotation is leaving this tick
+// (read by knownChannelRanking).
 function nextNoProgressChannels(
   previous: WatchSession,
   retention: Pick<WatchRetention, "reasonCode">,
