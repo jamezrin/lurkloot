@@ -23,11 +23,22 @@ export const SubscriptionMarkContext = React.createContext<
   ((campaignId: string, rewardId: string) => void) | null
 >(null);
 
-// Equips one lane of a reward campaign's track (#904). Provided once by the
-// popup; without it no lane picker is shown.
-export const RewardLaneContext = React.createContext<
-  ((campaignId: string, track: string, lane: string) => void) | null
->(null);
+// The lane picker of a reward campaign's tracks (#904), provided once by the
+// popup; without it no lane picker is shown. `select` equips one lane. The
+// platform answers at once but the campaign shows the lane only after the
+// refresh that follows, so `pending` holds each pick (by rewardLaneKey) until
+// then, and `failed` the tracks whose last pick the platform refused.
+export interface RewardLanePicker {
+  select(campaignId: string, track: string, lane: string): void;
+  pending: Readonly<Record<string, string>>;
+  failed: ReadonlySet<string>;
+}
+
+export function rewardLaneKey(campaignId: string, track: string): string {
+  return `${campaignId}\n${track}`;
+}
+
+export const RewardLaneContext = React.createContext<RewardLanePicker | null>(null);
 
 // Where the status line's Sign in action goes on a host that signs in itself
 // (the CLI app's Accounts view). Without it the action opens the platform's

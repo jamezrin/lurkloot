@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Una linea evolve solo un badge che possiedi già. Senza quel badge, guardare non fa guadagnare nulla."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Impossibile equipaggiare quella linea."
+  },
   "activityNoHistoryTitle": {
     "message": "Nessuna cronologia delle attività qui"
   },

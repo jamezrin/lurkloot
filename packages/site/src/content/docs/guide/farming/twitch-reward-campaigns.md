@@ -19,7 +19,7 @@ Some of these campaigns pay out once per day, or once per period. Lurkloot claim
 
 Some badge campaigns have more than one *lane*: several badges you can evolve, of which you earn one at a time. Twitch only gives you progress on the lane you have equipped.
 
-When a campaign needs a choice, it shows under **Action required** with a picker, **Pick a lane to earn**. Choose one, and Lurkloot equips it on Twitch and farms it. The lane you are on is marked **Equipped**.
+When a campaign needs a choice, it shows under **Action required** with a picker, **Pick a lane to earn**. Choose one, and Lurkloot equips it on Twitch and farms it. The lane you are on is marked **Equipped**. Your pick shows as equipped straight away. If Twitch refuses it, the picker goes back to the lane you had and says **Couldn't equip that lane.**
 
 A lane only evolves a badge you already own. If you do not have that badge, watching earns nothing on that lane, so the picker only offers lanes where Twitch reports progress for you.
 

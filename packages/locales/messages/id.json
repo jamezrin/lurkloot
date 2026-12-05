@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "Satu jalur hanya mengevolusi lencana yang sudah kamu miliki. Tanpa lencana itu, menonton tidak menghasilkan apa-apa."
   },
+  "rewardLaneSelectFailed": {
+    "message": "Jalur itu tidak bisa dipasang."
+  },
   "activityNoHistoryTitle": {
     "message": "Belum ada riwayat aktivitas di sini"
   },

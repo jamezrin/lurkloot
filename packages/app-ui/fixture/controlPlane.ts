@@ -120,6 +120,8 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       return { status: 200, body: { result: await snapshot() } };
     case "searchCategories":
       return { status: 200, body: { result: await demo.send(message) } };
+    case "selectRewardLane":
+      return { status: 200, body: { result: { selected: true } } };
     // The CLI keeps activity only: there is no diagnostic history to page.
     case "getActivity":
       return {

@@ -552,22 +552,25 @@ export function createDiscovery<S extends EngineSettings>(
     });
   }
 
-  // The popup's lane picker (#904). The platform answers for the lane; the
-  // next refresh, which the router runs right after, shows what it took.
+  // The popup's lane picker (#904). The platform answers for the lane, and the
+  // answer is returned; the refresh that shows what it took is the router's,
+  // after this resolves.
   async function selectRewardLane(
     message: Extract<CoreRuntimeMessage, { type: "selectRewardLane" }>,
-  ): Promise<void> {
-    await withEventCollector(async (emit, events) => {
+  ): Promise<boolean> {
+    return withEventCollector(async (emit, events) => {
       const [settings, state] = await readSettingsAndState();
       const campaign = state.campaigns[message.platform].find(
         (item) => item.id === message.campaignId,
       );
       let adapter: PlatformAdapter | undefined;
+      let selected = false;
       try {
         if (!campaign) throw new Error("the campaign is no longer listed");
         adapter = createAdapters(settings, emit)[message.platform];
         if (!adapter.selectRewardLane) throw new Error("this platform has no lanes");
         await adapter.selectRewardLane(campaign, message.track, message.lane);
+        selected = true;
         emit({
           category: "diagnostic",
           level: "info",
@@ -585,6 +588,7 @@ export function createDiscovery<S extends EngineSettings>(
         adapter?.flushRouteDiagnostics?.(emit);
       }
       await reportBestEffort(events);
+      return selected;
     });
   }
 

@@ -2324,6 +2324,9 @@
   "rewardLanesOwnedOnly": {
     "message": "कोई लाइन केवल वही बैज विकसित करती है जो आपके पास पहले से है। उस बैज के बिना, देखने से कुछ नहीं मिलता।"
   },
+  "rewardLaneSelectFailed": {
+    "message": "वह लेन सक्रिय नहीं की जा सकी।"
+  },
   "activityNoHistoryTitle": {
     "message": "यहाँ गतिविधि का इतिहास नहीं है"
   },
