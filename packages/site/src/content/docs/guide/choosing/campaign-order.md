@@ -30,6 +30,7 @@ One exception: if [campaigns without a linked account](/guide/choosing/linked-ac
 
 - **Ending soonest** (default): campaigns that end first are farmed first, so fewer run out before you finish them.
 - **Low availability first**: campaigns with the fewest channels to watch go first, while you can still find one.
+- **Badges and emotes first**: campaigns with a badge left to earn go first, then those with an emote, then in-game items. Campaigns with the same best reward go by end date. A new event category you never starred still gets its badge farmed first. Only rewards you farm under [Rewards to farm](/guide/choosing/rewards-to-farm) and have not claimed yet count.
 
 ## Rewards earned once a day
 
@@ -54,7 +55,7 @@ The CLI's app (`lurkloot serve`) has the same Queue: drag campaigns, star games 
 }
 ```
 
-It is `"ending_soonest"` (Ending soonest) or `"lowest_availability"` (Low availability first).
+It is `"ending_soonest"` (Ending soonest), `"lowest_availability"` (Low availability first) or `"reward_type"` (Badges and emotes first).
 
 Pins are saved per platform in `campaignPins`, and excluded campaigns in `excludedCampaignIds`, as lists of campaign IDs. Twitch and Kick do not show those IDs, so pin and exclude from the app rather than by hand. Favourite games are in `favouriteCategories`: see [Games and categories](/guide/choosing/games#in-the-cli).
 

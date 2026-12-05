@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "Ketersediaan rendah dulu"
   },
+  "rewardTypeFirst": {
+    "message": "Lencana dan emote dulu"
+  },
   "preferKnownChannelsTitle": {
     "message": "Utamakan saluran yang diikuti dan daftar pantau"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "Lebih sedikit saluran dari yang di bawah"
+  },
+  "rankReasonRewardType": {
+    "message": "Jenis hadiah lebih baik, atau berakhir lebih cepat dari yang di bawah"
   },
   "queueEditFavourites": {
     "message": "Ubah"

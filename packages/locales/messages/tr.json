@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "Önce nadir/süreli olanlar"
   },
+  "rewardTypeFirst": {
+    "message": "Önce rozetler ve emote'ler"
+  },
   "preferKnownChannelsTitle": {
     "message": "Takip edilen ve izleme listesi kanallarını tercih et"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "Alttakilerden daha az kanal"
+  },
+  "rankReasonRewardType": {
+    "message": "Daha iyi ödül türü veya alttakilerden önce biter"
   },
   "queueEditFavourites": {
     "message": "Düzenle"

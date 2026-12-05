@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "可用频道较少的优先"
   },
+  "rewardTypeFirst": {
+    "message": "徽章和表情优先"
+  },
   "preferKnownChannelsTitle": {
     "message": "优先选择已关注和观看列表中的频道"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "频道比下方的更少"
+  },
+  "rankReasonRewardType": {
+    "message": "奖励类型更好，或比下方的更早结束"
   },
   "queueEditFavourites": {
     "message": "编辑"

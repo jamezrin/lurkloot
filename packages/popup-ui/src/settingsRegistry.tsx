@@ -333,6 +333,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 options={[
                   { value: "ending_soonest", label: t("endingSoonest") },
                   { value: "lowest_availability", label: t("lowAvailabilityFirst") },
+                  { value: "reward_type", label: t("rewardTypeFirst") },
                 ]}
                 onChange={(value) =>
                   void onSettingsChange({ priorityMode: value }, { tickAfterSave: true })

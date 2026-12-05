@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "الأقل توفرًا أولًا"
   },
+  "rewardTypeFirst": {
+    "message": "الشارات والإيموتات أولًا"
+  },
   "preferKnownChannelsTitle": {
     "message": "تفضيل القنوات المتابَعة وقنوات قائمة المشاهدة"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
+  },
+  "rankReasonRewardType": {
+    "message": "نوع مكافأة أفضل، أو تنتهي قبل ما تحتها"
   },
   "queueEditFavourites": {
     "message": "تعديل"

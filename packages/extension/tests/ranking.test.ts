@@ -400,3 +400,97 @@ describe("rankCampaigns with rewards earned once per window", () => {
     ]);
   });
 });
+
+// Badges and emotes first (#1189): a badge campaign in a game nobody starred
+// goes ahead of in-game loot that ends sooner.
+describe("rankCampaigns under the reward-type strategy", () => {
+  const reward = (
+    id: string,
+    type: "badge" | "emote" | "item",
+    patch: Partial<DropReward> = {},
+  ): DropReward => ({
+    id,
+    name: id,
+    benefits: [{ id, name: id, type }],
+    requiredMinutes: 60,
+    requirement: "watch",
+    isWatchBased: true,
+    watchedMinutes: 0,
+    status: "locked",
+    ...patch,
+  });
+  const loot = campaign("loot", {
+    endsAt: new Date(now + 2 * hour).toISOString(),
+    rewards: [reward("loot-item", "item")],
+  });
+  const emote = campaign("emote", {
+    endsAt: new Date(now + 10 * hour).toISOString(),
+    rewards: [reward("emote-reward", "emote")],
+  });
+  const badge = campaign("badge", {
+    endsAt: new Date(now + 20 * hour).toISOString(),
+    rewards: [reward("badge-item", "item"), reward("badge-reward", "badge")],
+  });
+  const laterBadge = campaign("later-badge", {
+    endsAt: new Date(now + 30 * hour).toISOString(),
+    rewards: [reward("later-badge-reward", "badge")],
+  });
+  const rewardType = settings({ priorityMode: "reward_type" });
+
+  it("ranks badges, then emotes, then items, each by ending soonest", () => {
+    expect(ids(rankCampaigns([loot, laterBadge, emote, badge], rewardType, now))).toEqual([
+      "badge",
+      "later-badge",
+      "emote",
+      "loot",
+    ]);
+  });
+
+  it("leaves the default strategy ordering by end date", () => {
+    expect(ids(rankCampaigns([laterBadge, badge, emote, loot], settings(), now))).toEqual([
+      "loot",
+      "emote",
+      "badge",
+      "later-badge",
+    ]);
+  });
+
+  it("ranks a campaign by what is left once its badge is claimed", () => {
+    const claimed = campaign("badge", {
+      ...badge,
+      rewards: [
+        reward("badge-item", "item"),
+        reward("badge-reward", "badge", { status: "claimed" }),
+      ],
+    });
+    expect(ids(rankCampaigns([claimed, loot, emote], rewardType, now))).toEqual([
+      "emote",
+      "loot",
+      "badge",
+    ]);
+  });
+
+  it("ignores reward kinds the user does not farm", () => {
+    const itemsAndEmotes = settings({
+      priorityMode: "reward_type",
+      platform: { twitch: { rewardFilter: { kinds: ["item", "emote"] } } },
+    });
+    expect(ids(rankCampaigns([badge, emote, loot], itemsAndEmotes, now))).toEqual([
+      "emote",
+      "loot",
+      "badge",
+    ]);
+  });
+
+  it("never moves a campaign above pins or favourite games", () => {
+    const pinnedLoot = settings({
+      priorityMode: "reward_type",
+      platform: { twitch: { campaignPins: ["loot"] } },
+    });
+    expect(ids(rankCampaigns([badge, emote, loot], pinnedLoot, now))).toEqual([
+      "loot",
+      "badge",
+      "emote",
+    ]);
+  });
+});

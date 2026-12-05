@@ -61,7 +61,7 @@ export function defaultConfigJsonc(): string {
     // Automatically claim completed drops.
     "autoClaim": ${json(defaults.autoClaim)},
 
-    // ending_soonest | lowest_availability
+    // ending_soonest | lowest_availability | reward_type
     // Ranks every campaign no pin or favourite game already placed.
     "priorityMode": ${json(defaults.priorityMode)},
 

@@ -1158,8 +1158,10 @@ acts on. Four tiers, in order:
    slot in the array but takes no number (`rankedFavouriteCategories`), and
    reordering moves a favourite into a shown neighbour's slot, so hidden ones
    stay where they were.
-3. `priorityMode` — one live strategy (`ending_soonest` or
-   `lowest_availability`), then name, then id.
+3. `priorityMode` — one live strategy (`ending_soonest`,
+   `lowest_availability`, or `reward_type`: the best reward kind still to earn
+   among the rewards the campaign's filter farms, badge before emote before
+   item, then ending soonest), then name, then id.
 4. With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
    (`isCampaignUnlinked`) that tiers 1 and 2 did not place, by the same
    strategy. The tier is assigned after the pin and favourite checks, so a pin

@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "配信が少ない順"
   },
+  "rewardTypeFirst": {
+    "message": "バッジとエモートを優先"
+  },
   "preferKnownChannelsTitle": {
     "message": "フォロー中とウォッチリストを優先"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "下より配信チャンネルが少ない"
+  },
+  "rankReasonRewardType": {
+    "message": "報酬の種類がより良い、または下より早く終了"
   },
   "queueEditFavourites": {
     "message": "編集"

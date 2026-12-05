@@ -1,7 +1,7 @@
 import { favouriteCategoryIndex } from "./categories";
-import type { DropCampaign, EngineSettings } from "./models";
-import { campaignRewardFilter, rewardMatchesFilter } from "./rewardFilter";
-import { isRewardAvailableToEarn, rewardFeasibility } from "./rewards";
+import type { DropCampaign, EngineSettings, RewardKind } from "./models";
+import { campaignRewardFilter, rewardKinds, rewardMatchesFilter } from "./rewardFilter";
+import { isRewardAvailableToEarn, isRewardObtained, rewardFeasibility } from "./rewards";
 import { isCampaignUnlinked } from "./unlinkedCampaigns";
 
 // Which layer placed a campaign in the list. The popup labels its group
@@ -57,6 +57,26 @@ function endScore(campaign: DropCampaign): number {
   return Number.isFinite(endsAt) ? endsAt : Number.MAX_SAFE_INTEGER;
 }
 
+// The "reward_type" strategy's order (#1189): a badge first, then an emote,
+// then an in-game item.
+const REWARD_KIND_RANK: Record<RewardKind, number> = { badge: 0, emote: 1, item: 2 };
+
+// The rank of the best reward kind still left to earn in the campaign, among
+// the rewards the user farms for it. Only rewards not yet obtained count, so a
+// campaign whose badge is already claimed ranks by what it still offers. A
+// campaign with nothing left that matches its filter ranks last.
+function rewardKindScore(campaign: DropCampaign, settings: EngineSettings): number {
+  const filter = campaignRewardFilter(campaign, settings);
+  let best = Number.MAX_SAFE_INTEGER;
+  for (const reward of campaign.rewards) {
+    if (isRewardObtained(reward) || !rewardMatchesFilter(reward, filter)) continue;
+    for (const kind of rewardKinds(reward)) {
+      if (filter.kinds.includes(kind)) best = Math.min(best, REWARD_KIND_RANK[kind]);
+    }
+  }
+  return best;
+}
+
 // Whether the campaign has a reward earned once per window (a Twitch reward
 // campaign group earned on six days, #1118) whose current window is open now,
 // among the rewards the user farms for this campaign. A missed window cannot
@@ -97,7 +117,8 @@ export function hasOpenRepeatWindow(
 // Four tiers, in order:
 //  1. pinned campaigns, in pin order — an explicit placement by the user;
 //  2. campaigns of favourite categories, in the order the user set for them;
-//  3. everything else, by the one live strategy;
+//  3. everything else, by the one live strategy (ending soonest, fewest
+//     channels, or best reward kind then ending soonest);
 //  4. with unlinked campaigns set to "last", the unlinked ones left over,
 //     by the same strategy, so they are farmed only once no linked campaign
 //     above them can be.
@@ -124,6 +145,15 @@ export function rankCampaigns(
     }
     return open;
   };
+  const kindScores = new Map<string, number>();
+  const kindScore = (campaign: DropCampaign): number => {
+    let score = kindScores.get(campaign.id);
+    if (score === undefined) {
+      score = rewardKindScore(campaign, settings);
+      kindScores.set(campaign.id, score);
+    }
+    return score;
+  };
   return [...campaigns].sort((left, right) => {
     const leftTier = campaignRankTier(left, settings);
     const rightTier = campaignRankTier(right, settings);
@@ -141,6 +171,10 @@ export function rankCampaigns(
     if (settings.priorityMode === "lowest_availability") {
       const availability = availabilityScore(left) - availabilityScore(right);
       if (availability !== 0) return availability;
+    }
+    if (settings.priorityMode === "reward_type") {
+      const kinds = kindScore(left) - kindScore(right);
+      if (kinds !== 0) return kinds;
     }
     const ends = endScore(left) - endScore(right);
     if (ends !== 0) return ends;

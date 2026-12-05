@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "Nejdříve s nízkou dostupností"
   },
+  "rewardTypeFirst": {
+    "message": "Odznaky a emotikony nejdříve"
+  },
   "preferKnownChannelsTitle": {
     "message": "Upřednostnit sledované a kanály v seznamu sledování"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "Méně kanálů než ty pod ní"
+  },
+  "rankReasonRewardType": {
+    "message": "Lepší typ odměny, nebo končí dříve než ty pod ní"
   },
   "queueEditFavourites": {
     "message": "Upravit"

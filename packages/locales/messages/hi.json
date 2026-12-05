@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "कम उपलब्धता पहले"
   },
+  "rewardTypeFirst": {
+    "message": "बैज और इमोट पहले"
+  },
   "preferKnownChannelsTitle": {
     "message": "फ़ॉलो किए गए और वॉचलिस्ट चैनलों को प्राथमिकता दें"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "नीचे वालों से कम चैनल"
+  },
+  "rankReasonRewardType": {
+    "message": "बेहतर इनाम प्रकार, या नीचे वालों से पहले खत्म होता है"
   },
   "queueEditFavourites": {
     "message": "बदलें"

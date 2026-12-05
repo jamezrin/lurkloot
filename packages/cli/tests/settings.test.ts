@@ -448,6 +448,9 @@ describe("toEngineSettings", () => {
     const engine = toEngineSettings(cli);
     expect(engine.autoClaim).toBe(false);
     expect(engine.priorityMode).toBe("lowest_availability");
+    expect(toEngineSettings(parseCliSettings({ priorityMode: "reward_type" })).priorityMode).toBe(
+      "reward_type",
+    );
     expect(engine.pollIntervalMinutes).toBe(4);
     expect(engine.skipUnfinishableRewards).toBe(false);
     expect(engine.deadlineSafetyMarginMinutes).toBe(5);

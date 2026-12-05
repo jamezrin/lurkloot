@@ -127,7 +127,7 @@ Supported `settings` keys: `autoClaim`, `priorityMode`,
 Campaign order has three layers, and only the last one is automatic:
 A platform's `campaignPins` lists its campaign ids to farm first, in that order; then campaigns
 whose category is in that platform's `favouriteCategories`, in star order; then
-everything else by `priorityMode` (`ending_soonest` or `lowest_availability`).
+everything else by `priorityMode` (`ending_soonest`, `lowest_availability` or `reward_type`).
 With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
 that are neither pinned nor in a favourite category come after all of these,
 in the same `priorityMode` order.

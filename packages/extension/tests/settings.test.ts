@@ -412,6 +412,7 @@ describe("settings", () => {
     expect(mergeSettings({ priorityMode: "lowest_availability" }).priorityMode).toBe(
       "lowest_availability",
     );
+    expect(mergeSettings({ priorityMode: "reward_type" }).priorityMode).toBe("reward_type");
     // "priority_list_only" is no longer a mode; migration turns it into the
     // per-platform farmPinnedOnly switch, and an unknown value falls back to
     // the default.

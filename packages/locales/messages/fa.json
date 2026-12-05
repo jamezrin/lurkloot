@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "اول آن‌هایی با کانال کمتر"
   },
+  "rewardTypeFirst": {
+    "message": "نشان‌ها و شکلک‌ها اول"
+  },
   "preferKnownChannelsTitle": {
     "message": "ترجیح کانال‌های دنبال‌شده و فهرست تماشا"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "کانال‌هایش از موارد پایین‌تر کمتر است"
+  },
+  "rankReasonRewardType": {
+    "message": "نوع پاداش بهتر، یا زودتر از موارد پایین‌تر تمام می‌شود"
   },
   "queueEditFavourites": {
     "message": "ویرایش"

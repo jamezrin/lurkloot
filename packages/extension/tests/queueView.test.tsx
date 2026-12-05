@@ -634,6 +634,16 @@ describe("queue view", () => {
     expect(strategy?.dataset.value).toBe("lowest_availability");
   });
 
+  it("explains a row ranked by reward type", () => {
+    const settings = mergeSettings({ priorityMode: "reward_type" } as never);
+    const { container } = queue(views([campaign("one")], settings), settings);
+
+    expect(container.querySelector<HTMLButtonElement>("[data-queue-strategy]")?.dataset.value).toBe(
+      "reward_type",
+    );
+    expect(openCard(container, "one").textContent).toContain("rankReasonRewardType");
+  });
+
   it("lists unlinked campaigns in their own group after the strategy when farmed last", () => {
     const settings = mergeSettings({
       platform: { twitch: { campaignPins: ["pinned-unlinked"], unlinkedCampaigns: "last" } },

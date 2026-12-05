@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "Najpierw niska dostępność"
   },
+  "rewardTypeFirst": {
+    "message": "Odznaki i emotki najpierw"
+  },
   "preferKnownChannelsTitle": {
     "message": "Preferuj obserwowane kanały i Watchlist"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "Mniej kanałów niż te poniżej"
+  },
+  "rankReasonRewardType": {
+    "message": "Lepszy typ nagrody lub kończy się wcześniej niż te poniżej"
   },
   "queueEditFavourites": {
     "message": "Edytuj"

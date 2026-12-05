@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "채널 적음 우선"
   },
+  "rewardTypeFirst": {
+    "message": "배지와 이모트 우선"
+  },
   "preferKnownChannelsTitle": {
     "message": "팔로우 및 시청 목록 채널 우선"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "아래 항목보다 채널 적음"
+  },
+  "rankReasonRewardType": {
+    "message": "더 나은 보상 종류이거나, 아래 항목보다 먼저 종료"
   },
   "queueEditFavourites": {
     "message": "편집"

@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "Faible disponibilité d’abord"
   },
+  "rewardTypeFirst": {
+    "message": "Badges et émotes d’abord"
+  },
   "preferKnownChannelsTitle": {
     "message": "Préférer les chaînes suivies et celles de la Liste de visionnage"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "Moins de chaînes que celles du dessous"
+  },
+  "rankReasonRewardType": {
+    "message": "Meilleur type de récompense, ou se termine plus tôt que celles du dessous"
   },
   "queueEditFavourites": {
     "message": "Modifier"

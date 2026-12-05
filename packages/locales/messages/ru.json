@@ -719,6 +719,9 @@
   "lowAvailabilityFirst": {
     "message": "Сначала низкая доступность"
   },
+  "rewardTypeFirst": {
+    "message": "Сначала значки и эмоуты"
+  },
   "preferKnownChannelsTitle": {
     "message": "Отдавать предпочтение подписанным каналам и списку просмотра"
   },
@@ -2206,6 +2209,9 @@
   },
   "rankReasonAvailability": {
     "message": "Меньше каналов, чем у нижних"
+  },
+  "rankReasonRewardType": {
+    "message": "Лучший тип награды или заканчивается раньше нижних"
   },
   "queueEditFavourites": {
     "message": "Изменить"

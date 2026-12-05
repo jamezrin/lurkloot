@@ -36,6 +36,13 @@ import { Dropdown } from "./dropdown";
 import { budgetTaker, useMountBudget } from "./mountBudget";
 import { RewardFilterMenu } from "./rewardFilterMenu";
 
+// Each strategy's reason line on a campaign card ranked by it.
+const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
+  ending_soonest: "rankReasonEnding",
+  lowest_availability: "rankReasonAvailability",
+  reward_type: "rankReasonRewardType",
+};
+
 const TIER_LABEL_KEYS: Record<CampaignRankTier, string> = {
   pinned: "queueGroupPinned",
   favourite: "queueGroupFavourite",
@@ -301,6 +308,7 @@ export function QueuePanel({
   const strategyOptions: Array<{ value: PriorityMode; label: string }> = [
     { value: "ending_soonest", label: t("endingSoonest") },
     { value: "lowest_availability", label: t("lowAvailabilityFirst") },
+    { value: "reward_type", label: t("rewardTypeFirst") },
   ];
 
   const tiers: CampaignRankTier[] = ["pinned", "favourite", "strategy", "unlinked"];
@@ -320,9 +328,7 @@ export function QueuePanel({
         String(campaign.favouriteIndex + 1),
       ]);
     }
-    const byStrategy = t(
-      strategy === "lowest_availability" ? "rankReasonAvailability" : "rankReasonEnding",
-    );
+    const byStrategy = t(STRATEGY_RANK_REASON[strategy]);
     return campaign.rankTier === "unlinked"
       ? `${t("rankReasonUnlinked")} · ${byStrategy}`
       : byStrategy;
