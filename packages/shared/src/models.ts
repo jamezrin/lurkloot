@@ -761,6 +761,9 @@ export interface SchedulerState {
   // stamp (independent of challenge claiming) and shown beside the platform's
   // switch. `progress` is the last good read: a failed poll only moves the stamp.
   accountProgress?: Partial<Record<Platform, AccountProgressPoll>>;
+  // Whether each Watchlist channel is live, read on its own job for the
+  // Watchlist's badges. Display only: farming never reads it.
+  watchlistStatus?: Partial<Record<Platform, WatchlistStatusPoll>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
   campaigns: Record<Platform, DropCampaign[]>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
@@ -788,6 +791,32 @@ export interface KickAccountProgress {
 }
 
 export type PlatformAccountProgress = KickAccountProgress;
+
+// One Watchlist channel's stream, as the platform reported it.
+export interface WatchlistChannelStatus {
+  live: boolean;
+  displayName?: string;
+  categoryName?: string;
+  viewerCount?: number;
+}
+
+export interface WatchlistChannelStatusEntry {
+  // When the channel was last asked about, answered or not.
+  checkedAt: string;
+  // The last answer. Unset when the channel has not been answered yet, or its
+  // last answer is too old to show: the row then shows no badge rather than a
+  // guess.
+  status?: WatchlistChannelStatus;
+  // When `status` was read.
+  fetchedAt?: string;
+}
+
+export interface WatchlistStatusPoll {
+  // Stamped on every attempt, so a failing read is retried on the next interval.
+  lastCheckedAt: string;
+  // Keyed by lowercase login; only channels still in the Watchlist.
+  channels: Record<string, WatchlistChannelStatusEntry>;
+}
 
 export interface AccountProgressPoll {
   // Stamped on every attempt, so a failing endpoint is retried on the next

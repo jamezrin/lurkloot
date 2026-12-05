@@ -7,6 +7,7 @@ import type {
   KickAccountProgress,
   PlatformAuthHealth,
   WatchSession,
+  WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { TablessWatchController } from "../../core/tablessWatch";
@@ -28,6 +29,8 @@ import {
   type KickPageContextCycleObservation,
   type PageFetcher,
   type PlatformAdapter,
+  channelCandidateForLogin,
+  watchlistStatusFromCheck,
 } from "../adapter";
 import {
   findKickUnitMismatches,
@@ -775,6 +778,36 @@ export class KickAdapter implements PlatformAdapter {
     options: AdapterOperationOptions & { campaign?: DropCampaign } = {},
   ): Promise<ChannelCheck> {
     return this.checkChannelWithFetcher(channel, options, this.fetcher);
+  }
+
+  // Kick has no batch lookup, so this is one channel request each, through
+  // checkChannels: a few at a time, best effort, and stopped by a rate limit.
+  async fetchWatchlistStatus(
+    logins: readonly string[],
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<Record<string, WatchlistChannelStatus>> {
+    const { checks } = await this.checkChannels(
+      logins.map((login) => ({
+        channel: channelCandidateForLogin("kick", login),
+        alwaysCheck: true,
+        bestEffort: true,
+      })),
+      { signal },
+    );
+    return Object.fromEntries(
+      checks.flatMap((check) =>
+        // The channel lookup carries no display name, only the login the
+        // check started from, so the row keeps the name the user typed.
+        check
+          ? [
+              [
+                check.candidate.username.toLowerCase(),
+                { ...watchlistStatusFromCheck(check), displayName: undefined },
+              ],
+            ]
+          : [],
+      ),
+    );
   }
 
   async checkChannels(

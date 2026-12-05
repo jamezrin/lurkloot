@@ -3,10 +3,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
-import type { WatchSourceId } from "@lurkloot/shared/models";
+import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
 import { I18nContext } from "../../popup-ui/src/context";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../popup-ui/src/idleWatchlist";
 import type { StreamerItem, TFunction } from "../../popup-ui/src/types";
+import { streamerItemFromFallback } from "../../popup-ui/src/viewModels";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;
@@ -205,5 +206,54 @@ describe("watchlist watch-streak controls (#897)", () => {
       ["watchlist", "watchSourceWatchlist"],
       ["watch_streaks", "watchSourceWatchStreaks"],
     ]);
+  });
+});
+
+describe("watchlist rows from the Watchlist status (#1124)", () => {
+  const idle = { platform: "kick", status: "idle" } as WatchSession;
+  const poll: WatchlistStatusPoll = {
+    lastCheckedAt: "2026-12-05T12:00:00.000Z",
+    channels: {
+      dano: {
+        checkedAt: "2026-12-05T12:00:00.000Z",
+        fetchedAt: "2026-12-05T12:00:00.000Z",
+        status: { live: true, categoryName: "Just Chatting", viewerCount: 1200 },
+      },
+      quiet: {
+        checkedAt: "2026-12-05T12:00:00.000Z",
+        fetchedAt: "2026-12-05T12:00:00.000Z",
+        status: { live: false },
+      },
+      unknown: { checkedAt: "2026-12-05T12:00:00.000Z" },
+    },
+  };
+
+  it("marks a live channel live even when it is not the one being watched", () => {
+    expect(streamerItemFromFallback("Dano", idle, t, poll)).toEqual({
+      id: "Dano",
+      name: "Dano",
+      live: true,
+      subtitle: "Just Chatting",
+      viewers: 1200,
+    });
+  });
+
+  it("shows no badge for an offline channel or one the platform did not answer for", () => {
+    for (const name of ["quiet", "unknown", "never-read"]) {
+      expect(streamerItemFromFallback(name, idle, t, poll)).toMatchObject({ live: false });
+    }
+  });
+
+  it("prefers the watched session's own numbers for the channel being watched", () => {
+    const watching = {
+      platform: "kick",
+      status: "watching",
+      channel: { username: "dano", displayName: "Dano", categoryName: "Rust", viewerCount: 5 },
+    } as WatchSession;
+    expect(streamerItemFromFallback("dano", watching, t, poll)).toMatchObject({
+      live: true,
+      subtitle: "Rust",
+      viewers: 5,
+    });
   });
 });
