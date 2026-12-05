@@ -1800,6 +1800,23 @@ nudge for a host no store distributes. `reviewStoreLink` in
 names it (`rateNudgeBody` or `rateNudgeBodyFirefox`); `rateNudge.test.ts`
 pins the mapping. popup-ui never inspects the browser itself.
 
+### Popup message catalogs
+
+The popup's `t` (`createTranslator` in `packages/popup-ui/src/translator.ts`)
+asks the host's `getMessage` first while the language follows the browser,
+then the chosen language's catalog, then the English catalog. The English
+catalog is loaded only when `needsFallbackCatalog` says so: a host whose
+`getMessage` already answers in English for a key the browser's locale lacks
+sets `PopupAdapter.getMessageFallsBackToEnglish`, and the popup then skips that
+load while the language follows the browser, since its arrival would only
+re-render every translated string. Both extension adapters set it, because
+`browser.i18n` falls back to the manifest's `default_locale` (en), whose
+`_locales/en` is the same `en.json`. The app UI and the site demo have no
+browser i18n and leave it unset, and a chosen language loads the English
+catalog on every host. It is an adapter field rather than a host capability
+because a host that declares no capabilities gets the extension's, and the
+site demo is such a host. `popupFallbackCatalog.test.tsx` pins both sides.
+
 ### Host capabilities (#977)
 
 A host of `@lurkloot/popup-ui` says what it supports through the optional
