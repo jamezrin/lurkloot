@@ -263,10 +263,16 @@ export interface WatchSession {
   // this is what rotates off one that never pays out (#400).
   noProgressChecks?: number;
   lastWatchedMinutes?: number;
-  // Lowercased logins that earned no progress for this reward, kept across
-  // ticks so a preferred channel that does not pay out is not handed the watch
-  // back. Cleared when the farmed campaign or reward changes.
-  noProgressChannels?: { campaignId: string; rewardId: string; logins: string[] };
+  // Channels the no-progress rotation moved this reward's watch away from
+  // (lowercased logins), each held until `until` so a preferred channel that
+  // does not pay out is not handed the watch straight back. The hold expires:
+  // platforms report progress late, so a stall can also mark a channel that
+  // earns. Cleared when the farmed campaign or reward changes.
+  noProgressChannels?: {
+    campaignId: string;
+    rewardId: string;
+    channels: Array<{ login: string; until: string }>;
+  };
   errorChecks?: number;
   retryAfter?: string;
   status: "idle" | "starting" | "watching" | "paused" | "error";

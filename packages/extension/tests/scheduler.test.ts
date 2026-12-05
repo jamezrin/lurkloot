@@ -3064,7 +3064,9 @@ describe("scheduler tick", () => {
     describe("a known channel that earns nothing", () => {
       // The no-progress rotation moves a stalled channel's watch elsewhere. A
       // Watchlist channel must not take it straight back on the next tick, or
-      // the watch cycles between earning and not earning forever.
+      // the watch cycles between earning and not earning. The hold expires,
+      // though: platforms report progress late, so a channel that earns can be
+      // marked too, and it must not lose the drop for the rest of the reward.
       const dropsAt = (watchedMinutes: number, rewardId = "reward-in_progress") =>
         campaign("drops", {
           platform: "kick",
@@ -3100,6 +3102,9 @@ describe("scheduler tick", () => {
         return result.state;
       }
 
+      const heldLogins = (state: SchedulerState) =>
+        state.sessions.kick.noProgressChannels?.channels.map(({ login }) => login);
+
       const stalledOnKnown = (): SchedulerState => {
         const state = watching(known);
         state.sessions.kick = {
@@ -3118,7 +3123,7 @@ describe("scheduler tick", () => {
           noProgressChannels: {
             campaignId: "drops",
             rewardId: "reward-in_progress",
-            logins: ["known"],
+            channels: [{ login: "known", until: expect.any(String) }],
           },
         });
 
@@ -3127,7 +3132,57 @@ describe("scheduler tick", () => {
         for (const minutes of [21, 22, 23, 24, 25]) {
           state = await step(state, minutes);
           expect(state.sessions.kick.channel?.username).toBe("directory");
-          expect(state.sessions.kick.noProgressChannels?.logins).toEqual(["known"]);
+          expect(heldLogins(state)).toEqual(["known"]);
+        }
+      });
+
+      it("hands the watch back once the hold ends", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime("2026-12-01T12:00:00.000Z");
+          let state = await step(stalledOnKnown(), 20);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+
+          vi.setSystemTime("2026-12-01T12:29:00.000Z");
+          state = await step(state, 21);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+
+          // The reported case: the stall was the platform reporting progress
+          // late, and the channel the user follows lost the drop for the whole
+          // ten-hour reward.
+          vi.setSystemTime("2026-12-01T12:31:00.000Z");
+          state = await step(state, 22);
+          expect(state.sessions.kick).toMatchObject({
+            channel: expect.objectContaining({ username: "known" }),
+            reasonCode: "higher_priority_watchlist",
+          });
+          expect(state.sessions.kick.noProgressChannels).toBeUndefined();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("holds a channel that stalls again for a fresh period", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime("2026-12-01T12:00:00.000Z");
+          const first = await step(stalledOnKnown(), 20);
+
+          // Later in the same reward the Watchlist channel has the watch again
+          // and stalls again, with the first hold long expired.
+          vi.setSystemTime("2026-12-01T12:40:00.000Z");
+          const again = stalledOnKnown();
+          again.sessions.kick.noProgressChannels = first.sessions.kick.noProgressChannels;
+          const state = await step(again, 20);
+          expect(state.sessions.kick).toMatchObject({
+            channel: expect.objectContaining({ username: "directory" }),
+            reasonCode: "no_progress",
+            noProgressChannels: {
+              channels: [{ login: "known", until: "2026-12-01T13:10:00.000Z" }],
+            },
+          });
+        } finally {
+          vi.useRealTimers();
         }
       });
 
@@ -3143,7 +3198,7 @@ describe("scheduler tick", () => {
 
       it("forgets the record when the farmed reward changes", async () => {
         const state = await step(stalledOnKnown(), 20);
-        expect(state.sessions.kick.noProgressChannels?.logins).toEqual(["known"]);
+        expect(heldLogins(state)).toEqual(["known"]);
 
         // The campaign moves on to its next reward: the Watchlist channel may
         // earn that one, so it gets the watch back.
