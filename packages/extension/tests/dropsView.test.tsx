@@ -50,7 +50,7 @@ function sourceCampaign(url?: string): DropCampaign {
 function mount(
   url?: string,
   source = sourceCampaign(url),
-  viewOptions?: Parameters<typeof campaignViewFromCampaign>[4],
+  viewOptions?: Parameters<typeof campaignViewFromCampaign>[3],
 ) {
   const { document, window } = parseHTML("<div id=app></div>");
   vi.stubGlobal("window", window);
@@ -64,7 +64,7 @@ function mount(
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const openLink = vi.fn();
   const adapter = { openLink } as unknown as PopupAdapter;
-  const campaign = campaignViewFromCampaign(source, 0, idleSession, false, viewOptions);
+  const campaign = campaignViewFromCampaign(source, idleSession, false, viewOptions);
   const container = document.getElementById("app")!;
 
   act(() => {
@@ -365,7 +365,7 @@ function mountCompleted(campaigns: ReturnType<typeof campaignViewFromCampaign>[]
 
 describe("completed campaign section", () => {
   it("keeps a 100% watched but unclaimed campaign in the active list", () => {
-    const claimable = campaignViewFromCampaign(sourceCampaign(), 0, idleSession, false);
+    const claimable = campaignViewFromCampaign(sourceCampaign(), idleSession, false);
     const { container } = mountCampaignList([claimable]);
 
     const row = container.querySelector<HTMLElement>('[data-campaign-id="kick-campaign"]');
@@ -394,14 +394,12 @@ describe("completed campaign section", () => {
         status: "completed",
         rewards: [{ ...sourceCampaign().rewards[0]!, status: "claimed" }],
       },
-      0,
       farmingSession("active"),
       false,
       feasibility,
     );
     const active = campaignViewFromCampaign(
       { ...sourceCampaign(), id: "active", name: "Active campaign" },
-      1,
       farmingSession("active"),
       false,
       feasibility,
@@ -434,14 +432,12 @@ describe("completed campaign section", () => {
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First active" },
-        0,
         idleSession,
         false,
         feasibility,
       ),
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "second", name: "Second active" },
-        1,
         idleSession,
         false,
         feasibility,
@@ -467,7 +463,6 @@ describe("completed campaign section", () => {
         status: "completed",
         rewards: [{ ...sourceCampaign().rewards[0]!, status: "claimed" }],
       },
-      0,
       idleSession,
       false,
       {
@@ -489,7 +484,6 @@ describe("completed campaign section", () => {
     const settings = mergeSettings(undefined);
     const expired = campaignViewFromCampaign(
       { ...sourceCampaign(), id: "gone", name: "Expired campaign", status: "expired" },
-      0,
       idleSession,
       false,
       {
@@ -509,7 +503,6 @@ describe("completed campaign section", () => {
   it("finds a finished campaign while the section is collapsed", () => {
     const finished = campaignViewFromCampaign(
       { ...sourceCampaign(), id: "finished", name: "Finished campaign", status: "completed" },
-      0,
       idleSession,
       false,
     );
@@ -623,14 +616,12 @@ describe("campaign rank input", () => {
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First campaign" },
-        0,
         idleSession,
         false,
         pinnedFeasibility(["first", "second"]),
       ),
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "second", name: "Second campaign" },
-        1,
         idleSession,
         false,
         pinnedFeasibility(["first", "second"]),
@@ -710,14 +701,12 @@ describe("campaign rank input", () => {
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First campaign" },
-        0,
         idleSession,
         false,
         pinnedFeasibility(["first", "second"]),
       ),
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "second", name: "Second campaign" },
-        1,
         idleSession,
         false,
         pinnedFeasibility(["first", "second"]),
@@ -801,14 +790,12 @@ describe("campaign rank input", () => {
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First campaign" },
-        0,
         idleSession,
         false,
         pinnedFeasibility(["first", "second"]),
       ),
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "second", name: "Second campaign" },
-        1,
         idleSession,
         false,
         pinnedFeasibility(["first", "second"]),
@@ -839,8 +826,8 @@ describe("campaign rank input", () => {
 describe("initial drops expansion", () => {
   it("expands nothing when no campaign is farming", () => {
     const campaigns = [
-      campaignViewFromCampaign({ ...sourceCampaign(), id: "a" }, 0, idleSession, false),
-      campaignViewFromCampaign({ ...sourceCampaign(), id: "b" }, 1, idleSession, false),
+      campaignViewFromCampaign({ ...sourceCampaign(), id: "a" }, idleSession, false),
+      campaignViewFromCampaign({ ...sourceCampaign(), id: "b" }, idleSession, false),
     ];
 
     expect(initialExpandedIds(campaigns)).toEqual({});
@@ -849,8 +836,8 @@ describe("initial drops expansion", () => {
   it("expands only the farming campaign, even when it is not first", () => {
     const session = farmingSession("b");
     const campaigns = [
-      campaignViewFromCampaign({ ...sourceCampaign(), id: "a" }, 0, session, false),
-      campaignViewFromCampaign({ ...sourceCampaign(), id: "b" }, 1, session, false),
+      campaignViewFromCampaign({ ...sourceCampaign(), id: "a" }, session, false),
+      campaignViewFromCampaign({ ...sourceCampaign(), id: "b" }, session, false),
     ];
 
     expect(campaigns[1]?.farmingChannel).toBeTruthy();
@@ -872,7 +859,7 @@ describe("initial drops expansion", () => {
     const container = document.getElementById("app")!;
 
     function render(session: WatchSession) {
-      const campaign = campaignViewFromCampaign(sourceCampaign(), 0, session, false);
+      const campaign = campaignViewFromCampaign(sourceCampaign(), session, false);
       root!.render(
         <I18nContext.Provider value={{ t: (key) => key, dir: "ltr", locale: "en" }}>
           <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
@@ -941,7 +928,7 @@ describe("initial drops expansion", () => {
         <I18nContext.Provider value={{ t: (key) => key, dir: "ltr", locale: "en" }}>
           <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
             <QueuePanel
-              campaigns={[campaignViewFromCampaign(sourceCampaign(), 0, idleSession, false)]}
+              campaigns={[campaignViewFromCampaign(sourceCampaign(), idleSession, false)]}
               gameMap={{}}
               refreshing={false}
               strategy="ending_soonest"
@@ -1005,13 +992,11 @@ describe("initial drops expansion", () => {
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First campaign" },
-        0,
         idleSession,
         false,
       ),
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "second", name: "Second campaign" },
-        1,
         idleSession,
         false,
       ),
@@ -1048,13 +1033,11 @@ describe("initial drops expansion", () => {
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First campaign" },
-        0,
         idleSession,
         false,
       ),
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "second", name: "Second campaign" },
-        1,
         idleSession,
         false,
       ),

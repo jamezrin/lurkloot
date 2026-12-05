@@ -122,7 +122,7 @@ describe("subscription drop popup views", () => {
     const currentSettings = mergeSettings(undefined);
     currentSettings.platform.twitch.unlinkedCampaigns = "skip";
 
-    const view = campaignViewFromCampaign(source, 0, idleSession, false, {
+    const view = campaignViewFromCampaign(source, idleSession, false, {
       skipUnfinishableRewards: currentSettings.skipUnfinishableRewards,
       deadlineSafetyMarginMinutes: currentSettings.deadlineSafetyMarginMinutes,
       settings: currentSettings,
@@ -140,7 +140,6 @@ describe("subscription drop popup views", () => {
           isWatchBased: true,
         }),
       ]),
-      0,
       idleSession,
       false,
     );
@@ -175,7 +174,7 @@ describe("subscription drop popup views", () => {
       endsAt: "2026-07-19T12:34:59.999Z",
     };
 
-    const view = campaignViewFromCampaign(source, 0, idleSession, false, {
+    const view = campaignViewFromCampaign(source, idleSession, false, {
       skipUnfinishableRewards: true,
       deadlineSafetyMarginMinutes: 5,
       now: Date.parse("2026-07-19T12:00:00.000Z"),
@@ -184,7 +183,7 @@ describe("subscription drop popup views", () => {
     expect(view.rewards[0].ineligibilityReason).toBe("insufficient_time");
     expect(renderDrops([expandedView(view)])).toContain("Insufficient time remaining");
 
-    const disabled = campaignViewFromCampaign(source, 0, idleSession, false, {
+    const disabled = campaignViewFromCampaign(source, idleSession, false, {
       skipUnfinishableRewards: false,
       deadlineSafetyMarginMinutes: 5,
       now: Date.parse("2026-07-19T12:00:00.000Z"),
@@ -208,7 +207,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
 
-    const view = campaignViewFromCampaign(source, 0, idleSession, false);
+    const view = campaignViewFromCampaign(source, idleSession, false);
 
     expect(view.rewards).toHaveLength(2);
     expect(view.rewards[0]).toMatchObject({
@@ -249,7 +248,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
 
-    const view = campaignViewFromCampaign(source, 0, idleSession, false);
+    const view = campaignViewFromCampaign(source, idleSession, false);
 
     expect(view.rewards).toHaveLength(2);
     expect(view.rewards[1]).toMatchObject({
@@ -298,7 +297,7 @@ describe("subscription drop popup views", () => {
         requiredMinutes: 240,
       }),
     ]);
-    const view = campaignViewFromCampaign(source, 0, idleSession, false);
+    const view = campaignViewFromCampaign(source, idleSession, false);
 
     expect(campaignStats(view)).toMatchObject({ remaining: 450, nextRewardRemaining: 30 });
 
@@ -322,7 +321,7 @@ describe("subscription drop popup views", () => {
         status: "in_progress",
       }),
     ]);
-    const view = campaignViewFromCampaign(source, 0, idleSession, false);
+    const view = campaignViewFromCampaign(source, idleSession, false);
 
     expect(campaignStats(view)).toMatchObject({ nextRewardRemaining: 45 });
   });
@@ -338,7 +337,7 @@ describe("subscription drop popup views", () => {
         status: "claimable",
       }),
     ]);
-    const view = campaignViewFromCampaign(source, 0, idleSession, false);
+    const view = campaignViewFromCampaign(source, idleSession, false);
     const stats = campaignStats(view);
 
     expect(stats.nextRewardRemaining).toBeUndefined();
@@ -350,7 +349,7 @@ describe("subscription drop popup views", () => {
       reward({ id: "purchase", name: "Purchase", requirement: "action", isWatchBased: false }),
     ]);
 
-    const view = campaignViewFromCampaign(source, 0, idleSession, false);
+    const view = campaignViewFromCampaign(source, idleSession, false);
 
     expect(view.rewards[0]).toMatchObject({ requirement: "action", progress: undefined });
     expect(campaignStats(view)).toMatchObject({
@@ -370,7 +369,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
     const view: CampaignView = {
-      ...campaignViewFromCampaign(source, 0, idleSession, false),
+      ...campaignViewFromCampaign(source, idleSession, false),
       excluded: true,
       farmingChannel: { name: "stale-channel" },
     };
@@ -399,7 +398,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
     const markup = renderDrops([
-      expandedView(campaignViewFromCampaign(source, 0, idleSession, false)),
+      expandedView(campaignViewFromCampaign(source, idleSession, false)),
     ]);
 
     // The panel is headed "Subscription required" already; the notices list
@@ -426,7 +425,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
     const markup = renderDrops([
-      expandedView(campaignViewFromCampaign(source, 0, idleSession, false)),
+      expandedView(campaignViewFromCampaign(source, idleSession, false)),
     ]);
 
     expect(markup).toContain("Subscription required");
@@ -449,7 +448,7 @@ describe("subscription drop popup views", () => {
       reward({ id: "watch", name: "Watch Crown", requirement: "watch", requiredMinutes: 60 }),
     ]);
     const markup = renderDrops([
-      expandedView(campaignViewFromCampaign(source, 0, idleSession, false)),
+      expandedView(campaignViewFromCampaign(source, idleSession, false)),
     ]);
 
     expect(markup).toContain("1h");
@@ -474,7 +473,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
     const markup = renderDrops([
-      expandedView(campaignViewFromCampaign(source, 0, idleSession, false)),
+      expandedView(campaignViewFromCampaign(source, idleSession, false)),
     ]);
 
     expect(markup).not.toContain("&lt;1m");
@@ -498,7 +497,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
     const markup = renderDrops([
-      expandedView(campaignViewFromCampaign(source, 0, idleSession, false)),
+      expandedView(campaignViewFromCampaign(source, idleSession, false)),
     ]);
 
     expect(markup).toContain("Earned");
@@ -515,7 +514,7 @@ describe("subscription drop popup views", () => {
       }),
     ]);
     const markup = renderDrops([
-      expandedView(campaignViewFromCampaign(source, 0, idleSession, false)),
+      expandedView(campaignViewFromCampaign(source, idleSession, false)),
     ]);
 
     expect(markup).toContain("Action required");
@@ -530,7 +529,7 @@ describe("subscription drop popup views", () => {
       reward({ id: "subscribe", requirement: "subscription", requiredSubs: 1 }),
     ]);
     const markup = renderDrops(
-      [expandedView(campaignViewFromCampaign(source, 0, idleSession, false))],
+      [expandedView(campaignViewFromCampaign(source, idleSession, false))],
       true,
     );
 
@@ -599,9 +598,7 @@ describe("subscription drop popup views", () => {
 
 describe("campaign watch timeline", () => {
   const timeline = (rewards: DropReward[]) =>
-    campaignTimeline(
-      campaignViewFromCampaign(campaign("timeline", rewards), 0, idleSession, false),
-    );
+    campaignTimeline(campaignViewFromCampaign(campaign("timeline", rewards), idleSession, false));
   // A reward that is done never sits ahead of the fill.
   const expectDoneBehindFill = (result: ReturnType<typeof campaignTimeline>) => {
     for (const marker of result!.markers) {
@@ -760,7 +757,7 @@ describe("the exclude button on a campaign with nothing to watch", () => {
 
   it("names blocking the game as the action", () => {
     const match = button(
-      render(expandedView(campaignViewFromCampaign(source(), 0, idleSession, false))),
+      render(expandedView(campaignViewFromCampaign(source(), idleSession, false))),
     );
     expect(match?.[0]).toContain('aria-pressed="false"');
     expect(match?.[1]).toContain("gamesBlock");
@@ -769,7 +766,7 @@ describe("the exclude button on a campaign with nothing to watch", () => {
 
   it("names the blocked game once it is blocked", () => {
     const view = {
-      ...expandedView(campaignViewFromCampaign(source(), 0, idleSession, false)),
+      ...expandedView(campaignViewFromCampaign(source(), idleSession, false)),
       categoryBlocked: true,
     };
     const match = button(render(view));

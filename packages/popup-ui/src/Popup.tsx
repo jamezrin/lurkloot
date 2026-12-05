@@ -1439,8 +1439,8 @@ export function PopupFrame({
   const campaigns = inputsChanged
     ? reuseUnchangedViews(
         derived.current.campaigns,
-        rawCampaigns.map((campaign, index) =>
-          campaignViewFromCampaign(campaign, index, session, excludedIds.has(campaign.id), {
+        rawCampaigns.map((campaign) =>
+          campaignViewFromCampaign(campaign, session, excludedIds.has(campaign.id), {
             skipUnfinishableRewards: settings.skipUnfinishableRewards,
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
             settings: {

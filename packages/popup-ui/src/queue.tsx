@@ -181,8 +181,7 @@ export function QueuePanel({
       FIRST_PAINT_ROWS,
     ),
   );
-  const farmingIndex = queued.findIndex((campaign) => Boolean(campaign.farmingChannel));
-  const anyFarming = farmingIndex !== -1;
+  const anyFarming = queued.some((campaign) => Boolean(campaign.farmingChannel));
 
   // Campaigns arrive after mount, and the farmed one changes while the popup is
   // open. Expand the new one when that happens, but never collapse anything: a
@@ -352,7 +351,6 @@ export function QueuePanel({
                 kind="skipped"
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={anyFarming}
                 game={gameMap[campaign.gameId]}
                 expanded={Boolean(expandedIds[campaign.id])}
@@ -403,7 +401,6 @@ export function QueuePanel({
                 kind="skipped"
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={anyFarming}
                 game={gameMap[campaign.gameId]}
                 expanded={Boolean(expandedIds[campaign.id])}
@@ -432,7 +429,6 @@ export function QueuePanel({
                 kind="upcoming"
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={anyFarming}
                 game={gameMap[campaign.gameId]}
                 expanded={Boolean(expandedIds[campaign.id])}
@@ -496,7 +492,6 @@ export function QueuePanel({
                           ? index
                           : queueIndex
                     }
-                    farmingIndex={farmingIndex}
                     anyFarming={anyFarming}
                     game={gameMap[campaign.gameId]}
                     expanded={Boolean(expandedIds[campaign.id])}
@@ -559,12 +554,14 @@ export function QueuePanel({
                     kind={pinned ? "sortable" : "ranked"}
                     campaign={campaign}
                     index={queued.indexOf(campaign)}
-                    farmingIndex={farmingIndex}
                     anyFarming={anyFarming}
                     game={gameMap[campaign.gameId]}
                     expanded={Boolean(expandedIds[campaign.id])}
                     refreshing={refreshing}
-                    rankCount={rows.length}
+                    // Only pins edit their rank, so only they need the count: a
+                    // ranked row given it would re-render whenever its group
+                    // grows or shrinks, with nothing on it changed.
+                    rankCount={pinned ? rows.length : undefined}
                     rankReason={rankReason(campaign)}
                     actions={actions}
                     rewardFilter={rewardFilter}
@@ -622,7 +619,6 @@ const QueueRow = React.memo(function QueueRow({
   kind,
   campaign,
   index,
-  farmingIndex,
   anyFarming,
   game,
   expanded,
@@ -637,7 +633,6 @@ const QueueRow = React.memo(function QueueRow({
   kind: "search" | "sortable" | "ranked" | "skipped" | "upcoming";
   campaign: CampaignView;
   index: number;
-  farmingIndex: number;
   anyFarming: boolean;
   game?: GameItem;
   expanded: boolean;
@@ -654,7 +649,6 @@ const QueueRow = React.memo(function QueueRow({
   const props = {
     campaign,
     index,
-    farmingIndex,
     anyFarming,
     game: game ?? fallbackGame(campaign, index, t),
     expanded,
