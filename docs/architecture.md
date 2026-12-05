@@ -1422,7 +1422,17 @@ strategy, then name and id, and last the unlinked campaigns of a platform set to
 farm them last. Channel ordering within the selected campaign is also shared.
 Allow-listed channels rank first. With `preferKnownChannels` (on by default),
 Watchlist channels rank ahead of live follows, and live follows rank ahead of
-other channels. Viewer count breaks ties. Per-platform excluded drop channels
+other channels. Viewer count breaks ties. The same ranking holds while a drop
+is farmed: when a channel of a better rank is observed live for the campaign
+being farmed, the current watch moves to it (`higher_priority_watchlist` for a
+Watchlist channel, `target_changed` for a follow). The fast path that keeps the
+top campaign without a search first looks for such a channel in the snapshot
+(`knownChannelLiveForCampaign`), and `shouldKeepWatching` stops a same-campaign
+watch for one (`knownChannelRanking`). Only a strictly better rank moves the
+watch, so two channels of one rank never trade places, and drop progress, which
+belongs to the account, is kept. `scheduler.test.ts` ("known channels take over
+the drop being farmed") covers both paths and Kick-style batched discovery.
+Per-platform excluded drop channels
 filter campaign and supplemental provider candidates; explicitly listed
 Watchlist channels remain available for idle watching. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
