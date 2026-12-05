@@ -46,8 +46,8 @@ function views(count: number): CampaignView[] {
         ],
       }) as DropCampaign,
   );
-  return rankCampaigns(sources, settings).map((campaign, index) =>
-    campaignViewFromCampaign(campaign, index, idle, false, {
+  return rankCampaigns(sources, settings).map((campaign) =>
+    campaignViewFromCampaign(campaign, idle, false, {
       skipUnfinishableRewards: settings.skipUnfinishableRewards,
       deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
       settings,
