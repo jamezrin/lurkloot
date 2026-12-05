@@ -32,7 +32,7 @@ import { resolveCompatibility } from "@lurkloot/core";
 import { applySettingsPatch } from "@lurkloot/shared/settings";
 import { effectiveLocale, translateFromCatalogs, type MessageCatalog } from "@lurkloot/shared/i18n";
 import { loadPackagedCatalog } from "../src/core/packagedCatalog";
-import type { ExtensionSettings, Platform, SupportedLocale } from "@lurkloot/shared/models";
+import type { ExtensionSettings, Platform } from "@lurkloot/shared/models";
 import { withActivityDiagnostics } from "@lurkloot/core/activityDiagnostics";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { WebSocketFactory, WebSocketLike } from "@lurkloot/core/webSocket";
