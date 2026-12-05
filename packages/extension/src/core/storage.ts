@@ -20,6 +20,91 @@ type LegacyStoredSchedulerState = Partial<SchedulerState> & { events?: LegacyEve
 let settingsStorageMutation: Promise<void> = Promise.resolve();
 let stateStorageMutation: Promise<void> = Promise.resolve();
 
+// Write-through cache of the two documents this module owns. The background is
+// the only reader and writer of `settings` and `schedulerState` (the popup and
+// the in-page panel go through its runtime messages, and storageOwnership.test.ts
+// keeps it that way), so after the first load every read is answered from
+// memory instead of a storage round trip plus normalization. One scheduler tick
+// used to read the state a dozen times and the settings seven.
+//
+// Callers own what they are handed and may mutate it, so the cache keeps its own
+// copy and hands out copies. A document is cached only once storage holds its
+// canonical form: a load whose migration write or legacy-event import failed
+// stays uncached, so the next load retries it, as before.
+//
+// storage.onChanged is a safety net for a writer elsewhere: each of our own
+// writes is expected to echo back once, and any change beyond those drops the
+// cached document so the next load reads storage again. A write that changes
+// nothing may echo nothing, which leaves the count one high; that only delays
+// noticing one foreign change, and no other writer exists today.
+interface CachedDocument<T> {
+  value?: T;
+  pendingOwnWrites: number;
+}
+const settingsCache: CachedDocument<ExtensionSettings> = { pendingOwnWrites: 0 };
+const stateCache: CachedDocument<SchedulerState> = { pendingOwnWrites: 0 };
+// Whether the stored scheduler state may still carry the pre-IndexedDB `events`
+// array. While it may, a save re-reads the stored document to keep them.
+let legacyEventsMayRemain = true;
+let changeListenerInstalled = false;
+
+function installChangeListener(): void {
+  if (changeListenerInstalled) return;
+  changeListenerInstalled = true;
+  browser.storage.onChanged?.addListener((changes, areaName) => {
+    if (areaName !== "local") return;
+    if (SETTINGS_KEY in changes) observeChange(settingsCache);
+    if (STATE_KEY in changes) {
+      observeChange(stateCache);
+      legacyEventsMayRemain ||= Boolean(
+        (changes[STATE_KEY]?.newValue as LegacyStoredSchedulerState | undefined)?.events?.length,
+      );
+    }
+  });
+}
+
+function observeChange<T>(cache: CachedDocument<T>): void {
+  if (cache.pendingOwnWrites > 0) cache.pendingOwnWrites -= 1;
+  else cache.value = undefined;
+}
+
+function cached<T>(cache: CachedDocument<T>): T | undefined {
+  return cache.value === undefined ? undefined : structuredClone(cache.value);
+}
+
+// Writes `value` for `key` and caches it. A failed write leaves storage as it
+// was, so the cache is dropped and the next load reads it again.
+async function writeThrough<T>(
+  cache: CachedDocument<T>,
+  key: string,
+  stored: unknown,
+  value: T,
+): Promise<void> {
+  installChangeListener();
+  cache.pendingOwnWrites += 1;
+  try {
+    await browser.storage.local.set({ [key]: stored });
+  } catch (error) {
+    cache.pendingOwnWrites = Math.max(0, cache.pendingOwnWrites - 1);
+    cache.value = undefined;
+    throw error;
+  }
+  cache.value = structuredClone(value);
+}
+
+function forgetCachedDocuments(): void {
+  settingsCache.value = undefined;
+  stateCache.value = undefined;
+}
+
+// Tests seed storage behind this module's back; they drop the cache first.
+export function forgetStorageCacheForTest(): void {
+  forgetCachedDocuments();
+  settingsCache.pendingOwnWrites = 0;
+  stateCache.pendingOwnWrites = 0;
+  legacyEventsMayRemain = true;
+}
+
 function withSettingsStorageLock<T>(operation: () => Promise<T>): Promise<T> {
   const run = settingsStorageMutation.then(operation, operation);
   settingsStorageMutation = run.then(
@@ -45,6 +130,9 @@ function withStateStorageLock<T>(operation: () => Promise<T>): Promise<T> {
 // as it is (see readStoredSettings).
 export async function loadSettings(): Promise<ExtensionSettings> {
   return withSettingsStorageLock(async () => {
+    const hit = cached(settingsCache);
+    if (hit) return hit;
+    installChangeListener();
     const data = await browser.storage.local.get(SETTINGS_KEY);
     // Migration diagnostics are deliberately unused: browser storage upgrades
     // itself, so there is nothing for a user to act on. The CLI surfaces its
@@ -57,11 +145,16 @@ export async function loadSettings(): Promise<ExtensionSettings> {
         // not new: saveSettings has always written the normalized object
         // wholesale, so an unrecognized property would not have survived the
         // user's next settings change either.
-        await browser.storage.local.set({ [SETTINGS_KEY]: withSchemaVersion(settings) });
+        await writeThrough(settingsCache, SETTINGS_KEY, withSchemaVersion(settings), settings);
       } catch {
         // Startup continues on the canonical in-memory settings. The stored
         // document is untouched, so the next load retries the same migration.
       }
+    } else if (data[SETTINGS_KEY] !== undefined) {
+      // A document from a newer build is read best-effort and never written
+      // back (readStoredSettings), so it is cached as read. A missing one is
+      // left uncached: storage holds nothing to match the defaults against.
+      settingsCache.value = structuredClone(settings);
     }
     return settings;
   });
@@ -69,16 +162,20 @@ export async function loadSettings(): Promise<ExtensionSettings> {
 
 export async function saveSettings(settings: ExtensionSettings): Promise<void> {
   await withSettingsStorageLock(async () => {
-    await browser.storage.local.set({ [SETTINGS_KEY]: withSchemaVersion(settings) });
+    await writeThrough(settingsCache, SETTINGS_KEY, withSchemaVersion(settings), settings);
   });
 }
 
 export async function loadState(): Promise<SchedulerState> {
   return withStateStorageLock(async () => {
+    const hit = cached(stateCache);
+    if (hit) return hit;
+    installChangeListener();
     const data = await browser.storage.local.get(STATE_KEY);
     const stored = data[STATE_KEY] as LegacyStoredSchedulerState | undefined;
     const state = mergeSchedulerState(stored);
     const legacyEvents = stored?.events ?? [];
+    if (legacyEvents.length === 0) legacyEventsMayRemain = false;
     // One-time migration from the former rolling array embedded in operational
     // scheduler state. A failed import is harmless and retried on the next load.
     if (legacyEvents.length > 0) {
@@ -95,23 +192,40 @@ export async function loadState(): Promise<SchedulerState> {
         const latestStored = ((latest[STATE_KEY] as LegacyStoredSchedulerState | undefined)
           ?? state) as LegacyStoredSchedulerState;
         const { events: _events, ...operationalState } = latestStored;
+        // Written behind the cache, which stays empty: the next load reads the
+        // migrated document back.
         await browser.storage.local.set({ [STATE_KEY]: operationalState });
+        legacyEventsMayRemain = false;
       } catch {
         // Activity history is best-effort; a database failure must not prevent
         // the scheduler from loading its operational state.
       }
+      return state;
     }
+    // Only a document that was stored is cached: a missing one stays a miss so
+    // the defaults are never mistaken for what storage holds.
+    if (stored) stateCache.value = structuredClone(state);
     return state;
   });
 }
 
 export async function saveState(state: SchedulerState): Promise<void> {
   await withStateStorageLock(async () => {
-    const data = await browser.storage.local.get(STATE_KEY);
-    const legacyEvents = (data[STATE_KEY] as LegacyStoredSchedulerState | undefined)?.events;
-    await browser.storage.local.set({
-      [STATE_KEY]: legacyEvents?.length ? { ...state, events: legacyEvents } : state,
-    });
+    // Re-read the stored document only while it may still carry legacy events
+    // a failed import left behind; once they are gone, a save is one write.
+    let legacyEvents: LegacyEventLogEntry[] | undefined;
+    if (legacyEventsMayRemain) {
+      const data = await browser.storage.local.get(STATE_KEY);
+      legacyEvents = (data[STATE_KEY] as LegacyStoredSchedulerState | undefined)?.events;
+      if (!legacyEvents?.length) legacyEventsMayRemain = false;
+    }
+    if (legacyEvents?.length) {
+      // Kept uncached, so the next load retries the import that left them.
+      await browser.storage.local.set({ [STATE_KEY]: { ...state, events: legacyEvents } });
+      stateCache.value = undefined;
+      return;
+    }
+    await writeThrough(stateCache, STATE_KEY, state, state);
   });
 }
 
@@ -127,6 +241,10 @@ export async function saveTwitchIntegrity(value: TwitchIntegrity): Promise<void>
 export async function resetStorage(): Promise<void> {
   await withSettingsStorageLock(async () => {
     await withStateStorageLock(async () => {
+      // The clear and the defaults below are written behind the cache's back:
+      // drop it, and let the next loads read the defaults from storage.
+      forgetCachedDocuments();
+      legacyEventsMayRemain = false;
       await browser.storage.local.clear();
       await browser.storage.local.set({
         [SETTINGS_KEY]: withSchemaVersion(DEFAULT_SETTINGS),

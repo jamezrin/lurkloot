@@ -20,7 +20,12 @@ vi.mock("../src/core/activityStorage", () => ({
   importLegacyActivityEvents: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { loadSettings, resetStorage, saveSettings } from "../src/core/storage";
+import {
+  loadSettings,
+  resetStorage,
+  saveSettings,
+  forgetStorageCacheForTest,
+} from "../src/core/storage";
 import {
   CURRENT_SETTINGS_SCHEMA_VERSION,
   withSchemaVersion,
@@ -29,6 +34,7 @@ import { DEFAULT_SETTINGS, mergeSettings } from "@lurkloot/shared/settings";
 
 describe("settings storage migration", () => {
   beforeEach(() => {
+    forgetStorageCacheForTest();
     get.mockReset();
     set.mockReset();
     set.mockResolvedValue(undefined);
