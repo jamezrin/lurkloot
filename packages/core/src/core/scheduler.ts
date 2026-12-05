@@ -316,6 +316,16 @@ function knownChannelRanking(
 } {
   const watchlist = preferredWatchlist(previous.platform, settings);
   const currentLogin = previous.channel?.username.toLowerCase();
+  // A known channel that already earned nothing for this reward does not get
+  // the watch back; the no-progress rotation moved it away for a reason.
+  const recorded = previous.noProgressChannels;
+  const stalled = new Set(
+    recorded
+      && recorded.campaignId === previous.campaignId
+      && recorded.rewardId === previous.rewardId
+      ? recorded.logins
+      : [],
+  );
   let followed: Promise<ReadonlySet<string>> | undefined;
   const followedLogins = () => {
     followed ??= preferredFollowedChannels(settings, adapter, signal);
@@ -333,7 +343,7 @@ function knownChannelRanking(
     async outranks(candidate) {
       if (!rankable()) return undefined;
       const login = candidate.username.toLowerCase();
-      if (login === currentLogin) return undefined;
+      if (login === currentLogin || stalled.has(login)) return undefined;
       if (watchlist.has(login)) {
         return stopWatching(
           `Watchlist channel ${candidate.username} is live for the current campaign`,
@@ -940,6 +950,28 @@ function sessionForDecision(
     playbackChecks: keepStatus?.playbackChecks ?? 0,
   };
   return retainTablessHeartbeat(previous, next);
+}
+
+// The channels that earned nothing for the reward being farmed. The no-progress
+// rotation only demotes a stalled channel for the decision that leaves it; this
+// keeps the record for as long as the same reward is farmed, so a known channel
+// that does not pay out is not handed the watch back (knownChannelRanking).
+function nextNoProgressChannels(
+  previous: WatchSession,
+  retention: Pick<WatchRetention, "reasonCode">,
+  next: WatchSession,
+): WatchSession["noProgressChannels"] {
+  const { campaignId, rewardId } = next;
+  if (next.status !== "watching" || !campaignId || !rewardId) return undefined;
+  const sameReward = (scope: { campaignId?: string; rewardId?: string } | undefined) =>
+    scope?.campaignId === campaignId && scope.rewardId === rewardId;
+  const logins = new Set(
+    sameReward(previous.noProgressChannels) ? previous.noProgressChannels?.logins : [],
+  );
+  if (retention.reasonCode === "no_progress" && previous.channel && sameReward(previous)) {
+    logins.add(previous.channel.username.toLowerCase());
+  }
+  return logins.size > 0 ? { campaignId, rewardId, logins: [...logins] } : undefined;
 }
 
 function retainTablessHeartbeat(previous: WatchSession, next: WatchSession): WatchSession {
@@ -2387,6 +2419,7 @@ export async function* decidePlatformTick(
       tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
     }
     const session = sessionForDecision(decision, previous, shouldKeep);
+    session.noProgressChannels = nextNoProgressChannels(previous, shouldKeep, session);
     session.supplementalWatch = supplemental
       ? { id: supplemental.id, tablessOnly: true }
       : undefined;
