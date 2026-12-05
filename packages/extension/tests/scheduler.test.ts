@@ -3061,6 +3061,99 @@ describe("scheduler tick", () => {
       });
     });
 
+    describe("a known channel that earns nothing", () => {
+      // The no-progress rotation moves a stalled channel's watch elsewhere. A
+      // Watchlist channel must not take it straight back on the next tick, or
+      // the watch cycles between earning and not earning forever.
+      const dropsAt = (watchedMinutes: number, rewardId = "reward-in_progress") =>
+        campaign("drops", {
+          platform: "kick",
+          categoryId: "13155",
+          rewards: [{ ...reward(), id: rewardId, watchedMinutes }],
+        });
+
+      async function step(
+        state: SchedulerState,
+        watchedMinutes: number,
+        offline: string[] = [],
+        rewardId?: string,
+      ): Promise<SchedulerState> {
+        const kick = adapter("kick", [dropsAt(watchedMinutes, rewardId)], [directory, known]);
+        vi.mocked(kick.checkChannel).mockImplementation(async (candidate) => ({
+          live: !offline.includes(candidate.username),
+          categoryMatches: true,
+          campaignMatches: true,
+          candidate,
+        }));
+        const result = await runSchedulerTick(
+          state,
+          settings({
+            offlineRetryLimit: 3,
+            platform: {
+              twitch: { enabled: false, watchlistChannels: [] },
+              kick: { enabled: true, watchlistChannels: ["known"] },
+            },
+          }),
+          { twitch: adapter("twitch", [], []), kick },
+          { platforms: ["kick"] },
+        );
+        return result.state;
+      }
+
+      const stalledOnKnown = (): SchedulerState => {
+        const state = watching(known);
+        state.sessions.kick = {
+          ...state.sessions.kick,
+          noProgressChecks: 2,
+          lastWatchedMinutes: 20,
+        };
+        return state;
+      };
+
+      it("keeps the earning channel instead of handing the watch back", async () => {
+        let state = await step(stalledOnKnown(), 20);
+        expect(state.sessions.kick).toMatchObject({
+          reasonCode: "no_progress",
+          channel: expect.objectContaining({ username: "directory" }),
+          noProgressChannels: {
+            campaignId: "drops",
+            rewardId: "reward-in_progress",
+            logins: ["known"],
+          },
+        });
+
+        // The directory channel earns from here on, and the Watchlist channel
+        // stays live the whole time.
+        for (const minutes of [21, 22, 23, 24, 25]) {
+          state = await step(state, minutes);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+          expect(state.sessions.kick.noProgressChannels?.logins).toEqual(["known"]);
+        }
+      });
+
+      it("still falls back to it when nothing else qualifies", async () => {
+        let state = await step(stalledOnKnown(), 20);
+        expect(state.sessions.kick.channel?.username).toBe("directory");
+
+        for (let check = 0; check < 3; check += 1) {
+          state = await step(state, 21 + check, ["directory"]);
+        }
+        expect(state.sessions.kick.channel?.username).toBe("known");
+      });
+
+      it("forgets the record when the farmed reward changes", async () => {
+        const state = await step(stalledOnKnown(), 20);
+        expect(state.sessions.kick.noProgressChannels?.logins).toEqual(["known"]);
+
+        // The campaign moves on to its next reward: the Watchlist channel may
+        // earn that one, so it gets the watch back.
+        const next = await step(state, 0, [], "next-reward");
+        expect(next.sessions.kick.rewardId).toBe("next-reward");
+        expect(next.sessions.kick.noProgressChannels).toBeUndefined();
+        expect(next.sessions.kick.channel?.username).toBe("known");
+      });
+    });
+
     it("moves the drop once the Watchlist channel goes live, through Kick-style batched discovery", async () => {
       // End to end through the controller: discovery checks the Watchlist
       // channel for the campaign in a batch, as the Kick adapter does, and the
