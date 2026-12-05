@@ -1,0 +1,276 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type {
+  ExtensionSettings,
+  SchedulerState,
+  WatchlistChannelStatus,
+} from "@lurkloot/shared/models";
+import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
+import { SafeFetchError } from "@lurkloot/core/fetchError";
+import { WATCHLIST_STATUS_ALARM_NAME } from "@lurkloot/core/controller";
+import { DEFAULT_STATE } from "../../src/core/storage";
+import {
+  allDiagnostics,
+  deferred,
+  farming,
+  harness,
+  notFarming,
+} from "../helpers/backgroundController";
+
+// The Watchlist status service (#1124): its own job reads whether each
+// Watchlist channel is live, for the popup's badges, and no tick waits on it.
+
+type Answers = Record<string, WatchlistChannelStatus>;
+
+const live: WatchlistChannelStatus = {
+  live: true,
+  displayName: "Dano",
+  categoryName: "Just Chatting",
+  viewerCount: 1200,
+};
+
+function withWatchlist(settings: ExtensionSettings, channels: string[]): ExtensionSettings {
+  return {
+    ...settings,
+    platform: {
+      ...settings.platform,
+      kick: { ...settings.platform.kick, watchlistChannels: channels },
+    },
+  };
+}
+
+function state(extra: Partial<SchedulerState> = {}): SchedulerState {
+  return {
+    ...structuredClone(DEFAULT_STATE),
+    authHealth: { twitch: { status: "healthy" }, kick: { status: "healthy" } },
+    ...extra,
+  };
+}
+
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+const runJob = (env: ReturnType<typeof harness>) =>
+  env.controller.runJob(WATCHLIST_STATUS_ALARM_NAME);
+
+describe("Watchlist status job", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is ensured with the cadence jobs, every minute", async () => {
+    const env = harness(farming(DEFAULT_SETTINGS));
+    await env.controller.ensureCadenceJobs();
+    expect(env.deps.createAlarm).toHaveBeenCalledWith(WATCHLIST_STATUS_ALARM_NAME, {
+      periodInMinutes: 1,
+    });
+  });
+
+  it("reads every Watchlist channel once and stores each answer", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["Dano", "quiet", "dano"]), {
+      initialState: state(),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(
+      async (): Promise<Answers> => ({ dano: live, quiet: { live: false } }),
+    );
+
+    await runJob(env);
+
+    expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledWith(
+      ["dano", "quiet"],
+      expect.anything(),
+    );
+    const poll = env.state.watchlistStatus?.kick;
+    expect(poll?.channels.dano?.status).toEqual(live);
+    expect(poll?.channels.quiet?.status).toEqual({ live: false });
+    expect(poll?.channels.dano?.fetchedAt).toBe(poll?.lastCheckedAt);
+  });
+
+  it("never runs inside a tick", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({ dano: live }));
+
+    await env.controller.tick(["kick"]);
+
+    expect(env.kick.fetchWatchlistStatus).not.toHaveBeenCalled();
+  });
+
+  it("does not hold a tick while a read is in flight", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    const read = deferred<Answers>();
+    env.kick.fetchWatchlistStatus = vi.fn(async () => read.promise);
+
+    const reading = runJob(env);
+    await vi.waitFor(() => expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce());
+    await env.controller.tick(["kick"]);
+    read.resolve({ dano: live });
+    await reading;
+
+    expect(env.state.watchlistStatus?.kick?.channels.dano?.status).toEqual(live);
+  });
+
+  it("reads at most once per interval, and once at a time", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    const read = deferred<Answers>();
+    env.kick.fetchWatchlistStatus = vi.fn(async () => read.promise);
+
+    const first = runJob(env);
+    await vi.waitFor(() => expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce());
+    await runJob(env);
+    read.resolve({ dano: live });
+    await first;
+    await runJob(env);
+
+    expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce();
+  });
+
+  it("reads again after the interval, after a clock rollback, and for a newly added channel", async () => {
+    const recent = ago(1);
+    const cases: Array<{ lastCheckedAt: string; channels: string[] }> = [
+      { lastCheckedAt: ago(6), channels: ["dano"] },
+      { lastCheckedAt: new Date(Date.now() + 60 * 60_000).toISOString(), channels: ["dano"] },
+      { lastCheckedAt: recent, channels: ["dano", "newcomer"] },
+    ];
+    for (const { lastCheckedAt, channels } of cases) {
+      const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), channels), {
+        initialState: state({
+          watchlistStatus: {
+            kick: {
+              lastCheckedAt,
+              channels: {
+                dano: { checkedAt: lastCheckedAt, status: live, fetchedAt: lastCheckedAt },
+              },
+            },
+          },
+        }),
+      });
+      env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({}));
+      await runJob(env);
+      expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("keeps a recent answer for a channel the platform did not answer, and drops an old one", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["recent", "old"]), {
+      initialState: state({
+        watchlistStatus: {
+          kick: {
+            lastCheckedAt: ago(6),
+            channels: {
+              recent: { checkedAt: ago(6), status: live, fetchedAt: ago(6) },
+              old: { checkedAt: ago(6), status: live, fetchedAt: ago(30) },
+            },
+          },
+        },
+      }),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({}));
+
+    await runJob(env);
+
+    const channels = env.state.watchlistStatus?.kick?.channels;
+    expect(channels?.recent?.status).toEqual(live);
+    expect(channels?.old?.status).toBeUndefined();
+    // Both were asked about, so neither is read again before the interval.
+    expect(channels?.old?.checkedAt).toBe(env.state.watchlistStatus?.kick?.lastCheckedAt);
+    await runJob(env);
+    expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce();
+  });
+
+  it("drops channels removed from the Watchlist", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state({
+        watchlistStatus: {
+          kick: {
+            lastCheckedAt: ago(6),
+            channels: { gone: { checkedAt: ago(6), status: live, fetchedAt: ago(6) } },
+          },
+        },
+      }),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({ dano: live }));
+
+    await runJob(env);
+
+    expect(Object.keys(env.state.watchlistStatus?.kick?.channels ?? {})).toEqual(["dano"]);
+  });
+
+  it("treats a failed read as unanswered, without touching auth or the session", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => {
+      throw new SafeFetchError({ kind: "http_error", status: 429 });
+    });
+    const before = structuredClone(env.state);
+
+    await runJob(env);
+
+    const poll = env.state.watchlistStatus?.kick;
+    expect(poll?.channels.dano).toEqual({ checkedAt: poll?.lastCheckedAt });
+    expect(env.state.authHealth).toEqual(before.authHealth);
+    expect(env.state.sessions).toEqual(before.sessions);
+    expect(allDiagnostics(env)).toContainEqual(
+      expect.objectContaining({
+        level: "debug",
+        platform: "kick",
+        message: expect.stringContaining("Watchlist status read failed"),
+      }),
+    );
+    // A failure waits for the interval like any other read.
+    await runJob(env);
+    expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce();
+  });
+
+  it("reads nothing for a platform that is off or has an empty Watchlist", async () => {
+    const off = harness(withWatchlist(notFarming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    off.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({ dano: live }));
+    await runJob(off);
+    expect(off.kick.fetchWatchlistStatus).not.toHaveBeenCalled();
+
+    const empty = harness(withWatchlist(farming(DEFAULT_SETTINGS), []), { initialState: state() });
+    empty.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({}));
+    await runJob(empty);
+    expect(empty.kick.fetchWatchlistStatus).not.toHaveBeenCalled();
+  });
+
+  it("commits nothing from a read that shutdown aborted", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    const read = deferred<Answers>();
+    env.kick.fetchWatchlistStatus = vi.fn(async () => read.promise);
+
+    const reading = runJob(env);
+    await vi.waitFor(() => expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce());
+    env.controller.shutdown();
+    read.resolve({ dano: live });
+    await reading;
+
+    expect(env.state.watchlistStatus?.kick).toBeUndefined();
+  });
+
+  it("asks over hours of minute fires at most once per interval", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-05T12:00:00Z"), toFake: ["Date"] });
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => {
+      throw new SafeFetchError({ kind: "http_error", status: 429 });
+    });
+
+    for (let minute = 0; minute < 180; minute += 1) {
+      await runJob(env);
+      vi.setSystemTime(Date.now() + 60_000);
+    }
+
+    // Three hours at one read per five minutes.
+    expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledTimes(36);
+  });
+});

@@ -1,0 +1,235 @@
+import {
+  PLATFORMS,
+  type EngineSettings,
+  type Platform,
+  type SchedulerState,
+  type WatchlistChannelStatus,
+  type WatchlistChannelStatusEntry,
+  type WatchlistStatusPoll,
+} from "@lurkloot/shared/models";
+import { errorMessage } from "@lurkloot/shared/errors";
+import type { PlatformAdapter } from "../platforms/adapter";
+import { WATCHLIST_STATUS_ALARM_NAME } from "./constants";
+import { type ControllerSlices, lateBound } from "./context";
+import type { BackgroundHostPorts } from "./hostPorts";
+import type { BackgroundJob } from "./jobs";
+import type { ControllerCalls } from "./types";
+
+// The Watchlist status service: reads whether each Watchlist channel is live,
+// on its own job and never inside a tick, for the Watchlist's live badges.
+// Display only: farming never reads it, and a failed read is never an auth
+// status, a platform error or a backoff. How a platform answers belongs to the
+// adapter's optional fetchWatchlistStatus.
+
+// A live badge does not need to be fresher than this, and Kick has no batch
+// lookup, so each read there costs a request per channel.
+const WATCHLIST_STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000;
+// An answer older than this is dropped rather than shown: after two missed
+// reads the row shows no badge instead of a stale one.
+const WATCHLIST_STATUS_MAX_AGE_MS = 2 * WATCHLIST_STATUS_POLL_INTERVAL_MS;
+// The job only compares stamps until a read is due, so a channel just added to
+// the Watchlist is read within a minute.
+const WATCHLIST_STATUS_JOB_PERIOD_MINUTES = 1;
+
+function watchlistLogins(settings: EngineSettings, platform: Platform): string[] {
+  return [
+    ...new Set(
+      settings.platform[platform].watchlistChannels
+        .map((username) => username.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+function watchlistStatusDue(
+  poll: WatchlistStatusPoll | undefined,
+  logins: readonly string[],
+  now: number,
+): boolean {
+  // A channel never asked about is read now rather than at the next interval.
+  if (logins.some((login) => !poll?.channels[login])) return true;
+  const last = Date.parse(poll?.lastCheckedAt ?? "");
+  // A stamp in the future means the clock moved backwards; treat it as stale.
+  if (!Number.isFinite(last) || last > now) return true;
+  return now - last >= WATCHLIST_STATUS_POLL_INTERVAL_MS;
+}
+
+function watchlistStatusWanted(
+  settings: EngineSettings,
+  state: SchedulerState,
+  platform: Platform,
+  now: number,
+): boolean {
+  const logins = watchlistLogins(settings, platform);
+  return (
+    settings.platform[platform].enabled
+    && logins.length > 0
+    && watchlistStatusDue(state.watchlistStatus?.[platform], logins, now)
+  );
+}
+
+// The poll after a read: answered channels take the new answer, an unanswered
+// one keeps its last answer while it is fresh enough, and channels no longer in
+// the Watchlist are dropped.
+function nextWatchlistStatusPoll(
+  previous: WatchlistStatusPoll | undefined,
+  logins: readonly string[],
+  answers: Readonly<Record<string, WatchlistChannelStatus>>,
+  checkedAt: string,
+): WatchlistStatusPoll {
+  const now = Date.parse(checkedAt);
+  const channels: Record<string, WatchlistChannelStatusEntry> = {};
+  for (const login of logins) {
+    const answer = answers[login];
+    if (answer) {
+      channels[login] = { checkedAt, status: answer, fetchedAt: checkedAt };
+      continue;
+    }
+    const kept = previous?.channels[login];
+    const fetchedAt = Date.parse(kept?.fetchedAt ?? "");
+    const fresh =
+      kept?.status
+      && Number.isFinite(fetchedAt)
+      && fetchedAt <= now
+      && now - fetchedAt < WATCHLIST_STATUS_MAX_AGE_MS;
+    channels[login] = fresh
+      ? { checkedAt, status: kept.status, fetchedAt: kept.fetchedAt }
+      : { checkedAt };
+  }
+  return { lastCheckedAt: checkedAt, channels };
+}
+
+export const WATCHLIST_STATUS_JOBS: Readonly<Record<string, BackgroundJob>> = {
+  [WATCHLIST_STATUS_ALARM_NAME]: { run: (runner) => runner.runWatchlistStatusPolls() },
+};
+
+export function createWatchlistStatus<S extends EngineSettings>(
+  ports: BackgroundHostPorts<S>,
+  { lifecycleSlice }: Pick<ControllerSlices<S>, "lifecycleSlice">,
+  calls: Pick<
+    ControllerCalls<S>,
+    | "createAdapter"
+    | "persistPlatformState"
+    | "reportBestEffort"
+    | "withEventCollector"
+    | "withStateLock"
+  >,
+): Pick<
+  ControllerCalls<S>,
+  "abortWatchlistStatusPolls" | "ensureWatchlistStatusJob" | "runWatchlistStatusPolls"
+> {
+  const {
+    createAdapter,
+    persistPlatformState,
+    reportBestEffort,
+    withEventCollector,
+    withStateLock,
+  } = lateBound(calls);
+  // One read per platform at a time: a fire that lands while the last read is
+  // still out skips that platform rather than stacking requests.
+  const reading = new Map<Platform, AbortController>();
+  // Platforms whose adapter cannot read channel status.
+  const unsupported = new Set<Platform>();
+
+  async function ensureWatchlistStatusJob(): Promise<void> {
+    await ports.jobs.ensure(WATCHLIST_STATUS_ALARM_NAME, {
+      periodInMinutes: WATCHLIST_STATUS_JOB_PERIOD_MINUTES,
+    });
+  }
+
+  function abortWatchlistStatusPolls(reason: string): void {
+    for (const operation of reading.values()) operation.abort(new Error(reason));
+  }
+
+  async function runWatchlistStatusPolls(): Promise<void> {
+    if (lifecycleSlice.controllerShutdown) return;
+    const [settings, state] = await Promise.all([
+      ports.storage.loadSettings(),
+      ports.storage.loadState(),
+    ]);
+    const now = Date.now();
+    await Promise.all(
+      PLATFORMS.filter(
+        (platform) =>
+          !unsupported.has(platform)
+          && !reading.has(platform)
+          && watchlistStatusWanted(settings, state, platform, now),
+      ).map((platform) => readPlatform(platform, settings)),
+    );
+  }
+
+  async function readPlatform(platform: Platform, settings: S): Promise<void> {
+    const operation = new AbortController();
+    reading.set(platform, operation);
+    try {
+      await withEventCollector(async (emit, events) => {
+        let adapter: PlatformAdapter | undefined;
+        const checkedAt = new Date().toISOString();
+        const logins = watchlistLogins(settings, platform);
+        let answers: Record<string, WatchlistChannelStatus> = {};
+        try {
+          adapter = createAdapter(platform, settings, emit);
+          if (!adapter.fetchWatchlistStatus) {
+            unsupported.add(platform);
+            return;
+          }
+          answers = await adapter.fetchWatchlistStatus(logins, { signal: operation.signal });
+        } catch (error) {
+          if (operation.signal.aborted) return;
+          emit({
+            category: "diagnostic",
+            platform,
+            level: "debug",
+            message: `Watchlist status read failed: ${errorMessage(error)}`,
+          });
+        }
+        adapter?.flushRouteDiagnostics?.(emit);
+        if (operation.signal.aborted || lifecycleSlice.controllerShutdown) return;
+        const answered = logins.filter((login) => answers[login]).length;
+        if (answered < logins.length) {
+          emit({
+            category: "diagnostic",
+            platform,
+            level: "debug",
+            message: `Watchlist status read answered ${answered} of ${logins.length} channels`,
+          });
+        }
+        await withStateLock(async () => {
+          const latest = await ports.storage.loadState();
+          await persistPlatformState(
+            platform,
+            {
+              ...latest,
+              watchlistStatus: {
+                ...latest.watchlistStatus,
+                [platform]: nextWatchlistStatusPoll(
+                  latest.watchlistStatus?.[platform],
+                  logins,
+                  answers,
+                  checkedAt,
+                ),
+              },
+            },
+            () => !operation.signal.aborted,
+          );
+        }, [platform]);
+        await reportBestEffort(events);
+      });
+    } catch (error) {
+      if (!operation.signal.aborted) {
+        await reportBestEffort([
+          {
+            category: "diagnostic",
+            platform,
+            level: "debug",
+            message: `Watchlist status commit failed: ${errorMessage(error)}`,
+          },
+        ]);
+      }
+    } finally {
+      reading.delete(platform);
+    }
+  }
+
+  return { abortWatchlistStatusPolls, ensureWatchlistStatusJob, runWatchlistStatusPolls };
+}
