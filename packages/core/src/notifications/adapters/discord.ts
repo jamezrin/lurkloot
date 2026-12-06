@@ -4,6 +4,7 @@ import {
   parseDiscordWebhookUrl,
 } from "@lurkloot/shared/notificationChannels/discord";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
+import { PLATFORM_NAMES } from "../../background/constants";
 import { withAbortSignal } from "../../core/abort";
 import type {
   EngineNotification,
@@ -94,10 +95,6 @@ function safeUrl(value: string | undefined): string | undefined {
   return url;
 }
 
-function platformName(platform: Platform): string {
-  return platform === "twitch" ? "Twitch" : "Kick";
-}
-
 // One container in the platform's color: the platform and title as a heading,
 // the text, and a small line with the game and when the campaign ends. A
 // reward's image sits beside them as a thumbnail; a section needs one, so
@@ -118,7 +115,7 @@ export function buildDiscordWebhookMessage(
   const texts: TextDisplay[] = [
     {
       type: TEXT_DISPLAY,
-      content: `### ${notification.platform ? `${platformName(notification.platform)} ` : ""}${title}`,
+      content: `### ${notification.platform ? `${PLATFORM_NAMES[notification.platform]} ` : ""}${title}`,
     },
     { type: TEXT_DISPLAY, content: plainText(notification.message, MESSAGE_LIMIT) },
     ...(details.length > 0
