@@ -25,6 +25,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   extensionPreferences: false,
   language: true,
   activityHistory: false,
+  discordWebhook: true,
 };
 
 // Settings that depend on a capability, by message key. Labels render as
@@ -99,6 +100,7 @@ describe("popup host capabilities", () => {
       extensionPreferences: true,
       language: true,
       activityHistory: true,
+      discordWebhook: false,
     });
   });
 
@@ -125,6 +127,9 @@ describe("popup host capabilities", () => {
       "fortnite",
       "watchlist",
     ]);
+    // The extensions never contact Discord, so the webhook setting is CLI-only.
+    expect(text).not.toContain("[discordWebhookTitle]");
+    expect(container.querySelector("[data-discord-webhook-settings]")).toBeNull();
   });
 
   it("leaves out tab, mute, tabless, Twitch Extension and credential controls for a CLI host", async () => {
@@ -147,6 +152,7 @@ describe("popup host capabilities", () => {
     expect(text).toContain("[autoClaimTitle]");
     expect(text).toContain("[schedulerIntervalTitle]");
     expect(text).toContain("[alwaysEnterChatTitle]");
+    expect(text).toContain("[discordWebhookTitle]");
   });
 
   it("guards the language picker with its own capability", async () => {

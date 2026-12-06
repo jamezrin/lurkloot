@@ -31,6 +31,7 @@ const SUPPORTED = new Set([
   "getActivity",
   "getActivitySessions",
   "clearActivity",
+  "testDiscordWebhook",
 ]);
 // A few of the settings the CLI config cannot hold, so a refusal can be seen.
 const EXTENSION_ONLY = ["languageOverride", "muteFarmingTabs", "diagnosticLogging"];
@@ -122,6 +123,16 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       return { status: 200, body: { result: await demo.send(message) } };
     case "selectRewardLane":
       return { status: 200, body: { result: { selected: true } } };
+    // Nothing is posted: the fixture answers as if Discord took the message.
+    case "testDiscordWebhook":
+      return {
+        status: 200,
+        body: {
+          result: current.settings.discordWebhookUrl
+            ? { ok: true }
+            : { ok: false, reason: "not_configured" },
+        },
+      };
     // The CLI keeps activity only: there is no diagnostic history to page.
     case "getActivity":
       return {
@@ -187,6 +198,7 @@ export async function handleFixtureRequest(
           twitch: { enabled: current.settings.platform.twitch.enabled },
           kick: { enabled: current.settings.platform.kick.enabled },
         },
+        discordWebhook: { source: current.settings.discordWebhookUrl ? "config" : "none" },
       },
     };
   }

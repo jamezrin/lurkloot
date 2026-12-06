@@ -66,6 +66,7 @@ describe("HTTP popup adapter", () => {
       extensionPreferences: false,
       language: true,
       activityHistory: true,
+      discordWebhook: true,
     });
     // Nothing that only the extension can do.
     expect(adapter.exportCredentials).toBeUndefined();
@@ -252,6 +253,62 @@ describe("app over the control plane", () => {
       path: "/v1/session/messages",
       body: { type: "setTwitchExtensionEnabled", provider: "fortnite", enabled: true },
     });
+  });
+
+  it("saves a Discord webhook and sends a test message through the control plane", async () => {
+    const webhook = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
+    const { container, client } = await mountApp();
+    await click(container.querySelector('button[data-view="settings"]'));
+    const input = () =>
+      container.querySelector("[data-discord-webhook-url]") as HTMLInputElement | null;
+    await vi.waitFor(() => expect(input()).not.toBeNull());
+    expect(input()!.disabled).toBe(false);
+    await act(async () => {
+      const field = input()!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        field,
+        webhook,
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    await vi.waitFor(() =>
+      expect(client.calls).toContainEqual({
+        method: "POST",
+        path: "/v1/session/messages",
+        body: { type: "saveSettings", settingsPatch: { discordWebhookUrl: webhook } },
+      }),
+    );
+    const test = () =>
+      container.querySelector("[data-discord-webhook-test]") as HTMLButtonElement | null;
+    await vi.waitFor(() => expect(test()?.disabled).toBe(false));
+    await click(test());
+    await vi.waitFor(() =>
+      expect(container.querySelector("[data-discord-webhook-status]")?.textContent).toBe(
+        text("discordWebhookTestSent"),
+      ),
+    );
+  });
+
+  it("keeps a Discord webhook set by serve's environment read-only", async () => {
+    const client = fixtureClient();
+    const request = client.request;
+    client.request = (async (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
+      const answer = await request(method, path, body);
+      return method === "GET" && path === "/v1/session"
+        ? { ...(answer as object), discordWebhook: { source: "environment" } }
+        : answer;
+    }) as typeof client.request;
+    const { container } = await mountApp(client);
+    await click(container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() =>
+      expect(container.querySelector("[data-discord-webhook-url]")).not.toBeNull(),
+    );
+    const input = container.querySelector("[data-discord-webhook-url]") as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    expect(container.querySelector("[data-discord-webhook-status]")?.textContent).toBe(
+      text("discordWebhookEnvironmentNote"),
+    );
   });
 
   it("polls the snapshot over HTTP at the popup's five-second cadence", async () => {

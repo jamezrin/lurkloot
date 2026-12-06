@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "إشعار عند نفاد كل الحملات النشطة."
   },
+  "discordWebhookTitle": {
+    "message": "ويب هوك Discord"
+  },
+  "discordWebhookDescription": {
+    "message": "أرسل التنبيهات أعلاه أيضًا إلى قناة Discord. الصق رابط الـ webhook الخاص بالقناة من إعدادات التكاملات فيها، أو اتركه فارغًا. أي شخص لديه الرابط يستطيع النشر في تلك القناة."
+  },
+  "discordWebhookInvalid": {
+    "message": "هذا ليس رابط webhook لـ Discord. انسخه من إعدادات التكاملات في القناة؛ يبدأ بـ https://discord.com/api/webhooks/."
+  },
+  "discordWebhookTestButton": {
+    "message": "إرسال اختبار"
+  },
+  "discordWebhookTestSent": {
+    "message": "تم إرسال رسالة الاختبار. تحقق من القناة."
+  },
+  "discordWebhookTestGone": {
+    "message": "لم يعد Discord يقبل هذا الـ webhook. ربما تم حذفه؛ الصق رابطًا جديدًا."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord يحدّ من الرسائل المرسلة إلى هذا الـ webhook. حاول مرة أخرى بعد دقيقة."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "تعذّر الوصول إلى Discord. تحقق من الاتصال وحاول مرة أخرى."
+  },
+  "discordWebhookTestFailed": {
+    "message": "لم يقبل Discord رسالة الاختبار."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "يتم ضبطه عبر LURKLOOT_DISCORD_WEBHOOK_URL حيث يعمل Lurkloot. غيّره من هناك."
+  },
   "dropsSettingsDescription": {
     "message": "المطالبة والأهلية والأولويات وظهور الحملات."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "لا توجد Drops مؤهلة للفارم على $1."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "رسالة اختبار من Lurkloot"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "ستُنشر تنبيهات المكافآت وتنبيهات نفاد Drops هنا."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

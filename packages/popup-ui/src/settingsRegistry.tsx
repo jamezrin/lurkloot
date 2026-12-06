@@ -25,6 +25,7 @@ import {
 } from "./settingsControls";
 import { PlatformExcludedChannels } from "./settingsPlatform";
 import { WatchPauseScheduleSettings } from "./watchPauseSettings";
+import { DiscordWebhookSettings } from "./discordWebhookSettings";
 import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
 import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriority";
@@ -70,6 +71,8 @@ export interface SettingsRegistryContext {
   // What the host supports. Entries that need a missing capability are left
   // out, and groups they empty with them. Omitted means every capability.
   hostCapabilities?: Readonly<PopupHostCapabilities>;
+  // The host sets the Discord webhook itself, so the setting is read-only.
+  discordWebhookManagedByHost?: boolean;
 }
 
 interface SettingsEntryDef extends SettingsEntryNode {
@@ -277,6 +280,19 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 description={t("noDropsLeftDescription")}
                 checked={settings.notifyNoDropsLeft}
                 onChange={setFlag("notifyNoDropsLeft")}
+              />
+            ),
+          },
+          {
+            id: "general.notifications.discordWebhook",
+            requires: "discordWebhook",
+            titleKey: "discordWebhookTitle",
+            descriptionKey: "discordWebhookDescription",
+            render: () => (
+              <DiscordWebhookSettings
+                url={settings.discordWebhookUrl}
+                managedByHost={ctx.discordWebhookManagedByHost ?? false}
+                onChange={(discordWebhookUrl) => onSettingsChange({ discordWebhookUrl })}
               />
             ),
           },

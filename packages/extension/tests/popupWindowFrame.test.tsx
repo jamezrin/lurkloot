@@ -23,6 +23,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   extensionPreferences: false,
   language: true,
   activityHistory: false,
+  discordWebhook: false,
 };
 
 let root: Root | undefined;

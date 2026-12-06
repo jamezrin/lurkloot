@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "有効なキャンペーンがすべて終了したら通知します。"
   },
+  "discordWebhookTitle": {
+    "message": "Discord Webhook"
+  },
+  "discordWebhookDescription": {
+    "message": "上のアラートを Discord チャンネルにも投稿します。チャンネルの連携設定から Webhook URL を貼り付けるか、空のままにします。URL を知っている人は誰でもそのチャンネルに投稿できます。"
+  },
+  "discordWebhookInvalid": {
+    "message": "Discord Webhook の URL ではありません。チャンネルの連携設定からコピーしてください。URL は https://discord.com/api/webhooks/ で始まります。"
+  },
+  "discordWebhookTestButton": {
+    "message": "テスト送信"
+  },
+  "discordWebhookTestSent": {
+    "message": "テストメッセージを送信しました。チャンネルを確認してください。"
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord はこの Webhook をもう受け付けていません。削除された可能性があります。新しい URL を貼り付けてください。"
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord がこの Webhook へのメッセージを制限しています。1分ほどしてから再試行してください。"
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Discord に接続できませんでした。接続を確認して、もう一度お試しください。"
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord がテストメッセージを受け付けませんでした。"
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Lurkloot の実行環境で LURKLOOT_DISCORD_WEBHOOK_URL により設定されています。変更はそちらで行ってください。"
+  },
   "dropsSettingsDescription": {
     "message": "受け取り、適格性、優先度、キャンペーンの表示。"
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 にはファームできる対象ドロップがありません。"
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Lurkloot テストメッセージ"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "報酬とドロップなしのアラートがここに投稿されます。"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

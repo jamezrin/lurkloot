@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Notificar quando todas as campanhas ativas forem esgotadas."
   },
+  "discordWebhookTitle": {
+    "message": "Webhook do Discord"
+  },
+  "discordWebhookDescription": {
+    "message": "Também publica os alertas acima em um canal do Discord. Cole a URL do webhook do canal, que fica em Integrações nas configurações dele, ou deixe em branco. Qualquer pessoa com a URL pode publicar nesse canal."
+  },
+  "discordWebhookInvalid": {
+    "message": "Isso não é uma URL de webhook do Discord. Copie-a em Integrações nas configurações do canal; ela começa com https://discord.com/api/webhooks/."
+  },
+  "discordWebhookTestButton": {
+    "message": "Enviar teste"
+  },
+  "discordWebhookTestSent": {
+    "message": "Mensagem de teste enviada. Confira o canal."
+  },
+  "discordWebhookTestGone": {
+    "message": "O Discord não aceita mais este webhook. Ele pode ter sido excluído; cole uma nova URL."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "O Discord está limitando as mensagens deste webhook. Tente novamente em um minuto."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Não foi possível acessar o Discord. Verifique a conexão e tente novamente."
+  },
+  "discordWebhookTestFailed": {
+    "message": "O Discord não aceitou a mensagem de teste."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Definido por LURKLOOT_DISCORD_WEBHOOK_URL onde o Lurkloot é executado. Altere-o por lá."
+  },
   "dropsSettingsDescription": {
     "message": "Resgate, elegibilidade, prioridades e visibilidade de campanhas."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 não tem drops elegíveis para farmar."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Mensagem de teste do Lurkloot"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "Alertas de recompensa e de nenhum drop restante serão publicados aqui."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

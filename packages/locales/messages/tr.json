@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Toplanacak tüm droplar bittiğinde haber ver."
   },
+  "discordWebhookTitle": {
+    "message": "Discord webhook'u"
+  },
+  "discordWebhookDescription": {
+    "message": "Yukarıdaki uyarıları bir Discord kanalına da gönderin. Kanalın Entegrasyonlar ayarlarından webhook URL'sini yapıştırın ya da boş bırakın. URL'si olan herkes bu kanala mesaj gönderebilir."
+  },
+  "discordWebhookInvalid": {
+    "message": "Bu bir Discord webhook URL'si değil. Kanalın Entegrasyonlar ayarlarından kopyalayın; https://discord.com/api/webhooks/ ile başlar."
+  },
+  "discordWebhookTestButton": {
+    "message": "Test gönder"
+  },
+  "discordWebhookTestSent": {
+    "message": "Test mesajı gönderildi. Kanalı kontrol edin."
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord bu webhook'u artık kabul etmiyor. Silinmiş olabilir; yeni bir URL yapıştırın."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord bu webhook'a gelen mesajları sınırlıyor. Bir dakika sonra tekrar deneyin."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Discord'a ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin."
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord test mesajını kabul etmedi."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Lurkloot'un çalıştığı yerde LURKLOOT_DISCORD_WEBHOOK_URL ile ayarlanır. Değiştirmek için orada düzenleyin."
+  },
   "dropsSettingsDescription": {
     "message": "Talep etme, uygunluk, öncelikler ve kampanya görünürlüğü."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 platformunda toplanacak başka drop kalmadı."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Lurkloot test mesajı"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "Ödül ve drop kalmadı uyarıları buraya gönderilecek."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

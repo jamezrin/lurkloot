@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Beritahu saat semua kampanye aktif habis."
   },
+  "discordWebhookTitle": {
+    "message": "Webhook Discord"
+  },
+  "discordWebhookDescription": {
+    "message": "Kirim juga peringatan di atas ke saluran Discord. Tempel URL webhook dari pengaturan Integrasi saluran, atau biarkan kosong. Siapa pun yang memiliki URL ini bisa mengirim pesan ke saluran tersebut."
+  },
+  "discordWebhookInvalid": {
+    "message": "Itu bukan URL webhook Discord. Salin dari pengaturan Integrasi saluran; URL-nya diawali dengan https://discord.com/api/webhooks/."
+  },
+  "discordWebhookTestButton": {
+    "message": "Kirim tes"
+  },
+  "discordWebhookTestSent": {
+    "message": "Pesan tes terkirim. Periksa saluran tersebut."
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord tidak lagi menerima webhook ini. Mungkin sudah dihapus; tempel URL baru."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord membatasi pesan ke webhook ini. Coba lagi dalam semenit."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Tidak bisa terhubung ke Discord. Periksa koneksi lalu coba lagi."
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord tidak menerima pesan tes."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Diatur oleh LURKLOOT_DISCORD_WEBHOOK_URL di tempat Lurkloot berjalan. Ubah di sana."
+  },
   "dropsSettingsDescription": {
     "message": "Klaim, kelayakan, prioritas, dan visibilitas kampanye."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 tidak punya drop yang memenuhi syarat untuk di-farm."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Pesan tes Lurkloot"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "Peringatan hadiah dan drop habis akan dikirim ke sini."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

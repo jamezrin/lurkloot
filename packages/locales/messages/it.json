@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Avvisa quando tutte le campagne attive sono esaurite."
   },
+  "discordWebhookTitle": {
+    "message": "Webhook Discord"
+  },
+  "discordWebhookDescription": {
+    "message": "Pubblica anche gli avvisi sopra in un canale Discord. Incolla l'URL del webhook del canale dalle sue impostazioni Integrazioni, oppure lascia vuoto. Chiunque abbia l'URL può pubblicare in quel canale."
+  },
+  "discordWebhookInvalid": {
+    "message": "Non è un URL webhook di Discord. Copialo dalle impostazioni Integrazioni del canale; inizia con https://discord.com/api/webhooks/."
+  },
+  "discordWebhookTestButton": {
+    "message": "Invia test"
+  },
+  "discordWebhookTestSent": {
+    "message": "Messaggio di prova inviato. Controlla il canale."
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord non accetta più questo webhook. Potrebbe essere stato eliminato; incolla un nuovo URL."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord sta limitando i messaggi per questo webhook. Riprova tra un minuto."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Impossibile raggiungere Discord. Controlla la connessione e riprova."
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord non ha accettato il messaggio di prova."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Impostato da LURKLOOT_DISCORD_WEBHOOK_URL dove viene eseguito Lurkloot. Modificalo lì."
+  },
   "dropsSettingsDescription": {
     "message": "Riscatto, idoneità, priorità e visibilità delle campagne."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 non ha drop idonei da farmare."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Messaggio di prova di Lurkloot"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "Gli avvisi di ricompense e di drop esauriti verranno pubblicati qui."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

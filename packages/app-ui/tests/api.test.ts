@@ -271,6 +271,14 @@ describe("message errors", () => {
     expect(
       describeMessageError(new ControlPlaneError(502, "http_502", "Bad Gateway"), save, t),
     ).toBeUndefined();
+    // The Send test action shows its own failure beside the button.
+    expect(
+      describeMessageError(
+        new ControlPlaneError(500, "internal_error", "x"),
+        { type: "testDiscordWebhook" },
+        t,
+      ),
+    ).toBeUndefined();
     // serve's own typed 5xx is about the request, not the connection.
     expect(isConnectionFailure(new ControlPlaneError(503, "settings_unavailable", "x"))).toBe(
       false,

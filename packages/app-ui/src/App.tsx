@@ -14,7 +14,10 @@ import { describeMessageError, isConnectionFailure } from "./errors";
 import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
 
-type Phase = { kind: "connecting" } | { kind: "unreachable" } | { kind: "ready"; version: string };
+type Phase =
+  | { kind: "connecting" }
+  | { kind: "unreachable" }
+  | { kind: "ready"; version: string; discordWebhookFromEnvironment: boolean };
 
 // How long a request error stays up unless dismissed.
 const NOTICE_MS = 8000;
@@ -60,7 +63,12 @@ export function App({
     setPhase({ kind: "connecting" });
     try {
       const session = await api.session();
-      setPhase({ kind: "ready", version: session.version });
+      setPhase({
+        kind: "ready",
+        version: session.version,
+        // Fixed for the life of the serve process, like the variable itself.
+        discordWebhookFromEnvironment: session.discordWebhook?.source === "environment",
+      });
     } catch {
       // Any failure here, a refused Host or Origin included, leaves the app
       // on the retry screen: the frame would only wait on a snapshot forever.
@@ -97,6 +105,7 @@ export function App({
   }, [catalogs.locale, catalogs.dir]);
 
   const version = phase.kind === "ready" ? phase.version : undefined;
+  const discordWebhookManagedByHost = phase.kind === "ready" && phase.discordWebhookFromEnvironment;
   const adapter = useMemo<PopupAdapter | undefined>(
     () =>
       version === undefined
@@ -123,6 +132,7 @@ export function App({
                 }
               },
             }),
+            discordWebhookManagedByHost,
             compatibilityRegistry: COMPATIBILITY_REGISTRY,
             // The CLI host, signed in the recommended way: Twitch's browser
             // sign-in, which is the Android client. The control plane does
@@ -130,7 +140,15 @@ export function App({
             resolveCompatibility: (settings) =>
               resolveCompatibility(settings, { host: "cli", twitchIdentity: "android" }),
           },
-    [client, initialCatalogs.browserMessage, onLanguageChange, storage, uiLanguage, version],
+    [
+      client,
+      discordWebhookManagedByHost,
+      initialCatalogs.browserMessage,
+      onLanguageChange,
+      storage,
+      uiLanguage,
+      version,
+    ],
   );
 
   const windowFrame = useMemo<PopupWindowFrame>(

@@ -39,6 +39,8 @@ export interface SessionView {
   id: string;
   version: string;
   platforms: Record<Platform, { enabled: boolean }>;
+  // Where serve's Discord webhook comes from; "environment" is read-only here.
+  discordWebhook?: { source: "environment" | "config" | "none" };
 }
 
 export function isDeviceLoginFinished(login: DeviceLogin | null | undefined): boolean {

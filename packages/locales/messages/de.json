@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Benachrichtigen, wenn alle aktiven Kampagnen erschöpft sind."
   },
+  "discordWebhookTitle": {
+    "message": "Discord-Webhook"
+  },
+  "discordWebhookDescription": {
+    "message": "Poste die Benachrichtigungen oben zusätzlich in einen Discord-Kanal. Füge die Webhook-URL aus den Integrationen-Einstellungen des Kanals ein oder lass das Feld leer. Wer die URL kennt, kann in diesen Kanal posten."
+  },
+  "discordWebhookInvalid": {
+    "message": "Das ist keine Discord-Webhook-URL. Kopiere sie aus den Integrationen-Einstellungen des Kanals; sie beginnt mit https://discord.com/api/webhooks/."
+  },
+  "discordWebhookTestButton": {
+    "message": "Test senden"
+  },
+  "discordWebhookTestSent": {
+    "message": "Testnachricht gesendet. Prüfe den Kanal."
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord akzeptiert diesen Webhook nicht mehr. Er wurde vermutlich gelöscht; füge eine neue URL ein."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord begrenzt die Nachrichten an diesen Webhook. Versuche es in einer Minute erneut."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Discord ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord hat die Testnachricht nicht angenommen."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Festgelegt über LURKLOOT_DISCORD_WEBHOOK_URL dort, wo Lurkloot läuft. Ändere es dort."
+  },
   "dropsSettingsDescription": {
     "message": "Beanspruchen, Teilnahme, Prioritäten und Sichtbarkeit von Kampagnen."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 hat keine geeigneten Drops zum Farmen."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Lurkloot-Testnachricht"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "Benachrichtigungen zu Belohnungen und zu fehlenden Drops werden hier gepostet."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

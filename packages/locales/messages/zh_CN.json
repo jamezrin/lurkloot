@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "所有进行中的掉宝活动都已无奖励可挂机时通知你。"
   },
+  "discordWebhookTitle": {
+    "message": "Discord Webhook"
+  },
+  "discordWebhookDescription": {
+    "message": "同时将上述提醒发送到一个 Discord 频道。从该频道的“集成”设置中粘贴 webhook URL，或留空。任何拥有该 URL 的人都可以向此频道发送消息。"
+  },
+  "discordWebhookInvalid": {
+    "message": "这不是 Discord webhook URL。请从频道的“集成”设置中复制，它以 https://discord.com/api/webhooks/ 开头。"
+  },
+  "discordWebhookTestButton": {
+    "message": "发送测试"
+  },
+  "discordWebhookTestSent": {
+    "message": "测试消息已发送，请查看频道。"
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord 不再接受此 webhook。它可能已被删除，请粘贴新的 URL。"
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord 正在限制此 webhook 的消息发送，请一分钟后再试。"
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "无法连接到 Discord，请检查网络连接后重试。"
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord 未接受测试消息。"
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "由 Lurkloot 运行环境中的 LURKLOOT_DISCORD_WEBHOOK_URL 设置。请在该处更改。"
+  },
   "dropsSettingsDescription": {
     "message": "领取、参与资格、优先级和掉宝活动显示设置。"
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 没有符合条件的掉宝可供挂机。"
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Lurkloot 测试消息"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "奖励和没有剩余掉宝的提醒将发送到这里。"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Сповіщати, коли всі активні кампанії вичерпані."
   },
+  "discordWebhookTitle": {
+    "message": "Discord webhook"
+  },
+  "discordWebhookDescription": {
+    "message": "Також надсилати сповіщення вище в канал Discord. Вставте URL webhook каналу з його налаштувань «Інтеграції» або залиште поле порожнім. Будь-хто з цим URL може писати в цей канал."
+  },
+  "discordWebhookInvalid": {
+    "message": "Це не URL Discord webhook. Скопіюйте його в налаштуваннях «Інтеграції» каналу; він починається з https://discord.com/api/webhooks/."
+  },
+  "discordWebhookTestButton": {
+    "message": "Надіслати тест"
+  },
+  "discordWebhookTestSent": {
+    "message": "Тестове повідомлення надіслано. Перевірте канал."
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord більше не приймає цей webhook. Можливо, його видалено; вставте новий URL."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord обмежує повідомлення для цього webhook. Спробуйте ще раз за хвилину."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Не вдалося зв’язатися з Discord. Перевірте з’єднання та спробуйте ще раз."
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord не прийняв тестове повідомлення."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Встановлено через LURKLOOT_DISCORD_WEBHOOK_URL там, де працює Lurkloot. Змініть його там."
+  },
   "dropsSettingsDescription": {
     "message": "Отримання, доступність, пріоритети та видимість кампаній."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "На $1 немає дропів, які можна фармити."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Тестове повідомлення Lurkloot"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "Сповіщення про нагороди та закінчення drops публікуватимуться тут."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

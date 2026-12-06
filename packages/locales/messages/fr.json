@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Avertir lorsque toutes les campagnes actives sont épuisées."
   },
+  "discordWebhookTitle": {
+    "message": "Webhook Discord"
+  },
+  "discordWebhookDescription": {
+    "message": "Publier aussi les alertes ci-dessus dans un canal Discord. Collez l’URL du webhook du canal depuis ses paramètres Intégrations, ou laissez vide. Toute personne possédant l’URL peut publier dans ce canal."
+  },
+  "discordWebhookInvalid": {
+    "message": "Ce n’est pas une URL de webhook Discord. Copiez-la depuis les paramètres Intégrations du canal ; elle commence par https://discord.com/api/webhooks/."
+  },
+  "discordWebhookTestButton": {
+    "message": "Envoyer un test"
+  },
+  "discordWebhookTestSent": {
+    "message": "Message de test envoyé. Vérifiez le canal."
+  },
+  "discordWebhookTestGone": {
+    "message": "Discord n’accepte plus ce webhook. Il a peut-être été supprimé ; collez une nouvelle URL."
+  },
+  "discordWebhookTestRateLimited": {
+    "message": "Discord limite les messages envoyés à ce webhook. Réessayez dans une minute."
+  },
+  "discordWebhookTestUnreachable": {
+    "message": "Impossible de joindre Discord. Vérifiez la connexion et réessayez."
+  },
+  "discordWebhookTestFailed": {
+    "message": "Discord n’a pas accepté le message de test."
+  },
+  "discordWebhookEnvironmentNote": {
+    "message": "Défini par LURKLOOT_DISCORD_WEBHOOK_URL là où Lurkloot s’exécute. Modifiez-le à cet endroit."
+  },
   "dropsSettingsDescription": {
     "message": "Réclamation, éligibilité, priorités et visibilité des campagnes."
   },
@@ -1171,6 +1201,12 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 n’a aucun drop éligible à farmer."
+  },
+  "notificationDiscordTestTitle": {
+    "message": "Message de test Lurkloot"
+  },
+  "notificationDiscordTestMessage": {
+    "message": "Les alertes de récompense et de fin de drops seront publiées ici."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
