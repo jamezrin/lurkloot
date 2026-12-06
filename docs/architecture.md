@@ -1801,7 +1801,9 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   the next delivery. An `unauthorized` outcome latches the channel off until its identity changes
   or a test succeeds. Notifications dropped by any bound are reported as one English diagnostic
   per channel and flush, named by the adapter's label. Shutdown and host reset abort deliveries in
-  flight.
+  flight. A dedupe key is held only for an alert that is queued or was requested: one dropped
+  before any request (a pause, a full queue, the request limit, a reset) gives its key back, so
+  the tick that raises it again sends it.
 - **Test.** `testNotificationChannel` with a `channel` id (a `CoreRuntimeMessage`, on the CLI
   control plane's allow-list, which answers 400 `invalid_message` for an unknown id) sends a
   fixed test message past the dedupe, any pause and the latch, but within the request limit (it

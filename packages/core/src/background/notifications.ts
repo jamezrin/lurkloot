@@ -35,6 +35,9 @@ import type { ControllerCalls } from "./types";
 //   in any REQUEST_WINDOW_MS;
 // - an alert with a key is sent once per DEDUPE_TTL_MS, because a tick that is
 //   rolled back after it emitted its notifications emits them again next tick.
+//   The key is held only for an alert that is queued or was requested: one
+//   dropped before any request (a pause, a full queue, the request limit, a
+//   reset) gives its key back, so the tick that emits it again can send it.
 
 export const NOTIFICATION_QUEUE_LIMIT = 10;
 export const NOTIFICATION_REQUEST_LIMIT = 30;
@@ -143,9 +146,15 @@ export function createNotifications<S extends EngineSettings>(
   function isDuplicate(state: ChannelState, key: string, now: number): boolean {
     const { sentKeys } = state;
     for (const [seen, expiresAt] of sentKeys) if (expiresAt <= now) sentKeys.delete(seen);
-    const duplicate = sentKeys.has(key);
+    if (!sentKeys.has(key)) return false;
     sentKeys.set(key, now + NOTIFICATION_DEDUPE_TTL_MS);
-    return duplicate;
+    return true;
+  }
+
+  // Gives back the key of an alert that was dropped before any request went
+  // out for it, so it is not a duplicate when the engine raises it again.
+  function forgetKey(state: ChannelState, { notification }: QueuedNotification): void {
+    if (notification.key) state.sentKeys.delete(notification.key);
   }
 
   function pause(state: ChannelState, ms: number): void {
@@ -163,7 +172,11 @@ export function createNotifications<S extends EngineSettings>(
       if (notification.key && isDuplicate(state, notification.key, now)) continue;
       if (now < state.pausedUntil) drop(state, "paused");
       else if (state.queue.length >= NOTIFICATION_QUEUE_LIMIT) drop(state, "queue full");
-      else state.queue.push({ channel: configured.channel, notification });
+      else {
+        state.queue.push({ channel: configured.channel, notification });
+        if (notification.key)
+          state.sentKeys.set(notification.key, now + NOTIFICATION_DEDUPE_TTL_MS);
+      }
     }
   }
 
@@ -191,6 +204,7 @@ export function createNotifications<S extends EngineSettings>(
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       if (!underRequestLimit(state, Date.now())) {
         drop(state, "request limit");
+        if (attempt === 1) forgetKey(state, item);
         return;
       }
       state.requestTimes.push(Date.now());
@@ -198,6 +212,7 @@ export function createNotifications<S extends EngineSettings>(
       const last = attempt === MAX_ATTEMPTS;
       switch (outcome.kind) {
         case "aborted":
+          forgetKey(state, item);
           return;
         case "delivered":
           state.outagesInARow = 0;
@@ -252,9 +267,13 @@ export function createNotifications<S extends EngineSettings>(
   async function drain(state: ChannelState, signal: AbortSignal): Promise<void> {
     while (state.queue.length > 0 && !signal.aborted) {
       const item = state.queue.shift()!;
-      if (item.channel.identity === state.rejectedIdentity) continue;
+      if (item.channel.identity === state.rejectedIdentity) {
+        forgetKey(state, item);
+        continue;
+      }
       if (Date.now() < state.pausedUntil) {
         drop(state, "paused");
+        forgetKey(state, item);
         continue;
       }
       await deliver(state, item, signal);
@@ -350,10 +369,12 @@ export function createNotifications<S extends EngineSettings>(
     }
   }
 
-  // Shutdown and host reset: what is queued is dropped and a request in flight
-  // is aborted. Delivery can start again afterwards (a reset keeps running).
+  // Shutdown and host reset: what is queued is dropped, with its keys, and a
+  // request in flight is aborted. Delivery can start again afterwards (a reset
+  // keeps running), and the tick that raises a dropped alert again sends it.
   function abortNotificationDeliveries(reason: string): void {
     for (const state of channels.values()) {
+      for (const item of state.queue) forgetKey(state, item);
       state.queue.length = 0;
       state.dropped.clear();
     }

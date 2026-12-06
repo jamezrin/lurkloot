@@ -584,6 +584,68 @@ describe("notification delivery owner", () => {
     expect(fake.notify).toHaveBeenCalledTimes(2);
   });
 
+  it("sends an alert a reset dropped when the next tick raises it again", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
+    const key = "earned:twitch:campaign:reward";
+    // Queued by a tick the host reset aborts before anything is sent.
+    await hook.queue(hook.alert(key));
+    hook.abortNotificationDeliveries("Host reset");
+    await hook.flush();
+    expect(fake.notify).not.toHaveBeenCalled();
+
+    await hook.send(hook.alert(key));
+    expect(fake.notify).toHaveBeenCalledOnce();
+    // Delivered now, so a repeat is a duplicate again.
+    await hook.send(hook.alert(key));
+    expect(fake.notify).toHaveBeenCalledOnce();
+  });
+
+  it("sends an alert whose request a reset aborted when it is raised again", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    fake.notify.mockImplementationOnce(
+      (_notification, context) =>
+        new Promise((resolve) => {
+          context.signal.addEventListener("abort", () => resolve({ kind: "aborted" }), {
+            once: true,
+          });
+        }),
+    );
+    const hook = owner(fake.adapter);
+    const key = "earned:twitch:campaign:reward";
+    await hook.queue(hook.alert(key));
+    const flushed = hook.flush();
+    await Promise.resolve();
+    hook.abortNotificationDeliveries("Host reset");
+    await flushed;
+
+    await hook.send(hook.alert(key));
+    expect(fake.notify).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends an alert dropped by a pause or a full queue once it is raised again", async () => {
+    const fake = fakeAdapter("fake", outcome({ kind: "rate_limited", retryAfterMs: 5 * MINUTE }));
+    const hook = owner(fake.adapter);
+    const start = Date.now();
+    await hook.send();
+    expect(fake.notify).toHaveBeenCalledOnce();
+
+    // Raised while the channel is paused: dropped, and its key with it.
+    fake.notify.mockImplementation(delivered);
+    await hook.send(hook.alert("nodrops:twitch"));
+    expect(fake.notify).toHaveBeenCalledOnce();
+    vi.setSystemTime(start + 5 * MINUTE + 1);
+    await hook.send(hook.alert("nodrops:twitch"));
+    expect(fake.notify).toHaveBeenCalledTimes(2);
+
+    // Raised with the queue full: the same.
+    for (let index = 0; index < NOTIFICATION_QUEUE_LIMIT; index += 1) await hook.queue();
+    await hook.queue(hook.alert("nodrops:kick"));
+    await hook.flush();
+    await hook.send(hook.alert("nodrops:kick"));
+    expect(fake.notify).toHaveBeenCalledTimes(2 + NOTIFICATION_QUEUE_LIMIT + 1);
+  });
+
   it("queues at most ten alerts at once", async () => {
     const fake = fakeAdapter("fake", delivered);
     const hook = owner(fake.adapter);
