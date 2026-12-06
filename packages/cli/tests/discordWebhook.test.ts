@@ -192,6 +192,13 @@ describe("settings store with the environment's webhook", () => {
     const next = store.applyPatch(current, { discordWebhookUrl: WEBHOOK });
     await store.save(next);
     expect(savedWebhook()).toBe(WEBHOOK);
+    // Another accepted host and an API version are saved in canonical form,
+    // and blank means none.
+    const canary = store.applyPatch(current, {
+      discordWebhookUrl: ` https://canary.discord.com/api/v10/webhooks/123456789012345678/${SECRET_TOKEN} `,
+    });
+    expect(canary.discordWebhookUrl).toBe(WEBHOOK);
+    expect(store.applyPatch(current, { discordWebhookUrl: "   " }).discordWebhookUrl).toBe("");
   });
 });
 

@@ -6,6 +6,7 @@ import { applyEdits, modify, type FormattingOptions, type JSONPath } from "jsonc
 import type { EngineSettings } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
+import { parseDiscordWebhookUrl } from "@lurkloot/shared/discordWebhook";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { parseConfig, parseConfigJsonc, type CliConfig } from "./config";
 import {
@@ -455,15 +456,27 @@ function patchOffenders(patch: Record<string, unknown>, result: EngineSettings):
   return offenders;
 }
 
+// A valid Discord webhook URL in its canonical form (discord.com, no API
+// version), the form a save stores, so the check below does not take the
+// rewrite of a canary, ptb or discordapp URL for a rejected value. An invalid
+// one is left as sent, for the save rules to reject.
+function withCanonicalWebhook(patch: SettingsPatch): SettingsPatch {
+  if (typeof patch.discordWebhookUrl !== "string") return patch;
+  const parsed = parseDiscordWebhookUrl(patch.discordWebhookUrl);
+  if (parsed.ok) return { ...patch, discordWebhookUrl: parsed.url };
+  return parsed.issue === "empty" ? { ...patch, discordWebhookUrl: "" } : patch;
+}
+
 // Applies a settings patch for the CLI: the shared overlay, then the rules
 // save checks. See CliSettingsStore.applyPatch.
-function applyCliSettingsPatch(current: EngineSettings, patch: SettingsPatch): EngineSettings {
-  const input: unknown = patch;
+function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): EngineSettings {
+  const input: unknown = sent;
   if (!isRecord(input)) {
     throw new CliSettingsStoreError("invalid", "A settings patch must be a JSON object");
   }
+  const patch = withCanonicalWebhook(sent);
   const result = toEngineSettings(engineToCliSettings(overlaySettingsPatch(current, patch)));
-  const offenders = patchOffenders(input, result);
+  const offenders = patchOffenders(patch, result);
   if (offenders.length > 0) {
     throw new CliSettingsStoreError(
       "invalid",
