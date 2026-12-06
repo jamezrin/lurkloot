@@ -11,7 +11,7 @@ import { PLATFORMS } from "./constants";
 import { SettingsGroup, SettingsSearchBox, SettingsSection } from "./settingsControls";
 import { buildSettingsRegistry, type SettingsChangeOptions } from "./settingsRegistry";
 import { filterSettingsTree } from "./settingsSearch";
-import { useT } from "./context";
+import { usePopupRuntime, useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
 import { cn, scrollIntoPanel } from "./primitives";
 import { AboutSection } from "./about";
@@ -72,6 +72,7 @@ export function SettingsView({
 }) {
   const t = useT();
   const hostCapabilities = useHostCapabilities();
+  const hostManagedNotificationFields = usePopupRuntime().adapter.hostManagedNotificationFields;
   // A host without the capability gets no handler, so every check below
   // treats the action as absent.
   const exportCredentials = hostCapabilities.credentialExport ? onExportCredentials : undefined;
@@ -174,6 +175,7 @@ export function SettingsView({
         onOpenGames,
         showSubscriptionChoice,
         hostCapabilities,
+        ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
       }),
     [
       t,
@@ -186,6 +188,7 @@ export function SettingsView({
       onOpenGames,
       showSubscriptionChoice,
       hostCapabilities,
+      hostManagedNotificationFields,
     ],
   );
   const visible = useMemo(

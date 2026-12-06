@@ -12,6 +12,7 @@ import {
   createTickAdmissionSlice,
 } from "./context";
 import { createDiscovery } from "./discovery";
+import { createNotifications } from "./notifications";
 import { createDiscoverySignals } from "./discoverySignals";
 import { createHeartbeatCoordinator } from "./heartbeat";
 import { createFarmingSessions } from "./farmingSessions";
@@ -81,6 +82,7 @@ export type {
   CredentialsPort,
   EventsPort,
   HostCapabilities,
+  NotificationsPort,
   PageContextPort,
   PageContextRecoveryOptions,
   TabEventsPort,
@@ -147,6 +149,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createKickRuntime(ports, transaction, { lifecycleSlice }, calls),
     ...createAccountProgress(ports, { lifecycleSlice }, calls),
     ...createWatchPause(ports, { lifecycleSlice }, calls),
+    ...createNotifications(ports, { lifecycleSlice }, calls),
     ...createFarmingSessions(ports, calls),
     ...createAuthHealth(ports, tabRegistry, calls),
     ...createManualWatch(ports, { tabRegistry, lifecycleSlice }, calls),

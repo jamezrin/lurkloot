@@ -216,6 +216,7 @@ describe("control plane message allow-list", () => {
         "selectRewardLane",
         "setAutomation",
         "setPlatformEnabled",
+        "testNotificationChannel",
         "tickNow",
         "updateIdleWatchlist",
       ].sort(),
@@ -407,6 +408,10 @@ describe("control plane message allow-list", () => {
       ['{"type":"saveSettings","settingsPatch":[]}', 400, "invalid_message"],
       ['{"type":"setPlatformEnabled","platform":"kick","enabled":"yes"}', 400, "invalid_message"],
       ['{"type":"setAutomation","platform":"kick"}', 400, "invalid_message"],
+      // A notification channel the CLI does not know, or none.
+      ['{"type":"testNotificationChannel"}', 400, "invalid_message"],
+      ['{"type":"testNotificationChannel","channel":"slack"}', 400, "invalid_message"],
+      ['{"type":"testNotificationChannel","channel":"__proto__"}', 400, "invalid_message"],
       [
         '{"type":"updateIdleWatchlist","platform":"kick","channel":7,"action":"add"}',
         400,
@@ -577,6 +582,7 @@ describe("session view", () => {
           },
         },
       },
+      notificationChannels: { discord: { environmentFields: [] } },
     });
     // The session view picks safe fields only, never the account id.
     expect(reply.text).not.toContain(ACCOUNT_SECRET);

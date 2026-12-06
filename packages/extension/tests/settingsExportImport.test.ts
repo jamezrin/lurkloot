@@ -5,6 +5,7 @@ import {
   SETTINGS_EXPORT_KIND,
   buildSettingsExportPayload,
   parseSettingsImportPayload,
+  withoutUnexportedSettings,
 } from "@lurkloot/shared/settingsExport";
 import {
   CURRENT_SETTINGS_SCHEMA_VERSION,
@@ -51,7 +52,7 @@ describe("settings export/import", () => {
     const { settings: imported, diagnostics } = parseSettingsImportPayload(
       JSON.parse(JSON.stringify(payload)),
     );
-    expect(imported).toEqual(settings);
+    expect(imported).toEqual(withoutUnexportedSettings(settings));
     expect(diagnostics).toEqual([]);
   });
 

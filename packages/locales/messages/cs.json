@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Upozornit, když jsou všechny aktivní kampaně vyčerpané."
   },
+  "notificationChannelDiscordTitle": {
+    "message": "Discord webhook"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "Také posílat výše uvedená upozornění do kanálu Discord. Vložte URL webhooku kanálu z jeho nastavení Integrace, nebo pole nechte prázdné. Kdokoli s touto URL může do kanálu psát."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "Tohle není URL Discord webhooku. Zkopírujte ji z nastavení Integrace kanálu; začíná na https://discord.com/api/webhooks/."
+  },
+  "notificationChannelTestButton": {
+    "message": "Odeslat test"
+  },
+  "notificationChannelTestSent": {
+    "message": "Testovací zpráva odeslána. Zkontrolujte kanál."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord tento webhook už nepřijímá. Mohl být smazán; vložte novou URL."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 omezuje zprávy. Zkuste to znovu za minutu."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "Spojení s $1 se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 testovací zprávu nepřijal."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "Nastaveno přes $1 tam, kde Lurkloot běží. Změňte to tam."
+  },
   "dropsSettingsDescription": {
     "message": "Vyzvedávání, způsobilost, priority a viditelnost kampaní."
   },
@@ -1171,6 +1201,18 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 nemá žádné vhodné drops k farmení."
+  },
+  "notificationTestTitle": {
+    "message": "Testovací zpráva Lurkloot"
+  },
+  "notificationTestMessage": {
+    "message": "Upozornění na odměny a na dropy, které už nezbývají, se budou posílat sem."
+  },
+  "notificationCampaignEnds": {
+    "message": "Končí $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Skončilo $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

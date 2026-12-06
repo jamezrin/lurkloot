@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Beritahu saat semua kampanye aktif habis."
   },
+  "notificationChannelDiscordTitle": {
+    "message": "Webhook Discord"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "Kirim juga peringatan di atas ke saluran Discord. Tempel URL webhook dari pengaturan Integrasi saluran, atau biarkan kosong. Siapa pun yang memiliki URL ini bisa mengirim pesan ke saluran tersebut."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "Itu bukan URL webhook Discord. Salin dari pengaturan Integrasi saluran; URL-nya diawali dengan https://discord.com/api/webhooks/."
+  },
+  "notificationChannelTestButton": {
+    "message": "Kirim tes"
+  },
+  "notificationChannelTestSent": {
+    "message": "Pesan tes terkirim. Periksa saluran tersebut."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord tidak lagi menerima webhook ini. Mungkin sudah dihapus; tempel URL baru."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 membatasi pesan. Coba lagi dalam semenit."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "Tidak bisa terhubung ke $1. Periksa koneksi lalu coba lagi."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 tidak menerima pesan tes."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "Diatur oleh $1 di tempat Lurkloot berjalan. Ubah di sana."
+  },
   "dropsSettingsDescription": {
     "message": "Klaim, kelayakan, prioritas, dan visibilitas kampanye."
   },
@@ -1171,6 +1201,18 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 tidak punya drop yang memenuhi syarat untuk di-farm."
+  },
+  "notificationTestTitle": {
+    "message": "Pesan tes Lurkloot"
+  },
+  "notificationTestMessage": {
+    "message": "Peringatan hadiah dan drop habis akan dikirim ke sini."
+  },
+  "notificationCampaignEnds": {
+    "message": "Berakhir $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Berakhir $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

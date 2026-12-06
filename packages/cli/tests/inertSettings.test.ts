@@ -137,6 +137,9 @@ const BACKING: Record<string, Backing> = {
   notifyRewardEarned: engine("controller notifications, logged by the CLI"),
   notifyNoDropsLeft: engine("controller notifications, logged by the CLI"),
   watchPauseSchedule: engine("scheduler watch pause and its boundary job"),
+  "notifications.discord.webhookUrl": engine(
+    "controller notifications, also posted to the Discord webhook",
+  ),
   "twitchExtensions.nopixel.enabled": engine("supplemental source selection and driver admission"),
   "twitchExtensions.nopixel.autoOpenPacks": engine("NoPixel driver pack opening"),
   "twitchExtensions.fortnite.enabled": engine("supplemental source selection and driver admission"),

@@ -22,6 +22,8 @@ Open `http://127.0.0.1:8420` on the same machine. It asks for the token: the val
 
 Your data is in `./data`.
 
+To post alerts to Discord, add `LURKLOOT_DISCORD_WEBHOOK_URL=` and the webhook's URL as a line in `.env`, then run `docker compose up -d` again. See [Discord notifications](/guide/settings/discord-notifications).
+
 ## Without the web app
 
 Sign in first:

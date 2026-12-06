@@ -118,7 +118,7 @@ option is its sole event filter.
 
 Supported `settings` keys: `autoClaim`, `priorityMode`,
 `preferKnownChannels`, `offlineRetryLimit`, `pollIntervalMinutes`,
-`notifyRewardEarned`, `notifyNoDropsLeft`, `watchPauseSchedule`, and per-platform
+`notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
 `enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
 `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
 `categories`, `favouriteCategories`, `blockedCategories`, plus Twitch's
@@ -685,6 +685,35 @@ To keep other programs on the machine out of the API, the launcher sets a fresh
 LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" \
   lurkloot serve --port 0 --ready-json --exit-with-stdin
 ```
+
+## Discord notifications
+
+The CLI has no desktop notifications, but it can post the alerts that
+`notifyRewardEarned` and `notifyNoDropsLeft` turn on (reward earned or claimed,
+Kick challenge rewards, no drops left) to a Discord channel webhook. Set
+`settings.notifications.discord.webhookUrl` in `config.json`, or the
+`LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is
+never written to `config.json`, and makes the field read-only in the app
+(compose.yaml passes it through from `.env`). An empty value leaves it off.
+
+- Only `https://discord.com/api/webhooks/<id>/<token>` URLs (also
+  `discordapp.com`, `canary.` and `ptb.`, and an optional `thread_id`) are
+  accepted. A config or variable that is not one stops the CLI with a message
+  naming the setting, never the URL.
+- The URL is a credential for the channel: `config export` leaves it out,
+  `config import` keeps the local one, `validate-config` masks it, and
+  diagnostic exports redact it.
+- `serve` answers `{ "type": "testNotificationChannel", "channel": "discord" }`
+  (the app's **Send test**) with `{ ok: true }` or `{ ok: false, reason }`, and
+  its session view lists the fields the environment sets, per channel
+  (`notificationChannels.discord.environmentFields`), never a value.
+- Delivery never blocks farming: at most 30 messages per 10 minutes, a queue of
+  10, the same alert at most once per 10 minutes, and an 8 s timeout. A 429
+  pauses posting for Discord's Retry-After (one retry if that is 5 s or less);
+  a network failure or 5xx is retried once, then pauses posting for 60 s,
+  doubling up to an hour while it keeps failing. A 401, 403 or 404 stops
+  posting until the URL changes or a test succeeds. The log says when alerts
+  are dropped.
 
 ## Event logging
 

@@ -23,6 +23,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   extensionPreferences: false,
   language: true,
   activityHistory: false,
+  notificationChannels: false,
 };
 
 let root: Root | undefined;

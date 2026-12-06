@@ -282,8 +282,13 @@ appears inside a lock, and the runtime lock tracker fails any guarded port calle
   settings lock is released, from the latest stored settings. The Twitch
   integrity refresh alarm is scheduled on the integrity service's own lane (#589).
 
-Event reporting (`reportBestEffort`, `persistAndReport`) and notifications still run inside the
-platform locks, but only after the commit that carries them has been accepted (see below).
+Event reporting (`reportBestEffort`, `persistAndReport`) and OS notifications still run inside the
+platform locks, but only after the commit that carries them has been accepted (see below). A
+notification bound for a notification channel is only queued there, synchronously; the queues are
+flushed, which starts the requests, at lock-free points: after the tick's last lock section, after a
+claim job's or Kick challenge job's notifications, and after a manual claim (see "Notification
+Channels" below). `lockedIo.test.ts` lists the flush, the channel test and the channels' sends as
+locked I/O.
 
 ### Commits, locks and publication (#585)
 
@@ -602,6 +607,7 @@ of optional hooks:
 | `tabs` (`watch`: `WatchTabPort`, `pageContexts`: `PageContextPort`, which also carries page-context recovery), `tabRegistry` | Browser tabs. Watch tabs are the host's, not `PlatformAdapter`'s (#598) | Absent: every watch is tabless |
 | `twitch.integrity` | Page capture | Absent |
 | `twitch.supplementalSources` | Twitch Extensions host | Same host, with Node transports and config-based opt-in |
+| `notifications` (capability `notificationChannels`, #1214) | Absent: the extensions send to no notification channel | Node's `fetch` |
 
 The CLI settings store (`packages/cli/src/settingsStore.ts`, #976) is what `serve` (#975) gives
 the controller as `storage.loadSettings`/`saveSettings`. It maps engine settings back to the CLI
@@ -712,7 +718,8 @@ reconciliation, and the loop closes it first on shutdown; `run` passes none and 
 messages the CLI host supports. `serve.ts` handles activity through the shared history handler
 and answers `exportDiagnostics` from the CLI diagnostics ring before forwarding core messages.
 The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its settings patch
-to the controller through the same config store as other settings. Snapshot replies attach the
+to the controller through the same config store as other settings. `testNotificationChannel` goes to the
+controller like any core message (see "Notification Channels"). Snapshot replies attach the
 lane's transient provider summaries. Core stays free of HTTP.
 
 The loop has one shutdown. SIGINT, SIGTERM and the loop's optional `stopSignal` (an `AbortSignal`)
@@ -1225,7 +1232,7 @@ excluded it, and one whose matching rewards are earned with
 `reward_types_obtained`. Claiming is not narrowed. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.
-- Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`.
+- Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`, and the `notifications` channel block (CLI hosts only; see "Notification Channels").
 
 The popup normalizes snapshots before rendering and normalizes patches before saving, so older stored settings get current defaults before they drive UI toggles.
 
@@ -1750,6 +1757,99 @@ engine, the popup and the CLI read the same answer.
   time, computed from the settings; activity records the stop as `farming_stopped` with reason
   `scheduled_pause`.
 
+## Notification Channels (#1214)
+
+The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can send the alerts
+`notifyRewardEarned` and `notifyNoDropsLeft` already emit to notification channels besides the
+host's own notification port. Discord (a channel webhook) is the only channel shipped. There are
+no separate toggles: reward earned, a manual claim, a Kick challenge reward and no drops left reach
+every configured channel exactly when they reach the host's own notification port. The extensions
+declare no `notificationChannels` capability and pass no `notifications` port, show no channel
+settings, and their manifests and store listings are unchanged; a configured channel stored there
+is reported once as unsupported (`notifications.<id>`).
+
+A channel has two halves, a spec (config) and an adapter (sending), joined by its id:
+
+- **Spec.** `@lurkloot/shared/notificationChannels` registers one `NotificationChannelSpec` per
+  id in `NOTIFICATION_CHANNELS`: the defaults, the fields (each a `secret` with a max length,
+  placeholder, optional `env` variable and literal `invalidKey`), the literal locale keys for its
+  title, description and refused setup, a strict `parse` that returns the canonical config or
+  `{ field, message }` issues that never quote the value, `isConfigured`, and a `secretPattern`
+  the diagnostics redaction drops. Settings nest per channel, `EngineSettings.notifications:
+  { discord: { webhookUrl } }`; `parseNotificationSettings` rejects an unknown channel or field
+  and `normalizeNotificationSettings` keeps what parses. Every secret field is a credential:
+  `UNEXPORTED_SETTING_KEYS` keeps the whole block out of settings exports and imports,
+  `notificationSecrets` feeds the diagnostics secret list, `validate-config` masks the fields, and
+  CLI errors name the setting, never the value.
+- **Adapter.** `packages/core/src/notifications/` holds the contract (`types.ts`), the adapters
+  (`adapters/<id>.ts`) and the registry (`registry.ts`, typed so each id has exactly one
+  adapter). `NotificationAdapter.configure(settings)` is synchronous and pure: it parses its own
+  block through the spec and returns `{ ok: false, reason: "not_configured" | "invalid_config" }`
+  or a `ConfiguredChannel`, an `identity` (the setup the unauthorized latch is keyed on) and
+  `notify(notification, { fetch, signal })`. `notify` gets the notification as a typed
+  `EngineNotification` (a union discriminated on `type`, with the reward details on the reward
+  types) and answers a `NotificationDeliveryOutcome` classified by status and error name only;
+  it never reads an error's message. It never retries, pauses or dedupes; the owner does.
+- **Owner.** `packages/core/src/background/notifications.ts`, the only reader of the
+  `notifications` port's `fetch`. `notify` calls the host's own notification first, then queues
+  the alert, synchronously and lock-safely, for each configured channel; `flushNotifications`
+  drains each channel as its own tracked background work, so a slow channel never holds up
+  another, and no tick or claim awaits it. Bounds, per channel: a queue of 10, 30 requests per 10
+  minutes, a 10-minute sliding dedupe per alert key, one retry for a 429 whose Retry-After is at
+  most 5 s (otherwise a pause of Retry-After clamped to 60 s–1 h), one retry after 2 s for a 5xx,
+  network error or timeout, then an outage pause of 60 s that doubles to at most 1 h and resets on
+  the next delivery. An `unauthorized` outcome latches the channel off until its identity changes
+  or a test succeeds. Notifications dropped by any bound are reported as one English diagnostic
+  per channel and flush, named by the adapter's label. Shutdown and host reset abort deliveries in
+  flight. A dedupe key is held only for an alert that is queued or was requested: one dropped
+  before any request (a pause, a full queue, the request limit, a reset) gives its key back, so
+  the tick that raises it again sends it.
+- **Test.** `testNotificationChannel` with a `channel` id (a `CoreRuntimeMessage`, on the CLI
+  control plane's allow-list, which answers 400 `invalid_message` for an unknown id) sends a
+  fixed test message past the dedupe, any pause and the latch, but within the request limit (it
+  answers `rate_limited` once that is spent), and answers `NotificationTestResult`: `{ ok: true }`
+  or `{ ok: false, reason }`.
+- **CLI environment.** A spec field with an `env` variable (Discord's
+  `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
+  It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it
+  over the settings store, so loads report it, saves keep the file's value, and a patch that would
+  change or clear it is `unrepresentable` (400). Snapshot replies reset it to the default, and the
+  session view lists only the field names per channel (`notificationChannels.<id>.environmentFields`),
+  which the app passes to the popup as `hostManagedNotificationFields`.
+- **UI.** The settings registry adds `general.notifications.<id>` for each channel, guarded by
+  the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: a
+  masked input per field (read-only when host-managed), validated through `parse`, saved on blur or
+  Enter as a patch of the changed field only, and one Send test button for the saved setup with
+  the result inline (the generic copy names the channel by its `label`); the app's toast skips it.
+
+Discord specifically (`packages/shared/src/notificationChannels/discord.ts`,
+`packages/core/src/notifications/adapters/discord.ts`): the URL must be `https://` on
+`discord.com`, `discordapp.com`, `canary.discord.com` or `ptb.discord.com`, path
+`/api[/vN]/webhooks/<id>/<token>`, optional numeric `thread_id`, and is stored as the canonical
+`https://discord.com/api/webhooks/<id>/<token>`. The adapter builds a Components V2 message (one
+container in the platform's brand color, Discord's own for the test message; a heading of the
+platform and title, the text, and a small line with the game and "Ends"/"Ended" and a relative
+timestamp of the campaign's end; the drop's image as a thumbnail, else the game's box art, with
+"drop · game" as its alt text) with `allowed_mentions` empty and every Markdown character escaped,
+and posts it with `redirect: "error"`, no credentials or referrer, and an 8 s timeout. A 401 or
+404 is `unauthorized`; a 403 is `unavailable`, because Discord's edge answers it for a temporary
+block of the host's address, which must back off and recover instead of latching the channel off.
+
+To add a channel: its config type and spec in `packages/shared/src/notificationChannels/<id>.ts`,
+its id in `NotificationChannelId` and its entry in `NotificationSettings` and
+`NOTIFICATION_CHANNELS`; its adapter in `packages/core/src/notifications/adapters/<id>.ts` and its
+entry in the adapter registry; its title, description, refused-setup and invalid-field locale keys
+in all 18 catalogs. The owner, the reporting, the control plane, the CLI environment handling and
+the settings UI need no change; `coreBoundary.test.ts` checks that the owner, the notification
+types and the reporting never name a channel.
+
+`packages/extension/tests/notificationChannels.test.ts` covers the specs and the settings block;
+`discordAdapterMessage.test.ts` and `discordAdapterDelivery.test.ts` the Discord adapter;
+`backgroundController/notifications.test.ts` the owner's bounds through a fake adapter and
+Discord's parity through the controller; `notificationChannelSettingsView.test.tsx` the settings
+view, with a fake two-field channel; `packages/cli/tests/notifications.test.ts` the config, the
+environment and the store.
+
 ## Account Progress
 
 A platform may track the viewer's own progress (Kick: the global viewer level and the daily watch
@@ -1903,6 +2003,10 @@ declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
 - `twitchExtensions`: the NoPixel and Fortnite rail entries and views, their
   settings section, and their rows in the watch order and its "place" text.
 - `credentialExport`: Settings → Export credentials.
+- `notificationChannels`: each notification channel's settings and its Send
+  test action (#1214). False in `DEFAULT_HOST_CAPABILITIES`, unlike the other
+  flags: the extensions send to no notification channel, so only the app UI
+  declares it.
 - `extensionPreferences`: start on browser launch, the Queue's tips banner and
   its setting, the in-page panel, diagnostic logging (and with it the Activity
   log's diagnostics stream, which a host without the preference never shows,

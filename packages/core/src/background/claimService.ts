@@ -27,6 +27,7 @@ import { type ControllerSlices, lateBound } from "./context";
 import type { BackgroundJob } from "./jobs";
 import type { StateTransaction } from "./stateTransaction";
 import type { TickEffectExecutor } from "./tickEffects";
+import { abortableDelay } from "../core/abort";
 import { pausedForManualWatch } from "../core/manualWatch";
 import type { BackgroundHostPorts, TestingPorts } from "./hostPorts";
 import type { ControllerCalls } from "./types";
@@ -156,14 +157,14 @@ export function createClaimService<S extends EngineSettings>(
     | "createAdapter"
     | "createAdapters"
     | "emitNotifications"
+    | "flushNotifications"
+    | "notifyManualClaim"
     | "persistPlatformAndReport"
     | "persistPlatformState"
     | "reportBestEffort"
     | "requestPlatformHeartbeat"
-    | "safeNotify"
     | "snapshot"
     | "tick"
-    | "tr"
     | "withEventCollector"
     | "withStateLock"
   >,
@@ -187,14 +188,14 @@ export function createClaimService<S extends EngineSettings>(
     createAdapter,
     createAdapters,
     emitNotifications,
+    flushNotifications,
+    notifyManualClaim,
     persistPlatformAndReport,
     persistPlatformState,
     reportBestEffort,
     requestPlatformHeartbeat,
-    safeNotify,
     snapshot,
     tick,
-    tr,
     withEventCollector,
     withStateLock,
   } = lateBound(calls);
@@ -243,24 +244,7 @@ export function createClaimService<S extends EngineSettings>(
     }
   });
 
-  const wait: NonNullable<TestingPorts["wait"]> =
-    ports.testing?.wait
-    ?? ((ms, signal) =>
-      new Promise<void>((resolve) => {
-        if (signal.aborted) {
-          resolve();
-          return;
-        }
-        const timer = setTimeout(() => {
-          signal.removeEventListener("abort", onAbort);
-          resolve();
-        }, ms);
-        const onAbort = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-        signal.addEventListener("abort", onAbort, { once: true });
-      }));
+  const wait: NonNullable<TestingPorts["wait"]> = ports.testing?.wait ?? abortableDelay;
 
   async function clearDropClaimJobsBestEffort(): Promise<void> {
     await Promise.all(
@@ -508,11 +492,9 @@ export function createClaimService<S extends EngineSettings>(
               message: `Could not claim ${reward.name} from ${campaign.name}`,
             };
         emit(claimEvent);
-        if (claimed && settings.notifyRewardEarned) {
-          await safeNotify(
-            await tr("notificationRewardClaimed"),
-            await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
-          );
+        if (claimed) {
+          await notifyManualClaim(settings, message.platform, campaign, reward);
+          flushNotifications();
         }
       } catch (error) {
         clearOperationalEvents(events);
@@ -678,6 +660,7 @@ export function createClaimService<S extends EngineSettings>(
           operation.signal.throwIfAborted();
           if (!committed) return;
           await emitNotifications(settings, committed.latest, committed.next, events);
+          flushNotifications();
           await reportBestEffort(events);
         } catch (error) {
           adapter?.flushRouteDiagnostics?.(emit);

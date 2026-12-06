@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Notifica cuando se agotan todas las campañas activas."
   },
+  "notificationChannelDiscordTitle": {
+    "message": "Webhook de Discord"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "Publica también las alertas de arriba en un canal de Discord. Pega la URL del webhook del canal desde sus Integraciones en los ajustes, o déjalo vacío. Cualquiera que tenga la URL puede publicar en ese canal."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "Eso no es una URL de webhook de Discord. Cópiala desde Integraciones en los ajustes del canal; empieza por https://discord.com/api/webhooks/."
+  },
+  "notificationChannelTestButton": {
+    "message": "Enviar prueba"
+  },
+  "notificationChannelTestSent": {
+    "message": "Mensaje de prueba enviado. Revisa el canal."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord ya no acepta este webhook. Puede que se haya eliminado; pega una URL nueva."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 está limitando los mensajes. Inténtalo de nuevo en un minuto."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "No se pudo conectar con $1. Revisa la conexión e inténtalo de nuevo."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 no aceptó el mensaje de prueba."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "Lo define $1 donde se ejecuta Lurkloot. Cámbialo ahí."
+  },
   "dropsSettingsDescription": {
     "message": "Reclamación, elegibilidad, prioridades y visibilidad de campañas."
   },
@@ -1171,6 +1201,18 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 no tiene drops elegibles para farmear."
+  },
+  "notificationTestTitle": {
+    "message": "Mensaje de prueba de Lurkloot"
+  },
+  "notificationTestMessage": {
+    "message": "Las alertas de recompensas obtenidas y de no quedan drops se publicarán aquí."
+  },
+  "notificationCampaignEnds": {
+    "message": "Termina $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Terminó $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

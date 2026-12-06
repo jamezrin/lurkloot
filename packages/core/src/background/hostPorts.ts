@@ -46,6 +46,10 @@ export interface HostCapabilities {
   // on the CLI's http transport) still reports alwaysEnterChat as having no effect
   // (adapterSettings.ts).
   readonly chatPresence: boolean;
+  // Sending alerts to the user's notification channels, such as a Discord
+  // webhook (`notifications`, #1214). Only the command-line hosts declare it;
+  // the browser extensions leave it off.
+  readonly notificationChannels: boolean;
 }
 
 export const EXTENSION_CAPABILITIES: HostCapabilities = {
@@ -53,6 +57,7 @@ export const EXTENSION_CAPABILITIES: HostCapabilities = {
   twitchIntegrityCapture: true,
   supplementalSources: true,
   chatPresence: true,
+  notificationChannels: false,
 };
 
 export const CLI_CAPABILITIES: HostCapabilities = {
@@ -60,6 +65,7 @@ export const CLI_CAPABILITIES: HostCapabilities = {
   twitchIntegrityCapture: false,
   supplementalSources: true,
   chatPresence: true,
+  notificationChannels: true,
 };
 
 // Generic over the host's settings type `S`, which must satisfy the engine
@@ -83,6 +89,14 @@ export interface EventsPort {
   notify(notification: { title: string; message: string }): Promise<void>;
   // Localizes notification copy. Without it the engine uses the message key.
   translate?(key: string, substitutions?: string | string[]): string | Promise<string>;
+}
+
+// The only requests the engine makes that are not to a platform: those of the
+// notification channels in settings (capability `notificationChannels`). Each
+// channel's adapter builds the URL and every request option; the host only
+// performs the request.
+export interface NotificationsPort {
+  fetch(url: string, init: RequestInit): Promise<Response>;
 }
 
 export type CredentialAvailability =
@@ -255,6 +269,7 @@ export interface BackgroundHostPorts<S extends EngineSettings = EngineSettings> 
   // (#598). Left out by a host without tabs; the controller then makes its own.
   tabRegistry?: TabRegistry;
   twitch: TwitchHostPorts<S>;
+  notifications?: NotificationsPort;
   testing?: TestingPorts;
 }
 
@@ -277,6 +292,7 @@ export function assertHostCapabilities<S extends EngineSettings>(
       "twitch.supplementalSources",
       ports.twitch.supplementalSources !== undefined,
     ],
+    ["notificationChannels", "notifications", ports.notifications !== undefined],
   ];
   for (const [capability, port, present] of checks) {
     if (ports.capabilities[capability] === present) continue;

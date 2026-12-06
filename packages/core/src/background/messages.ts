@@ -1,6 +1,7 @@
 import type {
   CategorySearchResult,
   CoreRuntimeMessage,
+  NotificationTestResult,
   PlaybackControl,
   RewardLaneSelection,
   RuntimeSnapshot,
@@ -15,6 +16,7 @@ type MessageResult<S extends EngineSettings> =
   | PlaybackControl
   | CategorySearchResult
   | RewardLaneSelection
+  | NotificationTestResult
   | void;
 type MessageRoutes<S extends EngineSettings> = {
   [Type in CoreRuntimeMessage["type"]]: (
@@ -36,6 +38,7 @@ export function createMessageHandler<S extends EngineSettings>(
     | "saveSettingsFromMessage"
     | "searchCategories"
     | "selectRewardLane"
+    | "testNotificationChannel"
     | "setPlatformEnabled"
     | "snapshot"
     | "tickInBackground"
@@ -52,6 +55,7 @@ export function createMessageHandler<S extends EngineSettings>(
     saveSettingsFromMessage,
     searchCategories,
     selectRewardLane,
+    testNotificationChannel,
     setPlatformEnabled,
     snapshot,
     tickInBackground,
@@ -87,6 +91,8 @@ export function createMessageHandler<S extends EngineSettings>(
       return { selected };
     },
     tickNow: () => tickNow(),
+    // Notifications (notifications.ts).
+    testNotificationChannel: (message) => testNotificationChannel(message.channel),
   };
 
   async function handleMessage(

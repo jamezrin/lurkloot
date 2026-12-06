@@ -1,0 +1,396 @@
+import type { NotificationTestResult } from "@lurkloot/shared/messages";
+import type { EngineSettings } from "@lurkloot/shared/models";
+import { abortableDelay } from "../core/abort";
+import { NOTIFICATION_ADAPTERS } from "../notifications/registry";
+import type {
+  ConfiguredChannel,
+  EngineNotification,
+  NotificationAdapter,
+  NotificationDeliveryOutcome,
+} from "../notifications/types";
+import { type ControllerSlices, lateBound } from "./context";
+import type { BackgroundHostPorts, TestingPorts } from "./hostPorts";
+import type { ControllerCalls } from "./types";
+
+// The one owner of alert delivery (#1214). Every alert the engine raises goes
+// through notify(): the host's OS notification first, as a fixed step, then,
+// on hosts that declare the notificationChannels capability and pass the
+// notifications port, every channel adapter whose setup is valid
+// (notifications/types.ts). This module owns everything it keeps (the queues,
+// the deduplication keys, the unauthorized latches, the pauses and the request
+// windows), per channel and in memory only: a restart starts clean.
+//
+// Locks: an alert is queued synchronously, so emitNotifications can queue
+// under the tick's state lock like any other publication. Requests start only
+// from flushNotifications, which callers run with no lock held. Each channel
+// drains on its own, so a slow channel never holds up another.
+//
+// Bounds, per channel, so a failure that persists stops costing requests:
+// - a setup the service rejects as unauthorized is not used again until it
+//   changes (the channel's identity) or a test message succeeds;
+// - a rate limit or an outage pauses delivery, and alerts that arrive while it
+//   is paused are dropped, not queued. An outage's pause doubles with each one
+//   in a row, up to an hour, and a delivered message resets it;
+// - at most QUEUE_LIMIT alerts wait, and at most REQUEST_LIMIT requests go out
+//   in any REQUEST_WINDOW_MS;
+// - an alert with a key is sent once per DEDUPE_TTL_MS, because a tick that is
+//   rolled back after it emitted its notifications emits them again next tick.
+//   The key is held only for an alert that is queued or was requested: one
+//   dropped before any request (a pause, a full queue, the request limit, a
+//   reset) gives its key back, so the tick that emits it again can send it.
+
+export const NOTIFICATION_QUEUE_LIMIT = 10;
+export const NOTIFICATION_REQUEST_LIMIT = 30;
+export const NOTIFICATION_REQUEST_WINDOW_MS = 10 * 60_000;
+export const NOTIFICATION_DEDUPE_TTL_MS = 10 * 60_000;
+const MAX_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 2_000;
+// A rate limit that asks for longer than this is a pause, not a retry.
+const SHORT_RETRY_AFTER_MS = 5_000;
+const MIN_PAUSE_MS = 60_000;
+const MAX_PAUSE_MS = 60 * 60_000;
+const OUTAGE_PAUSE_MS = 60_000;
+
+export function notificationOutagePauseMs(outagesInARow: number): number {
+  return Math.min(OUTAGE_PAUSE_MS * 2 ** Math.max(outagesInARow - 1, 0), MAX_PAUSE_MS);
+}
+
+type DropReason = "queue full" | "paused" | "request limit";
+
+interface QueuedNotification {
+  channel: ConfiguredChannel;
+  notification: EngineNotification;
+}
+
+// What the owner keeps for one adapter.
+interface ChannelState {
+  adapter: NotificationAdapter;
+  queue: QueuedNotification[];
+  sentKeys: Map<string, number>;
+  requestTimes: number[];
+  dropped: Map<DropReason, number>;
+  // The identity the service said is unauthorized.
+  rejectedIdentity: string | undefined;
+  pausedUntil: number;
+  outagesInARow: number;
+  draining: Promise<void> | undefined;
+}
+
+function failureLabel(outcome: NotificationDeliveryOutcome): string {
+  switch (outcome.kind) {
+    case "timeout":
+      return "timed out";
+    case "network":
+      return "network error";
+    case "unavailable":
+      return `status=${outcome.status}`;
+    default:
+      return outcome.kind;
+  }
+}
+
+export function createNotifications<S extends EngineSettings>(
+  ports: BackgroundHostPorts<S>,
+  { lifecycleSlice }: Pick<ControllerSlices<S>, "lifecycleSlice">,
+  calls: Pick<ControllerCalls<S>, "diagnosticEvent" | "trackBackgroundWork" | "tr">,
+  adapters: readonly NotificationAdapter[] = NOTIFICATION_ADAPTERS,
+): Pick<
+  ControllerCalls<S>,
+  "notify" | "flushNotifications" | "testNotificationChannel" | "abortNotificationDeliveries"
+> {
+  const { diagnosticEvent, trackBackgroundWork, tr } = lateBound(calls);
+  const port = ports.capabilities.notificationChannels ? ports.notifications : undefined;
+  const wait: NonNullable<TestingPorts["wait"]> = ports.testing?.wait ?? abortableDelay;
+  const channels = new Map<string, ChannelState>(
+    adapters.map((adapter) => [
+      adapter.id,
+      {
+        adapter,
+        queue: [],
+        sentKeys: new Map(),
+        requestTimes: [],
+        dropped: new Map(),
+        rejectedIdentity: undefined,
+        pausedUntil: 0,
+        outagesInARow: 0,
+        draining: undefined,
+      },
+    ]),
+  );
+  let abort = new AbortController();
+
+  function drop(state: ChannelState, reason: DropReason): void {
+    state.dropped.set(reason, (state.dropped.get(reason) ?? 0) + 1);
+  }
+
+  function reportDropped(state: ChannelState): void {
+    if (state.dropped.size === 0) return;
+    const total = [...state.dropped.values()].reduce((sum, count) => sum + count, 0);
+    const reasons = [...state.dropped.keys()].join(", ");
+    state.dropped.clear();
+    diagnosticEvent(
+      "warn",
+      `${state.adapter.label} dropped ${total} notification${total === 1 ? "" : "s"} (${reasons})`,
+    );
+  }
+
+  function underRequestLimit(state: ChannelState, now: number): boolean {
+    const { requestTimes } = state;
+    while (requestTimes.length > 0 && requestTimes[0]! <= now - NOTIFICATION_REQUEST_WINDOW_MS)
+      requestTimes.shift();
+    return requestTimes.length < NOTIFICATION_REQUEST_LIMIT;
+  }
+
+  // Seen within the TTL: a repeat is dropped and keeps the key alive, so an
+  // alert re-emitted every tick is never sent twice in a row.
+  function isDuplicate(state: ChannelState, key: string, now: number): boolean {
+    const { sentKeys } = state;
+    for (const [seen, expiresAt] of sentKeys) if (expiresAt <= now) sentKeys.delete(seen);
+    if (!sentKeys.has(key)) return false;
+    sentKeys.set(key, now + NOTIFICATION_DEDUPE_TTL_MS);
+    return true;
+  }
+
+  // Gives back the key of an alert that was dropped before any request went
+  // out for it, so it is not a duplicate when the engine raises it again.
+  function forgetKey(state: ChannelState, { notification }: QueuedNotification): void {
+    if (notification.key) state.sentKeys.delete(notification.key);
+  }
+
+  function pause(state: ChannelState, ms: number): void {
+    state.pausedUntil = Math.max(state.pausedUntil, Date.now() + ms);
+  }
+
+  // Queues `notification` for every channel whose setup is valid. Synchronous
+  // and sends nothing.
+  function queueNotification(settings: EngineSettings, notification: EngineNotification): void {
+    if (!port || lifecycleSlice.controllerShutdown) return;
+    const now = Date.now();
+    for (const state of channels.values()) {
+      const configured = state.adapter.configure(settings.notifications);
+      if (!configured.ok || configured.channel.identity === state.rejectedIdentity) continue;
+      if (notification.key && isDuplicate(state, notification.key, now)) continue;
+      if (now < state.pausedUntil) drop(state, "paused");
+      else if (state.queue.length >= NOTIFICATION_QUEUE_LIMIT) drop(state, "queue full");
+      else {
+        state.queue.push({ channel: configured.channel, notification });
+        if (notification.key)
+          state.sentKeys.set(notification.key, now + NOTIFICATION_DEDUPE_TTL_MS);
+      }
+    }
+  }
+
+  // The single entry point for an alert: the OS notification, unchanged and
+  // best-effort, then the channels. The caller flushes once no lock is held.
+  async function notify(settings: EngineSettings, notification: EngineNotification): Promise<void> {
+    if (notification.type !== "test") {
+      try {
+        await ports.events.notify({ title: notification.title, message: notification.message });
+      } catch {
+        // Notification delivery is best-effort and must not fail scheduler ticks.
+      }
+    }
+    queueNotification(settings, notification);
+  }
+
+  // Sends one queued alert with up to MAX_ATTEMPTS requests, and applies what
+  // the service answered to the latch and the pause.
+  async function deliver(
+    state: ChannelState,
+    item: QueuedNotification,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const { label } = state.adapter;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      if (!underRequestLimit(state, Date.now())) {
+        drop(state, "request limit");
+        if (attempt === 1) forgetKey(state, item);
+        return;
+      }
+      state.requestTimes.push(Date.now());
+      const outcome = await item.channel.notify(item.notification, { fetch: port!.fetch, signal });
+      const last = attempt === MAX_ATTEMPTS;
+      switch (outcome.kind) {
+        case "aborted":
+          forgetKey(state, item);
+          return;
+        case "delivered":
+          state.outagesInARow = 0;
+          diagnosticEvent(
+            "debug",
+            `${label} delivered a notification (status=${outcome.status}, attempt=${attempt})`,
+          );
+          return;
+        case "unauthorized":
+          state.rejectedIdentity = item.channel.identity;
+          diagnosticEvent(
+            "warn",
+            `${label} rejected the notification and will not be used until its setup changes or a test message succeeds (status=${outcome.status})`,
+          );
+          return;
+        case "rejected":
+          diagnosticEvent("warn", `${label} rejected the notification (status=${outcome.status})`);
+          return;
+        case "rate_limited":
+          if (!last && outcome.retryAfterMs <= SHORT_RETRY_AFTER_MS) {
+            await wait(outcome.retryAfterMs, signal);
+            continue;
+          }
+          pause(state, Math.min(Math.max(outcome.retryAfterMs, MIN_PAUSE_MS), MAX_PAUSE_MS));
+          diagnosticEvent(
+            "warn",
+            `${label} is rate limited; notifications are paused for ${Math.round(
+              (state.pausedUntil - Date.now()) / 1000,
+            )}s`,
+          );
+          return;
+        case "unavailable":
+        case "network":
+        case "timeout":
+          if (!last) {
+            await wait(RETRY_DELAY_MS, signal);
+            continue;
+          }
+          state.outagesInARow += 1;
+          pause(state, notificationOutagePauseMs(state.outagesInARow));
+          diagnosticEvent(
+            "warn",
+            `${label} delivery failed after ${attempt} attempts (${failureLabel(
+              outcome,
+            )}); notifications are paused for ${notificationOutagePauseMs(state.outagesInARow) / 1000}s`,
+          );
+          return;
+      }
+    }
+  }
+
+  async function drain(state: ChannelState, signal: AbortSignal): Promise<void> {
+    while (state.queue.length > 0 && !signal.aborted) {
+      const item = state.queue.shift()!;
+      if (item.channel.identity === state.rejectedIdentity) {
+        forgetKey(state, item);
+        continue;
+      }
+      if (Date.now() < state.pausedUntil) {
+        drop(state, "paused");
+        forgetKey(state, item);
+        continue;
+      }
+      await deliver(state, item, signal);
+    }
+  }
+
+  // Starts sending what one channel has queued, unless its drain is already
+  // running; that one takes the new alerts too.
+  function flushChannel(state: ChannelState): void {
+    reportDropped(state);
+    if (!port || state.draining || state.queue.length === 0 || lifecycleSlice.controllerShutdown)
+      return;
+    const run = drain(state, abort.signal).finally(() => {
+      state.draining = undefined;
+      reportDropped(state);
+      // Alerts queued after the loop checked last. After a reset aborted this
+      // drain too: what is queued now came later, and its flush found this
+      // drain still running.
+      if (state.queue.length > 0) flushChannel(state);
+    });
+    state.draining = run;
+    trackBackgroundWork(run);
+  }
+
+  // Starts every channel's drain. Call it with no lock held. It does not wait.
+  function flushNotifications(): void {
+    for (const state of channels.values()) flushChannel(state);
+  }
+
+  // The settings view's Send test, for one channel. One request, no retry,
+  // past the latch and the pause but not the request limit. A success clears
+  // the latch and the pause. An unknown channel answers not_configured: the
+  // extension forwards messages without checking them.
+  async function testNotificationChannel(channelId: unknown): Promise<NotificationTestResult> {
+    const state = typeof channelId === "string" ? channels.get(channelId) : undefined;
+    if (!port || !state || lifecycleSlice.controllerShutdown)
+      return { ok: false, reason: "not_configured" };
+    const { label } = state.adapter;
+    const settings = await ports.storage.loadSettings();
+    const configured = state.adapter.configure(settings.notifications);
+    if (!configured.ok) return { ok: false, reason: configured.reason };
+    const { channel } = configured;
+    const now = Date.now();
+    if (!underRequestLimit(state, now)) {
+      return {
+        ok: false,
+        reason: "rate_limited",
+        retryAfterSeconds: Math.ceil(
+          (state.requestTimes[0]! + NOTIFICATION_REQUEST_WINDOW_MS - now) / 1000,
+        ),
+      };
+    }
+    state.requestTimes.push(now);
+    const outcome = await channel.notify(
+      {
+        type: "test",
+        title: await tr("notificationTestTitle"),
+        message: await tr("notificationTestMessage"),
+      },
+      { fetch: port.fetch, signal: abort.signal },
+    );
+    switch (outcome.kind) {
+      case "delivered":
+        if (state.rejectedIdentity === channel.identity) state.rejectedIdentity = undefined;
+        state.pausedUntil = 0;
+        state.outagesInARow = 0;
+        diagnosticEvent("info", `${label} test message delivered (status=${outcome.status})`);
+        return { ok: true };
+      case "unauthorized":
+        state.rejectedIdentity = channel.identity;
+        diagnosticEvent(
+          "warn",
+          `${label} test message was rejected; it will not be used until its setup changes or a test message succeeds (status=${outcome.status})`,
+        );
+        return { ok: false, reason: "unauthorized", ...statusOf(outcome) };
+      case "rate_limited": {
+        const retryAfterSeconds = Math.ceil(outcome.retryAfterMs / 1000);
+        diagnosticEvent(
+          "warn",
+          `${label} test message was rate limited (retry after ${retryAfterSeconds}s)`,
+        );
+        return { ok: false, reason: "rate_limited", ...statusOf(outcome), retryAfterSeconds };
+      }
+      case "rejected":
+      case "unavailable":
+        diagnosticEvent("warn", `${label} test message failed (status=${outcome.status})`);
+        return { ok: false, reason: outcome.kind, ...statusOf(outcome) };
+      case "network":
+      case "timeout":
+        diagnosticEvent("warn", `${label} test message failed (${failureLabel(outcome)})`);
+        return { ok: false, reason: outcome.kind };
+      case "aborted":
+        return { ok: false, reason: "network" };
+    }
+  }
+
+  // Shutdown and host reset: what is queued is dropped, with its keys, and a
+  // request in flight is aborted. Delivery can start again afterwards (a reset
+  // keeps running), and the tick that raises a dropped alert again sends it.
+  function abortNotificationDeliveries(reason: string): void {
+    for (const state of channels.values()) {
+      for (const item of state.queue) forgetKey(state, item);
+      state.queue.length = 0;
+      state.dropped.clear();
+    }
+    abort.abort(new Error(reason));
+    abort = new AbortController();
+  }
+
+  return {
+    notify,
+    flushNotifications,
+    testNotificationChannel,
+    abortNotificationDeliveries,
+  };
+}
+
+function statusOf(outcome: { status?: number }): { status?: number } {
+  return outcome.status === undefined ? {} : { status: outcome.status };
+}

@@ -9,6 +9,11 @@
 import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { ExtensionSettings, Platform } from "@lurkloot/shared/models";
+import {
+  isNotificationChannelId,
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+} from "@lurkloot/shared/notificationChannels";
 import { applySettingsPatch } from "@lurkloot/shared/settings";
 
 type Answer = { status: number; body: unknown };
@@ -31,6 +36,7 @@ const SUPPORTED = new Set([
   "getActivity",
   "getActivitySessions",
   "clearActivity",
+  "testNotificationChannel",
 ]);
 // A few of the settings the CLI config cannot hold, so a refusal can be seen.
 const EXTENSION_ONLY = ["languageOverride", "muteFarmingTabs", "diagnosticLogging"];
@@ -122,6 +128,18 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       return { status: 200, body: { result: await demo.send(message) } };
     case "selectRewardLane":
       return { status: 200, body: { result: { selected: true } } };
+    // Nothing is sent: the fixture answers as if the channel took the message.
+    case "testNotificationChannel": {
+      const configured =
+        isNotificationChannelId(message.channel)
+        && NOTIFICATION_CHANNELS[message.channel].isConfigured(
+          current.settings.notifications[message.channel],
+        );
+      return {
+        status: 200,
+        body: { result: configured ? { ok: true } : { ok: false, reason: "not_configured" } },
+      };
+    }
     // The CLI keeps activity only: there is no diagnostic history to page.
     case "getActivity":
       return {
@@ -187,6 +205,10 @@ export async function handleFixtureRequest(
           twitch: { enabled: current.settings.platform.twitch.enabled },
           kick: { enabled: current.settings.platform.kick.enabled },
         },
+        // The fixture has no environment: every field is the app's to change.
+        notificationChannels: Object.fromEntries(
+          NOTIFICATION_CHANNEL_IDS.map((id) => [id, { environmentFields: [] }]),
+        ),
       },
     };
   }

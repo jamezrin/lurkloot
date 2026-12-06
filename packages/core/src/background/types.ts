@@ -1,12 +1,15 @@
 import type {
   CategorySearchResult,
   CoreRuntimeMessage,
+  NotificationTestResult,
   PlaybackControl,
   RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
 import type {
   ChatPresenceStatus,
+  DropCampaign,
+  DropReward,
   EngineSettings,
   Platform,
   PlaybackTelemetry,
@@ -16,6 +19,7 @@ import type {
 } from "@lurkloot/shared/models";
 import type { DiagnosticEvent, EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
+import type { EngineNotification } from "../notifications/types";
 import type { SnapshotSelectionResult } from "../core/scheduler";
 import type { IntegrityHeader } from "../core/twitchIntegrity";
 import type { PlatformAdapter } from "../platforms/adapter";
@@ -309,7 +313,13 @@ export interface ControllerCalls<S extends EngineSettings> {
     previous: PlaybackTelemetry | undefined,
     telemetry: Omit<PlaybackTelemetry, "platform" | "checkedAt">,
   ): DiagnosticEvent[];
-  safeNotify(title: string, message: string): Promise<void>;
+  // The alert for a reward the user claimed from the popup.
+  notifyManualClaim(
+    settings: EngineSettings,
+    platform: Platform,
+    campaign: DropCampaign,
+    reward: DropReward,
+  ): Promise<void>;
   tr(key: string, substitutions?: string | string[]): Promise<string>;
   reportUnsupportedSettings(
     settings: EngineSettings,
@@ -433,6 +443,15 @@ export interface ControllerCalls<S extends EngineSettings> {
   // farmingSessions.ts
   reconcileFarmingSessions(): Promise<void>;
   stampFarmingSessions(events: readonly EngineEvent[]): Promise<EngineEvent[]>;
+
+  // notifications.ts
+  // The OS notification, then every notification channel's queue. Queuing is
+  // synchronous and sends nothing: flushNotifications, with no lock held, does.
+  notify(settings: EngineSettings, notification: EngineNotification): Promise<void>;
+  flushNotifications(): void;
+  // Takes the message's channel as sent; an unknown one is not_configured.
+  testNotificationChannel(channel: unknown): Promise<NotificationTestResult>;
+  abortNotificationDeliveries(reason: string): void;
 
   // watchPause.ts
   reconcileWatchPauseJob(settings: EngineSettings, now?: number): Promise<void>;
@@ -651,6 +670,11 @@ export interface ControllerCalls<S extends EngineSettings> {
     message: CoreRuntimeMessage,
     sender?: { tab?: { id?: number; url?: string } },
   ): Promise<
-    RuntimeSnapshot<S> | PlaybackControl | CategorySearchResult | RewardLaneSelection | void
+    | RuntimeSnapshot<S>
+    | PlaybackControl
+    | CategorySearchResult
+    | RewardLaneSelection
+    | NotificationTestResult
+    | void
   >;
 }

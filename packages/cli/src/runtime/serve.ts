@@ -14,6 +14,7 @@ import {
 } from "@lurkloot/shared/activityHistory";
 import {
   buildSessionView,
+  type NotificationEnvironmentFields,
   isActivityHistoryMessage,
   startControlPlane,
   type ControlPlane,
@@ -22,6 +23,7 @@ import {
 import { defaultAppRoot } from "./appAssets";
 import { createAuthFlows, createAuthRoutes, type AuthFlowsOptions } from "./controlPlaneAuth";
 import { runLoop, type FarmingController, type FarmingHost, type RunOptions } from "./run";
+import { environmentManagedFields } from "../notificationEnv";
 
 export interface ServeOptions extends Omit<RunOptions, "once" | "startHost"> {
   binding: ServeBinding;
@@ -99,6 +101,8 @@ export async function startControllerControlPlane(
     | "readyOutput"
   > & {
     settingsWritable?: boolean;
+    // The notification channel fields the environment sets, by channel.
+    notificationEnvironmentFields?: NotificationEnvironmentFields;
     recentDiagnostics?: () => readonly DiagnosticRecord[];
     diagnosticSecrets?: RunOptions["diagnosticSecrets"];
     // Answers getActivity, getActivitySessions and clearActivity. Without one
@@ -113,6 +117,9 @@ export async function startControllerControlPlane(
       version: CLI_VERSION,
       snapshot: await readSnapshot(),
       credentials: options.describeCredentials(),
+      ...(options.notificationEnvironmentFields
+        ? { notificationEnvironmentFields: options.notificationEnvironmentFields }
+        : {}),
     });
   // A changed credential reaches the next adapter built; a tick right away
   // lets the auth probe, which owns auth health, report it without waiting.
@@ -242,6 +249,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
           describeCredentials,
           logger: runOptions.logger,
           settingsWritable: Boolean(runOptions.settingsStore?.applyPatch),
+          notificationEnvironmentFields: environmentManagedFields(runOptions.notificationEnv ?? []),
           activityHistory,
           recentDiagnostics: diagnostics.recent,
           diagnosticSecrets,

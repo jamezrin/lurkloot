@@ -1,4 +1,5 @@
 import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus } from "@lurkloot/shared/models";
+import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import type { ControlPlaneClient } from "./api";
 
 // The sign-in routes of `lurkloot serve` (#978), typed as the server answers
@@ -39,6 +40,9 @@ export interface SessionView {
   id: string;
   version: string;
   platforms: Record<Platform, { enabled: boolean }>;
+  // Per notification channel, the fields serve's environment sets (such as
+  // LURKLOOT_DISCORD_WEBHOOK_URL): read-only here. Older serves leave it out.
+  notificationChannels?: Partial<Record<NotificationChannelId, { environmentFields: string[] }>>;
 }
 
 export function isDeviceLoginFinished(login: DeviceLogin | null | undefined): boolean {
