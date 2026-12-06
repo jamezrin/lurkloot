@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NotificationTestFailure, NotificationTestResult } from "@lurkloot/shared/messages";
 import type {
   NotificationChannelField,
@@ -68,10 +68,16 @@ export function NotificationChannelSettings<C>({
   const [drafts, setDrafts] = useState<Values>(saved);
   const [invalid, setInvalid] = useState<readonly string[]>([]);
   const [test, setTest] = useState<TestState>({ kind: "idle" });
+  // What was last sent to be saved, per field: the saved setup until a commit.
+  // Enter commits and so does the blur that follows, before the snapshot with
+  // the new value arrives, and the second must not save the same value again.
+  const committed = useRef<Values>(saved);
   // A new saved setup replaces the drafts; keyed by content, since the config
   // object is rebuilt on every snapshot.
   useEffect(() => {
-    setDrafts(JSON.parse(savedKey) as Values);
+    const next = JSON.parse(savedKey) as Values;
+    committed.current = next;
+    setDrafts(next);
     setInvalid([]);
   }, [savedKey]);
 
@@ -88,9 +94,15 @@ export function NotificationChannelSettings<C>({
     setInvalid((keys) => keys.filter((key) => key !== field.key));
     const next = String((parsed.config as unknown as Record<string, unknown>)[field.key] ?? "");
     setDrafts((current) => ({ ...current, [field.key]: next }));
-    if (next === saved[field.key]) return;
+    const previous = committed.current[field.key];
+    if (next === previous) return;
+    committed.current = { ...committed.current, [field.key]: next };
     setTest({ kind: "idle" });
-    void onChange({ [field.key]: next } as Partial<C>);
+    // A save that fails leaves the field uncommitted, so it can be tried again.
+    Promise.resolve(onChange({ [field.key]: next } as Partial<C>)).catch(() => {
+      if (committed.current[field.key] === next)
+        committed.current = { ...committed.current, [field.key]: previous ?? "" };
+    });
   };
 
   const sendTest = async () => {

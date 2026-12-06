@@ -91,6 +91,20 @@ function type(input: HTMLInputElement, value: string): void {
   });
 }
 
+function pressEnter(input: HTMLInputElement, value: string): void {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+}
+
+function blur(input: HTMLInputElement): void {
+  act(() => {
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
+}
+
 async function click(button: HTMLButtonElement): Promise<void> {
   await act(async () => {
     button.click();
@@ -134,6 +148,22 @@ describe("Discord channel settings", () => {
     const { input, onChange } = mountDiscord(WEBHOOK);
     type(input, ` ${WEBHOOK} `);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("saves once when Enter is followed by leaving the field", () => {
+    const { input, onChange } = mountDiscord("");
+    pressEnter(input, WEBHOOK);
+    blur(input);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ webhookUrl: WEBHOOK });
+  });
+
+  it("saves again after a save that failed", async () => {
+    const { input, onChange } = mountDiscord("");
+    onChange.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => pressEnter(input, WEBHOOK));
+    blur(input);
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 
   it("tests only a saved webhook", () => {
