@@ -33,8 +33,15 @@ import {
 import {
   SETTINGS_EXPORT_KIND,
   settingsWithEnvelopeVersion,
+  withoutUnexportedSettings,
+  type ExportedSettings,
   type SettingsExportEnvelope,
 } from "@lurkloot/shared/settingsExport";
+import {
+  normalizeDiscordWebhookUrl,
+  parseDiscordWebhookUrl,
+  type DiscordWebhookUrlIssue,
+} from "@lurkloot/shared/discordWebhook";
 import { normalizePlatformWatchSourcePriority } from "@lurkloot/shared/watchSources";
 import {
   DEFAULT_WATCH_PAUSE_SCHEDULE,
@@ -89,6 +96,11 @@ export interface CliSettings {
   notifyNoDropsLeft: boolean;
   // The daily watch pause window (#1162), run by the shared engine.
   watchPauseSchedule: WatchPauseSchedule;
+  // The Discord webhook the alerts above are also posted to (#1214), or "" for
+  // none. A credential for the channel: never exported or imported, and masked
+  // wherever the CLI prints settings. LURKLOOT_DISCORD_WEBHOOK_URL overrides it
+  // (discordWebhookEnv.ts).
+  discordWebhookUrl: string;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;
   twitchExtensions: EngineSettings["twitchExtensions"];
@@ -114,6 +126,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   notifyRewardEarned: DEFAULT_SETTINGS.notifyRewardEarned,
   notifyNoDropsLeft: DEFAULT_SETTINGS.notifyNoDropsLeft,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
+  discordWebhookUrl: DEFAULT_SETTINGS.discordWebhookUrl,
   // Both platforms on by default. The extension ships them off so a fresh
   // install sits idle until the user opts in; the CLI has no such moment — it is
   // started deliberately, and running it with everything disabled would do
@@ -148,6 +161,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "notifyRewardEarned",
   "notifyNoDropsLeft",
   "watchPauseSchedule",
+  "discordWebhookUrl",
   "platform",
   "compatibility",
   "twitchExtensions",
@@ -333,7 +347,7 @@ export function parseCliSettings(raw: unknown): CliSettings {
   return parseCliSettingsWithDiagnostics(raw).settings;
 }
 
-export type CliSettingsExportPayload = SettingsExportEnvelope<CliSettings>;
+export type CliSettingsExportPayload = SettingsExportEnvelope<ExportedSettings<CliSettings>>;
 
 // Uses the same envelope (`kind`/`schemaVersion`) the extension's export does,
 // so a file can be recognized by either host — but the settings block itself
@@ -347,7 +361,7 @@ export function buildCliSettingsExportPayload(settings: CliSettings): CliSetting
     kind: SETTINGS_EXPORT_KIND,
     schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
-    settings: parseCliSettingsWithDiagnostics(settings).settings,
+    settings: withoutUnexportedSettings(parseCliSettingsWithDiagnostics(settings).settings),
   };
 }
 
@@ -366,7 +380,44 @@ export function parseCliSettingsImportPayload(raw: unknown): CliSettingsParseRes
   ) {
     throw new Error('Not a lurkloot settings file: missing "settings"');
   }
-  return parseCliSettingsWithDiagnostics(settingsWithEnvelopeVersion(envelope));
+  // A file's own webhook is ignored, valid or not: `config import` keeps the
+  // local one (see withLocalUnexportedSettings).
+  return parseCliSettingsWithDiagnostics(
+    settingsWithEnvelopeVersion({
+      ...envelope,
+      settings: withoutUnexportedSettings(envelope.settings as CliSettings),
+    }),
+  );
+}
+
+// Imported settings with the settings an import never carries taken from the
+// config they replace.
+export function withLocalUnexportedSettings(
+  imported: CliSettings,
+  local: CliSettings,
+): CliSettings {
+  return { ...imported, discordWebhookUrl: local.discordWebhookUrl };
+}
+
+// The settings as `validate-config` prints them: the webhook is a credential.
+export function redactCliSettingsForDisplay(settings: CliSettings): CliSettings {
+  return settings.discordWebhookUrl ? { ...settings, discordWebhookUrl: "[redacted]" } : settings;
+}
+
+// Fixed messages, never the value: the URL is a credential, and a config error
+// is printed and logged.
+const DISCORD_WEBHOOK_ISSUES: Record<Exclude<DiscordWebhookUrlIssue, "empty">, string> = {
+  malformed: "must be an https:// URL with no spaces, fragment or backslashes",
+  host: "must be on discord.com (or discordapp.com, canary.discord.com, ptb.discord.com)",
+  path: "must be a webhook URL such as https://discord.com/api/webhooks/<id>/<token>",
+  thread: "has a thread_id that is not a Discord id",
+};
+
+export function discordWebhookUrlProblem(value: unknown): string | undefined {
+  if (typeof value !== "string") return "must be a string";
+  const parsed = parseDiscordWebhookUrl(value);
+  if (parsed.ok || parsed.issue === "empty") return undefined;
+  return DISCORD_WEBHOOK_ISSUES[parsed.issue];
 }
 
 // A kind the platform does not support is accepted on purpose: the v8 migration
@@ -586,6 +637,16 @@ function parseMigratedCliSettings(
     offenders.push(...twitchExtensionOffenders(value.twitchExtensions));
   if (value.watchPauseSchedule !== undefined)
     offenders.push(...watchPauseScheduleOffenders(value.watchPauseSchedule));
+  // Strict for the same reason: a typo would silently send nothing.
+  const webhookProblem =
+    value.discordWebhookUrl === undefined
+      ? undefined
+      : discordWebhookUrlProblem(value.discordWebhookUrl);
+  if (webhookProblem)
+    offenders.push({
+      path: "discordWebhookUrl",
+      message: `"discordWebhookUrl" ${webhookProblem}`,
+    });
 
   if (offenders.length > 0) throw new CliSettingsValidationError(offenders);
 
@@ -642,6 +703,7 @@ function parseMigratedCliSettings(
     notifyRewardEarned: booleanOr(v.notifyRewardEarned, DEFAULT_CLI_SETTINGS.notifyRewardEarned),
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
     watchPauseSchedule: normalizeWatchPauseSchedule(v.watchPauseSchedule),
+    discordWebhookUrl: normalizeDiscordWebhookUrl(v.discordWebhookUrl),
     platform: normalizePlatform(v.platform, v.idleWatchlistFallbackOnly, diagnostics),
     compatibility: normalizeCompatibility(v.compatibility),
     twitchExtensions: {

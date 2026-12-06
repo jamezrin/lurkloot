@@ -57,6 +57,8 @@ const SUPPORTED_MESSAGES = {
   selectRewardLane: { platform: true, writesSettings: false },
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
+  // Posts a test message to the saved Discord webhook (#1214).
+  testDiscordWebhook: { platform: false, writesSettings: false },
   dismissCriticalFailure: { platform: true, writesSettings: false },
   getActivity: { platform: false, writesSettings: false, activityHistory: true },
   getActivitySessions: { platform: true, writesSettings: false, activityHistory: true },
@@ -198,6 +200,9 @@ export interface SessionView {
   id: string;
   version: string;
   platforms: Record<Platform, SessionPlatformView>;
+  // Where the Discord webhook comes from (#1214); never the URL itself.
+  // "environment" means LURKLOOT_DISCORD_WEBHOOK_URL, which the app cannot change.
+  discordWebhook: { source: "environment" | "config" | "none" };
 }
 
 // Picks named safe fields only, so nothing added to the snapshot or the
@@ -207,6 +212,7 @@ export function buildSessionView(input: {
   version: string;
   snapshot: RuntimeSnapshot<EngineSettings>;
   credentials: Record<Platform, LocalCredentialHealth>;
+  discordWebhookFromEnvironment?: boolean;
 }): SessionView {
   const view = (platform: Platform): SessionPlatformView => {
     const live = input.snapshot.state.authHealth[platform];
@@ -225,6 +231,13 @@ export function buildSessionView(input: {
     id: input.id ?? DEFAULT_SESSION_ID,
     version: input.version,
     platforms: { twitch: view("twitch"), kick: view("kick") },
+    discordWebhook: {
+      source: input.discordWebhookFromEnvironment
+        ? "environment"
+        : input.snapshot.settings.discordWebhookUrl
+          ? "config"
+          : "none",
+    },
   };
 }
 

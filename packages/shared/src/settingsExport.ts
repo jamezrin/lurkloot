@@ -36,13 +36,15 @@ export const UNEXPORTED_SETTING_KEYS = [
   "discordWebhookUrl",
 ] as const satisfies readonly (keyof EngineSettings)[];
 
-export type ExportedSettings<S extends EngineSettings> = Omit<
+type UnexportedSettings = Pick<EngineSettings, (typeof UNEXPORTED_SETTING_KEYS)[number]>;
+
+export type ExportedSettings<S extends UnexportedSettings> = Omit<
   S,
   (typeof UNEXPORTED_SETTING_KEYS)[number]
 >;
 
 // Every host's export and import go through this, the CLI's included.
-export function withoutUnexportedSettings<S extends EngineSettings>(
+export function withoutUnexportedSettings<S extends UnexportedSettings>(
   settings: S,
 ): ExportedSettings<S> {
   const { discordWebhookUrl: _local, ...exported } = settings;

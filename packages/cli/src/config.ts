@@ -88,6 +88,11 @@ export function defaultConfigJsonc(): string {
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
+    // Also post those alerts to a Discord channel: paste the channel webhook's
+    // URL (https://discord.com/api/webhooks/...), or leave it empty. It lets
+    // anyone who has it post there, so keep this file private, or set
+    // LURKLOOT_DISCORD_WEBHOOK_URL instead, which takes precedence.
+    "discordWebhookUrl": ${json(defaults.discordWebhookUrl)},
 
     // A daily window when watching pauses on both platforms; claims keep
     // running. Times are 24-hour wall-clock times in "timeZone" (an IANA name
@@ -230,7 +235,8 @@ export function defaultConfigJsonc(): string {
 // Builds a validated config from already-parsed JSON. `transport` and `authDir`
 // are CLI-specific; `settings` is the CLI's own settings schema (see settings.ts)
 // — decoupled from the extension's ExtensionSettings and strict about unknown or
-// extension-only keys. Credentials never live here (see authStore).
+// extension-only keys. Twitch and Kick credentials never live here (see
+// authStore); the one secret it may hold is the optional discordWebhookUrl.
 export function parseConfig(raw: unknown, configPath: string): CliConfig {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("Config must be a JSON object");

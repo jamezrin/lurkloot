@@ -64,7 +64,7 @@ export const CLI_CAPABILITIES: HostCapabilities = {
   twitchIntegrityCapture: false,
   supplementalSources: true,
   chatPresence: true,
-  discordWebhook: false,
+  discordWebhook: true,
 };
 
 // Generic over the host's settings type `S`, which must satisfy the engine

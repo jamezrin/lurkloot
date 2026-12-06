@@ -216,6 +216,7 @@ describe("control plane message allow-list", () => {
         "selectRewardLane",
         "setAutomation",
         "setPlatformEnabled",
+        "testDiscordWebhook",
         "tickNow",
         "updateIdleWatchlist",
       ].sort(),
@@ -577,6 +578,7 @@ describe("session view", () => {
           },
         },
       },
+      discordWebhook: { source: "none" },
     });
     // The session view picks safe fields only, never the account id.
     expect(reply.text).not.toContain(ACCOUNT_SECRET);

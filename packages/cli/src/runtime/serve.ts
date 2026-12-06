@@ -99,6 +99,7 @@ export async function startControllerControlPlane(
     | "readyOutput"
   > & {
     settingsWritable?: boolean;
+    discordWebhookFromEnvironment?: boolean;
     recentDiagnostics?: () => readonly DiagnosticRecord[];
     diagnosticSecrets?: RunOptions["diagnosticSecrets"];
     // Answers getActivity, getActivitySessions and clearActivity. Without one
@@ -113,6 +114,7 @@ export async function startControllerControlPlane(
       version: CLI_VERSION,
       snapshot: await readSnapshot(),
       credentials: options.describeCredentials(),
+      discordWebhookFromEnvironment: options.discordWebhookFromEnvironment ?? false,
     });
   // A changed credential reaches the next adapter built; a tick right away
   // lets the auth probe, which owns auth health, report it without waiting.
@@ -242,6 +244,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
           describeCredentials,
           logger: runOptions.logger,
           settingsWritable: Boolean(runOptions.settingsStore?.applyPatch),
+          discordWebhookFromEnvironment: Boolean(runOptions.discordWebhookUrl),
           activityHistory,
           recentDiagnostics: diagnostics.recent,
           diagnosticSecrets,

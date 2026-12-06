@@ -56,6 +56,7 @@ const MUTATIONS: Record<string, unknown> = {
     end: "06:15",
     timeZone: "Europe/Madrid",
   },
+  discordWebhookUrl: "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456",
   "platform.twitch.enabled": false,
   "platform.twitch.watchSourcePriority": [
     "watchlist",

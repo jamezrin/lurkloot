@@ -110,7 +110,7 @@ describe("host capabilities", () => {
       twitchIntegrityCapture: false,
       supplementalSources: true,
       chatPresence: true,
-      discordWebhook: false,
+      discordWebhook: true,
     });
   });
 

@@ -103,6 +103,7 @@ async function start(options: { token?: string; appRoot?: string | undefined } =
       id: "default",
       version: "test",
       platforms: {} as never,
+      discordWebhook: { source: "none" },
     }),
   });
   return plane.port;
@@ -260,7 +261,12 @@ describe("serve's app UI", () => {
       appRoot: root,
       logger: quiet,
       handleMessage: async () => null,
-      describeSession: async () => ({ id: "default", version: "test", platforms: {} as never }),
+      describeSession: async () => ({
+        id: "default",
+        version: "test",
+        platforms: {} as never,
+        discordWebhook: { source: "none" },
+      }),
     });
     const post = (host: string) =>
       new Promise<number>((resolveStatus, rejectStatus) => {

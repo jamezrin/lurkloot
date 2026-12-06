@@ -23,6 +23,7 @@ import { createFileActivityHistory, type CliActivityHistory } from "../activityS
 import { subscriptionWaitKeys } from "./status";
 import { createNodeJobScheduler } from "./jobs";
 import { errorMessage } from "@lurkloot/shared/errors";
+import { withDiscordWebhookOverride } from "../discordWebhookEnv";
 
 // The controller the loop builds, as handed to a host started beside it.
 type EngineController = ReturnType<typeof createBackgroundController<EngineSettings>>;
@@ -81,6 +82,10 @@ export interface RunOptions {
     activityHistory: ActivityHistoryRepository,
   ) => Promise<FarmingHost>;
   diagnosticSecrets?: () => DiagnosticSecrets;
+  // The Discord webhook from LURKLOOT_DISCORD_WEBHOOK_URL, already validated
+  // (discordWebhookEnv.ts). It overrides the config's, is never saved, and is
+  // left out of the settings the control plane answers with.
+  discordWebhookUrl?: string;
   // Aborting it stops the loop through the same shutdown as SIGINT/SIGTERM.
   // `serve --exit-with-stdin` aborts it when stdin ends. Ignored with `once`.
   stopSignal?: AbortSignal;
@@ -136,11 +141,15 @@ export async function runLoop(options: RunOptions): Promise<void> {
   const stateFile = createStateFile(statePath);
   const loadRuntimeState =
     options.stateStore?.load ?? (async (): Promise<SchedulerState> => stateFile.load());
-  const settingsStore: SettingsStore = options.settingsStore ?? {
+  const configStore: SettingsStore = options.settingsStore ?? {
     load: async () => engineSettings,
     // Settings come from the config file; the run loop never mutates them.
     save: async () => {},
   };
+  const environmentWebhook = options.discordWebhookUrl;
+  const settingsStore = environmentWebhook
+    ? withDiscordWebhookOverride(configStore, environmentWebhook)
+    : configStore;
   const writeRuntimeState =
     options.stateStore?.save
     ?? (async (state: SchedulerState): Promise<void> => stateFile.save(state));
@@ -168,6 +177,9 @@ export async function runLoop(options: RunOptions): Promise<void> {
   const controller = createBackgroundController({
     // No browser tabs or integrity capture.
     capabilities: CLI_CAPABILITIES,
+    // Node's fetch. The engine builds the URL and the request options
+    // (core/discordWebhook.ts), redirect: "error" included.
+    webhook: { fetch: (url, init) => fetch(url, init) },
     storage: {
       loadSettings: () => settingsStore.load(),
       saveSettings: (next) => trackStorageWrite(() => settingsStore.save(next)),
@@ -234,6 +246,11 @@ export async function runLoop(options: RunOptions): Promise<void> {
       if (result && "settings" in result && "state" in result) {
         return {
           ...result,
+          // The environment's webhook stays in the process; the session view
+          // tells the app where the webhook comes from instead.
+          ...(environmentWebhook
+            ? { settings: { ...result.settings, discordWebhookUrl: "" } }
+            : {}),
           state: { ...result.state, twitchExtensions: extensionLane.snapshot() },
         };
       }
