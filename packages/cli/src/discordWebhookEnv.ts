@@ -2,13 +2,15 @@ import {
   discordWebhookUrlProblem,
   normalizeDiscordWebhookUrl,
 } from "@lurkloot/shared/notificationChannels/discord";
+import type { EngineSettings } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import type { SettingsStore } from "./runtime/run";
 import { CliSettingsStoreError } from "./settingsStore";
 
 // LURKLOOT_DISCORD_WEBHOOK_URL (#1214): the Discord webhook from the
 // environment, for a Docker or service setup that keeps secrets out of
-// config.json. It takes precedence over settings.discordWebhookUrl while set,
+// config.json. It takes precedence over settings.notifications.discord.webhookUrl
+// while set,
 // is never written to the config file, and cannot be changed from the app.
 export const DISCORD_WEBHOOK_ENV = "LURKLOOT_DISCORD_WEBHOOK_URL";
 
@@ -40,24 +42,28 @@ export function withDiscordWebhookOverride(store: SettingsStore, url: string): S
   const refuse = () =>
     new CliSettingsStoreError(
       "unrepresentable",
-      `discordWebhookUrl is set by ${DISCORD_WEBHOOK_ENV} and cannot be changed here`,
-      ["discordWebhookUrl"],
+      `notifications.discord.webhookUrl is set by ${DISCORD_WEBHOOK_ENV} and cannot be changed here`,
+      ["notifications.discord.webhookUrl"],
     );
+  const withWebhook = (settings: EngineSettings, webhookUrl: string): EngineSettings => ({
+    ...settings,
+    notifications: {
+      ...settings.notifications,
+      discord: { ...settings.notifications.discord, webhookUrl },
+    },
+  });
   return {
-    load: async () => ({ ...(await store.load()), discordWebhookUrl: url }),
+    load: async () => withWebhook(await store.load(), url),
     save: async (settings) => {
-      const { discordWebhookUrl } = await store.load();
-      await store.save({ ...settings, discordWebhookUrl });
+      const saved = (await store.load()).notifications.discord.webhookUrl;
+      await store.save(withWebhook(settings, saved));
     },
     ...(store.applyPatch
       ? {
           applyPatch: (current, patch: SettingsPatch) => {
-            if (
-              patch.discordWebhookUrl !== undefined
-              && normalizeDiscordWebhookUrl(patch.discordWebhookUrl) !== url
-            )
-              throw refuse();
-            return { ...store.applyPatch!(current, patch), discordWebhookUrl: url };
+            const sent = patch.notifications?.discord?.webhookUrl;
+            if (sent !== undefined && normalizeDiscordWebhookUrl(sent) !== url) throw refuse();
+            return withWebhook(store.applyPatch!(current, patch), url);
           },
         }
       : {}),

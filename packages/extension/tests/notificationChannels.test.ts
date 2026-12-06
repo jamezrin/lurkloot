@@ -15,7 +15,13 @@ import {
   overlayNotificationSettings,
   parseNotificationSettings,
 } from "@lurkloot/shared/notificationChannels";
-import { DEFAULT_SETTINGS, mergeEngineSettings, mergeSettings } from "@lurkloot/shared/settings";
+import {
+  applySettingsPatch,
+  DEFAULT_SETTINGS,
+  mergeEngineSettings,
+  mergeSettings,
+  overlaySettingsPatch,
+} from "@lurkloot/shared/settings";
 import {
   buildSettingsExportPayload,
   parseSettingsImportPayload,
@@ -104,50 +110,77 @@ describe("parseDiscordWebhookUrl", () => {
   });
 });
 
-describe("discordWebhookUrl setting", () => {
+const discord = (webhookUrl: unknown) => ({ notifications: { discord: { webhookUrl } } }) as never;
+
+describe("notifications setting", () => {
   it("is off by default", () => {
-    expect(DEFAULT_SETTINGS.discordWebhookUrl).toBe("");
-    expect(mergeEngineSettings(undefined).discordWebhookUrl).toBe("");
+    expect(DEFAULT_SETTINGS.notifications).toEqual({ discord: { webhookUrl: "" } });
+    expect(mergeEngineSettings(undefined).notifications.discord.webhookUrl).toBe("");
   });
 
   it("is normalized to the canonical form, or off when invalid", () => {
     expect(
       normalizeDiscordWebhookUrl(` https://ptb.discord.com/api/v10/webhooks/${ID}/${TOKEN}`),
     ).toBe(CANONICAL);
-    expect(mergeSettings({ discordWebhookUrl: `${CANONICAL}?x=1` }).discordWebhookUrl).toBe(
+    expect(mergeSettings(discord(`${CANONICAL}?x=1`)).notifications.discord.webhookUrl).toBe(
       CANONICAL,
     );
-    expect(mergeSettings({ discordWebhookUrl: "https://example.com/hook" }).discordWebhookUrl).toBe(
-      "",
+    expect(
+      mergeSettings(discord("https://example.com/hook")).notifications.discord.webhookUrl,
+    ).toBe("");
+    expect(mergeSettings(discord(42)).notifications.discord.webhookUrl).toBe("");
+    expect(mergeSettings({ notifications: "x" } as never).notifications).toEqual(
+      DEFAULT_NOTIFICATION_SETTINGS,
     );
-    expect(mergeSettings({ discordWebhookUrl: 42 } as never).discordWebhookUrl).toBe("");
+  });
+
+  it("does not share the defaults' objects", () => {
+    const settings = mergeSettings(undefined);
+    settings.notifications.discord.webhookUrl = CANONICAL;
+    expect(DEFAULT_SETTINGS.notifications.discord.webhookUrl).toBe("");
+    expect(mergeSettings(undefined).notifications.discord.webhookUrl).toBe("");
+  });
+
+  it("is patched per channel", () => {
+    const current = mergeSettings(discord(CANONICAL));
+    expect(applySettingsPatch(current, { pollIntervalMinutes: 7 }).notifications).toEqual(
+      current.notifications,
+    );
+    expect(
+      applySettingsPatch(current, { notifications: { discord: { webhookUrl: "" } } }).notifications,
+    ).toEqual({ discord: { webhookUrl: "" } });
+    expect(
+      overlaySettingsPatch(current, { notifications: { slack: { token: "t" } } } as never)
+        .notifications,
+    ).toEqual({ discord: { webhookUrl: CANONICAL }, slack: { token: "t" } });
   });
 
   it("is never exported", () => {
-    const payload = buildSettingsExportPayload(mergeSettings({ discordWebhookUrl: CANONICAL }));
-    expect(payload.settings).not.toHaveProperty("discordWebhookUrl");
+    const payload = buildSettingsExportPayload(mergeSettings(discord(CANONICAL)));
+    expect(payload.settings).not.toHaveProperty("notifications");
     const serialized = JSON.stringify(payload);
     expect(serialized).not.toContain(TOKEN);
     expect(serialized).not.toContain(ID);
   });
 
-  it("is ignored on import, so applying the import keeps the local webhook", () => {
+  it("is ignored on import, so applying the import keeps the local channels", () => {
     const payload = buildSettingsExportPayload(DEFAULT_SETTINGS);
     const file = {
       ...payload,
-      settings: { ...payload.settings, discordWebhookUrl: CANONICAL },
+      settings: { ...payload.settings, notifications: { discord: { webhookUrl: CANONICAL } } },
     };
     const { settings } = parseSettingsImportPayload(JSON.parse(JSON.stringify(file)));
-    expect(settings).not.toHaveProperty("discordWebhookUrl");
-    const local = mergeSettings({ discordWebhookUrl: `${CANONICAL}?thread_id=98765432109876543` });
-    expect(mergeSettings({ ...local, ...settings }).discordWebhookUrl).toBe(
-      local.discordWebhookUrl,
-    );
+    expect(settings).not.toHaveProperty("notifications");
+    const local = mergeSettings(discord(`${CANONICAL}?thread_id=98765432109876543`));
+    expect(mergeSettings({ ...local, ...settings }).notifications).toEqual(local.notifications);
   });
 
   it("withoutUnexportedSettings leaves every other setting", () => {
-    const settings = mergeSettings({ discordWebhookUrl: CANONICAL, pollIntervalMinutes: 7 });
-    const { discordWebhookUrl: _dropped, ...rest } = settings;
+    const settings = mergeSettings({
+      notifications: { discord: { webhookUrl: CANONICAL } },
+      pollIntervalMinutes: 7,
+    });
+    const { notifications: _dropped, ...rest } = settings;
     expect(withoutUnexportedSettings(settings)).toEqual(rest);
   });
 });

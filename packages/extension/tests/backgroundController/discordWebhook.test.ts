@@ -20,6 +20,8 @@ const TOKEN = "AbC_def-123456789012345678901234567890";
 const WEBHOOK = `https://discord.com/api/webhooks/${ID}/${TOKEN}`;
 const OTHER_WEBHOOK = `https://discord.com/api/webhooks/${ID}/other-token-1234567890`;
 
+const discord = (webhookUrl: string) => ({ discord: { webhookUrl } });
+
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 const reply = (status: number, headers?: Record<string, string>) => () =>
@@ -40,7 +42,7 @@ function postedHeadings(fetch: { mock: { calls: Array<[string, RequestInit]> } }
 }
 
 function withWebhook(settings: Partial<ExtensionSettings> = {}): ExtensionSettings {
-  return farming({ ...DEFAULT_SETTINGS, discordWebhookUrl: WEBHOOK, ...settings });
+  return farming({ ...DEFAULT_SETTINGS, notifications: discord(WEBHOOK), ...settings });
 }
 
 describe("Discord webhook alerts through the controller", () => {
@@ -190,7 +192,7 @@ describe("Discord webhook alerts through the controller", () => {
   });
 
   it("sends nothing without a webhook URL", async () => {
-    const env = harness(withWebhook({ discordWebhookUrl: "" }), { webhookFetch: reply(200) });
+    const env = harness(withWebhook({ notifications: discord("") }), { webhookFetch: reply(200) });
     env.state.campaigns.twitch = [campaign("twitch", "in_progress")];
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimable")]);
 
@@ -314,7 +316,7 @@ function owner(fetchImpl: Fetch, url = WEBHOOK) {
   const work: Promise<unknown>[] = [];
   const lifecycleSlice = { controllerShutdown: false, observersOpen: true };
   const fetch = vi.fn<Fetch>(fetchImpl);
-  let settings = mergeEngineSettings({ discordWebhookUrl: url });
+  let settings = mergeEngineSettings({ notifications: discord(url) });
   const api = createDiscordWebhook(
     {
       capabilities: { ...CLI_CAPABILITIES, discordWebhook: true },
@@ -344,7 +346,7 @@ function owner(fetchImpl: Fetch, url = WEBHOOK) {
     diagnostics,
     warnings: () => diagnostics.filter(([level]) => level === "warn").map(([, text]) => text),
     setUrl(next: string) {
-      settings = mergeEngineSettings({ discordWebhookUrl: next });
+      settings = mergeEngineSettings({ notifications: discord(next) });
     },
     queue(notification = alert()) {
       api.queueDiscordNotification(settings, notification);

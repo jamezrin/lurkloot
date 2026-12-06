@@ -118,7 +118,7 @@ option is its sole event filter.
 
 Supported `settings` keys: `autoClaim`, `priorityMode`,
 `preferKnownChannels`, `offlineRetryLimit`, `pollIntervalMinutes`,
-`notifyRewardEarned`, `notifyNoDropsLeft`, `discordWebhookUrl`, `watchPauseSchedule`, and per-platform
+`notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
 `enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
 `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
 `categories`, `favouriteCategories`, `blockedCategories`, plus Twitch's
@@ -691,7 +691,7 @@ LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" \
 The CLI has no desktop notifications, but it can post the alerts that
 `notifyRewardEarned` and `notifyNoDropsLeft` turn on (reward earned or claimed,
 Kick challenge rewards, no drops left) to a Discord channel webhook. Set
-`settings.discordWebhookUrl` in `config.json`, or the
+`settings.notifications.discord.webhookUrl` in `config.json`, or the
 `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is
 never written to `config.json`, and makes the field read-only in the app
 (compose.yaml passes it through from `.env`). An empty value leaves it off.

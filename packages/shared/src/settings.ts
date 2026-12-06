@@ -18,7 +18,12 @@ import {
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
 import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
-import { normalizeDiscordWebhookUrl } from "./notificationChannels/discord";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  normalizeNotificationSettings,
+  overlayNotificationSettings,
+  type NotificationSettingsPatch,
+} from "./notificationChannels";
 import {
   DEFAULT_WATCH_SOURCE_PRIORITY,
   normalizePlatformWatchSourcePriority,
@@ -53,7 +58,7 @@ export const SUPPORTED_LOCALES: SupportedLocale[] = [
 const LANGUAGE_OVERRIDES: LanguageOverride[] = ["browser", ...SUPPORTED_LOCALES];
 
 export type SettingsPatch = Partial<
-  Omit<ExtensionSettings, "platform" | "compatibility" | "twitchExtensions">
+  Omit<ExtensionSettings, "platform" | "compatibility" | "twitchExtensions" | "notifications">
 > & {
   twitchExtensions?: {
     nopixel?: Partial<ExtensionSettings["twitchExtensions"]["nopixel"]>;
@@ -67,6 +72,7 @@ export type SettingsPatch = Partial<
     twitch?: Partial<CompatibilitySettings["twitch"]>;
     kick?: Partial<CompatibilitySettings["kick"]>;
   };
+  notifications?: NotificationSettingsPatch;
 };
 
 // How watch-streak attempts are run (#897), tunable in Advanced settings. The
@@ -193,7 +199,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   deadlineSafetyMarginMinutes: 5,
   criticalFailurePromptEnabled: true,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
-  discordWebhookUrl: "",
+  notifications: structuredClone(DEFAULT_NOTIFICATION_SETTINGS),
 };
 
 // The extension's full defaults: the engine contract plus the host-only knobs.
@@ -403,7 +409,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       DEFAULT_ENGINE_SETTINGS.criticalFailurePromptEnabled,
     ),
     watchPauseSchedule: normalizeWatchPauseSchedule(value?.watchPauseSchedule),
-    discordWebhookUrl: normalizeDiscordWebhookUrl(value?.discordWebhookUrl),
+    notifications: normalizeNotificationSettings(value?.notifications),
   };
 }
 
@@ -452,11 +458,11 @@ function normalizeLanguageOverride(value: LanguageOverride | undefined): Languag
 }
 
 // Layers a patch over settings without normalizing anything: each nested
-// block (platform, compatibility, twitchExtensions) is merged one level deep, and
-// every other key replaces the current value as given. Hosts normalize or
-// validate the result their own way: the extension through applySettingsPatch
-// below, the CLI against its config schema, which rejects what this keeps
-// (an extension-only key, a wrong type) instead of dropping it.
+// block (platform, compatibility, twitchExtensions, notifications) is merged
+// one level deep, and every other key replaces the current value as given.
+// Hosts normalize or validate the result their own way: the extension through
+// applySettingsPatch below, the CLI against its config schema, which rejects
+// what this keeps (an extension-only key, a wrong type) instead of dropping it.
 export function overlaySettingsPatch<S extends EngineSettings>(
   current: S,
   patch: SettingsPatch,
@@ -491,6 +497,8 @@ export function overlaySettingsPatch<S extends EngineSettings>(
         ...patch.compatibility?.kick,
       },
     },
+    // Per channel; an unknown channel or field is kept for validation to reject.
+    notifications: overlayNotificationSettings(current.notifications, patch.notifications),
   };
   return merged;
 }

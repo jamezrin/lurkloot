@@ -234,7 +234,7 @@ export function buildSessionView(input: {
     discordWebhook: {
       source: input.discordWebhookFromEnvironment
         ? "environment"
-        : input.snapshot.settings.discordWebhookUrl
+        : input.snapshot.settings.notifications.discord.webhookUrl
           ? "config"
           : "none",
     },

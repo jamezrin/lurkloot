@@ -32,14 +32,20 @@ const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-123
 const OTHER = "https://discord.com/api/webhooks/876543210987654321/ZyX_wvu-6543210987654321";
 const SECRET_TOKEN = "AbC_def-1234567890123456";
 
-describe("CLI discordWebhookUrl setting (#1214)", () => {
+// The settings block that holds `webhookUrl` as Discord's webhook.
+const discord = (webhookUrl: unknown) => ({ notifications: { discord: { webhookUrl } } });
+const webhookOf = (settings: { notifications: { discord: { webhookUrl: string } } }) =>
+  settings.notifications.discord.webhookUrl;
+
+describe("CLI notifications.discord.webhookUrl setting (#1214)", () => {
   it("is off by default and reaches the engine in canonical form", () => {
-    expect(DEFAULT_CLI_SETTINGS.discordWebhookUrl).toBe("");
-    const settings = parseCliSettings({
-      discordWebhookUrl:
+    expect(webhookOf(DEFAULT_CLI_SETTINGS)).toBe("");
+    const settings = parseCliSettings(
+      discord(
         "https://discordapp.com/api/v10/webhooks/123456789012345678/AbC_def-1234567890123456",
-    });
-    expect(toEngineSettings(settings).discordWebhookUrl).toBe(WEBHOOK);
+      ),
+    );
+    expect(webhookOf(toEngineSettings(settings))).toBe(WEBHOOK);
   });
 
   it.each([
@@ -54,44 +60,72 @@ describe("CLI discordWebhookUrl setting (#1214)", () => {
   ])("rejects %j without echoing it", (value, message) => {
     let error: unknown;
     try {
-      parseCliSettings({ discordWebhookUrl: value });
+      parseCliSettings(discord(value));
     } catch (caught) {
       error = caught;
     }
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toMatch(/"discordWebhookUrl"/);
+    expect((error as Error).message).toMatch(/"notifications\.discord\.webhookUrl"/);
     expect((error as Error).message).toMatch(message);
     expect((error as Error).message).not.toContain(SECRET_TOKEN);
   });
 
+  it.each([
+    [{ notifications: { slack: { token: "t" } } }, "notifications.slack"],
+    [
+      { notifications: { discord: { webhookUrl: "", colour: "red" } } },
+      "notifications.discord.colour",
+    ],
+    [{ notifications: { discord: "x" } }, "notifications.discord"],
+    [{ notifications: [] }, "notifications"],
+  ])("rejects %j as an unknown or malformed notification setting", (value, path) => {
+    let error: unknown;
+    try {
+      parseCliSettings(value);
+    } catch (caught) {
+      error = caught;
+    }
+    expect((error as { paths?: string[] }).paths).toEqual([path]);
+  });
+
+  it("refuses the flat key it replaced", () => {
+    expect(() => parseCliSettings({ discordWebhookUrl: WEBHOOK })).toThrow(/discordWebhookUrl/);
+  });
+
   it("documents the key in the generated config", () => {
     const text = defaultConfigJsonc();
-    expect(text).toContain('"discordWebhookUrl"');
+    expect(text).toContain('"notifications"');
+    expect(text).toContain('"webhookUrl"');
     expect(text).toContain(DISCORD_WEBHOOK_ENV);
     const config = parseConfig(parseConfigJsonc(text, "/tmp/config.json"), "/tmp/config.json");
-    expect(config.settings.discordWebhookUrl).toBe("");
+    expect(webhookOf(config.settings)).toBe("");
   });
 
   it("is never exported, and an import keeps the local one", () => {
-    const local = parseCliSettings({ discordWebhookUrl: WEBHOOK });
+    const local = parseCliSettings(discord(WEBHOOK));
     const payload = buildCliSettingsExportPayload(local);
     expect(JSON.stringify(payload)).not.toContain(SECRET_TOKEN);
-    expect(payload.settings).not.toHaveProperty("discordWebhookUrl");
+    expect(payload.settings).not.toHaveProperty("notifications");
 
-    const tampered = { ...payload, settings: { ...payload.settings, discordWebhookUrl: OTHER } };
+    const tampered = { ...payload, settings: { ...payload.settings, ...discord(OTHER) } };
     const { settings: imported } = parseCliSettingsImportPayload(tampered);
-    expect(imported.discordWebhookUrl).toBe("");
-    expect(withLocalUnexportedSettings(imported, local).discordWebhookUrl).toBe(WEBHOOK);
+    expect(webhookOf(imported)).toBe("");
+    expect(webhookOf(withLocalUnexportedSettings(imported, local))).toBe(WEBHOOK);
 
-    // An invalid one in the file is ignored too, not an import error.
-    const broken = { ...payload, settings: { ...payload.settings, discordWebhookUrl: "nope" } };
+    // An invalid block in the file is ignored too, not an import error.
+    const broken = {
+      ...payload,
+      settings: { ...payload.settings, notifications: { slack: {}, discord: "nope" } },
+    };
     expect(() => parseCliSettingsImportPayload(broken)).not.toThrow();
   });
 
   it("is masked for display", () => {
-    const shown = redactCliSettingsForDisplay(parseCliSettings({ discordWebhookUrl: WEBHOOK }));
-    expect(shown.discordWebhookUrl).toBe("[redacted]");
-    expect(redactCliSettingsForDisplay(DEFAULT_CLI_SETTINGS).discordWebhookUrl).toBe("");
+    const settings = parseCliSettings(discord(WEBHOOK));
+    const shown = redactCliSettingsForDisplay(settings);
+    expect(webhookOf(shown)).toBe("[redacted]");
+    expect(webhookOf(settings)).toBe(WEBHOOK);
+    expect(webhookOf(redactCliSettingsForDisplay(DEFAULT_CLI_SETTINGS))).toBe("");
   });
 });
 
@@ -133,15 +167,13 @@ describe("settings store with the environment's webhook", () => {
   function configStore(webhook = "") {
     dir = mkdtempSync(join(tmpdir(), "lurkloot-discord-webhook-"));
     const configPath = join(dir, "config.json");
-    writeFileSync(
-      configPath,
-      JSON.stringify({ settings: { discordWebhookUrl: webhook } }, null, 2),
-      "utf8",
-    );
+    writeFileSync(configPath, JSON.stringify({ settings: discord(webhook) }, null, 2), "utf8");
     const store = createCliSettingsStore(configPath);
     const savedWebhook = () =>
-      (parseJsonc(readFileSync(configPath, "utf8")) as { settings: { discordWebhookUrl: string } })
-        .settings.discordWebhookUrl;
+      webhookOf(
+        (parseJsonc(readFileSync(configPath, "utf8")) as { settings: ReturnType<typeof discord> })
+          .settings as never,
+      );
     return { store, savedWebhook };
   }
 
@@ -149,7 +181,7 @@ describe("settings store with the environment's webhook", () => {
     const { store, savedWebhook } = configStore(OTHER);
     const overridden = withDiscordWebhookOverride(store, WEBHOOK);
     const loaded = await overridden.load();
-    expect(loaded.discordWebhookUrl).toBe(WEBHOOK);
+    expect(webhookOf(loaded)).toBe(WEBHOOK);
     await overridden.save({ ...loaded, autoClaim: false });
     expect(savedWebhook()).toBe(OTHER);
     expect((await store.load()).autoClaim).toBe(false);
@@ -159,21 +191,19 @@ describe("settings store with the environment's webhook", () => {
     const { store } = configStore();
     const overridden = withDiscordWebhookOverride(store, WEBHOOK);
     const current = await overridden.load();
-    expect(() => overridden.applyPatch!(current, { discordWebhookUrl: OTHER })).toThrow(
+    expect(() => overridden.applyPatch!(current, discord(OTHER) as never)).toThrow(
       CliSettingsStoreError,
     );
     try {
-      overridden.applyPatch!(current, { discordWebhookUrl: "" });
+      overridden.applyPatch!(current, discord("") as never);
     } catch (error) {
       expect((error as CliSettingsStoreError).code).toBe("unrepresentable");
       expect((error as Error).message).not.toContain(SECRET_TOKEN);
     }
-    expect(overridden.applyPatch!(current, { discordWebhookUrl: WEBHOOK }).discordWebhookUrl).toBe(
-      WEBHOOK,
-    );
+    expect(webhookOf(overridden.applyPatch!(current, discord(WEBHOOK) as never))).toBe(WEBHOOK);
     expect(overridden.applyPatch!(current, { autoClaim: false })).toMatchObject({
       autoClaim: false,
-      discordWebhookUrl: WEBHOOK,
+      ...discord(WEBHOOK),
     });
   });
 
@@ -183,31 +213,44 @@ describe("settings store with the environment's webhook", () => {
     const bad = `https://example.com/api/webhooks/123456789012345678/${SECRET_TOKEN}`;
     let error: unknown;
     try {
-      store.applyPatch(current, { discordWebhookUrl: bad });
+      store.applyPatch(current, discord(bad) as never);
     } catch (caught) {
       error = caught;
     }
     expect(error).toBeInstanceOf(CliSettingsStoreError);
     expect((error as Error).message).not.toContain(SECRET_TOKEN);
-    const next = store.applyPatch(current, { discordWebhookUrl: WEBHOOK });
+    const next = store.applyPatch(current, discord(WEBHOOK) as never);
     await store.save(next);
     expect(savedWebhook()).toBe(WEBHOOK);
     // Another accepted host and an API version are saved in canonical form,
     // and blank means none.
-    const canary = store.applyPatch(current, {
-      discordWebhookUrl: ` https://canary.discord.com/api/v10/webhooks/123456789012345678/${SECRET_TOKEN} `,
-    });
-    expect(canary.discordWebhookUrl).toBe(WEBHOOK);
-    expect(store.applyPatch(current, { discordWebhookUrl: "   " }).discordWebhookUrl).toBe("");
+    const canary = store.applyPatch(
+      current,
+      discord(
+        ` https://canary.discord.com/api/v10/webhooks/123456789012345678/${SECRET_TOKEN} `,
+      ) as never,
+    );
+    expect(webhookOf(canary)).toBe(WEBHOOK);
+    expect(webhookOf(store.applyPatch(current, discord("   ") as never))).toBe("");
+  });
+
+  it("refuses a patch to an unknown channel or field", async () => {
+    const { store } = configStore();
+    const current = await store.load();
+    for (const notifications of [{ slack: { token: "t" } }, { discord: { colour: "red" } }]) {
+      expect(() => store.applyPatch(current, { notifications } as never)).toThrow(
+        CliSettingsStoreError,
+      );
+    }
   });
 });
 
 describe("session view webhook source", () => {
-  const view = (discordWebhookUrl: string, fromEnvironment?: boolean) =>
+  const view = (webhookUrl: string, fromEnvironment?: boolean) =>
     buildSessionView({
       version: "test",
       snapshot: {
-        settings: { ...toEngineSettings(DEFAULT_CLI_SETTINGS), discordWebhookUrl },
+        settings: { ...toEngineSettings(DEFAULT_CLI_SETTINGS), ...discord(webhookUrl) },
         state: structuredClone(DEFAULT_STATE),
       } as never,
       credentials: describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
@@ -236,7 +279,7 @@ describe("runLoop with the environment's webhook", () => {
     const dir = mkdtempSync(join(tmpdir(), "lurkloot-discord-loop-"));
     let controller: FarmingController | undefined;
     const running = runLoop({
-      settings: parseCliSettings({ discordWebhookUrl: OTHER }),
+      settings: parseCliSettings(discord(OTHER)),
       discordWebhookUrl: WEBHOOK,
       statePath: join(dir, "state.json"),
       stateStore: memoryStateStore(),
@@ -258,9 +301,9 @@ describe("runLoop with the environment's webhook", () => {
       expect(posted).toHaveLength(1);
       expect(posted[0]).toContain("/api/v10/webhooks/123456789012345678/");
       const snapshot = (await controller!.handleMessage({ type: "getSnapshot" })) as {
-        settings: { discordWebhookUrl: string };
+        settings: ReturnType<typeof toEngineSettings>;
       };
-      expect(snapshot.settings.discordWebhookUrl).toBe("");
+      expect(webhookOf(snapshot.settings)).toBe("");
     } finally {
       process.emit("SIGTERM");
       await running;

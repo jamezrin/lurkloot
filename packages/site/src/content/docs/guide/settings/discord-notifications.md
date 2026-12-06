@@ -37,12 +37,16 @@ In the CLI's [app](/guide/headless/app), under **Notifications** in Settings, pa
 
 ## In config.json
 
-The setting is `discordWebhookUrl` in [`config.json`](/guide/headless/config):
+The setting is `webhookUrl` under `notifications.discord` in [`config.json`](/guide/headless/config):
 
 ```jsonc title="config.json"
 {
   "settings": {
-    "discordWebhookUrl": "https://discord.com/api/webhooks/123456789012345678/your-webhook-token"
+    "notifications": {
+      "discord": {
+        "webhookUrl": "https://discord.com/api/webhooks/123456789012345678/your-webhook-token"
+      }
+    }
   }
 }
 ```

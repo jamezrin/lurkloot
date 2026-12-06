@@ -128,7 +128,7 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       return {
         status: 200,
         body: {
-          result: current.settings.discordWebhookUrl
+          result: current.settings.notifications.discord.webhookUrl
             ? { ok: true }
             : { ok: false, reason: "not_configured" },
         },
@@ -198,7 +198,9 @@ export async function handleFixtureRequest(
           twitch: { enabled: current.settings.platform.twitch.enabled },
           kick: { enabled: current.settings.platform.kick.enabled },
         },
-        discordWebhook: { source: current.settings.discordWebhookUrl ? "config" : "none" },
+        discordWebhook: {
+          source: current.settings.notifications.discord.webhookUrl ? "config" : "none",
+        },
       },
     };
   }

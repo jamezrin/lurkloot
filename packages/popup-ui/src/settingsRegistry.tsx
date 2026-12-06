@@ -290,9 +290,11 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             descriptionKey: "discordWebhookDescription",
             render: () => (
               <DiscordWebhookSettings
-                url={settings.discordWebhookUrl}
+                url={settings.notifications.discord.webhookUrl}
                 managedByHost={ctx.discordWebhookManagedByHost ?? false}
-                onChange={(discordWebhookUrl) => onSettingsChange({ discordWebhookUrl })}
+                onChange={(webhookUrl) =>
+                  onSettingsChange({ notifications: { discord: { webhookUrl } } })
+                }
               />
             ),
           },

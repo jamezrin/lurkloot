@@ -249,7 +249,15 @@ export async function runLoop(options: RunOptions): Promise<void> {
           // The environment's webhook stays in the process; the session view
           // tells the app where the webhook comes from instead.
           ...(environmentWebhook
-            ? { settings: { ...result.settings, discordWebhookUrl: "" } }
+            ? {
+                settings: {
+                  ...result.settings,
+                  notifications: {
+                    ...result.settings.notifications,
+                    discord: { ...result.settings.notifications.discord, webhookUrl: "" },
+                  },
+                },
+              }
             : {}),
           state: { ...result.state, twitchExtensions: extensionLane.snapshot() },
         };

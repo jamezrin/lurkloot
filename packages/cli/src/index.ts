@@ -108,7 +108,9 @@ function discordWebhookEnvOrExit(): { url: string | undefined } | null {
 // URL saved from the app later is still caught by the shared redaction, which
 // drops any line with a webhook path in it.
 function webhookSecrets(settings: CliSettings, environmentUrl: string | undefined): string[] {
-  return [settings.discordWebhookUrl, environmentUrl].filter((url): url is string => Boolean(url));
+  return [settings.notifications.discord.webhookUrl, environmentUrl].filter((url): url is string =>
+    Boolean(url),
+  );
 }
 
 function statePath(stateArg: string | undefined, config: CliConfig): string {
@@ -136,7 +138,12 @@ const validateConfigCommand: CommandModule = {
     // The effective settings, with the webhook masked: it is a credential.
     const settings = redactCliSettingsForDisplay({
       ...config.settings,
-      discordWebhookUrl: webhook.url ?? config.settings.discordWebhookUrl,
+      notifications: {
+        ...config.settings.notifications,
+        discord: {
+          webhookUrl: webhook.url ?? config.settings.notifications.discord.webhookUrl,
+        },
+      },
     });
     process.stdout.write(
       `${JSON.stringify({ transport: config.transport, authDir: config.authDir, settings }, null, 2)}\n`,

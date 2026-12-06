@@ -38,9 +38,13 @@ import {
   type SettingsExportEnvelope,
 } from "@lurkloot/shared/settingsExport";
 import {
-  discordWebhookUrlProblem,
-  normalizeDiscordWebhookUrl,
-} from "@lurkloot/shared/notificationChannels/discord";
+  DEFAULT_NOTIFICATION_SETTINGS,
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+  normalizeNotificationSettings,
+  parseNotificationSettings,
+  type NotificationSettings,
+} from "@lurkloot/shared/notificationChannels";
 import { normalizePlatformWatchSourcePriority } from "@lurkloot/shared/watchSources";
 import {
   DEFAULT_WATCH_PAUSE_SCHEDULE,
@@ -95,11 +99,12 @@ export interface CliSettings {
   notifyNoDropsLeft: boolean;
   // The daily watch pause window (#1162), run by the shared engine.
   watchPauseSchedule: WatchPauseSchedule;
-  // The Discord webhook the alerts above are also posted to (#1214), or "" for
-  // none. A credential for the channel: never exported or imported, and masked
-  // wherever the CLI prints settings. LURKLOOT_DISCORD_WEBHOOK_URL overrides it
-  // (discordWebhookEnv.ts).
-  discordWebhookUrl: string;
+  // The notification channels the alerts above are also posted to (#1214),
+  // such as `discord.webhookUrl` ("" for none). Credentials for the channels:
+  // never exported or imported, and their secret fields are masked wherever
+  // the CLI prints settings. A field's environment variable, such as
+  // LURKLOOT_DISCORD_WEBHOOK_URL, overrides it (discordWebhookEnv.ts).
+  notifications: NotificationSettings;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;
   twitchExtensions: EngineSettings["twitchExtensions"];
@@ -125,7 +130,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   notifyRewardEarned: DEFAULT_SETTINGS.notifyRewardEarned,
   notifyNoDropsLeft: DEFAULT_SETTINGS.notifyNoDropsLeft,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
-  discordWebhookUrl: DEFAULT_SETTINGS.discordWebhookUrl,
+  notifications: structuredClone(DEFAULT_NOTIFICATION_SETTINGS),
   // Both platforms on by default. The extension ships them off so a fresh
   // install sits idle until the user opts in; the CLI has no such moment — it is
   // started deliberately, and running it with everything disabled would do
@@ -160,7 +165,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "notifyRewardEarned",
   "notifyNoDropsLeft",
   "watchPauseSchedule",
-  "discordWebhookUrl",
+  "notifications",
   "platform",
   "compatibility",
   "twitchExtensions",
@@ -214,10 +219,15 @@ const CLI_COMPATIBILITY_KEYS: Record<Platform, Set<string>> = {
 };
 
 // Every settings path the CLI accepts, dotted (`platform.kick.alwaysEnterChat`).
-// The `platform` and `compatibility` containers are expanded into their keys.
+// The `platform`, `compatibility`, `twitchExtensions` and `notifications`
+// containers are expanded into their keys.
 export function cliAcceptedSettingPaths(): string[] {
   const paths = [...CLI_SETTING_KEYS].filter(
-    (key) => key !== "platform" && key !== "compatibility" && key !== "twitchExtensions",
+    (key) =>
+      key !== "platform"
+      && key !== "compatibility"
+      && key !== "twitchExtensions"
+      && key !== "notifications",
   );
   for (const platform of PLATFORMS) {
     for (const key of CLI_PLATFORM_KEYS[platform]) paths.push(`platform.${platform}.${key}`);
@@ -227,6 +237,11 @@ export function cliAcceptedSettingPaths(): string[] {
   }
   for (const [provider, settings] of Object.entries(DEFAULT_CLI_SETTINGS.twitchExtensions)) {
     for (const key of Object.keys(settings)) paths.push(`twitchExtensions.${provider}.${key}`);
+  }
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    for (const field of NOTIFICATION_CHANNELS[id].fields) {
+      paths.push(`notifications.${id}.${field.key}`);
+    }
   }
   return paths;
 }
@@ -395,12 +410,20 @@ export function withLocalUnexportedSettings(
   imported: CliSettings,
   local: CliSettings,
 ): CliSettings {
-  return { ...imported, discordWebhookUrl: local.discordWebhookUrl };
+  return { ...imported, notifications: local.notifications };
 }
 
-// The settings as `validate-config` prints them: the webhook is a credential.
+// The settings as `validate-config` prints them: every secret field of a
+// notification channel that is set is masked.
 export function redactCliSettingsForDisplay(settings: CliSettings): CliSettings {
-  return settings.discordWebhookUrl ? { ...settings, discordWebhookUrl: "[redacted]" } : settings;
+  const notifications = structuredClone(settings.notifications);
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    const config = notifications[id] as unknown as Record<string, unknown>;
+    for (const field of NOTIFICATION_CHANNELS[id].fields) {
+      if (field.kind === "secret" && config[field.key]) config[field.key] = "[redacted]";
+    }
+  }
+  return { ...settings, notifications };
 }
 
 // A kind the platform does not support is accepted on purpose: the v8 migration
@@ -620,16 +643,15 @@ function parseMigratedCliSettings(
     offenders.push(...twitchExtensionOffenders(value.twitchExtensions));
   if (value.watchPauseSchedule !== undefined)
     offenders.push(...watchPauseScheduleOffenders(value.watchPauseSchedule));
-  // Strict for the same reason: a typo would silently send nothing.
-  const webhookProblem =
-    value.discordWebhookUrl === undefined
-      ? undefined
-      : discordWebhookUrlProblem(value.discordWebhookUrl);
-  if (webhookProblem)
-    offenders.push({
-      path: "discordWebhookUrl",
-      message: `"discordWebhookUrl" ${webhookProblem}`,
-    });
+  // Strict for the same reason: a typo would silently send nothing. The
+  // channel's messages never quote the value, which is a credential.
+  const notifications = parseNotificationSettings(value.notifications);
+  if (!notifications.ok) {
+    for (const issue of notifications.issues) {
+      const path = issue.path ? `notifications.${issue.path}` : "notifications";
+      offenders.push({ path, message: `"${path}" ${issue.message}` });
+    }
+  }
 
   if (offenders.length > 0) throw new CliSettingsValidationError(offenders);
 
@@ -686,7 +708,7 @@ function parseMigratedCliSettings(
     notifyRewardEarned: booleanOr(v.notifyRewardEarned, DEFAULT_CLI_SETTINGS.notifyRewardEarned),
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
     watchPauseSchedule: normalizeWatchPauseSchedule(v.watchPauseSchedule),
-    discordWebhookUrl: normalizeDiscordWebhookUrl(v.discordWebhookUrl),
+    notifications: normalizeNotificationSettings(v.notifications),
     platform: normalizePlatform(v.platform, v.idleWatchlistFallbackOnly, diagnostics),
     compatibility: normalizeCompatibility(v.compatibility),
     twitchExtensions: {

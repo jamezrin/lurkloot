@@ -124,7 +124,7 @@ export function createDiscordWebhook<S extends EngineSettings>(
   }
 
   function queueDiscordNotification(settings: EngineSettings, notification: EngineNotification) {
-    const url = settings.discordWebhookUrl;
+    const url = settings.notifications.discord.webhookUrl;
     if (!webhook || !url || lifecycleSlice.controllerShutdown || url === rejectedUrl) return;
     const now = Date.now();
     if (notification.key && isDuplicate(notification.key, now)) return;
@@ -240,7 +240,7 @@ export function createDiscordWebhook<S extends EngineSettings>(
     if (!webhook || lifecycleSlice.controllerShutdown)
       return { ok: false, reason: "not_configured" };
     const settings = await ports.storage.loadSettings();
-    const url = settings.discordWebhookUrl;
+    const url = settings.notifications.discord.webhookUrl;
     if (!url) return { ok: false, reason: "not_configured" };
     const now = Date.now();
     if (!underRequestLimit(now)) {

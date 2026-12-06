@@ -498,10 +498,10 @@ export function createReporting<S extends EngineSettings>(
         ]);
       }
     }
-    if (!ports.capabilities.discordWebhook && settings.discordWebhookUrl) {
+    if (!ports.capabilities.discordWebhook && settings.notifications.discord.webhookUrl) {
       unsupported.push([
-        "discordWebhookUrl",
-        "This host cannot send Discord notifications, so discordWebhookUrl has no effect",
+        "notifications.discord.webhookUrl",
+        "This host cannot send Discord notifications, so notifications.discord.webhookUrl has no effect",
       ]);
     }
     if (!ports.capabilities.chatPresence) {

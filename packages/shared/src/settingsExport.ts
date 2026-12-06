@@ -5,9 +5,9 @@
 // dropped rather than merged in. That is what keeps this format safe to hand
 // to another person: it never carries a platform credential, token, cookie,
 // or session value, because none of those live on ExtensionSettings in the
-// first place. The one setting that is itself a secret, the Discord webhook
-// URL (#1214), is listed in UNEXPORTED_SETTING_KEYS: an export leaves it out,
-// and an import ignores it, so a shared file neither leaks the sender's
+// first place. The one setting that holds secrets, the notification channels
+// block (#1214), is listed in UNEXPORTED_SETTING_KEYS: an export leaves it
+// out, and an import ignores it, so a shared file neither leaks the sender's
 // webhook nor replaces or clears the receiver's.
 
 import type { EngineSettings, ExtensionSettings } from "./models";
@@ -33,7 +33,7 @@ export interface SettingsExportEnvelope<TSettings> {
 
 // Settings that stay on the machine they were set on.
 export const UNEXPORTED_SETTING_KEYS = [
-  "discordWebhookUrl",
+  "notifications",
 ] as const satisfies readonly (keyof EngineSettings)[];
 
 type UnexportedSettings = Pick<EngineSettings, (typeof UNEXPORTED_SETTING_KEYS)[number]>;
@@ -47,7 +47,7 @@ export type ExportedSettings<S extends UnexportedSettings> = Omit<
 export function withoutUnexportedSettings<S extends UnexportedSettings>(
   settings: S,
 ): ExportedSettings<S> {
-  const { discordWebhookUrl: _local, ...exported } = settings;
+  const { notifications: _local, ...exported } = settings;
   return exported;
 }
 

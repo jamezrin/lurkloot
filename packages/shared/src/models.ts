@@ -1,4 +1,5 @@
 import type { CriticalHealthState } from "./criticalHealth";
+import type { NotificationSettings } from "./notificationChannels";
 import type { WatchPauseSchedule } from "./watchPauseSchedule";
 
 /** Every supported platform, in display order. Derive platform lists from this, never a literal copy. */
@@ -660,12 +661,14 @@ export interface EngineSettings {
   // The optional daily window when watching pauses on every platform (#1162).
   // See watchPauseSchedule.ts for its time-zone and daylight-saving rules.
   watchPauseSchedule: WatchPauseSchedule;
-  // The Discord webhook that also receives the reward and no-drops alerts
-  // (#1214), in the canonical form discordWebhook.ts builds, or "" for off.
-  // Only hosts that declare the discordWebhook capability (the command-line
-  // ones) send to it. It is a credential for the channel, so it is never
-  // exported, never imported, and masked wherever a host prints settings.
-  discordWebhookUrl: string;
+  // The notification channels that also receive the reward and no-drops
+  // alerts (#1214), one entry per channel in notificationChannels.ts, such as
+  // `discord.webhookUrl` ("" for off). Only hosts that declare the
+  // notificationChannels capability (the command-line ones) send to them. A
+  // channel's setup is a credential, so the whole block is never exported,
+  // never imported, and its secret fields are masked wherever a host prints
+  // settings.
+  notifications: NotificationSettings;
 }
 
 // The browser extension's full settings schema: the engine contract plus the

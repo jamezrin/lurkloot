@@ -276,7 +276,10 @@ describe("app over the control plane", () => {
       expect(client.calls).toContainEqual({
         method: "POST",
         path: "/v1/session/messages",
-        body: { type: "saveSettings", settingsPatch: { discordWebhookUrl: webhook } },
+        body: {
+          type: "saveSettings",
+          settingsPatch: { notifications: { discord: { webhookUrl: webhook } } },
+        },
       }),
     );
     const test = () =>
