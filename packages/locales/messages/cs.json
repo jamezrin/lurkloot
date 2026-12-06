@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Upozornit, když jsou všechny aktivní kampaně vyčerpané."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Také posílat výše uvedená upozornění do kanálu Discord. Vložte URL webhooku kanálu z jeho nastavení Integrace, nebo pole nechte prázdné. Kdokoli s touto URL může do kanálu psát."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Tohle není URL Discord webhooku. Zkopírujte ji z nastavení Integrace kanálu; začíná na https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Odeslat test"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Testovací zpráva odeslána. Zkontrolujte kanál."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord tento webhook už nepřijímá. Mohl být smazán; vložte novou URL."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord omezuje zprávy pro tento webhook. Zkuste to znovu za minutu."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 omezuje zprávy. Zkuste to znovu za minutu."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Discord se nepodařilo kontaktovat. Zkontrolujte připojení a zkuste to znovu."
+  "notificationChannelTestUnreachable": {
+    "message": "Spojení s $1 se nezdařilo. Zkontrolujte připojení a zkuste to znovu."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord testovací zprávu nepřijal."
+  "notificationChannelTestFailed": {
+    "message": "$1 testovací zprávu nepřijal."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Nastaveno přes LURKLOOT_DISCORD_WEBHOOK_URL tam, kde Lurkloot běží. Změňte to tam."
+  "notificationChannelEnvironmentNote": {
+    "message": "Nastaveno přes $1 tam, kde Lurkloot běží. Změňte to tam."
   },
   "dropsSettingsDescription": {
     "message": "Vyzvedávání, způsobilost, priority a viditelnost kampaní."

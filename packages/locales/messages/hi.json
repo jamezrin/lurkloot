@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "सभी सक्रिय कैंपेन समाप्त होने पर सूचित करें।"
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "ऊपर के अलर्ट एक Discord चैनल पर भी भेजें। चैनल की Integrations सेटिंग्स से उसका webhook URL पेस्ट करें, या खाली छोड़ दें। URL रखने वाला कोई भी व्यक्ति उस चैनल पर संदेश भेज सकता है।"
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "यह Discord webhook URL नहीं है। इसे चैनल की Integrations सेटिंग्स से कॉपी करें; यह https://discord.com/api/webhooks/ से शुरू होता है।"
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "टेस्ट भेजें"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "टेस्ट संदेश भेजा गया। चैनल देखें।"
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord अब इस webhook को स्वीकार नहीं करता। हो सकता है इसे हटा दिया गया हो; नया URL पेस्ट करें।"
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord इस webhook पर संदेशों को सीमित कर रहा है। एक मिनट बाद फिर कोशिश करें।"
+  "notificationChannelTestRateLimited": {
+    "message": "$1 संदेशों को सीमित कर रहा है। एक मिनट बाद फिर कोशिश करें।"
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Discord तक पहुँच नहीं हो सकी। कनेक्शन जाँचें और फिर कोशिश करें।"
+  "notificationChannelTestUnreachable": {
+    "message": "$1 तक पहुँच नहीं हो सकी। कनेक्शन जाँचें और फिर कोशिश करें।"
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord ने टेस्ट संदेश स्वीकार नहीं किया।"
+  "notificationChannelTestFailed": {
+    "message": "$1 ने टेस्ट संदेश स्वीकार नहीं किया।"
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "यह LURKLOOT_DISCORD_WEBHOOK_URL से सेट है, जहाँ Lurkloot चलता है। इसे वहीं बदलें।"
+  "notificationChannelEnvironmentNote": {
+    "message": "यह $1 से सेट है, जहाँ Lurkloot चलता है। इसे वहीं बदलें।"
   },
   "dropsSettingsDescription": {
     "message": "क्लेम करना, पात्रता, प्राथमिकताएँ और अभियान दृश्यता।"

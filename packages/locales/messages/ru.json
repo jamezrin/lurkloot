@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Уведомлять, когда все активные кампании исчерпаны."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Вебхук Discord"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Также отправлять оповещения выше в канал Discord. Вставьте URL вебхука канала из его настроек «Интеграции» или оставьте поле пустым. Любой, у кого есть этот URL, сможет писать в канал."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Это не URL вебхука Discord. Скопируйте его в настройках «Интеграции» канала; он начинается с https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Отправить тест"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Тестовое сообщение отправлено. Проверьте канал."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord больше не принимает этот вебхук. Возможно, его удалили; вставьте новый URL."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord ограничивает сообщения для этого вебхука. Попробуйте через минуту."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 ограничивает сообщения. Попробуйте через минуту."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Не удалось подключиться к Discord. Проверьте соединение и попробуйте снова."
+  "notificationChannelTestUnreachable": {
+    "message": "Не удалось подключиться к $1. Проверьте соединение и попробуйте снова."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord не принял тестовое сообщение."
+  "notificationChannelTestFailed": {
+    "message": "$1 не принял тестовое сообщение."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Задаётся переменной LURKLOOT_DISCORD_WEBHOOK_URL там, где запущен Lurkloot. Измените её там."
+  "notificationChannelEnvironmentNote": {
+    "message": "Задаётся переменной $1 там, где запущен Lurkloot. Измените её там."
   },
   "dropsSettingsDescription": {
     "message": "Получение, доступность, приоритеты и видимость кампаний."

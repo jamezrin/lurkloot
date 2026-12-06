@@ -111,12 +111,12 @@ export const discordChannelSpec: NotificationChannelSpec<DiscordChannelConfig> =
       maxLength: DISCORD_WEBHOOK_URL_MAX_LENGTH,
       placeholder: "https://discord.com/api/webhooks/…",
       env: "LURKLOOT_DISCORD_WEBHOOK_URL",
-      invalidKey: "discordWebhookInvalid",
+      invalidKey: "notificationChannelDiscordWebhookUrlInvalid",
     },
   ],
-  titleKey: "discordWebhookTitle",
-  descriptionKey: "discordWebhookDescription",
-  unauthorizedKey: "discordWebhookTestGone",
+  titleKey: "notificationChannelDiscordTitle",
+  descriptionKey: "notificationChannelDiscordDescription",
+  unauthorizedKey: "notificationChannelDiscordUnauthorized",
   parse(raw) {
     if (!isRecord(raw))
       return { ok: false, issues: [{ field: "", message: "must be a JSON object" }] };

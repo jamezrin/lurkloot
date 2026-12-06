@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Сповіщати, коли всі активні кампанії вичерпані."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Також надсилати сповіщення вище в канал Discord. Вставте URL webhook каналу з його налаштувань «Інтеграції» або залиште поле порожнім. Будь-хто з цим URL може писати в цей канал."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Це не URL Discord webhook. Скопіюйте його в налаштуваннях «Інтеграції» каналу; він починається з https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Надіслати тест"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Тестове повідомлення надіслано. Перевірте канал."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord більше не приймає цей webhook. Можливо, його видалено; вставте новий URL."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord обмежує повідомлення для цього webhook. Спробуйте ще раз за хвилину."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 обмежує кількість повідомлень. Спробуйте ще раз за хвилину."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Не вдалося зв’язатися з Discord. Перевірте з’єднання та спробуйте ще раз."
+  "notificationChannelTestUnreachable": {
+    "message": "Не вдалося зв’язатися з $1. Перевірте з’єднання та спробуйте ще раз."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord не прийняв тестове повідомлення."
+  "notificationChannelTestFailed": {
+    "message": "$1 не прийняв тестове повідомлення."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Встановлено через LURKLOOT_DISCORD_WEBHOOK_URL там, де працює Lurkloot. Змініть його там."
+  "notificationChannelEnvironmentNote": {
+    "message": "Встановлено через змінну $1 там, де працює Lurkloot. Змініть її там."
   },
   "dropsSettingsDescription": {
     "message": "Отримання, доступність, пріоритети та видимість кампаній."

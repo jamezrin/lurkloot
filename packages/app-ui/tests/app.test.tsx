@@ -66,7 +66,7 @@ describe("HTTP popup adapter", () => {
       extensionPreferences: false,
       language: true,
       activityHistory: true,
-      discordWebhook: true,
+      notificationChannels: true,
     });
     // Nothing that only the extension can do.
     expect(adapter.exportCredentials).toBeUndefined();
@@ -260,7 +260,7 @@ describe("app over the control plane", () => {
     const { container, client } = await mountApp();
     await click(container.querySelector('button[data-view="settings"]'));
     const input = () =>
-      container.querySelector("[data-discord-webhook-url]") as HTMLInputElement | null;
+      container.querySelector('[data-notification-field="webhookUrl"]') as HTMLInputElement | null;
     await vi.waitFor(() => expect(input()).not.toBeNull());
     expect(input()!.disabled).toBe(false);
     await act(async () => {
@@ -283,12 +283,12 @@ describe("app over the control plane", () => {
       }),
     );
     const test = () =>
-      container.querySelector("[data-discord-webhook-test]") as HTMLButtonElement | null;
+      container.querySelector("[data-notification-test]") as HTMLButtonElement | null;
     await vi.waitFor(() => expect(test()?.disabled).toBe(false));
     await click(test());
     await vi.waitFor(() =>
-      expect(container.querySelector("[data-discord-webhook-status]")?.textContent).toBe(
-        text("discordWebhookTestSent"),
+      expect(container.querySelector("[data-notification-status]")?.textContent).toBe(
+        text("notificationChannelTestSent"),
       ),
     );
   });
@@ -308,12 +308,14 @@ describe("app over the control plane", () => {
     const { container } = await mountApp(client);
     await click(container.querySelector('button[data-view="settings"]'));
     await vi.waitFor(() =>
-      expect(container.querySelector("[data-discord-webhook-url]")).not.toBeNull(),
+      expect(container.querySelector('[data-notification-field="webhookUrl"]')).not.toBeNull(),
     );
-    const input = container.querySelector("[data-discord-webhook-url]") as HTMLInputElement;
+    const input = container.querySelector(
+      '[data-notification-field="webhookUrl"]',
+    ) as HTMLInputElement;
     expect(input.disabled).toBe(true);
-    expect(container.querySelector("[data-discord-webhook-status]")?.textContent).toBe(
-      text("discordWebhookEnvironmentNote"),
+    expect(container.querySelector("[data-notification-status]")?.textContent).toBe(
+      text("notificationChannelEnvironmentNote").replace("$1", "LURKLOOT_DISCORD_WEBHOOK_URL"),
     );
   });
 

@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "有効なキャンペーンがすべて終了したら通知します。"
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Discord Webhook"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "上のアラートを Discord チャンネルにも投稿します。チャンネルの連携設定から Webhook URL を貼り付けるか、空のままにします。URL を知っている人は誰でもそのチャンネルに投稿できます。"
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Discord Webhook の URL ではありません。チャンネルの連携設定からコピーしてください。URL は https://discord.com/api/webhooks/ で始まります。"
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "テスト送信"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "テストメッセージを送信しました。チャンネルを確認してください。"
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord はこの Webhook をもう受け付けていません。削除された可能性があります。新しい URL を貼り付けてください。"
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord がこの Webhook へのメッセージを制限しています。1分ほどしてから再試行してください。"
+  "notificationChannelTestRateLimited": {
+    "message": "$1 がメッセージを制限しています。1分ほどしてから再試行してください。"
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Discord に接続できませんでした。接続を確認して、もう一度お試しください。"
+  "notificationChannelTestUnreachable": {
+    "message": "$1 に接続できませんでした。接続を確認して、もう一度お試しください。"
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord がテストメッセージを受け付けませんでした。"
+  "notificationChannelTestFailed": {
+    "message": "$1 がテストメッセージを受け付けませんでした。"
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Lurkloot の実行環境で LURKLOOT_DISCORD_WEBHOOK_URL により設定されています。変更はそちらで行ってください。"
+  "notificationChannelEnvironmentNote": {
+    "message": "Lurkloot の実行環境で $1 により設定されています。変更はそちらで行ってください。"
   },
   "dropsSettingsDescription": {
     "message": "受け取り、適格性、優先度、キャンペーンの表示。"

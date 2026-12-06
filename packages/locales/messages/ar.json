@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "إشعار عند نفاد كل الحملات النشطة."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "ويب هوك Discord"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "أرسل التنبيهات أعلاه أيضًا إلى قناة Discord. الصق رابط الـ webhook الخاص بالقناة من إعدادات التكاملات فيها، أو اتركه فارغًا. أي شخص لديه الرابط يستطيع النشر في تلك القناة."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "هذا ليس رابط webhook لـ Discord. انسخه من إعدادات التكاملات في القناة؛ يبدأ بـ https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "إرسال اختبار"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "تم إرسال رسالة الاختبار. تحقق من القناة."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "لم يعد Discord يقبل هذا الـ webhook. ربما تم حذفه؛ الصق رابطًا جديدًا."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord يحدّ من الرسائل المرسلة إلى هذا الـ webhook. حاول مرة أخرى بعد دقيقة."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 يحدّ من الرسائل. حاول مرة أخرى بعد دقيقة."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "تعذّر الوصول إلى Discord. تحقق من الاتصال وحاول مرة أخرى."
+  "notificationChannelTestUnreachable": {
+    "message": "تعذّر الوصول إلى $1. تحقق من الاتصال وحاول مرة أخرى."
   },
-  "discordWebhookTestFailed": {
-    "message": "لم يقبل Discord رسالة الاختبار."
+  "notificationChannelTestFailed": {
+    "message": "لم يقبل $1 رسالة الاختبار."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "يتم ضبطه عبر LURKLOOT_DISCORD_WEBHOOK_URL حيث يعمل Lurkloot. غيّره من هناك."
+  "notificationChannelEnvironmentNote": {
+    "message": "يتم ضبطه عبر $1 حيث يعمل Lurkloot. غيّره من هناك."
   },
   "dropsSettingsDescription": {
     "message": "المطالبة والأهلية والأولويات وظهور الحملات."

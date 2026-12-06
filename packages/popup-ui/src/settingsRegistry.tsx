@@ -25,7 +25,13 @@ import {
 } from "./settingsControls";
 import { PlatformExcludedChannels } from "./settingsPlatform";
 import { WatchPauseScheduleSettings } from "./watchPauseSettings";
-import { DiscordWebhookSettings } from "./discordWebhookSettings";
+import { NotificationChannelSettings } from "./notificationChannelSettings";
+import {
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+  type NotificationChannelId,
+  type NotificationSettingsPatch,
+} from "@lurkloot/shared/notificationChannels";
 import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
 import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriority";
@@ -71,8 +77,9 @@ export interface SettingsRegistryContext {
   // What the host supports. Entries that need a missing capability are left
   // out, and groups they empty with them. Omitted means every capability.
   hostCapabilities?: Readonly<PopupHostCapabilities>;
-  // The host sets the Discord webhook itself, so the setting is read-only.
-  discordWebhookManagedByHost?: boolean;
+  // Per notification channel, the fields the host sets itself, which are
+  // read-only here.
+  hostManagedNotificationFields?: Partial<Record<NotificationChannelId, readonly string[]>>;
 }
 
 interface SettingsEntryDef extends SettingsEntryNode {
@@ -283,21 +290,27 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
               />
             ),
           },
-          {
-            id: "general.notifications.discordWebhook",
-            requires: "discordWebhook",
-            titleKey: "discordWebhookTitle",
-            descriptionKey: "discordWebhookDescription",
-            render: () => (
-              <DiscordWebhookSettings
-                url={settings.notifications.discord.webhookUrl}
-                managedByHost={ctx.discordWebhookManagedByHost ?? false}
-                onChange={(webhookUrl) =>
-                  onSettingsChange({ notifications: { discord: { webhookUrl } } })
-                }
-              />
-            ),
-          },
+          // One entry per notification channel, drawn from its spec.
+          ...NOTIFICATION_CHANNEL_IDS.map(
+            (id): SettingsEntryDef => ({
+              id: `general.notifications.${id}`,
+              requires: "notificationChannels",
+              titleKey: NOTIFICATION_CHANNELS[id].titleKey,
+              descriptionKey: NOTIFICATION_CHANNELS[id].descriptionKey,
+              render: () => (
+                <NotificationChannelSettings
+                  spec={NOTIFICATION_CHANNELS[id]}
+                  config={settings.notifications[id]}
+                  managedFields={ctx.hostManagedNotificationFields?.[id] ?? []}
+                  onChange={(patch) =>
+                    onSettingsChange({
+                      notifications: { [id]: patch } as NotificationSettingsPatch,
+                    })
+                  }
+                />
+              ),
+            }),
+          ),
         ],
       },
       {

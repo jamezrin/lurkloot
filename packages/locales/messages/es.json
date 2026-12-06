@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Notifica cuando se agotan todas las campañas activas."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Webhook de Discord"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Publica también las alertas de arriba en un canal de Discord. Pega la URL del webhook del canal desde sus Integraciones en los ajustes, o déjalo vacío. Cualquiera que tenga la URL puede publicar en ese canal."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Eso no es una URL de webhook de Discord. Cópiala desde Integraciones en los ajustes del canal; empieza por https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Enviar prueba"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Mensaje de prueba enviado. Revisa el canal."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord ya no acepta este webhook. Puede que se haya eliminado; pega una URL nueva."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord está limitando los mensajes a este webhook. Inténtalo de nuevo en un minuto."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 está limitando los mensajes. Inténtalo de nuevo en un minuto."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "No se pudo conectar con Discord. Revisa la conexión e inténtalo de nuevo."
+  "notificationChannelTestUnreachable": {
+    "message": "No se pudo conectar con $1. Revisa la conexión e inténtalo de nuevo."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord no aceptó el mensaje de prueba."
+  "notificationChannelTestFailed": {
+    "message": "$1 no aceptó el mensaje de prueba."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Lo define LURKLOOT_DISCORD_WEBHOOK_URL donde se ejecuta Lurkloot. Cámbialo ahí."
+  "notificationChannelEnvironmentNote": {
+    "message": "Lo define $1 donde se ejecuta Lurkloot. Cámbialo ahí."
   },
   "dropsSettingsDescription": {
     "message": "Reclamación, elegibilidad, prioridades y visibilidad de campañas."

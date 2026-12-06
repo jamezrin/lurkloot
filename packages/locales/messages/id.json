@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Beritahu saat semua kampanye aktif habis."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Webhook Discord"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Kirim juga peringatan di atas ke saluran Discord. Tempel URL webhook dari pengaturan Integrasi saluran, atau biarkan kosong. Siapa pun yang memiliki URL ini bisa mengirim pesan ke saluran tersebut."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Itu bukan URL webhook Discord. Salin dari pengaturan Integrasi saluran; URL-nya diawali dengan https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Kirim tes"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Pesan tes terkirim. Periksa saluran tersebut."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord tidak lagi menerima webhook ini. Mungkin sudah dihapus; tempel URL baru."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord membatasi pesan ke webhook ini. Coba lagi dalam semenit."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 membatasi pesan. Coba lagi dalam semenit."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Tidak bisa terhubung ke Discord. Periksa koneksi lalu coba lagi."
+  "notificationChannelTestUnreachable": {
+    "message": "Tidak bisa terhubung ke $1. Periksa koneksi lalu coba lagi."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord tidak menerima pesan tes."
+  "notificationChannelTestFailed": {
+    "message": "$1 tidak menerima pesan tes."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Diatur oleh LURKLOOT_DISCORD_WEBHOOK_URL di tempat Lurkloot berjalan. Ubah di sana."
+  "notificationChannelEnvironmentNote": {
+    "message": "Diatur oleh $1 di tempat Lurkloot berjalan. Ubah di sana."
   },
   "dropsSettingsDescription": {
     "message": "Klaim, kelayakan, prioritas, dan visibilitas kampanye."

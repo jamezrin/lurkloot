@@ -72,8 +72,7 @@ export function SettingsView({
 }) {
   const t = useT();
   const hostCapabilities = useHostCapabilities();
-  const discordWebhookManagedByHost =
-    usePopupRuntime().adapter.discordWebhookManagedByHost ?? false;
+  const hostManagedNotificationFields = usePopupRuntime().adapter.hostManagedNotificationFields;
   // A host without the capability gets no handler, so every check below
   // treats the action as absent.
   const exportCredentials = hostCapabilities.credentialExport ? onExportCredentials : undefined;
@@ -176,7 +175,7 @@ export function SettingsView({
         onOpenGames,
         showSubscriptionChoice,
         hostCapabilities,
-        discordWebhookManagedByHost,
+        ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
       }),
     [
       t,
@@ -189,7 +188,7 @@ export function SettingsView({
       onOpenGames,
       showSubscriptionChoice,
       hostCapabilities,
-      discordWebhookManagedByHost,
+      hostManagedNotificationFields,
     ],
   );
   const visible = useMemo(

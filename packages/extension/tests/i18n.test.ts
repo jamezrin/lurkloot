@@ -347,7 +347,7 @@ describe("i18n", () => {
       "siteAttributionShort",
       // A brand name and the loanword "webhook", kept as written in several
       // catalogs.
-      "discordWebhookTitle",
+      "notificationChannelDiscordTitle",
       // "Diagnostics" is spelled the same in French.
       "diagnosticsViewTab",
       // "Extensions" is spelled the same in French.

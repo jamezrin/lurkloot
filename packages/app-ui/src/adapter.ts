@@ -15,7 +15,7 @@ export const CLI_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object.fre
   extensionPreferences: false,
   language: true,
   activityHistory: true,
-  discordWebhook: true,
+  notificationChannels: true,
 });
 
 // UI-only preferences go to localStorage under this prefix: the selected

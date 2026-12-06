@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Benachrichtigen, wenn alle aktiven Kampagnen erschöpft sind."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Discord-Webhook"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Poste die Benachrichtigungen oben zusätzlich in einen Discord-Kanal. Füge die Webhook-URL aus den Integrationen-Einstellungen des Kanals ein oder lass das Feld leer. Wer die URL kennt, kann in diesen Kanal posten."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Das ist keine Discord-Webhook-URL. Kopiere sie aus den Integrationen-Einstellungen des Kanals; sie beginnt mit https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Test senden"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Testnachricht gesendet. Prüfe den Kanal."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord akzeptiert diesen Webhook nicht mehr. Er wurde vermutlich gelöscht; füge eine neue URL ein."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord begrenzt die Nachrichten an diesen Webhook. Versuche es in einer Minute erneut."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 begrenzt die Nachrichten. Versuche es in einer Minute erneut."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Discord ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut."
+  "notificationChannelTestUnreachable": {
+    "message": "Verbindung zu $1 nicht möglich. Prüfe die Verbindung und versuche es erneut."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord hat die Testnachricht nicht angenommen."
+  "notificationChannelTestFailed": {
+    "message": "$1 hat die Testnachricht nicht angenommen."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Festgelegt über LURKLOOT_DISCORD_WEBHOOK_URL dort, wo Lurkloot läuft. Ändere es dort."
+  "notificationChannelEnvironmentNote": {
+    "message": "Festgelegt über $1 dort, wo Lurkloot läuft. Ändere es dort."
   },
   "dropsSettingsDescription": {
     "message": "Beanspruchen, Teilnahme, Prioritäten und Sichtbarkeit von Kampagnen."

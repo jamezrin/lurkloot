@@ -36,6 +36,9 @@ export interface NotificationChannelField {
   // The locale key shown when a typed value does not parse. A literal key, so
   // scripts/check-locales.mjs finds it.
   invalidKey: string;
+  // The field's own label. A channel with one field leaves it out, and the
+  // field is labelled with the channel's title.
+  labelKey?: string;
 }
 
 export type NotificationChannelParse<C> =

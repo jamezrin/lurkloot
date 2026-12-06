@@ -1,0 +1,195 @@
+import { useEffect, useState } from "react";
+import type { NotificationTestFailure, NotificationTestResult } from "@lurkloot/shared/messages";
+import type {
+  NotificationChannelField,
+  NotificationChannelSpec,
+} from "@lurkloot/shared/notificationChannels";
+import { usePopupRuntime, useT } from "./context";
+import { cn } from "./primitives";
+
+const FIELD_CLASS =
+  "w-full min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 outline-none focus-visible:border-[var(--accent-ring)] disabled:opacity-60 aria-[invalid=true]:border-red-500/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+
+const BUTTON_CLASS =
+  "shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
+
+// The generic copy for a failed test, which names the channel ($1). The
+// channel's own key covers a setup the service no longer accepts.
+const FAILURE_KEYS: Record<
+  Exclude<NotificationTestFailure, "unauthorized" | "invalid_config">,
+  string
+> = {
+  not_configured: "notificationChannelTestFailed",
+  rejected: "notificationChannelTestFailed",
+  rate_limited: "notificationChannelTestRateLimited",
+  unavailable: "notificationChannelTestUnreachable",
+  network: "notificationChannelTestUnreachable",
+  timeout: "notificationChannelTestUnreachable",
+};
+
+type TestState =
+  | { kind: "idle" }
+  | { kind: "sending" }
+  | { kind: "done"; result: NotificationTestResult }
+  | { kind: "error" };
+
+type Values = Record<string, string>;
+
+function valuesOf<C>(spec: NotificationChannelSpec<C>, config: C): Values {
+  const record = config as unknown as Record<string, unknown>;
+  return Object.fromEntries(
+    spec.fields.map((field) => [field.key, String(record[field.key] ?? "")]),
+  );
+}
+
+// One notification channel's settings (#1214), drawn from its spec: a masked
+// input per field and a Send test button. Only hosts that can send to
+// channels show this (capability notificationChannels). The fields are
+// credentials, so they are masked, and a value is saved only once the
+// channel's own parse accepts it (empty turns the channel off). A field the
+// host sets from its environment is read-only, and its value never reaches
+// the UI. The test always sends the saved setup, never an unsaved draft.
+export function NotificationChannelSettings<C>({
+  spec,
+  config,
+  managedFields,
+  onChange,
+}: {
+  spec: NotificationChannelSpec<C>;
+  config: C;
+  managedFields: readonly string[];
+  // Only the field that changed, in the channel's canonical form.
+  onChange(patch: Partial<C>): void | Promise<void>;
+}) {
+  const t = useT();
+  const { adapter } = usePopupRuntime();
+  const saved = valuesOf(spec, config);
+  const savedKey = JSON.stringify(saved);
+  const [drafts, setDrafts] = useState<Values>(saved);
+  const [invalid, setInvalid] = useState<readonly string[]>([]);
+  const [test, setTest] = useState<TestState>({ kind: "idle" });
+  // A new saved setup replaces the drafts; keyed by content, since the config
+  // object is rebuilt on every snapshot.
+  useEffect(() => {
+    setDrafts(JSON.parse(savedKey) as Values);
+    setInvalid([]);
+  }, [savedKey]);
+
+  const managed = (field: NotificationChannelField) => managedFields.includes(field.key);
+
+  const commit = (field: NotificationChannelField, value: string) => {
+    // Parsed on its own, against the defaults, so one field's value is judged
+    // without the others.
+    const parsed = spec.parse({ ...spec.defaults, [field.key]: value });
+    if (!parsed.ok) {
+      setInvalid((keys) => (keys.includes(field.key) ? keys : [...keys, field.key]));
+      return;
+    }
+    setInvalid((keys) => keys.filter((key) => key !== field.key));
+    const next = String((parsed.config as unknown as Record<string, unknown>)[field.key] ?? "");
+    setDrafts((current) => ({ ...current, [field.key]: next }));
+    if (next === saved[field.key]) return;
+    setTest({ kind: "idle" });
+    void onChange({ [field.key]: next } as Partial<C>);
+  };
+
+  const sendTest = async () => {
+    setTest({ kind: "sending" });
+    try {
+      const result = await adapter.send<NotificationTestResult>({
+        type: "testNotificationChannel",
+        channel: spec.id,
+      });
+      setTest({ kind: "done", result });
+    } catch {
+      setTest({ kind: "error" });
+    }
+  };
+
+  const failureText = (reason: NotificationTestFailure) =>
+    reason === "unauthorized" || reason === "invalid_config"
+      ? t(spec.unauthorizedKey)
+      : t(FAILURE_KEYS[reason], spec.label);
+
+  const editable = spec.fields.filter((field) => !managed(field));
+  const configured = managedFields.length > 0 || spec.isConfigured(config);
+  const unsaved = editable.some((field) => drafts[field.key] !== saved[field.key]);
+  const canTest = configured && !unsaved && invalid.length === 0 && test.kind !== "sending";
+  const firstInvalid = spec.fields.find((field) => invalid.includes(field.key));
+  const environmentNotes = spec.fields
+    .filter(managed)
+    .map((field) => t("notificationChannelEnvironmentNote", field.env ?? spec.label));
+  const status = firstInvalid
+    ? { text: t(firstInvalid.invalidKey), failed: true }
+    : test.kind === "done"
+      ? test.result.ok
+        ? { text: t("notificationChannelTestSent"), failed: false }
+        : { text: failureText(test.result.reason), failed: true }
+      : test.kind === "error"
+        ? { text: t("notificationChannelTestFailed", spec.label), failed: true }
+        : environmentNotes.length > 0
+          ? { text: environmentNotes.join(" "), failed: false }
+          : undefined;
+
+  const testButton = (
+    <button
+      type="button"
+      data-notification-test
+      disabled={!canTest}
+      onClick={() => void sendTest()}
+      className={BUTTON_CLASS}
+    >
+      {t("notificationChannelTestButton")}
+    </button>
+  );
+
+  return (
+    <div data-notification-channel={spec.id} className="py-2.5">
+      <div className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">
+        {t(spec.titleKey)}
+      </div>
+      <div className="mt-0.5 max-w-[46ch] text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+        {t(spec.descriptionKey)}
+      </div>
+      {spec.fields.map((field, index) => (
+        <div key={field.key} className="mt-2 flex items-center gap-2">
+          <input
+            type="password"
+            data-notification-field={field.key}
+            aria-label={t(field.labelKey ?? spec.titleKey)}
+            placeholder={field.placeholder}
+            maxLength={field.maxLength}
+            autoComplete="off"
+            spellCheck={false}
+            data-1p-ignore
+            data-lpignore="true"
+            disabled={managed(field)}
+            value={managed(field) ? "" : (drafts[field.key] ?? "")}
+            aria-invalid={invalid.includes(field.key)}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              setDrafts((current) => ({ ...current, [field.key]: value }));
+              setInvalid((keys) => keys.filter((key) => key !== field.key));
+            }}
+            onBlur={(event) => commit(field, event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") commit(field, event.currentTarget.value);
+            }}
+            className={FIELD_CLASS}
+          />
+          {index === spec.fields.length - 1 ? testButton : null}
+        </div>
+      ))}
+      <div
+        data-notification-status
+        aria-live="polite"
+        className={cn(
+          "mt-1.5 text-[11px] leading-snug",
+          status?.failed ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400",
+        )}
+      >
+        {status?.text}
+      </div>
+    </div>
+  );
+}

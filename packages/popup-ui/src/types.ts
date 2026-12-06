@@ -12,6 +12,7 @@ import type {
   SupportedLocale,
   TwitchExtensionProviderId,
 } from "@lurkloot/shared/models";
+import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import type { SettingsExportPayload } from "@lurkloot/shared/settingsExport";
 import type { CampaignFarmingEvaluation } from "@lurkloot/shared/campaignFarming";
 import type { CampaignSection } from "@lurkloot/shared/campaignFilters";
@@ -293,10 +294,10 @@ export interface PopupAdapter {
   // is the extension. A host that farms without a browser (the CLI app)
   // declares each flag, and the popup leaves out what depends on a false one.
   hostCapabilities?: Readonly<PopupHostCapabilities>;
-  // Optional: true when the host sets the Discord webhook itself (the CLI's
-  // LURKLOOT_DISCORD_WEBHOOK_URL), so the setting is read-only and its value
-  // never reaches the popup.
-  discordWebhookManagedByHost?: boolean;
+  // Optional: per notification channel, the fields the host sets itself (such
+  // as the CLI's LURKLOOT_DISCORD_WEBHOOK_URL). They are read-only, and their
+  // values never reach the popup.
+  hostManagedNotificationFields?: Partial<Record<NotificationChannelId, readonly string[]>>;
 }
 
 export interface PopupInitialState {

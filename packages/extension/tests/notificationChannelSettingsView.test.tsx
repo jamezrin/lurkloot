@@ -1,0 +1,309 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NotificationTestResult, RuntimeMessage } from "@lurkloot/shared/messages";
+import {
+  NOTIFICATION_CHANNELS,
+  type NotificationChannelSpec,
+} from "@lurkloot/shared/notificationChannels";
+import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
+import type { PopupAdapter } from "../../popup-ui/src/types";
+import { NotificationChannelSettings } from "../../popup-ui/src/notificationChannelSettings";
+import en from "../../locales/messages/en.json";
+
+const messages = en as Record<string, { message: string }>;
+const t = (key: string, substitutions?: string | string[]) => {
+  const values = substitutions === undefined ? [] : [substitutions].flat();
+  return (messages[key]?.message ?? key).replace(/\$(\d)/g, (_, n) => values[Number(n) - 1] ?? "");
+};
+const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
+const discord = NOTIFICATION_CHANNELS.discord;
+
+let root: Root | undefined;
+afterEach(() => {
+  if (root) act(() => root?.unmount());
+  root = undefined;
+  vi.unstubAllGlobals();
+});
+
+function mount<C>(
+  spec: NotificationChannelSpec<C>,
+  props: { config: C; managedFields?: readonly string[] },
+  answer: () => Promise<NotificationTestResult> = async () => ({ ok: true }),
+) {
+  document.body.innerHTML = "<div id=app></div>";
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const onChange = vi.fn(async (_patch: Partial<C>) => undefined);
+  const send = vi.fn(async (_message: RuntimeMessage) => answer());
+  const adapter = { send } as unknown as PopupAdapter;
+  const container = document.getElementById("app")!;
+  const render = (config: C) =>
+    root!.render(
+      <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+        <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+          <NotificationChannelSettings
+            spec={spec}
+            config={config}
+            managedFields={props.managedFields ?? []}
+            onChange={onChange}
+          />
+        </I18nContext.Provider>
+      </PopupRuntimeContext.Provider>,
+    );
+  act(() => {
+    root = createRoot(container);
+    render(props.config);
+  });
+  const field = (key: string) =>
+    container.querySelector(`[data-notification-field="${key}"]`) as HTMLInputElement;
+  const button = container.querySelector("[data-notification-test]") as HTMLButtonElement;
+  const status = () => container.querySelector("[data-notification-status]")!.textContent;
+  return {
+    container,
+    field,
+    button,
+    status,
+    onChange,
+    send,
+    rerender: (config: C) => act(() => render(config)),
+  };
+}
+
+const mountDiscord = (
+  url: string,
+  managedFields?: readonly string[],
+  answer?: () => Promise<NotificationTestResult>,
+) => {
+  const mounted = mount(
+    discord,
+    { config: { webhookUrl: url }, ...(managedFields ? { managedFields } : {}) },
+    answer,
+  );
+  return { ...mounted, input: mounted.field("webhookUrl") };
+};
+
+function type(input: HTMLInputElement, value: string): void {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
+}
+
+async function click(button: HTMLButtonElement): Promise<void> {
+  await act(async () => {
+    button.click();
+  });
+}
+
+describe("Discord channel settings", () => {
+  it("shows the channel's title and description", () => {
+    const { container, input } = mountDiscord("");
+    expect(container.textContent).toContain(t("notificationChannelDiscordTitle"));
+    expect(container.textContent).toContain(t("notificationChannelDiscordDescription"));
+    expect(input.getAttribute("aria-label")).toBe(t("notificationChannelDiscordTitle"));
+  });
+
+  it("masks the URL and saves a valid one in canonical form", () => {
+    const { input, onChange } = mountDiscord("");
+    expect(input.type).toBe("password");
+    type(
+      input,
+      ` https://discordapp.com/api/v10/webhooks/123456789012345678/AbC_def-1234567890123456 `,
+    );
+    expect(onChange).toHaveBeenCalledWith({ webhookUrl: WEBHOOK });
+  });
+
+  it("shows an invalid URL and never saves it", () => {
+    const { input, onChange, status, button } = mountDiscord("");
+    type(input, "https://example.com/api/webhooks/123456789012345678/AbC_def-1234567890123456");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(status()).toBe(t("notificationChannelDiscordWebhookUrlInvalid"));
+    expect(button.disabled).toBe(true);
+  });
+
+  it("clears the webhook when emptied", () => {
+    const { input, onChange } = mountDiscord(WEBHOOK);
+    type(input, "");
+    expect(onChange).toHaveBeenCalledWith({ webhookUrl: "" });
+  });
+
+  it("does not save a value that is already saved", () => {
+    const { input, onChange } = mountDiscord(WEBHOOK);
+    type(input, ` ${WEBHOOK} `);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("tests only a saved webhook", () => {
+    expect(mountDiscord("").button.disabled).toBe(true);
+    expect(mountDiscord(WEBHOOK).button.disabled).toBe(false);
+  });
+
+  it.each([
+    [{ ok: true } as const, t("notificationChannelTestSent")],
+    [
+      { ok: false, reason: "unauthorized", status: 404 } as const,
+      t("notificationChannelDiscordUnauthorized"),
+    ],
+    [{ ok: false, reason: "invalid_config" } as const, t("notificationChannelDiscordUnauthorized")],
+    [
+      { ok: false, reason: "rate_limited", retryAfterSeconds: 30 } as const,
+      "Discord is limiting messages. Try again in a minute.",
+    ],
+    [
+      { ok: false, reason: "timeout" } as const,
+      "Could not reach Discord. Check the connection and try again.",
+    ],
+    [
+      { ok: false, reason: "rejected", status: 400 } as const,
+      "Discord did not accept the test message.",
+    ],
+  ])("reports %j inline", async (result, text) => {
+    const { button, send, status } = mountDiscord(WEBHOOK, undefined, async () => result);
+    await click(button);
+    expect(send).toHaveBeenCalledWith({ type: "testNotificationChannel", channel: "discord" });
+    expect(status()).toBe(text);
+  });
+
+  it("reports a failed request inline", async () => {
+    const { button, status } = mountDiscord(WEBHOOK, undefined, async () => {
+      throw new Error("offline");
+    });
+    await click(button);
+    expect(status()).toBe("Discord did not accept the test message.");
+  });
+
+  it("is read-only when the host sets it, and can still be tested", async () => {
+    const { input, button, status, send } = mountDiscord("", ["webhookUrl"]);
+    expect(input.disabled).toBe(true);
+    expect(input.value).toBe("");
+    expect(status()).toBe(
+      "Set by LURKLOOT_DISCORD_WEBHOOK_URL where Lurkloot runs. Change it there.",
+    );
+    await click(button);
+    expect(send).toHaveBeenCalledWith({ type: "testNotificationChannel", channel: "discord" });
+  });
+});
+
+// A channel with two fields, to show the view is drawn from the spec alone.
+interface PagerConfig {
+  token: string;
+  room: string;
+}
+
+const pager: NotificationChannelSpec<PagerConfig> = {
+  // The view only sends the id back in the test message.
+  id: "pager" as never,
+  label: "Pager",
+  defaults: { token: "", room: "" },
+  fields: [
+    {
+      key: "token",
+      kind: "secret",
+      maxLength: 40,
+      placeholder: "token",
+      env: "PAGER_TOKEN",
+      invalidKey: "pagerTokenInvalid",
+      labelKey: "pagerToken",
+    },
+    {
+      key: "room",
+      kind: "secret",
+      maxLength: 20,
+      placeholder: "room",
+      invalidKey: "pagerRoomInvalid",
+      labelKey: "pagerRoom",
+    },
+  ],
+  titleKey: "pagerTitle",
+  descriptionKey: "pagerDescription",
+  unauthorizedKey: "pagerUnauthorized",
+  parse(raw) {
+    const value = raw as Record<string, unknown>;
+    const issues: { field: string; message: string }[] = [];
+    const token = String(value.token ?? "").trim();
+    const room = String(value.room ?? "")
+      .trim()
+      .toLowerCase();
+    if (token && !/^t-\d+$/.test(token)) issues.push({ field: "token", message: "is not a token" });
+    if (room && !/^[a-z]+$/.test(room)) issues.push({ field: "room", message: "is not a room" });
+    return issues.length ? { ok: false, issues } : { ok: true, config: { token, room } };
+  },
+  isConfigured: (config) => config.token !== "" && config.room !== "",
+};
+
+describe("a channel with several fields", () => {
+  it("renders a labelled, masked input per field and one test button", () => {
+    const { container, field } = mount(pager, { config: { token: "", room: "" } });
+    expect(field("token").type).toBe("password");
+    expect(field("token").getAttribute("aria-label")).toBe("pagerToken");
+    expect(field("token").maxLength).toBe(40);
+    expect(field("room").getAttribute("aria-label")).toBe("pagerRoom");
+    expect(container.querySelectorAll("[data-notification-test]")).toHaveLength(1);
+    expect(container.textContent).toContain("pagerTitle");
+  });
+
+  it("patches only the field that changed, in canonical form", () => {
+    const { field, onChange } = mount(pager, { config: { token: "t-1", room: "" } });
+    type(field("room"), " Lobby ");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ room: "lobby" });
+  });
+
+  it("names the field that does not parse, and keeps the other's draft", () => {
+    const { field, status, onChange, button } = mount(pager, {
+      config: { token: "t-1", room: "lobby" },
+    });
+    type(field("token"), "nope");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field("token").getAttribute("aria-invalid")).toBe("true");
+    expect(field("room").getAttribute("aria-invalid")).toBe("false");
+    expect(status()).toBe("pagerTokenInvalid");
+    expect(button.disabled).toBe(true);
+  });
+
+  it("tests only once every field is saved and the channel is configured", () => {
+    expect(mount(pager, { config: { token: "t-1", room: "" } }).button.disabled).toBe(true);
+    expect(mount(pager, { config: { token: "t-1", room: "lobby" } }).button.disabled).toBe(false);
+  });
+
+  it("makes only the host's fields read-only", async () => {
+    const { field, status, button, send } = mount(pager, {
+      config: { token: "", room: "lobby" },
+      managedFields: ["token"],
+    });
+    expect(field("token").disabled).toBe(true);
+    expect(field("room").disabled).toBe(false);
+    expect(status()).toBe("Set by PAGER_TOKEN where Lurkloot runs. Change it there.");
+    await click(button);
+    expect(send).toHaveBeenCalledWith({ type: "testNotificationChannel", channel: "pager" });
+  });
+
+  it("names the channel in the generic failure copy", async () => {
+    const { button, status } = mount(
+      pager,
+      { config: { token: "t-1", room: "lobby" } },
+      async () => ({
+        ok: false,
+        reason: "network",
+      }),
+    );
+    await click(button);
+    expect(status()).toBe("Could not reach Pager. Check the connection and try again.");
+  });
+
+  it("uses the channel's own copy for a setup the service refuses", async () => {
+    const { button, status } = mount(
+      pager,
+      { config: { token: "t-1", room: "lobby" } },
+      async () => ({
+        ok: false,
+        reason: "unauthorized",
+      }),
+    );
+    await click(button);
+    expect(status()).toBe("pagerUnauthorized");
+  });
+});

@@ -5,6 +5,7 @@ import { openHttpsLink, Popup, type PopupAdapter, type PopupWindowFrame } from "
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
 import type { LanguageOverride } from "@lurkloot/shared/models";
+import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import { AccountsView } from "./accounts";
 import { type DesktopUpdate, INSTALL_UPDATE_LINK, onDesktopUpdate } from "./desktopHost";
 import { createHttpPopupAdapter } from "./adapter";
@@ -17,7 +18,11 @@ import type { TokenRequest } from "./tokenPrompt";
 type Phase =
   | { kind: "connecting" }
   | { kind: "unreachable" }
-  | { kind: "ready"; version: string; discordWebhookManagedByHost: boolean };
+  | {
+      kind: "ready";
+      version: string;
+      hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
+    };
 
 // How long a request error stays up unless dismissed.
 const NOTICE_MS = 8000;
@@ -67,8 +72,12 @@ export function App({
         kind: "ready",
         version: session.version,
         // Fixed for the life of the serve process, like the variable itself.
-        discordWebhookManagedByHost:
-          session.notificationChannels?.discord?.environmentFields.includes("webhookUrl") ?? false,
+        hostManagedNotificationFields: Object.fromEntries(
+          Object.entries(session.notificationChannels ?? {}).map(([id, channel]) => [
+            id,
+            channel?.environmentFields ?? [],
+          ]),
+        ),
       });
     } catch {
       // Any failure here, a refused Host or Origin included, leaves the app
@@ -106,7 +115,8 @@ export function App({
   }, [catalogs.locale, catalogs.dir]);
 
   const version = phase.kind === "ready" ? phase.version : undefined;
-  const discordWebhookManagedByHost = phase.kind === "ready" && phase.discordWebhookManagedByHost;
+  const hostManagedNotificationFields =
+    phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
   const adapter = useMemo<PopupAdapter | undefined>(
     () =>
       version === undefined
@@ -133,7 +143,7 @@ export function App({
                 }
               },
             }),
-            discordWebhookManagedByHost,
+            ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
             compatibilityRegistry: COMPATIBILITY_REGISTRY,
             // The CLI host, signed in the recommended way: Twitch's browser
             // sign-in, which is the Android client. The control plane does
@@ -143,7 +153,7 @@ export function App({
           },
     [
       client,
-      discordWebhookManagedByHost,
+      hostManagedNotificationFields,
       initialCatalogs.browserMessage,
       onLanguageChange,
       storage,

@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Toplanacak tüm droplar bittiğinde haber ver."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Discord webhook'u"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Yukarıdaki uyarıları bir Discord kanalına da gönderin. Kanalın Entegrasyonlar ayarlarından webhook URL'sini yapıştırın ya da boş bırakın. URL'si olan herkes bu kanala mesaj gönderebilir."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "Bu bir Discord webhook URL'si değil. Kanalın Entegrasyonlar ayarlarından kopyalayın; https://discord.com/api/webhooks/ ile başlar."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Test gönder"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Test mesajı gönderildi. Kanalı kontrol edin."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord bu webhook'u artık kabul etmiyor. Silinmiş olabilir; yeni bir URL yapıştırın."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord bu webhook'a gelen mesajları sınırlıyor. Bir dakika sonra tekrar deneyin."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 mesaj gönderimini sınırlıyor. Bir dakika sonra tekrar deneyin."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Discord'a ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin."
+  "notificationChannelTestUnreachable": {
+    "message": "$1 ile bağlantı kurulamadı. Bağlantınızı kontrol edip tekrar deneyin."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord test mesajını kabul etmedi."
+  "notificationChannelTestFailed": {
+    "message": "$1 test mesajını kabul etmedi."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Lurkloot'un çalıştığı yerde LURKLOOT_DISCORD_WEBHOOK_URL ile ayarlanır. Değiştirmek için orada düzenleyin."
+  "notificationChannelEnvironmentNote": {
+    "message": "Lurkloot'un çalıştığı yerde $1 ile ayarlanır. Değiştirmek için orada düzenleyin."
   },
   "dropsSettingsDescription": {
     "message": "Talep etme, uygunluk, öncelikler ve kampanya görünürlüğü."

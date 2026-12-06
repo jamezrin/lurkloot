@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "وقتی همهٔ کمپین‌های فعال تمام شدند، اعلان بده."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "وب‌هوک Discord"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "هشدارهای بالا را همچنین به یک کانال Discord ارسال کنید. نشانی وب‌هوک کانال را از تنظیمات Integrations آن بچسبانید، یا این بخش را خالی بگذارید. هرکس این نشانی را داشته باشد می‌تواند در آن کانال پیام بفرستد."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "این نشانی وب‌هوک Discord نیست. آن را از تنظیمات Integrations کانال کپی کنید؛ با https://discord.com/api/webhooks/ شروع می‌شود."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "ارسال آزمایشی"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "پیام آزمایشی ارسال شد. کانال را بررسی کنید."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord دیگر این وب‌هوک را نمی‌پذیرد. ممکن است حذف شده باشد؛ نشانی جدید را بچسبانید."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord ارسال پیام به این وب‌هوک را محدود کرده است. یک دقیقهٔ دیگر دوباره امتحان کنید."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 ارسال پیام‌ها را محدود کرده است. یک دقیقهٔ دیگر دوباره امتحان کنید."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "به Discord وصل نشد. اتصال را بررسی کنید و دوباره امتحان کنید."
+  "notificationChannelTestUnreachable": {
+    "message": "اتصال به $1 برقرار نشد. اتصال را بررسی کنید و دوباره امتحان کنید."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord پیام آزمایشی را نپذیرفت."
+  "notificationChannelTestFailed": {
+    "message": "$1 پیام آزمایشی را نپذیرفت."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "با متغیر LURKLOOT_DISCORD_WEBHOOK_URL در محلی که Lurkloot اجرا می‌شود تنظیم شده است. برای تغییر، همان‌جا آن را عوض کنید."
+  "notificationChannelEnvironmentNote": {
+    "message": "با متغیر $1 در محلی که Lurkloot اجرا می‌شود تنظیم شده است. برای تغییر، همان‌جا آن را عوض کنید."
   },
   "dropsSettingsDescription": {
     "message": "دریافت، واجد شرایط بودن، اولویت‌ها و نمایش کمپین‌ها."

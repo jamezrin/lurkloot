@@ -665,35 +665,35 @@
   "noDropsLeftDescription": {
     "message": "Notify when all active campaigns are exhausted."
   },
-  "discordWebhookTitle": {
+  "notificationChannelDiscordTitle": {
     "message": "Discord webhook"
   },
-  "discordWebhookDescription": {
+  "notificationChannelDiscordDescription": {
     "message": "Also post the alerts above to a Discord channel. Paste the channel's webhook URL from its Integrations settings, or leave it empty. Anyone with the URL can post to that channel."
   },
-  "discordWebhookInvalid": {
+  "notificationChannelDiscordWebhookUrlInvalid": {
     "message": "That is not a Discord webhook URL. Copy it from the channel's Integrations settings; it starts with https://discord.com/api/webhooks/."
   },
-  "discordWebhookTestButton": {
+  "notificationChannelTestButton": {
     "message": "Send test"
   },
-  "discordWebhookTestSent": {
+  "notificationChannelTestSent": {
     "message": "Test message sent. Check the channel."
   },
-  "discordWebhookTestGone": {
+  "notificationChannelDiscordUnauthorized": {
     "message": "Discord no longer accepts this webhook. It may have been deleted; paste a new URL."
   },
-  "discordWebhookTestRateLimited": {
-    "message": "Discord is limiting messages to this webhook. Try again in a minute."
+  "notificationChannelTestRateLimited": {
+    "message": "$1 is limiting messages. Try again in a minute."
   },
-  "discordWebhookTestUnreachable": {
-    "message": "Could not reach Discord. Check the connection and try again."
+  "notificationChannelTestUnreachable": {
+    "message": "Could not reach $1. Check the connection and try again."
   },
-  "discordWebhookTestFailed": {
-    "message": "Discord did not accept the test message."
+  "notificationChannelTestFailed": {
+    "message": "$1 did not accept the test message."
   },
-  "discordWebhookEnvironmentNote": {
-    "message": "Set by LURKLOOT_DISCORD_WEBHOOK_URL where Lurkloot runs. Change it there."
+  "notificationChannelEnvironmentNote": {
+    "message": "Set by $1 where Lurkloot runs. Change it there."
   },
   "dropsSettingsDescription": {
     "message": "Claiming, eligibility, priorities, and campaign visibility."
