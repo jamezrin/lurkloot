@@ -85,6 +85,17 @@ describe("watchlist view", () => {
     );
   });
 
+  it("finds a listed channel by its login even when it shows a display name", () => {
+    const { container, onChange } = mount([{ id: "lootforge", name: "루트포지", live: true }]);
+
+    submit(container, "LootForge");
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(container.querySelector("[data-watchlist-notice]")?.textContent).toBe(
+      "watchlistDuplicate:lootforge",
+    );
+  });
+
   it("closes the field and says why once the list is full", () => {
     const full = Array.from({ length: IDLE_WATCHLIST_LIMIT }, (_, index) =>
       streamer(`channel${index}`),
@@ -263,6 +274,7 @@ describe("watchlist watch-streak controls (#897)", () => {
 });
 
 describe("watchlist rows from the Watchlist status (#1124)", () => {
+  const POLL_NOW = Date.parse("2026-12-05T12:01:00.000Z");
   const idle = { platform: "kick", status: "idle" } as WatchSession;
   const poll: WatchlistStatusPoll = {
     lastCheckedAt: "2026-12-05T12:00:00.000Z",
@@ -282,7 +294,7 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
   };
 
   it("marks a live channel live even when it is not the one being watched", () => {
-    expect(streamerItemFromFallback("Dano", idle, t, poll)).toEqual({
+    expect(streamerItemFromFallback("Dano", idle, t, poll, POLL_NOW)).toEqual({
       id: "Dano",
       name: "Dano",
       live: true,
@@ -293,8 +305,20 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
 
   it("shows no badge for an offline channel or one the platform did not answer for", () => {
     for (const name of ["quiet", "unknown", "never-read"]) {
-      expect(streamerItemFromFallback(name, idle, t, poll)).toMatchObject({ live: false });
+      expect(streamerItemFromFallback(name, idle, t, poll, POLL_NOW)).toMatchObject({
+        live: false,
+      });
     }
+  });
+
+  it("shows no badge for an answer too old to trust, such as one left by a platform turned off", () => {
+    const now = Date.parse("2026-12-05T12:00:00.000Z");
+    expect(streamerItemFromFallback("dano", idle, t, poll, now + 9 * 60_000)).toMatchObject({
+      live: true,
+    });
+    expect(streamerItemFromFallback("dano", idle, t, poll, now + 11 * 60_000)).toMatchObject({
+      live: false,
+    });
   });
 
   it("prefers the watched session's own numbers for the channel being watched", () => {
@@ -303,7 +327,7 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       status: "watching",
       channel: { username: "dano", displayName: "Dano", categoryName: "Rust", viewerCount: 5 },
     } as WatchSession;
-    expect(streamerItemFromFallback("dano", watching, t, poll)).toMatchObject({
+    expect(streamerItemFromFallback("dano", watching, t, poll, POLL_NOW)).toMatchObject({
       live: true,
       subtitle: "Rust",
       viewers: 5,

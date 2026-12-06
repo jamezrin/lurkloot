@@ -1980,11 +1980,16 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   entry on every attempt, answered or not, so a failing channel waits for the interval like the rest.
   `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it is under 10 minutes
   old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
-  longer in the Watchlist. Like account progress, it holds no lock while reading, commits under the
-  platform lock, is display only (a failure is a debug diagnostic), and is aborted by shutdown and
-  host reset.
+  longer in the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
+  Like account progress, it holds no lock while reading, commits under the platform lock, and is
+  display only (a failure is a debug diagnostic). Every abort (shutdown, host reset) moves an abort
+  generation that a poll captures before it loads settings and state; a poll whose loads, read or
+  commit straddle an abort, or that runs while a reset holds `observersOpen` closed, neither reads
+  nor commits.
 - **Popup**: `streamerItemFromFallback` (`popup-ui/src/viewModels.ts`) prefers the watched session's
-  own numbers for the channel being watched, and otherwise the stored answer.
+  own numbers for the channel being watched, and otherwise the stored answer while
+  `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
+  up as live. Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
 

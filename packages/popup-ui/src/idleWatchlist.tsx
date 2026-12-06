@@ -82,7 +82,8 @@ export function IdleWatchlistPanel({
       if (value.trim()) setNotice(t("watchlistInvalid"));
       return;
     }
-    if (streamers.some((streamer) => streamer.name.toLowerCase() === username)) {
+    // The id is the login; the name can be a display name that differs from it.
+    if (streamers.some((streamer) => streamer.id.toLowerCase() === username)) {
       setNotice(t("watchlistDuplicate", username));
       return;
     }

@@ -7,6 +7,7 @@ import type {
   WatchSession,
   WatchlistStatusPoll,
 } from "@lurkloot/shared/models";
+import { freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
 import {
   NO_CATEGORY_ID,
   categoryListIndex,
@@ -510,6 +511,7 @@ export function streamerItemFromFallback(
   session: WatchSession,
   t: TFunction,
   watchlistStatus?: WatchlistStatusPoll,
+  now = Date.now(),
 ): StreamerItem {
   const channel = session.channel;
   // The channel being watched has the freshest numbers: the session's own.
@@ -526,7 +528,12 @@ export function streamerItemFromFallback(
       viewers: channel.viewerCount,
     };
   }
-  const status = watchlistStatus?.channels[username.trim().toLowerCase()]?.status;
+  // An answer is shown only while fresh: reads stop when the platform is turned
+  // off, and the last answer must not stay up as if it were current.
+  const status = freshWatchlistStatus(
+    watchlistStatus?.channels[username.trim().toLowerCase()],
+    now,
+  );
   if (!status?.live) {
     return {
       id: username,

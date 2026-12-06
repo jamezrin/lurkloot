@@ -256,6 +256,46 @@ describe("Watchlist status job", () => {
     expect(env.state.watchlistStatus?.kick).toBeUndefined();
   });
 
+  it("never reads for a poll that shutdown or a host reset overtook while it loaded", async () => {
+    for (const stop of [
+      (env: ReturnType<typeof harness>) => env.controller.shutdown(),
+      (env: ReturnType<typeof harness>) => env.controller.prepareForHostReset(),
+    ]) {
+      const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+        initialState: state(),
+      });
+      env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({ dano: live }));
+
+      // Stopped while the job is still loading settings and state, before it
+      // has registered a read of its own to abort.
+      const polling = runJob(env);
+      const stopping = stop(env);
+      await Promise.all([polling, stopping]);
+
+      expect(env.kick.fetchWatchlistStatus).not.toHaveBeenCalled();
+      expect(env.state.watchlistStatus?.kick).toBeUndefined();
+    }
+  });
+
+  it("commits nothing from a read that a host reset overtook", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    const read = deferred<Answers>();
+    env.kick.fetchWatchlistStatus = vi.fn(async () => read.promise);
+
+    const reading = runJob(env);
+    await vi.waitFor(() => expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce());
+    await env.controller.prepareForHostReset();
+    read.resolve({ dano: live });
+    await reading;
+
+    expect(env.state.watchlistStatus?.kick).toBeUndefined();
+    // Polling resumes once the reset is over.
+    await runJob(env);
+    expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledTimes(2);
+  });
+
   it("asks over hours of minute fires at most once per interval", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-12-05T12:00:00Z"), toFake: ["Date"] });
     const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {

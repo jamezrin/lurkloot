@@ -1486,8 +1486,15 @@ export function PopupFrame({
     subscriptionChoice,
   };
   const watchlistChannels = settings.platform[platform].watchlistChannels;
+  const watchlistStatusNow = Date.now();
   const idleWatchlist = watchlistChannels.map((username) =>
-    streamerItemFromFallback(username, session, t, snapshot.state.watchlistStatus?.[platform]),
+    streamerItemFromFallback(
+      username,
+      session,
+      t,
+      snapshot.state.watchlistStatus?.[platform],
+      watchlistStatusNow,
+    ),
   );
   const screenshotWatchlist = watchlistShot
     ? idleWatchlist.map((item) => {

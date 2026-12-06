@@ -8,6 +8,10 @@ import {
   type WatchlistStatusPoll,
 } from "@lurkloot/shared/models";
 import { errorMessage } from "@lurkloot/shared/errors";
+import {
+  freshWatchlistStatus,
+  WATCHLIST_STATUS_POLL_INTERVAL_MS,
+} from "@lurkloot/shared/watchlistStatus";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { WATCHLIST_STATUS_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
@@ -21,12 +25,6 @@ import type { ControllerCalls } from "./types";
 // status, a platform error or a backoff. How a platform answers belongs to the
 // adapter's optional fetchWatchlistStatus.
 
-// A live badge does not need to be fresher than this, and Kick has no batch
-// lookup, so each read there costs a request per channel.
-const WATCHLIST_STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000;
-// An answer older than this is dropped rather than shown: after two missed
-// reads the row shows no badge instead of a stale one.
-const WATCHLIST_STATUS_MAX_AGE_MS = 2 * WATCHLIST_STATUS_POLL_INTERVAL_MS;
 // The job only compares stamps until a read is due, so a channel just added to
 // the Watchlist is read within a minute.
 const WATCHLIST_STATUS_JOB_PERIOD_MINUTES = 1;
@@ -86,15 +84,8 @@ function nextWatchlistStatusPoll(
       continue;
     }
     const kept = previous?.channels[login];
-    const fetchedAt = Date.parse(kept?.fetchedAt ?? "");
-    const fresh =
-      kept?.status
-      && Number.isFinite(fetchedAt)
-      && fetchedAt <= now
-      && now - fetchedAt < WATCHLIST_STATUS_MAX_AGE_MS;
-    channels[login] = fresh
-      ? { checkedAt, status: kept.status, fetchedAt: kept.fetchedAt }
-      : { checkedAt };
+    const status = freshWatchlistStatus(kept, now);
+    channels[login] = status ? { checkedAt, status, fetchedAt: kept?.fetchedAt } : { checkedAt };
   }
   return { lastCheckedAt: checkedAt, channels };
 }
@@ -130,6 +121,15 @@ export function createWatchlistStatus<S extends EngineSettings>(
   const reading = new Map<Platform, AbortController>();
   // Platforms whose adapter cannot read channel status.
   const unsupported = new Set<Platform>();
+  // Moved by every abort (shutdown, host reset). A poll captures it before it
+  // loads anything, so one whose loads or read straddle an abort, including one
+  // that had not registered a read yet, never reads or commits.
+  let abortGeneration = 0;
+  const current = (generation: number) =>
+    generation === abortGeneration
+    && !lifecycleSlice.controllerShutdown
+    // Closed for the length of a host reset, as for claim commits.
+    && lifecycleSlice.observersOpen;
 
   async function ensureWatchlistStatusJob(): Promise<void> {
     await ports.jobs.ensure(WATCHLIST_STATUS_ALARM_NAME, {
@@ -138,15 +138,18 @@ export function createWatchlistStatus<S extends EngineSettings>(
   }
 
   function abortWatchlistStatusPolls(reason: string): void {
+    abortGeneration += 1;
     for (const operation of reading.values()) operation.abort(new Error(reason));
   }
 
   async function runWatchlistStatusPolls(): Promise<void> {
-    if (lifecycleSlice.controllerShutdown) return;
+    const generation = abortGeneration;
+    if (!current(generation)) return;
     const [settings, state] = await Promise.all([
       ports.storage.loadSettings(),
       ports.storage.loadState(),
     ]);
+    if (!current(generation)) return;
     const now = Date.now();
     await Promise.all(
       PLATFORMS.filter(
@@ -154,11 +157,11 @@ export function createWatchlistStatus<S extends EngineSettings>(
           !unsupported.has(platform)
           && !reading.has(platform)
           && watchlistStatusWanted(settings, state, platform, now),
-      ).map((platform) => readPlatform(platform, settings)),
+      ).map((platform) => readPlatform(platform, settings, generation)),
     );
   }
 
-  async function readPlatform(platform: Platform, settings: S): Promise<void> {
+  async function readPlatform(platform: Platform, settings: S, generation: number): Promise<void> {
     const operation = new AbortController();
     reading.set(platform, operation);
     try {
@@ -184,7 +187,7 @@ export function createWatchlistStatus<S extends EngineSettings>(
           });
         }
         adapter?.flushRouteDiagnostics?.(emit);
-        if (operation.signal.aborted || lifecycleSlice.controllerShutdown) return;
+        if (operation.signal.aborted || !current(generation)) return;
         const answered = logins.filter((login) => answers[login]).length;
         if (answered < logins.length) {
           emit({
@@ -210,7 +213,7 @@ export function createWatchlistStatus<S extends EngineSettings>(
                 ),
               },
             },
-            () => !operation.signal.aborted,
+            () => !operation.signal.aborted && current(generation),
           );
         }, [platform]);
         await reportBestEffort(events);
