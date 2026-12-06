@@ -1425,7 +1425,27 @@ strategy, then name and id, and last the unlinked campaigns of a platform set to
 farm them last. Channel ordering within the selected campaign is also shared.
 Allow-listed channels rank first. With `preferKnownChannels` (on by default),
 Watchlist channels rank ahead of live follows, and live follows rank ahead of
-other channels. Viewer count breaks ties. Per-platform excluded drop channels
+other channels. Viewer count breaks ties. The same ranking holds while a drop
+is farmed: when a channel of a better rank is observed live for the campaign
+being farmed, the current watch moves to it (`higher_priority_watchlist` for a
+Watchlist channel, `target_changed` for a follow). The fast path that keeps the
+top campaign without a search first looks for such a channel in the snapshot
+(`knownChannelLiveForCampaign`), and `shouldKeepWatching` stops a same-campaign
+watch for one (`knownChannelRanking`). Only a strictly better rank moves the
+watch, so two channels of one rank never trade places, and drop progress, which
+belongs to the account, is kept. A channel the no-progress rotation left is
+recorded on the session (`noProgressChannels`, scoped to the campaign and
+reward) and does not take the watch back for 30 minutes (`NO_PROGRESS_HOLD_MS`).
+The hold is bounded because a stall is only three flat progress readings and
+platforms report progress late, so a channel that earns can be marked too.
+Each further stall on the same channel for the same reward doubles the hold, up
+to four hours (`NO_PROGRESS_HOLD_MAX_MS`): a campaign can earn on fewer channels
+than its allow list says, for example one restricted only in its description,
+and retrying such a channel every half hour costs minutes each time. A channel
+that earns a minute loses its entry. Selection can still fall back to a held
+channel when no other channel qualifies. `scheduler.test.ts` ("known channels take over
+the drop being farmed") covers both paths and Kick-style batched discovery.
+Per-platform excluded drop channels
 filter campaign and supplemental provider candidates; explicitly listed
 Watchlist channels remain available for idle watching. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`

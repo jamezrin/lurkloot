@@ -20,8 +20,9 @@ import {
   type StopPageContextTabs,
 } from "@lurkloot/core/scheduler";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
+import { farming, harness } from "./helpers/backgroundController";
 import { runSchedulerTick, type SchedulerMockAdapter } from "./helpers/schedulerTick";
-import type { PlatformAdapter } from "@lurkloot/core/adapter";
+import type { ChannelCheckRequest, PlatformAdapter } from "@lurkloot/core/adapter";
 import {
   createTabRegistry,
   forgetManagedPageContextTabs,
@@ -2894,6 +2895,409 @@ describe("scheduler tick", () => {
         ),
       }),
     );
+  });
+
+  describe("known channels take over the drop being farmed", () => {
+    // "Prefer followed and Watchlist channels" must decide where a drop is farmed
+    // for as long as it is farmed, not only where farming starts. The reported
+    // case: Kick farming a drop on a directory channel while a Watchlist channel
+    // streams the same game stayed on the directory channel indefinitely.
+    const drops = campaign("drops", { platform: "kick", categoryId: "13155" });
+    const kickChannel = (username: string, viewerCount: number): ChannelCandidate =>
+      channel(username, {
+        platform: "kick",
+        url: `https://kick.com/${username}`,
+        viewerCount,
+        isAclMatch: false,
+      });
+    const directory = kickChannel("directory", 5_000);
+    const known = kickChannel("known", 40);
+
+    function watching(current: ChannelCandidate): SchedulerState {
+      return {
+        ...baseState,
+        sessions: {
+          ...baseState.sessions,
+          kick: {
+            platform: "kick",
+            status: "watching",
+            channel: current,
+            campaignId: drops.id,
+            rewardId: "reward-in_progress",
+            offlineChecks: 0,
+            playbackChecks: 0,
+            watchMode: "tabless",
+          },
+        },
+      };
+    }
+
+    async function tick(
+      current: ChannelCandidate,
+      candidates: ChannelCandidate[],
+      options: {
+        campaigns?: DropCampaign[];
+        offline?: string[];
+        followed?: string[];
+        watchlistChannels?: string[];
+        preferKnownChannels?: boolean;
+      } = {},
+    ) {
+      const kick = adapter("kick", options.campaigns ?? [drops], candidates);
+      vi.mocked(kick.checkChannel).mockImplementation(async (candidate, check) => ({
+        live:
+          !options.offline?.includes(`${check?.campaign?.id}:${candidate.username}`)
+          && !options.offline?.includes(candidate.username),
+        categoryMatches: true,
+        campaignMatches: true,
+        candidate,
+      }));
+      if (options.followed) {
+        const followed = options.followed;
+        kick.listFollowedChannels = vi.fn(async () => followed);
+      }
+      return await runSchedulerTick(
+        watching(current),
+        settings({
+          preferKnownChannels: options.preferKnownChannels ?? true,
+          platform: {
+            twitch: { enabled: false, watchlistChannels: [] },
+            kick: { enabled: true, watchlistChannels: options.watchlistChannels ?? ["known"] },
+          },
+        }),
+        { twitch: adapter("twitch", [], []), kick },
+        { platforms: ["kick"] },
+      );
+    }
+
+    it("moves the drop to a live Watchlist channel streaming it", async () => {
+      const result = await tick(directory, [directory, known]);
+
+      expect(result.state.sessions.kick).toMatchObject({
+        status: "watching",
+        campaignId: "drops",
+        rewardId: "reward-in_progress",
+        channel: expect.objectContaining({ username: "known" }),
+        reasonCode: "higher_priority_watchlist",
+      });
+    });
+
+    it("stays when the Watchlist channel is not live", async () => {
+      const result = await tick(directory, [directory, known], { offline: ["known"] });
+
+      expect(result.state.sessions.kick.channel?.username).toBe("directory");
+      expect(result.state.sessions.kick.reasonCode).toBe("keeping_current_watch");
+    });
+
+    it("stays when the setting is off", async () => {
+      const result = await tick(directory, [directory, known], { preferKnownChannels: false });
+
+      expect(result.state.sessions.kick.channel?.username).toBe("directory");
+      expect(result.state.sessions.kick.reasonCode).toBe("keeping_current_watch");
+    });
+
+    it("moves the drop to a live followed channel streaming it", async () => {
+      const result = await tick(directory, [directory, known], {
+        watchlistChannels: [],
+        followed: ["known"],
+      });
+
+      expect(result.state.sessions.kick.channel?.username).toBe("known");
+      expect(result.state.sessions.kick.reasonCode).toBe("target_changed");
+    });
+
+    it("moves from a followed channel to a Watchlist channel", async () => {
+      const followed = kickChannel("followed", 900);
+      const result = await tick(followed, [followed, known], { followed: ["followed"] });
+
+      expect(result.state.sessions.kick.channel?.username).toBe("known");
+      expect(result.state.sessions.kick.reasonCode).toBe("higher_priority_watchlist");
+    });
+
+    it("does not trade one Watchlist channel for another", async () => {
+      const bigger = kickChannel("bigger", 9_000);
+      const result = await tick(known, [bigger, known], { watchlistChannels: ["known", "bigger"] });
+
+      expect(result.state.sessions.kick.channel?.username).toBe("known");
+      expect(result.state.sessions.kick.reasonCode).toBe("keeping_current_watch");
+    });
+
+    it("does not move to a Watchlist channel the user excluded from drops", async () => {
+      const result = await runSchedulerTick(
+        watching(directory),
+        settings({
+          platform: {
+            twitch: { enabled: false, watchlistChannels: [] },
+            kick: { enabled: true, watchlistChannels: ["known"], excludedChannels: ["known"] },
+          },
+        }),
+        { twitch: adapter("twitch", [], []), kick: adapter("kick", [drops], [directory, known]) },
+        { platforms: ["kick"] },
+      );
+
+      expect(result.state.sessions.kick.channel?.username).toBe("directory");
+    });
+
+    it("moves on the full selection path too, when a campaign above it has no channel", async () => {
+      // The fast path only covers the top campaign. Here selection runs, settles
+      // on the current campaign again, and must still hand it to the known channel.
+      const top = campaign("top", {
+        platform: "kick",
+        categoryId: "13155",
+        endsAt: "2098-01-01T00:00:00.000Z",
+      });
+      const campaigns = [top, drops];
+      expect(rankCampaigns(campaigns, settings())[0]?.id).toBe("top");
+
+      const result = await tick(directory, [directory, known], {
+        campaigns,
+        offline: ["top:directory", "top:known"],
+      });
+
+      expect(result.state.sessions.kick).toMatchObject({
+        campaignId: "drops",
+        channel: expect.objectContaining({ username: "known" }),
+        reasonCode: "higher_priority_watchlist",
+      });
+    });
+
+    describe("a known channel that earns nothing", () => {
+      // The no-progress rotation moves a stalled channel's watch elsewhere. A
+      // Watchlist channel must not take it straight back on the next tick, or
+      // the watch cycles between earning and not earning. The hold expires,
+      // though: platforms report progress late, so a channel that earns can be
+      // marked too, and it must not lose the drop for the rest of the reward.
+      const dropsAt = (watchedMinutes: number, rewardId = "reward-in_progress") =>
+        campaign("drops", {
+          platform: "kick",
+          categoryId: "13155",
+          rewards: [{ ...reward(), id: rewardId, watchedMinutes }],
+        });
+
+      async function step(
+        state: SchedulerState,
+        watchedMinutes: number,
+        offline: string[] = [],
+        rewardId?: string,
+      ): Promise<SchedulerState> {
+        const kick = adapter("kick", [dropsAt(watchedMinutes, rewardId)], [directory, known]);
+        vi.mocked(kick.checkChannel).mockImplementation(async (candidate) => ({
+          live: !offline.includes(candidate.username),
+          categoryMatches: true,
+          campaignMatches: true,
+          candidate,
+        }));
+        const result = await runSchedulerTick(
+          state,
+          settings({
+            offlineRetryLimit: 3,
+            platform: {
+              twitch: { enabled: false, watchlistChannels: [] },
+              kick: { enabled: true, watchlistChannels: ["known"] },
+            },
+          }),
+          { twitch: adapter("twitch", [], []), kick },
+          { platforms: ["kick"] },
+        );
+        return result.state;
+      }
+
+      const heldLogins = (state: SchedulerState) =>
+        state.sessions.kick.noProgressChannels?.channels.map(({ login }) => login);
+
+      const stalledOnKnown = (): SchedulerState => {
+        const state = watching(known);
+        state.sessions.kick = {
+          ...state.sessions.kick,
+          noProgressChecks: 2,
+          lastWatchedMinutes: 20,
+        };
+        return state;
+      };
+
+      it("keeps the earning channel instead of handing the watch back", async () => {
+        let state = await step(stalledOnKnown(), 20);
+        expect(state.sessions.kick).toMatchObject({
+          reasonCode: "no_progress",
+          channel: expect.objectContaining({ username: "directory" }),
+          noProgressChannels: {
+            campaignId: "drops",
+            rewardId: "reward-in_progress",
+            channels: [{ login: "known", until: expect.any(String), stalls: 1 }],
+          },
+        });
+
+        // The directory channel earns from here on, and the Watchlist channel
+        // stays live the whole time.
+        for (const minutes of [21, 22, 23, 24, 25]) {
+          state = await step(state, minutes);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+          expect(heldLogins(state)).toEqual(["known"]);
+        }
+      });
+
+      it("hands the watch back once the hold ends", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime("2026-12-01T12:00:00.000Z");
+          let state = await step(stalledOnKnown(), 20);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+
+          vi.setSystemTime("2026-12-01T12:29:00.000Z");
+          state = await step(state, 21);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+
+          // The reported case: the stall was the platform reporting progress
+          // late, and the channel the user follows lost the drop for the whole
+          // ten-hour reward.
+          vi.setSystemTime("2026-12-01T12:31:00.000Z");
+          state = await step(state, 22);
+          expect(state.sessions.kick).toMatchObject({
+            channel: expect.objectContaining({ username: "known" }),
+            reasonCode: "higher_priority_watchlist",
+          });
+          // The stall count stays until the channel earns, so a second stall
+          // would hold it longer.
+          expect(state.sessions.kick.noProgressChannels?.channels).toEqual([
+            { login: "known", until: "2026-12-01T12:30:00.000Z", stalls: 1 },
+          ]);
+
+          // It earns, so the record goes.
+          for (const [time, minutes] of [
+            ["2026-12-01T12:32:00.000Z", 23],
+            ["2026-12-01T12:33:00.000Z", 24],
+          ] as const) {
+            vi.setSystemTime(time);
+            state = await step(state, minutes);
+            expect(state.sessions.kick.channel?.username).toBe("known");
+          }
+          expect(state.sessions.kick.noProgressChannels).toBeUndefined();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("doubles the hold for a channel that stalls again", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime("2026-12-01T12:00:00.000Z");
+          const first = await step(stalledOnKnown(), 20);
+
+          // Later in the same reward the Watchlist channel has the watch again
+          // and stalls again, with the first hold long expired.
+          vi.setSystemTime("2026-12-01T12:40:00.000Z");
+          const again = stalledOnKnown();
+          again.sessions.kick.noProgressChannels = first.sessions.kick.noProgressChannels;
+          const state = await step(again, 20);
+          expect(state.sessions.kick).toMatchObject({
+            channel: expect.objectContaining({ username: "directory" }),
+            reasonCode: "no_progress",
+            noProgressChannels: {
+              channels: [{ login: "known", until: "2026-12-01T13:40:00.000Z", stalls: 2 }],
+            },
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it.each([
+        { stalls: 2, until: "2026-12-01T14:40:00.000Z" },
+        { stalls: 5, until: "2026-12-01T16:40:00.000Z" },
+      ])("holds a channel with $stalls earlier stalls until $until", async ({ stalls, until }) => {
+        // A campaign that earns on one channel only, said only in its
+        // description, keeps failing on the others: each retry holds them
+        // longer, up to four hours.
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          vi.setSystemTime("2026-12-01T12:40:00.000Z");
+          const again = stalledOnKnown();
+          again.sessions.kick.noProgressChannels = {
+            campaignId: "drops",
+            rewardId: "reward-in_progress",
+            channels: [{ login: "known", until: "2026-12-01T12:00:00.000Z", stalls }],
+          };
+          const state = await step(again, 20);
+          expect(state.sessions.kick.channel?.username).toBe("directory");
+          expect(state.sessions.kick.noProgressChannels?.channels).toEqual([
+            { login: "known", until, stalls: stalls + 1 },
+          ]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("still falls back to it when nothing else qualifies", async () => {
+        let state = await step(stalledOnKnown(), 20);
+        expect(state.sessions.kick.channel?.username).toBe("directory");
+
+        for (let check = 0; check < 3; check += 1) {
+          state = await step(state, 21 + check, ["directory"]);
+        }
+        expect(state.sessions.kick.channel?.username).toBe("known");
+      });
+
+      it("forgets the record when the farmed reward changes", async () => {
+        const state = await step(stalledOnKnown(), 20);
+        expect(heldLogins(state)).toEqual(["known"]);
+
+        // The campaign moves on to its next reward: the Watchlist channel may
+        // earn that one, so it gets the watch back.
+        const next = await step(state, 0, [], "next-reward");
+        expect(next.sessions.kick.rewardId).toBe("next-reward");
+        expect(next.sessions.kick.noProgressChannels).toBeUndefined();
+        expect(next.sessions.kick.channel?.username).toBe("known");
+      });
+    });
+
+    it("moves the drop once the Watchlist channel goes live, through Kick-style batched discovery", async () => {
+      // End to end through the controller: discovery checks the Watchlist
+      // channel for the campaign in a batch, as the Kick adapter does, and the
+      // tick reads the result from the snapshot.
+      const env = harness(
+        farming({
+          ...DEFAULT_SETTINGS,
+          tablessMode: false,
+          platform: {
+            ...DEFAULT_SETTINGS.platform,
+            twitch: { ...DEFAULT_SETTINGS.platform.twitch, enabled: false },
+            kick: {
+              ...DEFAULT_SETTINGS.platform.kick,
+              enabled: true,
+              watchlistChannels: ["known"],
+            },
+          },
+        }),
+      );
+      let knownLive = false;
+      const check = async (candidate: ChannelCandidate) => ({
+        live: candidate.username !== "known" || knownLive,
+        categoryMatches: true,
+        candidate,
+      });
+      env.kick.refreshCampaigns = vi.fn(async () => [drops]);
+      env.kick.listCandidateChannels = vi.fn(async () => [directory]);
+      env.kick.checkChannel = vi.fn(check);
+      env.kick.checkChannels = vi.fn(async (requests: ChannelCheckRequest[]) => ({
+        checks: await Promise.all(requests.map(({ channel: candidate }) => check(candidate))),
+        uniqueChannelChecks: requests.length,
+      }));
+
+      await env.controller.tick(["kick"]);
+      expect(env.state.sessions.kick).toMatchObject({
+        status: "watching",
+        campaignId: "drops",
+        channel: { username: "directory" },
+      });
+
+      knownLive = true;
+      await env.controller.tick(["kick"]);
+      expect(env.state.sessions.kick).toMatchObject({
+        status: "watching",
+        campaignId: "drops",
+        channel: { username: "known" },
+      });
+    });
   });
 
   it.each(["ending_soonest", "lowest_availability"] as const)(
