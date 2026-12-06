@@ -103,7 +103,7 @@ async function start(options: { token?: string; appRoot?: string | undefined } =
       id: "default",
       version: "test",
       platforms: {} as never,
-      discordWebhook: { source: "none" },
+      notificationChannels: { discord: { environmentFields: [] } },
     }),
   });
   return plane.port;
@@ -265,7 +265,7 @@ describe("serve's app UI", () => {
         id: "default",
         version: "test",
         platforms: {} as never,
-        discordWebhook: { source: "none" },
+        notificationChannels: { discord: { environmentFields: [] } },
       }),
     });
     const post = (host: string) =>

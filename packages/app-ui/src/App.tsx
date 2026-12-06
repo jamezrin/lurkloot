@@ -17,7 +17,7 @@ import type { TokenRequest } from "./tokenPrompt";
 type Phase =
   | { kind: "connecting" }
   | { kind: "unreachable" }
-  | { kind: "ready"; version: string; discordWebhookFromEnvironment: boolean };
+  | { kind: "ready"; version: string; discordWebhookManagedByHost: boolean };
 
 // How long a request error stays up unless dismissed.
 const NOTICE_MS = 8000;
@@ -67,7 +67,8 @@ export function App({
         kind: "ready",
         version: session.version,
         // Fixed for the life of the serve process, like the variable itself.
-        discordWebhookFromEnvironment: session.discordWebhook?.source === "environment",
+        discordWebhookManagedByHost:
+          session.notificationChannels?.discord?.environmentFields.includes("webhookUrl") ?? false,
       });
     } catch {
       // Any failure here, a refused Host or Origin included, leaves the app
@@ -105,7 +106,7 @@ export function App({
   }, [catalogs.locale, catalogs.dir]);
 
   const version = phase.kind === "ready" ? phase.version : undefined;
-  const discordWebhookManagedByHost = phase.kind === "ready" && phase.discordWebhookFromEnvironment;
+  const discordWebhookManagedByHost = phase.kind === "ready" && phase.discordWebhookManagedByHost;
   const adapter = useMemo<PopupAdapter | undefined>(
     () =>
       version === undefined

@@ -23,7 +23,11 @@ import { createFileActivityHistory, type CliActivityHistory } from "../activityS
 import { subscriptionWaitKeys } from "./status";
 import { createNodeJobScheduler } from "./jobs";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { withDiscordWebhookOverride } from "../discordWebhookEnv";
+import {
+  type NotificationEnvValue,
+  withNotificationEnvOverride,
+  withoutNotificationEnv,
+} from "../notificationEnv";
 
 // The controller the loop builds, as handed to a host started beside it.
 type EngineController = ReturnType<typeof createBackgroundController<EngineSettings>>;
@@ -82,10 +86,11 @@ export interface RunOptions {
     activityHistory: ActivityHistoryRepository,
   ) => Promise<FarmingHost>;
   diagnosticSecrets?: () => DiagnosticSecrets;
-  // The Discord webhook from LURKLOOT_DISCORD_WEBHOOK_URL, already validated
-  // (discordWebhookEnv.ts). It overrides the config's, is never saved, and is
-  // left out of the settings the control plane answers with.
-  discordWebhookUrl?: string;
+  // The notification channel fields the environment sets, such as
+  // LURKLOOT_DISCORD_WEBHOOK_URL, already validated (notificationEnv.ts). They
+  // override the config's, are never saved, and are left out of the settings
+  // the control plane answers with.
+  notificationEnv?: readonly NotificationEnvValue[];
   // Aborting it stops the loop through the same shutdown as SIGINT/SIGTERM.
   // `serve --exit-with-stdin` aborts it when stdin ends. Ignored with `once`.
   stopSignal?: AbortSignal;
@@ -146,10 +151,8 @@ export async function runLoop(options: RunOptions): Promise<void> {
     // Settings come from the config file; the run loop never mutates them.
     save: async () => {},
   };
-  const environmentWebhook = options.discordWebhookUrl;
-  const settingsStore = environmentWebhook
-    ? withDiscordWebhookOverride(configStore, environmentWebhook)
-    : configStore;
+  const notificationEnv = options.notificationEnv ?? [];
+  const settingsStore = withNotificationEnvOverride(configStore, notificationEnv);
   const writeRuntimeState =
     options.stateStore?.save
     ?? (async (state: SchedulerState): Promise<void> => stateFile.save(state));
@@ -247,19 +250,9 @@ export async function runLoop(options: RunOptions): Promise<void> {
       if (result && "settings" in result && "state" in result) {
         return {
           ...result,
-          // The environment's webhook stays in the process; the session view
-          // tells the app where the webhook comes from instead.
-          ...(environmentWebhook
-            ? {
-                settings: {
-                  ...result.settings,
-                  notifications: {
-                    ...result.settings.notifications,
-                    discord: { ...result.settings.notifications.discord, webhookUrl: "" },
-                  },
-                },
-              }
-            : {}),
+          // The environment's fields stay in the process; the session view
+          // tells the app which fields the environment sets instead.
+          settings: withoutNotificationEnv(result.settings, notificationEnv),
           state: { ...result.state, twitchExtensions: extensionLane.snapshot() },
         };
       }

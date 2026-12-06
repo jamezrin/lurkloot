@@ -582,7 +582,7 @@ describe("session view", () => {
           },
         },
       },
-      discordWebhook: { source: "none" },
+      notificationChannels: { discord: { environmentFields: [] } },
     });
     // The session view picks safe fields only, never the account id.
     expect(reply.text).not.toContain(ACCOUNT_SECRET);

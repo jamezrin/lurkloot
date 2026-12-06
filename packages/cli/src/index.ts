@@ -23,10 +23,13 @@ import {
   type CliSettings,
 } from "./settings";
 import {
-  DISCORD_WEBHOOK_ENV,
-  DiscordWebhookEnvError,
-  resolveDiscordWebhookEnv,
-} from "./discordWebhookEnv";
+  type NotificationEnvValue,
+  NotificationEnvError,
+  notificationEnvSecrets,
+  resolveNotificationEnv,
+  withNotificationEnv,
+} from "./notificationEnv";
+import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import {
   credentialAvailabilityOf,
   describeCredentialHealth,
@@ -91,26 +94,29 @@ function enabledPlatforms(config: CliConfig): EnabledPlatforms {
   };
 }
 
-// LURKLOOT_DISCORD_WEBHOOK_URL, validated; null after printing why it is not
+// The notification channel fields the environment sets (such as
+// LURKLOOT_DISCORD_WEBHOOK_URL), validated; null after printing why one is not
 // usable, so the command stops with exit code 1 before it starts anything.
-function discordWebhookEnvOrExit(): { url: string | undefined } | null {
+function notificationEnvOrExit(): NotificationEnvValue[] | null {
   try {
-    return { url: resolveDiscordWebhookEnv() };
+    return resolveNotificationEnv();
   } catch (error) {
-    if (!(error instanceof DiscordWebhookEnvError)) throw error;
+    if (!(error instanceof NotificationEnvError)) throw error;
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
     return null;
   }
 }
 
-// The webhook URLs a diagnostic must never carry, beside the credentials. A
-// URL saved from the app later is still caught by the shared redaction, which
-// drops any line with a webhook path in it.
-function webhookSecrets(settings: CliSettings, environmentUrl: string | undefined): string[] {
-  return [settings.notifications.discord.webhookUrl, environmentUrl].filter((url): url is string =>
-    Boolean(url),
-  );
+// The notification secrets a diagnostic must never carry, beside the
+// credentials: the config's and the environment's. A secret saved from the
+// app later is still caught by the shared redaction, which drops any line
+// matching a channel's secret pattern (a webhook path, say).
+function notificationDiagnosticSecrets(
+  settings: CliSettings,
+  environment: readonly NotificationEnvValue[],
+): string[] {
+  return [...notificationSecrets(settings.notifications), ...environment.map(({ value }) => value)];
 }
 
 function statePath(stateArg: string | undefined, config: CliConfig): string {
@@ -131,20 +137,14 @@ const validateConfigCommand: CommandModule = {
   command: "validate-config",
   describe: "Load + normalize the config and print the effective settings",
   handler: (argv) => {
-    const webhook = discordWebhookEnvOrExit();
-    if (!webhook) return;
+    const notificationEnv = notificationEnvOrExit();
+    if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
-    // The effective settings, with the webhook masked: it is a credential.
-    const settings = redactCliSettingsForDisplay({
-      ...config.settings,
-      notifications: {
-        ...config.settings.notifications,
-        discord: {
-          webhookUrl: webhook.url ?? config.settings.notifications.discord.webhookUrl,
-        },
-      },
-    });
+    // The effective settings, with every notification secret masked.
+    const settings = redactCliSettingsForDisplay(
+      withNotificationEnv(config.settings, notificationEnv),
+    );
     process.stdout.write(
       `${JSON.stringify({ transport: config.transport, authDir: config.authDir, settings }, null, 2)}\n`,
     );
@@ -202,7 +202,7 @@ const configCommand: CommandModule = {
           const raw = JSON.parse(text);
           const { settings, diagnostics } = parseCliSettingsImportPayload(raw);
           for (const diagnostic of diagnostics) logger.warn(diagnostic.message, "config");
-          // An import never carries a Discord webhook; the config keeps its own.
+          // An import never carries notification channels; the config keeps its own.
           saveConfigSettings(config, withLocalUnexportedSettings(settings, config.settings));
           logger.info(
             `Imported settings into ${config.configPath} (comments in the config file were not preserved)`,
@@ -242,7 +242,8 @@ const diagnosticsCommand: CommandModule = {
           const secrets = [
             process.env[SERVE_TOKEN_ENV]?.trim(),
             ...diagnosticCredentialValues(loadCredentials(config.authDir)),
-            ...webhookSecrets(config.settings, process.env[DISCORD_WEBHOOK_ENV]?.trim()),
+            ...notificationSecrets(config.settings.notifications),
+            ...notificationEnvSecrets(),
           ];
           const [state, { events, savedAt }] = await Promise.all([
             loadState(path),
@@ -336,8 +337,8 @@ const runCommand: CommandModule = {
         describe: "Run a single tick, then exit",
       }),
   handler: async (argv) => {
-    const webhook = discordWebhookEnvOrExit();
-    if (!webhook) return;
+    const notificationEnv = notificationEnvOrExit();
+    if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
@@ -350,7 +351,7 @@ const runCommand: CommandModule = {
       config.authDir,
     );
     await runLoop({
-      ...(webhook.url ? { discordWebhookUrl: webhook.url } : {}),
+      notificationEnv,
       settings: config.settings,
       statePath: statePath(argv.state as string | undefined, config),
       transport: handle,
@@ -359,7 +360,7 @@ const runCommand: CommandModule = {
       diagnosticSecrets: () => [
         process.env[SERVE_TOKEN_ENV]?.trim(),
         ...diagnosticCredentialValues(creds),
-        ...webhookSecrets(config.settings, webhook.url),
+        ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
       checkCredentialAvailability: async (platform) =>
         runCredentialAvailability(config.authDir, platform),
@@ -419,8 +420,8 @@ const serveCommand: CommandModule = {
       process.exitCode = 1;
       return;
     }
-    const webhook = discordWebhookEnvOrExit();
-    if (!webhook) return;
+    const notificationEnv = notificationEnvOrExit();
+    if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
@@ -443,9 +444,9 @@ const serveCommand: CommandModule = {
         runCredentialAvailability(config.authDir, platform),
       diagnosticSecrets: () => [
         ...diagnosticCredentialValues(creds),
-        ...webhookSecrets(config.settings, webhook.url),
+        ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
-      ...(webhook.url ? { discordWebhookUrl: webhook.url } : {}),
+      notificationEnv,
       describeCredentials: () => describeCredentialHealth(config.authDir),
       auth: { authDir: config.authDir, kickSignInBackend: signInBackendOf(transport) },
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),

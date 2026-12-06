@@ -299,7 +299,10 @@ describe("app over the control plane", () => {
     client.request = (async (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
       const answer = await request(method, path, body);
       return method === "GET" && path === "/v1/session"
-        ? { ...(answer as object), discordWebhook: { source: "environment" } }
+        ? {
+            ...(answer as object),
+            notificationChannels: { discord: { environmentFields: ["webhookUrl"] } },
+          }
         : answer;
     }) as typeof client.request;
     const { container } = await mountApp(client);

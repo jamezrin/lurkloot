@@ -15,6 +15,7 @@ import { errorMessage } from "@lurkloot/shared/errors";
 import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
+  type NotificationChannelId,
 } from "@lurkloot/shared/notificationChannels";
 import type { CredentialSource, LocalCredentialHealth } from "../authStore";
 import type { Logger } from "../logger";
@@ -204,10 +205,14 @@ export interface SessionView {
   id: string;
   version: string;
   platforms: Record<Platform, SessionPlatformView>;
-  // Where the Discord webhook comes from (#1214); never the URL itself.
-  // "environment" means LURKLOOT_DISCORD_WEBHOOK_URL, which the app cannot change.
-  discordWebhook: { source: "environment" | "config" | "none" };
+  // Per notification channel (#1214), the fields the environment sets, such as
+  // LURKLOOT_DISCORD_WEBHOOK_URL: the app shows them read-only. Never a value.
+  notificationChannels: Record<NotificationChannelId, { environmentFields: string[] }>;
 }
+
+export type NotificationEnvironmentFields = Partial<
+  Record<NotificationChannelId, readonly string[]>
+>;
 
 // Picks named safe fields only, so nothing added to the snapshot or the
 // credential reading later can leak through the session view.
@@ -216,7 +221,7 @@ export function buildSessionView(input: {
   version: string;
   snapshot: RuntimeSnapshot<EngineSettings>;
   credentials: Record<Platform, LocalCredentialHealth>;
-  discordWebhookFromEnvironment?: boolean;
+  notificationEnvironmentFields?: NotificationEnvironmentFields;
 }): SessionView {
   const view = (platform: Platform): SessionPlatformView => {
     const live = input.snapshot.state.authHealth[platform];
@@ -235,13 +240,12 @@ export function buildSessionView(input: {
     id: input.id ?? DEFAULT_SESSION_ID,
     version: input.version,
     platforms: { twitch: view("twitch"), kick: view("kick") },
-    discordWebhook: {
-      source: input.discordWebhookFromEnvironment
-        ? "environment"
-        : input.snapshot.settings.notifications.discord.webhookUrl
-          ? "config"
-          : "none",
-    },
+    notificationChannels: Object.fromEntries(
+      NOTIFICATION_CHANNEL_IDS.map((id) => [
+        id,
+        { environmentFields: [...(input.notificationEnvironmentFields?.[id] ?? [])] },
+      ]),
+    ) as SessionView["notificationChannels"],
   };
 }
 

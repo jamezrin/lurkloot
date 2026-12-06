@@ -5,11 +5,15 @@ import { join } from "node:path";
 import { parse as parseJsonc } from "jsonc-parser";
 import { defaultConfigJsonc, parseConfig, parseConfigJsonc } from "../src/config";
 import {
-  DISCORD_WEBHOOK_ENV,
-  DiscordWebhookEnvError,
-  resolveDiscordWebhookEnv,
-  withDiscordWebhookOverride,
-} from "../src/discordWebhookEnv";
+  environmentManagedFields,
+  NotificationEnvError,
+  notificationEnvSecrets,
+  resolveNotificationEnv,
+  withNotificationEnv,
+  withNotificationEnvOverride,
+  withoutNotificationEnv,
+} from "../src/notificationEnv";
+import { NOTIFICATION_CHANNELS } from "@lurkloot/shared/notificationChannels";
 import {
   buildCliSettingsExportPayload,
   DEFAULT_CLI_SETTINGS,
@@ -31,6 +35,9 @@ import { discardingActivityHistory, idleTransport, memoryStateStore } from "./he
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
 const OTHER = "https://discord.com/api/webhooks/876543210987654321/ZyX_wvu-6543210987654321";
 const SECRET_TOKEN = "AbC_def-1234567890123456";
+
+// The environment setting LURKLOOT_DISCORD_WEBHOOK_URL to `url`.
+const environment = (url: string) => resolveNotificationEnv({ LURKLOOT_DISCORD_WEBHOOK_URL: url });
 
 // The settings block that holds `webhookUrl` as Discord's webhook.
 const discord = (webhookUrl: unknown) => ({ notifications: { discord: { webhookUrl } } });
@@ -96,7 +103,7 @@ describe("CLI notifications.discord.webhookUrl setting (#1214)", () => {
     const text = defaultConfigJsonc();
     expect(text).toContain('"notifications"');
     expect(text).toContain('"webhookUrl"');
-    expect(text).toContain(DISCORD_WEBHOOK_ENV);
+    expect(text).toContain("LURKLOOT_DISCORD_WEBHOOK_URL");
     const config = parseConfig(parseConfigJsonc(text, "/tmp/config.json"), "/tmp/config.json");
     expect(webhookOf(config.settings)).toBe("");
   });
@@ -129,31 +136,52 @@ describe("CLI notifications.discord.webhookUrl setting (#1214)", () => {
   });
 });
 
-describe(DISCORD_WEBHOOK_ENV, () => {
-  it("is unset when missing or blank", () => {
-    expect(resolveDiscordWebhookEnv({})).toBeUndefined();
-    expect(resolveDiscordWebhookEnv({ [DISCORD_WEBHOOK_ENV]: "   " })).toBeUndefined();
+describe("notification environment variables", () => {
+  const ENV = "LURKLOOT_DISCORD_WEBHOOK_URL";
+
+  it("names the Discord webhook's variable in the spec", () => {
+    expect(NOTIFICATION_CHANNELS.discord.fields.map((field) => field.env)).toEqual([ENV]);
   });
 
-  it("trims and canonicalizes a webhook URL", () => {
+  it("are unset when missing or blank", () => {
+    expect(resolveNotificationEnv({})).toEqual([]);
+    expect(resolveNotificationEnv({ [ENV]: "   " })).toEqual([]);
+  });
+
+  it("trim and canonicalize a webhook URL", () => {
     expect(
-      resolveDiscordWebhookEnv({
-        [DISCORD_WEBHOOK_ENV]: ` https://ptb.discord.com/api/webhooks/123456789012345678/${SECRET_TOKEN}\n`,
+      resolveNotificationEnv({
+        [ENV]: ` https://ptb.discord.com/api/webhooks/123456789012345678/${SECRET_TOKEN}\n`,
       }),
-    ).toBe(WEBHOOK);
+    ).toEqual([{ channel: "discord", field: "webhookUrl", env: ENV, value: WEBHOOK }]);
   });
 
-  it("refuses an invalid value, naming the variable but not the value", () => {
+  it("refuse an invalid value, naming the variable but not the value", () => {
     const bad = `https://example.com/api/webhooks/123456789012345678/${SECRET_TOKEN}`;
     let error: unknown;
     try {
-      resolveDiscordWebhookEnv({ [DISCORD_WEBHOOK_ENV]: bad });
+      resolveNotificationEnv({ [ENV]: bad });
     } catch (caught) {
       error = caught;
     }
-    expect(error).toBeInstanceOf(DiscordWebhookEnvError);
-    expect((error as Error).message).toContain(DISCORD_WEBHOOK_ENV);
+    expect(error).toBeInstanceOf(NotificationEnvError);
+    expect((error as Error).message).toContain(ENV);
     expect((error as Error).message).not.toContain(SECRET_TOKEN);
+  });
+
+  it("list their raw values as secrets, valid or not", () => {
+    expect(notificationEnvSecrets({ [ENV]: " nope " })).toEqual(["nope"]);
+    expect(notificationEnvSecrets({})).toEqual([]);
+  });
+
+  it("are laid over settings, and taken back out of what leaves the process", () => {
+    const values = resolveNotificationEnv({ [ENV]: WEBHOOK });
+    const config = parseCliSettings(discord(OTHER));
+    expect(webhookOf(withNotificationEnv(config, values))).toBe(WEBHOOK);
+    expect(webhookOf(withoutNotificationEnv(config, values))).toBe("");
+    expect(withNotificationEnv(config, [])).toBe(config);
+    expect(environmentManagedFields(values)).toEqual({ discord: ["webhookUrl"] });
+    expect(environmentManagedFields([])).toEqual({});
   });
 });
 
@@ -179,7 +207,7 @@ describe("settings store with the environment's webhook", () => {
 
   it("loads the environment's URL and never saves it", async () => {
     const { store, savedWebhook } = configStore(OTHER);
-    const overridden = withDiscordWebhookOverride(store, WEBHOOK);
+    const overridden = withNotificationEnvOverride(store, environment(WEBHOOK));
     const loaded = await overridden.load();
     expect(webhookOf(loaded)).toBe(WEBHOOK);
     await overridden.save({ ...loaded, autoClaim: false });
@@ -189,17 +217,35 @@ describe("settings store with the environment's webhook", () => {
 
   it("refuses a patch that changes it, and accepts one that leaves it alone", async () => {
     const { store } = configStore();
-    const overridden = withDiscordWebhookOverride(store, WEBHOOK);
+    const overridden = withNotificationEnvOverride(store, environment(WEBHOOK));
     const current = await overridden.load();
-    expect(() => overridden.applyPatch!(current, discord(OTHER) as never)).toThrow(
-      CliSettingsStoreError,
-    );
-    try {
-      overridden.applyPatch!(current, discord("") as never);
-    } catch (error) {
+    // Changing it, clearing it, or sending something that is not a webhook.
+    for (const value of [OTHER, "", "   ", "nope"]) {
+      let error: unknown;
+      try {
+        overridden.applyPatch!(current, discord(value) as never);
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error, JSON.stringify(value)).toBeInstanceOf(CliSettingsStoreError);
       expect((error as CliSettingsStoreError).code).toBe("unrepresentable");
+      expect((error as CliSettingsStoreError).paths).toEqual(["notifications.discord.webhookUrl"]);
       expect((error as Error).message).not.toContain(SECRET_TOKEN);
     }
+    expect(() => overridden.applyPatch!(current, discord("") as never)).toThrow(
+      expect.objectContaining({ code: "unrepresentable" }),
+    );
+    // The same webhook in another accepted form is not a change.
+    expect(
+      webhookOf(
+        overridden.applyPatch!(
+          current,
+          discord(
+            `https://canary.discord.com/api/v10/webhooks/123456789012345678/${SECRET_TOKEN}`,
+          ) as never,
+        ),
+      ),
+    ).toBe(WEBHOOK);
     expect(webhookOf(overridden.applyPatch!(current, discord(WEBHOOK) as never))).toBe(WEBHOOK);
     expect(overridden.applyPatch!(current, { autoClaim: false })).toMatchObject({
       autoClaim: false,
@@ -245,8 +291,8 @@ describe("settings store with the environment's webhook", () => {
   });
 });
 
-describe("session view webhook source", () => {
-  const view = (webhookUrl: string, fromEnvironment?: boolean) =>
+describe("session view notification channels", () => {
+  const view = (webhookUrl: string, fields?: { discord?: readonly string[] }) =>
     buildSessionView({
       version: "test",
       snapshot: {
@@ -254,13 +300,15 @@ describe("session view webhook source", () => {
         state: structuredClone(DEFAULT_STATE),
       } as never,
       credentials: describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
-      ...(fromEnvironment === undefined ? {} : { discordWebhookFromEnvironment: fromEnvironment }),
+      ...(fields === undefined ? {} : { notificationEnvironmentFields: fields }),
     });
 
-  it("names the source and never the URL", () => {
-    expect(view("").discordWebhook).toEqual({ source: "none" });
-    expect(view(WEBHOOK).discordWebhook).toEqual({ source: "config" });
-    expect(view("", true).discordWebhook).toEqual({ source: "environment" });
+  it("names the fields the environment sets, and never a value", () => {
+    expect(view("").notificationChannels).toEqual({ discord: { environmentFields: [] } });
+    expect(view(WEBHOOK).notificationChannels).toEqual({ discord: { environmentFields: [] } });
+    expect(view("", { discord: ["webhookUrl"] }).notificationChannels).toEqual({
+      discord: { environmentFields: ["webhookUrl"] },
+    });
     expect(JSON.stringify(view(WEBHOOK))).not.toContain(SECRET_TOKEN);
   });
 });
@@ -280,7 +328,7 @@ describe("runLoop with the environment's webhook", () => {
     let controller: FarmingController | undefined;
     const running = runLoop({
       settings: parseCliSettings(discord(OTHER)),
-      discordWebhookUrl: WEBHOOK,
+      notificationEnv: environment(WEBHOOK),
       statePath: join(dir, "state.json"),
       stateStore: memoryStateStore(),
       activityHistory: discardingActivityHistory(),
