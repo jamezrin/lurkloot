@@ -25,7 +25,13 @@ vi.mock("../src/core/activityStorage", () => ({
   importLegacyActivityEvents: mocks.importLegacyActivityEvents,
 }));
 
-import { DEFAULT_STATE, loadState, resetStorage, saveState } from "../src/core/storage";
+import {
+  DEFAULT_STATE,
+  loadState,
+  resetStorage,
+  saveState,
+  forgetStorageCacheForTest,
+} from "../src/core/storage";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { withSchemaVersion } from "@lurkloot/shared/settingsSchema";
 
@@ -41,6 +47,7 @@ const legacyEvents: LegacyEventLogEntry[] = [
 
 describe("legacy activity migration", () => {
   beforeEach(() => {
+    forgetStorageCacheForTest();
     for (const key of Object.keys(mocks.values)) delete mocks.values[key];
     mocks.get.mockClear();
     mocks.set.mockClear();

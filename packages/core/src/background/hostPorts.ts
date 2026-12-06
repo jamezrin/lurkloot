@@ -15,6 +15,7 @@ import type {
   WatchSession,
   WatchSourceId,
   WatchTabOptions,
+  WatchTabStopOutcome,
 } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import type { selectWatchTargetFromSnapshot, StopPageContextTabs } from "../core/scheduler";
@@ -42,7 +43,8 @@ export interface HostCapabilities {
   readonly supplementalSources: boolean;
   // Joining the watched channel's chat (chatPresence.ts). It has no port: the
   // adapters create the clients, so a platform whose adapter offers none (Kick
-  // on the CLI) still reports alwaysEnterChat as having no effect.
+  // on the CLI's http transport) still reports alwaysEnterChat as having no effect
+  // (adapterSettings.ts).
   readonly chatPresence: boolean;
 }
 
@@ -56,7 +58,7 @@ export const EXTENSION_CAPABILITIES: HostCapabilities = {
 export const CLI_CAPABILITIES: HostCapabilities = {
   browserTabs: false,
   twitchIntegrityCapture: false,
-  supplementalSources: false,
+  supplementalSources: true,
   chatPresence: true,
 };
 
@@ -137,7 +139,13 @@ export interface WatchTabPort {
     options: Partial<WatchTabOptions>,
     emit: EventEmitter,
   ): Promise<PreparedWatchTab>;
-  stop(session: WatchSession, options: Partial<WatchTabOptions>, emit: EventEmitter): Promise<void>;
+  // Closes a managed tab when `closeManagedTabs` says to, and otherwise hands
+  // it back to the user. Reports `still_open` for a managed close that failed.
+  stop(
+    session: WatchSession,
+    options: Partial<WatchTabOptions>,
+    emit: EventEmitter,
+  ): Promise<WatchTabStopOutcome>;
   // Closes the managed watch tabs a state held; `origin` is recorded against
   // each tab it closes, so its removal event is not read as the user's.
   closeManaged(tabs: ManagedWatchTab[], origin: Exclude<TabClosureOrigin, "user">): Promise<void>;

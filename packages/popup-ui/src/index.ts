@@ -55,7 +55,8 @@ export {
 export { variantShowsPopup } from "./types";
 export { SCREENSHOT_VARIANTS } from "./constants";
 
-export { StoreArtwork, StorePromo, type StoreStory } from "./storeArtwork";
+// StoreArtwork and StorePromo are imported from "@lurkloot/popup-ui/storeArtwork",
+// on demand: only the store listing capture draws them.
 export { buildActivityTimeline, groupTimelineByDay, type TimelineBlock } from "./activity.logic";
 export {
   buildRewardView,

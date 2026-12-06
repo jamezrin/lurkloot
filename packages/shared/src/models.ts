@@ -1,6 +1,10 @@
 import type { CriticalHealthState } from "./criticalHealth";
+import type { WatchPauseSchedule } from "./watchPauseSchedule";
 
-export type Platform = "twitch" | "kick";
+/** Every supported platform, in display order. Derive platform lists from this, never a literal copy. */
+export const PLATFORMS = ["twitch", "kick"] as const;
+
+export type Platform = (typeof PLATFORMS)[number];
 
 export type WatchSourceId = "drops" | "nopixel" | "fortnite" | "watch_streaks" | "watchlist";
 
@@ -18,6 +22,7 @@ export type PlatformAuthReasonCode =
   | "security_policy_blocked"
   | "credential_lookup_failed"
   | "platform_unavailable"
+  | "request_challenged"
   | "network_unavailable";
 
 export type PlatformAuthMessageKey =
@@ -301,6 +306,8 @@ export type WatchReasonCode =
   | "no_existing_session"
   | "manual_watch"
   | "manual_tab_close"
+  // Inside the daily watch pause window (#1162).
+  | "scheduled_pause"
   | "automation_disabled"
   | "platform_disabled"
   | "authentication_unhealthy"
@@ -353,12 +360,21 @@ export interface WatchTabOptions {
   closureOrigin?: Exclude<TabClosureOrigin, "user">;
 }
 
+// What stopping a watch tab left behind. `still_open` means a tab the
+// extension manages, which the stop asked the browser to close, is still open
+// after the close failed ("Tabs cannot be edited right now"). Its owner must
+// keep it, so the next stop retries the close and nothing opens a replacement
+// beside it (#1162). Releasing a user's own tab always reads as `stopped`.
+export type WatchTabStopOutcome = "stopped" | "still_open";
+
 export interface ManagedPageContextTab {
   platform: Platform;
   tabId: number;
   originUrl: string;
   origin: string;
   ownedByExtension: true;
+  // A temporary tab that needs cleanup before replacement.
+  cleanupPending?: true;
   lastFallbackAt?: string;
   fallbackHost?: string;
   backgroundSuccesses?: number;
@@ -624,6 +640,7 @@ export interface EngineSettings {
   priorityMode: PriorityMode;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;
+  twitchExtensions: TwitchExtensionsSettings;
   offlineRetryLimit: number;
   // Consecutive failed tabless heartbeats before falling back to a watch tab.
   tablessFallbackFailureLimit: number;
@@ -640,6 +657,9 @@ export interface EngineSettings {
   // Kill switch for the critical-failure detector and its popup prompt. On by
   // default; thresholds themselves are fixed constants in core.
   criticalFailurePromptEnabled: boolean;
+  // The optional daily window when watching pauses on every platform (#1162).
+  // See watchPauseSchedule.ts for its time-zone and daylight-saving rules.
+  watchPauseSchedule: WatchPauseSchedule;
 }
 
 // The browser extension's full settings schema: the engine contract plus the
@@ -700,7 +720,6 @@ export interface TwitchExtensionsSettings {
 }
 
 export interface ExtensionSettings extends EngineSettings {
-  twitchExtensions: TwitchExtensionsSettings;
   // Number of committed Kick scheduler cycles using direct background fetches
   // required before an extension-owned fallback page is closed.
   kickPageContextRecoverySuccesses: number;
@@ -860,4 +879,13 @@ export interface WatchStreakState {
   // Whether this host can observe the streak payout at all, as of the last
   // tick. Undefined until a tick has run.
   observerAvailable?: boolean;
+  // What Lurkloot saw of each maintained channel, per local day, kept for
+  // WATCH_STREAK_HISTORY_DAYS after the attempts themselves are pruned. Keyed
+  // by lowercased login, then YYYY-MM-DD. A record of Lurkloot's own attempts,
+  // not the platform's streak count.
+  history?: Record<string, Record<string, WatchStreakDayOutcome>>;
 }
+
+// One channel's day in the streak history: "credited" when any attempt that
+// day was paid out, "missed" when attempts that day ended without a payout.
+export type WatchStreakDayOutcome = "credited" | "missed";

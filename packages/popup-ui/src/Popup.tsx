@@ -1,13 +1,16 @@
+import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Clock3, RotateCcw, Settings as SettingsIcon } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import { structuralShare, structuralShareById } from "./structuralShare";
+import { RotateCcw } from "lucide-react";
 import type {
   ActivityPage,
   ActivitySessionsPage,
   CategorySearchResult,
   CliCredentialBlob,
   DiagnosticsExport,
+  RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
@@ -38,10 +41,13 @@ import {
   I18nContext,
   PopupRuntimeContext,
   RewardLaneContext,
+  type RewardLanePicker,
+  rewardLaneKey,
   SignInActionContext,
   SubscriptionMarkContext,
 } from "./context";
-import { createTranslator } from "./translator";
+import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
+import { createTranslator, needsFallbackCatalog } from "./translator";
 import {
   WorkspaceRail,
   viewForHost,
@@ -53,6 +59,7 @@ import { DEFAULT_HOST_CAPABILITIES, HostCapabilitiesContext } from "./hostCapabi
 import { GamesPanel } from "./games";
 import {
   GITHUB_STAR_NUDGE_MIN_DAYS,
+  GUIDE_URL,
   PLATFORM_INVENTORY_URLS,
   PLATFORMS,
   RATE_NUDGE_MIN_DAYS,
@@ -75,7 +82,6 @@ import {
   reuseIfUnchanged,
   reuseUnchangedViews,
   channelViewFromSession,
-  fallbackGame,
   gameItemsFromCampaigns,
   campaignSection,
   pinCampaignAt,
@@ -93,7 +99,6 @@ import {
   applyActivityMutationForRequest,
   beginActivityMutation,
   beginDiagnosticsExport,
-  buildActivityExport,
   buildDiagnosticsExportFilename,
   createActivityMutationSequence,
   createActivityRequestScope,
@@ -125,6 +130,8 @@ import { ViewToolbarSlotContext } from "./viewToolbar";
 import { CombinedDropsPage, useCombinedDropsViewport } from "./combinedDrops";
 import { AccountChip, WindowHeader, useSidebarCollapsed } from "./windowShell";
 import { automationPresentation, type AutomationPresentation } from "./automationStatus";
+import { watchPauseWindowAt } from "@lurkloot/shared/watchPauseSchedule";
+import { formatWatchPauseInstant } from "./watchPauseSettings";
 import { changeTwitchExtensionEnabled, TwitchExtensionView } from "./twitchExtensions";
 import { SettingsView } from "./settings";
 import { TipsBanner } from "./tips";
@@ -154,6 +161,13 @@ function InertDuringTour({
       {children}
     </div>
   );
+}
+
+function withoutKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  if (!set.has(key)) return set;
+  const next = new Set(set);
+  next.delete(key);
+  return next;
 }
 
 function isPlatform(value: unknown): value is Platform {
@@ -389,7 +403,24 @@ export function PopupFrame({
     && (initialState?.view
       ? initialState.view === "watchlist"
       : variantShowsPopup(initialVariant) && initialVariant.view === "watchlist");
-  const [snapshot, setSnapshot] = useState<RuntimeSnapshot | null>(null);
+  const [snapshot, setSnapshotState] = useState<RuntimeSnapshot | null>(null);
+  // Every snapshot is structurally shared with the one on screen: an
+  // unchanged poll keeps the same object and renders nothing, and a changed
+  // one keeps the identity of every part that did not move, so the
+  // identity-keyed derivations below are reused for it.
+  const setSnapshot = useCallback(
+    (
+      update:
+        | RuntimeSnapshot
+        | null
+        | ((current: RuntimeSnapshot | null) => RuntimeSnapshot | null),
+    ) =>
+      setSnapshotState((current) => {
+        const next = typeof update === "function" ? update(current) : update;
+        return current && next ? structuralShare(current, next) : next;
+      }),
+    [],
+  );
   const [overrideCatalog, setOverrideCatalog] = useState<MessageCatalog | undefined>();
   const [fallbackCatalog, setFallbackCatalog] = useState<MessageCatalog | undefined>();
   const [platform, setPlatform] = useState<Platform>(
@@ -443,6 +474,11 @@ export function PopupFrame({
   const [extensionPending, setExtensionPending] = useState(false);
   const activityOpen = view === "activity" && !hostView;
   const activityHistory = hostCapabilities.activityHistory;
+  // Diagnostic logging is one of the extension's own preferences. A host
+  // without them (the CLI app) keeps no diagnostic history, whatever the
+  // merged settings default to, so its Activity view has no diagnostics stream.
+  const diagnosticLogging =
+    hostCapabilities.extensionPreferences && Boolean(snapshot?.settings.diagnosticLogging);
   const [activityStream, setActivityStream] = useState<ActivityStream>(createActivityStream);
   const [activitySessions, setActivitySessions] = useState<FarmingSessionSummary[]>([]);
   const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createActivityStream);
@@ -458,6 +494,16 @@ export function PopupFrame({
   const [pendingAutomation, setPendingAutomation] = useState<Partial<Record<Platform, boolean>>>(
     {},
   );
+  // Lanes picked in the lane picker (#904), shown as equipped from the click
+  // until the campaign shows them, and the tracks whose last pick failed.
+  const [pendingRewardLanes, setPendingRewardLanes] = useState<
+    Readonly<Record<string, PendingRewardLane>>
+  >({});
+  const [failedRewardLanes, setFailedRewardLanes] = useState<ReadonlySet<string>>(() => new Set());
+  const rewardLaneRequests = useRef<{ next: number; latest: Record<string, number> }>({
+    next: 0,
+    latest: {},
+  });
   // Request to jump to a campaign in the drops list (expand + scroll). The seq
   // counter lets repeated clicks on the same campaign re-trigger the effect.
   const [campaignFocus, setCampaignFocus] = useState<{ id: string; seq: number } | null>(null);
@@ -518,7 +564,12 @@ export function PopupFrame({
     return nextScope;
   }
 
+  const fallbackCatalogNeeded = needsFallbackCatalog(
+    languageOverride,
+    adapter.getMessageFallsBackToEnglish,
+  );
   useEffect(() => {
+    if (!fallbackCatalogNeeded) return;
     let cancelled = false;
     void loadCatalog("en").then((catalog) => {
       if (!cancelled) setFallbackCatalog(catalog);
@@ -526,7 +577,7 @@ export function PopupFrame({
     return () => {
       cancelled = true;
     };
-  }, [adapter]);
+  }, [adapter, fallbackCatalogNeeded]);
 
   useEffect(() => {
     let cancelled = false;
@@ -636,7 +687,7 @@ export function PopupFrame({
         })
         .then((page) => {
           if (!cancelled && isActivityRequestCurrent(requestScope, activityRequestScopeRef.current))
-            setActivitySessions(page?.sessions ?? []);
+            setActivitySessions((current) => structuralShareById(current, page?.sessions ?? []));
         })
         .catch(() => undefined);
     };
@@ -679,8 +730,8 @@ export function PopupFrame({
   }, [platform, trimmedDiagnosticSearchQuery]);
 
   useEffect(() => {
-    if (!snapshot?.settings.diagnosticLogging) handleShowDiagnosticsChange(false);
-  }, [snapshot?.settings.diagnosticLogging]);
+    if (!diagnosticLogging) handleShowDiagnosticsChange(false);
+  }, [diagnosticLogging]);
 
   // The failure report needs recent activity, but the Activity view's stream is
   // only populated once the user opens that tab — and the panel lives on the
@@ -709,7 +760,7 @@ export function PopupFrame({
       || preview
       || clearingActivity
       || !showDiagnostics
-      || !snapshot?.settings.diagnosticLogging
+      || !diagnosticLogging
     )
       return;
     let cancelled = false;
@@ -760,7 +811,7 @@ export function PopupFrame({
     clearingActivity,
     preview,
     showDiagnostics,
-    snapshot?.settings.diagnosticLogging,
+    diagnosticLogging,
   ]);
 
   function loadMoreActivity(): void {
@@ -796,7 +847,7 @@ export function PopupFrame({
           }),
       );
     }
-    if (showDiagnostics && snapshot?.settings.diagnosticLogging && diagnosticStream.nextCursor) {
+    if (showDiagnostics && diagnosticLogging && diagnosticStream.nextCursor) {
       const cursor = diagnosticStream.nextCursor;
       const pageRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
       requests.push(
@@ -1004,24 +1055,25 @@ export function PopupFrame({
       platform: request.platform,
     });
     if (!isDiagnosticsExportCurrent(request, diagnosticsExportRequestRef.current)) return undefined;
+    const { events, report } = buildDiagnosticsExport({
+      events: result.events,
+      platform: request.platform,
+      coverage: "full",
+      version: adapter.version,
+      environment: {
+        label: "browser",
+        value: typeof navigator === "undefined" ? "unknown" : navigator.userAgent,
+      },
+      locale,
+      at: exportedAt.toISOString(),
+      snapshot,
+    });
     downloadFile(
       buildDiagnosticsExportFilename(request.platform, exportedAt),
-      buildActivityExport(
-        {
-          events: result.events,
-          platform: request.platform,
-          diagnostics: true,
-          coverage: "full",
-          version: adapter.version,
-          userAgent: typeof navigator === "undefined" ? "unknown" : navigator.userAgent,
-          locale,
-          at: exportedAt.toISOString(),
-        },
-        t,
-      ),
+      report,
       "text/plain",
     );
-    return result.events.length;
+    return events.length;
   }
 
   // The provider views drive the same handler the settings list does, with a
@@ -1246,6 +1298,20 @@ export function PopupFrame({
       rewardLaneHandler.current(campaignId, track, lane),
     [],
   );
+  // A pick stops being shown once the snapshot catches up with it.
+  useEffect(() => {
+    if (!snapshot) return;
+    setPendingRewardLanes((current) =>
+      settlePendingRewardLanes(current, snapshot.state.campaigns, Date.now()),
+    );
+  }, [snapshot]);
+  const rewardLanePicker = useMemo<RewardLanePicker>(() => {
+    const pending: Record<string, string> = {};
+    for (const [key, pick] of Object.entries(pendingRewardLanes)) {
+      if (pick.platform === platform) pending[key] = pick.lane;
+    }
+    return { select: selectRewardLane, pending, failed: failedRewardLanes };
+  }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
 
   if (!snapshot) {
     return (
@@ -1258,17 +1324,40 @@ export function PopupFrame({
   }
 
   const settings = mergeSettings(snapshot.settings);
+  // Shows the pick at once. The background answers when the platform has
+  // taken the lane, before the refresh that shows it in the campaign; a refused
+  // pick goes back to what the campaign shows and says it failed.
   rewardLaneHandler.current = (campaignId, track, lane) => {
-    const generation = snapshotRequestGenerationRef.current;
+    const key = rewardLaneKey(campaignId, track);
+    const requests = rewardLaneRequests.current;
+    const requestId = ++requests.next;
+    requests.latest[key] = requestId;
+    const pick: PendingRewardLane = { platform, campaignId, track, lane, requestId };
+    setPendingRewardLanes((current) => ({ ...current, [key]: pick }));
+    setFailedRewardLanes((current) => withoutKey(current, key));
     void adapter
-      .send<RuntimeSnapshot>({ type: "selectRewardLane", platform, campaignId, track, lane })
+      .send<RewardLaneSelection | undefined>({
+        type: "selectRewardLane",
+        platform,
+        campaignId,
+        track,
+        lane,
+      })
       .then(
-        (next) => {
-          if (generation !== snapshotRequestGenerationRef.current || !next) return;
-          setSnapshot(snapshotPreservingLocalSettings(next));
-        },
-        () => undefined,
-      );
+        // A host that answers with no verdict took the pick.
+        (reply) => reply?.selected !== false,
+        () => false,
+      )
+      .then((selected) => {
+        if (requests.latest[key] !== requestId) return;
+        setPendingRewardLanes((current) => {
+          if (current[key]?.requestId !== requestId) return current;
+          if (selected) return { ...current, [key]: { ...pick, selectedAt: Date.now() } };
+          const { [key]: _refused, ...rest } = current;
+          return rest;
+        });
+        if (!selected) setFailedRewardLanes((current) => new Set(current).add(key));
+      });
   };
   subscriptionMarkHandler.current = (campaignId, rewardId) => {
     const key = subscriptionMarkKey(campaignId, rewardId);
@@ -1352,8 +1441,8 @@ export function PopupFrame({
   const campaigns = inputsChanged
     ? reuseUnchangedViews(
         derived.current.campaigns,
-        rawCampaigns.map((campaign, index) =>
-          campaignViewFromCampaign(campaign, index, session, excludedIds.has(campaign.id), {
+        rawCampaigns.map((campaign) =>
+          campaignViewFromCampaign(campaign, session, excludedIds.has(campaign.id), {
             skipUnfinishableRewards: settings.skipUnfinishableRewards,
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
             settings: {
@@ -1421,6 +1510,11 @@ export function PopupFrame({
     twitch: pendingAutomation.twitch != null,
     kick: pendingAutomation.kick != null,
   };
+  // When the daily watch pause ends, for the status line (#1162).
+  const pauseWindow = watchPauseWindowAt(settings.watchPauseSchedule, Date.now());
+  const scheduledResume = pauseWindow?.active
+    ? formatWatchPauseInstant(pauseWindow.resumesAt, settings.watchPauseSchedule.timeZone)
+    : undefined;
   const automationPresentationByPlatform = Object.fromEntries(
     (Object.keys(PLATFORMS) as Platform[]).map((id) => [
       id,
@@ -1432,6 +1526,7 @@ export function PopupFrame({
         session: snapshot.state.sessions[id],
         manualClosePaused: Boolean(snapshot.state.manualClosePause?.[id]),
         manualWatch: snapshot.state.manualWatch?.[id],
+        scheduledResume,
       }),
     ]),
   ) as Record<Platform, AutomationPresentation>;
@@ -1709,7 +1804,7 @@ export function PopupFrame({
       <HostCapabilitiesContext.Provider value={hostCapabilities}>
         <I18nContext.Provider value={i18nValue}>
           <SubscriptionMarkContext.Provider value={toggleSubscriptionMark}>
-            <RewardLaneContext.Provider value={selectRewardLane}>
+            <RewardLaneContext.Provider value={rewardLanePicker}>
               <SignInActionContext.Provider value={signInAction}>
                 <main
                   dir={dir}
@@ -1733,6 +1828,7 @@ export function PopupFrame({
                         onOpenInventory={() =>
                           openHttpsLink(PLATFORM_INVENTORY_URLS[platform], adapter.openLink)
                         }
+                        onOpenGuide={() => openHttpsLink(GUIDE_URL, adapter.openLink)}
                         onOpenChangelog={
                           adapter.changelogUrl
                             ? () =>
@@ -1912,7 +2008,7 @@ export function PopupFrame({
                                     diagnosticEvents={diagnosticStream.events}
                                     platform={platform}
                                     lastTickAt={snapshot.state.lastTickAt}
-                                    diagnosticLogging={settings.diagnosticLogging}
+                                    diagnosticLogging={diagnosticLogging}
                                     showDiagnostics={showDiagnostics}
                                     hasMore={Boolean(
                                       showDiagnostics
@@ -1959,6 +2055,7 @@ export function PopupFrame({
                                               snapshot.state.watchStreaks?.twitch?.rows ?? {},
                                             budgetMinutes:
                                               settings.platform.twitch.watchStreakBudgetMinutes,
+                                            history: snapshot.state.watchStreaks?.twitch?.history,
                                             onToggle: (username, enabled) => {
                                               const current =
                                                 settings.platform.twitch.watchlistStreakChannels;

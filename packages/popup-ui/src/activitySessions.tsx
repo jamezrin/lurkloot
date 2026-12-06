@@ -16,6 +16,7 @@ import {
 } from "./activity.logic";
 import { buildRewardView, type RewardView } from "./activityRewards";
 import type { TFunction } from "./types";
+import { dateTimeFormat, numberFormat, relativeTimeFormat } from "./intlFormat";
 
 const RARITY_BORDER: Record<string, string> = {
   common: "border-zinc-400",
@@ -36,7 +37,9 @@ const RARITY_TEXT: Record<string, string> = {
 };
 
 // A compact one-line activity row: status entries and the diagnostics view.
-export function CompactActivityRow({
+// Memoised, like the other rows: the stream keeps an unchanged row's object
+// across polls, so a poll only renders the rows that are new or changed.
+export const CompactActivityRow = React.memo(function CompactActivityRow({
   event,
   ...props
 }: { event: ActivityHistoryRecord } & React.HTMLAttributes<HTMLLIElement>): React.ReactElement {
@@ -55,14 +58,14 @@ export function CompactActivityRow({
       </span>
     </li>
   );
-}
+});
 
 function formatClock(at: string): string {
-  return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return dateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 }
 
 function formatDay(at: string): string {
-  return new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+  return dateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(at));
 }
 
 function pointsTotal(summary: FarmingSessionSummary): number {
@@ -75,7 +78,7 @@ function rewardTotal(summary: FarmingSessionSummary, rows: number): number {
 }
 
 function formatNumber(value: number): string {
-  return value.toLocaleString();
+  return numberFormat(undefined).format(value);
 }
 
 const REASON_KEYS: Record<string, string> = {
@@ -185,7 +188,7 @@ function RewardArt({ view }: { view: RewardView }) {
   );
 }
 
-function RewardRow({ event }: { event: ActivityHistoryRecord }) {
+const RewardRow = React.memo(function RewardRow({ event }: { event: ActivityHistoryRecord }) {
   const t = useT();
   const runtime = React.useContext(PopupRuntimeContext);
   const view = buildRewardView(event, t);
@@ -237,9 +240,9 @@ function RewardRow({ event }: { event: ActivityHistoryRecord }) {
       ) : null}
     </li>
   );
-}
+});
 
-function PointsRow({ tally }: { tally: TallyEntry }) {
+const PointsRow = React.memo(function PointsRow({ tally }: { tally: TallyEntry }) {
   const t = useT();
   const name =
     tally.subject.name ?? tally.subject.login ?? t("activityChannelId", tally.subject.id);
@@ -278,7 +281,7 @@ function PointsRow({ tally }: { tally: TallyEntry }) {
       </span>
     </li>
   );
-}
+});
 
 function StatusSection({ rows }: { rows: ActivityHistoryRecord[] }) {
   const t = useT();
@@ -458,10 +461,10 @@ function dayLabel(day: string, locale: string): string {
   today.setHours(12, 0, 0, 0);
   const daysAgo = Math.round((today.getTime() - date.getTime()) / 86_400_000);
   if (daysAgo === 0 || daysAgo === 1) {
-    const label = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
+    const label = relativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
     return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
   }
-  return date.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
+  return dateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(date);
 }
 
 // The Activity view: day sections, newest first, each holding that day's

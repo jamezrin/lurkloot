@@ -1,7 +1,7 @@
 import React from "react";
 import { move } from "@dnd-kit/helpers";
 import type { DragDropProvider } from "@dnd-kit/react";
-import { motion } from "motion/react";
+import { motion, PresenceContext } from "motion/react";
 import { Switch } from "@base-ui/react/switch";
 import { ChevronRight, GripVertical, Search, X, type LucideIcon } from "lucide-react";
 import { Tip, ZoomTip } from "./tooltip";
@@ -429,6 +429,13 @@ export function SectionHeader({
   );
 }
 
+/** How far left a ProgressBar's full-width fill sits, in percent of its own
+ * width: the part not done yet. Any progress shows at least a sliver (4%). */
+export function progressFillOffset(value: number): number {
+  const shown = Math.min(100, Math.max(value, value > 0 ? 4 : 0));
+  return shown - 100;
+}
+
 export function ProgressBar({
   value,
   size = "md",
@@ -439,6 +446,10 @@ export function ProgressBar({
   glow?: boolean;
 }) {
   const edge = size === "edge";
+  // Fills in when it appears, except where Motion would not animate either: a
+  // bar already there when its AnimatePresence first rendered with
+  // initial={false}, such as an open card's bars when the popup opens.
+  const fillsIn = React.useContext(PresenceContext)?.initial !== false;
   return (
     <div
       className={cn(
@@ -447,37 +458,19 @@ export function ProgressBar({
         size === "sm" ? "h-1" : size === "md" ? "h-1.5" : "",
       )}
     >
-      <motion.div
-        className={cn("h-full", !edge && "rounded-full")}
-        initial={{ width: 0 }}
-        animate={{ width: `${Math.max(value, value > 0 ? 4 : 0)}%` }}
-        transition={{ duration: 0.5 }}
+      <div
+        data-progress-fill=""
+        className={cn(
+          "lurk-progress h-full w-full",
+          fillsIn && "lurk-progress-in",
+          !edge && "rounded-full",
+        )}
         style={{
+          transform: `translateX(${progressFillOffset(value)}%)`,
           backgroundColor: "var(--accent)",
           boxShadow: glow && value > 0 ? "0 0 10px -1px var(--accent-glow)" : undefined,
         }}
       />
-    </div>
-  );
-}
-
-export function MetaStat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-lg bg-zinc-50 px-2 py-1.5 dark:bg-zinc-800/60">
-      <div className="mb-0.5 flex items-center gap-1 text-[9px] font-semibold uppercase text-zinc-400 dark:text-zinc-500">
-        <Icon size={11} /> {label}
-      </div>
-      <div className="truncate text-xs font-semibold tabular text-zinc-800 dark:text-zinc-100">
-        {value}
-      </div>
     </div>
   );
 }

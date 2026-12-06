@@ -3,14 +3,18 @@ import type {
   PlaybackControl,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
-import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import {
+  PLATFORMS,
+  type EngineSettings,
+  type Platform,
+  type SchedulerState,
+} from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { isPlaybackTelemetryHealthy } from "../core/scheduler";
 import { MANUAL_WATCH_TTL_MS } from "../core/manualWatch";
 import { isTimestampStale } from "../core/timestamps";
 import { kickChannelFromUrl } from "../platforms/kick/channelUrl";
 import { twitchChannelFromUrl } from "../platforms/twitch/channelUrl";
-import { PLATFORMS } from "./constants";
 import { lateBound, type ControllerSlices } from "./context";
 import {
   forgetOpeningWatchTab,
@@ -39,8 +43,13 @@ export function registerWatchTabEffects(
   watchTabs: WatchTabPort | undefined,
 ): TickEffectExecutor {
   return executor
-    .register("stopWatchTab", async ({ session }, context) => {
-      await watchTabs?.stop(session, { signal: context.signal }, context.emit);
+    .register("stopWatchTab", async ({ session, closeManagedTab }, context) => {
+      if (!watchTabs) return "stopped";
+      return await watchTabs.stop(
+        session,
+        { signal: context.signal, ...(closeManagedTab ? { closeManagedTabs: true } : {}) },
+        context.emit,
+      );
     })
     .register("openWatchTab", async ({ channel, session, managedTab }, context) => {
       if (!watchTabs) {

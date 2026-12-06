@@ -1,3 +1,4 @@
+import { PLATFORMS } from "@lurkloot/shared/models";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { get, set, clear } = vi.hoisted(() => ({
@@ -19,7 +20,12 @@ vi.mock("../src/core/activityStorage", () => ({
   importLegacyActivityEvents: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { loadSettings, resetStorage, saveSettings } from "../src/core/storage";
+import {
+  loadSettings,
+  resetStorage,
+  saveSettings,
+  forgetStorageCacheForTest,
+} from "../src/core/storage";
 import {
   CURRENT_SETTINGS_SCHEMA_VERSION,
   withSchemaVersion,
@@ -28,6 +34,7 @@ import { DEFAULT_SETTINGS, mergeSettings } from "@lurkloot/shared/settings";
 
 describe("settings storage migration", () => {
   beforeEach(() => {
+    forgetStorageCacheForTest();
     get.mockReset();
     set.mockReset();
     set.mockResolvedValue(undefined);
@@ -78,7 +85,7 @@ describe("settings storage migration", () => {
     // campaignVisibility was display-only. v2 moved it to dropsListFilter and v7
     // retired that block with the popup's sections, but neither step may turn a
     // hidden class into an unfarmed one: farming stays at its defaults.
-    for (const platform of ["twitch", "kick"] as const) {
+    for (const platform of PLATFORMS) {
       expect(settings.platform[platform].unlinkedCampaigns).toBe("include");
       expect(settings.platform[platform].rewardFilter.subscriptions).toBe("include");
     }
@@ -224,7 +231,7 @@ describe("settings storage migration", () => {
     expect(settings.platform.kick.campaignPins).toEqual(["campaign-high", "campaign-low"]);
     // Priority-list-only became farm pinned only (v7, v8), then only the pinned
     // group farming (v12, #932).
-    for (const platform of ["twitch", "kick"] as const) {
+    for (const platform of PLATFORMS) {
       expect(settings.platform[platform].rewardFilter).toMatchObject({
         kinds: [],
         favouriteKinds: [],

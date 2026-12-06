@@ -84,7 +84,6 @@ export function CompletedPanel({
               <CampaignCard
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={false}
                 game={gameMap[campaign.gameId] ?? fallbackGame(campaign, index, t)}
                 expanded={Boolean(expandedIds[campaign.id])}

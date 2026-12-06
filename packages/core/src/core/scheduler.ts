@@ -1,21 +1,27 @@
-import type { ClaimedChallenge, PlatformAdapter } from "../platforms/adapter";
-import type {
-  CampaignSearchBackoff,
-  ChannelCandidate,
-  DropCampaign,
-  DropReward,
-  EngineSettings,
-  ManagedWatchTab,
-  Platform,
-  PlaybackTelemetry,
-  PreparedWatchTab,
-  SchedulerManagedPageContexts,
-  SchedulerState,
-  SupplementalWatchTarget,
-  WatchDecision,
-  WatchReasonCode,
-  WatchSession,
-  WatchSourceId,
+import {
+  channelCandidateForLogin as fallbackChannel,
+  type ClaimedChallenge,
+  type PlatformAdapter,
+} from "../platforms/adapter";
+import {
+  PLATFORMS,
+  type CampaignSearchBackoff,
+  type ChannelCandidate,
+  type DropCampaign,
+  type DropReward,
+  type EngineSettings,
+  type ManagedWatchTab,
+  type Platform,
+  type PlaybackTelemetry,
+  type PreparedWatchTab,
+  type SchedulerManagedPageContexts,
+  type SchedulerState,
+  type SupplementalWatchTarget,
+  type WatchDecision,
+  type WatchReasonCode,
+  type WatchSession,
+  type WatchSourceId,
+  type WatchTabStopOutcome,
 } from "@lurkloot/shared/models";
 import { campaignForWatching, campaignPassesCategoryFilter } from "@lurkloot/shared/categories";
 import { pinIndex, rankCampaigns } from "@lurkloot/shared/ranking";
@@ -39,7 +45,6 @@ import {
 import { isCampaignUnlinked } from "@lurkloot/shared/unlinkedCampaigns";
 import {
   applySubscriptionMarks,
-  canClaimReward,
   isRewardAvailableToEarn,
   isRewardDeadlineFeasible,
   isRewardObtained,
@@ -63,7 +68,7 @@ import type {
 import { perform } from "./effectExecutor";
 import { challengeRewardData, claimChannel, type ClaimReadyRewardEvent } from "./rewardClaims";
 import type { LogLevel } from "@lurkloot/shared/logging";
-import { authHealthFromError, isSafeFetchError } from "./fetchError";
+import { authHealthFromError, isSafeFetchError, SafeFetchError } from "./fetchError";
 import { UnusableWatchTabError } from "./watchTabError";
 import { applyPlatformAuthHealth } from "./authHealth";
 import type { CriticalHealthObservation } from "./criticalHealth";
@@ -75,6 +80,7 @@ import {
 } from "./criticalHealth";
 import { isTimestampStale, PLAYBACK_TELEMETRY_MAX_AGE_MS } from "./timestamps";
 import { pausedForManualWatch } from "./manualWatch";
+import { pausedBySchedule } from "./watchPause";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCadence";
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -92,7 +98,6 @@ import {
   type IdleWatchlistStreakPlan,
 } from "./watchStreaks";
 
-const PLATFORMS: Platform[] = ["twitch", "kick"];
 const MAX_PLATFORM_BACKOFF_MINUTES = 30;
 export { MANUAL_WATCH_TTL_MS } from "./manualWatch";
 
@@ -269,7 +274,11 @@ export async function chooseCampaignDecision(
   settings: EngineSettings,
   adapter: Pick<
     PlatformAdapter,
-    "listCandidateChannels" | "selectCandidateChannel" | "checkChannel" | "listFollowedChannels"
+    | "listCandidateChannels"
+    | "campaignScopedCandidates"
+    | "selectCandidateChannel"
+    | "checkChannel"
+    | "listFollowedChannels"
   >,
   signal?: AbortSignal,
   reportMetrics?: (metrics: { campaignsChecked: number; candidatesChecked: number }) => void,
@@ -351,9 +360,10 @@ export async function chooseCampaignDecision(
 
     const excludedChannels = settings.platform[platform].excludedChannels ?? [];
     signal?.throwIfAborted();
-    const reusableDirectoryKey = campaign.allowedChannels?.length
-      ? undefined
-      : (campaign.categoryId ?? campaign.slug);
+    const reusableDirectoryKey =
+      adapter.campaignScopedCandidates || campaign.allowedChannels?.length
+        ? undefined
+        : (campaign.categoryId ?? campaign.slug);
     let listedCandidates = reusableDirectoryKey
       ? generalCandidatesByCategory.get(reusableDirectoryKey)
       : undefined;
@@ -397,7 +407,8 @@ export async function chooseCampaignDecision(
       list.sort((left, right) => {
         // ACL stays the strongest key: for an ACL-restricted campaign a followed
         // channel outside the allow list cannot earn the drop at all.
-        if (left.isAclMatch !== right.isAclMatch) return left.isAclMatch ? -1 : 1;
+        const acl = Number(Boolean(right.isAclMatch)) - Number(Boolean(left.isAclMatch));
+        if (acl !== 0) return acl;
         const preference =
           channelPreferenceScore(left, idleWatchlist, followed)
           - channelPreferenceScore(right, idleWatchlist, followed);
@@ -804,16 +815,6 @@ function channelFromCheck(
   };
 }
 
-function fallbackChannel(platform: Platform, username: string): ChannelCandidate {
-  const host = platform === "twitch" ? "https://www.twitch.tv" : "https://kick.com";
-  return {
-    platform,
-    username,
-    displayName: username,
-    url: `${host}/${username}`,
-  };
-}
-
 // The channel, tab, playback, and heartbeat are gone. Status, message, and
 // reason come from the caller. A counter the caller does not pass keeps the
 // previous session's value: an auth pause leaves errorChecks, an idle decision
@@ -922,7 +923,11 @@ async function selectWatchTarget(
   settings: EngineSettings,
   adapter: Pick<
     PlatformAdapter,
-    "listCandidateChannels" | "selectCandidateChannel" | "checkChannel" | "listFollowedChannels"
+    | "listCandidateChannels"
+    | "campaignScopedCandidates"
+    | "selectCandidateChannel"
+    | "checkChannel"
+    | "listFollowedChannels"
   >,
   signal?: AbortSignal,
   includeIdleWatchlist = true,
@@ -1179,6 +1184,7 @@ export function campaignSearchFingerprint(
     campaign,
     settings: {
       priorityMode: settings.priorityMode,
+      preferKnownChannels: settings.preferKnownChannels,
       // Carries this platform's pins and exclusions.
       platform: settings.platform[campaign.platform],
     },
@@ -1380,17 +1386,29 @@ export interface SchedulerTickResult {
 // the real tabs.
 export type StopPageContextTabs = (
   contexts: SchedulerManagedPageContexts,
-  options?: { platforms?: Platform[]; reason?: PageContextCloseReason; emit?: EventEmitter },
+  options?: {
+    platforms?: readonly Platform[];
+    reason?: PageContextCloseReason;
+    emit?: EventEmitter;
+  },
 ) => Promise<SchedulerManagedPageContexts> | SchedulerManagedPageContexts;
 
 // Every side effect a scheduler tick can ask for (#599). The tick only names
 // them; the effect executor runs each through its one registered handler,
 // outside the tick's decisions, and resumes the tick with the result.
 export type SchedulerEffects = {
-  // Closes the watch tab `session` describes, when the extension manages it.
+  // Stops the watch tab `session` describes. A tab the extension manages is
+  // closed under the host's close policy, or always with `closeManagedTab`;
+  // otherwise it is handed back to the user. `still_open` reports a managed
+  // close that failed, so the caller can keep owning the tab.
   stopWatchTab: {
-    effect: { type: "stopWatchTab"; platform: Platform; session: WatchSession };
-    result: void;
+    effect: {
+      type: "stopWatchTab";
+      platform: Platform;
+      session: WatchSession;
+      closeManagedTab?: true;
+    };
+    result: WatchTabStopOutcome;
   };
   // Releases the platform's managed page context. With `forgetOnFailure`, a
   // failed release is reported and the context is forgotten anyway.
@@ -1452,7 +1470,11 @@ export type SchedulerEffect = SchedulerEffects[SchedulerEffectType]["effect"];
 // in memory (selectionAdapterFromDiscoverySnapshot). Never a provider.
 export type SelectionView = Pick<
   PlatformAdapter,
-  "listCandidateChannels" | "selectCandidateChannel" | "checkChannel" | "listFollowedChannels"
+  | "listCandidateChannels"
+  | "campaignScopedCandidates"
+  | "selectCandidateChannel"
+  | "checkChannel"
+  | "listFollowedChannels"
 >;
 
 // What the platform's host can do, declared rather than probed from an adapter.
@@ -1483,7 +1505,7 @@ export interface SchedulerTickDiscovery {
 export interface SchedulerTickInput {
   state: SchedulerState;
   settings: EngineSettings;
-  platforms?: Platform[];
+  platforms?: readonly Platform[];
   // Required for every ticked platform: the tick never discovers campaigns.
   discovery: Partial<Record<Platform, SchedulerTickDiscovery>>;
   selectionViews: Partial<Record<Platform, SelectionView>>;
@@ -1687,7 +1709,10 @@ export async function* decidePlatformTick(
   const { settings, state, signal } = input;
   const emit = tick.emit;
   signal?.throwIfAborted();
-  const previous = tick.state.sessions[platform];
+  // Reassigned once, when the daily watch pause stops the watch below, so every
+  // later exit (backoff, a thrown error, the pause itself) starts from a session
+  // that no longer holds it.
+  let previous = tick.state.sessions[platform];
   const platformSettings = settings.platform[platform];
   const capabilities = input.capabilities[platform]!;
   const selectionView = input.selectionViews[platform]!;
@@ -1811,7 +1836,32 @@ export async function* decidePlatformTick(
       return;
     }
 
-    if (tick.state.authHealth[platform].status !== "healthy") {
+    // The daily watch pause window (#1162), read once so the whole tick sees
+    // one answer. The watch stops here, ahead of the auth challenge, the error
+    // backoff and the farming work, each of which can end the tick before the
+    // pause decision further down: none of them may leave a stream playing
+    // into the window. The account-level work that follows still runs.
+    const scheduledPause = pausedBySchedule(settings);
+    if (scheduledPause) {
+      previous = yield* stopWatchForScheduledPause(tick, platform, previous);
+      tick.state.sessions[platform] = previous;
+    }
+
+    const health = tick.state.authHealth[platform];
+    const authChallenge = health.reasonCode === "request_challenged";
+    // A probe skipped during backoff can still be the last observed health
+    // if the retry deadline passed while this tick was being prepared.
+    const inBackoff =
+      isInBackoff(previous)
+      || (authChallenge
+        && Date.parse(health.checkedAt ?? "") < Date.parse(previous.retryAfter ?? ""));
+    if (authChallenge && !inBackoff) {
+      throw new SafeFetchError({
+        kind: "request_challenged",
+        reason: "Identity request challenged",
+      });
+    }
+    if (health.status !== "healthy" && !authChallenge) {
       yield* suspendPlatformForAuthentication(tick, platform, previous);
       return;
     }
@@ -1821,7 +1871,8 @@ export async function* decidePlatformTick(
     // stopped. Failures are swallowed — gamification is strictly additive to
     // farming and must never fail the tick or trip the error backoff.
     const challengesDue =
-      autoClaimChallengesFor(settings, platform)
+      !authChallenge
+      && autoClaimChallengesFor(settings, platform)
       && capabilities.claimChallenges
       && challengePollDue(tick.state, platform, Date.now());
     if (challengesDue) {
@@ -1853,7 +1904,7 @@ export async function* decidePlatformTick(
       }
     }
 
-    if (isInBackoff(previous)) {
+    if (inBackoff) {
       tick.state.sessions[platform] = {
         ...previous,
         status: "error",
@@ -2021,6 +2072,33 @@ export async function* decidePlatformTick(
           emitDiagnostic(emit, platform, event.level, event.message);
         }
       }
+    }
+
+    // The daily watch pause window (#1162). The watch already stopped above;
+    // this ends the tick after claims and the account-level work, which the
+    // window leaves alone, and before anything that starts or keeps a watch.
+    // Page contexts stay: discovery and claims still use them. The window
+    // derives from the clock, so the first tick past its end resumes from here
+    // with no state to clear.
+    if (scheduledPause) {
+      tick.state.sessions[platform] = {
+        ...previous,
+        status: "paused",
+        errorChecks: 0,
+        retryAfter: undefined,
+        message: "Daily watch pause",
+        reasonCode: "scheduled_pause",
+      };
+      observation = preconditionBreakObservation();
+      if (previous.status !== "paused" || previous.reasonCode !== "scheduled_pause") {
+        emitDiagnostic(
+          emit,
+          platform,
+          "info",
+          "Daily watch pause started; not watching until it ends",
+        );
+      }
+      return;
     }
 
     // Watch streaks (#897): what the last tick watched accrues first, so the
@@ -2563,6 +2641,47 @@ export async function* decidePlatformTick(
     }
     applyObservation();
   }
+}
+
+// Stops the watch for the daily pause (#1162) and returns the session without
+// it, leaving its status and backoff alone for the gate that ends the tick. A
+// tab the extension opened is closed whatever the auto-close setting says:
+// handing it back would unmute a stream inside the window the user set aside,
+// and a resume would open a second tab beside it. A close that fails keeps the
+// tab owned, so the next paused tick retries it and a resume closes it before
+// opening a replacement. No tab is opened here, so a persistent failure only
+// retries the close.
+async function* stopWatchForScheduledPause(
+  tick: SchedulerTickDraft,
+  platform: Platform,
+  previous: WatchSession,
+): AsyncGenerator<SchedulerEffect, WatchSession, unknown> {
+  const outcome = yield* yieldEffect({
+    type: "stopWatchTab",
+    platform,
+    session: previous,
+    closeManagedTab: true,
+  });
+  const stopped = clearedWatchSession(previous, {
+    status: previous.status,
+    message: previous.message,
+    reasonCode: previous.reasonCode,
+  });
+  if (outcome === "still_open" && previous.tabId !== undefined) {
+    emitDiagnostic(
+      tick.emit,
+      platform,
+      "warn",
+      `Could not close watch tab ${previous.tabId} for the daily watch pause; retrying on the next tick`,
+    );
+    return {
+      ...stopped,
+      tabId: previous.tabId,
+      tabManagedByExtension: previous.tabManagedByExtension,
+    };
+  }
+  tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
+  return stopped;
 }
 
 // A watch tab that showed something other than the channel page (#794). Reusing

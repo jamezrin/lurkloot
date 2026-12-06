@@ -35,10 +35,6 @@ import {
 export {
   campaignFilterCategories,
   campaignSection,
-  isCampaignExpired,
-  isCampaignFinished,
-  isCampaignUpcoming,
-  type CampaignSection,
 } from "@lurkloot/shared/campaignFilters";
 import { CAMPAIGN_TINTS, GAME_ACCENTS, NO_CATEGORY_ACCENT, REWARD_TINTS } from "./constants";
 import { initials } from "./format";
@@ -67,7 +63,6 @@ function kickRewardImageUrl(value: string | undefined): string | undefined {
 // settings, so the rank on a card is the position the engine acts on.
 export {
   rankCampaigns,
-  campaignRankTier,
   pinCampaignAt,
   unpinCampaign,
   platformPins,
@@ -281,9 +276,29 @@ function offPlatformHost(campaign: DropCampaign): string | undefined {
   return hostname.replace(/^www\./, "");
 }
 
+// A short string's FNV-1a hash: stable across runs and spread evenly enough
+// to pick from a handful of colours.
+function stringHash(value: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/** The gradient behind a campaign's thumbnail when it has no image. It follows
+ * what the thumbnail shows (the game, else the brand or name), never the
+ * campaign's place in a list: pinning or reordering one campaign leaves every
+ * other card's colours, and so its view, as they were, and a game's campaigns
+ * share one colour. */
+export function campaignTint(campaign: DropCampaign): string {
+  const key = (campaign.gameName ?? campaign.brand ?? campaign.name).trim().toLowerCase();
+  return CAMPAIGN_TINTS[stringHash(key) % CAMPAIGN_TINTS.length]!;
+}
+
 export function campaignViewFromCampaign(
   source: DropCampaign,
-  index: number,
   session: WatchSession,
   excluded: boolean,
   feasibility?: {
@@ -353,7 +368,7 @@ export function campaignViewFromCampaign(
     farmingChannel:
       session.campaignId === campaign.id ? channelViewFromSession(session) : undefined,
     thumbnail: initials(campaign.gameName ?? campaign.brand ?? campaign.name),
-    tint: CAMPAIGN_TINTS[index % CAMPAIGN_TINTS.length],
+    tint: campaignTint(campaign),
     imageUrl: campaign.gameImageUrl,
     rewards: campaign.rewards.map((reward, rewardIndex) => {
       const requirement = rewardRequirementType(reward);
@@ -454,7 +469,7 @@ export function showsSubscriptionChoice(
   );
 }
 
-export function campaignLifecycleState(campaign: DropCampaign): CampaignLifecycleState | undefined {
+function campaignLifecycleState(campaign: DropCampaign): CampaignLifecycleState | undefined {
   if (isCampaignFinished(campaign)) return "finished";
   if (isCampaignExpired(campaign)) return "expired";
   if (campaign.status === "upcoming") return "upcoming";
@@ -510,7 +525,7 @@ export function streamerItemFromFallback(
 }
 
 /** Structural equality for plain view data: objects, arrays and primitives. */
-export function sameViewData(left: unknown, right: unknown): boolean {
+function sameViewData(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
   if (typeof left !== "object" || typeof right !== "object" || left === null || right === null)
     return false;

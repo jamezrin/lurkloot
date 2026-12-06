@@ -2,6 +2,7 @@ import type {
   CategorySearchResult,
   CoreRuntimeMessage,
   PlaybackControl,
+  RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
 import type { EngineSettings } from "@lurkloot/shared/models";
@@ -13,6 +14,7 @@ type MessageResult<S extends EngineSettings> =
   | RuntimeSnapshot<S>
   | PlaybackControl
   | CategorySearchResult
+  | RewardLaneSelection
   | void;
 type MessageRoutes<S extends EngineSettings> = {
   [Type in CoreRuntimeMessage["type"]]: (
@@ -36,6 +38,7 @@ export function createMessageHandler<S extends EngineSettings>(
     | "selectRewardLane"
     | "setPlatformEnabled"
     | "snapshot"
+    | "tickInBackground"
     | "tickNow"
     | "updateIdleWatchlist"
   >,
@@ -51,6 +54,7 @@ export function createMessageHandler<S extends EngineSettings>(
     selectRewardLane,
     setPlatformEnabled,
     snapshot,
+    tickInBackground,
     tickNow,
     updateIdleWatchlist,
   } = lateBound(calls);
@@ -72,9 +76,15 @@ export function createMessageHandler<S extends EngineSettings>(
     // Claims, discovery and the tick coordinator.
     claimReward: (message) => claimRewardNow(message),
     searchCategories: (message) => searchCategories(message),
+    // Answers once the platform has, so the popup is not held for a refresh
+    // (#904). The refresh starts only after the lane changed, so it reads the
+    // platform's new answer; it forces this platform's re-selection, as a
+    // manual refresh does, and leaves the other platform alone. A failed pick
+    // refreshes too: the campaign may no longer be what the popup shows.
     selectRewardLane: async (message) => {
-      await selectRewardLane(message);
-      return tickNow();
+      const selected = await selectRewardLane(message);
+      tickInBackground([message.platform], "manual_tick");
+      return { selected };
     },
     tickNow: () => tickNow(),
   };

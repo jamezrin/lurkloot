@@ -1,13 +1,15 @@
-import type {
-  ChannelCandidate,
-  EngineSettings,
-  Platform,
-  PreparedWatchTab,
-  SchedulerState,
-  SupplementalWatchTarget,
-  WatchSession,
-  WatchSourceId,
-  WatchTabOptions,
+import {
+  PLATFORMS,
+  type ChannelCandidate,
+  type EngineSettings,
+  type Platform,
+  type PreparedWatchTab,
+  type SchedulerState,
+  type SupplementalWatchTarget,
+  type WatchSession,
+  type WatchSourceId,
+  type WatchTabOptions,
+  type WatchTabStopOutcome,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { PlatformAdapter } from "@lurkloot/core/adapter";
@@ -37,7 +39,12 @@ import { registerWatchTabEffects } from "@lurkloot/core/background/manualWatch";
 import { registerSupplementalTargetEffect } from "@lurkloot/core/background/supplementalSources";
 import { authHealthFromError } from "@lurkloot/core/fetchError";
 import { isTimestampStale } from "@lurkloot/core/timestamps";
-import { createTabRegistry, type TabRegistry } from "@lurkloot/core/tabRegistry";
+import {
+  createTabRegistry,
+  hydrateManagedPageContextTabs,
+  syncManagedTabBreakers,
+  type TabRegistry,
+} from "@lurkloot/core/tabRegistry";
 
 // The scheduler tick never discovers campaigns and never calls an adapter
 // (#599): the controller hands it a committed discovery snapshot and runs its
@@ -49,13 +56,17 @@ import { createTabRegistry, type TabRegistry } from "@lurkloot/core/tabRegistry"
 // Watch tabs are the host's (#598), not the adapter's, but these tests predate
 // that and keep a fake adapter's watch-tab mocks next to its provider mocks. The
 // harness turns them into the WatchTabPort the tick calls.
-export interface WatchTabMocks {
+interface WatchTabMocks {
   prepareWatchTab?(
     channel: ChannelCandidate,
     session?: WatchSession,
     options?: Partial<WatchTabOptions>,
   ): Promise<PreparedWatchTab>;
-  stopWatchTab?(session: WatchSession, options?: Partial<WatchTabOptions>): Promise<void>;
+  // Resolves to nothing for a stop that succeeded.
+  stopWatchTab?(
+    session: WatchSession,
+    options?: Partial<WatchTabOptions>,
+  ): Promise<WatchTabStopOutcome | void>;
 }
 
 export type SchedulerTestAdapter = PlatformAdapter & WatchTabMocks;
@@ -69,7 +80,7 @@ function watchTabsFromMocks(adapters: Record<Platform, SchedulerTestAdapter>): W
       return await prepareWatchTab(channel, session, options);
     },
     stop: async (session, options) => {
-      await adapters[session.platform].stopWatchTab?.(session, options);
+      return (await adapters[session.platform].stopWatchTab?.(session, options)) ?? "stopped";
     },
     closeManaged: async () => undefined,
     applyAdFocus: async () => undefined,
@@ -129,7 +140,14 @@ export async function runSchedulerTick(
   adapters: Record<Platform, SchedulerTestAdapter>,
   options: SchedulerTickTestOptions = {},
 ): Promise<SchedulerTickResult> {
-  const platforms = options.platforms ?? ["twitch", "kick"];
+  const platforms = options.platforms ?? PLATFORMS;
+  const tabRegistry = options.tabRegistry ?? createTabRegistry();
+  hydrateManagedPageContextTabs(tabRegistry, state.managedPageContextTabs ?? {}, platforms);
+  syncManagedTabBreakers(
+    tabRegistry,
+    settings.criticalFailurePromptEnabled ? state : {},
+    platforms,
+  );
   const browserTabs = options.browserTabs ?? true;
   const selectSupplementalWatchTarget = options.selectSupplementalWatchTarget;
   const discovery: Partial<Record<Platform, SchedulerTickDiscovery>> = { ...options.discovery };
@@ -156,7 +174,7 @@ export async function runSchedulerTick(
       };
     }
   }
-  return await runSchedulerTickEffects(
+  const result = await runSchedulerTickEffects(
     {
       state,
       settings,
@@ -199,7 +217,13 @@ export async function runSchedulerTick(
     {
       adapters,
       settings,
-      tabRegistry: options.tabRegistry ?? createTabRegistry(),
+      tabRegistry,
     },
   );
+  syncManagedTabBreakers(
+    tabRegistry,
+    settings.criticalFailurePromptEnabled ? result.state : {},
+    platforms,
+  );
+  return result;
 }
