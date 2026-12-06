@@ -27,6 +27,7 @@ import { type ControllerSlices, lateBound } from "./context";
 import type { BackgroundJob } from "./jobs";
 import type { StateTransaction } from "./stateTransaction";
 import type { TickEffectExecutor } from "./tickEffects";
+import { abortableDelay } from "../core/abort";
 import { pausedForManualWatch } from "../core/manualWatch";
 import type { BackgroundHostPorts, TestingPorts } from "./hostPorts";
 import type { ControllerCalls } from "./types";
@@ -243,24 +244,7 @@ export function createClaimService<S extends EngineSettings>(
     }
   });
 
-  const wait: NonNullable<TestingPorts["wait"]> =
-    ports.testing?.wait
-    ?? ((ms, signal) =>
-      new Promise<void>((resolve) => {
-        if (signal.aborted) {
-          resolve();
-          return;
-        }
-        const timer = setTimeout(() => {
-          signal.removeEventListener("abort", onAbort);
-          resolve();
-        }, ms);
-        const onAbort = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-        signal.addEventListener("abort", onAbort, { once: true });
-      }));
+  const wait: NonNullable<TestingPorts["wait"]> = ports.testing?.wait ?? abortableDelay;
 
   async function clearDropClaimJobsBestEffort(): Promise<void> {
     await Promise.all(
