@@ -11,6 +11,7 @@ import {
   createTabRegistrySlice,
   createTickAdmissionSlice,
 } from "./context";
+import { createDiscordWebhook } from "./discordWebhook";
 import { createDiscovery } from "./discovery";
 import { createDiscoverySignals } from "./discoverySignals";
 import { createHeartbeatCoordinator } from "./heartbeat";
@@ -90,6 +91,7 @@ export type {
   TwitchHostPorts,
   TwitchIntegrityPort,
   WatchTabPort,
+  WebhookPort,
 } from "./hostPorts";
 export {
   ADAPTER_BACKED_SETTINGS,
@@ -147,6 +149,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createKickRuntime(ports, transaction, { lifecycleSlice }, calls),
     ...createAccountProgress(ports, { lifecycleSlice }, calls),
     ...createWatchPause(ports, { lifecycleSlice }, calls),
+    ...createDiscordWebhook(ports, { lifecycleSlice }, calls),
     ...createFarmingSessions(ports, calls),
     ...createAuthHealth(ports, tabRegistry, calls),
     ...createManualWatch(ports, { tabRegistry, lifecycleSlice }, calls),

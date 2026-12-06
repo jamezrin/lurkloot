@@ -157,14 +157,14 @@ export function createClaimService<S extends EngineSettings>(
     | "createAdapter"
     | "createAdapters"
     | "emitNotifications"
+    | "flushDiscordNotifications"
+    | "notifyManualClaim"
     | "persistPlatformAndReport"
     | "persistPlatformState"
     | "reportBestEffort"
     | "requestPlatformHeartbeat"
-    | "safeNotify"
     | "snapshot"
     | "tick"
-    | "tr"
     | "withEventCollector"
     | "withStateLock"
   >,
@@ -188,14 +188,14 @@ export function createClaimService<S extends EngineSettings>(
     createAdapter,
     createAdapters,
     emitNotifications,
+    flushDiscordNotifications,
+    notifyManualClaim,
     persistPlatformAndReport,
     persistPlatformState,
     reportBestEffort,
     requestPlatformHeartbeat,
-    safeNotify,
     snapshot,
     tick,
-    tr,
     withEventCollector,
     withStateLock,
   } = lateBound(calls);
@@ -492,11 +492,9 @@ export function createClaimService<S extends EngineSettings>(
               message: `Could not claim ${reward.name} from ${campaign.name}`,
             };
         emit(claimEvent);
-        if (claimed && settings.notifyRewardEarned) {
-          await safeNotify(
-            await tr("notificationRewardClaimed"),
-            await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
-          );
+        if (claimed) {
+          await notifyManualClaim(settings, message.platform, campaign, reward);
+          flushDiscordNotifications();
         }
       } catch (error) {
         clearOperationalEvents(events);
@@ -662,6 +660,7 @@ export function createClaimService<S extends EngineSettings>(
           operation.signal.throwIfAborted();
           if (!committed) return;
           await emitNotifications(settings, committed.latest, committed.next, events);
+          flushDiscordNotifications();
           await reportBestEffort(events);
         } catch (error) {
           adapter?.flushRouteDiagnostics?.(emit);

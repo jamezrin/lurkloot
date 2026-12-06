@@ -27,6 +27,8 @@
     "./staleCache": "./src/core/staleCache.ts",
     "./timestamps": "./src/core/timestamps.ts",
     "./abort": "./src/core/abort.ts",
+    "./discordWebhook": "./src/core/discordWebhook.ts",
+    "./background/discordWebhook": "./src/background/discordWebhook.ts",
     "./heartbeatCadence": "./src/core/heartbeatCadence.ts",
     "./discoverySnapshot": "./src/core/discoverySnapshot.ts",
     "./watchStreaks": "./src/core/watchStreaks.ts",

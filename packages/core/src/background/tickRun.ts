@@ -59,6 +59,7 @@ export function createTickRun<S extends EngineSettings>(
     | "createTickAdapterHandle"
     | "diagnosticEvent"
     | "emitNotifications"
+    | "flushDiscordNotifications"
     | "endTickCycle"
     | "flattenedRefreshFailures"
     | "persistPlatformAndReport"
@@ -107,6 +108,7 @@ export function createTickRun<S extends EngineSettings>(
     createTickAdapterHandle,
     diagnosticEvent,
     emitNotifications,
+    flushDiscordNotifications,
     endTickCycle,
     flattenedRefreshFailures,
     persistPlatformAndReport,
@@ -801,6 +803,10 @@ export function createTickRun<S extends EngineSettings>(
           if (heartbeat !== afterCommit.heartbeat) await heartbeat?.release();
         }
       }, schedulerPlatforms);
+
+      // Starts sending the Discord alerts emitNotifications queued under the
+      // lock (discordWebhook.ts). It does not wait for them.
+      flushDiscordNotifications();
 
       // First, so no other follow-up delays a due heartbeat: start, switch or
       // stop the reserved watchers, now that their state is committed.

@@ -15,6 +15,7 @@ import type {
 import { isWatchReward } from "@lurkloot/shared/rewards";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { withActivityDiagnostics } from "../core/activityDiagnostics";
+import type { EngineNotification } from "../core/discordWebhook";
 import { inertAdapterSettings } from "./adapterSettings";
 import { type ControllerSlices, lateBound } from "./context";
 import { platformLabel } from "./helpers";
@@ -29,12 +30,14 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationNoDropsLeftMessage: "$1 has no eligible drops to farm.",
   notificationChallengeClaimed: "Challenge reward claimed",
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",
+  notificationDiscordTestTitle: "Lurkloot test message",
+  notificationDiscordTestMessage: "Reward and no-drops alerts will be posted here.",
 };
 
 function newlyEarnedRewards(
   previous: SchedulerState,
   next: SchedulerState,
-): Array<{ campaign: DropCampaign; reward: DropReward }> {
+): Array<{ platform: Platform; campaign: DropCampaign; reward: DropReward }> {
   const previousStatuses = new Map<string, DropReward["status"]>();
   for (const platform of PLATFORMS) {
     for (const campaign of previous.campaigns[platform]) {
@@ -44,7 +47,7 @@ function newlyEarnedRewards(
     }
   }
 
-  const earned: Array<{ campaign: DropCampaign; reward: DropReward }> = [];
+  const earned: Array<{ platform: Platform; campaign: DropCampaign; reward: DropReward }> = [];
   for (const platform of PLATFORMS) {
     for (const campaign of next.campaigns[platform]) {
       for (const reward of campaign.rewards) {
@@ -52,7 +55,7 @@ function newlyEarnedRewards(
         const wasKnownAndUnearned =
           before !== undefined && before !== "claimable" && before !== "claimed";
         if ((reward.status === "claimable" || reward.status === "claimed") && wasKnownAndUnearned) {
-          earned.push({ campaign, reward });
+          earned.push({ platform, campaign, reward });
         }
       }
     }
@@ -82,11 +85,32 @@ function hasCampaignEnded(campaign: DropCampaign): boolean {
   return !Number.isNaN(endsAt) && endsAt < Date.now();
 }
 
+// What a reward alert shows beside its text: the reward's image, else the
+// game's, and the campaign's page.
+function rewardNotificationDetails(
+  platform: Platform,
+  campaign: DropCampaign,
+  reward: DropReward,
+): Pick<EngineNotification, "platform" | "gameName" | "imageUrl" | "url"> {
+  const imageUrl = reward.imageUrl ?? campaign.gameImageUrl;
+  return {
+    platform,
+    ...(campaign.gameName ? { gameName: campaign.gameName } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(campaign.url ? { url: campaign.url } : {}),
+  };
+}
+
 // Compatibility reporting, adapter handles, event reporting and notifications.
+// Every alert the engine raises is emitted here, once per destination: the
+// host's OS notification and, where the host can send one, the Discord webhook.
 export function createReporting<S extends EngineSettings>(
   ports: BackgroundHostPorts<S>,
   { reportingSlice }: Pick<ControllerSlices<S>, "reportingSlice">,
-  calls: Pick<ControllerCalls<S>, "selectionFingerprint" | "stampFarmingSessions">,
+  calls: Pick<
+    ControllerCalls<S>,
+    "selectionFingerprint" | "stampFarmingSessions" | "queueDiscordNotification"
+  >,
 ): Pick<
   ControllerCalls<S>,
   | "createAdapters"
@@ -98,13 +122,13 @@ export function createReporting<S extends EngineSettings>(
   | "diagnosticEvent"
   | "reportBestEffort"
   | "playbackEvents"
-  | "safeNotify"
+  | "notifyManualClaim"
   | "tr"
   | "reportUnsupportedSettings"
   | "emitNotifications"
   | "settleRouteReports"
 > {
-  const { selectionFingerprint, stampFarmingSessions } = lateBound(calls);
+  const { selectionFingerprint, stampFarmingSessions, queueDiscordNotification } = lateBound(calls);
 
   const warningFieldLabel = (platform: Platform, field: string): string => {
     if (platform === "twitch") {
@@ -414,12 +438,31 @@ export function createReporting<S extends EngineSettings>(
     return events;
   }
 
-  async function safeNotify(title: string, message: string): Promise<void> {
+  // The OS notification, unchanged, then the Discord copy. Queuing for Discord
+  // is synchronous and sends nothing: the caller flushes once no lock is held.
+  async function notify(settings: EngineSettings, notification: EngineNotification): Promise<void> {
     try {
-      await ports.events.notify({ title, message });
+      await ports.events.notify({ title: notification.title, message: notification.message });
     } catch {
       // Notification delivery is best-effort and must not fail scheduler ticks.
     }
+    queueDiscordNotification(settings, notification);
+  }
+
+  async function notifyManualClaim(
+    settings: EngineSettings,
+    platform: Platform,
+    campaign: DropCampaign,
+    reward: DropReward,
+  ): Promise<void> {
+    if (!settings.notifyRewardEarned) return;
+    await notify(settings, {
+      kind: "reward_claimed",
+      key: `claimed:${platform}:${campaign.id}:${reward.id}`,
+      title: await tr("notificationRewardClaimed"),
+      message: await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
+      ...rewardNotificationDetails(platform, campaign, reward),
+    });
   }
 
   // Settings that need a capability this host does not declare (#593), or a
@@ -446,6 +489,12 @@ export function createReporting<S extends EngineSettings>(
           "This host has no browser tabs, so pauseOnManualWatch has no effect",
         ]);
       }
+    }
+    if (!ports.capabilities.discordWebhook && settings.discordWebhookUrl) {
+      unsupported.push([
+        "discordWebhookUrl",
+        "This host cannot send Discord notifications, so discordWebhookUrl has no effect",
+      ]);
     }
     if (!ports.capabilities.chatPresence) {
       for (const platform of PLATFORMS) {
@@ -496,11 +545,14 @@ export function createReporting<S extends EngineSettings>(
     tickEvents: readonly EngineEvent[] = [],
   ): Promise<void> {
     if (settings.notifyRewardEarned) {
-      for (const reward of newlyEarnedRewards(previous, next)) {
-        await safeNotify(
-          await tr("notificationRewardEarned"),
-          await tr("notificationRewardFromCampaign", [reward.reward.name, reward.campaign.name]),
-        );
+      for (const { platform, campaign, reward } of newlyEarnedRewards(previous, next)) {
+        await notify(settings, {
+          kind: "reward_earned",
+          key: `earned:${platform}:${campaign.id}:${reward.id}`,
+          title: await tr("notificationRewardEarned"),
+          message: await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
+          ...rewardNotificationDetails(platform, campaign, reward),
+        });
       }
       // Challenge claims never enter SchedulerState, so they come from the tick's
       // events instead of a state diff. They ride notifyRewardEarned deliberately:
@@ -513,13 +565,18 @@ export function createReporting<S extends EngineSettings>(
         )
           continue;
         const recurrence = event.data.details?.find((detail) => detail.key === "recurrence");
-        await safeNotify(
-          await tr("notificationChallengeClaimed"),
-          await tr("notificationChallengeReward", [
+        const { platform } = event;
+        await notify(settings, {
+          kind: "challenge_reward",
+          ...(event.data.itemId ? { key: `challenge:${platform}:${event.data.itemId}` } : {}),
+          title: await tr("notificationChallengeClaimed"),
+          message: await tr("notificationChallengeReward", [
             event.data.rarity ?? "unknown",
             String(recurrence?.value ?? "unknown"),
           ]),
-        );
+          platform,
+          ...(event.data.imageUrl ? { imageUrl: event.data.imageUrl } : {}),
+        });
       }
     }
 
@@ -538,10 +595,13 @@ export function createReporting<S extends EngineSettings>(
           && isDropsExhausted(next, platform)
           && !isDropsExhausted(previous, platform)
         ) {
-          await safeNotify(
-            await tr("notificationNoDropsLeft"),
-            await tr("notificationNoDropsLeftMessage", platformLabel(platform)),
-          );
+          await notify(settings, {
+            kind: "no_drops_left",
+            key: `nodrops:${platform}`,
+            title: await tr("notificationNoDropsLeft"),
+            message: await tr("notificationNoDropsLeftMessage", platformLabel(platform)),
+            platform,
+          });
         }
       }
     }
@@ -564,7 +624,7 @@ export function createReporting<S extends EngineSettings>(
     diagnosticEvent,
     reportBestEffort,
     playbackEvents,
-    safeNotify,
+    notifyManualClaim,
     tr,
     reportUnsupportedSettings,
     emitNotifications,

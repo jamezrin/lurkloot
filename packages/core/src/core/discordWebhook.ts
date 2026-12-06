@@ -1,0 +1,248 @@
+import { parseDiscordWebhookUrl } from "@lurkloot/shared/discordWebhook";
+import type { Platform } from "@lurkloot/shared/models";
+import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
+import { withAbortSignal } from "./abort";
+
+// The pure half of Discord webhook delivery (#1214): the message an alert
+// becomes, the request URL, and one POST read into a typed outcome. The owner
+// module (background/discordWebhook.ts) decides when to send and what to do
+// with an outcome. Nothing here logs, and nothing here reads an error's
+// message, so no outcome can carry the webhook's URL or token.
+
+export type EngineNotificationKind =
+  | "reward_earned"
+  | "reward_claimed"
+  | "challenge_reward"
+  | "no_drops_left"
+  | "test";
+
+// One alert, as the engine emits it to every destination. `title` and
+// `message` are the already-localized OS notification copy; the rest is what
+// a richer destination such as Discord can show beside it.
+export interface EngineNotification {
+  kind: EngineNotificationKind;
+  title: string;
+  message: string;
+  // Identifies the event across ticks, for deduplication.
+  key?: string;
+  platform?: Platform;
+  gameName?: string;
+  imageUrl?: string;
+  url?: string;
+}
+
+// Discord's Components V2 message flag, and the component types used.
+const IS_COMPONENTS_V2 = 1 << 15;
+const CONTAINER = 17;
+const SECTION = 9;
+const TEXT_DISPLAY = 10;
+const THUMBNAIL = 11;
+const SEPARATOR = 14;
+
+const ACCENT_COLORS: Record<EngineNotificationKind, number> = {
+  reward_earned: 0x57f287,
+  reward_claimed: 0x57f287,
+  challenge_reward: 0xfee75c,
+  no_drops_left: 0x99aab5,
+  test: 0x5865f2,
+};
+
+const TITLE_LIMIT = 200;
+const MESSAGE_LIMIT = 1000;
+const GAME_LIMIT = 100;
+const URL_LIMIT = 512;
+
+export const DISCORD_REQUEST_TIMEOUT_MS = 8_000;
+
+interface TextDisplay {
+  type: typeof TEXT_DISPLAY;
+  content: string;
+}
+
+type ContainerChild =
+  | TextDisplay
+  | {
+      type: typeof SECTION;
+      components: TextDisplay[];
+      accessory: { type: typeof THUMBNAIL; media: { url: string } };
+    }
+  | { type: typeof SEPARATOR; divider: boolean; spacing: 1 | 2 };
+
+export interface DiscordWebhookMessage {
+  flags: number;
+  allowed_mentions: { parse: [] };
+  components: [{ type: typeof CONTAINER; accent_color: number; components: ContainerChild[] }];
+}
+
+// Names come from the platforms, so they are untrusted: whitespace is
+// collapsed, the text is clamped by code point, and every ASCII punctuation
+// character is backslash-escaped so no name can format text, mention anyone,
+// or make a link.
+function plainText(value: string, limit: number): string {
+  const collapsed = value.replace(/\s+/g, " ").trim();
+  const points = Array.from(collapsed);
+  const clamped = points.length > limit ? `${points.slice(0, limit - 1).join("")}…` : collapsed;
+  return clamped.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+}
+
+// A link or image is kept only as a short absolute https URL that cannot end
+// the markdown around it.
+function safeUrl(value: string | undefined): string | undefined {
+  const url = safeHttpsUrl(value);
+  if (!url || url.length > URL_LIMIT || /[\s()<>]/.test(url)) return undefined;
+  return url;
+}
+
+function platformName(platform: Platform): string {
+  return platform === "twitch" ? "Twitch" : "Kick";
+}
+
+export function buildDiscordWebhookMessage(
+  notification: EngineNotification,
+  now = Date.now(),
+): DiscordWebhookMessage {
+  const heading: TextDisplay = {
+    type: TEXT_DISPLAY,
+    content: `### ${plainText(notification.title, TITLE_LIMIT)}\n${plainText(
+      notification.message,
+      MESSAGE_LIMIT,
+    )}`,
+  };
+  const imageUrl = safeUrl(notification.imageUrl);
+  const url = safeUrl(notification.url);
+  const source = notification.platform
+    ? url
+      ? `[${platformName(notification.platform)}](<${url}>)`
+      : platformName(notification.platform)
+    : "Lurkloot";
+  const footer = [
+    source,
+    ...(notification.gameName ? [plainText(notification.gameName, GAME_LIMIT)] : []),
+    `<t:${Math.floor(now / 1000)}:R>`,
+  ].join(" · ");
+  return {
+    flags: IS_COMPONENTS_V2,
+    allowed_mentions: { parse: [] },
+    components: [
+      {
+        type: CONTAINER,
+        accent_color: ACCENT_COLORS[notification.kind],
+        components: [
+          // A section needs an accessory, so without an image the text stands alone.
+          imageUrl
+            ? {
+                type: SECTION,
+                components: [heading],
+                accessory: { type: THUMBNAIL, media: { url: imageUrl } },
+              }
+            : heading,
+          { type: SEPARATOR, divider: true, spacing: 1 },
+          { type: TEXT_DISPLAY, content: `-# ${footer}` },
+        ],
+      },
+    ],
+  };
+}
+
+// The URL a message is posted to, rebuilt from the saved value: the API version
+// is pinned, and wait=true makes Discord answer with the outcome. Undefined for
+// a value that does not parse, so nothing else can ever be requested.
+export function discordWebhookRequestUrl(saved: string): string | undefined {
+  const parsed = parseDiscordWebhookUrl(saved);
+  if (!parsed.ok) return undefined;
+  const url = new URL(parsed.url);
+  const threadId = url.searchParams.get("thread_id");
+  const query = new URLSearchParams({ wait: "true", with_components: "true" });
+  if (threadId) query.set("thread_id", threadId);
+  return `https://discord.com/api/v10${url.pathname.slice("/api".length)}?${query}`;
+}
+
+export type DiscordDeliveryOutcome =
+  | { kind: "delivered"; status: number }
+  // 401, 403, 404: the webhook is gone or its token is wrong.
+  | { kind: "forbidden"; status: number }
+  | { kind: "rate_limited"; status: 429; retryAfterMs: number }
+  // Any other 4xx.
+  | { kind: "rejected"; status: number }
+  // A 5xx, or a status outside 2xx-5xx.
+  | { kind: "unavailable"; status: number }
+  | { kind: "network" }
+  | { kind: "timeout" }
+  // The owner's signal aborted: shutdown, nothing to report.
+  | { kind: "aborted" }
+  // The saved value did not parse; nothing was sent.
+  | { kind: "invalid_webhook" };
+
+export type WebhookFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+// Discord sends the wait in a Retry-After header (seconds) and as retry_after
+// in the JSON body. Unknown means a minute.
+async function retryAfterMs(response: Response): Promise<number> {
+  const header = response.headers.get("retry-after")?.trim();
+  const seconds = header ? Number(header) : Number.NaN;
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
+  try {
+    const body = (await response.json()) as { retry_after?: unknown };
+    if (typeof body.retry_after === "number" && body.retry_after >= 0)
+      return Math.ceil(body.retry_after * 1000);
+  } catch {
+    // An unreadable body is the same as no hint.
+  }
+  return 60_000;
+}
+
+function discardBody(response: Response): void {
+  void response.body?.cancel().catch(() => undefined);
+}
+
+// One POST of one message. Never throws.
+export async function postDiscordWebhook(
+  fetch: WebhookFetch,
+  savedUrl: string,
+  body: DiscordWebhookMessage,
+  signal: AbortSignal,
+  timeoutMs = DISCORD_REQUEST_TIMEOUT_MS,
+): Promise<DiscordDeliveryOutcome> {
+  const url = discordWebhookRequestUrl(savedUrl);
+  if (!url) return { kind: "invalid_webhook" };
+  if (signal.aborted) return { kind: "aborted" };
+  const timeout = new AbortController();
+  const timer = setTimeout(
+    () => timeout.abort(new DOMException("Discord webhook request timed out", "TimeoutError")),
+    timeoutMs,
+  );
+  try {
+    const requestSignal = AbortSignal.any([signal, timeout.signal]);
+    // Raced as well as passed, so the timeout and an abort end the wait even
+    // where a host's fetch does not honour its signal.
+    const response = await withAbortSignal(
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+        signal: requestSignal,
+      }),
+      requestSignal,
+    );
+    const { status } = response;
+    if (status === 429)
+      return { kind: "rate_limited", status, retryAfterMs: await retryAfterMs(response) };
+    discardBody(response);
+    if (status >= 200 && status < 300) return { kind: "delivered", status };
+    if (status === 401 || status === 403 || status === 404) return { kind: "forbidden", status };
+    if (status >= 400 && status < 500) return { kind: "rejected", status };
+    return { kind: "unavailable", status };
+  } catch (error) {
+    if (signal.aborted) return { kind: "aborted" };
+    if (timeout.signal.aborted) return { kind: "timeout" };
+    // Classified by name only: a fetch error's message can quote the URL.
+    const name = error instanceof Error || error instanceof DOMException ? error.name : "";
+    return name === "TimeoutError" ? { kind: "timeout" } : { kind: "network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}

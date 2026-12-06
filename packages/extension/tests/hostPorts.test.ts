@@ -103,12 +103,14 @@ describe("host capabilities", () => {
       twitchIntegrityCapture: true,
       supplementalSources: true,
       chatPresence: true,
+      discordWebhook: false,
     });
     expect(CLI_CAPABILITIES).toEqual({
       browserTabs: false,
       twitchIntegrityCapture: false,
       supplementalSources: true,
       chatPresence: true,
+      discordWebhook: false,
     });
   });
 
@@ -139,6 +141,27 @@ describe("host capabilities", () => {
     ).toThrow(
       "The host passes twitch.supplementalSources but does not declare the supplementalSources capability",
     );
+  });
+
+  it("pairs the Discord webhook port with its capability (#1214)", () => {
+    const ports = extensionPorts();
+    const webhook = { fetch: async () => new Response(null, { status: 204 }) };
+    expect(() => assertHostCapabilities({ ...ports, webhook })).toThrow(
+      "The host passes webhook but does not declare the discordWebhook capability",
+    );
+    expect(() =>
+      assertHostCapabilities({
+        ...ports,
+        capabilities: { ...EXTENSION_CAPABILITIES, discordWebhook: true },
+      }),
+    ).toThrow("The host declares the discordWebhook capability but does not pass webhook");
+    expect(() =>
+      assertHostCapabilities({
+        ...ports,
+        webhook,
+        capabilities: { ...EXTENSION_CAPABILITIES, discordWebhook: true },
+      }),
+    ).not.toThrow();
   });
 
   it("makes each job that needs a capability inert without it", () => {

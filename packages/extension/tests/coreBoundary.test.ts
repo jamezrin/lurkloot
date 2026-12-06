@@ -95,4 +95,20 @@ describe("@lurkloot/core browser-free boundary", () => {
     expect(controller).toContain("CredentialAvailability");
     expect(controller).not.toMatch(/auth-token|session_token|unique_id|cookie\.value/);
   });
+
+  it("sends to the Discord webhook from its owner module only (#1214)", () => {
+    // The one request the engine makes that is not to a platform: only the
+    // owner reads the webhook port, and only through postDiscordWebhook, which
+    // builds the URL from the saved setting itself.
+    const users = tsFiles(coreSrc)
+      .filter((file) =>
+        /\bwebhook(?:!|\?)?\.fetch\b|\bpostDiscordWebhook\(/.test(readFileSync(file, "utf8")),
+      )
+      .map((file) => file.slice(coreSrc.length + 1).replaceAll("\\", "/"))
+      .sort();
+    expect(users).toEqual(["background/discordWebhook.ts", "core/discordWebhook.ts"]);
+    expect(readFileSync(join(coreSrc, "core/discordWebhook.ts"), "utf8")).not.toMatch(
+      /\b(?:error|err|reason|cause)\??\.message\b/,
+    );
+  });
 });

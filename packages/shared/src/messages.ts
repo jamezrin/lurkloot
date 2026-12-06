@@ -41,6 +41,10 @@ export type CoreRuntimeMessage =
   // Handled by the engine controller, not the extension shell: dismissing resets
   // the detector, closes the managed-tab breaker and lets farming resume.
   | { type: "dismissCriticalFailure"; platform: Platform }
+  // Posts a test message to the saved Discord webhook (#1214). It takes no URL:
+  // the engine only ever posts to the one in settings, so this message cannot
+  // be used to send a request anywhere else. Answers DiscordWebhookTestResult.
+  | { type: "testDiscordWebhook" }
   | {
       type: "playbackTelemetry";
       platform: Platform;
@@ -82,6 +86,31 @@ export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   settings: S;
   state: SchedulerState;
 }
+
+export type DiscordWebhookTestFailure =
+  // No webhook is saved, or this host cannot send to one.
+  | "not_configured"
+  // The saved value does not parse as a webhook URL.
+  | "invalid_webhook"
+  // Discord answered 401, 403 or 404: the webhook was deleted or its token is wrong.
+  | "forbidden"
+  | "rate_limited"
+  // Any other 4xx.
+  | "rejected"
+  // A 5xx.
+  | "unavailable"
+  | "network"
+  | "timeout";
+
+// The reply to `testDiscordWebhook`.
+export type DiscordWebhookTestResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: DiscordWebhookTestFailure;
+      status?: number;
+      retryAfterSeconds?: number;
+    };
 
 // The reply to `selectRewardLane` (#904): whether the platform took the lane.
 // It answers as soon as the platform does; the refresh that shows the campaign

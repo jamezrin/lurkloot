@@ -85,4 +85,10 @@ export const LOCKED_IO_CALLS = [
   "probeAuthHealth",
   "checkAuthHealth",
   "prepareSelection",
+  // Discord webhook delivery (#1214): only queueing may run under a lock.
+  "flushDiscordNotifications",
+  "sendDiscordWebhookTest",
+  "postDiscordWebhook",
+  "webhook.fetch",
+  "ports.webhook?.fetch",
 ] as const;

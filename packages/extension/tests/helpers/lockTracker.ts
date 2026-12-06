@@ -116,6 +116,8 @@ const DEPS_PORTS = new Set([
   "selectSupplementalWatchTarget",
   "checkCredentialAvailability",
   "wait",
+  // The Discord webhook request (#1214).
+  "webhookFetch",
   // Not cancelTwitchIntegrityAcquisition: it aborts synchronously and waits on
   // nothing, so calling it under a lock holds the lock no longer.
 ]);

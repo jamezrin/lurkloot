@@ -112,6 +112,7 @@ export function createKickRuntime<S extends EngineSettings>(
     | "clearOperationalEvents"
     | "createAdapter"
     | "emitNotifications"
+    | "flushDiscordNotifications"
     | "persistPlatformState"
     | "reportBestEffort"
     | "withEventCollector"
@@ -132,6 +133,7 @@ export function createKickRuntime<S extends EngineSettings>(
     clearOperationalEvents,
     createAdapter,
     emitNotifications,
+    flushDiscordNotifications,
     persistPlatformState,
     reportBestEffort,
     withEventCollector,
@@ -277,6 +279,7 @@ export function createKickRuntime<S extends EngineSettings>(
           operation.signal.throwIfAborted();
           if (!committed) return;
           await emitNotifications(settings, committed.latest, committed.next, events);
+          flushDiscordNotifications();
           await reportBestEffort(events);
         } catch (error) {
           adapter?.flushRouteDiagnostics?.(emit);

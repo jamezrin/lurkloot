@@ -46,6 +46,9 @@ export interface HostCapabilities {
   // on the CLI's http transport) still reports alwaysEnterChat as having no effect
   // (adapterSettings.ts).
   readonly chatPresence: boolean;
+  // Sending alerts to the user's Discord webhook (`webhook`, #1214). Only the
+  // command-line hosts declare it; the browser extensions leave it off.
+  readonly discordWebhook: boolean;
 }
 
 export const EXTENSION_CAPABILITIES: HostCapabilities = {
@@ -53,6 +56,7 @@ export const EXTENSION_CAPABILITIES: HostCapabilities = {
   twitchIntegrityCapture: true,
   supplementalSources: true,
   chatPresence: true,
+  discordWebhook: false,
 };
 
 export const CLI_CAPABILITIES: HostCapabilities = {
@@ -60,6 +64,7 @@ export const CLI_CAPABILITIES: HostCapabilities = {
   twitchIntegrityCapture: false,
   supplementalSources: true,
   chatPresence: true,
+  discordWebhook: false,
 };
 
 // Generic over the host's settings type `S`, which must satisfy the engine
@@ -83,6 +88,13 @@ export interface EventsPort {
   notify(notification: { title: string; message: string }): Promise<void>;
   // Localizes notification copy. Without it the engine uses the message key.
   translate?(key: string, substitutions?: string | string[]): string | Promise<string>;
+}
+
+// The one request the engine makes that is not to a platform: a POST to the
+// Discord webhook in settings (capability `discordWebhook`). The engine builds
+// the URL and every request option; the host only performs it.
+export interface WebhookPort {
+  fetch(url: string, init: RequestInit): Promise<Response>;
 }
 
 export type CredentialAvailability =
@@ -255,6 +267,7 @@ export interface BackgroundHostPorts<S extends EngineSettings = EngineSettings> 
   // (#598). Left out by a host without tabs; the controller then makes its own.
   tabRegistry?: TabRegistry;
   twitch: TwitchHostPorts<S>;
+  webhook?: WebhookPort;
   testing?: TestingPorts;
 }
 
@@ -277,6 +290,7 @@ export function assertHostCapabilities<S extends EngineSettings>(
       "twitch.supplementalSources",
       ports.twitch.supplementalSources !== undefined,
     ],
+    ["discordWebhook", "webhook", ports.webhook !== undefined],
   ];
   for (const [capability, port, present] of checks) {
     if (ports.capabilities[capability] === present) continue;

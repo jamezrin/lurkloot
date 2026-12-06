@@ -85,6 +85,7 @@ export function createLifecycle<S extends EngineSettings>(
     | "abortClaimHandoffs"
     | "abortClaimOnlyOperations"
     | "abortAccountProgressPolls"
+    | "abortDiscordDeliveries"
     | "abortKickChallengeClaims"
     | "abortTwitchChannelPointsClaims"
     | "reconcileFarmingSessions"
@@ -144,6 +145,7 @@ export function createLifecycle<S extends EngineSettings>(
     abortClaimHandoffs,
     abortClaimOnlyOperations,
     abortAccountProgressPolls,
+    abortDiscordDeliveries,
     abortKickChallengeClaims,
     abortTwitchChannelPointsClaims,
     cancelHeartbeatPublicationLeases,
@@ -335,6 +337,7 @@ export function createLifecycle<S extends EngineSettings>(
     abortKickChallengeClaims("Controller shutdown");
     abortAccountProgressPolls("Controller shutdown");
     abortTwitchChannelPointsClaims("Controller shutdown");
+    abortDiscordDeliveries("Controller shutdown");
     void clearTwitchIntegrityAlarmBestEffort();
     void clearTwitchChannelPointsAlarmBestEffort();
     void clearDropClaimJobsBestEffort();
@@ -358,6 +361,7 @@ export function createLifecycle<S extends EngineSettings>(
         invalidateSelection(platform);
       }
       abortActiveTicks("Host reset");
+      abortDiscordDeliveries("Host reset");
       closeTwitchIntegrityLifecycle("Host reset");
       abortClaimOnlyOperations("Host reset");
       abortKickChallengeClaims("Host reset");
