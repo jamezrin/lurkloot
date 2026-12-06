@@ -18,7 +18,7 @@ It posts the same alerts the **Notifications** settings turn on:
 | **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
 | **No drops left** | Every active campaign on a platform is used up. |
 
-Each message shows the reward and its picture, the platform and the game. Turning an alert off under **Notifications** stops it on Discord too.
+Each message is in the platform's color and shows the reward and its picture (or the game's box art when the reward has none), the game, and when the campaign ends. Turning an alert off under **Notifications** stops it on Discord too.
 
 ## Get a webhook URL
 
@@ -42,7 +42,7 @@ The setting is `discordWebhookUrl` in [`config.json`](/guide/headless/config):
 ```jsonc title="config.json"
 {
   "settings": {
-    "discordWebhookUrl": "https://discord.com/api/webhooks/…"
+    "discordWebhookUrl": "https://discord.com/api/webhooks/123456789012345678/your-webhook-token"
   }
 }
 ```
