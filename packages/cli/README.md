@@ -703,9 +703,10 @@ never written to `config.json`, and makes the field read-only in the app
 - The URL is a credential for the channel: `config export` leaves it out,
   `config import` keeps the local one, `validate-config` masks it, and
   diagnostic exports redact it.
-- `serve` answers `testDiscordWebhook` (the app's **Send test**) with
-  `{ ok: true }` or `{ ok: false, reason }`, and its session view reports
-  `discordWebhook.source` (`environment`, `config` or `none`), never the URL.
+- `serve` answers `{ "type": "testNotificationChannel", "channel": "discord" }`
+  (the app's **Send test**) with `{ ok: true }` or `{ ok: false, reason }`, and
+  its session view lists the fields the environment sets, per channel
+  (`notificationChannels.discord.environmentFields`), never a value.
 - Delivery never blocks farming: at most 30 messages per 10 minutes, a queue of
   10, the same alert at most once per 10 minutes, and an 8 s timeout. A 429
   pauses posting for Discord's Retry-After (one retry if that is 5 s or less);
