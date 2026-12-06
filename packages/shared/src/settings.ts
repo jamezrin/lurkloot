@@ -18,6 +18,7 @@ import {
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
 import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
+import { normalizeDiscordWebhookUrl } from "./discordWebhook";
 import {
   DEFAULT_WATCH_SOURCE_PRIORITY,
   normalizePlatformWatchSourcePriority,
@@ -192,6 +193,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   deadlineSafetyMarginMinutes: 5,
   criticalFailurePromptEnabled: true,
   watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
+  discordWebhookUrl: "",
 };
 
 // The extension's full defaults: the engine contract plus the host-only knobs.
@@ -401,6 +403,7 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       DEFAULT_ENGINE_SETTINGS.criticalFailurePromptEnabled,
     ),
     watchPauseSchedule: normalizeWatchPauseSchedule(value?.watchPauseSchedule),
+    discordWebhookUrl: normalizeDiscordWebhookUrl(value?.discordWebhookUrl),
   };
 }
 

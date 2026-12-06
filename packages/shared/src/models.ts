@@ -660,6 +660,12 @@ export interface EngineSettings {
   // The optional daily window when watching pauses on every platform (#1162).
   // See watchPauseSchedule.ts for its time-zone and daylight-saving rules.
   watchPauseSchedule: WatchPauseSchedule;
+  // The Discord webhook that also receives the reward and no-drops alerts
+  // (#1214), in the canonical form discordWebhook.ts builds, or "" for off.
+  // Only hosts that declare the discordWebhook capability (the command-line
+  // ones) send to it. It is a credential for the channel, so it is never
+  // exported, never imported, and masked wherever a host prints settings.
+  discordWebhookUrl: string;
 }
 
 // The browser extension's full settings schema: the engine contract plus the

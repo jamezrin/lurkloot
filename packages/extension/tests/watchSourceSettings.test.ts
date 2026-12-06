@@ -8,6 +8,7 @@ import {
 import {
   buildSettingsExportPayload,
   parseSettingsImportPayload,
+  withoutUnexportedSettings,
 } from "@lurkloot/shared/settingsExport";
 import {
   CURRENT_SETTINGS_SCHEMA_VERSION,
@@ -140,7 +141,7 @@ describe("watch-source settings", () => {
     expect(
       parseSettingsImportPayload(JSON.parse(JSON.stringify(buildSettingsExportPayload(restarted))))
         .settings,
-    ).toEqual(changed);
+    ).toEqual(withoutUnexportedSettings(changed));
     expect(DEFAULT_SETTINGS.platform.twitch.watchSourcePriority).toEqual(twitchDefaults);
   });
 });

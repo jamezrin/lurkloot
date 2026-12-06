@@ -14,6 +14,7 @@
     "./watchSources": "./src/watchSources.ts",
     "./watchStreakHistory": "./src/watchStreakHistory.ts",
     "./watchPauseSchedule": "./src/watchPauseSchedule.ts",
+    "./discordWebhook": "./src/discordWebhook.ts",
     "./settingsSchema": "./src/settingsSchema.ts",
     "./settingsExport": "./src/settingsExport.ts",
     "./i18n": "./src/i18n.ts",

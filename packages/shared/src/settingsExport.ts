@@ -3,11 +3,14 @@
 // carries ExtensionSettings fields: mergeSettings() reads settings by name, so
 // any extra property on an imported file — however it got there — is silently
 // dropped rather than merged in. That is what keeps this format safe to hand
-// to another person: it can never carry a credential, token, cookie, or
-// session value, because none of those live on ExtensionSettings in the first
-// place.
+// to another person: it never carries a platform credential, token, cookie,
+// or session value, because none of those live on ExtensionSettings in the
+// first place. The one setting that is itself a secret, the Discord webhook
+// URL (#1214), is listed in UNEXPORTED_SETTING_KEYS: an export leaves it out,
+// and an import ignores it, so a shared file neither leaks the sender's
+// webhook nor replaces or clears the receiver's.
 
-import type { ExtensionSettings } from "./models";
+import type { EngineSettings, ExtensionSettings } from "./models";
 import { mergeSettings } from "./settings";
 import {
   CURRENT_SETTINGS_SCHEMA_VERSION,
@@ -28,7 +31,25 @@ export interface SettingsExportEnvelope<TSettings> {
   settings: TSettings;
 }
 
-export type SettingsExportPayload = SettingsExportEnvelope<ExtensionSettings>;
+// Settings that stay on the machine they were set on.
+export const UNEXPORTED_SETTING_KEYS = [
+  "discordWebhookUrl",
+] as const satisfies readonly (keyof EngineSettings)[];
+
+export type ExportedSettings<S extends EngineSettings> = Omit<
+  S,
+  (typeof UNEXPORTED_SETTING_KEYS)[number]
+>;
+
+// Every host's export and import go through this, the CLI's included.
+export function withoutUnexportedSettings<S extends EngineSettings>(
+  settings: S,
+): ExportedSettings<S> {
+  const { discordWebhookUrl: _local, ...exported } = settings;
+  return exported;
+}
+
+export type SettingsExportPayload = SettingsExportEnvelope<ExportedSettings<ExtensionSettings>>;
 
 export class InvalidSettingsImportError extends Error {
   constructor(reason: string) {
@@ -44,12 +65,14 @@ export function buildSettingsExportPayload(settings: ExtensionSettings): Setting
     exportedAt: new Date().toISOString(),
     // Normalized first, so the file on disk always reflects what the running
     // extension actually holds rather than whatever partial shape called in.
-    settings: mergeSettings(settings),
+    settings: withoutUnexportedSettings(mergeSettings(settings)),
   };
 }
 
 export interface SettingsImportResult {
-  settings: ExtensionSettings;
+  // Without the unexported keys, so applying it as a patch keeps the local
+  // values of those settings.
+  settings: ExportedSettings<ExtensionSettings>;
   diagnostics: SettingsMigrationDiagnostic[];
 }
 
@@ -77,7 +100,7 @@ export function parseSettingsImportPayload(raw: unknown): SettingsImportResult {
 
   const migration = migrateSettings(settingsWithEnvelopeVersion(envelope));
   const settings = mergeSettings(migration.settings as Partial<ExtensionSettings>);
-  return { settings, diagnostics: migration.diagnostics };
+  return { settings: withoutUnexportedSettings(settings), diagnostics: migration.diagnostics };
 }
 
 // The envelope's version applies to its settings block. A hand-made file that
