@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 platformunda toplanacak başka drop kalmadı."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Lurkloot test mesajı"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Ödül ve drop kalmadı uyarıları buraya gönderilecek."
   },
   "notificationCampaignEnds": {

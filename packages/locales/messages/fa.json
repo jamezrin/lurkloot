@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 دراپ واجد شرایطی برای فارم ندارد."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "پیام آزمایشی Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "اعلان‌های پاداش و «دراپی نمانده» در این کانال ارسال خواهند شد."
   },
   "notificationCampaignEnds": {

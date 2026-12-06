@@ -1,39 +1,23 @@
-import { parseDiscordWebhookUrl } from "@lurkloot/shared/notificationChannels/discord";
 import type { Platform } from "@lurkloot/shared/models";
+import {
+  discordChannelSpec,
+  parseDiscordWebhookUrl,
+} from "@lurkloot/shared/notificationChannels/discord";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
-import { withAbortSignal } from "./abort";
+import { withAbortSignal } from "../../core/abort";
+import type {
+  EngineNotification,
+  NotificationAdapter,
+  NotificationDeliveryOutcome,
+  NotificationFetch,
+  RewardNotificationDetails,
+} from "../types";
 
-// The pure half of Discord webhook delivery (#1214): the message an alert
-// becomes, the request URL, and one POST read into a typed outcome. The owner
-// module (background/discordWebhook.ts) decides when to send and what to do
-// with an outcome. Nothing here logs, and nothing here reads an error's
-// message, so no outcome can carry the webhook's URL or token.
-
-export type EngineNotificationKind =
-  | "reward_earned"
-  | "reward_claimed"
-  | "challenge_reward"
-  | "no_drops_left"
-  | "test";
-
-// One alert, as the engine emits it to every destination. `title` and
-// `message` are the already-localized OS notification copy; the rest is what
-// a richer destination such as Discord can show beside it.
-export interface EngineNotification {
-  kind: EngineNotificationKind;
-  title: string;
-  message: string;
-  // Identifies the event across ticks, for deduplication.
-  key?: string;
-  platform?: Platform;
-  gameName?: string;
-  // The drop the alert is about, named beside the game in the image's alt text.
-  rewardName?: string;
-  imageUrl?: string;
-  // When the campaign ends, and the localized label to show it with: "$1"
-  // in `label` is replaced with a Discord relative timestamp.
-  ends?: { at: string; label: string };
-}
+// The Discord adapter (#1214): the message an alert becomes, the request URL,
+// and one POST read into a typed outcome. The owner module
+// (background/notifications.ts) decides when to send and what to do with an
+// outcome. Nothing here logs, and nothing here reads an error's message, so no
+// outcome can carry the webhook's URL or token.
 
 // Discord's Components V2 message flag, and the component types used.
 const IS_COMPONENTS_V2 = 1 << 15;
@@ -95,7 +79,7 @@ function plainText(value: string, limit: number): string {
 
 // "Ends $1" with the timestamp in place of $1, the label escaped around it.
 // Without a readable date or a $1 there is nothing to show.
-function endsText(ends: EngineNotification["ends"]): string | undefined {
+function endsText(ends: RewardNotificationDetails["ends"]): string | undefined {
   if (!ends) return undefined;
   const at = Date.parse(ends.at);
   const [before, after, ...rest] = clampText(ends.label, LABEL_LIMIT).split("$1");
@@ -121,9 +105,15 @@ function platformName(platform: Platform): string {
 export function buildDiscordWebhookMessage(
   notification: EngineNotification,
 ): DiscordWebhookMessage {
+  // Only reward alerts carry a game, a drop and an end; a challenge reward
+  // carries an image only.
+  const reward: RewardNotificationDetails =
+    notification.type === "reward_earned" || notification.type === "reward_claimed"
+      ? notification
+      : {};
   const title = plainText(notification.title, TITLE_LIMIT);
-  const gameName = notification.gameName ? clampText(notification.gameName, GAME_LIMIT) : "";
-  const ends = endsText(notification.ends);
+  const gameName = reward.gameName ? clampText(reward.gameName, GAME_LIMIT) : "";
+  const ends = endsText(reward.ends);
   const details = [...(gameName ? [plainText(gameName, GAME_LIMIT)] : []), ...(ends ? [ends] : [])];
   const texts: TextDisplay[] = [
     {
@@ -135,10 +125,12 @@ export function buildDiscordWebhookMessage(
       ? [{ type: TEXT_DISPLAY, content: `-# ${details.join(" · ")}` } satisfies TextDisplay]
       : []),
   ];
-  const imageUrl = safeUrl(notification.imageUrl);
+  const imageUrl = safeUrl(
+    notification.type === "challenge_reward" ? notification.imageUrl : reward.imageUrl,
+  );
   // Alt text is not markdown, so it is clamped but not escaped.
   const altText = [
-    ...(notification.rewardName ? [clampText(notification.rewardName, REWARD_LIMIT)] : []),
+    ...(reward.rewardName ? [clampText(reward.rewardName, REWARD_LIMIT)] : []),
     ...(gameName ? [gameName] : []),
   ]
     .filter(Boolean)
@@ -183,24 +175,6 @@ export function discordWebhookRequestUrl(saved: string): string | undefined {
   return `https://discord.com/api/v10${url.pathname.slice("/api".length)}?${query}`;
 }
 
-export type DiscordDeliveryOutcome =
-  | { kind: "delivered"; status: number }
-  // 401, 403, 404: the webhook is gone or its token is wrong.
-  | { kind: "forbidden"; status: number }
-  | { kind: "rate_limited"; status: 429; retryAfterMs: number }
-  // Any other 4xx.
-  | { kind: "rejected"; status: number }
-  // A 5xx, or a status outside 2xx-5xx.
-  | { kind: "unavailable"; status: number }
-  | { kind: "network" }
-  | { kind: "timeout" }
-  // The owner's signal aborted: shutdown, nothing to report.
-  | { kind: "aborted" }
-  // The saved value did not parse; nothing was sent.
-  | { kind: "invalid_webhook" };
-
-export type WebhookFetch = (url: string, init: RequestInit) => Promise<Response>;
-
 // Discord sends the wait in a Retry-After header (seconds) and as retry_after
 // in the JSON body. Unknown means a minute.
 async function retryAfterMs(response: Response): Promise<number> {
@@ -221,16 +195,17 @@ function discardBody(response: Response): void {
   void response.body?.cancel().catch(() => undefined);
 }
 
-// One POST of one message. Never throws.
+// One POST of one message to `url`, a request URL discordWebhookRequestUrl
+// built. Never throws. Discord's 401, 403 and 404 mean the webhook is gone or
+// its token is wrong: unauthorized. Any other 4xx is rejected; a 5xx, or a
+// status outside 2xx-5xx, unavailable.
 export async function postDiscordWebhook(
-  fetch: WebhookFetch,
-  savedUrl: string,
+  fetch: NotificationFetch,
+  url: string,
   body: DiscordWebhookMessage,
   signal: AbortSignal,
   timeoutMs = DISCORD_REQUEST_TIMEOUT_MS,
-): Promise<DiscordDeliveryOutcome> {
-  const url = discordWebhookRequestUrl(savedUrl);
-  if (!url) return { kind: "invalid_webhook" };
+): Promise<NotificationDeliveryOutcome> {
   if (signal.aborted) return { kind: "aborted" };
   const timeout = new AbortController();
   const timer = setTimeout(
@@ -259,7 +234,7 @@ export async function postDiscordWebhook(
       return { kind: "rate_limited", status, retryAfterMs: await retryAfterMs(response) };
     discardBody(response);
     if (status >= 200 && status < 300) return { kind: "delivered", status };
-    if (status === 401 || status === 403 || status === 404) return { kind: "forbidden", status };
+    if (status === 401 || status === 403 || status === 404) return { kind: "unauthorized", status };
     if (status >= 400 && status < 500) return { kind: "rejected", status };
     return { kind: "unavailable", status };
   } catch (error) {
@@ -272,3 +247,26 @@ export async function postDiscordWebhook(
     clearTimeout(timer);
   }
 }
+
+// The channel as the delivery owner sees it. Its identity is the saved URL, so
+// a webhook Discord said is gone is not used again until the URL changes.
+export const discordAdapter = {
+  id: "discord",
+  label: "Discord webhook",
+  configure(settings) {
+    const parsed = discordChannelSpec.parse(settings.discord);
+    if (!parsed.ok) return { ok: false, reason: "invalid_config" };
+    if (!discordChannelSpec.isConfigured(parsed.config))
+      return { ok: false, reason: "not_configured" };
+    const url = discordWebhookRequestUrl(parsed.config.webhookUrl);
+    if (!url) return { ok: false, reason: "invalid_config" };
+    return {
+      ok: true,
+      channel: {
+        identity: parsed.config.webhookUrl,
+        notify: (notification, { fetch, signal }) =>
+          postDiscordWebhook(fetch, url, buildDiscordWebhookMessage(notification), signal),
+      },
+    };
+  },
+} as const satisfies NotificationAdapter<"discord">;

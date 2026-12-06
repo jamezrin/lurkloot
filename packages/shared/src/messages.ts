@@ -9,6 +9,7 @@ import type {
   SchedulerState,
   TwitchExtensionProviderId,
 } from "./models";
+import type { NotificationChannelId } from "./notificationChannels";
 import type { SettingsPatch } from "./settings";
 
 export type CoreRuntimeMessage =
@@ -41,10 +42,11 @@ export type CoreRuntimeMessage =
   // Handled by the engine controller, not the extension shell: dismissing resets
   // the detector, closes the managed-tab breaker and lets farming resume.
   | { type: "dismissCriticalFailure"; platform: Platform }
-  // Posts a test message to the saved Discord webhook (#1214). It takes no URL:
-  // the engine only ever posts to the one in settings, so this message cannot
-  // be used to send a request anywhere else. Answers DiscordWebhookTestResult.
-  | { type: "testDiscordWebhook" }
+  // Sends a test message through a notification channel's saved setup (#1214).
+  // It names the channel and carries nothing else: the engine only ever sends
+  // to what is in settings, so this message cannot be used to send a request
+  // anywhere else. Answers NotificationTestResult.
+  | { type: "testNotificationChannel"; channel: NotificationChannelId }
   | {
       type: "playbackTelemetry";
       platform: Platform;
@@ -87,27 +89,28 @@ export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   state: SchedulerState;
 }
 
-export type DiscordWebhookTestFailure =
-  // No webhook is saved, or this host cannot send to one.
+export type NotificationTestFailure =
+  // Nothing is saved for the channel, the channel is unknown, or this host
+  // cannot send to it.
   | "not_configured"
-  // The saved value does not parse as a webhook URL.
-  | "invalid_webhook"
-  // Discord answered 401, 403 or 404: the webhook was deleted or its token is wrong.
-  | "forbidden"
+  // The saved setup does not parse.
+  | "invalid_config"
+  // The service says the setup no longer works, such as a deleted webhook.
+  | "unauthorized"
   | "rate_limited"
-  // Any other 4xx.
+  // The service refused the message.
   | "rejected"
-  // A 5xx.
+  // The service is down.
   | "unavailable"
   | "network"
   | "timeout";
 
-// The reply to `testDiscordWebhook`.
-export type DiscordWebhookTestResult =
+// The reply to `testNotificationChannel`.
+export type NotificationTestResult =
   | { ok: true }
   | {
       ok: false;
-      reason: DiscordWebhookTestFailure;
+      reason: NotificationTestFailure;
       status?: number;
       retryAfterSeconds?: number;
     };

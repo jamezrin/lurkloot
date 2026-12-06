@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1에 파밍할 적격 드롭이 없습니다."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Lurkloot 테스트 메시지"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "보상 및 남은 드롭 없음 알림이 이곳에 게시됩니다."
   },
   "notificationCampaignEnds": {

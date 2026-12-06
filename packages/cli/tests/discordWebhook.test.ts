@@ -294,7 +294,9 @@ describe("runLoop with the environment's webhook", () => {
     });
     try {
       await vi.waitFor(() => expect(controller).toBeDefined());
-      await expect(controller!.handleMessage({ type: "testDiscordWebhook" })).resolves.toEqual({
+      await expect(
+        controller!.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
+      ).resolves.toEqual({
         ok: true,
       });
       const posted = fetch.mock.calls.map(([url]) => String(url));

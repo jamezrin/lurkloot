@@ -96,19 +96,44 @@ describe("@lurkloot/core browser-free boundary", () => {
     expect(controller).not.toMatch(/auth-token|session_token|unique_id|cookie\.value/);
   });
 
-  it("sends to the Discord webhook from its owner module only (#1214)", () => {
-    // The one request the engine makes that is not to a platform: only the
-    // owner reads the webhook port, and only through postDiscordWebhook, which
-    // builds the URL from the saved setting itself.
-    const users = tsFiles(coreSrc)
-      .filter((file) =>
-        /\bwebhook(?:!|\?)?\.fetch\b|\bpostDiscordWebhook\(/.test(readFileSync(file, "utf8")),
-      )
-      .map((file) => file.slice(coreSrc.length + 1).replaceAll("\\", "/"))
-      .sort();
-    expect(users).toEqual(["background/discordWebhook.ts", "core/discordWebhook.ts"]);
-    expect(readFileSync(join(coreSrc, "core/discordWebhook.ts"), "utf8")).not.toMatch(
-      /\b(?:error|err|reason|cause)\??\.message\b/,
-    );
+  describe("notification channels (#1214)", () => {
+    const relative = (file: string) => file.slice(coreSrc.length + 1).replaceAll("\\", "/");
+    const source = (path: string) => readFileSync(join(coreSrc, path), "utf8");
+
+    it("reads the notifications port in the delivery owner only", () => {
+      // The only requests the engine makes that are not to a platform: the
+      // owner passes the port's fetch to an adapter, which builds every URL.
+      const users = tsFiles(coreSrc)
+        .filter((file) =>
+          /\b(?:ports\.)?notifications(?:!|\?)?\.fetch\b|\bport(?:!|\?)?\.fetch\b/.test(
+            readFileSync(file, "utf8"),
+          ),
+        )
+        .map(relative)
+        .sort();
+      expect(users).toEqual(["background/notifications.ts"]);
+    });
+
+    it("never reads an error's message under notifications/", () => {
+      // An outcome must not carry a URL or a token, and a fetch error's
+      // message can quote the URL.
+      const files = tsFiles(join(coreSrc, "notifications"));
+      expect(files.length).toBeGreaterThan(0);
+      for (const file of files) {
+        expect(readFileSync(file, "utf8"), relative(file)).not.toMatch(
+          /\b(?:error|err|reason|cause)\??\.message\b/,
+        );
+      }
+    });
+
+    it("keeps every service behind its adapter", () => {
+      for (const path of [
+        "background/notifications.ts",
+        "notifications/types.ts",
+        "background/reporting.ts",
+      ]) {
+        expect(source(path), path).not.toMatch(/discord/i);
+      }
+    });
   });
 });

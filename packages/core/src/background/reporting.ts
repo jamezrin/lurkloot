@@ -15,7 +15,11 @@ import type {
 import { isWatchReward } from "@lurkloot/shared/rewards";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { withActivityDiagnostics } from "../core/activityDiagnostics";
-import type { EngineNotification } from "../core/discordWebhook";
+import {
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+} from "@lurkloot/shared/notificationChannels";
+import type { RewardNotificationDetails } from "../notifications/types";
 import { inertAdapterSettings } from "./adapterSettings";
 import { type ControllerSlices, lateBound } from "./context";
 import { platformLabel } from "./helpers";
@@ -30,8 +34,8 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationNoDropsLeftMessage: "$1 has no eligible drops to farm.",
   notificationChallengeClaimed: "Challenge reward claimed",
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",
-  notificationDiscordTestTitle: "Lurkloot test message",
-  notificationDiscordTestMessage: "Reward and no-drops alerts will be posted here.",
+  notificationTestTitle: "Lurkloot test message",
+  notificationTestMessage: "Reward and no-drops alerts will be posted here.",
   notificationCampaignEnds: "Ends $1",
   notificationCampaignEnded: "Ended $1",
 };
@@ -95,7 +99,7 @@ function rewardNotificationDetails(
   campaign: DropCampaign,
   reward: DropReward,
   endsLabel: (ended: boolean) => string,
-): Pick<EngineNotification, "platform" | "gameName" | "rewardName" | "imageUrl" | "ends"> {
+): RewardNotificationDetails & { platform: Platform } {
   const imageUrl = reward.imageUrl ?? campaign.gameImageUrl;
   const endsAt = campaign.endsAt ? Date.parse(campaign.endsAt) : Number.NaN;
   return {
@@ -110,15 +114,13 @@ function rewardNotificationDetails(
 }
 
 // Compatibility reporting, adapter handles, event reporting and notifications.
-// Every alert the engine raises is emitted here, once per destination: the
-// host's OS notification and, where the host can send one, the Discord webhook.
+// Every alert the engine raises is emitted here, through notify
+// (notifications.ts), which shows the host's OS notification and queues it for
+// the notification channels.
 export function createReporting<S extends EngineSettings>(
   ports: BackgroundHostPorts<S>,
   { reportingSlice }: Pick<ControllerSlices<S>, "reportingSlice">,
-  calls: Pick<
-    ControllerCalls<S>,
-    "selectionFingerprint" | "stampFarmingSessions" | "queueDiscordNotification"
-  >,
+  calls: Pick<ControllerCalls<S>, "selectionFingerprint" | "stampFarmingSessions" | "notify">,
 ): Pick<
   ControllerCalls<S>,
   | "createAdapters"
@@ -136,7 +138,7 @@ export function createReporting<S extends EngineSettings>(
   | "emitNotifications"
   | "settleRouteReports"
 > {
-  const { selectionFingerprint, stampFarmingSessions, queueDiscordNotification } = lateBound(calls);
+  const { selectionFingerprint, stampFarmingSessions, notify } = lateBound(calls);
 
   const warningFieldLabel = (platform: Platform, field: string): string => {
     if (platform === "twitch") {
@@ -446,17 +448,6 @@ export function createReporting<S extends EngineSettings>(
     return events;
   }
 
-  // The OS notification, unchanged, then the Discord copy. Queuing for Discord
-  // is synchronous and sends nothing: the caller flushes once no lock is held.
-  async function notify(settings: EngineSettings, notification: EngineNotification): Promise<void> {
-    try {
-      await ports.events.notify({ title: notification.title, message: notification.message });
-    } catch {
-      // Notification delivery is best-effort and must not fail scheduler ticks.
-    }
-    queueDiscordNotification(settings, notification);
-  }
-
   async function notifyManualClaim(
     settings: EngineSettings,
     platform: Platform,
@@ -465,7 +456,7 @@ export function createReporting<S extends EngineSettings>(
   ): Promise<void> {
     if (!settings.notifyRewardEarned) return;
     await notify(settings, {
-      kind: "reward_claimed",
+      type: "reward_claimed",
       key: `claimed:${platform}:${campaign.id}:${reward.id}`,
       title: await tr("notificationRewardClaimed"),
       message: await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
@@ -498,11 +489,15 @@ export function createReporting<S extends EngineSettings>(
         ]);
       }
     }
-    if (!ports.capabilities.discordWebhook && settings.notifications.discord.webhookUrl) {
-      unsupported.push([
-        "notifications.discord.webhookUrl",
-        "This host cannot send Discord notifications, so notifications.discord.webhookUrl has no effect",
-      ]);
+    if (!ports.capabilities.notificationChannels) {
+      for (const id of NOTIFICATION_CHANNEL_IDS) {
+        const spec = NOTIFICATION_CHANNELS[id];
+        if (!spec.isConfigured(settings.notifications[id] as never)) continue;
+        unsupported.push([
+          `notifications.${id}`,
+          `This host cannot send ${spec.label} notifications, so notifications.${id} has no effect`,
+        ]);
+      }
     }
     if (!ports.capabilities.chatPresence) {
       for (const platform of PLATFORMS) {
@@ -564,7 +559,7 @@ export function createReporting<S extends EngineSettings>(
     if (settings.notifyRewardEarned) {
       for (const { platform, campaign, reward } of newlyEarnedRewards(previous, next)) {
         await notify(settings, {
-          kind: "reward_earned",
+          type: "reward_earned",
           key: `earned:${platform}:${campaign.id}:${reward.id}`,
           title: await tr("notificationRewardEarned"),
           message: await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
@@ -584,7 +579,7 @@ export function createReporting<S extends EngineSettings>(
         const recurrence = event.data.details?.find((detail) => detail.key === "recurrence");
         const { platform } = event;
         await notify(settings, {
-          kind: "challenge_reward",
+          type: "challenge_reward",
           ...(event.data.itemId ? { key: `challenge:${platform}:${event.data.itemId}` } : {}),
           title: await tr("notificationChallengeClaimed"),
           message: await tr("notificationChallengeReward", [
@@ -613,7 +608,7 @@ export function createReporting<S extends EngineSettings>(
           && !isDropsExhausted(previous, platform)
         ) {
           await notify(settings, {
-            kind: "no_drops_left",
+            type: "no_drops_left",
             key: `nodrops:${platform}`,
             title: await tr("notificationNoDropsLeft"),
             message: await tr("notificationNoDropsLeftMessage", platformLabel(platform)),

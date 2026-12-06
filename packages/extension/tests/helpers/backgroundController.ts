@@ -403,8 +403,8 @@ export function harness(
     tabRegistry?: TabRegistry;
     // Overrides what the mocks imply, e.g. a CLI-like host without chat presence.
     capabilities?: Partial<HostCapabilities>;
-    // A Discord webhook port, as the command-line hosts pass (#1214).
-    webhookFetch?: (url: string, init: RequestInit) => Promise<Response>;
+    // A notifications port, as the command-line hosts pass (#1214).
+    notificationFetch?: (url: string, init: RequestInit) => Promise<Response>;
   } = {},
 ) {
   let currentSettings = settings;
@@ -553,7 +553,9 @@ export function harness(
     ...(overrides.saveTwitchIntegrity
       ? { saveTwitchIntegrity: vi.fn(overrides.saveTwitchIntegrity) }
       : {}),
-    ...(overrides.webhookFetch ? { webhookFetch: vi.fn(overrides.webhookFetch) } : {}),
+    ...(overrides.notificationFetch
+      ? { notificationFetch: vi.fn(overrides.notificationFetch) }
+      : {}),
   };
 
   const { deps: trackedDeps, tracker: lockTracker } = withLockTracker(deps);

@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 tidak punya drop yang memenuhi syarat untuk di-farm."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Pesan tes Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Peringatan hadiah dan drop habis akan dikirim ke sini."
   },
   "notificationCampaignEnds": {

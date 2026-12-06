@@ -1,19 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLI_CAPABILITIES } from "@lurkloot/core/controller";
 import {
-  createDiscordWebhook,
-  DISCORD_QUEUE_LIMIT,
-  DISCORD_REQUEST_LIMIT,
-} from "@lurkloot/core/background/discordWebhook";
-import type { EngineNotification } from "@lurkloot/core/discordWebhook";
-import type { ExtensionSettings } from "@lurkloot/shared/models";
+  createNotifications,
+  NOTIFICATION_QUEUE_LIMIT,
+  NOTIFICATION_REQUEST_LIMIT,
+} from "@lurkloot/core/background/notifications";
+import type {
+  EngineNotification,
+  NotificationAdapter,
+  NotificationDeliveryOutcome,
+} from "@lurkloot/core/notifications/types";
+import type { EngineSettings, ExtensionSettings } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS, mergeEngineSettings } from "@lurkloot/shared/settings";
 import { allDiagnostics, campaign, farming, harness } from "../helpers/backgroundController";
 
-// Discord webhook delivery (#1214): the controller sends the same alerts as the
-// OS notification to the webhook in settings, on a host that passes the port,
-// without ever holding a lock or a tick for it; and the owner module bounds
-// what a webhook that keeps failing can cost.
+// Notification channel delivery (#1214). Through the controller, with the
+// Discord adapter: the same alerts as the OS notification reach the webhook in
+// settings, on a host that passes the port, without ever holding a lock or a
+// tick for it. The owner module alone, with fake adapters: it bounds what a
+// channel that keeps failing can cost, the same way for every adapter.
 
 const ID = "123456789012345678";
 const TOKEN = "AbC_def-123456789012345678901234567890";
@@ -45,10 +50,10 @@ function withWebhook(settings: Partial<ExtensionSettings> = {}): ExtensionSettin
   return farming({ ...DEFAULT_SETTINGS, notifications: discord(WEBHOOK), ...settings });
 }
 
-describe("Discord webhook alerts through the controller", () => {
+describe("Discord alerts through the controller", () => {
   it("sends each OS notification to Discord too, with the same text", async () => {
     const env = harness(withWebhook({ notifyRewardEarned: true }), {
-      webhookFetch: reply(200),
+      notificationFetch: reply(200),
     });
     env.state.campaigns.twitch = [campaign("twitch", "in_progress")];
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimable")]);
@@ -68,7 +73,7 @@ describe("Discord webhook alerts through the controller", () => {
         "### Challenge reward claimed\nYou won a mythic card from your daily challenge.",
       ]),
     );
-    expect(postedHeadings(env.deps.webhookFetch!)).toEqual(notified);
+    expect(postedHeadings(env.deps.notificationFetch!)).toEqual(notified);
   });
 
   it("sends the no-drops-left alert", async () => {
@@ -80,17 +85,17 @@ describe("Discord webhook alerts through the controller", () => {
           kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: false },
         },
       }),
-      { webhookFetch: reply(204) },
+      { notificationFetch: reply(204) },
     );
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimed")]);
 
     await env.controller.tick();
     await env.controller.settleBackgroundWork();
 
-    expect(postedHeadings(env.deps.webhookFetch!)).toContain(
+    expect(postedHeadings(env.deps.notificationFetch!)).toContain(
       "### No drops left\nTwitch has no eligible drops to farm.",
     );
-    expect(env.deps.webhookFetch).toHaveBeenCalledTimes(
+    expect(env.deps.notificationFetch).toHaveBeenCalledTimes(
       env.deps.createNotification.mock.calls.length,
     );
   });
@@ -110,7 +115,7 @@ describe("Discord webhook alerts through the controller", () => {
     ],
     ["no image when neither has one", undefined, undefined, undefined],
   ])("shows %s, with the game and campaign end", async (_, rewardImage, boxArt, shown) => {
-    const env = harness(withWebhook({ autoClaim: false }), { webhookFetch: reply(200) });
+    const env = harness(withWebhook({ autoClaim: false }), { notificationFetch: reply(200) });
     const claimable = campaign("twitch", "claimable");
     env.state.campaigns.twitch = [
       {
@@ -133,7 +138,7 @@ describe("Discord webhook alerts through the controller", () => {
     });
     await env.controller.settleBackgroundWork();
 
-    const [[, init]] = vi.mocked(env.deps.webhookFetch!).mock.calls;
+    const [[, init]] = vi.mocked(env.deps.notificationFetch!).mock.calls;
     const [container] = JSON.parse(init.body as string).components;
     const section = container.components[0];
     if (shown) {
@@ -152,7 +157,7 @@ describe("Discord webhook alerts through the controller", () => {
   });
 
   it("sends a reward claimed by hand", async () => {
-    const env = harness(withWebhook({ autoClaim: false }), { webhookFetch: reply(200) });
+    const env = harness(withWebhook({ autoClaim: false }), { notificationFetch: reply(200) });
     env.state.campaigns.twitch = [campaign("twitch", "claimable")];
 
     await env.controller.handleMessage({
@@ -163,7 +168,7 @@ describe("Discord webhook alerts through the controller", () => {
     });
     await env.controller.settleBackgroundWork();
 
-    expect(postedHeadings(env.deps.webhookFetch!)).toEqual([
+    expect(postedHeadings(env.deps.notificationFetch!)).toEqual([
       "### Reward claimed\nReward from twitch campaign",
     ]);
   });
@@ -171,7 +176,7 @@ describe("Discord webhook alerts through the controller", () => {
   it("sends nothing the notification toggles turned off", async () => {
     const env = harness(
       withWebhook({ notifyRewardEarned: false, notifyNoDropsLeft: false, autoClaim: false }),
-      { webhookFetch: reply(200) },
+      { notificationFetch: reply(200) },
     );
     env.state.campaigns.twitch = [campaign("twitch", "in_progress")];
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimable")]);
@@ -188,11 +193,13 @@ describe("Discord webhook alerts through the controller", () => {
     });
     await env.controller.settleBackgroundWork();
 
-    expect(env.deps.webhookFetch).not.toHaveBeenCalled();
+    expect(env.deps.notificationFetch).not.toHaveBeenCalled();
   });
 
   it("sends nothing without a webhook URL", async () => {
-    const env = harness(withWebhook({ notifications: discord("") }), { webhookFetch: reply(200) });
+    const env = harness(withWebhook({ notifications: discord("") }), {
+      notificationFetch: reply(200),
+    });
     env.state.campaigns.twitch = [campaign("twitch", "in_progress")];
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimable")]);
 
@@ -200,8 +207,10 @@ describe("Discord webhook alerts through the controller", () => {
     await env.controller.settleBackgroundWork();
 
     expect(env.deps.createNotification).toHaveBeenCalled();
-    expect(env.deps.webhookFetch).not.toHaveBeenCalled();
-    await expect(env.controller.handleMessage({ type: "testDiscordWebhook" })).resolves.toEqual({
+    expect(env.deps.notificationFetch).not.toHaveBeenCalled();
+    await expect(
+      env.controller.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
+    ).resolves.toEqual({
       ok: false,
       reason: "not_configured",
     });
@@ -209,7 +218,7 @@ describe("Discord webhook alerts through the controller", () => {
 
   it("on a host without the capability, warns once that the setting does nothing", async () => {
     const env = harness(withWebhook());
-    expect(env.rawController.capabilities.discordWebhook).toBe(false);
+    expect(env.rawController.capabilities.notificationChannels).toBe(false);
 
     await env.controller.tick();
     await env.controller.tick();
@@ -218,7 +227,9 @@ describe("Discord webhook alerts through the controller", () => {
       event.message.includes("cannot send Discord notifications"),
     );
     expect(warnings).toHaveLength(1);
-    await expect(env.controller.handleMessage({ type: "testDiscordWebhook" })).resolves.toEqual({
+    await expect(
+      env.controller.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
+    ).resolves.toEqual({
       ok: false,
       reason: "not_configured",
     });
@@ -227,7 +238,7 @@ describe("Discord webhook alerts through the controller", () => {
   it("never holds a tick or a settings save for a request that does not answer", async () => {
     let requestSignal: AbortSignal | undefined;
     const env = harness(withWebhook(), {
-      webhookFetch: (_url, init) => {
+      notificationFetch: (_url, init) => {
         requestSignal = init.signal ?? undefined;
         return new Promise<Response>(() => undefined);
       },
@@ -236,7 +247,7 @@ describe("Discord webhook alerts through the controller", () => {
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimable")]);
 
     await env.rawController.tick();
-    await vi.waitFor(() => expect(env.deps.webhookFetch).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(env.deps.notificationFetch).toHaveBeenCalledOnce());
     await env.rawController.handleMessage({
       type: "saveSettings",
       settingsPatch: { pollIntervalMinutes: 5 },
@@ -251,14 +262,16 @@ describe("Discord webhook alerts through the controller", () => {
 
   it("answers the Send test, latches a deleted webhook and clears it on a test that succeeds", async () => {
     const fetch = vi.fn<Fetch>(reply(404));
-    const env = harness(withWebhook(), { webhookFetch: fetch });
+    const env = harness(withWebhook(), { notificationFetch: fetch });
 
-    await expect(env.controller.handleMessage({ type: "testDiscordWebhook" })).resolves.toEqual({
+    await expect(
+      env.controller.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
+    ).resolves.toEqual({
       ok: false,
-      reason: "forbidden",
+      reason: "unauthorized",
       status: 404,
     });
-    expect(postedHeadings(env.deps.webhookFetch!)).toEqual([
+    expect(postedHeadings(env.deps.notificationFetch!)).toEqual([
       "### Lurkloot test message\nReward and no-drops alerts will be posted here.",
     ]);
 
@@ -267,19 +280,21 @@ describe("Discord webhook alerts through the controller", () => {
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimable")]);
     await env.controller.tick();
     await env.controller.settleBackgroundWork();
-    expect(env.deps.webhookFetch).toHaveBeenCalledOnce();
+    expect(env.deps.notificationFetch).toHaveBeenCalledOnce();
 
     fetch.mockImplementation(reply(200));
-    await expect(env.controller.handleMessage({ type: "testDiscordWebhook" })).resolves.toEqual({
+    await expect(
+      env.controller.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
+    ).resolves.toEqual({
       ok: true,
     });
-    expect(env.deps.webhookFetch).toHaveBeenCalledTimes(2);
+    expect(env.deps.notificationFetch).toHaveBeenCalledTimes(2);
     const notifiedBefore = env.deps.createNotification.mock.calls.length;
     env.state.campaigns.kick = [campaign("kick", "in_progress")];
     vi.mocked(env.kick.refreshCampaigns).mockResolvedValue([campaign("kick", "claimable")]);
     await env.controller.tick();
     await env.controller.settleBackgroundWork();
-    const after = postedHeadings(env.deps.webhookFetch!).slice(2);
+    const after = postedHeadings(env.deps.notificationFetch!).slice(2);
     expect(after).toContain("### Reward earned\nReward from kick campaign");
     expect(after).toEqual(
       env.deps.createNotification.mock.calls
@@ -292,15 +307,15 @@ describe("Discord webhook alerts through the controller", () => {
     const fetch = vi.fn<Fetch>(async () => {
       throw new TypeError(`request to ${WEBHOOK}?wait=true failed`);
     });
-    const env = harness(withWebhook(), { webhookFetch: fetch, wait: async () => undefined });
+    const env = harness(withWebhook(), { notificationFetch: fetch, wait: async () => undefined });
     env.state.campaigns.twitch = [campaign("twitch", "in_progress")];
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([campaign("twitch", "claimable")]);
 
     await env.controller.tick();
     await env.controller.settleBackgroundWork();
-    await env.controller.handleMessage({ type: "testDiscordWebhook" });
+    await env.controller.handleMessage({ type: "testNotificationChannel", channel: "discord" });
     fetch.mockImplementation(reply(404));
-    await env.controller.handleMessage({ type: "testDiscordWebhook" });
+    await env.controller.handleMessage({ type: "testNotificationChannel", channel: "discord" });
 
     const reported = JSON.stringify(env.reportEvents.mock.calls);
     expect(reported).toContain("Discord webhook delivery failed after 2 attempts (network error)");
@@ -310,17 +325,48 @@ describe("Discord webhook alerts through the controller", () => {
   });
 });
 
+// A fake channel: its identity is the settings' Discord webhook URL, so the
+// tests change it the way a user would, and every attempt answers whatever
+// `answer` returns.
+type Answer = () => Promise<NotificationDeliveryOutcome>;
+
+function fakeAdapter(id: string, answer: Answer) {
+  const notify = vi.fn(
+    async (_notification: EngineNotification, context: { signal: AbortSignal }) => {
+      if (context.signal.aborted) return { kind: "aborted" } as const;
+      const outcome = await answer();
+      return context.signal.aborted ? ({ kind: "aborted" } as const) : outcome;
+    },
+  );
+  const adapter: NotificationAdapter = {
+    id: id as never,
+    label: `Fake ${id}`,
+    configure: (settings) =>
+      settings.discord.webhookUrl
+        ? { ok: true, channel: { identity: settings.discord.webhookUrl, notify } }
+        : { ok: false, reason: "not_configured" },
+  };
+  return { adapter, notify };
+}
+
+const delivered: Answer = async () => ({ kind: "delivered", status: 200 });
+const outcome =
+  (value: NotificationDeliveryOutcome): Answer =>
+  async () =>
+    value;
+
 // The owner module alone, with the clock in the test's hands: `wait` moves it.
-function owner(fetchImpl: Fetch, url = WEBHOOK) {
+function owner(...adapters: NotificationAdapter[]) {
   const diagnostics: Array<[string, string]> = [];
   const work: Promise<unknown>[] = [];
   const lifecycleSlice = { controllerShutdown: false, observersOpen: true };
-  const fetch = vi.fn<Fetch>(fetchImpl);
-  let settings = mergeEngineSettings({ notifications: discord(url) });
-  const api = createDiscordWebhook(
+  const hostNotify = vi.fn(async () => undefined);
+  let settings: EngineSettings = mergeEngineSettings({ notifications: discord(WEBHOOK) });
+  const api = createNotifications(
     {
-      capabilities: { ...CLI_CAPABILITIES, discordWebhook: true },
-      webhook: { fetch },
+      capabilities: { ...CLI_CAPABILITIES, notificationChannels: true },
+      notifications: { fetch: vi.fn() },
+      events: { notify: hostNotify },
       storage: { loadSettings: async () => settings },
       testing: {
         wait: async (ms: number) => {
@@ -334,31 +380,36 @@ function owner(fetchImpl: Fetch, url = WEBHOOK) {
       trackBackgroundWork: (run: Promise<unknown>) => work.push(run),
       tr: async (key: string) => key,
     } as never,
+    adapters,
   );
   let sequence = 0;
   const alert = (key: string | undefined = `alert-${sequence}`): EngineNotification => {
     sequence += 1;
-    return { kind: "reward_earned", title: "Reward earned", message: `m${sequence}`, key };
+    return { type: "reward_earned", title: "Reward earned", message: `m${sequence}`, key };
+  };
+  const settle = async () => {
+    while (work.length > 0) await work.shift();
   };
   return {
     ...api,
-    fetch,
+    hostNotify,
     diagnostics,
+    work,
     warnings: () => diagnostics.filter(([level]) => level === "warn").map(([, text]) => text),
     setUrl(next: string) {
       settings = mergeEngineSettings({ notifications: discord(next) });
     },
     queue(notification = alert()) {
-      api.queueDiscordNotification(settings, notification);
+      return api.notify(settings, notification);
     },
     async send(notification = alert()) {
-      api.queueDiscordNotification(settings, notification);
-      api.flushDiscordNotifications();
-      while (work.length > 0) await work.shift();
+      await api.notify(settings, notification);
+      api.flushNotifications();
+      await settle();
     },
     async flush() {
-      api.flushDiscordNotifications();
-      while (work.length > 0) await work.shift();
+      api.flushNotifications();
+      await settle();
     },
     alert,
   };
@@ -366,7 +417,7 @@ function owner(fetchImpl: Fetch, url = WEBHOOK) {
 
 const MINUTE = 60_000;
 
-describe("Discord webhook delivery bounds", () => {
+describe("notification delivery owner", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime("2026-12-06T00:00:00Z");
@@ -375,147 +426,244 @@ describe("Discord webhook delivery bounds", () => {
     vi.useRealTimers();
   });
 
-  it("stops requesting a deleted webhook after one request, until its URL changes", async () => {
-    const hook = owner(reply(404));
+  it("shows the OS notification first, then queues for every configured channel", async () => {
+    const first = fakeAdapter("first", delivered);
+    const second = fakeAdapter("second", delivered);
+    const hook = owner(first.adapter, second.adapter);
+    await hook.send();
+    expect(hook.hostNotify).toHaveBeenCalledWith({ title: "Reward earned", message: "m1" });
+    expect(first.notify).toHaveBeenCalledOnce();
+    expect(second.notify).toHaveBeenCalledOnce();
+
+    // A test message is a channel's own: the OS notification stays quiet.
+    await hook.notify(mergeEngineSettings(undefined), {
+      type: "test",
+      title: "t",
+      message: "m",
+    });
+    expect(hook.hostNotify).toHaveBeenCalledOnce();
+  });
+
+  it("queues nothing for a channel whose setup is not valid", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
+    hook.setUrl("");
+    await hook.send();
+    expect(hook.hostNotify).toHaveBeenCalledOnce();
+    expect(fake.notify).not.toHaveBeenCalled();
+    await expect(hook.testNotificationChannel("fake")).resolves.toEqual({
+      ok: false,
+      reason: "not_configured",
+    });
+  });
+
+  it("answers an unknown channel as not configured", async () => {
+    const hook = owner(fakeAdapter("fake", delivered).adapter);
+    for (const channel of ["slack", "__proto__", 1, undefined]) {
+      await expect(hook.testNotificationChannel(channel)).resolves.toEqual({
+        ok: false,
+        reason: "not_configured",
+      });
+    }
+  });
+
+  it("does not let a slow channel hold up another", async () => {
+    const slow = fakeAdapter("slow", () => new Promise<never>(() => undefined));
+    const fast = fakeAdapter("fast", delivered);
+    const hook = owner(slow.adapter, fast.adapter);
+    await hook.queue();
+    await hook.queue();
+    hook.flushNotifications();
+    // The fast channel's drain is the second tracked: it finishes while the
+    // slow one is still waiting on its first request.
+    await hook.work[1];
+    expect(fast.notify).toHaveBeenCalledTimes(2);
+    expect(slow.notify).toHaveBeenCalledOnce();
+    hook.abortNotificationDeliveries("test over");
+  });
+
+  it("stops using a setup the service rejected after one request, until it changes", async () => {
+    const fake = fakeAdapter("fake", outcome({ kind: "unauthorized", status: 404 }));
+    const hook = owner(fake.adapter);
     for (let minute = 0; minute < 240; minute += 1) {
       vi.setSystemTime(Date.parse("2026-12-06T00:00:00Z") + minute * MINUTE);
       await hook.send();
     }
-    expect(hook.fetch).toHaveBeenCalledOnce();
+    expect(fake.notify).toHaveBeenCalledOnce();
     expect(hook.warnings()).toEqual([
-      "Discord webhook rejected the notification and will not be used until its URL changes or a test message succeeds (status=404)",
+      "Fake fake rejected the notification and will not be used until its setup changes or a test message succeeds (status=404)",
     ]);
 
-    hook.fetch.mockImplementation(reply(200));
+    fake.notify.mockImplementation(delivered);
     hook.setUrl(OTHER_WEBHOOK);
     await hook.send();
-    expect(hook.fetch).toHaveBeenCalledTimes(2);
+    expect(fake.notify).toHaveBeenCalledTimes(2);
     hook.setUrl(WEBHOOK);
     await hook.send();
-    expect(hook.fetch).toHaveBeenCalledTimes(2);
-    await expect(hook.sendDiscordWebhookTest()).resolves.toEqual({ ok: true });
+    expect(fake.notify).toHaveBeenCalledTimes(2);
+    await expect(hook.testNotificationChannel("fake")).resolves.toEqual({ ok: true });
     await hook.send();
-    expect(hook.fetch).toHaveBeenCalledTimes(4);
+    expect(fake.notify).toHaveBeenCalledTimes(4);
   });
 
   it("retries once after a short rate limit", async () => {
-    const hook = owner(reply(200));
-    hook.fetch.mockImplementationOnce(reply(429, { "retry-after": "1" }));
+    const fake = fakeAdapter("fake", delivered);
+    fake.notify.mockImplementationOnce(async () => ({ kind: "rate_limited", retryAfterMs: 1000 }));
+    const hook = owner(fake.adapter);
     await hook.send();
-    expect(hook.fetch).toHaveBeenCalledTimes(2);
+    expect(fake.notify).toHaveBeenCalledTimes(2);
     expect(hook.diagnostics.at(-1)).toEqual([
       "debug",
-      "Discord webhook delivered a notification (status=200, attempt=2)",
+      "Fake fake delivered a notification (status=200, attempt=2)",
     ]);
   });
 
   it("pauses for a long rate limit and drops what arrives meanwhile", async () => {
-    const hook = owner(reply(429, { "retry-after": "7200" }));
+    const fake = fakeAdapter("fake", outcome({ kind: "rate_limited", retryAfterMs: 7_200_000 }));
+    const hook = owner(fake.adapter);
     const start = Date.now();
     for (let minute = 0; minute < 180; minute += 1) {
       vi.setSystemTime(start + minute * MINUTE);
       await hook.send();
     }
     // Clamped to an hour: one request at the start of each hour.
-    expect(hook.fetch).toHaveBeenCalledTimes(3);
+    expect(fake.notify).toHaveBeenCalledTimes(3);
     expect(hook.warnings()).toContain(
-      "Discord webhook is rate limited; notifications are paused for 3600s",
+      "Fake fake is rate limited; notifications are paused for 3600s",
     );
-    expect(hook.warnings()).toContain("Discord webhook dropped 1 notification (paused)");
+    expect(hook.warnings()).toContain("Fake fake dropped 1 notification (paused)");
   });
 
   it("backs off further with each outage in a row", async () => {
-    const hook = owner(reply(503));
+    const fake = fakeAdapter("fake", outcome({ kind: "unavailable", status: 503 }));
+    const hook = owner(fake.adapter);
     const start = Date.now();
     for (let minute = 0; minute < 240; minute += 1) {
       vi.setSystemTime(start + minute * MINUTE);
       await hook.send();
     }
-    expect(hook.fetch.mock.calls.length).toBeLessThanOrEqual(20);
+    expect(fake.notify.mock.calls.length).toBeLessThanOrEqual(20);
     expect(hook.warnings()[0]).toBe(
-      "Discord webhook delivery failed after 2 attempts (status=503); notifications are paused for 60s",
+      "Fake fake delivery failed after 2 attempts (status=503); notifications are paused for 60s",
     );
     expect(hook.warnings()).toContain(
-      "Discord webhook delivery failed after 2 attempts (status=503); notifications are paused for 3600s",
+      "Fake fake delivery failed after 2 attempts (status=503); notifications are paused for 3600s",
     );
 
     // A delivered message resets the back-off.
-    hook.fetch.mockImplementation(reply(200));
+    fake.notify.mockImplementation(delivered);
     vi.setSystemTime(start + 10 * 60 * MINUTE);
     await hook.send();
-    hook.fetch.mockImplementation(reply(503));
+    fake.notify.mockImplementation(outcome({ kind: "unavailable", status: 503 }));
     await hook.send();
     expect(hook.warnings().at(-1)).toContain("paused for 60s");
   });
 
+  it("keeps each channel's bounds to itself", async () => {
+    const failing = fakeAdapter("failing", outcome({ kind: "unauthorized", status: 401 }));
+    const working = fakeAdapter("working", delivered);
+    const hook = owner(failing.adapter, working.adapter);
+    for (let index = 0; index < 5; index += 1) await hook.send();
+    expect(failing.notify).toHaveBeenCalledOnce();
+    expect(working.notify).toHaveBeenCalledTimes(5);
+  });
+
   it("sends an alert a rolled-back tick re-emits every tick only once", async () => {
-    const hook = owner(reply(200));
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
     const start = Date.now();
     for (let minute = 0; minute < 60; minute += 1) {
       vi.setSystemTime(start + minute * MINUTE);
       await hook.send(hook.alert("earned:twitch:campaign:reward"));
     }
-    expect(hook.fetch).toHaveBeenCalledOnce();
+    expect(fake.notify).toHaveBeenCalledOnce();
 
     // Once it has not come back for the whole window, it is new again.
     vi.setSystemTime(start + 59 * MINUTE + 10 * MINUTE + 1);
     await hook.send(hook.alert("earned:twitch:campaign:reward"));
-    expect(hook.fetch).toHaveBeenCalledTimes(2);
+    expect(fake.notify).toHaveBeenCalledTimes(2);
   });
 
   it("queues at most ten alerts at once", async () => {
-    const hook = owner(reply(200));
-    for (let index = 0; index < 200; index += 1) hook.queue();
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
+    for (let index = 0; index < 200; index += 1) await hook.queue();
     await hook.flush();
-    expect(hook.fetch).toHaveBeenCalledTimes(DISCORD_QUEUE_LIMIT);
-    expect(hook.warnings()).toEqual(["Discord webhook dropped 190 notifications (queue full)"]);
+    expect(fake.notify).toHaveBeenCalledTimes(NOTIFICATION_QUEUE_LIMIT);
+    expect(hook.warnings()).toEqual(["Fake fake dropped 190 notifications (queue full)"]);
   });
 
   it("sends at most thirty requests in ten minutes", async () => {
-    const hook = owner(reply(200));
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
     const start = Date.now();
     for (let second = 0; second < 600; second += 5) {
       vi.setSystemTime(start + second * 1000);
       await hook.send();
     }
-    expect(hook.fetch).toHaveBeenCalledTimes(DISCORD_REQUEST_LIMIT);
+    expect(fake.notify).toHaveBeenCalledTimes(NOTIFICATION_REQUEST_LIMIT);
     expect(hook.warnings().every((text) => text.endsWith("(request limit)"))).toBe(true);
+    await expect(hook.testNotificationChannel("fake")).resolves.toMatchObject({
+      ok: false,
+      reason: "rate_limited",
+    });
   });
 
-  it.each([
-    [reply(200), { ok: true }],
-    [reply(204), { ok: true }],
-    [reply(401), { ok: false, reason: "forbidden", status: 401 }],
-    [reply(404), { ok: false, reason: "forbidden", status: 404 }],
+  it.each<[NotificationDeliveryOutcome, unknown]>([
+    [{ kind: "delivered", status: 200 }, { ok: true }],
+    [{ kind: "delivered" }, { ok: true }],
     [
-      reply(429, { "retry-after": "7" }),
+      { kind: "unauthorized", status: 401 },
+      { ok: false, reason: "unauthorized", status: 401 },
+    ],
+    [
+      { kind: "rate_limited", status: 429, retryAfterMs: 7000 },
       { ok: false, reason: "rate_limited", status: 429, retryAfterSeconds: 7 },
     ],
-    [reply(400), { ok: false, reason: "rejected", status: 400 }],
-    [reply(502), { ok: false, reason: "unavailable", status: 502 }],
-    [() => Promise.reject(new TypeError("fetch failed")), { ok: false, reason: "network" }],
-  ])("maps a test message's answer (%#)", async (fetchImpl, result) => {
-    const hook = owner(fetchImpl as Fetch);
-    await expect(hook.sendDiscordWebhookTest()).resolves.toEqual(result);
-    expect(hook.fetch).toHaveBeenCalledOnce();
+    [
+      { kind: "rejected", status: 400 },
+      { ok: false, reason: "rejected", status: 400 },
+    ],
+    [
+      { kind: "unavailable", status: 502 },
+      { ok: false, reason: "unavailable", status: 502 },
+    ],
+    [{ kind: "network" }, { ok: false, reason: "network" }],
+    [{ kind: "timeout" }, { ok: false, reason: "timeout" }],
+    [{ kind: "aborted" }, { ok: false, reason: "network" }],
+  ])("maps a test message's outcome %j", async (answer, result) => {
+    const fake = fakeAdapter("fake", outcome(answer));
+    const hook = owner(fake.adapter);
+    await expect(hook.testNotificationChannel("fake")).resolves.toEqual(result);
+    expect(fake.notify).toHaveBeenCalledOnce();
+    expect(fake.notify.mock.calls[0]![0]).toMatchObject({
+      type: "test",
+      title: "notificationTestTitle",
+      message: "notificationTestMessage",
+    });
   });
 
   it("aborts a request in flight and drops the queue on shutdown", async () => {
     let signal: AbortSignal | undefined;
-    const hook = owner((_url, init) => {
-      signal = init.signal ?? undefined;
-      return new Promise<Response>((_resolve, reject) =>
-        init.signal!.addEventListener("abort", () => reject(init.signal!.reason), { once: true }),
-      );
-    });
-    hook.queue();
-    hook.queue();
+    const fake = fakeAdapter("fake", delivered);
+    fake.notify.mockImplementation(
+      (_notification, context) =>
+        new Promise((resolve) => {
+          signal = context.signal;
+          context.signal.addEventListener("abort", () => resolve({ kind: "aborted" }), {
+            once: true,
+          });
+        }),
+    );
+    const hook = owner(fake.adapter);
+    await hook.queue();
+    await hook.queue();
     const flushed = hook.flush();
     await Promise.resolve();
-    hook.abortDiscordDeliveries("Controller shutdown");
+    hook.abortNotificationDeliveries("Controller shutdown");
     await flushed;
     expect(signal?.aborted).toBe(true);
-    expect(hook.fetch).toHaveBeenCalledOnce();
+    expect(fake.notify).toHaveBeenCalledOnce();
     expect(hook.warnings()).toEqual([]);
   });
 });

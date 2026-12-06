@@ -12,6 +12,10 @@ import {
   type PlatformAuthStatus,
 } from "@lurkloot/shared/models";
 import { errorMessage } from "@lurkloot/shared/errors";
+import {
+  isNotificationChannelId,
+  NOTIFICATION_CHANNEL_IDS,
+} from "@lurkloot/shared/notificationChannels";
 import type { CredentialSource, LocalCredentialHealth } from "../authStore";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
@@ -57,8 +61,8 @@ const SUPPORTED_MESSAGES = {
   selectRewardLane: { platform: true, writesSettings: false },
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
-  // Posts a test message to the saved Discord webhook (#1214).
-  testDiscordWebhook: { platform: false, writesSettings: false },
+  // Sends a test message through a notification channel's saved setup (#1214).
+  testNotificationChannel: { platform: false, writesSettings: false },
   dismissCriticalFailure: { platform: true, writesSettings: false },
   getActivity: { platform: false, writesSettings: false, activityHistory: true },
   getActivitySessions: { platform: true, writesSettings: false, activityHistory: true },
@@ -458,6 +462,10 @@ function messageFieldError(
         && typeof value.enabled === "boolean"
         ? undefined
         : "setTwitchExtensionEnabled needs provider nopixel or fortnite and a boolean enabled";
+    case "testNotificationChannel":
+      return isNotificationChannelId(value.channel)
+        ? undefined
+        : `testNotificationChannel needs channel ${NOTIFICATION_CHANNEL_IDS.join(" or ")}`;
     case "setPlatformEnabled":
     case "setAutomation":
       return typeof value.enabled === "boolean" ? undefined : `${type} needs a boolean enabled`;

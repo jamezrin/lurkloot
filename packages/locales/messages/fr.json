@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 n’a aucun drop éligible à farmer."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Message de test Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Les alertes de récompense et de fin de drops seront publiées ici."
   },
   "notificationCampaignEnds": {

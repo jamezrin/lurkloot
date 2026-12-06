@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 non ha drop idonei da farmare."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Messaggio di prova di Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Gli avvisi di ricompense e di drop esauriti verranno pubblicati qui."
   },
   "notificationCampaignEnds": {

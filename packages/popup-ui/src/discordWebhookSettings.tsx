@@ -3,10 +3,7 @@ import {
   DISCORD_WEBHOOK_URL_MAX_LENGTH,
   parseDiscordWebhookUrl,
 } from "@lurkloot/shared/notificationChannels/discord";
-import type {
-  DiscordWebhookTestFailure,
-  DiscordWebhookTestResult,
-} from "@lurkloot/shared/messages";
+import type { NotificationTestFailure, NotificationTestResult } from "@lurkloot/shared/messages";
 import { usePopupRuntime, useT } from "./context";
 import { cn } from "./primitives";
 
@@ -16,10 +13,10 @@ const FIELD_CLASS =
 const BUTTON_CLASS =
   "shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
 
-const FAILURE_KEYS: Record<DiscordWebhookTestFailure, string> = {
+const FAILURE_KEYS: Record<NotificationTestFailure, string> = {
   not_configured: "discordWebhookTestFailed",
-  invalid_webhook: "discordWebhookTestGone",
-  forbidden: "discordWebhookTestGone",
+  invalid_config: "discordWebhookTestGone",
+  unauthorized: "discordWebhookTestGone",
   rate_limited: "discordWebhookTestRateLimited",
   rejected: "discordWebhookTestFailed",
   unavailable: "discordWebhookTestUnreachable",
@@ -30,7 +27,7 @@ const FAILURE_KEYS: Record<DiscordWebhookTestFailure, string> = {
 type TestState =
   | { kind: "idle" }
   | { kind: "sending" }
-  | { kind: "done"; result: DiscordWebhookTestResult }
+  | { kind: "done"; result: NotificationTestResult }
   | { kind: "error" };
 
 // The Discord webhook the reward and no-drops alerts are also posted to
@@ -75,7 +72,10 @@ export function DiscordWebhookSettings({
   const sendTest = async () => {
     setTest({ kind: "sending" });
     try {
-      const result = await adapter.send<DiscordWebhookTestResult>({ type: "testDiscordWebhook" });
+      const result = await adapter.send<NotificationTestResult>({
+        type: "testNotificationChannel",
+        channel: "discord",
+      });
       setTest({ kind: "done", result });
     } catch {
       setTest({ kind: "error" });

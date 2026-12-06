@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 hat keine geeigneten Drops zum Farmen."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Lurkloot-Testnachricht"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Benachrichtigungen zu Belohnungen und zu fehlenden Drops werden hier gepostet."
   },
   "notificationCampaignEnds": {

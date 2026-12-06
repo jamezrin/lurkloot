@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 nie ma kwalifikujących dropów do farmienia."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Wiadomość testowa Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Alerty o nagrodach i o braku dropów będą publikowane tutaj."
   },
   "notificationCampaignEnds": {

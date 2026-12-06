@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildDiscordWebhookMessage, type EngineNotification } from "@lurkloot/core/discordWebhook";
+import { buildDiscordWebhookMessage } from "@lurkloot/core/notifications/discord";
+import type { EngineNotification } from "@lurkloot/core/notifications/types";
 
 const ENDS_AT = "2026-12-20T18:00:00.000Z";
 const ENDS_UNIX = Date.parse(ENDS_AT) / 1000;
@@ -20,7 +21,7 @@ function texts(message: ReturnType<typeof buildDiscordWebhookMessage>): string[]
 }
 
 const claimed: EngineNotification = {
-  kind: "reward_claimed",
+  type: "reward_claimed",
   title: "Reward claimed",
   message: "Golden Hat from Winter Drops",
   platform: "twitch",
@@ -67,7 +68,7 @@ describe("buildDiscordWebhookMessage", () => {
 
   it("puts the text straight in the container when there is no image or detail", () => {
     const message = buildDiscordWebhookMessage({
-      kind: "no_drops_left",
+      type: "no_drops_left",
       title: "No drops left",
       message: "Kick has no eligible drops to farm.",
       platform: "kick",
@@ -81,8 +82,8 @@ describe("buildDiscordWebhookMessage", () => {
   });
 
   it("colors by platform, whatever the kind", () => {
-    const color = (kind: EngineNotification["kind"], platform?: "twitch" | "kick") =>
-      buildDiscordWebhookMessage({ kind, title: "t", message: "m", platform }).components[0]
+    const color = (kind: EngineNotification["type"], platform?: "twitch" | "kick") =>
+      buildDiscordWebhookMessage({ type: kind, title: "t", message: "m", platform }).components[0]
         .accent_color;
     for (const kind of ["reward_earned", "reward_claimed", "challenge_reward", "no_drops_left"])
       expect([color(kind as never, "twitch"), color(kind as never, "kick")]).toEqual([
@@ -93,7 +94,7 @@ describe("buildDiscordWebhookMessage", () => {
 
   it("heads a test message with its title alone", () => {
     expect(
-      texts(buildDiscordWebhookMessage({ kind: "test", title: "Test", message: "Hi" })),
+      texts(buildDiscordWebhookMessage({ type: "test", title: "Test", message: "Hi" })),
     ).toEqual(["### Test", "Hi"]);
   });
 

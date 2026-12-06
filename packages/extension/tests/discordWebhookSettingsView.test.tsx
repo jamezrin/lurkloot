@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DiscordWebhookTestResult, RuntimeMessage } from "@lurkloot/shared/messages";
+import type { NotificationTestResult, RuntimeMessage } from "@lurkloot/shared/messages";
 import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
 import type { PopupAdapter } from "../../popup-ui/src/types";
 import { DiscordWebhookSettings } from "../../popup-ui/src/discordWebhookSettings";
@@ -21,7 +21,7 @@ afterEach(() => {
 
 function mount(
   props: { url: string; managedByHost?: boolean },
-  answer: () => Promise<DiscordWebhookTestResult> = async () => ({ ok: true }),
+  answer: () => Promise<NotificationTestResult> = async () => ({ ok: true }),
 ) {
   document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -105,7 +105,7 @@ describe("Discord webhook setting", () => {
 
   it.each([
     [{ ok: true } as const, "discordWebhookTestSent"],
-    [{ ok: false, reason: "forbidden", status: 404 } as const, "discordWebhookTestGone"],
+    [{ ok: false, reason: "unauthorized", status: 404 } as const, "discordWebhookTestGone"],
     [
       { ok: false, reason: "rate_limited", retryAfterSeconds: 30 } as const,
       "discordWebhookTestRateLimited",
@@ -115,7 +115,7 @@ describe("Discord webhook setting", () => {
   ])("reports %j inline", async (result, key) => {
     const { button, send, status } = mount({ url: WEBHOOK }, async () => result);
     await click(button);
-    expect(send).toHaveBeenCalledWith({ type: "testDiscordWebhook" });
+    expect(send).toHaveBeenCalledWith({ type: "testNotificationChannel", channel: "discord" });
     expect(status()).toBe(t(key));
   });
 
@@ -133,6 +133,6 @@ describe("Discord webhook setting", () => {
     expect(input.value).toBe("");
     expect(status()).toBe(t("discordWebhookEnvironmentNote"));
     await click(button);
-    expect(send).toHaveBeenCalledWith({ type: "testDiscordWebhook" });
+    expect(send).toHaveBeenCalledWith({ type: "testNotificationChannel", channel: "discord" });
   });
 });

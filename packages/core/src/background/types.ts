@@ -1,7 +1,7 @@
 import type {
   CategorySearchResult,
   CoreRuntimeMessage,
-  DiscordWebhookTestResult,
+  NotificationTestResult,
   PlaybackControl,
   RewardLaneSelection,
   RuntimeSnapshot,
@@ -19,7 +19,7 @@ import type {
 } from "@lurkloot/shared/models";
 import type { DiagnosticEvent, EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
-import type { EngineNotification } from "../core/discordWebhook";
+import type { EngineNotification } from "../notifications/types";
 import type { SnapshotSelectionResult } from "../core/scheduler";
 import type { IntegrityHeader } from "../core/twitchIntegrity";
 import type { PlatformAdapter } from "../platforms/adapter";
@@ -444,11 +444,14 @@ export interface ControllerCalls<S extends EngineSettings> {
   reconcileFarmingSessions(): Promise<void>;
   stampFarmingSessions(events: readonly EngineEvent[]): Promise<EngineEvent[]>;
 
-  // discordWebhook.ts
-  queueDiscordNotification(settings: EngineSettings, notification: EngineNotification): void;
-  flushDiscordNotifications(): void;
-  sendDiscordWebhookTest(): Promise<DiscordWebhookTestResult>;
-  abortDiscordDeliveries(reason: string): void;
+  // notifications.ts
+  // The OS notification, then every notification channel's queue. Queuing is
+  // synchronous and sends nothing: flushNotifications, with no lock held, does.
+  notify(settings: EngineSettings, notification: EngineNotification): Promise<void>;
+  flushNotifications(): void;
+  // Takes the message's channel as sent; an unknown one is not_configured.
+  testNotificationChannel(channel: unknown): Promise<NotificationTestResult>;
+  abortNotificationDeliveries(reason: string): void;
 
   // watchPause.ts
   reconcileWatchPauseJob(settings: EngineSettings, now?: number): Promise<void>;
@@ -671,7 +674,7 @@ export interface ControllerCalls<S extends EngineSettings> {
     | PlaybackControl
     | CategorySearchResult
     | RewardLaneSelection
-    | DiscordWebhookTestResult
+    | NotificationTestResult
     | void
   >;
 }

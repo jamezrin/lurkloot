@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 にはファームできる対象ドロップがありません。"
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Lurkloot テストメッセージ"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "報酬とドロップなしのアラートがここに投稿されます。"
   },
   "notificationCampaignEnds": {

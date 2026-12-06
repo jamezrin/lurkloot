@@ -107,9 +107,9 @@ export interface HostMocks<S extends EngineSettings> {
     emit: EventEmitter,
   ): Promise<boolean>;
   discardPageContextRecoveryEvidence?(platform: Platform): void;
-  // The Discord webhook port (#1214): present only when a test opts in, as
-  // only the command-line hosts pass one.
-  webhookFetch?(url: string, init: RequestInit): Promise<Response>;
+  // The notifications port (#1214): present only when a test opts in, as only
+  // the command-line hosts pass one.
+  notificationFetch?(url: string, init: RequestInit): Promise<Response>;
   lockTracker?: LockTracker;
   // Shared with the tab functions a test drives directly (#598).
   tabRegistry?: TabRegistry;
@@ -133,7 +133,7 @@ export function mockedCapabilities<S extends EngineSettings>(
     supplementalSources: mocks.selectSupplementalWatchTarget !== undefined,
     // Extension-shaped mocks (with tabs) join chat like the extension does.
     chatPresence: browserTabs,
-    discordWebhook: mocks.webhookFetch !== undefined,
+    notificationChannels: mocks.notificationFetch !== undefined,
   };
 }
 
@@ -277,12 +277,12 @@ export function hostPortsFromMocks<S extends EngineSettings>(
           }
         : {}),
     },
-    ...(capabilities.discordWebhook
+    ...(capabilities.notificationChannels
       ? {
-          webhook: {
+          notifications: {
             fetch: (url: string, init: RequestInit) => {
-              if (!m.webhookFetch) throw new Error("No webhookFetch mock");
-              return m.webhookFetch(url, init);
+              if (!m.notificationFetch) throw new Error("No notificationFetch mock");
+              return m.notificationFetch(url, init);
             },
           },
         }

@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "На $1 нет подходящих drops для фарма."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Тестовое сообщение Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Оповещения о наградах и о том, что drops закончились, будут публиковаться здесь."
   },
   "notificationCampaignEnds": {

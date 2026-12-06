@@ -275,7 +275,7 @@ describe("message errors", () => {
     expect(
       describeMessageError(
         new ControlPlaneError(500, "internal_error", "x"),
-        { type: "testDiscordWebhook" },
+        { type: "testNotificationChannel", channel: "discord" },
         t,
       ),
     ).toBeUndefined();

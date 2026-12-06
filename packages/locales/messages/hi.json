@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 पर फ़ार्म करने योग्य drops नहीं हैं。"
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Lurkloot टेस्ट संदेश"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "इनाम और कोई Drops बाकी नहीं वाले अलर्ट यहाँ पोस्ट होंगे।"
   },
   "notificationCampaignEnds": {

@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "На $1 немає дропів, які можна фармити."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Тестове повідомлення Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Сповіщення про нагороди та закінчення drops публікуватимуться тут."
   },
   "notificationCampaignEnds": {

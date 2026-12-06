@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "لا توجد Drops مؤهلة للفارم على $1."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "رسالة اختبار من Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "ستُنشر تنبيهات المكافآت وتنبيهات نفاد Drops هنا."
   },
   "notificationCampaignEnds": {

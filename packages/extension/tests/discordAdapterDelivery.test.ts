@@ -1,18 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildDiscordWebhookMessage,
+  discordAdapter,
   discordWebhookRequestUrl,
   postDiscordWebhook,
-  type WebhookFetch,
-} from "@lurkloot/core/discordWebhook";
+} from "@lurkloot/core/notifications/discord";
+import type { NotificationFetch } from "@lurkloot/core/notifications/types";
+import { DEFAULT_NOTIFICATION_SETTINGS } from "@lurkloot/shared/notificationChannels";
 
 const ID = "123456789012345678";
 const TOKEN = "AbC_def-123456789012345678901234567890";
 const SAVED = `https://discord.com/api/webhooks/${ID}/${TOKEN}`;
-const BODY = buildDiscordWebhookMessage({ kind: "test", title: "Test", message: "Hello" });
+const REQUEST = discordWebhookRequestUrl(SAVED)!;
+const BODY = buildDiscordWebhookMessage({ type: "test", title: "Test", message: "Hello" });
 
 function respond(status: number, init: { headers?: Record<string, string>; body?: unknown } = {}) {
-  return vi.fn<WebhookFetch>(
+  return vi.fn<NotificationFetch>(
     async () =>
       new Response(init.body === undefined ? null : JSON.stringify(init.body), {
         status,
@@ -54,13 +57,13 @@ describe("postDiscordWebhook", () => {
   it("posts JSON with no credentials, no redirects, no referrer and no cache", async () => {
     const fetch = respond(200, { body: { id: "1" } });
     await expect(
-      postDiscordWebhook(fetch, SAVED, BODY, new AbortController().signal),
+      postDiscordWebhook(fetch, REQUEST, BODY, new AbortController().signal),
     ).resolves.toEqual({
       kind: "delivered",
       status: 200,
     });
     const [url, init] = fetch.mock.calls[0]!;
-    expect(url).toBe(discordWebhookRequestUrl(SAVED));
+    expect(url).toBe(REQUEST);
     expect(init).toMatchObject({
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -73,38 +76,35 @@ describe("postDiscordWebhook", () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("sends nothing for a saved value that does not parse", async () => {
-    const fetch = respond(200);
-    await expect(
-      postDiscordWebhook(fetch, "https://example.com/hook", BODY, new AbortController().signal),
-    ).resolves.toEqual({ kind: "invalid_webhook" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
   it.each([
     [204, { kind: "delivered", status: 204 }],
-    [401, { kind: "forbidden", status: 401 }],
-    [403, { kind: "forbidden", status: 403 }],
-    [404, { kind: "forbidden", status: 404 }],
+    [401, { kind: "unauthorized", status: 401 }],
+    [403, { kind: "unauthorized", status: 403 }],
+    [404, { kind: "unauthorized", status: 404 }],
     [400, { kind: "rejected", status: 400 }],
     [413, { kind: "rejected", status: 413 }],
     [500, { kind: "unavailable", status: 500 }],
     [503, { kind: "unavailable", status: 503 }],
   ])("reads status %i", async (status, outcome) => {
     await expect(
-      postDiscordWebhook(respond(status), SAVED, BODY, new AbortController().signal),
+      postDiscordWebhook(respond(status), REQUEST, BODY, new AbortController().signal),
     ).resolves.toEqual(outcome);
   });
 
   it("reads a rate limit's wait from Retry-After, then the body, else a minute", async () => {
     const signal = new AbortController().signal;
     await expect(
-      postDiscordWebhook(respond(429, { headers: { "retry-after": "2.5" } }), SAVED, BODY, signal),
+      postDiscordWebhook(
+        respond(429, { headers: { "retry-after": "2.5" } }),
+        REQUEST,
+        BODY,
+        signal,
+      ),
     ).resolves.toEqual({ kind: "rate_limited", status: 429, retryAfterMs: 2500 });
     await expect(
-      postDiscordWebhook(respond(429, { body: { retry_after: 0.25 } }), SAVED, BODY, signal),
+      postDiscordWebhook(respond(429, { body: { retry_after: 0.25 } }), REQUEST, BODY, signal),
     ).resolves.toEqual({ kind: "rate_limited", status: 429, retryAfterMs: 250 });
-    await expect(postDiscordWebhook(respond(429), SAVED, BODY, signal)).resolves.toEqual({
+    await expect(postDiscordWebhook(respond(429), REQUEST, BODY, signal)).resolves.toEqual({
       kind: "rate_limited",
       status: 429,
       retryAfterMs: 60_000,
@@ -112,11 +112,11 @@ describe("postDiscordWebhook", () => {
   });
 
   it("reads a network failure by name only", async () => {
-    const fetch = vi.fn<WebhookFetch>(async () => {
+    const fetch = vi.fn<NotificationFetch>(async () => {
       throw new TypeError(`fetch failed for ${SAVED}`);
     });
     await expect(
-      postDiscordWebhook(fetch, SAVED, BODY, new AbortController().signal),
+      postDiscordWebhook(fetch, REQUEST, BODY, new AbortController().signal),
     ).resolves.toEqual({
       kind: "network",
     });
@@ -124,31 +124,66 @@ describe("postDiscordWebhook", () => {
 
   it("times out a request that does not answer", async () => {
     vi.useFakeTimers();
-    const fetch = vi.fn<WebhookFetch>(
+    const fetch = vi.fn<NotificationFetch>(
       (_url, init) =>
         new Promise((_resolve, reject) => {
           init.signal!.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
         }),
     );
-    const outcome = postDiscordWebhook(fetch, SAVED, BODY, new AbortController().signal);
+    const outcome = postDiscordWebhook(fetch, REQUEST, BODY, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(8_000);
     await expect(outcome).resolves.toEqual({ kind: "timeout" });
   });
 
   it("reports an abort by its owner as aborted", async () => {
     const owner = new AbortController();
-    const fetch = vi.fn<WebhookFetch>(
+    const fetch = vi.fn<NotificationFetch>(
       (_url, init) =>
         new Promise((_resolve, reject) => {
           init.signal!.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
         }),
     );
-    const outcome = postDiscordWebhook(fetch, SAVED, BODY, owner.signal);
+    const outcome = postDiscordWebhook(fetch, REQUEST, BODY, owner.signal);
     owner.abort(new Error("Controller shutdown"));
     await expect(outcome).resolves.toEqual({ kind: "aborted" });
-    await expect(postDiscordWebhook(fetch, SAVED, BODY, owner.signal)).resolves.toEqual({
+    await expect(postDiscordWebhook(fetch, REQUEST, BODY, owner.signal)).resolves.toEqual({
       kind: "aborted",
     });
     expect(fetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("discordAdapter", () => {
+  const settings = (webhookUrl: string) => ({
+    ...DEFAULT_NOTIFICATION_SETTINGS,
+    discord: { webhookUrl },
+  });
+
+  it("is not configured without a webhook, and invalid with one that does not parse", () => {
+    expect(discordAdapter.configure(DEFAULT_NOTIFICATION_SETTINGS)).toEqual({
+      ok: false,
+      reason: "not_configured",
+    });
+    expect(discordAdapter.configure(settings("https://example.com/hook"))).toEqual({
+      ok: false,
+      reason: "invalid_config",
+    });
+  });
+
+  it("posts the alert to the saved webhook, identified by its URL", async () => {
+    const configured = discordAdapter.configure(settings(SAVED));
+    expect(configured.ok).toBe(true);
+    if (!configured.ok) return;
+    expect(configured.channel.identity).toBe(SAVED);
+    const fetch = respond(204);
+    await expect(
+      configured.channel.notify(
+        { type: "test", title: "Test", message: "Hello" },
+        { fetch, signal: new AbortController().signal },
+      ),
+    ).resolves.toEqual({ kind: "delivered", status: 204 });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe(REQUEST);
+    expect(JSON.parse(init.body as string)).toEqual(BODY);
   });
 });

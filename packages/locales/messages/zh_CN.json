@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 没有符合条件的掉宝可供挂机。"
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Lurkloot 测试消息"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "奖励和没有剩余掉宝的提醒将发送到这里。"
   },
   "notificationCampaignEnds": {

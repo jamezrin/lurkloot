@@ -177,9 +177,10 @@ export async function runLoop(options: RunOptions): Promise<void> {
   const controller = createBackgroundController({
     // No browser tabs or integrity capture.
     capabilities: CLI_CAPABILITIES,
-    // Node's fetch. The engine builds the URL and the request options
-    // (core/discordWebhook.ts), redirect: "error" included.
-    webhook: { fetch: (url, init) => fetch(url, init) },
+    // Node's fetch, for the notification channels. Each channel's adapter
+    // builds the URL and the request options (core/src/notifications/),
+    // redirect: "error" included.
+    notifications: { fetch: (url, init) => fetch(url, init) },
     storage: {
       loadSettings: () => settingsStore.load(),
       saveSettings: (next) => trackStorageWrite(() => settingsStore.save(next)),

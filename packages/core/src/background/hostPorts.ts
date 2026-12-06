@@ -46,9 +46,10 @@ export interface HostCapabilities {
   // on the CLI's http transport) still reports alwaysEnterChat as having no effect
   // (adapterSettings.ts).
   readonly chatPresence: boolean;
-  // Sending alerts to the user's Discord webhook (`webhook`, #1214). Only the
-  // command-line hosts declare it; the browser extensions leave it off.
-  readonly discordWebhook: boolean;
+  // Sending alerts to the user's notification channels, such as a Discord
+  // webhook (`notifications`, #1214). Only the command-line hosts declare it;
+  // the browser extensions leave it off.
+  readonly notificationChannels: boolean;
 }
 
 export const EXTENSION_CAPABILITIES: HostCapabilities = {
@@ -56,7 +57,7 @@ export const EXTENSION_CAPABILITIES: HostCapabilities = {
   twitchIntegrityCapture: true,
   supplementalSources: true,
   chatPresence: true,
-  discordWebhook: false,
+  notificationChannels: false,
 };
 
 export const CLI_CAPABILITIES: HostCapabilities = {
@@ -64,7 +65,7 @@ export const CLI_CAPABILITIES: HostCapabilities = {
   twitchIntegrityCapture: false,
   supplementalSources: true,
   chatPresence: true,
-  discordWebhook: true,
+  notificationChannels: true,
 };
 
 // Generic over the host's settings type `S`, which must satisfy the engine
@@ -90,10 +91,11 @@ export interface EventsPort {
   translate?(key: string, substitutions?: string | string[]): string | Promise<string>;
 }
 
-// The one request the engine makes that is not to a platform: a POST to the
-// Discord webhook in settings (capability `discordWebhook`). The engine builds
-// the URL and every request option; the host only performs it.
-export interface WebhookPort {
+// The only requests the engine makes that are not to a platform: those of the
+// notification channels in settings (capability `notificationChannels`). Each
+// channel's adapter builds the URL and every request option; the host only
+// performs the request.
+export interface NotificationsPort {
   fetch(url: string, init: RequestInit): Promise<Response>;
 }
 
@@ -267,7 +269,7 @@ export interface BackgroundHostPorts<S extends EngineSettings = EngineSettings> 
   // (#598). Left out by a host without tabs; the controller then makes its own.
   tabRegistry?: TabRegistry;
   twitch: TwitchHostPorts<S>;
-  webhook?: WebhookPort;
+  notifications?: NotificationsPort;
   testing?: TestingPorts;
 }
 
@@ -290,7 +292,7 @@ export function assertHostCapabilities<S extends EngineSettings>(
       "twitch.supplementalSources",
       ports.twitch.supplementalSources !== undefined,
     ],
-    ["discordWebhook", "webhook", ports.webhook !== undefined],
+    ["notificationChannels", "notifications", ports.notifications !== undefined],
   ];
   for (const [capability, port, present] of checks) {
     if (ports.capabilities[capability] === present) continue;

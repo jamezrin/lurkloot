@@ -157,7 +157,7 @@ export function createClaimService<S extends EngineSettings>(
     | "createAdapter"
     | "createAdapters"
     | "emitNotifications"
-    | "flushDiscordNotifications"
+    | "flushNotifications"
     | "notifyManualClaim"
     | "persistPlatformAndReport"
     | "persistPlatformState"
@@ -188,7 +188,7 @@ export function createClaimService<S extends EngineSettings>(
     createAdapter,
     createAdapters,
     emitNotifications,
-    flushDiscordNotifications,
+    flushNotifications,
     notifyManualClaim,
     persistPlatformAndReport,
     persistPlatformState,
@@ -494,7 +494,7 @@ export function createClaimService<S extends EngineSettings>(
         emit(claimEvent);
         if (claimed) {
           await notifyManualClaim(settings, message.platform, campaign, reward);
-          flushDiscordNotifications();
+          flushNotifications();
         }
       } catch (error) {
         clearOperationalEvents(events);
@@ -660,7 +660,7 @@ export function createClaimService<S extends EngineSettings>(
           operation.signal.throwIfAborted();
           if (!committed) return;
           await emitNotifications(settings, committed.latest, committed.next, events);
-          flushDiscordNotifications();
+          flushNotifications();
           await reportBestEffort(events);
         } catch (error) {
           adapter?.flushRouteDiagnostics?.(emit);

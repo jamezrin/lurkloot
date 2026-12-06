@@ -1202,10 +1202,10 @@
   "notificationNoDropsLeftMessage": {
     "message": "$1 nemá žádné vhodné drops k farmení."
   },
-  "notificationDiscordTestTitle": {
+  "notificationTestTitle": {
     "message": "Testovací zpráva Lurkloot"
   },
-  "notificationDiscordTestMessage": {
+  "notificationTestMessage": {
     "message": "Upozornění na odměny a na dropy, které už nezbývají, se budou posílat sem."
   },
   "notificationCampaignEnds": {

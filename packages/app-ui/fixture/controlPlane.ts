@@ -31,7 +31,7 @@ const SUPPORTED = new Set([
   "getActivity",
   "getActivitySessions",
   "clearActivity",
-  "testDiscordWebhook",
+  "testNotificationChannel",
 ]);
 // A few of the settings the CLI config cannot hold, so a refusal can be seen.
 const EXTENSION_ONLY = ["languageOverride", "muteFarmingTabs", "diagnosticLogging"];
@@ -123,8 +123,8 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       return { status: 200, body: { result: await demo.send(message) } };
     case "selectRewardLane":
       return { status: 200, body: { result: { selected: true } } };
-    // Nothing is posted: the fixture answers as if Discord took the message.
-    case "testDiscordWebhook":
+    // Nothing is posted: the fixture answers as if the channel took the message.
+    case "testNotificationChannel":
       return {
         status: 200,
         body: {

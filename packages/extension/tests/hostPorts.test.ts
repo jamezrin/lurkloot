@@ -103,14 +103,14 @@ describe("host capabilities", () => {
       twitchIntegrityCapture: true,
       supplementalSources: true,
       chatPresence: true,
-      discordWebhook: false,
+      notificationChannels: false,
     });
     expect(CLI_CAPABILITIES).toEqual({
       browserTabs: false,
       twitchIntegrityCapture: false,
       supplementalSources: true,
       chatPresence: true,
-      discordWebhook: true,
+      notificationChannels: true,
     });
   });
 
@@ -143,23 +143,25 @@ describe("host capabilities", () => {
     );
   });
 
-  it("pairs the Discord webhook port with its capability (#1214)", () => {
+  it("pairs the notifications port with its capability (#1214)", () => {
     const ports = extensionPorts();
-    const webhook = { fetch: async () => new Response(null, { status: 204 }) };
-    expect(() => assertHostCapabilities({ ...ports, webhook })).toThrow(
-      "The host passes webhook but does not declare the discordWebhook capability",
+    const notifications = { fetch: async () => new Response(null, { status: 204 }) };
+    expect(() => assertHostCapabilities({ ...ports, notifications })).toThrow(
+      "The host passes notifications but does not declare the notificationChannels capability",
     );
     expect(() =>
       assertHostCapabilities({
         ...ports,
-        capabilities: { ...EXTENSION_CAPABILITIES, discordWebhook: true },
+        capabilities: { ...EXTENSION_CAPABILITIES, notificationChannels: true },
       }),
-    ).toThrow("The host declares the discordWebhook capability but does not pass webhook");
+    ).toThrow(
+      "The host declares the notificationChannels capability but does not pass notifications",
+    );
     expect(() =>
       assertHostCapabilities({
         ...ports,
-        webhook,
-        capabilities: { ...EXTENSION_CAPABILITIES, discordWebhook: true },
+        notifications,
+        capabilities: { ...EXTENSION_CAPABILITIES, notificationChannels: true },
       }),
     ).not.toThrow();
   });

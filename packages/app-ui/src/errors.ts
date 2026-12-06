@@ -25,7 +25,7 @@ export function describeMessageError(
 ): string | undefined {
   if (message.type === "getSnapshot" || isConnectionFailure(error)) return undefined;
   // The Send test action shows its own failure beside the button.
-  if (message.type === "testDiscordWebhook") return undefined;
+  if (message.type === "testNotificationChannel") return undefined;
   if (!isControlPlaneError(error)) return t("appErrorGeneric", "unknown");
   const paths = error.paths?.length ? error.paths.join(", ") : "";
   switch (error.code) {

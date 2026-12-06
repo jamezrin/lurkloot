@@ -1,7 +1,7 @@
 import type {
   CategorySearchResult,
   CoreRuntimeMessage,
-  DiscordWebhookTestResult,
+  NotificationTestResult,
   PlaybackControl,
   RewardLaneSelection,
   RuntimeSnapshot,
@@ -16,7 +16,7 @@ type MessageResult<S extends EngineSettings> =
   | PlaybackControl
   | CategorySearchResult
   | RewardLaneSelection
-  | DiscordWebhookTestResult
+  | NotificationTestResult
   | void;
 type MessageRoutes<S extends EngineSettings> = {
   [Type in CoreRuntimeMessage["type"]]: (
@@ -38,7 +38,7 @@ export function createMessageHandler<S extends EngineSettings>(
     | "saveSettingsFromMessage"
     | "searchCategories"
     | "selectRewardLane"
-    | "sendDiscordWebhookTest"
+    | "testNotificationChannel"
     | "setPlatformEnabled"
     | "snapshot"
     | "tickInBackground"
@@ -55,7 +55,7 @@ export function createMessageHandler<S extends EngineSettings>(
     saveSettingsFromMessage,
     searchCategories,
     selectRewardLane,
-    sendDiscordWebhookTest,
+    testNotificationChannel,
     setPlatformEnabled,
     snapshot,
     tickInBackground,
@@ -91,8 +91,8 @@ export function createMessageHandler<S extends EngineSettings>(
       return { selected };
     },
     tickNow: () => tickNow(),
-    // Notifications (discordWebhook.ts).
-    testDiscordWebhook: () => sendDiscordWebhookTest(),
+    // Notifications (notifications.ts).
+    testNotificationChannel: (message) => testNotificationChannel(message.channel),
   };
 
   async function handleMessage(
