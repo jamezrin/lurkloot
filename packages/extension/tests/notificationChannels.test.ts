@@ -4,7 +4,17 @@ import {
   DISCORD_WEBHOOK_URL_MAX_LENGTH,
   normalizeDiscordWebhookUrl,
   parseDiscordWebhookUrl,
-} from "@lurkloot/shared/discordWebhook";
+} from "@lurkloot/shared/notificationChannels/discord";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  isNotificationChannelId,
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+  normalizeNotificationSettings,
+  notificationSecrets,
+  overlayNotificationSettings,
+  parseNotificationSettings,
+} from "@lurkloot/shared/notificationChannels";
 import { DEFAULT_SETTINGS, mergeEngineSettings, mergeSettings } from "@lurkloot/shared/settings";
 import {
   buildSettingsExportPayload,
@@ -154,5 +164,127 @@ describe("diagnostic redaction", () => {
   it("keeps the English delivery diagnostics", () => {
     const text = "Discord webhook delivered a notification (status=200, attempt=1)";
     expect(redactDiagnosticText(text)).toBe(text);
+  });
+});
+
+describe("notification channel specs", () => {
+  it("register Discord, with defaults that parse as themselves", () => {
+    expect(NOTIFICATION_CHANNEL_IDS).toEqual(["discord"]);
+    for (const id of NOTIFICATION_CHANNEL_IDS) {
+      const spec = NOTIFICATION_CHANNELS[id];
+      expect(spec.id).toBe(id);
+      expect(spec.parse(spec.defaults)).toEqual({ ok: true, config: spec.defaults });
+      expect(spec.isConfigured(spec.defaults as never)).toBe(false);
+      // Literal keys with no underscore, so check-locales.mjs finds them.
+      for (const key of [
+        spec.titleKey,
+        spec.descriptionKey,
+        spec.unauthorizedKey,
+        ...spec.fields.map((field) => field.invalidKey),
+      ]) {
+        expect(key).toMatch(/^[A-Za-z0-9]+$/);
+      }
+    }
+  });
+
+  it("knows only registered ids, not inherited properties", () => {
+    expect(isNotificationChannelId("discord")).toBe(true);
+    for (const value of ["slack", "toString", "__proto__", "constructor", 1, undefined]) {
+      expect(isNotificationChannelId(value)).toBe(false);
+    }
+  });
+
+  it("parse Discord strictly and canonically, never quoting the value", () => {
+    const spec = NOTIFICATION_CHANNELS.discord;
+    expect(
+      spec.parse({ webhookUrl: ` https://ptb.discord.com/api/v10/webhooks/${ID}/${TOKEN}` }),
+    ).toEqual({ ok: true, config: { webhookUrl: CANONICAL } });
+    expect(spec.parse({ webhookUrl: "   " })).toEqual({ ok: true, config: { webhookUrl: "" } });
+    expect(spec.parse({})).toEqual({ ok: true, config: { webhookUrl: "" } });
+    const bad = spec.parse({
+      webhookUrl: `https://evil.example/api/webhooks/${ID}/${TOKEN}`,
+      extra: 1,
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      expect(bad.issues.map((issue) => issue.field)).toEqual(["extra", "webhookUrl"]);
+      expect(JSON.stringify(bad.issues)).not.toContain(TOKEN);
+    }
+    expect(spec.parse("nope").ok).toBe(false);
+    expect(spec.parse({ webhookUrl: 42 })).toEqual({
+      ok: false,
+      issues: [{ field: "webhookUrl", message: "must be a string" }],
+    });
+  });
+});
+
+describe("notification settings block", () => {
+  it("parses strictly, naming unknown channels and fields by path", () => {
+    expect(parseNotificationSettings(undefined)).toEqual({
+      ok: true,
+      settings: DEFAULT_NOTIFICATION_SETTINGS,
+    });
+    expect(parseNotificationSettings({ discord: { webhookUrl: CANONICAL } })).toEqual({
+      ok: true,
+      settings: { discord: { webhookUrl: CANONICAL } },
+    });
+    const result = parseNotificationSettings({
+      discord: { webhookUrl: "https://example.com/hook", colour: "red" },
+      slack: {},
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues.map((issue) => issue.path).sort()).toEqual([
+        "discord.colour",
+        "discord.webhookUrl",
+        "slack",
+      ]);
+    }
+    expect(parseNotificationSettings([])).toEqual({
+      ok: false,
+      issues: [{ path: "", message: "must be a JSON object" }],
+    });
+    expect(parseNotificationSettings({ discord: "x" })).toMatchObject({
+      ok: false,
+      issues: [{ path: "discord" }],
+    });
+  });
+
+  it("normalizes leniently: what does not parse falls back, the rest is kept", () => {
+    expect(normalizeNotificationSettings(undefined)).toEqual(DEFAULT_NOTIFICATION_SETTINGS);
+    expect(normalizeNotificationSettings("x")).toEqual(DEFAULT_NOTIFICATION_SETTINGS);
+    expect(
+      normalizeNotificationSettings({
+        discord: { webhookUrl: `${CANONICAL}?x=1`, unknown: true },
+        slack: { token: "t" },
+      }),
+    ).toEqual({ discord: { webhookUrl: CANONICAL } });
+    expect(
+      normalizeNotificationSettings({ discord: { webhookUrl: "https://example.com/hook" } }),
+    ).toEqual(DEFAULT_NOTIFICATION_SETTINGS);
+    // The result is a copy: changing it leaves the defaults alone.
+    const normalized = normalizeNotificationSettings(undefined);
+    normalized.discord.webhookUrl = CANONICAL;
+    expect(DEFAULT_NOTIFICATION_SETTINGS.discord.webhookUrl).toBe("");
+  });
+
+  it("overlays a patch per channel, keeping what it does not name and what it does not know", () => {
+    const current = { discord: { webhookUrl: CANONICAL } };
+    expect(overlayNotificationSettings(current, undefined)).toBe(current);
+    expect(overlayNotificationSettings(current, {})).toEqual(current);
+    expect(overlayNotificationSettings(current, { discord: { webhookUrl: "" } })).toEqual({
+      discord: { webhookUrl: "" },
+    });
+    expect(
+      overlayNotificationSettings(current, { discord: { extra: 1 }, slack: { token: "t" } }),
+    ).toEqual({ discord: { webhookUrl: CANONICAL, extra: 1 }, slack: { token: "t" } });
+    // A patch of the wrong shape is kept as sent, for validation to reject.
+    expect(overlayNotificationSettings(current, { discord: "x" })).toEqual({ discord: "x" });
+    expect(overlayNotificationSettings(current, "x")).toBe("x");
+  });
+
+  it("lists every secret that is set", () => {
+    expect(notificationSecrets(DEFAULT_NOTIFICATION_SETTINGS)).toEqual([]);
+    expect(notificationSecrets({ discord: { webhookUrl: CANONICAL } })).toEqual([CANONICAL]);
   });
 });

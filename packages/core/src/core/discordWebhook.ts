@@ -1,4 +1,4 @@
-import { parseDiscordWebhookUrl } from "@lurkloot/shared/discordWebhook";
+import { parseDiscordWebhookUrl } from "@lurkloot/shared/notificationChannels/discord";
 import type { Platform } from "@lurkloot/shared/models";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import { withAbortSignal } from "./abort";

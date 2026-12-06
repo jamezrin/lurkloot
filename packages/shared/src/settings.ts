@@ -18,7 +18,7 @@ import {
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
 import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
-import { normalizeDiscordWebhookUrl } from "./discordWebhook";
+import { normalizeDiscordWebhookUrl } from "./notificationChannels/discord";
 import {
   DEFAULT_WATCH_SOURCE_PRIORITY,
   normalizePlatformWatchSourcePriority,

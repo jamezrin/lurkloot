@@ -38,10 +38,9 @@ import {
   type SettingsExportEnvelope,
 } from "@lurkloot/shared/settingsExport";
 import {
+  discordWebhookUrlProblem,
   normalizeDiscordWebhookUrl,
-  parseDiscordWebhookUrl,
-  type DiscordWebhookUrlIssue,
-} from "@lurkloot/shared/discordWebhook";
+} from "@lurkloot/shared/notificationChannels/discord";
 import { normalizePlatformWatchSourcePriority } from "@lurkloot/shared/watchSources";
 import {
   DEFAULT_WATCH_PAUSE_SCHEDULE,
@@ -402,22 +401,6 @@ export function withLocalUnexportedSettings(
 // The settings as `validate-config` prints them: the webhook is a credential.
 export function redactCliSettingsForDisplay(settings: CliSettings): CliSettings {
   return settings.discordWebhookUrl ? { ...settings, discordWebhookUrl: "[redacted]" } : settings;
-}
-
-// Fixed messages, never the value: the URL is a credential, and a config error
-// is printed and logged.
-const DISCORD_WEBHOOK_ISSUES: Record<Exclude<DiscordWebhookUrlIssue, "empty">, string> = {
-  malformed: "must be an https:// URL with no spaces, fragment or backslashes",
-  host: "must be on discord.com (or discordapp.com, canary.discord.com, ptb.discord.com)",
-  path: "must be a webhook URL such as https://discord.com/api/webhooks/<id>/<token>",
-  thread: "has a thread_id that is not a Discord id",
-};
-
-export function discordWebhookUrlProblem(value: unknown): string | undefined {
-  if (typeof value !== "string") return "must be a string";
-  const parsed = parseDiscordWebhookUrl(value);
-  if (parsed.ok || parsed.issue === "empty") return undefined;
-  return DISCORD_WEBHOOK_ISSUES[parsed.issue];
 }
 
 // A kind the platform does not support is accepted on purpose: the v8 migration

@@ -3,6 +3,7 @@ import { farmingSettingsEntries, watchSessionEntries } from "./failureReport";
 import { LOG_LEVELS, type LogLevel } from "./logging";
 import type { RuntimeSnapshot } from "./messages";
 import { PLATFORMS, type EngineSettings, type Platform } from "./models";
+import { NOTIFICATION_SECRET_PATTERNS } from "./notificationChannels";
 import { isRecord } from "./records";
 
 export type DiagnosticRecord = Pick<
@@ -18,8 +19,6 @@ export type DiagnosticSecrets = readonly (string | undefined)[];
 const SENSITIVE_TEXT =
   /\b(?:authorization|(?:set[-_ ]?)?cookie|kp[_-]uidz[-_]ssn|client[-_ ]integrity)\b|\b(?:(?:bearer|oauth|auth-token)\s+\S+|pass\s+oauth:\s*\S+|(?:[\w-]*(?:token|cookie)|password|secret)["']?\s*[:=])|\bv4\.local\.[\w-]+|\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]*(?:[@?#][^\s"'<>]*)/i;
 const JWT = /\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/;
-// A Discord webhook's id and token, with or without its host (#1214).
-const WEBHOOK_PATH = /\/webhooks\/\d+\/[\w-]+/i;
 const REDACTED = "[redacted]";
 const MESSAGE_LIMIT = 1024;
 
@@ -27,7 +26,9 @@ function safeText(value: string, secrets: DiagnosticSecrets): string {
   if (
     SENSITIVE_TEXT.test(value)
     || JWT.test(value)
-    || WEBHOOK_PATH.test(value)
+    // Every notification channel's secret, such as a Discord webhook's id and
+    // token with or without its host (#1214).
+    || NOTIFICATION_SECRET_PATTERNS.some((pattern) => pattern.test(value))
     || secrets.some((secret) => secret && value.includes(secret))
   ) {
     return REDACTED;

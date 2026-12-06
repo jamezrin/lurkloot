@@ -1,7 +1,9 @@
-import { normalizeDiscordWebhookUrl } from "@lurkloot/shared/discordWebhook";
+import {
+  discordWebhookUrlProblem,
+  normalizeDiscordWebhookUrl,
+} from "@lurkloot/shared/notificationChannels/discord";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import type { SettingsStore } from "./runtime/run";
-import { discordWebhookUrlProblem } from "./settings";
 import { CliSettingsStoreError } from "./settingsStore";
 
 // LURKLOOT_DISCORD_WEBHOOK_URL (#1214): the Discord webhook from the

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   DISCORD_WEBHOOK_URL_MAX_LENGTH,
   parseDiscordWebhookUrl,
-} from "@lurkloot/shared/discordWebhook";
+} from "@lurkloot/shared/notificationChannels/discord";
 import type {
   DiscordWebhookTestFailure,
   DiscordWebhookTestResult,

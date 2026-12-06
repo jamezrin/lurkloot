@@ -6,7 +6,7 @@ import { applyEdits, modify, type FormattingOptions, type JSONPath } from "jsonc
 import type { EngineSettings } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
-import { parseDiscordWebhookUrl } from "@lurkloot/shared/discordWebhook";
+import { parseDiscordWebhookUrl } from "@lurkloot/shared/notificationChannels/discord";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { parseConfig, parseConfigJsonc, type CliConfig } from "./config";
 import {
