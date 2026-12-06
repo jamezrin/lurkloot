@@ -802,11 +802,13 @@ export function createTickRun<S extends EngineSettings>(
         } finally {
           if (heartbeat !== afterCommit.heartbeat) await heartbeat?.release();
         }
-      }, schedulerPlatforms);
-
-      // Starts sending the notification channel alerts emitNotifications
-      // queued under the lock (notifications.ts). It does not wait for them.
-      flushNotifications();
+      }, schedulerPlatforms).finally(() => {
+        // Starts sending the notification channel alerts emitNotifications
+        // queued under the lock (notifications.ts). It does not wait for them.
+        // Also when the tick fails after it queued them: their OS
+        // notifications are already shown.
+        flushNotifications();
+      });
 
       // First, so no other follow-up delays a due heartbeat: start, switch or
       // stop the reserved watchers, now that their state is committed.

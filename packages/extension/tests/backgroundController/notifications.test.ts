@@ -664,6 +664,30 @@ describe("notification delivery owner", () => {
     expect(fake.notify).toHaveBeenCalledTimes(2 + NOTIFICATION_QUEUE_LIMIT + 1);
   });
 
+  it("sends what is queued after a reset without waiting for another flush", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    let answerFirst!: (outcome: NotificationDeliveryOutcome) => void;
+    fake.notify.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerFirst = resolve;
+        }),
+    );
+    const hook = owner(fake.adapter);
+    await hook.queue();
+    hook.flushNotifications();
+    await Promise.resolve();
+    hook.abortNotificationDeliveries("Host reset");
+
+    // Queued and flushed while the aborted drain has not finished yet.
+    await hook.queue();
+    hook.flushNotifications();
+    expect(fake.notify).toHaveBeenCalledOnce();
+    answerFirst({ kind: "aborted" });
+    await hook.flush();
+    expect(fake.notify).toHaveBeenCalledTimes(2);
+  });
+
   it("queues at most ten alerts at once", async () => {
     const fake = fakeAdapter("fake", delivered);
     const hook = owner(fake.adapter);

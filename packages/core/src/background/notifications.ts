@@ -286,12 +286,13 @@ export function createNotifications<S extends EngineSettings>(
     reportDropped(state);
     if (!port || state.draining || state.queue.length === 0 || lifecycleSlice.controllerShutdown)
       return;
-    const signal = abort.signal;
-    const run = drain(state, signal).finally(() => {
+    const run = drain(state, abort.signal).finally(() => {
       state.draining = undefined;
       reportDropped(state);
-      // Alerts queued after the loop checked last.
-      if (state.queue.length > 0 && !signal.aborted) flushChannel(state);
+      // Alerts queued after the loop checked last. After a reset aborted this
+      // drain too: what is queued now came later, and its flush found this
+      // drain still running.
+      if (state.queue.length > 0) flushChannel(state);
     });
     state.draining = run;
     trackBackgroundWork(run);
