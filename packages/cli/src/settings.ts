@@ -103,7 +103,7 @@ export interface CliSettings {
   // such as `discord.webhookUrl` ("" for none). Credentials for the channels:
   // never exported or imported, and their secret fields are masked wherever
   // the CLI prints settings. A field's environment variable, such as
-  // LURKLOOT_DISCORD_WEBHOOK_URL, overrides it (discordWebhookEnv.ts).
+  // LURKLOOT_DISCORD_WEBHOOK_URL, overrides it (notificationEnv.ts).
   notifications: NotificationSettings;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;
