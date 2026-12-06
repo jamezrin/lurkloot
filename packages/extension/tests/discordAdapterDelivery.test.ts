@@ -79,8 +79,9 @@ describe("postDiscordWebhook", () => {
   it.each([
     [204, { kind: "delivered", status: 204 }],
     [401, { kind: "unauthorized", status: 401 }],
-    [403, { kind: "unauthorized", status: 403 }],
     [404, { kind: "unauthorized", status: 404 }],
+    // A temporary block at Discord's edge, not a dead webhook.
+    [403, { kind: "unavailable", status: 403 }],
     [400, { kind: "rejected", status: 400 }],
     [413, { kind: "rejected", status: 413 }],
     [500, { kind: "unavailable", status: 500 }],

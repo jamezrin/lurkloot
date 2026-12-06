@@ -1831,8 +1831,9 @@ container in the platform's brand color, Discord's own for the test message; a h
 platform and title, the text, and a small line with the game and "Ends"/"Ended" and a relative
 timestamp of the campaign's end; the drop's image as a thumbnail, else the game's box art, with
 "drop · game" as its alt text) with `allowed_mentions` empty and every Markdown character escaped,
-and posts it with `redirect: "error"`, no credentials or referrer, and an 8 s timeout. A 401, 403
-or 404 is `unauthorized`.
+and posts it with `redirect: "error"`, no credentials or referrer, and an 8 s timeout. A 401 or
+404 is `unauthorized`; a 403 is `unavailable`, because Discord's edge answers it for a temporary
+block of the host's address, which must back off and recover instead of latching the channel off.
 
 To add a channel: its config type and spec in `packages/shared/src/notificationChannels/<id>.ts`,
 its id in `NotificationChannelId` and its entry in `NotificationSettings` and

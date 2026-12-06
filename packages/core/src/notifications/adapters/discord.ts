@@ -196,9 +196,11 @@ function discardBody(response: Response): void {
 }
 
 // One POST of one message to `url`, a request URL discordWebhookRequestUrl
-// built. Never throws. Discord's 401, 403 and 404 mean the webhook is gone or
-// its token is wrong: unauthorized. Any other 4xx is rejected; a 5xx, or a
-// status outside 2xx-5xx, unavailable.
+// built. Never throws. Discord's 401 and 404 mean the webhook is gone or its
+// token is wrong: unauthorized. A 403 is unavailable, like a 5xx or a status
+// outside 2xx-5xx: Discord's edge answers it for a temporary block of the
+// host's address, which must back off and recover, not turn the channel off.
+// Any other 4xx is rejected.
 export async function postDiscordWebhook(
   fetch: NotificationFetch,
   url: string,
@@ -234,8 +236,8 @@ export async function postDiscordWebhook(
       return { kind: "rate_limited", status, retryAfterMs: await retryAfterMs(response) };
     discardBody(response);
     if (status >= 200 && status < 300) return { kind: "delivered", status };
-    if (status === 401 || status === 403 || status === 404) return { kind: "unauthorized", status };
-    if (status >= 400 && status < 500) return { kind: "rejected", status };
+    if (status === 401 || status === 404) return { kind: "unauthorized", status };
+    if (status >= 400 && status < 500 && status !== 403) return { kind: "rejected", status };
     return { kind: "unavailable", status };
   } catch (error) {
     if (signal.aborted) return { kind: "aborted" };
