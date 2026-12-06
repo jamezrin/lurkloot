@@ -32,6 +32,8 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",
   notificationDiscordTestTitle: "Lurkloot test message",
   notificationDiscordTestMessage: "Reward and no-drops alerts will be posted here.",
+  notificationCampaignEnds: "Ends $1",
+  notificationCampaignEnded: "Ended $1",
 };
 
 function newlyEarnedRewards(
@@ -86,18 +88,24 @@ function hasCampaignEnded(campaign: DropCampaign): boolean {
 }
 
 // What a reward alert shows beside its text: the reward's image, else the
-// game's, and the campaign's page.
+// game's, the reward and game names, and when the campaign ends (with its
+// label, `endsLabel`).
 function rewardNotificationDetails(
   platform: Platform,
   campaign: DropCampaign,
   reward: DropReward,
-): Pick<EngineNotification, "platform" | "gameName" | "imageUrl" | "url"> {
+  endsLabel: (ended: boolean) => string,
+): Pick<EngineNotification, "platform" | "gameName" | "rewardName" | "imageUrl" | "ends"> {
   const imageUrl = reward.imageUrl ?? campaign.gameImageUrl;
+  const endsAt = campaign.endsAt ? Date.parse(campaign.endsAt) : Number.NaN;
   return {
     platform,
     ...(campaign.gameName ? { gameName: campaign.gameName } : {}),
+    ...(reward.name ? { rewardName: reward.name } : {}),
     ...(imageUrl ? { imageUrl } : {}),
-    ...(campaign.url ? { url: campaign.url } : {}),
+    ...(campaign.endsAt && !Number.isNaN(endsAt)
+      ? { ends: { at: campaign.endsAt, label: endsLabel(endsAt <= Date.now()) } }
+      : {}),
   };
 }
 
@@ -461,7 +469,7 @@ export function createReporting<S extends EngineSettings>(
       key: `claimed:${platform}:${campaign.id}:${reward.id}`,
       title: await tr("notificationRewardClaimed"),
       message: await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
-      ...rewardNotificationDetails(platform, campaign, reward),
+      ...rewardNotificationDetails(platform, campaign, reward, await campaignEndsLabels()),
     });
   }
 
@@ -526,6 +534,15 @@ export function createReporting<S extends EngineSettings>(
     await reportBestEffort(events);
   }
 
+  // The localized "Ends $1" and "Ended $1", with $1 kept for the timestamp.
+  async function campaignEndsLabels(): Promise<(ended: boolean) => string> {
+    const [ends, ended] = await Promise.all([
+      tr("notificationCampaignEnds", "$1"),
+      tr("notificationCampaignEnded", "$1"),
+    ]);
+    return (isEnded) => (isEnded ? ended : ends);
+  }
+
   async function tr(key: string, substitutions?: string | string[]): Promise<string> {
     const translated = await ports.events.translate?.(key, substitutions);
     if (translated) return translated;
@@ -551,7 +568,7 @@ export function createReporting<S extends EngineSettings>(
           key: `earned:${platform}:${campaign.id}:${reward.id}`,
           title: await tr("notificationRewardEarned"),
           message: await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
-          ...rewardNotificationDetails(platform, campaign, reward),
+          ...rewardNotificationDetails(platform, campaign, reward, await campaignEndsLabels()),
         });
       }
       // Challenge claims never enter SchedulerState, so they come from the tick's

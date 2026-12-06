@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "Upozornění na odměny a na dropy, které už nezbývají, se budou posílat sem."
   },
+  "notificationCampaignEnds": {
+    "message": "Končí $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Skončilo $1"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "奖励和没有剩余掉宝的提醒将发送到这里。"
   },
+  "notificationCampaignEnds": {
+    "message": "$1结束"
+  },
+  "notificationCampaignEnded": {
+    "message": "已于$1结束"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

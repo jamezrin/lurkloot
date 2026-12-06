@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "Les alertes de récompense et de fin de drops seront publiées ici."
   },
+  "notificationCampaignEnds": {
+    "message": "Se termine $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Terminée $1"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

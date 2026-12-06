@@ -1779,9 +1779,11 @@ store listings are unchanged; a stored `discordWebhookUrl` there is reported onc
   it, and the session view reports only `discordWebhook.source` (`environment`, `config`, `none`),
   which the app uses to make the field read-only.
 - **Message.** `packages/core/src/core/discordWebhook.ts` is pure: it builds a Components V2 message
-  (a container with an accent color, the title and text, the reward image as a thumbnail, and a
-  footer with the platform link, game and a relative timestamp) with `allowed_mentions` empty and
-  every Markdown character escaped, and posts it with `redirect: "error"`, no credentials or
+  (one container in the platform's brand color, Discord's own for the test message; a heading of
+  the platform and title, the text, and a small line with the game and "Ends"/"Ended" and a
+  relative timestamp of the campaign's end; the drop's image as a thumbnail, else the game's box
+  art, with "drop · game" as its alt text) with `allowed_mentions` empty and every Markdown
+  character escaped, and posts it with `redirect: "error"`, no credentials or
   referrer, and an 8 s timeout. It classifies the answer by status and error name only.
 - **Delivery owner.** `packages/core/src/background/discordWebhook.ts`. `queueDiscordNotification`
   is synchronous and lock-safe; `flushDiscordNotifications` drains the queue as tracked background

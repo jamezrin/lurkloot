@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "ستُنشر تنبيهات المكافآت وتنبيهات نفاد Drops هنا."
   },
+  "notificationCampaignEnds": {
+    "message": "ينتهي $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "انتهت $1"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

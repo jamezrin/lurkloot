@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "Peringatan hadiah dan drop habis akan dikirim ke sini."
   },
+  "notificationCampaignEnds": {
+    "message": "Berakhir $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Berakhir $1"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "報酬とドロップなしのアラートがここに投稿されます。"
   },
+  "notificationCampaignEnds": {
+    "message": "$1に終了予定"
+  },
+  "notificationCampaignEnded": {
+    "message": "$1に終了しました"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

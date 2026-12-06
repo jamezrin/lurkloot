@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "보상 및 남은 드롭 없음 알림이 이곳에 게시됩니다."
   },
+  "notificationCampaignEnds": {
+    "message": "$1 종료"
+  },
+  "notificationCampaignEnded": {
+    "message": "$1 종료됨"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

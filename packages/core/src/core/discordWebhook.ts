@@ -27,8 +27,12 @@ export interface EngineNotification {
   key?: string;
   platform?: Platform;
   gameName?: string;
+  // The drop the alert is about, named beside the game in the image's alt text.
+  rewardName?: string;
   imageUrl?: string;
-  url?: string;
+  // When the campaign ends, and the localized label to show it with: "$1"
+  // in `label` is replaced with a Discord relative timestamp.
+  ends?: { at: string; label: string };
 }
 
 // Discord's Components V2 message flag, and the component types used.
@@ -37,19 +41,17 @@ const CONTAINER = 17;
 const SECTION = 9;
 const TEXT_DISPLAY = 10;
 const THUMBNAIL = 11;
-const SEPARATOR = 14;
 
-const ACCENT_COLORS: Record<EngineNotificationKind, number> = {
-  reward_earned: 0x57f287,
-  reward_claimed: 0x57f287,
-  challenge_reward: 0xfee75c,
-  no_drops_left: 0x99aab5,
-  test: 0x5865f2,
-};
+// Each platform's brand color; Discord's own for an alert with no platform
+// (the test message).
+const PLATFORM_ACCENTS: Record<Platform, number> = { twitch: 0x9146ff, kick: 0x53fc18 };
+const DEFAULT_ACCENT = 0x5865f2;
 
 const TITLE_LIMIT = 200;
 const MESSAGE_LIMIT = 1000;
 const GAME_LIMIT = 100;
+const REWARD_LIMIT = 200;
+const LABEL_LIMIT = 100;
 const URL_LIMIT = 512;
 
 export const DISCORD_REQUEST_TIMEOUT_MS = 8_000;
@@ -64,9 +66,8 @@ type ContainerChild =
   | {
       type: typeof SECTION;
       components: TextDisplay[];
-      accessory: { type: typeof THUMBNAIL; media: { url: string } };
-    }
-  | { type: typeof SEPARATOR; divider: boolean; spacing: 1 | 2 };
+      accessory: { type: typeof THUMBNAIL; media: { url: string }; description?: string };
+    };
 
 export interface DiscordWebhookMessage {
   flags: number;
@@ -78,15 +79,31 @@ export interface DiscordWebhookMessage {
 // collapsed, the text is clamped by code point, and every ASCII punctuation
 // character is backslash-escaped so no name can format text, mention anyone,
 // or make a link.
-function plainText(value: string, limit: number): string {
+function clampText(value: string, limit: number): string {
   const collapsed = value.replace(/\s+/g, " ").trim();
   const points = Array.from(collapsed);
-  const clamped = points.length > limit ? `${points.slice(0, limit - 1).join("")}…` : collapsed;
-  return clamped.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+  return points.length > limit ? `${points.slice(0, limit - 1).join("")}…` : collapsed;
 }
 
-// A link or image is kept only as a short absolute https URL that cannot end
-// the markdown around it.
+function escapeMarkdown(value: string): string {
+  return value.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+}
+
+function plainText(value: string, limit: number): string {
+  return escapeMarkdown(clampText(value, limit));
+}
+
+// "Ends $1" with the timestamp in place of $1, the label escaped around it.
+// Without a readable date or a $1 there is nothing to show.
+function endsText(ends: EngineNotification["ends"]): string | undefined {
+  if (!ends) return undefined;
+  const at = Date.parse(ends.at);
+  const [before, after, ...rest] = clampText(ends.label, LABEL_LIMIT).split("$1");
+  if (Number.isNaN(at) || after === undefined || rest.length > 0) return undefined;
+  return `${escapeMarkdown(before ?? "")}<t:${Math.floor(at / 1000)}:R>${escapeMarkdown(after)}`;
+}
+
+// An image is kept only as a short absolute https URL.
 function safeUrl(value: string | undefined): string | undefined {
   const url = safeHttpsUrl(value);
   if (!url || url.length > URL_LIMIT || /[\s()<>]/.test(url)) return undefined;
@@ -97,48 +114,57 @@ function platformName(platform: Platform): string {
   return platform === "twitch" ? "Twitch" : "Kick";
 }
 
+// One container in the platform's color: the platform and title as a heading,
+// the text, and a small line with the game and when the campaign ends. A
+// reward's image sits beside them as a thumbnail; a section needs one, so
+// without an image the text displays stand in the container alone.
 export function buildDiscordWebhookMessage(
   notification: EngineNotification,
-  now = Date.now(),
 ): DiscordWebhookMessage {
-  const heading: TextDisplay = {
-    type: TEXT_DISPLAY,
-    content: `### ${plainText(notification.title, TITLE_LIMIT)}\n${plainText(
-      notification.message,
-      MESSAGE_LIMIT,
-    )}`,
-  };
+  const title = plainText(notification.title, TITLE_LIMIT);
+  const gameName = notification.gameName ? clampText(notification.gameName, GAME_LIMIT) : "";
+  const ends = endsText(notification.ends);
+  const details = [...(gameName ? [plainText(gameName, GAME_LIMIT)] : []), ...(ends ? [ends] : [])];
+  const texts: TextDisplay[] = [
+    {
+      type: TEXT_DISPLAY,
+      content: `### ${notification.platform ? `${platformName(notification.platform)} ` : ""}${title}`,
+    },
+    { type: TEXT_DISPLAY, content: plainText(notification.message, MESSAGE_LIMIT) },
+    ...(details.length > 0
+      ? [{ type: TEXT_DISPLAY, content: `-# ${details.join(" · ")}` } satisfies TextDisplay]
+      : []),
+  ];
   const imageUrl = safeUrl(notification.imageUrl);
-  const url = safeUrl(notification.url);
-  const source = notification.platform
-    ? url
-      ? `[${platformName(notification.platform)}](<${url}>)`
-      : platformName(notification.platform)
-    : "Lurkloot";
-  const footer = [
-    source,
-    ...(notification.gameName ? [plainText(notification.gameName, GAME_LIMIT)] : []),
-    `<t:${Math.floor(now / 1000)}:R>`,
-  ].join(" · ");
+  // Alt text is not markdown, so it is clamped but not escaped.
+  const altText = [
+    ...(notification.rewardName ? [clampText(notification.rewardName, REWARD_LIMIT)] : []),
+    ...(gameName ? [gameName] : []),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return {
     flags: IS_COMPONENTS_V2,
     allowed_mentions: { parse: [] },
     components: [
       {
         type: CONTAINER,
-        accent_color: ACCENT_COLORS[notification.kind],
-        components: [
-          // A section needs an accessory, so without an image the text stands alone.
-          imageUrl
-            ? {
+        accent_color: notification.platform
+          ? PLATFORM_ACCENTS[notification.platform]
+          : DEFAULT_ACCENT,
+        components: imageUrl
+          ? [
+              {
                 type: SECTION,
-                components: [heading],
-                accessory: { type: THUMBNAIL, media: { url: imageUrl } },
-              }
-            : heading,
-          { type: SEPARATOR, divider: true, spacing: 1 },
-          { type: TEXT_DISPLAY, content: `-# ${footer}` },
-        ],
+                components: texts,
+                accessory: {
+                  type: THUMBNAIL,
+                  media: { url: imageUrl },
+                  ...(altText ? { description: altText } : {}),
+                },
+              },
+            ]
+          : texts,
       },
     ],
   };

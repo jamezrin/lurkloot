@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "Ödül ve drop kalmadı uyarıları buraya gönderilecek."
   },
+  "notificationCampaignEnds": {
+    "message": "$1 bitiyor"
+  },
+  "notificationCampaignEnded": {
+    "message": "$1 sona erdi"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

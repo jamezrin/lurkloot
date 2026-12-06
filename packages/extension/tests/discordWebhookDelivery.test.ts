@@ -9,7 +9,7 @@ import {
 const ID = "123456789012345678";
 const TOKEN = "AbC_def-123456789012345678901234567890";
 const SAVED = `https://discord.com/api/webhooks/${ID}/${TOKEN}`;
-const BODY = buildDiscordWebhookMessage({ kind: "test", title: "Test", message: "Hello" }, 0);
+const BODY = buildDiscordWebhookMessage({ kind: "test", title: "Test", message: "Hello" });
 
 function respond(status: number, init: { headers?: Record<string, string>; body?: unknown } = {}) {
   return vi.fn<WebhookFetch>(

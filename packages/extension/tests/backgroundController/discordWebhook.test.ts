@@ -25,13 +25,17 @@ type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 const reply = (status: number, headers?: Record<string, string>) => () =>
   Promise.resolve(new Response(null, { status, headers }));
 
-// The heading of each posted message, without Discord's escapes.
+// Each posted message as "### title\nmessage", the way the OS notification
+// reads: the platform taken off the heading and Discord's escapes undone.
 function postedHeadings(fetch: { mock: { calls: Array<[string, RequestInit]> } }): string[] {
   return fetch.mock.calls.map(([, init]) => {
     const body = JSON.parse(init.body as string);
-    const first = body.components[0].components[0];
-    const content: string = first.type === 9 ? first.components[0].content : first.content;
-    return content.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+    const container = body.components[0];
+    const first = container.components[0];
+    const [heading, message] = (first.type === 9 ? first.components : container.components)
+      .slice(0, 2)
+      .map(({ content }: { content: string }) => content.replace(/\\([!-/:-@[-`{-~])/g, "$1"));
+    return `${heading.replace(/^### (?:Twitch|Kick) /, "### ")}\n${message}`;
   });
 }
 
@@ -86,6 +90,62 @@ describe("Discord webhook alerts through the controller", () => {
     );
     expect(env.deps.webhookFetch).toHaveBeenCalledTimes(
       env.deps.createNotification.mock.calls.length,
+    );
+  });
+
+  it.each([
+    [
+      "the drop's own image",
+      "https://cdn.example/drop.png",
+      "https://cdn.example/box.jpg",
+      "https://cdn.example/drop.png",
+    ],
+    [
+      "the game's box art when the drop has none",
+      undefined,
+      "https://cdn.example/box.jpg",
+      "https://cdn.example/box.jpg",
+    ],
+    ["no image when neither has one", undefined, undefined, undefined],
+  ])("shows %s, with the game and campaign end", async (_, rewardImage, boxArt, shown) => {
+    const env = harness(withWebhook({ autoClaim: false }), { webhookFetch: reply(200) });
+    const claimable = campaign("twitch", "claimable");
+    env.state.campaigns.twitch = [
+      {
+        ...claimable,
+        gameName: "Some Game",
+        endsAt: "2099-01-01T00:00:00.000Z",
+        ...(boxArt ? { gameImageUrl: boxArt } : {}),
+        rewards: claimable.rewards.map((reward) => ({
+          ...reward,
+          ...(rewardImage ? { imageUrl: rewardImage } : {}),
+        })),
+      },
+    ];
+
+    await env.controller.handleMessage({
+      type: "claimReward",
+      platform: "twitch",
+      campaignId: "twitch-campaign",
+      rewardId: "reward",
+    });
+    await env.controller.settleBackgroundWork();
+
+    const [[, init]] = vi.mocked(env.deps.webhookFetch!).mock.calls;
+    const [container] = JSON.parse(init.body as string).components;
+    const section = container.components[0];
+    if (shown) {
+      expect(section.accessory).toEqual({
+        type: 11,
+        media: { url: shown },
+        description: `${claimable.rewards[0]!.name} · Some Game`,
+      });
+    } else {
+      expect(section.type).toBe(10);
+    }
+    const contents = JSON.stringify(container);
+    expect(contents).toContain(
+      `-# Some Game · Ends <t:${Date.parse("2099-01-01T00:00:00.000Z") / 1000}:R>`,
     );
   });
 

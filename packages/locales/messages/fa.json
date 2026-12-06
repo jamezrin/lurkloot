@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "اعلان‌های پاداش و «دراپی نمانده» در این کانال ارسال خواهند شد."
   },
+  "notificationCampaignEnds": {
+    "message": "پایان کمپین $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "کمپین $1 پایان‌یافت"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

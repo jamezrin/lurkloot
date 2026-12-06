@@ -1208,6 +1208,12 @@
   "notificationDiscordTestMessage": {
     "message": "इनाम और कोई Drops बाकी नहीं वाले अलर्ट यहाँ पोस्ट होंगे।"
   },
+  "notificationCampaignEnds": {
+    "message": "$1 समाप्त होगा"
+  },
+  "notificationCampaignEnded": {
+    "message": "$1 समाप्त हो गया"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },
