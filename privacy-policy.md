@@ -31,6 +31,10 @@ Twitch issues an extension-scoped viewer authorization for the selected channel.
 
 Lurkloot does not operate a relay or collect provider activity remotely. Each platform/provider handles requests under its own privacy policy.
 
+## Discord Notifications (CLI Only)
+
+The browser extension never contacts Discord. The headless command-line version can post reward and "no drops left" alerts to a Discord channel, but only when the user adds a Discord webhook URL to its configuration or environment. Each message carries the alert's title and text (the reward, campaign or platform it is about), the reward's image URL, the platform, the game and a link to the campaign, and nothing else: no account names, credentials, settings or diagnostics. Discord's own privacy policy applies to messages it receives. The webhook URL stays on the user's machine; it is left out of settings exports and diagnostic reports.
+
 ## Remote Code
 
 The extension does not use remote code. All extension code is included in the installed extension package.

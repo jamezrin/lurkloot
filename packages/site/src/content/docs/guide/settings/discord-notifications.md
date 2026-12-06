@@ -1,0 +1,62 @@
+---
+title: Discord notifications
+description: Have the CLI post reward and no-drops alerts to a Discord channel.
+sidebar:
+  order: 6
+support:
+  extension: "no"
+  cli: "yes"
+  note: Only the CLI posts to Discord, from `lurkloot serve`, `lurkloot run`, Docker or the desktop app. The browser extension shows desktop notifications instead.
+---
+
+The [CLI](/guide/getting-started/extension-or-cli) has no desktop notifications, but it can post its alerts to a Discord channel through a webhook. It is off until you add one.
+
+It posts the same alerts the **Notifications** settings turn on:
+
+| Alert | When |
+| --- | --- |
+| **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
+| **No drops left** | Every active campaign on a platform is used up. |
+
+Each message shows the reward and its picture, the platform and the game. Turning an alert off under **Notifications** stops it on Discord too.
+
+## Get a webhook URL
+
+In Discord, you need permission to manage the channel's webhooks:
+
+1. Open the channel's settings, then *Integrations* › *Webhooks*.
+2. Create a webhook, give it a name and picture if you like, and copy its URL. It starts with `https://discord.com/api/webhooks/`.
+
+Anyone who has the URL can post to that channel, so treat it like a password. If it leaks, delete the webhook in Discord and create a new one.
+
+## Add it in the app
+
+In the CLI's [app](/guide/headless/app), under **Notifications** in Settings, paste the URL into **Discord webhook**. It is saved once it is a valid webhook URL; clear the field to turn Discord off.
+
+**Send test** posts a test message to the channel and says whether Discord accepted it. If Discord answers that the webhook no longer exists, Lurkloot stops posting to it until you change the URL or a test succeeds.
+
+## In config.json
+
+The setting is `discordWebhookUrl` in [`config.json`](/guide/headless/config):
+
+```jsonc title="config.json"
+{
+  "settings": {
+    "discordWebhookUrl": "https://discord.com/api/webhooks/…"
+  }
+}
+```
+
+The CLI refuses to start with a URL that is not a Discord webhook, and says what is wrong without printing the URL.
+
+To keep the URL out of `config.json`, set the `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable instead, for example in [Docker's `.env` file](/guide/headless/docker). It takes precedence over `config.json` and is never written to it. While it is set, the app shows the field as read-only, and **Send test** still works.
+
+## What stays private
+
+- **Export settings** and `lurkloot config export` leave the webhook out, and importing settings keeps the one you have.
+- `lurkloot validate-config` masks it, and diagnostic reports leave it out.
+- Only the alert itself is posted: no account names, sign-ins or other settings.
+
+## When Discord limits messages
+
+Lurkloot posts at most 30 messages in 10 minutes and does not post the same alert twice within 10 minutes. If Discord asks it to slow down, or cannot be reached, it waits and tries again later; alerts that pile up meanwhile are dropped rather than sent late in a burst. The CLI's log says when that happens.

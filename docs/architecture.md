@@ -282,8 +282,12 @@ appears inside a lock, and the runtime lock tracker fails any guarded port calle
   settings lock is released, from the latest stored settings. The Twitch
   integrity refresh alarm is scheduled on the integrity service's own lane (#589).
 
-Event reporting (`reportBestEffort`, `persistAndReport`) and notifications still run inside the
-platform locks, but only after the commit that carries them has been accepted (see below).
+Event reporting (`reportBestEffort`, `persistAndReport`) and OS notifications still run inside the
+platform locks, but only after the commit that carries them has been accepted (see below). A
+notification bound for the Discord webhook is only queued there, synchronously; the queue is
+flushed, which starts the requests, at lock-free points: after the tick's last lock section, after a
+claim job's or Kick challenge job's notifications, and after a manual claim (see "Discord Webhook
+Notifications" below). `lockedIo.test.ts` lists the flush and the webhook fetch as locked I/O.
 
 ### Commits, locks and publication (#585)
 
@@ -602,6 +606,7 @@ of optional hooks:
 | `tabs` (`watch`: `WatchTabPort`, `pageContexts`: `PageContextPort`, which also carries page-context recovery), `tabRegistry` | Browser tabs. Watch tabs are the host's, not `PlatformAdapter`'s (#598) | Absent: every watch is tabless |
 | `twitch.integrity` | Page capture | Absent |
 | `twitch.supplementalSources` | Twitch Extensions host | Same host, with Node transports and config-based opt-in |
+| `webhook` (capability `discordWebhook`, #1214) | Absent: the extensions never contact Discord | Node's `fetch` |
 
 The CLI settings store (`packages/cli/src/settingsStore.ts`, #976) is what `serve` (#975) gives
 the controller as `storage.loadSettings`/`saveSettings`. It maps engine settings back to the CLI
@@ -712,7 +717,8 @@ reconciliation, and the loop closes it first on shutdown; `run` passes none and 
 messages the CLI host supports. `serve.ts` handles activity through the shared history handler
 and answers `exportDiagnostics` from the CLI diagnostics ring before forwarding core messages.
 The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its settings patch
-to the controller through the same config store as other settings. Snapshot replies attach the
+to the controller through the same config store as other settings. `testDiscordWebhook` goes to the
+controller like any core message (see "Discord Webhook Notifications"). Snapshot replies attach the
 lane's transient provider summaries. Core stays free of HTTP.
 
 The loop has one shutdown. SIGINT, SIGTERM and the loop's optional `stopSignal` (an `AbortSignal`)
@@ -1225,7 +1231,7 @@ excluded it, and one whose matching rewards are earned with
 `reward_types_obtained`. Claiming is not narrowed. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.
-- Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`.
+- Notifications: `notifyRewardEarned`, `notifyNoDropsLeft`, and `discordWebhookUrl` (CLI hosts only; see "Discord Webhook Notifications").
 
 The popup normalizes snapshots before rendering and normalizes patches before saving, so older stored settings get current defaults before they drive UI toggles.
 
@@ -1750,6 +1756,53 @@ engine, the popup and the CLI read the same answer.
   time, computed from the settings; activity records the stop as `farming_stopped` with reason
   `scheduled_pause`.
 
+## Discord Webhook Notifications (#1214)
+
+The CLI hosts (`run`, `serve` and its app, Docker, the desktop app) can post the alerts
+`notifyRewardEarned` and `notifyNoDropsLeft` already emit to a Discord channel webhook. There are no
+separate toggles: reward earned, a manual claim, a Kick challenge reward and no drops left reach
+Discord exactly when they reach the host's own notification port. The extensions declare no
+`discordWebhook` capability and pass no `webhook` port, show no setting, and their manifests and
+store listings are unchanged; a stored `discordWebhookUrl` there is reported once as unsupported.
+
+- **Setting.** `EngineSettings.discordWebhookUrl`, `""` for none. `@lurkloot/shared/discordWebhook`
+  parses it: `https://` on `discord.com`, `discordapp.com`, `canary.discord.com` or
+  `ptb.discord.com`, path `/api[/vN]/webhooks/<id>/<token>`, optional numeric `thread_id`; it
+  stores the canonical `https://discord.com/api/webhooks/<id>/<token>`. The URL is a credential:
+  `UNEXPORTED_SETTING_KEYS` keeps it out of every settings export and import, the diagnostics
+  redaction drops any text with a webhook path, `validate-config` masks it, and CLI errors name the
+  setting, never the value.
+- **CLI source.** `settings.discordWebhookUrl` in `config.json`, or `LURKLOOT_DISCORD_WEBHOOK_URL`
+  (`packages/cli/src/discordWebhookEnv.ts`), which wins. The variable is validated at startup;
+  `withDiscordWebhookOverride` lays it over the settings store, so loads report it, saves keep the
+  file's value, and a patch that would change it is `unrepresentable` (400). Snapshot replies blank
+  it, and the session view reports only `discordWebhook.source` (`environment`, `config`, `none`),
+  which the app uses to make the field read-only.
+- **Message.** `packages/core/src/core/discordWebhook.ts` is pure: it builds a Components V2 message
+  (a container with an accent color, the title and text, the reward image as a thumbnail, and a
+  footer with the platform link, game and a relative timestamp) with `allowed_mentions` empty and
+  every Markdown character escaped, and posts it with `redirect: "error"`, no credentials or
+  referrer, and an 8 s timeout. It classifies the answer by status and error name only.
+- **Delivery owner.** `packages/core/src/background/discordWebhook.ts`. `queueDiscordNotification`
+  is synchronous and lock-safe; `flushDiscordNotifications` drains the queue as tracked background
+  work, never awaited by a tick or claim. Bounds: a queue of 10, 30 requests per 10 minutes, a
+  10-minute sliding dedupe per alert key, one retry for a 429 whose Retry-After is at most 5 s
+  (otherwise a pause of Retry-After clamped to 60 s–1 h), one retry after 2 s for a 5xx, network
+  error or timeout, then an outage pause of 60 s that doubles to at most 1 h and resets on the next
+  delivery (the issue's plan had a fixed 60 s; doubling keeps a long Discord outage to a handful of
+  requests an hour). A 401, 403 or 404 latches the webhook off until the URL changes or a test
+  succeeds. Notifications dropped by any bound are reported as one English diagnostic per flush.
+  Shutdown and host reset abort deliveries in flight.
+- **Test.** `testDiscordWebhook` (a `CoreRuntimeMessage`, on the CLI control plane's allow-list)
+  posts a fixed test message past the dedupe, any pause and the latch, but within the request
+  limit (it answers `rate_limited` once that is spent), and answers
+  `DiscordWebhookTestResult`: `{ ok: true }` or `{ ok: false, reason }`. The popup's
+  `DiscordWebhookSettings` shows the result inline; the app's toast skips it.
+
+`packages/extension/tests/discordWebhookMessage.test.ts`, `discordWebhookDelivery.test.ts` and
+`backgroundController/discordWebhook.test.ts` cover the message, the bounds and the controller
+parity; `packages/cli/tests/discordWebhook.test.ts` covers the config, the variable and the store.
+
 ## Account Progress
 
 A platform may track the viewer's own progress (Kick: the global viewer level and the daily watch
@@ -1903,6 +1956,9 @@ declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
 - `twitchExtensions`: the NoPixel and Fortnite rail entries and views, their
   settings section, and their rows in the watch order and its "place" text.
 - `credentialExport`: Settings → Export credentials.
+- `discordWebhook`: the Discord webhook setting and its Send test action
+  (#1214). False in `DEFAULT_HOST_CAPABILITIES`, unlike the other flags: the
+  extensions never contact Discord, so only the app UI declares it.
 - `extensionPreferences`: start on browser launch, the Queue's tips banner and
   its setting, the in-page panel, diagnostic logging (and with it the Activity
   log's diagnostics stream, which a host without the preference never shows,
