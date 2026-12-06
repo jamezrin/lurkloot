@@ -76,6 +76,24 @@ describe("Discord alerts through the controller", () => {
     expect(postedHeadings(env.deps.notificationFetch!)).toEqual(notified);
   });
 
+  it("sends each challenge reward, even when two win the same card", async () => {
+    const env = harness(withWebhook({ notifyRewardEarned: true }), {
+      notificationFetch: reply(200),
+    });
+    env.kick.claimChallenges = vi.fn(async () => [
+      { id: "daily", rarity: "common", recurrence: "daily", cardId: "card-1" },
+      { id: "weekly", rarity: "common", recurrence: "weekly", cardId: "card-1" },
+    ]);
+
+    await env.controller.tick();
+    await env.controller.settleBackgroundWork();
+
+    expect(postedHeadings(env.deps.notificationFetch!)).toEqual([
+      "### Challenge reward claimed\nYou won a common card from your daily challenge.",
+      "### Challenge reward claimed\nYou won a common card from your weekly challenge.",
+    ]);
+  });
+
   it("sends the no-drops-left alert", async () => {
     const env = harness(
       withWebhook({

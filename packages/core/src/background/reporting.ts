@@ -578,9 +578,10 @@ export function createReporting<S extends EngineSettings>(
           continue;
         const recurrence = event.data.details?.find((detail) => detail.key === "recurrence");
         const { platform } = event;
+        // No key: a claim happens once, so no tick raises it again, and the
+        // event names the card won, which two challenges can share.
         await notify(settings, {
           type: "challenge_reward",
-          ...(event.data.itemId ? { key: `challenge:${platform}:${event.data.itemId}` } : {}),
           title: await tr("notificationChallengeClaimed"),
           message: await tr("notificationChallengeReward", [
             event.data.rarity ?? "unknown",
