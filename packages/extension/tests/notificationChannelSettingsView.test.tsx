@@ -180,7 +180,7 @@ describe("Discord channel settings", () => {
     [{ ok: false, reason: "invalid_config" } as const, t("notificationChannelDiscordUnauthorized")],
     [
       { ok: false, reason: "rate_limited", retryAfterSeconds: 30 } as const,
-      "Discord is limiting messages. Try again in a minute.",
+      "Discord is limiting messages. Try again later.",
     ],
     [
       { ok: false, reason: "timeout" } as const,
@@ -195,6 +195,53 @@ describe("Discord channel settings", () => {
     await click(button);
     expect(send).toHaveBeenCalledWith({ type: "testNotificationChannel", channel: "discord" });
     expect(status()).toBe(text);
+  });
+
+  it("keeps Send test off until the latest save is stored", async () => {
+    const { input, button, onChange, rerender } = mountDiscord("");
+    let stored!: () => void;
+    onChange.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          stored = () => resolve(undefined);
+        }),
+    );
+    pressEnter(input, WEBHOOK);
+    // The host shows the new value before the save is stored.
+    rerender({ webhookUrl: WEBHOOK });
+    expect(button.disabled).toBe(true);
+    await act(async () => stored());
+    expect(button.disabled).toBe(false);
+  });
+
+  it("drops the answer of a test whose webhook was edited meanwhile", async () => {
+    let answer!: (result: NotificationTestResult) => void;
+    const { input, button, status } = mountDiscord(
+      WEBHOOK,
+      undefined,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await click(button);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "x");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => answer({ ok: false, reason: "unauthorized", status: 404 }));
+    expect(status()).toBe("");
+  });
+
+  it("clears the last test's answer when the webhook is edited", async () => {
+    const { input, button, status } = mountDiscord(WEBHOOK);
+    await click(button);
+    expect(status()).toBe(t("notificationChannelTestSent"));
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "x");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(status()).toBe("");
   });
 
   it("reports a failed request inline", async () => {

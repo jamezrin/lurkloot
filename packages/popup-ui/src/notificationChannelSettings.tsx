@@ -72,6 +72,13 @@ export function NotificationChannelSettings<C>({
   // Enter commits and so does the blur that follows, before the snapshot with
   // the new value arrives, and the second must not save the same value again.
   const committed = useRef<Values>(saved);
+  // The latest save sent, and whether it is still pending: a host may show the
+  // new value before it is stored, and a test must not send the old setup.
+  const saveRun = useRef(0);
+  const [saving, setSaving] = useState(false);
+  // The latest test started. Editing a field supersedes it, and a superseded
+  // test's answer is dropped, since it is about a setup no longer shown.
+  const testRun = useRef(0);
   // A new saved setup replaces the drafts; keyed by content, since the config
   // object is rebuilt on every snapshot.
   useEffect(() => {
@@ -97,24 +104,32 @@ export function NotificationChannelSettings<C>({
     const previous = committed.current[field.key];
     if (next === previous) return;
     committed.current = { ...committed.current, [field.key]: next };
+    testRun.current += 1;
     setTest({ kind: "idle" });
+    const run = ++saveRun.current;
+    setSaving(true);
     // A save that fails leaves the field uncommitted, so it can be tried again.
-    Promise.resolve(onChange({ [field.key]: next } as Partial<C>)).catch(() => {
-      if (committed.current[field.key] === next)
-        committed.current = { ...committed.current, [field.key]: previous ?? "" };
-    });
+    Promise.resolve(onChange({ [field.key]: next } as Partial<C>))
+      .catch(() => {
+        if (committed.current[field.key] === next)
+          committed.current = { ...committed.current, [field.key]: previous ?? "" };
+      })
+      .finally(() => {
+        if (saveRun.current === run) setSaving(false);
+      });
   };
 
   const sendTest = async () => {
+    const run = ++testRun.current;
     setTest({ kind: "sending" });
     try {
       const result = await adapter.send<NotificationTestResult>({
         type: "testNotificationChannel",
         channel: spec.id,
       });
-      setTest({ kind: "done", result });
+      if (testRun.current === run) setTest({ kind: "done", result });
     } catch {
-      setTest({ kind: "error" });
+      if (testRun.current === run) setTest({ kind: "error" });
     }
   };
 
@@ -126,7 +141,8 @@ export function NotificationChannelSettings<C>({
   const editable = spec.fields.filter((field) => !managed(field));
   const configured = managedFields.length > 0 || spec.isConfigured(config);
   const unsaved = editable.some((field) => drafts[field.key] !== saved[field.key]);
-  const canTest = configured && !unsaved && invalid.length === 0 && test.kind !== "sending";
+  const canTest =
+    configured && !unsaved && !saving && invalid.length === 0 && test.kind !== "sending";
   const firstInvalid = spec.fields.find((field) => invalid.includes(field.key));
   const environmentNotes = spec.fields
     .filter(managed)
@@ -182,6 +198,9 @@ export function NotificationChannelSettings<C>({
               const value = event.currentTarget.value;
               setDrafts((current) => ({ ...current, [field.key]: value }));
               setInvalid((keys) => keys.filter((key) => key !== field.key));
+              // The last test's answer is about the setup being edited away.
+              testRun.current += 1;
+              setTest({ kind: "idle" });
             }}
             onBlur={(event) => commit(field, event.currentTarget.value)}
             onKeyDown={(event) => {
