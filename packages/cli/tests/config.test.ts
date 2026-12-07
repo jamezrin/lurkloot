@@ -332,6 +332,8 @@ describe("loadConfig", () => {
       expect(config.transport).toBe("impersonate");
       expect(config.authDir).toBe(join(dir, "nested", "auth"));
       expect(config.settings).toEqual(DEFAULT_CLI_SETTINGS);
+      // Owner-only, since it can come to hold a webhook URL.
+      if (process.platform !== "win32") expect(statSync(path).mode & 0o077).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

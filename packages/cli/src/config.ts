@@ -347,7 +347,9 @@ export function loadConfig(configPath: string): CliConfig {
     }
     try {
       mkdirSync(dirname(absolute), { recursive: true });
-      writeFileSync(absolute, defaultConfigJsonc(), { encoding: "utf8", flag: "wx", mode: 0o644 });
+      // Owner-only: the file can come to hold a notification webhook URL,
+      // which is a credential.
+      writeFileSync(absolute, defaultConfigJsonc(), { encoding: "utf8", flag: "wx", mode: 0o600 });
       process.stderr.write(`Created default config at ${absolute}\n`);
     } catch (writeError) {
       // Another process may have initialized the same mounted data directory

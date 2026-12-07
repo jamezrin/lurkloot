@@ -458,6 +458,28 @@ describe("atomic writes", () => {
     expect(loadConfig(configPath).settings.pollIntervalMinutes).toBe(30);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "makes a config that gets a webhook URL owner-only",
+    async () => {
+      chmodSync(configPath, 0o644);
+      const store = createCliSettingsStore(configPath);
+      const engine = await store.load();
+      engine.notifications.discord.webhookUrl =
+        "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
+      await store.save(engine);
+      expect(statSync(configPath).mode & 0o777).toBe(0o600);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a shared config's mode while it holds no secret",
+    async () => {
+      chmodSync(configPath, 0o644);
+      await createCliSettingsStore(configPath).save(await changedEngine());
+      expect(statSync(configPath).mode & 0o777).toBe(0o644);
+    },
+  );
+
   it("replaces a symlinked config's target and keeps the link", async () => {
     const target = join(dir, "real-config.json");
     writeFileSync(target, BASE_CONFIG, "utf8");

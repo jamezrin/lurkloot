@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { applyEdits, modify, type FormattingOptions, type JSONPath } from "jsonc-parser";
 import type { EngineSettings } from "@lurkloot/shared/models";
+import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
 import {
@@ -524,14 +525,18 @@ const NODE_FILE_SYSTEM: SettingsStoreFileSystem = {
 
 // Replaces `path` with `text` through a temporary file in the same directory,
 // so a reader sees the old file or the new one, never a partial write. A
-// symlinked config keeps its link: the link's target is replaced.
+// symlinked config keeps its link: the link's target is replaced. The file
+// keeps its mode, except that one holding a secret loses any group and other
+// access: the temporary file is created owner-only before the secret is in it.
 async function writeAtomically(
   path: string,
   text: string,
   fileSystem: SettingsStoreFileSystem,
+  holdsSecret: boolean,
 ): Promise<void> {
   const target = await realpath(path);
-  const mode = (await stat(target)).mode & 0o777;
+  const existing = (await stat(target)).mode & 0o777;
+  const mode = holdsSecret ? existing & 0o700 : existing;
   const temp = join(dirname(target), `.${basename(target)}.${process.pid}.${randomUUID()}.tmp`);
   try {
     await fileSystem.writeTempFile(temp, text, mode);
@@ -588,7 +593,12 @@ export function createCliSettingsStore(
     const file = await readConfigFile(absolute);
     const next = renderConfigWithSettings(file.text, absolute, target);
     if (next === undefined) return;
-    await writeAtomically(absolute, next, fileSystem);
+    await writeAtomically(
+      absolute,
+      next,
+      fileSystem,
+      notificationSecrets(target.notifications).length > 0,
+    );
   }
 
   return {
