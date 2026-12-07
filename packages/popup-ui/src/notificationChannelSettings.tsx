@@ -72,9 +72,13 @@ export function NotificationChannelSettings<C>({
   // Enter commits and so does the blur that follows, before the snapshot with
   // the new value arrives, and the second must not save the same value again.
   const committed = useRef<Values>(saved);
+  // What storage last acknowledged, per field: a failed save rolls back to
+  // it, never to a value an earlier save that also failed only sent.
+  const acknowledged = useRef<Values>(saved);
   // The latest save sent, and whether it is still pending: a host may show the
   // new value before it is stored, and a test must not send the old setup.
   const saveRun = useRef(0);
+  const pendingSaves = useRef(0);
   const [saving, setSaving] = useState(false);
   // The latest test started. Editing a field supersedes it, and a superseded
   // test's answer is dropped, since it is about a setup no longer shown.
@@ -84,6 +88,8 @@ export function NotificationChannelSettings<C>({
   useEffect(() => {
     const next = JSON.parse(savedKey) as Values;
     committed.current = next;
+    // With a save pending, the host may be showing a value not stored yet.
+    if (pendingSaves.current === 0) acknowledged.current = next;
     setDrafts(next);
     setInvalid([]);
   }, [savedKey]);
@@ -101,20 +107,29 @@ export function NotificationChannelSettings<C>({
     setInvalid((keys) => keys.filter((key) => key !== field.key));
     const next = String((parsed.config as unknown as Record<string, unknown>)[field.key] ?? "");
     setDrafts((current) => ({ ...current, [field.key]: next }));
-    const previous = committed.current[field.key];
-    if (next === previous) return;
+    if (next === committed.current[field.key]) return;
     committed.current = { ...committed.current, [field.key]: next };
     testRun.current += 1;
     setTest({ kind: "idle" });
     const run = ++saveRun.current;
+    pendingSaves.current += 1;
     setSaving(true);
     // A save that fails leaves the field uncommitted, so it can be tried again.
     Promise.resolve(onChange({ [field.key]: next } as Partial<C>))
-      .catch(() => {
-        if (committed.current[field.key] === next)
-          committed.current = { ...committed.current, [field.key]: previous ?? "" };
-      })
+      .then(
+        () => {
+          acknowledged.current = { ...acknowledged.current, [field.key]: next };
+        },
+        () => {
+          if (committed.current[field.key] === next)
+            committed.current = {
+              ...committed.current,
+              [field.key]: acknowledged.current[field.key] ?? "",
+            };
+        },
+      )
       .finally(() => {
+        pendingSaves.current -= 1;
         if (saveRun.current === run) setSaving(false);
       });
   };

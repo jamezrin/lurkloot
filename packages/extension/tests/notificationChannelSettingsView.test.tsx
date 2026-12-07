@@ -18,6 +18,8 @@ const t = (key: string, substitutions?: string | string[]) => {
   return (messages[key]?.message ?? key).replace(/\$(\d)/g, (_, n) => values[Number(n) - 1] ?? "");
 };
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
+const OTHER_WEBHOOK =
+  "https://discord.com/api/webhooks/876543210987654321/XyZ_ghi-6543210987654321";
 const discord = NOTIFICATION_CHANNELS.discord;
 
 let root: Root | undefined;
@@ -164,6 +166,24 @@ describe("Discord channel settings", () => {
     await act(async () => pressEnter(input, WEBHOOK));
     blur(input);
     expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("after two queued saves fail, saves either value again", async () => {
+    const { input, onChange } = mountDiscord("");
+    const fails: Array<() => void> = [];
+    const pending = () =>
+      new Promise<undefined>((_, reject) => {
+        fails.push(() => reject(new Error("offline")));
+      });
+    onChange.mockImplementationOnce(pending).mockImplementationOnce(pending);
+    pressEnter(input, WEBHOOK);
+    pressEnter(input, OTHER_WEBHOOK);
+    await act(async () => fails[0]!());
+    await act(async () => fails[1]!());
+    // Neither value was stored, so the first is not taken as already saved.
+    pressEnter(input, WEBHOOK);
+    expect(onChange).toHaveBeenCalledTimes(3);
+    expect(onChange).toHaveBeenLastCalledWith({ webhookUrl: WEBHOOK });
   });
 
   it("tests only a saved webhook", () => {
