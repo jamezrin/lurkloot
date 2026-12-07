@@ -1206,7 +1206,7 @@
     "message": "Mensaje de prueba de Lurkloot"
   },
   "notificationTestMessage": {
-    "message": "Las alertas de recompensas obtenidas y de no quedan drops se publicarán aquí."
+    "message": "Las alertas de recompensas obtenidas y de que no quedan drops se publicarán aquí."
   },
   "notificationCampaignEnds": {
     "message": "Termina $1"
