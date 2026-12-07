@@ -420,13 +420,13 @@ importers:
         version: 0.5.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/archivo':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/geist':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/geist-mono':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@lurkloot/locales':
         specifier: workspace:*
         version: link:../locales
@@ -478,13 +478,13 @@ importers:
         version: 0.43.2(astro@7.4.14(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.0.2)
       '@fontsource-variable/archivo':
         specifier: ^5.3.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/geist':
         specifier: ^5.1.0
-        version: 5.3.0
+        version: 5.3.1
       '@fontsource-variable/geist-mono':
         specifier: ^5.1.1
-        version: 5.3.0
+        version: 5.3.1
       '@lurkloot/popup-ui':
         specifier: workspace:*
         version: link:../popup-ui
@@ -1289,14 +1289,14 @@ packages:
     resolution: {integrity: sha512-5D2qVpZrgpjtqU4eNOcWGp1gnUCgjfM+vKGE2y03kKN6z5EBhtx0qdRFbg8QuNNj8wXNoX93KJoYb+NqoxswmQ==}
     engines: {node: '>=14.0.0', npm: '>=7.0.0'}
 
-  '@fontsource-variable/archivo@5.3.0':
-    resolution: {integrity: sha512-HogK8FJelrD1o7TlZlkIVtHgc20bO5PZRWE7mUeUTdMN055alznQV6/00J00IBeu8FQAH4s3zW9UJNvKExXf+g==}
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
 
-  '@fontsource-variable/geist-mono@5.3.0':
-    resolution: {integrity: sha512-vBbuwDEo9AkrqADMXOrlAR3DFcJi4/JxeuU43FoiQERnNwsfXNnvxvReZG02cQKmyk4DZkZdBZX3oTDvy2zBAw==}
+  '@fontsource-variable/geist-mono@5.3.1':
+    resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
 
-  '@fontsource-variable/geist@5.3.0':
-    resolution: {integrity: sha512-j0m+vLQuG5XAYoHtGCVu0spvlGreR3EzpECUVzkFmI1mTVnAO38l/NEPDCFgZ177JxzYJCLSmTQibIiYPilGrA==}
+  '@fontsource-variable/geist@5.3.1':
+    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
 
   '@fregante/relaxed-json@2.0.0':
     resolution: {integrity: sha512-PyUXQWB42s4jBli435TDiYuVsadwRHnMc27YaLouINktvTWsL3FcKrRMGawTayFk46X+n5bE23RjUTWQwrukWw==}
@@ -6037,11 +6037,11 @@ snapshots:
 
   '@fluent/syntax@0.19.0': {}
 
-  '@fontsource-variable/archivo@5.3.0': {}
+  '@fontsource-variable/archivo@5.3.1': {}
 
-  '@fontsource-variable/geist-mono@5.3.0': {}
+  '@fontsource-variable/geist-mono@5.3.1': {}
 
-  '@fontsource-variable/geist@5.3.0': {}
+  '@fontsource-variable/geist@5.3.1': {}
 
   '@fregante/relaxed-json@2.0.0': {}
 
