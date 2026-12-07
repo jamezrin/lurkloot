@@ -709,11 +709,12 @@ never written to `config.json`, and makes the field read-only in the app
   (`notificationChannels.discord.environmentFields`), never a value.
 - Delivery never blocks farming: at most 30 messages per 10 minutes, a queue of
   10, the same alert at most once per 10 minutes, and an 8 s timeout. A 429
-  pauses posting for Discord's Retry-After (one retry if that is 5 s or less);
-  a network failure or 5xx is retried once, then pauses posting for 60 s,
-  doubling up to an hour while it keeps failing. A 401, 403 or 404 stops
-  posting until the URL changes or a test succeeds. The log says when alerts
-  are dropped.
+  asking for 5 s or less is retried once after that wait; any other 429
+  pauses posting for Discord's Retry-After, at least 60 s and at most an
+  hour. A network failure, 403 or 5xx is retried once, then pauses posting
+  for 60 s, doubling up to an hour while it keeps failing, and posting
+  resumes on its own afterwards. A 401 or 404 stops posting until the URL
+  changes or a test succeeds. The log says when alerts are dropped.
 
 ## Event logging
 

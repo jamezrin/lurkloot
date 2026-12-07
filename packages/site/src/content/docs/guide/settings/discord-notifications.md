@@ -18,7 +18,7 @@ It posts the same alerts the **Notifications** settings turn on:
 | **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
 | **No drops left** | Every active campaign on a platform is used up. |
 
-Each message is in the platform's color and shows the reward and its picture (or the game's box art when the reward has none), the game, and when the campaign ends. Turning an alert off under **Notifications** stops it on Discord too.
+Each message is in the platform's color. A drop reward alert shows the reward and its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won and its picture, with no game or campaign end. A no-drops alert names the platform only, with no reward, picture, game or campaign end. Turning an alert off under **Notifications** stops it on Discord too.
 
 ## Get a webhook URL
 
@@ -63,4 +63,6 @@ To keep the URL out of `config.json`, set the `LURKLOOT_DISCORD_WEBHOOK_URL` env
 
 ## When Discord limits messages
 
-Lurkloot posts at most 30 messages in 10 minutes and does not post the same alert twice within 10 minutes. If Discord asks it to slow down, or cannot be reached, it waits and tries again later; alerts that pile up meanwhile are dropped rather than sent late in a burst. The CLI's log says when that happens.
+Lurkloot posts at most 30 messages in 10 minutes and does not post the same alert twice within 10 minutes. Kick daily challenge alerts are the exception: each claim is its own alert, so two matching ones can be posted within 10 minutes.
+
+If Discord asks Lurkloot to slow down for five seconds or less, it waits and sends the same alert once more. If Discord asks for a longer wait, that alert is not sent and posting pauses for at least a minute. If Discord cannot be reached, posting pauses and tries again later. Alerts raised during a pause are dropped rather than sent late in a burst. The CLI's log says when that happens.
