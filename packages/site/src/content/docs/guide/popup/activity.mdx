@@ -6,7 +6,7 @@ sidebar:
 support:
   extension: "yes"
   cli: "partial"
-  note: The CLI keeps the same Activity history and shows it in its app, but it has no desktop notifications. It writes events to its log instead.
+  note: The CLI keeps the same Activity history and shows it in its app, but it has no desktop notifications. It writes events to its log instead, and can post alerts to Discord.
 ---
 
 import GuidePopup from "../../../../components/guide/GuidePopup.astro";
@@ -33,3 +33,5 @@ Lurkloot can show desktop notifications through your browser. Both are on by def
 | **No drops left** | Every active campaign on a platform is used up, so there is nothing left to farm there. |
 
 If notifications never appear, check that your browser and operating system allow notifications from your browser.
+
+The CLI has no desktop notifications. It can post the same alerts to a Discord channel instead: see [Discord notifications](/guide/settings/discord-notifications).

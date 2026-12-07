@@ -3,6 +3,7 @@ import { farmingSettingsEntries, watchSessionEntries } from "./failureReport";
 import { LOG_LEVELS, type LogLevel } from "./logging";
 import type { RuntimeSnapshot } from "./messages";
 import { PLATFORMS, type EngineSettings, type Platform } from "./models";
+import { NOTIFICATION_SECRET_PATTERNS } from "./notificationChannels";
 import { isRecord } from "./records";
 
 export type DiagnosticRecord = Pick<
@@ -25,6 +26,9 @@ function safeText(value: string, secrets: DiagnosticSecrets): string {
   if (
     SENSITIVE_TEXT.test(value)
     || JWT.test(value)
+    // Every notification channel's secret, such as a Discord webhook's id and
+    // token with or without its host (#1214).
+    || NOTIFICATION_SECRET_PATTERNS.some((pattern) => pattern.test(value))
     || secrets.some((secret) => secret && value.includes(secret))
   ) {
     return REDACTED;

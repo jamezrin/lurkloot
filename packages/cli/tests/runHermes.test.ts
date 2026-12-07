@@ -268,7 +268,7 @@ function controllerFor(transport: TransportHandle, config = SETTINGS) {
   const events: EngineEvent[] = [];
   const controller = createBackgroundController({
     // A bare controller: it drives Hermes only, without the Twitch Extensions lane.
-    capabilities: { ...CLI_CAPABILITIES, supplementalSources: false },
+    capabilities: { ...CLI_CAPABILITIES, supplementalSources: false, notificationChannels: false },
     storage: {
       loadSettings: async () => settings,
       saveSettings: async () => {},

@@ -13,7 +13,7 @@ support:
 
 Under **Import / export settings** in Settings:
 
-- **Export settings** saves all your settings to a file: platforms, games, pins, Watchlists, filters and the rest.
+- **Export settings** saves all your settings to a file: platforms, games, pins, Watchlists, filters and the rest. In the CLI it leaves out the [Discord webhook](/guide/settings/discord-notifications), which importing never changes.
 - **Import settings** loads a file and replaces your current settings with it.
 
 Use it to back up your setup, or to copy it to another browser or [another browser profile](/guide/accounts/multiple-accounts). The file never contains your Twitch or Kick login.

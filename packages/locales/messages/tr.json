@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Toplanacak tüm droplar bittiğinde haber ver."
   },
+  "notificationChannelDiscordTitle": {
+    "message": "Discord webhook'u"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "Yukarıdaki uyarıları bir Discord kanalına da gönderin. Kanalın Entegrasyonlar ayarlarından webhook URL'sini yapıştırın ya da boş bırakın. URL'si olan herkes bu kanala mesaj gönderebilir."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "Bu bir Discord webhook URL'si değil. Kanalın Entegrasyonlar ayarlarından kopyalayın; https://discord.com/api/webhooks/ ile başlar."
+  },
+  "notificationChannelTestButton": {
+    "message": "Test gönder"
+  },
+  "notificationChannelTestSent": {
+    "message": "Test mesajı gönderildi. Kanalı kontrol edin."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord bu webhook'u artık kabul etmiyor. Silinmiş olabilir; yeni bir URL yapıştırın."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 mesaj gönderimini sınırlıyor. Daha sonra tekrar deneyin."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "$1 ile bağlantı kurulamadı. Bağlantınızı kontrol edip tekrar deneyin."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 test mesajını kabul etmedi."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "Lurkloot'un çalıştığı yerde $1 ile ayarlanır. Değiştirmek için orada düzenleyin."
+  },
   "dropsSettingsDescription": {
     "message": "Talep etme, uygunluk, öncelikler ve kampanya görünürlüğü."
   },
@@ -1171,6 +1201,18 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 platformunda toplanacak başka drop kalmadı."
+  },
+  "notificationTestTitle": {
+    "message": "Lurkloot test mesajı"
+  },
+  "notificationTestMessage": {
+    "message": "Ödül ve drop kalmadı uyarıları buraya gönderilecek."
+  },
+  "notificationCampaignEnds": {
+    "message": "$1 bitiyor"
+  },
+  "notificationCampaignEnded": {
+    "message": "$1 sona erdi"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

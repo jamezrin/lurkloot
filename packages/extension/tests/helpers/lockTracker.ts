@@ -116,6 +116,8 @@ const DEPS_PORTS = new Set([
   "selectSupplementalWatchTarget",
   "checkCredentialAvailability",
   "wait",
+  // A notification channel's request (#1214).
+  "notificationFetch",
   // Not cancelTwitchIntegrityAcquisition: it aborts synchronously and waits on
   // nothing, so calling it under a lock holds the lock no longer.
 ]);

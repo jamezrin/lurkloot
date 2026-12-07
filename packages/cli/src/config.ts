@@ -88,6 +88,15 @@ export function defaultConfigJsonc(): string {
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
     "notifyRewardEarned": ${json(defaults.notifyRewardEarned)},
     "notifyNoDropsLeft": ${json(defaults.notifyNoDropsLeft)},
+    // Also post those alerts to other places. Discord: paste the channel
+    // webhook's URL (https://discord.com/api/webhooks/...), or leave it empty.
+    // It lets anyone who has it post there, so keep this file private, or set
+    // LURKLOOT_DISCORD_WEBHOOK_URL instead, which takes precedence.
+    "notifications": {
+      "discord": {
+        "webhookUrl": ${json(defaults.notifications.discord.webhookUrl)}
+      }
+    },
 
     // A daily window when watching pauses on both platforms; claims keep
     // running. Times are 24-hour wall-clock times in "timeZone" (an IANA name
@@ -230,7 +239,9 @@ export function defaultConfigJsonc(): string {
 // Builds a validated config from already-parsed JSON. `transport` and `authDir`
 // are CLI-specific; `settings` is the CLI's own settings schema (see settings.ts)
 // — decoupled from the extension's ExtensionSettings and strict about unknown or
-// extension-only keys. Credentials never live here (see authStore).
+// extension-only keys. Twitch and Kick credentials never live here (see
+// authStore); the only secrets it may hold are the optional notification
+// channels' (settings.notifications).
 export function parseConfig(raw: unknown, configPath: string): CliConfig {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("Config must be a JSON object");
@@ -336,7 +347,9 @@ export function loadConfig(configPath: string): CliConfig {
     }
     try {
       mkdirSync(dirname(absolute), { recursive: true });
-      writeFileSync(absolute, defaultConfigJsonc(), { encoding: "utf8", flag: "wx", mode: 0o644 });
+      // Owner-only: the file can come to hold a notification webhook URL,
+      // which is a credential.
+      writeFileSync(absolute, defaultConfigJsonc(), { encoding: "utf8", flag: "wx", mode: 0o600 });
       process.stderr.write(`Created default config at ${absolute}\n`);
     } catch (writeError) {
       // Another process may have initialized the same mounted data directory

@@ -8,6 +8,11 @@ import {
   POLL_INTERVAL_MAX_MINUTES,
   POLL_INTERVAL_MIN_MINUTES,
 } from "@lurkloot/shared/settings";
+import {
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+} from "@lurkloot/shared/notificationChannels";
+import { DEFAULT_HOST_CAPABILITIES } from "../../popup-ui/src/hostCapabilities";
 import { buildSettingsRegistry } from "../../popup-ui/src/settingsRegistry";
 
 const englishPath = createRequire(import.meta.url).resolve("@lurkloot/locales/messages/en.json");
@@ -203,5 +208,40 @@ describe("settings registry", () => {
     expect(
       mergeEngineSettings({ pollIntervalMinutes: row!.props.max / 60 }).pollIntervalMinutes,
     ).toBe(row!.props.max / 60);
+  });
+});
+
+describe("notification channels in the settings registry", () => {
+  it("has every channel spec's locale keys in the English catalog", () => {
+    for (const id of NOTIFICATION_CHANNEL_IDS) {
+      const spec = NOTIFICATION_CHANNELS[id];
+      const keys = [
+        spec.titleKey,
+        spec.descriptionKey,
+        spec.unauthorizedKey,
+        ...spec.fields.flatMap((field) => [
+          field.invalidKey,
+          ...(field.labelKey ? [field.labelKey] : []),
+        ]),
+      ];
+      for (const key of keys) expect(english[key]?.message, `${id}: ${key}`).toBeTruthy();
+    }
+  });
+
+  it("gives a capable host an entry per channel, and others none", () => {
+    const ids = (notificationChannels: boolean) =>
+      allEntryIds(
+        buildSettingsRegistry({
+          t: (key: string) => key,
+          settings: DEFAULT_SETTINGS,
+          onSettingsChange: async () => undefined,
+          suggestions: { twitch: [], kick: [] },
+          onSearchCategories: async () => [],
+          hostCapabilities: { ...DEFAULT_HOST_CAPABILITIES, notificationChannels },
+        }),
+      ).filter((id) => id.startsWith("general.notifications."));
+    const channelEntries = NOTIFICATION_CHANNEL_IDS.map((id) => `general.notifications.${id}`);
+    expect(ids(true)).toEqual(expect.arrayContaining(channelEntries));
+    expect(ids(false)).not.toEqual(expect.arrayContaining([channelEntries[0]]));
   });
 });

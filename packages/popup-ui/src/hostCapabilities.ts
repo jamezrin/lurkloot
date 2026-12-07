@@ -31,6 +31,9 @@ export interface PopupHostCapabilities {
    * its sessions, clear and export; a host without it gets a summary of what
    * the snapshot carries instead. */
   activityHistory: boolean;
+  /** Sends alerts to notification channels such as a Discord webhook (#1214):
+   * the CLI hosts only. Guards each channel's settings and Send test action. */
+  notificationChannels: boolean;
 }
 
 export type PopupHostCapability = keyof PopupHostCapabilities;
@@ -43,6 +46,8 @@ export const DEFAULT_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object
   extensionPreferences: true,
   language: true,
   activityHistory: true,
+  // The extensions send no notifications beyond the browser's own.
+  notificationChannels: false,
 });
 
 export const HostCapabilitiesContext =

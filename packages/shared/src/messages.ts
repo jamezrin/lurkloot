@@ -9,6 +9,7 @@ import type {
   SchedulerState,
   TwitchExtensionProviderId,
 } from "./models";
+import type { NotificationChannelId } from "./notificationChannels";
 import type { SettingsPatch } from "./settings";
 
 export type CoreRuntimeMessage =
@@ -41,6 +42,11 @@ export type CoreRuntimeMessage =
   // Handled by the engine controller, not the extension shell: dismissing resets
   // the detector, closes the managed-tab breaker and lets farming resume.
   | { type: "dismissCriticalFailure"; platform: Platform }
+  // Sends a test message through a notification channel's saved setup (#1214).
+  // It names the channel and carries nothing else: the engine only ever sends
+  // to what is in settings, so this message cannot be used to send a request
+  // anywhere else. Answers NotificationTestResult.
+  | { type: "testNotificationChannel"; channel: NotificationChannelId }
   | {
       type: "playbackTelemetry";
       platform: Platform;
@@ -82,6 +88,32 @@ export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   settings: S;
   state: SchedulerState;
 }
+
+export type NotificationTestFailure =
+  // Nothing is saved for the channel, the channel is unknown, or this host
+  // cannot send to it.
+  | "not_configured"
+  // The saved setup does not parse.
+  | "invalid_config"
+  // The service says the setup no longer works, such as a deleted webhook.
+  | "unauthorized"
+  | "rate_limited"
+  // The service refused the message.
+  | "rejected"
+  // The service is down.
+  | "unavailable"
+  | "network"
+  | "timeout";
+
+// The reply to `testNotificationChannel`.
+export type NotificationTestResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: NotificationTestFailure;
+      status?: number;
+      retryAfterSeconds?: number;
+    };
 
 // The reply to `selectRewardLane` (#904): whether the platform took the lane.
 // It answers as soon as the platform does; the refresh that shows the campaign

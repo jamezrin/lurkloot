@@ -32,3 +32,23 @@ export async function withTimeout<T>(operation: Promise<T>, ms: number): Promise
     clearTimeout(timer);
   }
 }
+
+// Waits `ms`, or less when `signal` aborts first. It never rejects: an abort
+// only ends the wait early, so the caller checks the signal afterwards.
+export function abortableDelay(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}

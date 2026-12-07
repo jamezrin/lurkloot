@@ -150,6 +150,11 @@ The headless CLI is the one deliberate exception, kept as narrow as possible (#6
 
 Nothing else may export cookies or evade detection, and the extension itself never uses the Kasada cookie while farming.
 
+A notification channel's own setup is the other exception to storing credentials (#1214; docs/architecture.md, "Notification Channels"). A channel such as the Discord webhook delivers alerts with a secret the user supplies, so settings may store it, and nothing more:
+
+- Only the secret fields a channel's spec declares, in `EngineSettings.notifications`. Never a Twitch or Kick credential, a cookie or a token of the user's account.
+- The secret goes only to that channel's own service, in requests the channel adapter builds. It is never exported or imported with settings (`UNEXPORTED_SETTING_KEYS`), is masked in the UI and wherever settings are printed, and never appears in a diagnostic, an event or an error.
+
 The extension never presents its own `chrome-extension://` or `moz-extension://` origin to Twitch or Kick (#754, #792). This is the one header exception, and it is narrow (docs/architecture.md, "Platform Origins and the Socket Host"):
 
 - Only `Origin` is ever rewritten, to the platform's own site (`https://www.twitch.tv`, `https://kick.com`), and only on requests and sockets the extension itself initiates to the platforms' domains. An opted-in Twitch Extension provider's own socket backend (`backendSocketOrigin`, Fortnite today) presents that extension's Twitch frame origin, `https://<extension-id>.ext-twitch.tv` (#798). Never rewrite other identity headers (`User-Agent`, `Referer`, cookies, client hints).

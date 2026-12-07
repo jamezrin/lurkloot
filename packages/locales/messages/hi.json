@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "सभी सक्रिय कैंपेन समाप्त होने पर सूचित करें।"
   },
+  "notificationChannelDiscordTitle": {
+    "message": "Discord webhook"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "ऊपर के अलर्ट एक Discord चैनल पर भी भेजें। चैनल की Integrations सेटिंग्स से उसका webhook URL पेस्ट करें, या खाली छोड़ दें। URL रखने वाला कोई भी व्यक्ति उस चैनल पर संदेश भेज सकता है।"
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "यह Discord webhook URL नहीं है। इसे चैनल की Integrations सेटिंग्स से कॉपी करें; यह https://discord.com/api/webhooks/ से शुरू होता है।"
+  },
+  "notificationChannelTestButton": {
+    "message": "टेस्ट भेजें"
+  },
+  "notificationChannelTestSent": {
+    "message": "टेस्ट संदेश भेजा गया। चैनल देखें।"
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord अब इस webhook को स्वीकार नहीं करता। हो सकता है इसे हटा दिया गया हो; नया URL पेस्ट करें।"
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 संदेशों को सीमित कर रहा है। बाद में फिर कोशिश करें।"
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "$1 तक पहुँच नहीं हो सकी। कनेक्शन जाँचें और फिर कोशिश करें।"
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 ने टेस्ट संदेश स्वीकार नहीं किया।"
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "यह $1 से सेट है, जहाँ Lurkloot चलता है। इसे वहीं बदलें।"
+  },
   "dropsSettingsDescription": {
     "message": "क्लेम करना, पात्रता, प्राथमिकताएँ और अभियान दृश्यता।"
   },
@@ -1171,6 +1201,18 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 पर फ़ार्म करने योग्य drops नहीं हैं。"
+  },
+  "notificationTestTitle": {
+    "message": "Lurkloot टेस्ट संदेश"
+  },
+  "notificationTestMessage": {
+    "message": "इनाम और कोई Drops बाकी नहीं वाले अलर्ट यहाँ पोस्ट होंगे।"
+  },
+  "notificationCampaignEnds": {
+    "message": "$1 समाप्त होगा"
+  },
+  "notificationCampaignEnded": {
+    "message": "$1 समाप्त हो गया"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

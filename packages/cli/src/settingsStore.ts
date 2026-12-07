@@ -4,8 +4,13 @@ import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { applyEdits, modify, type FormattingOptions, type JSONPath } from "jsonc-parser";
 import type { EngineSettings } from "@lurkloot/shared/models";
+import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
+import {
+  isNotificationChannelId,
+  NOTIFICATION_CHANNELS,
+} from "@lurkloot/shared/notificationChannels";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { parseConfig, parseConfigJsonc, type CliConfig } from "./config";
 import {
@@ -100,7 +105,7 @@ export interface CliSettingsStore {
   applyPatch(current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 
-const NESTED_KEYS = ["platform", "compatibility", "twitchExtensions"] as const;
+const NESTED_KEYS = ["platform", "compatibility", "twitchExtensions", "notifications"] as const;
 type NestedKey = (typeof NESTED_KEYS)[number];
 const SCHEMA_VERSION_KEY = "schemaVersion";
 
@@ -120,6 +125,12 @@ const NESTED_CLI_KEYS: Record<NestedKey, Record<string, string[]>> = {
   },
   twitchExtensions: Object.fromEntries(
     Object.entries(DEFAULT_CLI_SETTINGS.twitchExtensions).map(([id, settings]) => [
+      id,
+      Object.keys(settings),
+    ]),
+  ),
+  notifications: Object.fromEntries(
+    Object.entries(DEFAULT_CLI_SETTINGS.notifications).map(([id, settings]) => [
       id,
       Object.keys(settings),
     ]),
@@ -346,9 +357,7 @@ function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
   const canonical: Record<string, unknown> = {
     [SCHEMA_VERSION_KEY]: CURRENT_SETTINGS_SCHEMA_VERSION,
     ...target,
-    platform: nested("platform"),
-    compatibility: nested("compatibility"),
-    twitchExtensions: nested("twitchExtensions"),
+    ...Object.fromEntries(NESTED_KEYS.map((block) => [block, nested(block)])),
   };
   const settings = ordered(rawSettings, canonical, (key) => key === "enabledLogLevels");
   const edits = modify(file.text, ["settings"], settings, {
@@ -455,15 +464,38 @@ function patchOffenders(patch: Record<string, unknown>, result: EngineSettings):
   return offenders;
 }
 
+// The notification fields a patch sets, in the canonical form a save stores
+// (a Discord webhook on discord.com with no API version, say), so the check
+// below does not take that rewrite for a rejected value. A channel that does
+// not parse, or that the CLI does not know, is left as sent, for the save
+// rules to reject.
+function withCanonicalNotifications(current: EngineSettings, patch: SettingsPatch): SettingsPatch {
+  const sent: unknown = patch.notifications;
+  if (!isRecord(sent)) return patch;
+  const notifications: Record<string, unknown> = { ...sent };
+  for (const [id, entry] of Object.entries(sent)) {
+    if (!isNotificationChannelId(id) || !isRecord(entry)) continue;
+    const spec = NOTIFICATION_CHANNELS[id];
+    const parsed = spec.parse({ ...current.notifications[id], ...entry });
+    if (!parsed.ok) continue;
+    const config = parsed.config as unknown as Record<string, unknown>;
+    notifications[id] = Object.fromEntries(
+      Object.keys(entry).map((key) => [key, Object.hasOwn(config, key) ? config[key] : entry[key]]),
+    );
+  }
+  return { ...patch, notifications: notifications as SettingsPatch["notifications"] };
+}
+
 // Applies a settings patch for the CLI: the shared overlay, then the rules
 // save checks. See CliSettingsStore.applyPatch.
-function applyCliSettingsPatch(current: EngineSettings, patch: SettingsPatch): EngineSettings {
-  const input: unknown = patch;
+function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): EngineSettings {
+  const input: unknown = sent;
   if (!isRecord(input)) {
     throw new CliSettingsStoreError("invalid", "A settings patch must be a JSON object");
   }
+  const patch = withCanonicalNotifications(current, sent);
   const result = toEngineSettings(engineToCliSettings(overlaySettingsPatch(current, patch)));
-  const offenders = patchOffenders(input, result);
+  const offenders = patchOffenders(patch, result);
   if (offenders.length > 0) {
     throw new CliSettingsStoreError(
       "invalid",
@@ -493,14 +525,18 @@ const NODE_FILE_SYSTEM: SettingsStoreFileSystem = {
 
 // Replaces `path` with `text` through a temporary file in the same directory,
 // so a reader sees the old file or the new one, never a partial write. A
-// symlinked config keeps its link: the link's target is replaced.
+// symlinked config keeps its link: the link's target is replaced. The file
+// keeps its mode, except that one holding a secret loses any group and other
+// access: the temporary file is created owner-only before the secret is in it.
 async function writeAtomically(
   path: string,
   text: string,
   fileSystem: SettingsStoreFileSystem,
+  holdsSecret: boolean,
 ): Promise<void> {
   const target = await realpath(path);
-  const mode = (await stat(target)).mode & 0o777;
+  const existing = (await stat(target)).mode & 0o777;
+  const mode = holdsSecret ? existing & 0o700 : existing;
   const temp = join(dirname(target), `.${basename(target)}.${process.pid}.${randomUUID()}.tmp`);
   try {
     await fileSystem.writeTempFile(temp, text, mode);
@@ -557,7 +593,12 @@ export function createCliSettingsStore(
     const file = await readConfigFile(absolute);
     const next = renderConfigWithSettings(file.text, absolute, target);
     if (next === undefined) return;
-    await writeAtomically(absolute, next, fileSystem);
+    await writeAtomically(
+      absolute,
+      next,
+      fileSystem,
+      notificationSecrets(target.notifications).length > 0,
+    );
   }
 
   return {

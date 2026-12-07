@@ -18,7 +18,7 @@ Check a hand-edited file with `lurkloot validate-config`. It prints the settings
 
 - **Both platforms start switched on.** Turn one off with `"enabled": false` under `platform.twitch` or `platform.kick`.
 - **Extension-only settings are refused,** with an error naming them. These are the tab settings, pause while watching, auto-start, language and diagnostic logs. So you cannot simply paste the extension's settings into `config.json`.
-- **Your sign-in is never in `config.json`.** It is kept separately in the `auth` folder.
+- **Your sign-in is never in `config.json`.** It is kept separately in the `auth` folder. The one secret the file can hold is an optional [Discord webhook](/guide/settings/discord-notifications), which you can set as the `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable instead.
 - **How much the log shows:** set it with `--log debug|info|warn|error` on the command line, not in the file.
 
 ## A minimal example

@@ -665,6 +665,36 @@
   "noDropsLeftDescription": {
     "message": "Сповіщати, коли всі активні кампанії вичерпані."
   },
+  "notificationChannelDiscordTitle": {
+    "message": "Discord webhook"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "Також надсилати сповіщення вище в канал Discord. Вставте URL webhook каналу з його налаштувань «Інтеграції» або залиште поле порожнім. Будь-хто з цим URL може писати в цей канал."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "Це не URL Discord webhook. Скопіюйте його в налаштуваннях «Інтеграції» каналу; він починається з https://discord.com/api/webhooks/."
+  },
+  "notificationChannelTestButton": {
+    "message": "Надіслати тест"
+  },
+  "notificationChannelTestSent": {
+    "message": "Тестове повідомлення надіслано. Перевірте канал."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord більше не приймає цей webhook. Можливо, його видалено; вставте новий URL."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 обмежує кількість повідомлень. Спробуйте пізніше."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "Не вдалося зв’язатися з $1. Перевірте з’єднання та спробуйте ще раз."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 не прийняв тестове повідомлення."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "Встановлено через змінну $1 там, де працює Lurkloot. Змініть її там."
+  },
   "dropsSettingsDescription": {
     "message": "Отримання, доступність, пріоритети та видимість кампаній."
   },
@@ -1171,6 +1201,18 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "На $1 немає дропів, які можна фармити."
+  },
+  "notificationTestTitle": {
+    "message": "Тестове повідомлення Lurkloot"
+  },
+  "notificationTestMessage": {
+    "message": "Сповіщення про нагороди та закінчення drops публікуватимуться тут."
+  },
+  "notificationCampaignEnds": {
+    "message": "Закінчиться $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Закінчилася $1"
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"

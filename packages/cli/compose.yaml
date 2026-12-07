@@ -15,6 +15,9 @@ services:
     command: ["serve", "--host", "0.0.0.0", "--config", "/data/config.json"]
     environment:
       LURKLOOT_SERVE_TOKEN: ${LURKLOOT_SERVE_TOKEN:?set LURKLOOT_SERVE_TOKEN in .env (openssl rand -hex 32)}
+      # Optional: also post reward and no-drops alerts to this Discord webhook.
+      # Set it in .env; empty leaves it off (or to settings.notifications.discord.webhookUrl).
+      LURKLOOT_DISCORD_WEBHOOK_URL: ${LURKLOOT_DISCORD_WEBHOOK_URL:-}
     ports:
       - "127.0.0.1:8420:8420"
     volumes:
