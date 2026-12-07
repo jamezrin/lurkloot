@@ -684,7 +684,7 @@
     "message": "Discord tento webhook už nepřijímá. Mohl být smazán; vložte novou URL."
   },
   "notificationChannelTestRateLimited": {
-    "message": "$1 omezuje zprávy. Zkuste to znovu za minutu."
+    "message": "$1 omezuje zprávy. Zkuste to znovu později."
   },
   "notificationChannelTestUnreachable": {
     "message": "Spojení s $1 se nezdařilo. Zkontrolujte připojení a zkuste to znovu."

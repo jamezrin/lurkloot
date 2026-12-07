@@ -684,7 +684,7 @@
     "message": "Discord tidak lagi menerima webhook ini. Mungkin sudah dihapus; tempel URL baru."
   },
   "notificationChannelTestRateLimited": {
-    "message": "$1 membatasi pesan. Coba lagi dalam semenit."
+    "message": "$1 membatasi pesan. Coba lagi nanti."
   },
   "notificationChannelTestUnreachable": {
     "message": "Tidak bisa terhubung ke $1. Periksa koneksi lalu coba lagi."

@@ -684,7 +684,7 @@
     "message": "Discord bu webhook'u artık kabul etmiyor. Silinmiş olabilir; yeni bir URL yapıştırın."
   },
   "notificationChannelTestRateLimited": {
-    "message": "$1 mesaj gönderimini sınırlıyor. Bir dakika sonra tekrar deneyin."
+    "message": "$1 mesaj gönderimini sınırlıyor. Daha sonra tekrar deneyin."
   },
   "notificationChannelTestUnreachable": {
     "message": "$1 ile bağlantı kurulamadı. Bağlantınızı kontrol edip tekrar deneyin."

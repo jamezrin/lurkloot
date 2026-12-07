@@ -684,7 +684,7 @@
     "message": "Discord가 이 웹후크를 더 이상 받지 않습니다. 삭제되었을 수 있습니다. 새 URL을 붙여넣으세요."
   },
   "notificationChannelTestRateLimited": {
-    "message": "$1: 메시지 전송이 제한되고 있습니다. 1분 후에 다시 시도하세요."
+    "message": "$1: 메시지 전송이 제한되고 있습니다. 나중에 다시 시도하세요."
   },
   "notificationChannelTestUnreachable": {
     "message": "$1에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요."

@@ -684,7 +684,7 @@
     "message": "Discord n’accepte plus ce webhook. Il a peut-être été supprimé ; collez une nouvelle URL."
   },
   "notificationChannelTestRateLimited": {
-    "message": "$1 limite les messages. Réessayez dans une minute."
+    "message": "$1 limite les messages. Réessayez plus tard."
   },
   "notificationChannelTestUnreachable": {
     "message": "Impossible de joindre $1. Vérifiez la connexion et réessayez."

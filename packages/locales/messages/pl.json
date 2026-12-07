@@ -684,7 +684,7 @@
     "message": "Discord nie przyjmuje już tego webhooka. Mógł zostać usunięty; wklej nowy adres."
   },
   "notificationChannelTestRateLimited": {
-    "message": "Usługa $1 ogranicza wysyłanie wiadomości. Spróbuj ponownie za minutę."
+    "message": "Usługa $1 ogranicza wysyłanie wiadomości. Spróbuj ponownie później."
   },
   "notificationChannelTestUnreachable": {
     "message": "Nie udało się połączyć z usługą $1. Sprawdź połączenie i spróbuj ponownie."
