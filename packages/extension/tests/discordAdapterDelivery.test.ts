@@ -112,6 +112,38 @@ describe("postDiscordWebhook", () => {
     });
   });
 
+  it("lets the timeout and an abort end a rate limit whose body never ends", async () => {
+    vi.useFakeTimers();
+    // A 429 with no Retry-After header, whose body never finishes arriving.
+    const stalled = vi.fn<NotificationFetch>(
+      async () => new Response(new ReadableStream({ start() {} }), { status: 429 }),
+    );
+    const timedOut = postDiscordWebhook(stalled, REQUEST, BODY, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(8_000);
+    await expect(timedOut).resolves.toEqual({ kind: "timeout" });
+
+    const owner = new AbortController();
+    const aborted = postDiscordWebhook(stalled, REQUEST, BODY, owner.signal);
+    await vi.advanceTimersByTimeAsync(0);
+    owner.abort(new Error("Controller shutdown"));
+    await expect(aborted).resolves.toEqual({ kind: "aborted" });
+  });
+
+  it("releases a rate limit's body once its wait is read", async () => {
+    const cancel = vi.fn();
+    const fetch = vi.fn<NotificationFetch>(
+      async () =>
+        new Response(new ReadableStream({ cancel }), {
+          status: 429,
+          headers: { "retry-after": "3" },
+        }),
+    );
+    await expect(
+      postDiscordWebhook(fetch, REQUEST, BODY, new AbortController().signal),
+    ).resolves.toEqual({ kind: "rate_limited", status: 429, retryAfterMs: 3000 });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it("reads a network failure by name only", async () => {
     const fetch = vi.fn<NotificationFetch>(async () => {
       throw new TypeError(`fetch failed for ${SAVED}`);

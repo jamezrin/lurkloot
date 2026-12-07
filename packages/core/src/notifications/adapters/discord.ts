@@ -229,8 +229,12 @@ export async function postDiscordWebhook(
       requestSignal,
     );
     const { status } = response;
-    if (status === 429)
-      return { kind: "rate_limited", status, retryAfterMs: await retryAfterMs(response) };
+    if (status === 429) {
+      // Raced too: a body that never ends must not outlast the timeout.
+      const wait = await withAbortSignal(retryAfterMs(response), requestSignal);
+      discardBody(response);
+      return { kind: "rate_limited", status, retryAfterMs: wait };
+    }
     discardBody(response);
     if (status >= 200 && status < 300) return { kind: "delivered", status };
     if (status === 401 || status === 404) return { kind: "unauthorized", status };
