@@ -342,6 +342,11 @@ export function createNotifications<S extends EngineSettings>(
     const configured = state.adapter.configure(settings.notifications);
     if (!configured.ok) return { ok: false, reason: configured.reason };
     const { channel } = configured;
+    const title = await tr("notificationTestTitle");
+    const message = await tr("notificationTestMessage");
+    if (signal.aborted) return { ok: false, reason: "network" };
+    // Checked with no await before the request is recorded, so a drain or
+    // another test that took the last slot meanwhile is counted.
     const now = Date.now();
     if (!underRequestLimit(state, now)) {
       return {
@@ -352,10 +357,7 @@ export function createNotifications<S extends EngineSettings>(
         ),
       };
     }
-    const title = await tr("notificationTestTitle");
-    const message = await tr("notificationTestMessage");
-    if (signal.aborted) return { ok: false, reason: "network" };
-    state.requestTimes.push(Date.now());
+    state.requestTimes.push(now);
     const outcome = await channel.notify(
       { type: "test", title, message },
       { fetch: port.fetch, signal },

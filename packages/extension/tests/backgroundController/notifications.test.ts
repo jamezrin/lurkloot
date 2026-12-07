@@ -713,6 +713,21 @@ describe("notification delivery owner", () => {
     });
   });
 
+  it("lets only one of two tests started together take the last request", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
+    for (let index = 0; index < NOTIFICATION_REQUEST_LIMIT - 1; index += 1) await hook.send();
+    const answers = await Promise.all([
+      hook.testNotificationChannel("fake"),
+      hook.testNotificationChannel("fake"),
+    ]);
+    expect(fake.notify).toHaveBeenCalledTimes(NOTIFICATION_REQUEST_LIMIT);
+    expect(answers).toEqual([
+      { ok: true },
+      { ok: false, reason: "rate_limited", retryAfterSeconds: 600 },
+    ]);
+  });
+
   it.each<[NotificationDeliveryOutcome, unknown]>([
     [{ kind: "delivered", status: 200 }, { ok: true }],
     [{ kind: "delivered" }, { ok: true }],
