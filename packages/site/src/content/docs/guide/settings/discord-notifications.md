@@ -18,7 +18,7 @@ It posts the same alerts the **Notifications** settings turn on:
 | **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
 | **No drops left** | Every active campaign on a platform is used up. |
 
-Each message is in the platform's color. A drop reward alert shows the reward and its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won and its picture, with no game or campaign end. A no-drops alert names the platform only, with no reward, picture, game or campaign end. Turning an alert off under **Notifications** stops it on Discord too.
+Each message is in the platform's color. A drop reward alert shows the reward, plus, when they are known, its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won, with its picture when there is one, and no game or campaign end. A no-drops alert names the platform only, with no reward, picture, game or campaign end. Turning an alert off under **Notifications** stops it on Discord too.
 
 ## Get a webhook URL
 
