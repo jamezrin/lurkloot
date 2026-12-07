@@ -770,4 +770,62 @@ describe("notification delivery owner", () => {
     expect(fake.notify).toHaveBeenCalledOnce();
     expect(hook.warnings()).toEqual([]);
   });
+  it("drops an alert raised before a reset that ends while its OS notification shows", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
+    let shown!: () => void;
+    hook.hostNotify.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          shown = () => resolve(undefined);
+        }),
+    );
+    const raised = hook.queue();
+    hook.abortNotificationDeliveries("Host reset");
+    shown();
+    await raised;
+    await hook.flush();
+    expect(fake.notify).not.toHaveBeenCalled();
+
+    await hook.send();
+    expect(fake.notify).toHaveBeenCalledOnce();
+  });
+
+  it("aborts a test a reset interrupts while it loads, and gives a later one the new signal", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    const hook = owner(fake.adapter);
+    const interrupted = hook.testNotificationChannel("fake");
+    hook.abortNotificationDeliveries("Host reset");
+    await expect(interrupted).resolves.toEqual({ ok: false, reason: "network" });
+    expect(fake.notify).not.toHaveBeenCalled();
+
+    await expect(hook.testNotificationChannel("fake")).resolves.toEqual({ ok: true });
+    expect(fake.notify.mock.calls[0]![1].signal.aborted).toBe(false);
+  });
+
+  it("does not let a superseded test's rejection replace the newer setup's", async () => {
+    const fake = fakeAdapter("fake", delivered);
+    let answerOld!: (outcome: NotificationDeliveryOutcome) => void;
+    fake.notify
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerOld = resolve;
+          }),
+      )
+      .mockImplementationOnce(outcome({ kind: "unauthorized", status: 401 }));
+    const hook = owner(fake.adapter);
+    const old = hook.testNotificationChannel("fake");
+    await vi.waitFor(() => expect(fake.notify).toHaveBeenCalledOnce());
+    hook.setUrl(OTHER_WEBHOOK);
+    await expect(hook.testNotificationChannel("fake")).resolves.toMatchObject({
+      reason: "unauthorized",
+    });
+    answerOld({ kind: "unauthorized", status: 401 });
+    await expect(old).resolves.toMatchObject({ reason: "unauthorized" });
+
+    // The newer setup stays latched: nothing is sent to it.
+    await hook.send();
+    expect(fake.notify).toHaveBeenCalledTimes(2);
+  });
 });

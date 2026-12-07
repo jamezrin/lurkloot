@@ -60,6 +60,8 @@ type DropReason = "queue full" | "paused" | "request limit";
 interface QueuedNotification {
   channel: ConfiguredChannel;
   notification: EngineNotification;
+  // The reset generation the alert was raised in.
+  generation: number;
 }
 
 // What the owner keeps for one adapter.
@@ -74,6 +76,8 @@ interface ChannelState {
   pausedUntil: number;
   outagesInARow: number;
   draining: Promise<void> | undefined;
+  // Counts Send tests started, so only the latest one's answer is applied.
+  testGeneration: number;
 }
 
 function failureLabel(outcome: NotificationDeliveryOutcome): string {
@@ -114,10 +118,13 @@ export function createNotifications<S extends EngineSettings>(
         pausedUntil: 0,
         outagesInARow: 0,
         draining: undefined,
+        testGeneration: 0,
       },
     ]),
   );
   let abort = new AbortController();
+  // Bumped by every reset, so an alert raised before one is never sent after.
+  let resetGeneration = 0;
 
   function drop(state: ChannelState, reason: DropReason): void {
     state.dropped.set(reason, (state.dropped.get(reason) ?? 0) + 1);
@@ -163,8 +170,12 @@ export function createNotifications<S extends EngineSettings>(
 
   // Queues `notification` for every channel whose setup is valid. Synchronous
   // and sends nothing.
-  function queueNotification(settings: EngineSettings, notification: EngineNotification): void {
-    if (!port || lifecycleSlice.controllerShutdown) return;
+  function queueNotification(
+    settings: EngineSettings,
+    notification: EngineNotification,
+    generation: number,
+  ): void {
+    if (!port || lifecycleSlice.controllerShutdown || generation !== resetGeneration) return;
     const now = Date.now();
     for (const state of channels.values()) {
       const configured = state.adapter.configure(settings.notifications);
@@ -173,7 +184,7 @@ export function createNotifications<S extends EngineSettings>(
       if (now < state.pausedUntil) drop(state, "paused");
       else if (state.queue.length >= NOTIFICATION_QUEUE_LIMIT) drop(state, "queue full");
       else {
-        state.queue.push({ channel: configured.channel, notification });
+        state.queue.push({ channel: configured.channel, notification, generation });
         if (notification.key)
           state.sentKeys.set(notification.key, now + NOTIFICATION_DEDUPE_TTL_MS);
       }
@@ -183,6 +194,9 @@ export function createNotifications<S extends EngineSettings>(
   // The single entry point for an alert: the OS notification, unchanged and
   // best-effort, then the channels. The caller flushes once no lock is held.
   async function notify(settings: EngineSettings, notification: EngineNotification): Promise<void> {
+    // Captured before the OS notification is awaited: a reset meanwhile drops
+    // this alert instead of queueing it into the new generation.
+    const generation = resetGeneration;
     if (notification.type !== "test") {
       try {
         await ports.events.notify({ title: notification.title, message: notification.message });
@@ -190,7 +204,7 @@ export function createNotifications<S extends EngineSettings>(
         // Notification delivery is best-effort and must not fail scheduler ticks.
       }
     }
-    queueNotification(settings, notification);
+    queueNotification(settings, notification, generation);
   }
 
   // Sends one queued alert with up to MAX_ATTEMPTS requests, and applies what
@@ -267,6 +281,10 @@ export function createNotifications<S extends EngineSettings>(
   async function drain(state: ChannelState, signal: AbortSignal): Promise<void> {
     while (state.queue.length > 0 && !signal.aborted) {
       const item = state.queue.shift()!;
+      if (item.generation !== resetGeneration) {
+        forgetKey(state, item);
+        continue;
+      }
       if (item.channel.identity === state.rejectedIdentity) {
         forgetKey(state, item);
         continue;
@@ -312,6 +330,14 @@ export function createNotifications<S extends EngineSettings>(
     if (!port || !state || lifecycleSlice.controllerShutdown)
       return { ok: false, reason: "not_configured" };
     const { label } = state.adapter;
+    // Captured before the first await: a reset while the settings or the copy
+    // load aborts this test, and a test started after it uses the new signal.
+    const { signal } = abort;
+    state.testGeneration += 1;
+    const testGeneration = state.testGeneration;
+    // A test another one has started after since is superseded: its answer is
+    // returned but not applied, so it cannot overwrite the newer setup's state.
+    const current = () => state.testGeneration === testGeneration;
     const settings = await ports.storage.loadSettings();
     const configured = state.adapter.configure(settings.notifications);
     if (!configured.ok) return { ok: false, reason: configured.reason };
@@ -326,24 +352,25 @@ export function createNotifications<S extends EngineSettings>(
         ),
       };
     }
-    state.requestTimes.push(now);
+    const title = await tr("notificationTestTitle");
+    const message = await tr("notificationTestMessage");
+    if (signal.aborted) return { ok: false, reason: "network" };
+    state.requestTimes.push(Date.now());
     const outcome = await channel.notify(
-      {
-        type: "test",
-        title: await tr("notificationTestTitle"),
-        message: await tr("notificationTestMessage"),
-      },
-      { fetch: port.fetch, signal: abort.signal },
+      { type: "test", title, message },
+      { fetch: port.fetch, signal },
     );
     switch (outcome.kind) {
       case "delivered":
-        if (state.rejectedIdentity === channel.identity) state.rejectedIdentity = undefined;
-        state.pausedUntil = 0;
-        state.outagesInARow = 0;
+        if (current()) {
+          if (state.rejectedIdentity === channel.identity) state.rejectedIdentity = undefined;
+          state.pausedUntil = 0;
+          state.outagesInARow = 0;
+        }
         diagnosticEvent("info", `${label} test message delivered (status=${outcome.status})`);
         return { ok: true };
       case "unauthorized":
-        state.rejectedIdentity = channel.identity;
+        if (current()) state.rejectedIdentity = channel.identity;
         diagnosticEvent(
           "warn",
           `${label} test message was rejected; it will not be used until its setup changes or a test message succeeds (status=${outcome.status})`,
@@ -374,6 +401,7 @@ export function createNotifications<S extends EngineSettings>(
   // request in flight is aborted. Delivery can start again afterwards (a reset
   // keeps running), and the tick that raises a dropped alert again sends it.
   function abortNotificationDeliveries(reason: string): void {
+    resetGeneration += 1;
     for (const state of channels.values()) {
       for (const item of state.queue) forgetKey(state, item);
       state.queue.length = 0;
