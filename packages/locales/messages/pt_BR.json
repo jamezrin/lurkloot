@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "Baixa disponibilidade primeiro"
   },
-  "rewardTypeFirst": {
-    "message": "Emblemas e emotes primeiro"
-  },
   "preferKnownChannelsTitle": {
     "message": "Preferir canais seguidos e da Lista de visualização"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "Emotes"
+  },
+  "rewardKindOrderTitle": {
+    "message": "Ordenar por tipo de recompensa"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Ative para farmar primeiro alguns tipos de recompensa, na ordem que você escolher."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Campanhas com um tipo mais alto nesta lista vêm primeiro, antes de Depois por. Campanhas fixadas mantêm a sua ordem."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Mover $1 para cima"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Mover $1 para baixo"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 agora é o número $2."
   },
   "subscriptionRewardsTitle": {
     "message": "Recompensas de assinatura"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "Menos canais que as de baixo"
   },
-  "rankReasonRewardType": {
-    "message": "Melhor tipo de recompensa, ou termina antes das de baixo"
+  "rankReasonRewardOrder": {
+    "message": "Tipo de recompensa: $1"
   },
   "queueEditFavourites": {
     "message": "Editar"

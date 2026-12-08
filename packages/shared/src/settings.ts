@@ -30,11 +30,7 @@ import {
 } from "./watchSources";
 
 const AD_FOCUS_MODES: AdFocusMode[] = ["none", "tab", "window"];
-export const PRIORITY_MODES: readonly PriorityMode[] = [
-  "ending_soonest",
-  "lowest_availability",
-  "reward_type",
-];
+export const PRIORITY_MODES: readonly PriorityMode[] = ["ending_soonest", "lowest_availability"];
 
 const RATE_NUDGE_STATUSES: RateNudgeStatus[] = ["pending", "rated", "dismissed"];
 const GITHUB_STAR_NUDGE_STATUSES: GithubStarNudgeStatus[] = ["pending", "starred", "dismissed"];

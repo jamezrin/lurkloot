@@ -1,12 +1,12 @@
 import { favouriteCategoryIndex } from "./categories";
-import type { DropCampaign, EngineSettings } from "./models";
+import type { DropCampaign, EngineSettings, RewardKind } from "./models";
 import {
   campaignRewardFilter,
-  REWARD_KIND_PRIORITY,
+  normalizeRewardFilter,
   rewardKinds,
   rewardMatchesFilter,
 } from "./rewardFilter";
-import { isRewardAvailableToEarn, isRewardObtained, rewardFeasibility } from "./rewards";
+import { isRewardAvailableToEarn, rewardFeasibility } from "./rewards";
 import { isCampaignUnlinked } from "./unlinkedCampaigns";
 
 // Which layer placed a campaign in the list. The popup labels its group
@@ -62,20 +62,71 @@ function endScore(campaign: DropCampaign): number {
   return Number.isFinite(endsAt) ? endsAt : Number.MAX_SAFE_INTEGER;
 }
 
-// The rank of the best reward kind still left to earn in the campaign, among
-// the rewards the user farms for it. Only rewards not yet obtained count, so a
-// campaign whose badge is already claimed ranks by what it still offers. A
-// campaign with nothing left that matches its filter ranks last.
-function rewardKindScore(campaign: DropCampaign, settings: EngineSettings): number {
+// Whether the engine would work toward this reward now: still to earn, in its
+// window, and finishable before the deadline, as the scheduler's activeReward
+// judges it. A reward waiting on another one of the campaign still counts:
+// farming the campaign is how it unlocks.
+function isRewardEarnableNow(
+  campaign: DropCampaign,
+  reward: DropCampaign["rewards"][number],
+  settings: EngineSettings,
+  now: number,
+): boolean {
+  return (
+    isRewardAvailableToEarn(reward, now)
+    && rewardFeasibility(
+      campaign,
+      reward,
+      settings.skipUnfinishableRewards,
+      settings.deadlineSafetyMarginMinutes,
+      now,
+    ).kind !== "insufficient_time"
+  );
+}
+
+// The best kind, in its platform's reward type order (#1189), among the
+// rewards the user farms from the campaign and can earn now: a badge that needs
+// a subscription, has not opened or cannot be finished does not lift a
+// campaign that would only farm its items. Undefined when the platform has no
+// order, or the campaign has nothing to earn now.
+export function rewardOrderKind(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+  now = Date.now(),
+): RewardKind | undefined {
+  const order = normalizeRewardFilter(
+    settings.platform[campaign.platform].rewardFilter,
+    campaign.platform,
+  ).kindOrder;
+  if (!order) return undefined;
   const filter = campaignRewardFilter(campaign, settings);
-  let best = Number.MAX_SAFE_INTEGER;
+  let best: number | undefined;
   for (const reward of campaign.rewards) {
-    if (isRewardObtained(reward) || !rewardMatchesFilter(reward, filter)) continue;
+    if (
+      !rewardMatchesFilter(reward, filter)
+      || !isRewardEarnableNow(campaign, reward, settings, now)
+    )
+      continue;
     for (const kind of rewardKinds(reward)) {
-      if (filter.kinds.includes(kind)) best = Math.min(best, REWARD_KIND_PRIORITY.indexOf(kind));
+      const index = order.indexOf(kind);
+      if (index !== -1 && filter.kinds.includes(kind) && (best === undefined || index < best))
+        best = index;
     }
   }
-  return best;
+  return best === undefined ? undefined : order[best];
+}
+
+// The campaign's place in its platform's reward type order: the position of
+// rewardOrderKind, after every kind when it has none, and 0 for every campaign
+// of a platform without an order.
+function rewardKindRank(campaign: DropCampaign, settings: EngineSettings, now: number): number {
+  const order = normalizeRewardFilter(
+    settings.platform[campaign.platform].rewardFilter,
+    campaign.platform,
+  ).kindOrder;
+  if (!order) return 0;
+  const kind = rewardOrderKind(campaign, settings, now);
+  return kind === undefined ? order.length : order.indexOf(kind);
 }
 
 // Whether the campaign has a reward earned once per window (a Twitch reward
@@ -118,16 +169,17 @@ export function hasOpenRepeatWindow(
 // Four tiers, in order:
 //  1. pinned campaigns, in pin order — an explicit placement by the user;
 //  2. campaigns of favourite categories, in the order the user set for them;
-//  3. everything else, by the one live strategy (ending soonest, fewest
-//     channels, or best reward kind then ending soonest);
+//  3. everything else, by the one live strategy;
 //  4. with unlinked campaigns set to "last", the unlinked ones left over,
 //     by the same strategy, so they are farmed only once no linked campaign
 //     above them can be.
 //
 // Inside tiers 2–4, a campaign whose once-per-window reward has its window
 // open (hasOpenRepeatWindow) goes ahead of the strategy: it needs little time
-// each window, and a window it misses is lost for good. Pin order is never
-// changed.
+// each window, and a window it misses is lost for good. Then, when the
+// platform has a reward type order (rewardKindRank), the campaign with the
+// better kind goes first (#1189). In tier 2 both only break ties within one
+// favourite game. Pin order is never changed.
 //
 // Ranking never decides whether a campaign may be farmed. Eligibility runs
 // first (see isEligible/evaluateCampaignFarming), so a pin can never rescue a
@@ -146,14 +198,14 @@ export function rankCampaigns(
     }
     return open;
   };
-  const kindScores = new Map<string, number>();
-  const kindScore = (campaign: DropCampaign): number => {
-    let score = kindScores.get(campaign.id);
-    if (score === undefined) {
-      score = rewardKindScore(campaign, settings);
-      kindScores.set(campaign.id, score);
+  const kindRanks = new Map<string, number>();
+  const kindRank = (campaign: DropCampaign): number => {
+    let rank = kindRanks.get(campaign.id);
+    if (rank === undefined) {
+      rank = rewardKindRank(campaign, settings, now);
+      kindRanks.set(campaign.id, rank);
     }
-    return score;
+    return rank;
   };
   return [...campaigns].sort((left, right) => {
     const leftTier = campaignRankTier(left, settings);
@@ -169,13 +221,16 @@ export function rankCampaigns(
     const windows = Number(windowOpen(right)) - Number(windowOpen(left));
     if (windows !== 0) return windows;
 
+    // Each platform has its own order, so only campaigns of one platform are
+    // compared by it.
+    if (left.platform === right.platform) {
+      const kinds = kindRank(left) - kindRank(right);
+      if (kinds !== 0) return kinds;
+    }
+
     if (settings.priorityMode === "lowest_availability") {
       const availability = availabilityScore(left) - availabilityScore(right);
       if (availability !== 0) return availability;
-    }
-    if (settings.priorityMode === "reward_type") {
-      const kinds = kindScore(left) - kindScore(right);
-      if (kinds !== 0) return kinds;
     }
     const ends = endScore(left) - endScore(right);
     if (ends !== 0) return ends;

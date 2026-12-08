@@ -634,14 +634,37 @@ describe("queue view", () => {
     expect(strategy?.dataset.value).toBe("lowest_availability");
   });
 
-  it("explains a row ranked by reward type", () => {
-    const settings = mergeSettings({ priorityMode: "reward_type" } as never);
+  it("names the reward type that placed a row, before the strategy", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    } as never);
+    const badge = campaign("badge", {
+      rewards: [
+        {
+          id: "badge-reward",
+          name: "badge reward",
+          benefits: [{ id: "badge", name: "badge", type: "badge" }],
+          requiredMinutes: 30,
+          requirement: "watch",
+          isWatchBased: true,
+          watchedMinutes: 0,
+          status: "locked",
+        },
+      ],
+    });
+    const { container } = queue(views([campaign("loot"), badge], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["badge", "loot"]);
+    expect(openCard(container, "badge").textContent).toContain(
+      "rankReasonRewardOrder:rewardKindBadge · rankReasonEnding",
+    );
+  });
+
+  it("gives no reward type reason while no order is set", () => {
+    const settings = mergeSettings(undefined);
     const { container } = queue(views([campaign("one")], settings), settings);
 
-    expect(container.querySelector<HTMLButtonElement>("[data-queue-strategy]")?.dataset.value).toBe(
-      "reward_type",
-    );
-    expect(openCard(container, "one").textContent).toContain("rankReasonRewardType");
+    expect(openCard(container, "one").textContent).not.toContain("rankReasonRewardOrder");
   });
 
   it("lists unlinked campaigns in their own group after the strategy when farmed last", () => {

@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "الأقل توفرًا أولًا"
   },
-  "rewardTypeFirst": {
-    "message": "الشارات والإيموتات أولًا"
-  },
   "preferKnownChannelsTitle": {
     "message": "تفضيل القنوات المتابَعة وقنوات قائمة المشاهدة"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "إيموتات"
+  },
+  "rewardKindOrderTitle": {
+    "message": "الترتيب حسب نوع المكافأة"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "فعّله لفارم بعض أنواع المكافآت أولاً، بالترتيب الذي تختاره."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "تأتي الحملات ذات النوع الأعلى في هذه القائمة أولاً، قبل ثم حسب. تحافظ الحملات المثبتة على ترتيبك."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "نقل $1 لأعلى"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "نقل $1 لأسفل"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 الآن في المرتبة $2."
   },
   "subscriptionRewardsTitle": {
     "message": "مكافآت الاشتراك"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
   },
-  "rankReasonRewardType": {
-    "message": "نوع مكافأة أفضل، أو تنتهي قبل ما تحتها"
+  "rankReasonRewardOrder": {
+    "message": "نوع المكافأة: $1"
   },
   "queueEditFavourites": {
     "message": "تعديل"

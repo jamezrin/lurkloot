@@ -30,7 +30,16 @@ One exception: if [campaigns without a linked account](/guide/choosing/linked-ac
 
 - **Ending soonest** (default): campaigns that end first are farmed first, so fewer run out before you finish them.
 - **Low availability first**: campaigns with the fewest channels to watch go first, while you can still find one.
-- **Badges and emotes first**: campaigns with a badge left to earn go first, then those with an emote, then in-game items. Campaigns with the same best reward go by end date. A new event category you never starred still gets its badge farmed first. Only rewards you farm under [Rewards to farm](/guide/choosing/rewards-to-farm) and have not claimed yet count.
+
+## Reward type order
+
+To farm some reward types before others, turn on **Order by reward type** under [Rewards to farm](/guide/choosing/rewards-to-farm#reward-type-order) and put the types in the order you want. Campaigns then go first by the best type they offer, and the Then by rule orders campaigns with the same type.
+
+Say you put badges first. A badge drop in a new event category you never starred is farmed before in-game loot that ends sooner. Once its badge is claimed, that campaign goes back to its usual place.
+
+Only rewards you can earn right now count. A badge that needs a subscription, has not started yet, or cannot be finished in time does not move its campaign up.
+
+The reward type order never moves a campaign above your pinned ones. Among favourite games, your game order still comes first: the reward type order only decides between campaigns of the same game.
 
 ## Rewards earned once a day
 
@@ -55,7 +64,7 @@ The CLI's app (`lurkloot serve`) has the same Queue: drag campaigns, star games 
 }
 ```
 
-It is `"ending_soonest"` (Ending soonest), `"lowest_availability"` (Low availability first) or `"reward_type"` (Badges and emotes first).
+It is `"ending_soonest"` (Ending soonest) or `"lowest_availability"` (Low availability first). The reward type order is part of each platform's `rewardFilter`: see [Rewards to farm](/guide/choosing/rewards-to-farm#in-the-cli).
 
 Pins are saved per platform in `campaignPins`, and excluded campaigns in `excludedCampaignIds`, as lists of campaign IDs. Twitch and Kick do not show those IDs, so pin and exclude from the app rather than by hand. Favourite games are in `favouriteCategories`: see [Games and categories](/guide/choosing/games#in-the-cli).
 

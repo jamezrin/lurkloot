@@ -448,9 +448,6 @@ describe("toEngineSettings", () => {
     const engine = toEngineSettings(cli);
     expect(engine.autoClaim).toBe(false);
     expect(engine.priorityMode).toBe("lowest_availability");
-    expect(toEngineSettings(parseCliSettings({ priorityMode: "reward_type" })).priorityMode).toBe(
-      "reward_type",
-    );
     expect(engine.pollIntervalMinutes).toBe(4);
     expect(engine.skipUnfinishableRewards).toBe(false);
     expect(engine.deadlineSafetyMarginMinutes).toBe(5);
@@ -597,6 +594,16 @@ describe("category modes", () => {
       expect(() => parseFilter("badge")).toThrow(/platform\.twitch\.rewardFilter/);
       expect(() => parseFilter(["item"])).toThrow(/platform\.twitch\.rewardFilter/);
       expect(() => parseFilter(null)).toThrow(/platform\.twitch\.rewardFilter/);
+    });
+
+    it("accepts a reward type order and rejects one naming no kind", () => {
+      expect(
+        toEngineSettings(parseFilter({ kindOrder: ["item", "badge"] })).platform.twitch.rewardFilter
+          .kindOrder,
+      ).toEqual(["item", "badge", "emote"]);
+      expect(() => parseFilter({ kindOrder: ["item", "loot"] })).toThrow(
+        /platform\.twitch\.rewardFilter\.kindOrder/,
+      );
     });
 
     it("rejects an unknown nested key", () => {

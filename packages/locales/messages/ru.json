@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "Сначала низкая доступность"
   },
-  "rewardTypeFirst": {
-    "message": "Сначала значки и эмоуты"
-  },
   "preferKnownChannelsTitle": {
     "message": "Отдавать предпочтение подписанным каналам и списку просмотра"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "Эмоуты"
+  },
+  "rewardKindOrderTitle": {
+    "message": "Сортировать по типу награды"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Включите, чтобы сначала фармить некоторые типы наград в выбранном вами порядке."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Кампании с типом выше в этом списке идут первыми, перед пунктом «Затем по». Закреплённые кампании сохраняют ваш порядок."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Поднять $1"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Опустить $1"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 теперь под номером $2."
   },
   "subscriptionRewardsTitle": {
     "message": "Награды за подписку"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "Меньше каналов, чем у нижних"
   },
-  "rankReasonRewardType": {
-    "message": "Лучший тип награды или заканчивается раньше нижних"
+  "rankReasonRewardOrder": {
+    "message": "Тип награды: $1"
   },
   "queueEditFavourites": {
     "message": "Изменить"

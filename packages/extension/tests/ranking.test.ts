@@ -401,9 +401,9 @@ describe("rankCampaigns with rewards earned once per window", () => {
   });
 });
 
-// Badges and emotes first (#1189): a badge campaign in a game nobody starred
-// goes ahead of in-game loot that ends sooner.
-describe("rankCampaigns under the reward-type strategy", () => {
+// Reward type order (#1189): a badge campaign in a game nobody starred goes
+// ahead of in-game loot that ends sooner, in whatever order the user set.
+describe("rankCampaigns with a reward type order", () => {
   const reward = (
     id: string,
     type: "badge" | "emote" | "item",
@@ -435,23 +435,48 @@ describe("rankCampaigns under the reward-type strategy", () => {
     endsAt: new Date(now + 30 * hour).toISOString(),
     rewards: [reward("later-badge-reward", "badge")],
   });
-  const rewardType = settings({ priorityMode: "reward_type" });
+  const ordered = (kindOrder: string[], twitch: Record<string, unknown> = {}) =>
+    settings({ platform: { twitch: { rewardFilter: { kindOrder }, ...twitch } } });
 
-  it("ranks badges, then emotes, then items, each by ending soonest", () => {
-    expect(ids(rankCampaigns([loot, laterBadge, emote, badge], rewardType, now))).toEqual([
-      "badge",
-      "later-badge",
-      "emote",
-      "loot",
-    ]);
-  });
-
-  it("leaves the default strategy ordering by end date", () => {
+  it("leaves the order to the strategy while no order is set", () => {
     expect(ids(rankCampaigns([laterBadge, badge, emote, loot], settings(), now))).toEqual([
       "loot",
       "emote",
       "badge",
       "later-badge",
+    ]);
+  });
+
+  it("ranks by the order, then by the strategy", () => {
+    expect(
+      ids(
+        rankCampaigns([loot, laterBadge, emote, badge], ordered(["badge", "emote", "item"]), now),
+      ),
+    ).toEqual(["badge", "later-badge", "emote", "loot"]);
+  });
+
+  it("puts items first when the user orders them first", () => {
+    expect(
+      ids(
+        rankCampaigns([laterBadge, emote, badge, loot], ordered(["item", "emote", "badge"]), now),
+      ),
+    ).toEqual(["loot", "badge", "emote", "later-badge"]);
+  });
+
+  it("uses the strategy after the order", () => {
+    const scarce = campaign("scarce-badge", {
+      endsAt: new Date(now + 40 * hour).toISOString(),
+      allowedChannels: ["one"],
+      rewards: [reward("scarce-badge-reward", "badge")],
+    });
+    const lowest = settings({
+      priorityMode: "lowest_availability",
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    });
+    expect(ids(rankCampaigns([loot, laterBadge, scarce], lowest, now))).toEqual([
+      "scarce-badge",
+      "later-badge",
+      "loot",
     ]);
   });
 
@@ -463,34 +488,114 @@ describe("rankCampaigns under the reward-type strategy", () => {
         reward("badge-reward", "badge", { status: "claimed" }),
       ],
     });
-    expect(ids(rankCampaigns([claimed, loot, emote], rewardType, now))).toEqual([
-      "emote",
-      "loot",
-      "badge",
-    ]);
+    expect(
+      ids(rankCampaigns([claimed, loot, emote], ordered(["badge", "emote", "item"]), now)),
+    ).toEqual(["emote", "loot", "badge"]);
+  });
+
+  it("does not lift a campaign by a badge it cannot earn now", () => {
+    const subscriptionBadge = campaign("subscription-badge", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("sub-item", "item"),
+        reward("sub-badge", "badge", {
+          requiredMinutes: 0,
+          requiredSubs: 1,
+          requirement: "subscription",
+          isWatchBased: false,
+        }),
+      ],
+    });
+    const laterWindow = campaign("later-window", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("window-item", "item"),
+        reward("window-badge", "badge", { availableFrom: new Date(now + 5 * hour).toISOString() }),
+      ],
+    });
+    const unfinishable = campaign("unfinishable", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("short-item", "item"),
+        reward("long-badge", "badge", { requiredMinutes: 50 * 60 }),
+      ],
+    });
+    expect(
+      ids(
+        rankCampaigns(
+          [unfinishable, laterWindow, subscriptionBadge, emote, loot],
+          ordered(["badge", "emote", "item"]),
+          now,
+        ),
+      ),
+    ).toEqual(["emote", "loot", "later-window", "subscription-badge", "unfinishable"]);
   });
 
   it("ignores reward kinds the user does not farm", () => {
-    const itemsAndEmotes = settings({
-      priorityMode: "reward_type",
-      platform: { twitch: { rewardFilter: { kinds: ["item", "emote"] } } },
+    const withoutBadges = settings({
+      platform: {
+        twitch: {
+          rewardFilter: { kinds: ["item", "emote"], kindOrder: ["badge", "emote", "item"] },
+        },
+      },
     });
-    expect(ids(rankCampaigns([badge, emote, loot], itemsAndEmotes, now))).toEqual([
+    expect(ids(rankCampaigns([badge, emote, loot], withoutBadges, now))).toEqual([
       "emote",
       "loot",
       "badge",
     ]);
   });
 
-  it("never moves a campaign above pins or favourite games", () => {
-    const pinnedLoot = settings({
-      priorityMode: "reward_type",
-      platform: { twitch: { campaignPins: ["loot"] } },
+  it("never moves a campaign above pins, or across favourite games", () => {
+    const favouriteLoot = campaign("favourite-loot", {
+      endsAt: new Date(now + 3 * hour).toISOString(),
+      categories: [{ id: "rust", name: "Rust" }],
+      rewards: [reward("favourite-loot-item", "item")],
     });
-    expect(ids(rankCampaigns([badge, emote, loot], pinnedLoot, now))).toEqual([
+    const favouriteBadge = campaign("favourite-badge", {
+      endsAt: new Date(now + 30 * hour).toISOString(),
+      categories: [{ id: "rust", name: "Rust" }],
+      rewards: [reward("favourite-badge-reward", "badge")],
+    });
+    const secondFavouriteBadge = campaign("second-favourite-badge", {
+      endsAt: new Date(now + 30 * hour).toISOString(),
+      categories: [{ id: "delta", name: "Delta Force" }],
+      rewards: [reward("second-favourite-badge-reward", "badge")],
+    });
+    const result = rankCampaigns(
+      [badge, secondFavouriteBadge, favouriteLoot, favouriteBadge, emote, loot],
+      ordered(["badge", "emote", "item"], {
+        campaignPins: ["loot"],
+        favouriteCategories: [
+          { id: "rust", name: "Rust" },
+          { id: "delta", name: "Delta Force" },
+        ],
+      }),
+      now,
+    );
+    expect(ids(result)).toEqual([
       "loot",
+      // Within one favourite game the order breaks the tie; across games the
+      // user's game order stands.
+      "favourite-badge",
+      "favourite-loot",
+      "second-favourite-badge",
       "badge",
       "emote",
+    ]);
+  });
+
+  it("only compares campaigns of the platform whose order it is", () => {
+    const kickLoot = campaign("kick-loot", {
+      platform: "kick",
+      endsAt: new Date(now + 5 * hour).toISOString(),
+      rewards: [reward("kick-item", "item")],
+    });
+    // Twitch's loot is last in Twitch's order, but Kick has no order: the two
+    // compare by end date alone.
+    expect(ids(rankCampaigns([kickLoot, loot], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "loot",
+      "kick-loot",
     ]);
   });
 });

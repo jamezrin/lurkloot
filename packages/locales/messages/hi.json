@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "कम उपलब्धता पहले"
   },
-  "rewardTypeFirst": {
-    "message": "बैज और इमोट पहले"
-  },
   "preferKnownChannelsTitle": {
     "message": "फ़ॉलो किए गए और वॉचलिस्ट चैनलों को प्राथमिकता दें"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "इमोट"
+  },
+  "rewardKindOrderTitle": {
+    "message": "पुरस्कार प्रकार के अनुसार क्रम"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "कुछ पुरस्कार प्रकारों को पहले, अपने चुने हुए क्रम में फ़ार्म करने के लिए चालू करें।"
+  },
+  "rewardKindOrderOnHint": {
+    "message": "इस सूची में ऊपर वाले प्रकार की कैंपेन पहले आती हैं, \"फिर इसके अनुसार\" से पहले। पिन किए गए कैंपेन आपका क्रम बनाए रखते हैं।"
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 को ऊपर करें"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 को नीचे करें"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 अब नंबर $2 पर है।"
   },
   "subscriptionRewardsTitle": {
     "message": "सदस्यता रिवॉर्ड"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "नीचे वालों से कम चैनल"
   },
-  "rankReasonRewardType": {
-    "message": "बेहतर इनाम प्रकार, या नीचे वालों से पहले खत्म होता है"
+  "rankReasonRewardOrder": {
+    "message": "पुरस्कार प्रकार: $1"
   },
   "queueEditFavourites": {
     "message": "बदलें"

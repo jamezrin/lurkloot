@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "Önce nadir/süreli olanlar"
   },
-  "rewardTypeFirst": {
-    "message": "Önce rozetler ve emote'ler"
-  },
   "preferKnownChannelsTitle": {
     "message": "Takip edilen ve izleme listesi kanallarını tercih et"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "Emote'ler"
+  },
+  "rewardKindOrderTitle": {
+    "message": "Ödül türüne göre sırala"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Seçtiğiniz sırayla bazı ödül türlerini önce farm etmek için açın."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Bu listede daha yukarıda olan türdeki kampanyalar, Sonra şuna göre seçeneğinden önce gelir. Sabitlenmiş kampanyalar sıralamanızı korur."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 kaynağını yukarı taşı"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 kaynağını aşağı taşı"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 artık $2. sırada."
   },
   "subscriptionRewardsTitle": {
     "message": "Abonelik ödülleri"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "Alttakilerden daha az kanal"
   },
-  "rankReasonRewardType": {
-    "message": "Daha iyi ödül türü veya alttakilerden önce biter"
+  "rankReasonRewardOrder": {
+    "message": "Ödül türü: $1"
   },
   "queueEditFavourites": {
     "message": "Düzenle"

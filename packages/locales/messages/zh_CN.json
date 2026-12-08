@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "可用频道较少的优先"
   },
-  "rewardTypeFirst": {
-    "message": "徽章和表情优先"
-  },
   "preferKnownChannelsTitle": {
     "message": "优先选择已关注和观看列表中的频道"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "表情"
+  },
+  "rewardKindOrderTitle": {
+    "message": "按奖励类型排序"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "开启后，可先按您选择的顺序挂机获取部分奖励类型。"
+  },
+  "rewardKindOrderOnHint": {
+    "message": "此列表中排位靠前的奖励类型活动会排在“然后按”之前。已置顶的活动保持您设定的顺序。"
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "上移$1"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "下移$1"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1现在是第$2位。"
   },
   "subscriptionRewardsTitle": {
     "message": "订阅奖励"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "频道比下方的更少"
   },
-  "rankReasonRewardType": {
-    "message": "奖励类型更好，或比下方的更早结束"
+  "rankReasonRewardOrder": {
+    "message": "奖励类型：$1"
   },
   "queueEditFavourites": {
     "message": "编辑"

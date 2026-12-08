@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "Geringe Verfügbarkeit zuerst"
   },
-  "rewardTypeFirst": {
-    "message": "Abzeichen und Emotes zuerst"
-  },
   "preferKnownChannelsTitle": {
     "message": "Gefolgte und Watchlist-Kanäle bevorzugen"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "Emotes"
+  },
+  "rewardKindOrderTitle": {
+    "message": "Nach Belohnungstyp sortieren"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Aktivieren, um zuerst einige Belohnungstypen in einer selbst gewählten Reihenfolge zu farmen."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Kampagnen mit einem Typ weiter oben in dieser Liste kommen zuerst, vor Danach nach. Angeheftete Kampagnen behalten deine Reihenfolge."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 nach oben verschieben"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 nach unten verschieben"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 ist jetzt Nummer $2."
   },
   "subscriptionRewardsTitle": {
     "message": "Abo-Belohnungen"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "Weniger Kanäle als die darunter"
   },
-  "rankReasonRewardType": {
-    "message": "Besserer Belohnungstyp oder endet früher als die darunter"
+  "rankReasonRewardOrder": {
+    "message": "Belohnungstyp: $1"
   },
   "queueEditFavourites": {
     "message": "Bearbeiten"

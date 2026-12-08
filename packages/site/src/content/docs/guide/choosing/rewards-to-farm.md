@@ -32,6 +32,15 @@ Some examples:
 
 If a reward you chose needs another reward first, such as a badge you left unticked, Lurkloot farms that one too. Lurkloot stops working on a campaign once the rewards you chose from it are earned. It still claims anything else from that campaign that becomes ready.
 
+## Reward type order
+
+The grid decides *what* is farmed. To also decide *which first*, turn on **Order by reward type** under the grid. Each row then gets up and down arrows: the higher a type is, the sooner campaigns offering it are farmed.
+
+- **Badges first:** leave the default order, badges, emotes, in-game items. Badge drops are farmed before loot, even in categories you never starred.
+- **Loot first:** move In-game items to the top.
+
+Pinned campaigns keep your order, and favourite games keep theirs. See [Campaign order](/guide/choosing/campaign-order#reward-type-order) for how it fits with the rest. Kick only has in-game items, so it has no reward type order.
+
 ## Subscription rewards
 
 - **Include** (default): rewards that need a subscription are farmed with the rest.
@@ -57,7 +66,8 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
           "pinnedKinds": ["item", "badge", "emote"],
           "favouriteKinds": ["item", "badge"],
           "kinds": ["item"],
-          "subscriptions": "include"
+          "subscriptions": "include",
+          "kindOrder": ["badge", "emote", "item"]
         },
         "unlinkedCampaigns": "last"
       }
@@ -66,10 +76,11 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 }
 ```
 
-This farms everything from pinned campaigns, items and badges from favourite games, and only items from everything else. Campaigns without a linked account are farmed last.
+This farms everything from pinned campaigns, items and badges from favourite games, and only items from everything else, farming campaigns with a badge first. Campaigns without a linked account are farmed last.
 
-- The three rows are `pinnedKinds` (Pinned campaigns), `favouriteKinds` (Favourite games) and `kinds` (Other campaigns).
-- The types are `"item"`, `"badge"` and `"emote"`. Kick only has `"item"`. An empty list, `[]`, farms nothing from that row.
+- The three columns are `pinnedKinds` (Pinned campaigns), `favouriteKinds` (Favourite games) and `kinds` (Other campaigns).
+- The types are `"item"`, `"badge"` and `"emote"`. Kick only has `"item"`. An empty list, `[]`, farms nothing from that column.
+- `kindOrder` turns on **Order by reward type**, in the order listed. Leave it out to keep it off.
 - `subscriptions` is `"include"`, `"skip"` or `"only"`.
 - `unlinkedCampaigns` is `"include"`, `"skip"` or `"last"` (Farm last).
 
@@ -77,4 +88,4 @@ For Kick, use the same keys under `"kick"` instead of `"twitch"`.
 
 ## Starting over
 
-**Reset to all rewards** puts the filter back to its defaults.
+**Reset to all rewards** puts the filter back to its defaults, with **Order by reward type** off.

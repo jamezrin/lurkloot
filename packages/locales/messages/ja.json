@@ -719,9 +719,6 @@
   "lowAvailabilityFirst": {
     "message": "配信が少ない順"
   },
-  "rewardTypeFirst": {
-    "message": "バッジとエモートを優先"
-  },
   "preferKnownChannelsTitle": {
     "message": "フォロー中とウォッチリストを優先"
   },
@@ -1099,6 +1096,24 @@
   },
   "rewardKindEmote": {
     "message": "エモート"
+  },
+  "rewardKindOrderTitle": {
+    "message": "報酬の種類順に並べる"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "オンにすると、選んだ順番で一部の報酬の種類を先にファームします。"
+  },
+  "rewardKindOrderOnHint": {
+    "message": "このリストで上にある種類のキャンペーンが、「次に」より先に並びます。ピン留めのキャンペーンは現在の順序を保ちます。"
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 を上へ"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 を下へ"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 は現在 $2 番目です。"
   },
   "subscriptionRewardsTitle": {
     "message": "サブスク報酬"
@@ -2210,8 +2225,8 @@
   "rankReasonAvailability": {
     "message": "下より配信チャンネルが少ない"
   },
-  "rankReasonRewardType": {
-    "message": "報酬の種類がより良い、または下より早く終了"
+  "rankReasonRewardOrder": {
+    "message": "報酬の種類: $1"
   },
   "queueEditFavourites": {
     "message": "編集"

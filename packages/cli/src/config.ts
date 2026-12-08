@@ -61,7 +61,7 @@ export function defaultConfigJsonc(): string {
     // Automatically claim completed drops.
     "autoClaim": ${json(defaults.autoClaim)},
 
-    // ending_soonest | lowest_availability | reward_type
+    // ending_soonest | lowest_availability
     // Ranks every campaign no pin or favourite game already placed.
     "priorityMode": ${json(defaults.priorityMode)},
 
@@ -160,7 +160,9 @@ export function defaultConfigJsonc(): string {
         // "skip" leaves them out, "only" farms just subscription rewards (they
         // wait on you subscribing to the channel). Only matching rewards (and
         // what they wait on) are farmed, and a campaign is left once those are
-        // earned.
+        // earned. Add "kindOrder", e.g. ["badge", "emote", "item"], to farm
+        // campaigns with a type earlier in the list first, before
+        // priorityMode; pinned campaigns keep their order.
         "rewardFilter": ${json(twitch.rewardFilter)},
         // This platform's campaign IDs to farm first, in this order. Everything
         // else follows the favourite games below, then priorityMode.

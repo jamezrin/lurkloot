@@ -169,6 +169,84 @@ describe("RewardFilterFields", () => {
   });
 });
 
+describe("RewardFilterFields reward type order (#1189)", () => {
+  const twitch = defaultRewardFilter("twitch");
+  const rowNames = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('tbody th[scope="row"]')].map(
+      (heading) => heading.textContent,
+    );
+  const orderSwitch = (container: HTMLElement) =>
+    container.querySelector<HTMLButtonElement>(
+      '[role="switch"][aria-label="rewardKindOrderTitle"]',
+    );
+
+  it("is off by default, with no arrows", () => {
+    const container = mount(
+      <RewardFilterFields
+        platform="twitch"
+        filter={twitch}
+        showSubscriptions={false}
+        onChange={() => undefined}
+      />,
+    );
+    expect(orderSwitch(container)?.getAttribute("aria-checked")).toBe("false");
+    expect(container.querySelector("[data-reward-kind-move]")).toBeNull();
+    expect(container.textContent).toContain("rewardKindOrderOffHint");
+  });
+
+  it("turns on from the default order", () => {
+    const onChange = vi.fn();
+    const container = mount(
+      <RewardFilterFields
+        platform="twitch"
+        filter={twitch}
+        showSubscriptions={false}
+        onChange={onChange}
+      />,
+    );
+    act(() => orderSwitch(container)!.click());
+    expect(onChange).toHaveBeenCalledWith({ ...twitch, kindOrder: ["badge", "emote", "item"] });
+  });
+
+  it("lists rows in the order set and moves one with its arrows", () => {
+    const onChange = vi.fn();
+    const itemsFirst: RewardFilter = { ...twitch, kindOrder: ["item", "badge", "emote"] };
+    const container = mount(
+      <RewardFilterFields
+        platform="twitch"
+        filter={itemsFirst}
+        showSubscriptions={false}
+        onChange={onChange}
+      />,
+    );
+    expect(rowNames(container)).toEqual(["rewardKindItem", "rewardKindBadge", "rewardKindEmote"]);
+    expect(container.textContent).toContain("rewardKindOrderOnHint");
+    const arrow = (kind: string, direction: string) =>
+      container.querySelector<HTMLButtonElement>(
+        `[data-reward-kind-order="${kind}"] [data-reward-kind-move="${direction}"]`,
+      )!;
+    expect(arrow("item", "up").disabled).toBe(true);
+    expect(arrow("emote", "down").disabled).toBe(true);
+    act(() => arrow("emote", "up").click());
+    expect(onChange).toHaveBeenCalledWith({ ...itemsFirst, kindOrder: ["item", "emote", "badge"] });
+    expect(container.querySelector("[data-reward-kind-order-status]")?.textContent).toBe(
+      "rewardKindOrderMoved",
+    );
+  });
+
+  it("offers no order on a platform with one kind", () => {
+    const container = mount(
+      <RewardFilterFields
+        platform="kick"
+        filter={defaultRewardFilter("kick")}
+        showSubscriptions={false}
+        onChange={() => undefined}
+      />,
+    );
+    expect(orderSwitch(container)).toBeNull();
+  });
+});
+
 describe("RewardFilterFields heading toggles (#934)", () => {
   const columnToggle = (group: string) =>
     document.querySelector<HTMLButtonElement>(`[data-reward-group-toggle="${group}"]`)!;

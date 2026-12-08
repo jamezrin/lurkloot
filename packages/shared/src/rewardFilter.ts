@@ -13,10 +13,9 @@ import { rewardRequiresSubscription } from "./rewards";
 
 export const REWARD_KINDS: readonly RewardKind[] = ["item", "badge", "emote"];
 
-// Reward kinds from most to least wanted: the order the "reward_type" Queue
-// strategy ranks campaigns by (#1189) and the order the Rewards to farm grid
-// lists them in, so both read the same way. Stored kinds lists keep
-// REWARD_KINDS order.
+// The Rewards to farm grid's default row order, and the reward type order a
+// platform starts from when the user turns it on (#1189). Stored kinds lists
+// keep REWARD_KINDS order.
 export const REWARD_KIND_PRIORITY: readonly RewardKind[] = ["badge", "emote", "item"];
 
 export const PLATFORM_REWARD_KINDS: Record<Platform, readonly RewardKind[]> = {
@@ -82,12 +81,63 @@ export function normalizeRewardFilter(value: unknown, platform: Platform): Rewar
   const subscriptions = SUBSCRIPTION_REWARD_MODES.find((mode) => mode === record.subscriptions);
   // A filter saved before the groups existed has no group lists: they follow
   // `kinds`, so nothing farms differently until the user edits a group.
+  const kindOrder = normalizeKindOrder(record.kindOrder, platform);
   return {
     kinds,
     subscriptions: subscriptions ?? "include",
     pinnedKinds: normalizeKinds(record.pinnedKinds, platform) ?? [...kinds],
     favouriteKinds: normalizeKinds(record.favouriteKinds, platform) ?? [...kinds],
+    ...(kindOrder ? { kindOrder } : {}),
   };
+}
+
+// A reward type order as stored: the platform's kinds in the order given,
+// with any left out appended in REWARD_KIND_PRIORITY order. Undefined (off)
+// when it is not a list, or on a platform with a single kind, where an order
+// means nothing.
+function normalizeKindOrder(value: unknown, platform: Platform): RewardKind[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const supported = PLATFORM_REWARD_KINDS[platform];
+  if (supported.length < 2) return undefined;
+  const order: RewardKind[] = [];
+  for (const kind of [...value, ...REWARD_KIND_PRIORITY]) {
+    if (supported.includes(kind) && !order.includes(kind)) order.push(kind);
+  }
+  return order;
+}
+
+// The grid's row order: the reward type order when one is set, else the
+// default, limited to the kinds the platform has.
+export function rewardKindRows(filter: RewardFilter, platform: Platform): RewardKind[] {
+  const supported = PLATFORM_REWARD_KINDS[platform];
+  return (filter.kindOrder ?? REWARD_KIND_PRIORITY).filter((kind) => supported.includes(kind));
+}
+
+// The filter with reward type order turned on, starting from the default
+// order, or off. Off forgets the order.
+export function withKindOrder(filter: RewardFilter, platform: Platform, on: boolean): RewardFilter {
+  const rest = { ...filter };
+  delete rest.kindOrder;
+  if (!on) return rest;
+  const order = normalizeKindOrder([...REWARD_KIND_PRIORITY], platform);
+  return order ? { ...rest, kindOrder: order } : rest;
+}
+
+// The filter with `kind` moved one place up (-1) or down (1) in its reward
+// type order. Unchanged when ordering is off or the kind is already at that end.
+export function moveKindInOrder(
+  filter: RewardFilter,
+  kind: RewardKind,
+  offset: -1 | 1,
+): RewardFilter {
+  const order = filter.kindOrder;
+  if (!order) return filter;
+  const index = order.indexOf(kind);
+  const target = index + offset;
+  if (index === -1 || target < 0 || target >= order.length) return filter;
+  const next = [...order];
+  [next[index], next[target]] = [next[target], next[index]];
+  return { ...filter, kindOrder: next };
 }
 
 export function isRewardFilterNarrowed(filter: RewardFilter, platform: Platform): boolean {
