@@ -83,6 +83,7 @@ import { pausedForManualWatch } from "./manualWatch";
 import { pausedBySchedule } from "./watchPause";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCadence";
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
+import { heldLogins, noProgressEntries } from "./noProgressHold";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { watchStreakChannelsFor } from "@lurkloot/shared/settings";
 import {
@@ -268,6 +269,98 @@ function channelPreferenceScore(
   return 2;
 }
 
+// The Watchlist logins "Prefer followed and Watchlist channels" ranks first,
+// empty when the setting is off.
+function preferredWatchlist(platform: Platform, settings: EngineSettings): ReadonlySet<string> {
+  if (!settings.preferKnownChannels) return new Set<string>();
+  return new Set(
+    settings.platform[platform].watchlistChannels
+      .map((username) => username.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+// The followed logins the same setting ranks second. A platform without the
+// capability, or a failed lookup, degrades to no preference rather than losing
+// the tick. When the setting is off, the adapter method is never called at all,
+// so a user who disables it pays no extra request for it.
+async function preferredFollowedChannels(
+  settings: EngineSettings,
+  adapter: Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
+  signal?: AbortSignal,
+): Promise<ReadonlySet<string>> {
+  if (!settings.preferKnownChannels || !adapter.listFollowedChannels) return new Set<string>();
+  try {
+    const logins = await adapter.listFollowedChannels({ signal });
+    return new Set(logins.map((login) => login.trim().toLowerCase()).filter(Boolean));
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return new Set<string>();
+  }
+}
+
+// Whether "Prefer followed and Watchlist channels" ranks `candidate` above the
+// channel the current drop is farmed on. Selection applies that ranking when it
+// picks a channel; this applies it to a watch already running, so a known
+// channel that goes live for the same campaign takes over from a channel the
+// user does not know. Drop progress belongs to the account, not the channel, so
+// the move costs no watched minutes. It is only ever strictly better, so two
+// channels of the same rank never trade places back and forth.
+function knownChannelRanking(
+  previous: WatchSession,
+  settings: EngineSettings,
+  adapter: Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
+  signal?: AbortSignal,
+): {
+  // Whether any known channel could outrank the current one at all.
+  canBeOutranked: () => Promise<boolean>;
+  // The stop that hands the watch to `candidate`, or undefined to stay.
+  outranks: (candidate: ChannelCandidate) => Promise<KeepWatchingResult | undefined>;
+} {
+  const watchlist = preferredWatchlist(previous.platform, settings);
+  const currentLogin = previous.channel?.username.toLowerCase();
+  // A known channel the no-progress rotation just moved away from does not get
+  // the watch back while its hold lasts.
+  const stalled = new Set(
+    heldLogins(noProgressEntries(previous.noProgressChannels, previous), Date.now()),
+  );
+  let followed: Promise<ReadonlySet<string>> | undefined;
+  const followedLogins = () => {
+    followed ??= preferredFollowedChannels(settings, adapter, signal);
+    return followed;
+  };
+  const rankable = () =>
+    settings.preferKnownChannels && currentLogin !== undefined && !watchlist.has(currentLogin);
+  return {
+    async canBeOutranked() {
+      if (!rankable()) return false;
+      if (watchlist.size > 0) return true;
+      const logins = await followedLogins();
+      return logins.size > 0 && !logins.has(currentLogin!);
+    },
+    async outranks(candidate) {
+      if (!rankable()) return undefined;
+      const login = candidate.username.toLowerCase();
+      if (login === currentLogin || stalled.has(login)) return undefined;
+      // The allow list outranks preference in selection too: a channel outside
+      // it may not earn the drop at all, so it never takes over from one inside.
+      if (previous.channel?.isAclMatch && !candidate.isAclMatch) return undefined;
+      if (watchlist.has(login)) {
+        return stopWatching(
+          `Watchlist channel ${candidate.username} is live for the current campaign`,
+          "higher_priority_watchlist",
+        );
+      }
+      const logins = await followedLogins();
+      if (!logins.has(login) || logins.has(currentLogin!)) return undefined;
+      return stopWatching(
+        `Followed channel ${candidate.username} is live for the current campaign`,
+        "target_changed",
+      );
+    },
+  };
+}
+
 export async function chooseCampaignDecision(
   platform: Platform,
   campaigns: DropCampaign[],
@@ -282,10 +375,13 @@ export async function chooseCampaignDecision(
   >,
   signal?: AbortSignal,
   reportMetrics?: (metrics: { campaignsChecked: number; candidatesChecked: number }) => void,
-  // Lowercased usernames to pass over this tick because they just failed to earn
-  // progress. Advisory, not an exclusion: a campaign whose only candidate is
-  // skipped keeps it, since rotating to nothing is worse than a slow channel.
-  skipChannels?: ReadonlySet<string>,
+  // Lowercased usernames to pass over this tick because they failed to earn
+  // progress, for every campaign or (as a function) per campaign and reward.
+  // Advisory, not an exclusion: a campaign whose only candidate is skipped
+  // keeps it, since rotating to nothing is worse than a slow channel.
+  skipChannelsFor?:
+    | ReadonlySet<string>
+    | ((campaign: DropCampaign, reward: DropReward) => ReadonlySet<string> | undefined),
   includeIdleWatchlist = true,
   // Maintained watch-streak rows (#897). Every Idle choice reads the same plan.
   streaks: IdleWatchlistStreakPlan = NO_WATCH_STREAKS,
@@ -302,30 +398,13 @@ export async function chooseCampaignDecision(
   let campaignsChecked = 0;
   let candidatesChecked = 0;
   const generalCandidatesByCategory = new Map<string, ChannelCandidate[]>();
-  const idleWatchlist = settings.preferKnownChannels
-    ? new Set(
-        settings.platform[platform].watchlistChannels
-          .map((username) => username.trim().toLowerCase())
-          .filter(Boolean),
-      )
-    : new Set<string>();
+  const idleWatchlist = preferredWatchlist(platform, settings);
   // Resolved at most once per decision (campaigns are looped, and the follow list
   // does not change between them) and only when a candidate list is long enough
-  // for the preference to matter. A platform without the capability, or a failed
-  // lookup, degrades to no preference rather than losing the tick. When the
-  // setting is off, the adapter method is never called at all — not just
-  // ignored — so a user who disables it pays no extra request for it.
+  // for the preference to matter.
   let followedChannels: ReadonlySet<string> | undefined;
   const resolveFollowedChannels = async (): Promise<ReadonlySet<string>> => {
-    if (followedChannels) return followedChannels;
-    followedChannels = new Set<string>();
-    if (!settings.preferKnownChannels || !adapter.listFollowedChannels) return followedChannels;
-    try {
-      const logins = await adapter.listFollowedChannels({ signal });
-      followedChannels = new Set(logins.map((login) => login.trim().toLowerCase()).filter(Boolean));
-    } catch (error) {
-      if (signal?.aborted) throw error;
-    }
+    followedChannels ??= await preferredFollowedChannels(settings, adapter, signal);
     return followedChannels;
   };
   const finish = (decision: WatchDecision): WatchDecision => {
@@ -390,6 +469,8 @@ export async function chooseCampaignDecision(
     // below can reject every other candidate — all offline, wrong category — and
     // a stalled channel still beats no channel, so they stay reachable as a last
     // resort instead of costing the campaign the whole tick.
+    const skipChannels =
+      typeof skipChannelsFor === "function" ? skipChannelsFor(campaign, reward) : skipChannelsFor;
     const skipped = skipChannels?.size
       ? deduplicated.filter((candidate) => skipChannels.has(candidate.username.toLowerCase()))
       : [];
@@ -877,6 +958,60 @@ function sessionForDecision(
   return retainTablessHeartbeat(previous, next);
 }
 
+// How long a channel the no-progress rotation left stays unable to take the
+// watch back. Not the whole reward: a stall is offlineRetryLimit flat progress
+// readings (three by default), and platforms report progress late often enough that a channel which earns
+// gets marked too. Each further stall on the same channel for the same reward
+// doubles the hold, up to NO_PROGRESS_HOLD_MAX_MS: a campaign can earn on
+// fewer channels than its allow list says (one restricted only in its
+// description, "Tune into <channel>'s stream"), and retrying such a channel
+// every half hour cost minutes each time. A channel that earns once clears its
+// record.
+const NO_PROGRESS_HOLD_MS = 30 * 60_000;
+const NO_PROGRESS_HOLD_MAX_MS = 4 * 60 * 60_000;
+
+// The no-progress record for the session `next` (read by knownChannelRanking,
+// selectWatchTarget and discovery). A channel the rotation moves away from this tick gets
+// a hold twice as long as its last one. One it stays on, because nothing else
+// qualified, gets none: the watch never left it. The channel watched since the
+// last reading loses its entry once that reward earned a minute on it, even
+// when the watch moves away on the same tick.
+function nextNoProgressChannels(
+  previous: WatchSession,
+  retention: Pick<WatchRetention, "reasonCode">,
+  next: WatchSession,
+  campaigns: readonly DropCampaign[],
+  now = Date.now(),
+): WatchSession["noProgressChannels"] {
+  const { campaignId, rewardId } = next;
+  // Nothing farmed this tick, for example while every channel is offline: the
+  // record keeps its own scope, and the next watch keeps it only when that is
+  // the same reward.
+  if (next.status !== "watching" || !campaignId || !rewardId) return previous.noProgressChannels;
+  const entries = new Map(
+    noProgressEntries(previous.noProgressChannels, next).map(
+      (entry) => [entry.login, entry] as const,
+    ),
+  );
+  const sameReward = previous.campaignId === campaignId && previous.rewardId === rewardId;
+  const leaving = previous.channel?.username.toLowerCase();
+  const moved = previous.channel?.url !== next.channel?.url;
+  if (retention.reasonCode === "no_progress" && leaving && sameReward && moved) {
+    const prior = entries.get(leaving);
+    const stalls = (typeof prior?.stalls === "number" ? prior.stalls : 0) + 1;
+    const hold = Math.min(NO_PROGRESS_HOLD_MS * 2 ** (stalls - 1), NO_PROGRESS_HOLD_MAX_MS);
+    entries.set(leaving, {
+      login: leaving,
+      until: new Date(now + hold).toISOString(),
+      stalls,
+    });
+  }
+  // lastWatchedMinutes is only carried while the channel stays the same, so
+  // progress since that reading was earned on `leaving`.
+  if (leaving && sameReward && watchProgress(campaigns, previous).advanced) entries.delete(leaving);
+  return entries.size > 0 ? { campaignId, rewardId, channels: [...entries.values()] } : undefined;
+}
+
 function retainTablessHeartbeat(previous: WatchSession, next: WatchSession): WatchSession {
   const previousContextKey = heartbeatContextKey(previous);
   const nextContextKey = heartbeatContextKey(next);
@@ -972,10 +1107,22 @@ async function selectWatchTarget(
     retention = currentWatch.keep;
     candidatesChecked += 1;
   } else {
-    const stalled =
+    // The channel that just stalled goes last for every campaign. For the
+    // reward it stalled on, so does every channel whose no-progress hold has
+    // not expired, so the hold applies to selection and not only to takeover.
+    const justStalled =
       currentWatch?.keep.reasonCode === "no_progress" && previous.channel
-        ? new Set([previous.channel.username.toLowerCase()])
+        ? previous.channel.username.toLowerCase()
         : undefined;
+    // Scoped by the record itself, which outlives an idle stretch.
+    const record = previous.noProgressChannels;
+    const held = heldLogins(noProgressEntries(record, record ?? {}), Date.now());
+    const stalled = (campaign: DropCampaign, reward: DropReward) => {
+      const logins = new Set(justStalled ? [justStalled] : []);
+      if (campaign.id === record?.campaignId && reward.id === record.rewardId)
+        for (const login of held) logins.add(login);
+      return logins;
+    };
     decision = await chooseCampaignDecision(
       platform,
       campaigns,
@@ -2371,6 +2518,7 @@ export async function* decidePlatformTick(
       tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
     }
     const session = sessionForDecision(decision, previous, shouldKeep);
+    session.noProgressChannels = nextNoProgressChannels(previous, shouldKeep, session, campaigns);
     session.supplementalWatch = supplemental
       ? { id: supplemental.id, tablessOnly: true }
       : undefined;
@@ -2835,7 +2983,8 @@ async function evaluatePreferredCurrentWatch(
   previous: WatchSession,
   campaigns: readonly DropCampaign[],
   settings: EngineSettings,
-  adapter: Pick<PlatformAdapter, "checkChannel">,
+  adapter: Pick<PlatformAdapter, "listCandidateChannels" | "checkChannel"> &
+    Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
   signal?: AbortSignal,
 ): Promise<
   | {
@@ -2875,7 +3024,39 @@ async function evaluatePreferredCurrentWatch(
     reasonCode: "keeping_current_watch",
   };
   const keep = await shouldKeepWatching(previous, decision, campaigns, settings, adapter, signal);
+  // The search this skips is also where "Prefer followed and Watchlist
+  // channels" picks the channel. When a known channel outranks the current one
+  // and is live for this campaign, run the search, so it is picked and
+  // shouldKeepWatching lets the watch move to it.
+  if (
+    keep.keep
+    && (await knownChannelLiveForCampaign(previous, preferredCampaign, settings, adapter, signal))
+  )
+    return undefined;
   return { decision, keep };
+}
+
+async function knownChannelLiveForCampaign(
+  previous: WatchSession,
+  campaign: DropCampaign,
+  settings: EngineSettings,
+  adapter: Pick<PlatformAdapter, "listCandidateChannels" | "checkChannel"> &
+    Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const ranking = knownChannelRanking(previous, settings, adapter, signal);
+  if (!(await ranking.canBeOutranked())) return false;
+  const platformSettings = settings.platform[previous.platform];
+  const watchCampaign = campaignForWatching(campaign, platformSettings);
+  const excluded = platformSettings.excludedChannels ?? [];
+  for (const candidate of await adapter.listCandidateChannels(watchCampaign, { signal })) {
+    signal?.throwIfAborted();
+    if (excluded.includes(candidate.username.toLowerCase())) continue;
+    if (!(await ranking.outranks(candidate))) continue;
+    const check = await adapter.checkChannel(candidate, { campaign: watchCampaign, signal });
+    if (check.live && check.categoryMatches && check.campaignMatches !== false) return true;
+  }
+  return false;
 }
 
 type KeepWatchingResult = {
@@ -2907,7 +3088,8 @@ async function shouldKeepWatching(
   nextDecision: WatchDecision,
   campaigns: readonly DropCampaign[],
   settings: EngineSettings,
-  adapter: Pick<PlatformAdapter, "checkChannel">,
+  adapter: Pick<PlatformAdapter, "checkChannel"> &
+    Partial<Pick<PlatformAdapter, "listFollowedChannels">>,
   signal?: AbortSignal,
 ): Promise<KeepWatchingResult> {
   if (!previous.channel || previous.status !== "watching") {
@@ -2959,6 +3141,20 @@ async function shouldKeepWatching(
     changedTarget && nextDecision.action === "fallback" && !previous.campaignId;
   if (differentFallbackAvailable) {
     return stopWatching("Higher priority Watchlist channel available", "higher_priority_watchlist");
+  }
+
+  // The same drop on a channel the user knows: with "Prefer followed and
+  // Watchlist channels" on, the known channel takes over.
+  if (
+    changedTarget
+    && nextDecision.action === "watch"
+    && nextDecision.campaign?.id === previous.campaignId
+    && nextDecision.channel
+  ) {
+    const preferred = await knownChannelRanking(previous, settings, adapter, signal).outranks(
+      nextDecision.channel,
+    );
+    if (preferred) return preferred;
   }
 
   const check = await adapter.checkChannel(previous.channel, {

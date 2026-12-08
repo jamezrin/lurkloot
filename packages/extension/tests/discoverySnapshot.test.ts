@@ -7,8 +7,10 @@ import {
   type DiscoveryRefreshResult,
 } from "@lurkloot/core/discoverySnapshot";
 import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
+import type { ChannelCheckRequest } from "@lurkloot/core/adapter";
 import type {
   ChannelCandidate,
+  ChannelCheck,
   DropCampaign,
   Platform,
   SchedulerState,
@@ -886,6 +888,128 @@ describe("collectDiscoverySnapshot", () => {
 
     expect(result.followedChannels).toEqual([]);
     expect(listFollowedChannels).not.toHaveBeenCalled();
+  });
+
+  describe("channels the no-progress rotation leaves", () => {
+    // Kick's batch checks a campaign's ordinary candidates in order and stops
+    // at the first live one. With the stalling current channel first, a third
+    // channel was never observed, so the scheduler could only fall back to the
+    // channel it was moving away from or to one on hold. The current channel
+    // must still be observed, though: offline detection reads its liveness,
+    // and an unobserved current channel reads as live.
+    const campaign: DropCampaign = {
+      id: "campaign",
+      platform: "kick",
+      name: "Campaign",
+      status: "active",
+      startsAt: new Date(0).toISOString(),
+      endsAt: new Date(10_000_000).toISOString(),
+      rewards: [],
+    };
+    const candidate = (username: string): ChannelCandidate => ({
+      platform: "kick",
+      username,
+      displayName: username,
+      url: `https://kick.com/${username}`,
+    });
+    const current = candidate("current");
+    const held = candidate("held");
+    const other = candidate("other");
+
+    async function observed(
+      session: NonNullable<SchedulerState["sessions"]["kick"]>,
+      offline: string[] = [],
+    ) {
+      const checkChannels = vi.fn(async (requests: ChannelCheckRequest[]) => {
+        const checks: Array<ChannelCheck | undefined> = [];
+        let satisfied = false;
+        for (const request of requests) {
+          if (satisfied && !request.alwaysCheck) {
+            checks.push(undefined);
+            continue;
+          }
+          const live = !offline.includes(request.channel.username);
+          checks.push({ live, categoryMatches: true, candidate: request.channel });
+          if (live && !request.alwaysCheck) satisfied = true;
+        }
+        return { checks, uniqueChannelChecks: checks.filter(Boolean).length };
+      });
+      const adapter = {
+        platform: "kick" as const,
+        refreshCampaigns: vi.fn(async () => [campaign]),
+        listCandidateChannels: vi.fn(async () => [held, current, other]),
+        checkChannel: vi.fn(),
+        checkChannels,
+        selectCandidateChannel: undefined,
+      };
+      const result = await collectDiscoverySnapshot(
+        adapter,
+        session,
+        new AbortController().signal,
+        () => 1_000,
+        false,
+      );
+      return result.campaigns[0]?.candidates.map(
+        ({ candidate, live }) => `${candidate.username}${live ? "" : " (offline)"}`,
+      );
+    }
+
+    const watchingCurrent = (
+      extra: Partial<NonNullable<SchedulerState["sessions"]["kick"]>> = {},
+    ): NonNullable<SchedulerState["sessions"]["kick"]> => ({
+      platform: "kick",
+      status: "watching",
+      channel: current,
+      campaignId: campaign.id,
+      rewardId: "reward",
+      offlineChecks: 0,
+      playbackChecks: 0,
+      ...extra,
+    });
+
+    it("checks the current channel first while it earns", async () => {
+      expect(await observed(watchingCurrent())).toEqual(["current"]);
+    });
+
+    const stallingWithHeld = () =>
+      watchingCurrent({
+        noProgressChecks: 1,
+        noProgressChannels: {
+          campaignId: campaign.id,
+          rewardId: "reward",
+          channels: [{ login: "held", until: new Date(2_000).toISOString(), stalls: 1 }],
+        },
+      });
+
+    it("reaches past the current channel once it stops earning, and leaves held ones last", async () => {
+      expect(await observed(stallingWithHeld())).toEqual(["current", "other"]);
+    });
+
+    it("still observes the current channel going offline while it stops earning", async () => {
+      expect(await observed(stallingWithHeld(), ["current"])).toEqual([
+        "current (offline)",
+        "other",
+      ]);
+    });
+
+    it("reaches a held channel when nothing else is live", async () => {
+      expect(await observed(stallingWithHeld(), ["other"])).toEqual([
+        "current",
+        "other (offline)",
+        "held",
+      ]);
+    });
+
+    it("checks a channel whose hold has expired in its usual place", async () => {
+      const session = watchingCurrent({
+        noProgressChannels: {
+          campaignId: campaign.id,
+          rewardId: "reward",
+          channels: [{ login: "held", until: new Date(500).toISOString(), stalls: 1 }],
+        },
+      });
+      expect(await observed(session)).toEqual(["current"]);
+    });
   });
 
   it("keeps Kick channel-specific eligibility unknown", async () => {

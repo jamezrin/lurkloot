@@ -32,6 +32,7 @@
     "./background/notifications": "./src/background/notifications.ts",
     "./heartbeatCadence": "./src/core/heartbeatCadence.ts",
     "./discoverySnapshot": "./src/core/discoverySnapshot.ts",
+    "./noProgressHold": "./src/core/noProgressHold.ts",
     "./watchStreaks": "./src/core/watchStreaks.ts",
     "./adapter": "./src/platforms/adapter.ts",
     "./twitch": "./src/platforms/twitch/index.ts",
