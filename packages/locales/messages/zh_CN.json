@@ -1943,6 +1943,9 @@
   "extensionFortniteHint": {
     "message": "收集精灵并获取阶段奖励。"
   },
+  "extensionAlienwareHint": {
+    "message": "从其主播处获取 Alienware Arena 积分（ARP），最多可达每日上限。你的 Twitch 账号必须已与 Arena 绑定。"
+  },
   "extensionIdentityRequired": {
     "message": "关联扩展账户"
   },
@@ -1979,6 +1982,9 @@
   "extensionCaptureProgress": {
     "message": "收集进度：$1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "今日：$1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "允许 Fortnite 攻占"
   },
@@ -2005,6 +2011,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "观看时长已完成"
+  },
+  "extensionDailyCapComplete": {
+    "message": "已达每日上限"
   },
   "extensionUnopenedPacks": {
     "message": "未打开的卡包：$1"
@@ -2053,6 +2062,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "观看连续记录"
@@ -2110,6 +2122,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "没有已屏蔽的游戏。点击游戏上的 ⊘ 可让它在两种模式下都不被挂机。"

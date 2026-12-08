@@ -1943,6 +1943,9 @@
   "extensionFortniteHint": {
     "message": "Collectez des sprites et obtenez les récompenses des phases."
   },
+  "extensionAlienwareHint": {
+    "message": "Gagnez des points Alienware Arena (ARP) auprès de ses streamers, jusqu'au plafond quotidien. Votre compte Twitch doit être lié à Arena."
+  },
   "extensionIdentityRequired": {
     "message": "Liez votre compte à l’extension"
   },
@@ -1979,6 +1982,9 @@
   "extensionCaptureProgress": {
     "message": "Collection : $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "Aujourd'hui : $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Autoriser les attaques Fortnite"
   },
@@ -2005,6 +2011,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "Temps de visionnage terminé"
+  },
+  "extensionDailyCapComplete": {
+    "message": "Plafond quotidien atteint"
   },
   "extensionUnopenedPacks": {
     "message": "Packs non ouverts : $1"
@@ -2053,6 +2062,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "Séries de visionnage"
@@ -2110,6 +2122,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "Rien n'est bloqué. Utilisez le ⊘ d'un jeu pour l'exclure du farming dans les deux modes."

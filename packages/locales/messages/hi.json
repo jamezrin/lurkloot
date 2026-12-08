@@ -1943,6 +1943,9 @@
   "extensionFortniteHint": {
     "message": "स्प्राइट इकट्ठा करें और चरण पुरस्कार पाएँ।"
   },
+  "extensionAlienwareHint": {
+    "message": "इसके स्ट्रीमर्स से Alienware Arena पॉइंट्स (ARP) कमाएँ, रोज़ की सीमा तक। आपका Twitch अकाउंट Arena से लिंक होना चाहिए।"
+  },
   "extensionIdentityRequired": {
     "message": "अपना एक्सटेंशन खाता लिंक करें"
   },
@@ -1979,6 +1982,9 @@
   "extensionCaptureProgress": {
     "message": "संग्रह: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "आज: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Fortnite टेकओवर की अनुमति दें"
   },
@@ -2005,6 +2011,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "देखने का समय पूरा हुआ"
+  },
+  "extensionDailyCapComplete": {
+    "message": "दैनिक सीमा पूरी हुई"
   },
   "extensionUnopenedPacks": {
     "message": "बंद पैक: $1"
@@ -2053,6 +2062,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "वॉच स्ट्रीक्स"
@@ -2110,6 +2122,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "कुछ भी ब्लॉक नहीं है। किसी गेम पर ⊘ दबाएँ ताकि वह दोनों मोड में फ़ार्म न हो।"

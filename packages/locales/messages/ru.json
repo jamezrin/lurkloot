@@ -1943,6 +1943,9 @@
   "extensionFortniteHint": {
     "message": "Собирайте спрайты и получайте награды этапов."
   },
+  "extensionAlienwareHint": {
+    "message": "Зарабатывайте очки Alienware Arena (ARP) у их стримеров, до дневного лимита. Ваш аккаунт Twitch должен быть привязан к Arena."
+  },
   "extensionIdentityRequired": {
     "message": "Привяжите аккаунт расширения"
   },
@@ -1979,6 +1982,9 @@
   "extensionCaptureProgress": {
     "message": "Коллекция: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "Сегодня: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Разрешить атаки Fortnite"
   },
@@ -2005,6 +2011,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "Время просмотра выполнено"
+  },
+  "extensionDailyCapComplete": {
+    "message": "Дневной лимит достигнут"
   },
   "extensionUnopenedPacks": {
     "message": "Неоткрытые наборы: $1"
@@ -2053,6 +2062,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "Серии просмотра"
@@ -2110,6 +2122,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "Ничего не заблокировано. Нажмите ⊘ у игры, чтобы её не фармили ни в одном режиме."

@@ -1943,6 +1943,9 @@
   "extensionFortniteHint": {
     "message": "Kumpulkan sprite dan dapatkan hadiah fase."
   },
+  "extensionAlienwareHint": {
+    "message": "Dapatkan poin Alienware Arena (ARP) dari streamer-nya, sampai batas harian. Akun Twitch Anda harus terhubung ke Arena."
+  },
   "extensionIdentityRequired": {
     "message": "Tautkan akun ekstensi Anda"
   },
@@ -1979,6 +1982,9 @@
   "extensionCaptureProgress": {
     "message": "Koleksi: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "Hari ini: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Izinkan takeover Fortnite"
   },
@@ -2005,6 +2011,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "Waktu tonton selesai"
+  },
+  "extensionDailyCapComplete": {
+    "message": "Batas harian tercapai"
   },
   "extensionUnopenedPacks": {
     "message": "Pak belum dibuka: $1"
@@ -2053,6 +2062,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "Streak menonton"
@@ -2110,6 +2122,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "Tidak ada yang diblokir. Pakai ⊘ pada game agar tidak di-farm di kedua mode."

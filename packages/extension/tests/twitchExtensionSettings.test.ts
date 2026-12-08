@@ -11,6 +11,7 @@ describe("shared provider settings", () => {
     expect(mergeSettings(undefined).twitchExtensions).toEqual({
       nopixel: { enabled: false, autoOpenPacks: false },
       fortnite: { enabled: false, allowTakeovers: false },
+      alienware: { enabled: false },
     });
     expect(mergeSettings(undefined).tablessMode).toBe(true);
     expect(mergeEngineSettings(DEFAULT_SETTINGS).twitchExtensions).toEqual(
@@ -25,11 +26,13 @@ describe("shared provider settings", () => {
       twitchExtensions: {
         nopixel: { enabled: true, autoOpenPacks: false },
         fortnite: { enabled: false },
+        alienware: { enabled: true },
       },
     });
     expect(patched.twitchExtensions).toEqual({
       nopixel: { enabled: true, autoOpenPacks: false },
       fortnite: { enabled: false, allowTakeovers: true },
+      alienware: { enabled: true },
     });
   });
   it("drops unknown/credential keys and normalizes malformed values", () => {

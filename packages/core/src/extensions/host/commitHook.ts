@@ -25,6 +25,7 @@ function settingsChangeInvalidates(previous: EngineSettings, next: EngineSetting
     || previous.platform.twitch.enabled !== next.platform.twitch.enabled
     || previous.twitchExtensions.nopixel.enabled !== next.twitchExtensions.nopixel.enabled
     || previous.twitchExtensions.fortnite.enabled !== next.twitchExtensions.fortnite.enabled
+    || previous.twitchExtensions.alienware.enabled !== next.twitchExtensions.alienware.enabled
     || previous.twitchExtensions.nopixel.autoOpenPacks
       !== next.twitchExtensions.nopixel.autoOpenPacks
     || previous.twitchExtensions.fortnite.allowTakeovers

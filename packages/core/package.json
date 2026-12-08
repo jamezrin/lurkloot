@@ -77,6 +77,8 @@
     "./extensions/host/transport": "./src/extensions/host/transport.ts",
     "./extensions/nopixel/driver": "./src/extensions/nopixel/driver.ts",
     "./extensions/fortnite/driver": "./src/extensions/fortnite/driver.ts",
+    "./extensions/alienware/driver": "./src/extensions/alienware/driver.ts",
+    "./extensions/alienware/state": "./src/extensions/alienware/state.ts",
     "./extensions/fortnite/socket": "./src/extensions/fortnite/socket.ts"
   },
   "scripts": {

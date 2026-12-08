@@ -369,6 +369,7 @@ describe("i18n", () => {
       // Provider names, which are brands and never translated.
       "navNoPixel",
       "navFortnite",
+      "navAlienware",
       // "Watchlist" is the German and Polish word too.
       "navWatchlist",
       "watchlistTab",
@@ -378,6 +379,7 @@ describe("i18n", () => {
       // Watch-source labels include provider brands and the common Drops term.
       "watchSourceNoPixel",
       "watchSourceFortnite",
+      "watchSourceAlienware",
       "watchSourceDrops",
       // Brand-only store screenshot eyebrow.
       "screenshotHeroEyebrow",

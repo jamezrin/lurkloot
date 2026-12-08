@@ -30,6 +30,7 @@ function expectCarriedOver(settings: Pick<ReturnType<typeof mergeSettings>, "pla
     "drops",
     "nopixel",
     "fortnite",
+    "alienware",
   ]);
   expect(settings.platform.kick.watchlistChannels).toEqual(["gamma"]);
   expect(settings.platform.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
@@ -45,7 +46,14 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
       twitch: {
         watchlistChannels: ["alpha", "beta"],
         watchlistStreakChannels: ["beta"],
-        watchSourcePriority: ["watchlist", "watch_streaks", "drops", "nopixel", "fortnite"],
+        watchSourcePriority: [
+          "watchlist",
+          "watch_streaks",
+          "drops",
+          "nopixel",
+          "fortnite",
+          "alienware",
+        ],
       },
       kick: { watchlistChannels: ["gamma"], watchSourcePriority: ["watchlist", "drops"] },
     });
@@ -86,6 +94,7 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
       "drops",
       "nopixel",
       "fortnite",
+      "alienware",
     ]);
   });
 

@@ -448,7 +448,14 @@ describe("deadline feasibility setting", () => {
       {
         platform: {
           twitch: {
-            watchSourcePriority: ["watch_streaks", "nopixel", "drops", "fortnite", "watchlist"],
+            watchSourcePriority: [
+              "watch_streaks",
+              "nopixel",
+              "drops",
+              "fortnite",
+              "alienware",
+              "watchlist",
+            ],
           },
         },
       },

@@ -47,6 +47,10 @@ export function createCliTwitchExtensionLane(options: {
       // Headless consent is the provider's own enabled setting, checked by core
       // before discovery and session creation. No browser grant is required.
       permissions: { request: async () => true, contains: async () => true },
+      // A provider's own channel page (Alienware Arena's live list). It
+      // carries no credentials, so it may follow the redirect to a regional
+      // host; discovery refuses one that leaves the provider's site.
+      fetch: (url, init) => fetch(url, init),
       drivers: createTwitchExtensionDrivers({
         fetch: (url, init) => fetch(url, { ...init, redirect: "error" }),
         createSocket: sockets.createSocket,

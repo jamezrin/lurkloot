@@ -465,7 +465,7 @@ function messageFieldError(
         && twitchExtensionProvider(value.provider)
         && typeof value.enabled === "boolean"
         ? undefined
-        : "setTwitchExtensionEnabled needs provider nopixel or fortnite and a boolean enabled";
+        : "setTwitchExtensionEnabled needs provider nopixel, fortnite or alienware and a boolean enabled";
     case "testNotificationChannel":
       return isNotificationChannelId(value.channel)
         ? undefined

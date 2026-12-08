@@ -7,6 +7,7 @@ import {
   Clock3,
   Gamepad2,
   Eye,
+  Coins,
   Gift,
   ListChecks,
   Package,
@@ -37,6 +38,7 @@ export type PopupView =
   | "watchlist"
   | "nopixel"
   | "fortnite"
+  | "alienware"
   | "activity"
   | "settings";
 
@@ -68,10 +70,11 @@ const EXTENSION_ITEMS: NavItem[] = (
   [
     { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
     { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
+    { view: "alienware", labelKey: "navAlienware", icon: Coins, platform: "twitch" },
   ] satisfies NavItem[]
 ).filter((item) => !isTwitchExtensionProviderRetired(item.view));
 // Every provider view, retired ones included, for the capability fallback.
-const ALL_EXTENSION_VIEWS: ReadonlySet<PopupView> = new Set(["nopixel", "fortnite"]);
+const ALL_EXTENSION_VIEWS: ReadonlySet<PopupView> = new Set(["nopixel", "fortnite", "alienware"]);
 const OTHER_ITEMS: NavItem[] = [{ view: "watchlist", labelKey: "navWatchlist", icon: Eye }];
 const SOURCE_ITEMS: NavItem[] = [...EXTENSION_ITEMS, ...OTHER_ITEMS];
 
@@ -81,6 +84,7 @@ const WATCH_SOURCE_VIEWS: Record<WatchSourceId, PopupView> = {
   drops: "queue",
   nopixel: "nopixel",
   fortnite: "fortnite",
+  alienware: "alienware",
   // Watch streaks are rows of the watchlist, so they share its view.
   watch_streaks: "watchlist",
   watchlist: "watchlist",

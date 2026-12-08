@@ -313,7 +313,7 @@ describe("popup workspace shell", () => {
     go(container, "fortnite");
 
     const place = container.querySelector("[data-watch-source-place='fortnite']");
-    expect(place?.textContent).toContain("4 of 5");
+    expect(place?.textContent).toContain("4 of 6");
     expect(place?.textContent).toContain("Watch streaks, Drops, NoPixelV");
 
     act(() => place!.querySelector<HTMLButtonElement>("button")!.click());

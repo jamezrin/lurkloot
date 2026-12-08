@@ -12,7 +12,14 @@ import { mergeSettings } from "@lurkloot/shared/settings";
 
 const defaultSourceSettings = {
   twitch: {
-    watchSourcePriority: ["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"],
+    watchSourcePriority: [
+      "watch_streaks",
+      "drops",
+      "nopixel",
+      "fortnite",
+      "alienware",
+      "watchlist",
+    ],
   },
   kick: { watchSourcePriority: ["drops", "watchlist"] },
 };
@@ -133,7 +140,14 @@ describe("migration 1: legacy aliases", () => {
       platform: {
         twitch: {
           watchlistChannels: ["Legacy"],
-          watchSourcePriority: ["watch_streaks", "watchlist", "drops", "nopixel", "fortnite"],
+          watchSourcePriority: [
+            "watch_streaks",
+            "watchlist",
+            "drops",
+            "nopixel",
+            "fortnite",
+            "alienware",
+          ],
         },
         kick: {
           watchlistChannels: ["KickLegacy"],

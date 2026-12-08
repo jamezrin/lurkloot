@@ -32,7 +32,7 @@ const reasons: readonly TwitchExtensionReasonCode[] = [
   "provider-error",
   "connecting",
 ];
-const progressKeys = ["daily-pack", "phase-captures", "phase-score", "rewards"];
+const progressKeys = ["daily-pack", "phase-captures", "phase-score", "rewards", "daily-arp"];
 const pendingKeys = ["giveaway", "participation", "completion", "takeover", "account-link"];
 const credentialKey = /jwt|token|auth|secret|session|epicDeviceId/i;
 const jwtValue = /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/;

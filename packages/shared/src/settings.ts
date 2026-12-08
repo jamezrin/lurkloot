@@ -63,6 +63,7 @@ export type SettingsPatch = Partial<
   twitchExtensions?: {
     nopixel?: Partial<ExtensionSettings["twitchExtensions"]["nopixel"]>;
     fortnite?: Partial<ExtensionSettings["twitchExtensions"]["fortnite"]>;
+    alienware?: Partial<ExtensionSettings["twitchExtensions"]["alienware"]>;
   };
   platform?: {
     twitch?: Partial<TwitchPlatformSettings>;
@@ -186,6 +187,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   twitchExtensions: {
     nopixel: { enabled: false, autoOpenPacks: false },
     fortnite: { enabled: false, allowTakeovers: false },
+    alienware: { enabled: false },
   },
   offlineRetryLimit: 3,
   tablessFallbackFailureLimit: 5,
@@ -403,6 +405,9 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         enabled: booleanOr(value?.twitchExtensions?.fortnite?.enabled, false),
         allowTakeovers: booleanOr(value?.twitchExtensions?.fortnite?.allowTakeovers, false),
       },
+      alienware: {
+        enabled: booleanOr(value?.twitchExtensions?.alienware?.enabled, false),
+      },
     },
     criticalFailurePromptEnabled: booleanOr(
       value?.criticalFailurePromptEnabled,
@@ -486,6 +491,7 @@ export function overlaySettingsPatch<S extends EngineSettings>(
       ...patch.twitchExtensions,
       nopixel: { ...current.twitchExtensions.nopixel, ...patch.twitchExtensions?.nopixel },
       fortnite: { ...current.twitchExtensions.fortnite, ...patch.twitchExtensions?.fortnite },
+      alienware: { ...current.twitchExtensions.alienware, ...patch.twitchExtensions?.alienware },
     },
     compatibility: {
       twitch: {

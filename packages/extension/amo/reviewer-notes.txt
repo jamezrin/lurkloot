@@ -12,7 +12,7 @@ PERMISSIONS
 - webRequest: reads the Client-Integrity header the user's own Twitch page sends to gql.twitch.tv, so reward claims can repeat it. Read only.
 - webRequestBlocking, declarativeNetRequestWithHostAccess: set the Origin header of requests and WebSockets the extension itself opens to Twitch and Kick to the platform's site (https://www.twitch.tv, https://kick.com). The platforms refuse a moz-extension:// origin. No other header is changed, and the webRequest listener only touches requests whose originUrl is the extension. Opted-in Fortnite rewards use that Twitch Extension's own frame origin for its backend socket.
 - alarms, storage, notifications: the scheduler tick, local settings and logs, and optional "reward earned" notifications.
-- Host permissions: Twitch and Kick, their CDNs (ttvnw.net video, jtvnw.net images, twitchcdn.net, live-video.net) and ext-twitch.tv. Two Twitch Extension reward providers are optional permissions, requested only when the user turns them on.
+- Host permissions: Twitch and Kick, their CDNs (ttvnw.net video, jtvnw.net images, twitchcdn.net, live-video.net) and ext-twitch.tv. Twitch Extension reward providers (NoPixel, Alienware Arena) are optional permissions, requested only when the user turns one on. Alienware Arena's grant is *.alienwarearena.com because its public streamer list redirects to a regional host (eu., na.); the extension sends that site no cookies.
 
 CREDENTIAL EXPORT
 Settings > Export credentials, after a confirmation, downloads a local JSON file holding the Twitch and Kick session cookies and Twitch's Kasada session cookie (KP_UIDz-ssn, read from k.twitchcdn.net), for the user's own Lurkloot command-line runtime. It is never sent anywhere and the extension itself never uses the Kasada cookie.

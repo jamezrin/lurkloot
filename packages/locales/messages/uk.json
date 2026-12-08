@@ -1943,6 +1943,9 @@
   "extensionFortniteHint": {
     "message": "Збирайте спрайти та отримуйте нагороди етапів."
   },
+  "extensionAlienwareHint": {
+    "message": "Отримуйте бали Alienware Arena (ARP) від їхніх стримерів, до денного ліміту. Ваш обліковий запис Twitch має бути пов’язаний з Arena."
+  },
   "extensionIdentityRequired": {
     "message": "Прив’язати обліковий запис розширення"
   },
@@ -1979,6 +1982,9 @@
   "extensionCaptureProgress": {
     "message": "Колекція: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "Сьогодні: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Дозволити захоплення Fortnite"
   },
@@ -2005,6 +2011,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "Час перегляду виконано"
+  },
+  "extensionDailyCapComplete": {
+    "message": "Денний ліміт досягнуто"
   },
   "extensionUnopenedPacks": {
     "message": "Не відкриті набори: $1"
@@ -2053,6 +2062,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "Серії перегляду"
@@ -2110,6 +2122,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "Нічого не заблоковано. Натисніть ⊘ біля гри, щоб не фармити її в жодному режимі."

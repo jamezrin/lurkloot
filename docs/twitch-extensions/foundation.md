@@ -148,6 +148,58 @@ LurkLoot follows the broadcast topic, `channel-ext-v1.<channelId>-nstuq90nghenyq
 
 Daily watch time accrues only while the viewer is in the channel's chat. A 2026-10-04 live A/B test showed this: during tabless farming the counter started climbing as soon as the channel's popout chat was opened. The vendor client has no presence heartbeat, and the streamer must connect their Twitch account so the backend can read the chatter list. NoPixelV therefore declares `needsChatPresence`, and the chat presence service joins the watched channel's chat (#683).
 
+## Alienware Arena evidence (#1075)
+
+Alienware Arena pays Arena points (ARP) for watching its approved Hive and
+Partner streamers while they are live, through the "Arena Rewards Tracker"
+Twitch extension (`ehc5ey5g9hoehi8ys54lr6eknomqgr`, 1.0.3, released). The
+viewer links their Twitch account in Arena's account settings and grants the
+tracker on a streamer's page once.
+
+The published client is one script, `js/rewards-tracker.js`, under
+`https://ehc5ey5g9hoehi8ys54lr6eknomqgr.ext-twitch.tv/ehc5ey5g9hoehi8ys54lr6eknomqgr/1.0.3/6de5133e7d34107435efbd87278535c9/`.
+On `Twitch.ext.onAuthorized` it polls
+`GET https://www.alienwarearena.com/twitch/extensions/track` every 60 seconds
+with `x-extension-jwt` and `x-extension-channel` headers, and shows the panel
+message named by the response's `state`. It reads nothing from the player or
+the page. Its panel (`twitch/extensions/rewards/panel.html`) has one message per
+state: `streamer_online`, `streamer_offline`, `grant_permission`,
+`daily_cap_reached`, `no_channel_found`, and `logged_out`, the default it hides
+only when `success` is true. While online it shows `userCurrentArp` of
+`userMaxArp` (15 when absent) and `timeWatched` minutes, and treats
+`userCurrentArp >= userMaxArp` as complete. It fetches no streamer list.
+
+A user capture on 2026-12-08 (Chrome, Spain) confirmed the request: a GET with
+no cookies, `Origin` the extension frame's, answered `200` with
+`access-control-allow-origin: *` from `www` directly. Before the grant the JWT
+had no `user_id` and the answer was `grant_permission`; after it the JWT had
+`user_id` and the answer was `streamer_online` with `userCurrentArp` rising
+0.4 a minute (`extraInfo.points: 0.4`) toward `userMaxArp: 15`. Arena's control
+center lists its streamers in three groups, "Arena Streamers" and "Hive" at 2x
+and "Partners" at the base 0.2 a minute; its logged-out `/twitch/live` page
+lists the same channels without groups. The Twitch teams `alienwarehive` and
+`alienwarenexus` hold some of them.
+
+A second capture the same evening followed one session for 56 minutes on one
+channel. Online answers rose 0.4 ARP a minute (1.6 at 3 minutes watched, 8 at
+19). The capture holds no bodies between minutes 20 and 52, where 0.4 a
+minute reaches 15 at about minute 37; from minute 52 every answer was
+`daily_cap_reached`, so the cap may arrive without an online answer that
+reports `userCurrentArp >= userMaxArp`. The capped answer carries only `success`, `state`, `message`
+("…Come back again tomorrow!") and `ttl: 59`, with no points, which is why the
+driver reports the last cap it saw. Every answer carries `ttl: 59`, matching the
+60-second poll.
+
+LurkLoot sends the same GET, so the extension presents no `Origin` and needs no
+header rewrite, and the CLI's Node fetch sends none either. It maps
+`grant_permission` and `logged_out` to `identity-required` (Account setup opens
+Arena's quest setup page), `streamer_offline` and `no_channel_found` to
+`channel-ineligible`, an online answer to `daily-arp` progress, and the cap to
+`rewards-complete`. A state the client does not know is a compatibility error,
+named once in a diagnostic. When Arena's day resets is not known yet; see
+"Daily caps" in the architecture document. Whether ARP keeps accruing with no
+Twitch tab at all, over hours, still needs a live check with a real account.
+
 ## Fortnite live schema evidence
 
 A disposable Chromium extension-origin page on 2026-09-13, with no Twitch tab,

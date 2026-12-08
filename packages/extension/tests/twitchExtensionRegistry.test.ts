@@ -15,6 +15,7 @@ describe("tabless Twitch Extension registry", () => {
     expect(twitchExtensionProviders.map((provider) => provider.backendOrigin)).toEqual([
       "https://nopixel.streamingtoolsmith.com/*",
       "https://backend.p-n6412w7dsu.exmggames.com/*",
+      "https://*.alienwarearena.com/*",
     ]);
     expect(twitchExtensionProviders[0].minRefreshIntervalMs).toBe(60_000);
     for (const provider of twitchExtensionProviders) {

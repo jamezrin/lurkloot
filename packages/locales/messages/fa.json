@@ -1943,6 +1943,9 @@
   "extensionFortniteHint": {
     "message": "اسپریت‌ها را جمع کنید و جایزه‌های هر مرحله را بگیرید."
   },
+  "extensionAlienwareHint": {
+    "message": "امتیاز Alienware Arena (ARP) را از استریمرهایش تا سقف روزانه کسب کنید. حساب توییچ شما باید به Arena متصل باشد."
+  },
   "extensionIdentityRequired": {
     "message": "حساب اکستنشن خود را پیوند دهید"
   },
@@ -1979,6 +1982,9 @@
   "extensionCaptureProgress": {
     "message": "مجموعه: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "امروز: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "اجازه تسخیرهای Fortnite"
   },
@@ -2005,6 +2011,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "زمان تماشا کامل شد"
+  },
+  "extensionDailyCapComplete": {
+    "message": "به سقف روزانه رسیدید"
   },
   "extensionUnopenedPacks": {
     "message": "بسته‌های بازنشده: $1"
@@ -2053,6 +2062,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "تداوم‌های تماشا"
@@ -2110,6 +2122,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "هیچ بازی‌ای مسدود نیست. برای کنار گذاشتن یک بازی از فارم در هر دو حالت، علامت ⊘ آن را بزنید."

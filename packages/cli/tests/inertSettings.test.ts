@@ -144,6 +144,9 @@ const BACKING: Record<string, Backing> = {
   "twitchExtensions.nopixel.autoOpenPacks": engine("NoPixel driver pack opening"),
   "twitchExtensions.fortnite.enabled": engine("supplemental source selection and driver admission"),
   "twitchExtensions.fortnite.allowTakeovers": engine("Fortnite driver takeover commands"),
+  "twitchExtensions.alienware.enabled": engine(
+    "supplemental source selection and driver admission",
+  ),
   ...Object.fromEntries(
     PLATFORMS.flatMap((platform) =>
       Object.entries(PER_PLATFORM).map(([key, backing]) => [

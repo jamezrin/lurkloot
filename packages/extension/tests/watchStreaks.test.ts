@@ -1235,7 +1235,15 @@ describe("watch-streak scheduling", () => {
       } as never).platform,
     ).toMatchObject({
       twitch: {
-        watchSourcePriority: ["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"],
+        // Merging alone appends Alienware Arena last; migration 13 places it.
+        watchSourcePriority: [
+          "watch_streaks",
+          "drops",
+          "nopixel",
+          "fortnite",
+          "watchlist",
+          "alienware",
+        ],
       },
       kick: { watchSourcePriority: ["watchlist", "drops"] },
     });
