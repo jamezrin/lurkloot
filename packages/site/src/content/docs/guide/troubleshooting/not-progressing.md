@@ -23,7 +23,7 @@ The extension only works while your browser is open and the computer is awake. T
 
 ## Does the channel count?
 
-A drop only counts on channels taking part in the campaign. Lurkloot checks every minute and moves on after three checks find the channel offline or streaming another game. If you think a channel should count and it does not, try turning on **Strict campaign availability** (Twitch), which uses only the channels Twitch lists.
+A drop only counts on channels taking part in the campaign. Lurkloot checks every minute and moves on after three checks find the channel offline or streaming another game. It also moves on when three checks in a row show no new progress, because some channels do not count even when they look right. A Watchlist or followed channel left this way is not used again for that reward for a while. See [Prefer followed and Watchlist channels](/guide/choosing/channels#prefer-followed-and-watchlist-channels). If you think a channel should count and it does not, try turning on **Strict campaign availability** (Twitch), which uses only the channels Twitch lists.
 
 ## Is background watching counting?
 
