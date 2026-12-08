@@ -581,8 +581,13 @@ const PROGRESS_STALE_MS = 3 * PROGRESS_FRESH_MS;
 // Reward campaigns start and end rarely; the listing is not worth a request on
 // every tick.
 export const LISTING_FRESH_MS = 5 * 60_000;
-// How long a channel's drops tray answers for which reward campaigns run on it.
+// How long a channel's drops tray answers that a reward campaign runs on it.
 export const TRAY_FRESH_MS = 5 * 60_000;
+// How long it answers that one does not. Which campaigns a channel runs barely
+// changes, and remembering a channel that runs none for longer lets the search
+// for one that does work down a game's directory instead of re-reading its top
+// streams every few minutes (#1073).
+export const TRAY_ABSENT_FRESH_MS = 60 * 60_000;
 // A failed lane read is tried again this soon: lanes gate what is farmed, and
 // one blip must not stop a lane watch for a whole listing window.
 export const LANE_RETRY_MS = 30_000;
@@ -760,16 +765,19 @@ export class TwitchRewardCampaignCache {
 
   rememberTray(channelId: string, listed: ReadonlySet<string>, now = Date.now()): void {
     // Stale trays answer nothing, so they are dropped rather than kept for ever.
-    for (const [id, tray] of this.trays) if (now - tray.at >= TRAY_FRESH_MS) this.trays.delete(id);
+    for (const [id, tray] of this.trays)
+      if (now - tray.at >= TRAY_ABSENT_FRESH_MS) this.trays.delete(id);
     this.trays.set(channelId, { listed, at: now });
   }
 
   // Whether the channel's drops tray, read recently, lists the campaign;
-  // undefined when it was not read recently.
+  // undefined when it was not read recently (TRAY_FRESH_MS for a listing,
+  // TRAY_ABSENT_FRESH_MS for its absence).
   participates(channelId: string, campaignId: string, now = Date.now()): boolean | undefined {
     const tray = this.trays.get(channelId);
-    if (!tray || now - tray.at >= TRAY_FRESH_MS) return undefined;
-    return tray.listed.has(campaignId);
+    if (!tray) return undefined;
+    const listed = tray.listed.has(campaignId);
+    return now - tray.at < (listed ? TRAY_FRESH_MS : TRAY_ABSENT_FRESH_MS) ? listed : undefined;
   }
 
   // The channels whose recent trays list the campaign.

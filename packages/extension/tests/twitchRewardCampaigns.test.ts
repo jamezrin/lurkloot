@@ -512,6 +512,7 @@ describe("twitch adapter reward campaigns (#904)", () => {
       campaigns?: TwitchDropsCampaign[];
       trackSelections?: () => unknown;
       directory?: (slug: string) => unknown;
+      streamInfo?: (variables: Record<string, unknown>) => unknown;
     } = {},
   ) {
     const operations: string[] = [];
@@ -587,6 +588,9 @@ describe("twitch adapter reward campaigns (#904)", () => {
           return { data: { claimDropRewards: { status: options.claimStatus ?? null } } };
         case "VideoPlayerStreamInfoOverlayChannel":
           return { data: { user: null } };
+        case "StreamInfo":
+          if (!options.streamInfo) throw new Error("Unexpected operation StreamInfo");
+          return options.streamInfo((body.variables ?? {}) as Record<string, unknown>);
         case "SetRewardTrackSelection":
           return { data: { setTrackSelection: { error: options.laneError ?? null } } };
         default:
@@ -694,9 +698,50 @@ describe("twitch adapter reward campaigns (#904)", () => {
     { login: "participant", id: "participant-id" },
   ];
 
-  function worldPetsFetcher(options: { failParticipantTray?: () => boolean } = {}) {
+  function worldPetsFetcher(
+    options: {
+      failParticipantTray?: () => boolean;
+      streams?: Array<{ login: string; id: string }>;
+      participantId?: string;
+      // Another campaign due on every sweep, whose categories no tray lists.
+      crowded?: boolean;
+    } = {},
+  ) {
+    const streams = options.streams ?? FALLOUT_STREAMS;
+    const participantId = options.participantId ?? "participant-id";
+    const crowded = {
+      ...nightOut([
+        watchGroup("cr1", {
+          progressCriteria: {
+            ...watchGroup("cr1").progressCriteria,
+            categories: ["c1", "c2", "c3", "c4"].map((id) => ({ id, displayName: id })),
+          },
+        }),
+      ]),
+      id: "crowded",
+    };
     return rewardFetcher({
-      campaigns: [worldPets()],
+      campaigns: options.crowded ? [worldPets(), crowded] : [worldPets()],
+      // Every Fallout stream is live in Fallout 76.
+      streamInfo: (variables) => {
+        const login = String(variables.channel);
+        const stream = streams.find((item) => item.login === login);
+        return {
+          data: {
+            user: stream
+              ? {
+                  id: stream.id,
+                  displayName: login,
+                  stream: {
+                    id: `${login}-broadcast`,
+                    game: { id: FALLOUT_76.id, name: FALLOUT_76.displayName },
+                    viewersCount: 100,
+                  },
+                }
+              : null,
+          },
+        };
+      },
       listing: () => ({
         data: {
           rewardCampaignsAvailableToUser: [
@@ -706,14 +751,26 @@ describe("twitch adapter reward campaigns (#904)", () => {
               game: FALLOUT_76,
               unlockRequirements: { minuteWatchedGoal: 60, subsGoal: 0 },
             },
+            ...(options.crowded
+              ? [
+                  {
+                    id: "crowded",
+                    isSitewide: true,
+                    unlockRequirements: { minuteWatchedGoal: 20, subsGoal: 0 },
+                  },
+                ]
+              : []),
           ],
         },
       }),
-      directory: () => ({
+      directory: (slug) => ({
         data: {
           game: {
             streams: {
-              edges: FALLOUT_STREAMS.map(({ login, id }) => ({
+              edges: (slug === FALLOUT_76.slug
+                ? streams
+                : [{ login: `in-${slug}`, id: `in-${slug}` }]
+              ).map(({ login, id }) => ({
                 node: {
                   id: `${login}-broadcast`,
                   viewersCount: 100,
@@ -725,12 +782,12 @@ describe("twitch adapter reward campaigns (#904)", () => {
         },
       }),
       progress: (channelID) => {
-        if (channelID === "participant-id" && options.failParticipantTray?.())
+        if (channelID === participantId && options.failParticipantTray?.())
           throw new Error("tray unavailable");
         return {
           data: {
             channelDropCampaignsProgress:
-              channelID === "participant-id"
+              channelID === participantId
                 ? [
                     {
                       id: "world-pets",
@@ -796,7 +853,40 @@ describe("twitch adapter reward campaigns (#904)", () => {
 
     // A watched channel whose tray stops listing the campaign is let go.
     const check = await adapter.checkChannel?.(falloutCandidate(FALLOUT_STREAMS[0]!), { campaign });
-    expect(check?.campaignMatches).not.toBe(true);
+    expect(check?.campaignMatches).toBe(false);
+  });
+
+  it("finds a participating channel far down the game's directory (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.parse("2026-12-10T12:00:00Z");
+    const streams = Array.from({ length: 10 }, (_, index) => ({
+      login: `fallout-${index + 1}`,
+      id: `fallout-${index + 1}-id`,
+    }));
+    const { fetcher, operations, variables } = worldPetsFetcher({
+      streams,
+      participantId: "fallout-8-id",
+      crowded: true,
+    });
+    const discoveryState = new TwitchDiscoveryState();
+    let foundAt: number | undefined;
+    for (let minute = 0; minute <= 30 && foundAt === undefined; minute += 1) {
+      vi.setSystemTime(start + minute * 60_000);
+      const campaign = (
+        await twitchAdapter(fetcher, undefined, { discoveryState }).refreshCampaigns()
+      ).find((item) => item.id === "world-pets");
+      if (campaign?.rewards[0]?.requirement === "watch") foundAt = minute;
+    }
+    expect(foundAt).toBeDefined();
+    expect(foundAt).toBeLessThanOrEqual(30);
+    // No Fallout channel's tray is read twice on the way down to the eighth.
+    const falloutReads = operations.flatMap((op, index) =>
+      op === "RewardCampaignProgress"
+      && String((variables[index] as { channelID?: string }).channelID).startsWith("fallout-")
+        ? [(variables[index] as { channelID: string }).channelID]
+        : [],
+    );
+    expect(falloutReads).toEqual(streams.slice(0, 8).map((stream) => stream.id));
   });
 
   it("never settles on a channel that does not run the game campaign over hours of ticks (#1073)", async () => {
@@ -807,22 +897,54 @@ describe("twitch adapter reward campaigns (#904)", () => {
     const { fetcher, operations } = worldPetsFetcher({ failParticipantTray: () => tick % 7 === 3 });
     const discoveryState = new TwitchDiscoveryState();
     const chosen = new Set<string>();
+    let watched: ReturnType<typeof falloutCandidate> | undefined;
     for (tick = 0; tick < 180; tick += 1) {
       vi.setSystemTime(start + tick * 60_000);
       const adapter = twitchAdapter(fetcher, undefined, { discoveryState });
-      const campaign = (await adapter.refreshCampaigns()).find((item) => item.id === "world-pets");
-      if (!campaign || campaign.eligibility !== "eligible") continue;
-      const selection = await adapter.selectCandidateChannel?.(
-        FALLOUT_STREAMS.map(falloutCandidate),
-        campaign,
+      // While farming, the watched channel's tray is read on every refresh,
+      // and the watch is re-checked, as the scheduler does.
+      const session = watched
+        ? {
+            platform: "twitch" as const,
+            status: "watching" as const,
+            offlineChecks: 0,
+            campaignId: "world-pets",
+            channel: watched,
+          }
+        : undefined;
+      const campaign = (await adapter.refreshCampaigns(session)).find(
+        (item) => item.id === "world-pets",
       );
-      if (selection?.channel) chosen.add(selection.channel.username);
+      if (!campaign || campaign.eligibility !== "eligible") {
+        watched = undefined;
+        continue;
+      }
+      if (watched) {
+        const check = await adapter.checkChannel?.(watched, { campaign });
+        if (check?.campaignMatches === false) watched = undefined;
+      }
+      if (!watched) {
+        const selection = await adapter.selectCandidateChannel?.(
+          FALLOUT_STREAMS.map(falloutCandidate),
+          campaign,
+        );
+        const pick = FALLOUT_STREAMS.find(
+          (stream) => stream.login === selection?.channel?.username,
+        );
+        if (pick) watched = falloutCandidate(pick);
+      }
+      if (watched) chosen.add(watched.username);
     }
     expect([...chosen]).toEqual(["participant"]);
-    // Trays are re-read about once per freshness window per channel, not every
-    // tick: three hours cost a bounded number of reads.
+    // Reads: the watched channel's tray once a refresh while farming, a second
+    // try on a refresh whose read failed, and the top stream again once its
+    // absence expires (hourly). The re-check of the watch reuses the refresh's
+    // read. Nothing else.
+    const failedTicks = Array.from({ length: 180 }, (_, index) => index).filter(
+      (index) => index % 7 === 3,
+    ).length;
     const trayReads = operations.filter((op) => op === "RewardCampaignProgress").length;
-    expect(trayReads).toBeLessThan(180);
+    expect(trayReads).toBeLessThanOrEqual(180 + failedTicks + 180 / 60 + 4);
   });
 
   it("claims a game campaign's group with the tray's success statuses (#1073)", async () => {

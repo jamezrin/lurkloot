@@ -128,7 +128,7 @@ const DISCOVERY_DETAIL_PRUNE_LIMIT = 32;
 const REWARD_PROGRESS_PROBE_LIMIT = 4;
 // How many of a game's Drops-enabled streams are read when looking for the
 // channels a reward campaign runs on (#1073).
-const PARTICIPATION_DIRECTORY_LIMIT = 10;
+const PARTICIPATION_DIRECTORY_LIMIT = 30;
 // Drops trays read per channel selection for a reward campaign that runs only
 // on participating channels; the rest wait for the next selection (#1073).
 const PARTICIPATION_TRAY_CHECK_LIMIT = 4;
