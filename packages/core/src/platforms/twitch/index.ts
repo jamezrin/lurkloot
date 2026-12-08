@@ -42,6 +42,7 @@ import {
   mergeTwitchCampaignProgress,
   parseTwitchCampaigns,
   twitchCandidatesFromCampaign,
+  twitchBoxArtUrl,
   twitchStreamCategoryMatches,
   twitchSubscriptionRewardEvidence,
   withCampaignStatus,
@@ -526,13 +527,6 @@ interface TwitchSearchCategoriesData {
   searchCategories?: {
     edges?: Array<{ node?: { id?: string; displayName?: string; boxArtURL?: string } }>;
   };
-}
-
-// Box art URLs come back with `{width}x{height}` placeholders; size them for the
-// small picker avatar.
-function twitchBoxArtUrl(boxArtURL: string | undefined): string | undefined {
-  if (!boxArtURL) return undefined;
-  return boxArtURL.replace("{width}", "144").replace("{height}", "192");
 }
 
 interface TwitchDirectoryData {

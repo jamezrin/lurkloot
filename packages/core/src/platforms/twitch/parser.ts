@@ -746,3 +746,11 @@ export function withCampaignStatus(
 export function campaignHasClaimableReward(campaign: DropCampaign): boolean {
   return campaign.rewards.some((reward) => reward.status === "claimable");
 }
+
+// Box art URLs come back with `{width}x{height}` placeholders, which Twitch
+// answers with its missing-art image unless they are filled in; size them for
+// the small picker avatar.
+export function twitchBoxArtUrl(boxArtURL: string | undefined): string | undefined {
+  if (!boxArtURL) return undefined;
+  return boxArtURL.replace("{width}", "144").replace("{height}", "192");
+}

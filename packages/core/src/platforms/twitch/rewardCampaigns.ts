@@ -6,7 +6,7 @@ import type {
   RewardBenefit,
   RewardRequirementType,
 } from "@lurkloot/shared/models";
-import { withCampaignStatus } from "./parser";
+import { twitchBoxArtUrl, withCampaignStatus } from "./parser";
 
 // Twitch reward campaigns (#904, #1073): campaigns that Twitch's drops page
 // lists apart from drop campaigns, in the dashboard's
@@ -219,7 +219,7 @@ export function farmableRewardCampaigns(
                 id: game.id,
                 name: game.displayName || game.slug || game.id,
                 ...(game.slug ? { slug: game.slug } : {}),
-                ...(game.boxArtURL ? { boxArtUrl: game.boxArtURL } : {}),
+                ...(game.boxArtURL ? { boxArtUrl: twitchBoxArtUrl(game.boxArtURL) } : {}),
               },
             }
           : {}),

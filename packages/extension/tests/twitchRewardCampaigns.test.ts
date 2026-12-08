@@ -86,7 +86,8 @@ const FALLOUT_76 = {
   id: "506246",
   slug: "fallout-76",
   displayName: "Fallout 76",
-  boxArtURL: "https://static-cdn.jtvnw.net/ttv-boxart/506246-120x160.jpg",
+  // The inline listing query gets the URL template, not a sized URL.
+  boxArtURL: "https://static-cdn.jtvnw.net/ttv-boxart/506246-{width}x{height}.jpg",
 };
 
 function worldPets(): TwitchDropsCampaign {
@@ -117,7 +118,7 @@ const WORLD_PETS_GAME = {
   id: FALLOUT_76.id,
   name: FALLOUT_76.displayName,
   slug: FALLOUT_76.slug,
-  boxArtUrl: FALLOUT_76.boxArtURL,
+  boxArtUrl: "https://static-cdn.jtvnw.net/ttv-boxart/506246-144x192.jpg",
 };
 
 function inProgress(minutes: number, patch: Partial<TwitchRewardGroupSelf> = {}) {
@@ -197,7 +198,7 @@ describe("twitch reward campaign parsing (#904)", () => {
       id: "world-pets",
       sitewide: true,
       gameName: "Fallout 76",
-      gameImageUrl: FALLOUT_76.boxArtURL,
+      gameImageUrl: WORLD_PETS_GAME.boxArtUrl,
       categories: [{ id: "506246", name: "Fallout 76" }],
     });
     expect(atDec10?.status).toBe("active");
