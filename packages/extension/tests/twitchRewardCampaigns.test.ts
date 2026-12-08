@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import {
-  farmableRewardCampaignIds,
+  farmableRewardCampaigns,
   parseTwitchRewardCampaign,
   rewardGroupState,
   type TwitchDropsCampaign,
@@ -78,6 +78,47 @@ function nightOut(groups: TwitchRewardGroup[] = [watchGroup("g1")]): TwitchDrops
   };
 }
 
+// A reward campaign tied to one game (#1073), from a HAR of Twitch's drops page
+// (2026-12-08): the listing names the game, and the code reward's group names
+// no categories of its own.
+const FALLOUT_76 = {
+  id: "506246",
+  slug: "fallout-76",
+  displayName: "Fallout 76",
+  boxArtURL: "https://static-cdn.jtvnw.net/ttv-boxart/506246-120x160.jpg",
+};
+
+function worldPets(): TwitchDropsCampaign {
+  return {
+    id: "world-pets",
+    name: "Fallout 76: World Pets",
+    status: "ACTIVE",
+    imageURL: "https://static-cdn.jtvnw.net/twitch-quests-assets/CAMPAIGN/world-pets.png",
+    startAt: "2026-12-01T17:00:00Z",
+    endAt: "2026-12-28T16:59:59.999Z",
+    rewardGroups: [
+      watchGroup("wp1", {
+        name: "World Pets Watch Drops 1",
+        progressCriteria: {
+          requirementType: "WATCH",
+          requirements: { minutesWatched: 60 },
+          repeatableConfig: null,
+          channels: [],
+          categories: [],
+        },
+        rewards: [{ id: "wp1-reward", name: "World Pets Watch Drops 1", distributionType: "CODE" }],
+      }),
+    ],
+  };
+}
+
+const WORLD_PETS_GAME = {
+  id: FALLOUT_76.id,
+  name: FALLOUT_76.displayName,
+  slug: FALLOUT_76.slug,
+  boxArtUrl: FALLOUT_76.boxArtURL,
+};
+
 function inProgress(minutes: number, patch: Partial<TwitchRewardGroupSelf> = {}) {
   return {
     status: "IN_PROGRESS",
@@ -116,18 +157,61 @@ function settings(patch: Partial<ExtensionSettings["platform"]["twitch"]> = {}) 
 }
 
 describe("twitch reward campaign parsing (#904)", () => {
-  it("lists only sitewide campaigns earned by watching", () => {
+  it("lists campaigns earned by watching, sitewide or tied to a game (#1073)", () => {
     expect(
-      farmableRewardCampaignIds([
+      farmableRewardCampaigns([
         { id: "first-partners", isSitewide: true, unlockRequirements: { minuteWatchedGoal: 20 } },
         {
           id: "apple-tv",
           isSitewide: true,
           unlockRequirements: { subsGoal: 1, minuteWatchedGoal: 0 },
         },
-        { id: "channel-only", isSitewide: false, unlockRequirements: { minuteWatchedGoal: 20 } },
+        {
+          id: "world-pets",
+          isSitewide: false,
+          game: FALLOUT_76,
+          unlockRequirements: { subsGoal: 0, minuteWatchedGoal: 60 },
+        },
+        {
+          id: "world-pets-sub",
+          isSitewide: false,
+          game: FALLOUT_76,
+          unlockRequirements: { subsGoal: 1, minuteWatchedGoal: 0 },
+        },
       ]),
-    ).toEqual(["first-partners"]);
+    ).toEqual([{ id: "first-partners" }, { id: "world-pets", game: WORLD_PETS_GAME }]);
+  });
+
+  it("farms a game's reward campaign in that game's category (#1073)", () => {
+    const dec10 = Date.parse("2026-12-10T12:00:00Z");
+    const atDec10 = parseTwitchRewardCampaign({
+      campaign: worldPets(),
+      progress: new Map([["wp1", inProgress(12, { currentWindow: null })]]),
+      equippedLanes: new Map(),
+      game: WORLD_PETS_GAME,
+      userId: USER,
+      now: dec10,
+    });
+    expect(atDec10).toMatchObject({
+      id: "world-pets",
+      sitewide: true,
+      gameName: "Fallout 76",
+      gameImageUrl: FALLOUT_76.boxArtURL,
+      categories: [{ id: "506246", name: "Fallout 76" }],
+    });
+    expect(atDec10?.status).toBe("active");
+    expect(atDec10?.rewards[0]).toMatchObject({
+      requirement: "watch",
+      requiredMinutes: 60,
+      watchedMinutes: 12,
+      benefitType: "CODE",
+      claimId: `${USER}#world-pets#wp1`,
+    });
+    expect(evaluateCampaignFarming(atDec10!, settings(), { now: dec10 })).toEqual({
+      farmable: true,
+    });
+    expect(twitchStreamCategoryMatches("506246", atDec10!)).toBe(true);
+    expect(twitchStreamCategoryMatches(POKEMON_GO.id, atDec10!)).toBe(false);
   });
 
   it("farms a group as a watch reward in any of its categories", () => {
@@ -536,6 +620,65 @@ describe("twitch adapter reward campaigns (#904)", () => {
     expect(operations).not.toContain("RewardCampaignsAvailable");
     expect(operations).not.toContain("RewardCampaignDetails");
     expect(operations).not.toContain("RewardCampaignProgress");
+  });
+
+  it("discovers a game's reward campaign and probes that game's directory (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const slugs: string[] = [];
+    const { fetcher, operations, variables } = rewardFetcher({
+      campaigns: [worldPets()],
+      listing: () => ({
+        data: {
+          rewardCampaignsAvailableToUser: [
+            {
+              id: "world-pets",
+              isSitewide: false,
+              game: FALLOUT_76,
+              unlockRequirements: { minuteWatchedGoal: 60, subsGoal: 0 },
+            },
+            {
+              id: "world-pets-sub",
+              isSitewide: false,
+              game: FALLOUT_76,
+              unlockRequirements: { minuteWatchedGoal: 0, subsGoal: 1 },
+            },
+          ],
+        },
+      }),
+      directory: (slug) => {
+        slugs.push(slug);
+        return directory("vault-dweller", "888");
+      },
+      progress: () => ({
+        data: {
+          channelDropCampaignsProgress: [
+            {
+              id: "world-pets",
+              rewardGroups: [{ id: "wp1", self: inProgress(25, { currentWindow: null }) }],
+            },
+          ],
+        },
+      }),
+    });
+    const campaigns = await twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    }).refreshCampaigns();
+
+    expect(campaigns.map((item) => item.id)).toContain("world-pets");
+    expect(campaigns.map((item) => item.id)).not.toContain("world-pets-sub");
+    const campaign = campaigns.find((item) => item.id === "world-pets");
+    expect(campaign).toMatchObject({
+      gameName: "Fallout 76",
+      categories: [{ id: "506246", name: "Fallout 76" }],
+      eligibility: "eligible",
+    });
+    expect(campaign?.rewards[0]).toMatchObject({ watchedMinutes: 25, requirement: "watch" });
+    // The listing named the slug, so none is resolved, and the probe channel
+    // came from the game's own directory.
+    expect(operations).not.toContain("GameSlugs");
+    expect(slugs).toEqual(["fallout-76"]);
+    expect(variables[operations.indexOf("RewardCampaignProgress")]).toEqual({ channelID: "888" });
   });
 
   it("reads the farmed campaign's progress from the watched channel on every refresh", async () => {

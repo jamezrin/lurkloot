@@ -8,18 +8,26 @@ import type {
 } from "@lurkloot/shared/models";
 import { withCampaignStatus } from "./parser";
 
-// Twitch reward campaigns (#904): sitewide campaigns, such as the Pokémon badge
-// events, that Twitch's drops page lists apart from drop campaigns, in the
-// dashboard's rewardCampaignsAvailableToUser. They have no game. Each reward
-// group earns by watching any channel in one of its categories, often once per
-// window over several days, and some groups are lanes of a track the user picks
-// between.
+// Twitch reward campaigns (#904, #1073): campaigns that Twitch's drops page
+// lists apart from drop campaigns, in the dashboard's
+// rewardCampaignsAvailableToUser. Some are sitewide and have no game, such as
+// the Pokémon badge events; others belong to one game, such as Fallout 76's,
+// and hand out a code. Each reward group earns by watching any channel in one
+// of its categories, often once per window over several days, and some groups
+// are lanes of a track the user picks between.
 //
 // The queries below copy the selections of Twitch's own web client: the drops
 // tray's channelDropCampaignsProgress, which is the only place the per-user
 // `self` progress is known to come from, and the Pokémon page's dropsCampaign
 // and trackSelections. dropsCampaign is read for structure only and never for
 // progress.
+
+export interface TwitchRewardCampaignGame {
+  id?: string;
+  slug?: string;
+  displayName?: string;
+  boxArtURL?: string;
+}
 
 export interface TwitchRewardCampaignListing {
   id?: string;
@@ -28,7 +36,7 @@ export interface TwitchRewardCampaignListing {
   startsAt?: string;
   endsAt?: string;
   isSitewide?: boolean;
-  game?: unknown;
+  game?: TwitchRewardCampaignGame | null;
   unlockRequirements?: { minuteWatchedGoal?: number; subsGoal?: number } | null;
 }
 
@@ -121,6 +129,7 @@ export const TWITCH_REWARD_CAMPAIGNS_QUERY = `query RewardCampaignsAvailable {
     startsAt
     endsAt
     isSitewide
+    game { id slug displayName boxArtURL }
     unlockRequirements { minuteWatchedGoal subsGoal }
   }
 }`;
@@ -186,20 +195,37 @@ export function isTwitchRewardGroupClaimAccepted(status: string | null | undefin
   );
 }
 
-// The listing entries LurkLoot can farm: sitewide campaigns earned by watching.
-// Subscription-only ones (a month of a streaming service for a sub) stay out,
-// as subscription drops without watch time do.
-export function farmableRewardCampaignIds(
+// A listed reward campaign LurkLoot can farm, with the game it belongs to.
+export interface FarmableRewardCampaign {
+  id: string;
+  game?: CampaignCategory & { slug?: string; boxArtUrl?: string };
+}
+
+// The listing entries LurkLoot can farm: campaigns earned by watching, sitewide
+// or tied to one game. Subscription-only ones (a month of a streaming service
+// for a sub) stay out, as subscription drops without watch time do.
+export function farmableRewardCampaigns(
   listings: readonly TwitchRewardCampaignListing[],
-): string[] {
-  return listings
-    .filter(
-      (listing) =>
-        listing.id
-        && listing.isSitewide !== false
-        && (listing.unlockRequirements?.minuteWatchedGoal ?? 0) > 0,
-    )
-    .map((listing) => listing.id as string);
+): FarmableRewardCampaign[] {
+  return listings.flatMap((listing): FarmableRewardCampaign[] => {
+    if (!listing.id || (listing.unlockRequirements?.minuteWatchedGoal ?? 0) <= 0) return [];
+    const game = listing.game;
+    return [
+      {
+        id: listing.id,
+        ...(game?.id
+          ? {
+              game: {
+                id: game.id,
+                name: game.displayName || game.slug || game.id,
+                ...(game.slug ? { slug: game.slug } : {}),
+                ...(game.boxArtURL ? { boxArtUrl: game.boxArtURL } : {}),
+              },
+            }
+          : {}),
+      },
+    ];
+  });
 }
 
 // The campaigns a tray response lists. A listed campaign is answered for, even
@@ -225,7 +251,12 @@ export function rewardGroupProgress(
   return progress;
 }
 
-export function rewardCampaignCategories(campaign: TwitchDropsCampaign): CampaignCategory[] {
+// The categories a campaign earns in: those its reward groups name, or, when
+// they name none, the game the listing gives it.
+export function rewardCampaignCategories(
+  campaign: TwitchDropsCampaign,
+  game?: CampaignCategory,
+): CampaignCategory[] {
   const categories = new Map<string, CampaignCategory>();
   for (const group of campaign.rewardGroups ?? []) {
     for (const category of group.progressCriteria?.categories ?? []) {
@@ -233,6 +264,7 @@ export function rewardCampaignCategories(campaign: TwitchDropsCampaign): Campaig
         categories.set(category.id, { id: category.id, name: category.displayName ?? category.id });
     }
   }
+  if (categories.size === 0 && game) return [{ id: game.id, name: game.name }];
   return [...categories.values()];
 }
 
@@ -346,6 +378,8 @@ export interface ParseRewardCampaignInput {
   progress: ReadonlyMap<string, TwitchRewardGroupSelf>;
   // The lane equipped on each track; a track missing here has none equipped.
   equippedLanes: ReadonlyMap<string, string>;
+  // The game the listing ties the campaign to; a sitewide campaign has none.
+  game?: FarmableRewardCampaign["game"];
   userId?: string;
   now?: number;
 }
@@ -416,6 +450,7 @@ export function parseTwitchRewardCampaign({
   campaign,
   progress,
   equippedLanes,
+  game,
   userId,
   now = Date.now(),
 }: ParseRewardCampaignInput): DropCampaign | undefined {
@@ -496,8 +531,14 @@ export function parseTwitchRewardCampaign({
       platform: "twitch",
       name: campaign.name ?? `Twitch campaign ${campaignId}`,
       ...(brand ? { brand } : {}),
-      ...(campaign.imageURL ? { gameImageUrl: campaign.imageURL } : {}),
-      categories: rewardCampaignCategories(campaign),
+      ...(game ? { gameName: game.name } : {}),
+      // A game's box art, as its drop campaigns show; else the campaign's own art.
+      ...((game?.boxArtUrl ?? campaign.imageURL)
+        ? { gameImageUrl: game?.boxArtUrl ?? campaign.imageURL }
+        : {}),
+      categories: rewardCampaignCategories(campaign, game),
+      // Earned in its categories, never advertised by a channel, whether or not
+      // Twitch calls the campaign sitewide (DropCampaign.sitewide).
       sitewide: true,
       ...(choices.length > 0 ? { laneChoices: choices } : {}),
       ...(campaign.startAt ? { startsAt: campaign.startAt } : {}),
@@ -548,7 +589,7 @@ export class TwitchRewardCampaignCache {
   private readonly structures = new Map<string, { value: TwitchDropsCampaign; at: number }>();
   private readonly progress = new Map<string, { self: TwitchRewardGroupSelf; at: number }>();
   private retained: DropCampaign[] = [];
-  private listing?: { ids: string[]; at: number };
+  private listing?: { campaigns: FarmableRewardCampaign[]; at: number };
   // When a read was last tried, whatever came of it: a read that keeps failing
   // or answering nothing is tried again only after its freshness window, not
   // on every tick.
@@ -630,13 +671,15 @@ export class TwitchRewardCampaignCache {
     this.lanes = undefined;
   }
 
-  // The farmable campaign ids the last listing returned, while still fresh.
-  freshListing(now = Date.now()): string[] | undefined {
-    return this.listing && now - this.listing.at < LISTING_FRESH_MS ? this.listing.ids : undefined;
+  // The farmable campaigns the last listing returned, while still fresh.
+  freshListing(now = Date.now()): FarmableRewardCampaign[] | undefined {
+    return this.listing && now - this.listing.at < LISTING_FRESH_MS
+      ? this.listing.campaigns
+      : undefined;
   }
 
-  rememberListing(ids: string[], now = Date.now()): void {
-    this.listing = { ids, at: now };
+  rememberListing(campaigns: FarmableRewardCampaign[], now = Date.now()): void {
+    this.listing = { campaigns, at: now };
   }
 
   freshStructure(id: string, now = Date.now()): TwitchDropsCampaign | undefined {

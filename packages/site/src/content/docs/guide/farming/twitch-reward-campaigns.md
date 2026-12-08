@@ -1,6 +1,6 @@
 ---
-title: Twitch badge campaigns
-description: Sitewide reward campaigns, such as badge events, and how to pick the lane you are earning.
+title: Twitch reward campaigns
+description: Reward campaigns, such as badge events and game codes, and how to pick the lane you are earning.
 sidebar:
   order: 4
 support:
@@ -9,7 +9,11 @@ support:
   note: In the CLI, pick lanes from its app.
 ---
 
-Besides game drops, Twitch runs sitewide reward campaigns, such as badge events. They are not tied to one game's streams: watching any channel in the campaign's categories counts. Lurkloot puts them in the same [Queue](/guide/popup/queue) as drops and farms them the same way.
+Besides game drops, Twitch runs reward campaigns, which its drops page lists under *Open Reward Campaigns*. Some are sitewide, such as badge events: watching any channel in the campaign's categories counts. Others belong to one game, such as a game's code rewards: watching that game counts. Lurkloot puts both in the same [Queue](/guide/popup/queue) as drops and farms them the same way. Campaigns that need a subscription are left out.
+
+## Code rewards
+
+Some game reward campaigns give you a code to redeem on the game's own site. Twitch sends the code to your notifications once you have watched long enough. Lurkloot farms the watch time; redeeming the code is up to you.
 
 ## Rewards that repeat
 

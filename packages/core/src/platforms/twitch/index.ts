@@ -1,4 +1,5 @@
 import type {
+  CampaignCategory,
   CategorySelection,
   ChannelCandidate,
   ChannelIdentity,
@@ -57,7 +58,8 @@ import type {
 } from "./heartbeat/types";
 import { createTwitchInventory } from "./inventory/factory";
 import {
-  farmableRewardCampaignIds,
+  type FarmableRewardCampaign,
+  farmableRewardCampaigns,
   isTwitchRewardGroupClaimAccepted,
   KNOWN_REWARD_GROUP_STATUSES,
   LISTING_FRESH_MS,
@@ -1424,22 +1426,31 @@ export class TwitchAdapter implements PlatformAdapter {
     const cache = this.discoveryState.rewardCampaigns;
     const userId = this.discoveryState.currentUserId();
     if (!userId) return [];
-    let ids = cache.freshListing();
-    if (!ids) {
+    let listed = cache.freshListing();
+    if (!listed) {
       // A listing that failed recently keeps the last campaigns until it is
       // due again.
       if (cache.attemptedRecently("listing", LISTING_FRESH_MS)) return cache.retainedCampaigns();
       cache.recordAttempt("listing");
-      ids = await this.listRewardCampaigns(cache, signal);
-      if (!ids) return cache.retainedCampaigns();
+      listed = await this.listRewardCampaigns(cache, signal);
+      if (!listed) return cache.retainedCampaigns();
     }
-    if (ids.length === 0) {
+    if (listed.length === 0) {
       cache.retain([]);
       return [];
     }
 
+    // The game the listing gives each campaign; a sitewide one has none.
+    const games = new Map<string, NonNullable<FarmableRewardCampaign["game"]>>();
+    for (const entry of listed) {
+      if (!entry.game) continue;
+      games.set(entry.id, entry.game);
+      // The listing names the game's directory slug, which saves resolving it.
+      if (entry.game.slug && !cache.slug(entry.game.id))
+        cache.rememberSlug(entry.game.id, entry.game.slug);
+    }
     const structures: TwitchDropsCampaign[] = [];
-    for (const id of ids) {
+    for (const { id } of listed) {
       signal?.throwIfAborted();
       const structure = await this.rewardCampaignStructure(cache, id, signal);
       if (structure) structures.push(structure);
@@ -1452,6 +1463,7 @@ export class TwitchAdapter implements PlatformAdapter {
     const progress = await this.rewardCampaignProgress(
       cache,
       structures,
+      games,
       farmedCampaignId,
       watchedChannelId,
       signal,
@@ -1471,17 +1483,25 @@ export class TwitchAdapter implements PlatformAdapter {
       }
     }
     const campaigns = structures
-      .map((campaign) => parseTwitchRewardCampaign({ campaign, progress, equippedLanes, userId }))
+      .map((campaign) =>
+        parseTwitchRewardCampaign({
+          campaign,
+          progress,
+          equippedLanes,
+          game: campaign.id ? games.get(campaign.id) : undefined,
+          userId,
+        }),
+      )
       .filter((campaign): campaign is DropCampaign => Boolean(campaign));
     cache.retain(campaigns);
     return campaigns;
   }
 
-  // The farmable reward campaign ids, or undefined when the listing failed.
+  // The farmable reward campaigns, or undefined when the listing failed.
   private async listRewardCampaigns(
     cache: TwitchRewardCampaignCache,
     signal?: AbortSignal,
-  ): Promise<string[] | undefined> {
+  ): Promise<FarmableRewardCampaign[] | undefined> {
     try {
       const response = await this.gqlWithIntegrityRetry<{
         rewardCampaignsAvailableToUser?: TwitchRewardCampaignListing[] | null;
@@ -1494,9 +1514,11 @@ export class TwitchAdapter implements PlatformAdapter {
         this.emit,
         signal,
       );
-      const ids = farmableRewardCampaignIds(response.data?.rewardCampaignsAvailableToUser ?? []);
-      cache.rememberListing(ids);
-      return ids;
+      const campaigns = farmableRewardCampaigns(
+        response.data?.rewardCampaignsAvailableToUser ?? [],
+      );
+      cache.rememberListing(campaigns);
+      return campaigns;
     } catch (error) {
       signal?.throwIfAborted();
       diagnostic(
@@ -1630,6 +1652,7 @@ export class TwitchAdapter implements PlatformAdapter {
   private async rewardCampaignProgress(
     cache: TwitchRewardCampaignCache,
     campaigns: readonly TwitchDropsCampaign[],
+    games: ReadonlyMap<string, CampaignCategory>,
     farmedCampaignId: string | undefined,
     watchedChannelId: string | undefined,
     signal?: AbortSignal,
@@ -1665,7 +1688,7 @@ export class TwitchAdapter implements PlatformAdapter {
       // limit skipped this refresh goes first on the next one, rather than
       // being starved by a campaign that uses up the limit every time.
       let probed = false;
-      for (const category of rewardCampaignCategories(campaign)) {
+      for (const category of rewardCampaignCategories(campaign, games.get(campaign.id))) {
         if (probes >= REWARD_PROGRESS_PROBE_LIMIT || listed.has(campaign.id)) break;
         if (!probed) cache.recordAttempt(attempt);
         probed = true;

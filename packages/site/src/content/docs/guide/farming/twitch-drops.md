@@ -29,7 +29,7 @@ Twitch drops are rewards a game gives you for watching its streams for a while: 
 - **Subscription rewards.** Some rewards need you to subscribe to a channel. Lurkloot never subscribes for you. See [Subscription rewards](/guide/farming/subscription-rewards).
 - **Special Events and IRL.** Channels taking part in these campaigns often stream another category. Lurkloot accepts them anyway, as long as they are on the campaign's channel list.
 - **Campaigns missing from a channel.** Twitch does not always list a campaign on every channel that counts toward it. Lurkloot watches those channels anyway. To only use channels Twitch lists, turn on **Strict campaign availability**. That can leave some drops unfarmed.
-- **Badge campaigns.** Twitch also runs sitewide badge events. They appear in the same Queue. See [Twitch badge campaigns](/guide/farming/twitch-reward-campaigns).
+- **Reward campaigns.** Twitch also runs reward campaigns, such as sitewide badge events and game code rewards. They appear in the same Queue. See [Twitch reward campaigns](/guide/farming/twitch-reward-campaigns).
 
 ## In the CLI
 
