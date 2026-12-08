@@ -5,7 +5,6 @@ import type {
   RewardBenefit,
   RewardBenefitType,
 } from "@lurkloot/shared/models";
-import { REWARD_BENEFIT_TYPES } from "@lurkloot/shared/models";
 import { twitchCategoryDropsUrl } from "@lurkloot/shared/categories";
 import {
   isSubscriptionReward,
@@ -440,16 +439,13 @@ function parseTwitchReward(
     name: benefits[0]?.name ?? reward.name ?? `Reward ${reward.id}`,
     imageUrl: benefits[0]?.imageAssetURL,
     benefitIds: benefits.map((benefit) => benefit.id).filter((id): id is string => Boolean(id)),
-    ...(twitchBenefitType(benefits[0]?.distributionType)
-      ? { benefitType: twitchBenefitType(benefits[0]?.distributionType) }
-      : {}),
     benefits: benefits.map(
       (benefit): RewardBenefit => ({
         ...(benefit.id ? { id: benefit.id } : {}),
         ...(benefit.name ? { name: benefit.name } : {}),
         ...(benefit.imageAssetURL ? { imageUrl: benefit.imageAssetURL } : {}),
         ...(twitchBenefitType(benefit.distributionType)
-          ? { distributionType: twitchBenefitType(benefit.distributionType) }
+          ? { type: twitchBenefitType(benefit.distributionType) }
           : {}),
       }),
     ),
@@ -762,11 +758,18 @@ export function twitchBoxArtUrl(boxArtURL: string | undefined): string | undefin
 }
 
 // Twitch's DropsReward.distributionType in LurkLoot's vocabulary
-// (RewardBenefitType). Twitch's values match it one to one; one it does not
-// know is UNKNOWN, and a benefit Twitch did not type stays untyped.
+// (RewardBenefitType). A type Twitch adds later is "unknown"; a benefit Twitch
+// did not type stays untyped. The only place Twitch's type names are read
+// outside Twitch-only rules such as requiresTwitchAccountLink.
+const TWITCH_BENEFIT_TYPES: Readonly<Record<string, RewardBenefitType>> = {
+  BADGE: "badge",
+  EMOTE: "emote",
+  CODE: "code",
+  DIRECT_ENTITLEMENT: "item",
+  POOL: "pool",
+};
+
 export function twitchBenefitType(type: string | null | undefined): RewardBenefitType | undefined {
   if (!type) return undefined;
-  return (REWARD_BENEFIT_TYPES as readonly string[]).includes(type)
-    ? (type as RewardBenefitType)
-    : "UNKNOWN";
+  return TWITCH_BENEFIT_TYPES[type] ?? "unknown";
 }

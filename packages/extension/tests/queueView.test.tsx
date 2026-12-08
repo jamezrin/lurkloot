@@ -247,7 +247,7 @@ describe("queue view", () => {
         {
           id: "badge-reward",
           name: "Badge",
-          benefits: [{ id: "b", distributionType: "BADGE" }],
+          benefits: [{ id: "b", type: "badge" }],
           requiredMinutes: 30,
           requirement: "watch",
           isWatchBased: true,
@@ -279,7 +279,7 @@ describe("queue view", () => {
         {
           id: `${id}-reward`,
           name: "Sub badge",
-          benefits: [{ id: "b", distributionType: "BADGE" }],
+          benefits: [{ id: "b", type: "badge" }],
           requiredSubs: 1,
           requiredMinutes: 0,
           requirement: "subscription",
@@ -295,7 +295,7 @@ describe("queue view", () => {
         {
           id: `${id}-reward`,
           name: "Badge",
-          benefits: [{ id: "b", distributionType: "BADGE" }],
+          benefits: [{ id: "b", type: "badge" }],
           requiredMinutes: 30,
           requirement: "watch",
           isWatchBased: true,

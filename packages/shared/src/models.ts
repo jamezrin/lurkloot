@@ -73,18 +73,12 @@ export type GithubStarNudgeStatus = "pending" | "starred" | "dismissed";
 
 // What a reward's benefit is, in LurkLoot's own vocabulary. Each platform's
 // parser maps the types its platform reports onto these, and anything it does
-// not know onto UNKNOWN; nothing outside a platform module reads a platform's
-// own type strings. Twitch's DropsReward.distributionType values happen to
-// match one to one. Kick reports no benefit types. A POOL hands out one of
-// several entries; a pool of badges only is a BADGE.
-export const REWARD_BENEFIT_TYPES = [
-  "BADGE",
-  "EMOTE",
-  "CODE",
-  "DIRECT_ENTITLEMENT",
-  "POOL",
-  "UNKNOWN",
-] as const;
+// not know onto "unknown"; nothing outside a platform module knows a
+// platform's own type names. "item" is something delivered into the game
+// itself; a "code" is redeemed on the game's own site, from the platform's
+// drops inventory; a "pool" hands out one of several entries, and a pool of
+// badges only is a "badge". Kick reports no benefit types.
+export const REWARD_BENEFIT_TYPES = ["badge", "emote", "code", "item", "pool", "unknown"] as const;
 
 export type RewardBenefitType = (typeof REWARD_BENEFIT_TYPES)[number];
 
@@ -93,7 +87,7 @@ export interface RewardBenefit {
   name?: string;
   imageUrl?: string;
   // Absent when the platform did not say: such a benefit stays unclassified.
-  distributionType?: RewardBenefitType;
+  type?: RewardBenefitType;
 }
 
 export interface DropReward {
@@ -101,12 +95,10 @@ export interface DropReward {
   name: string;
   imageUrl?: string;
   benefitIds?: string[];
-  // The first benefit's distribution type. Kept for campaigns stored before
-  // `benefits` existed; read badges through isBadgeReward, never directly.
-  benefitType?: RewardBenefitType;
-  // Every benefit the reward grants, in the platform's order, with the type the
-  // platform reported. Absent on campaigns stored before it existed and on
-  // platforms that report no benefit types (Kick).
+  // Every benefit the reward grants, in the platform's order, with its type.
+  // Absent on platforms that report no benefit types (Kick). Campaigns stored
+  // in the older platform-shaped form are converted on load
+  // (normalizeStoredCampaigns).
   benefits?: RewardBenefit[];
   requiredMinutes: number;
   requiredSubs?: number;

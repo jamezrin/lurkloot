@@ -217,9 +217,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         {
           id: "tw-marathon-badge",
           name: "Founder Badge",
-          benefits: [
-            { id: "tw-marathon-badge-benefit", name: "Founder Badge", distributionType: "BADGE" },
-          ],
+          benefits: [{ id: "tw-marathon-badge-benefit", name: "Founder Badge", type: "badge" }],
           requiredMinutes: 30,
           watchedMinutes: 30,
           status: "claimed",
@@ -249,9 +247,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         {
           id: "tw-marathon-emote",
           name: "Runner Emote",
-          benefits: [
-            { id: "tw-marathon-emote-benefit", name: "Runner Emote", distributionType: "EMOTE" },
-          ],
+          benefits: [{ id: "tw-marathon-emote-benefit", name: "Runner Emote", type: "emote" }],
           requiredMinutes: 240,
           watchedMinutes: 0,
           status: "locked",
@@ -333,9 +329,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         {
           id: "tw-pixel-parade-watch-badge",
           name: "Parade Badge",
-          benefits: [
-            { id: "tw-pixel-parade-badge", name: "Parade Badge", distributionType: "BADGE" },
-          ],
+          benefits: [{ id: "tw-pixel-parade-badge", name: "Parade Badge", type: "badge" }],
           requiredMinutes: 120,
           watchedMinutes: 35,
           status: "in_progress",
@@ -347,7 +341,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
             {
               id: "tw-pixel-parade-spray",
               name: "Confetti Spray",
-              distributionType: "DIRECT_ENTITLEMENT",
+              type: "item",
             },
           ],
           requiredMinutes: 60,
@@ -362,12 +356,12 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
             {
               id: "tw-pixel-parade-float",
               name: "Float Skin",
-              distributionType: "DIRECT_ENTITLEMENT",
+              type: "item",
             },
             {
               id: "tw-pixel-parade-supporter-badge",
               name: "Supporter Badge",
-              distributionType: "BADGE",
+              type: "badge",
             },
           ],
           requiredMinutes: 30,

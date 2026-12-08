@@ -209,7 +209,7 @@ describe("twitch reward campaign parsing (#904)", () => {
       requirement: "watch",
       requiredMinutes: 60,
       watchedMinutes: 12,
-      benefitType: "CODE",
+      benefits: [{ type: "code" }],
       claimId: `${USER}#world-pets#wp1`,
     });
     expect(evaluateCampaignFarming(atDec10!, settings(), { now: dec10 })).toEqual({
@@ -424,22 +424,21 @@ describe("twitch reward campaign parsing (#904)", () => {
 });
 
 describe("twitch benefit types", () => {
-  it("maps Twitch's distribution types onto LurkLoot's vocabulary, unknown ones to UNKNOWN", () => {
+  it("maps Twitch's distribution types onto LurkLoot's vocabulary, unknown ones to unknown", () => {
     expect(["BADGE", "EMOTE", "CODE", "DIRECT_ENTITLEMENT", "POOL"].map(twitchBenefitType)).toEqual(
-      ["BADGE", "EMOTE", "CODE", "DIRECT_ENTITLEMENT", "POOL"],
+      ["badge", "emote", "code", "item", "pool"],
     );
-    expect(twitchBenefitType("SOMETHING_NEW")).toBe("UNKNOWN");
+    expect(twitchBenefitType("SOMETHING_NEW")).toBe("unknown");
     expect(twitchBenefitType(undefined)).toBeUndefined();
     expect(twitchBenefitType("")).toBeUndefined();
   });
 
-  it("parses a reward-campaign benefit of an unknown type as UNKNOWN", () => {
+  it("parses a reward-campaign benefit of an unknown type as unknown", () => {
     const group = watchGroup("u1", {
       rewards: [{ id: "u1-reward", name: "Mystery", distributionType: "SOMETHING_NEW" }],
     });
     const reward = parse(nightOut([group]), { u1: inProgress(1) }).rewards[0]!;
-    expect(reward.benefitType).toBe("UNKNOWN");
-    expect(reward.benefits?.[0]?.distributionType).toBe("UNKNOWN");
+    expect(reward.benefits?.[0]?.type).toBe("unknown");
   });
 });
 

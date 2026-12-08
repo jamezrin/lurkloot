@@ -26,7 +26,7 @@ function itemCampaign(id: string, categoryId: string): DropCampaign {
         requiredMinutes: 60,
         watchedMinutes: 0,
         status: "locked",
-        benefits: [{ id: "b", distributionType: "DIRECT_ENTITLEMENT" }],
+        benefits: [{ id: "b", type: "item" }],
       },
     ],
   } as DropCampaign;

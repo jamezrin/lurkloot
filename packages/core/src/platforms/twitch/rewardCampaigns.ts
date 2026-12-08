@@ -287,17 +287,14 @@ function rewardBenefits(group: TwitchRewardGroup): RewardBenefit[] {
     // Pokémon balls only ever hold badges, but nothing says so except the
     // entries' names, so a pool is a badge only when each entry carries badge
     // detail.
-    const distributionType =
-      item.distributionType === "POOL"
-        ? poolRewards.length > 0 && poolRewards.every(isBadgeItem)
-          ? "BADGE"
-          : "POOL"
-        : twitchBenefitType(item.distributionType);
+    const type = twitchBenefitType(item.distributionType);
+    const benefitType =
+      type === "pool" && poolRewards.length > 0 && poolRewards.every(isBadgeItem) ? "badge" : type;
     return {
       ...(item.id ? { id: item.id } : {}),
       ...(item.name ? { name: item.name } : {}),
       ...(item.thumbnailURL ? { imageUrl: item.thumbnailURL } : {}),
-      ...(distributionType ? { distributionType } : {}),
+      ...(benefitType ? { type: benefitType } : {}),
     };
   });
 }
@@ -491,7 +488,6 @@ export function parseTwitchRewardCampaign({
       name: benefits[0]?.name ?? group.name ?? `Reward ${group.id}`,
       ...(benefits[0]?.imageUrl ? { imageUrl: benefits[0].imageUrl } : {}),
       benefitIds: benefits.map((benefit) => benefit.id).filter((id): id is string => Boolean(id)),
-      ...(benefits[0]?.distributionType ? { benefitType: benefits[0].distributionType } : {}),
       benefits,
       requiredMinutes: required,
       ...(requirement === "subscription"

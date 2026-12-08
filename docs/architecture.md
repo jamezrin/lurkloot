@@ -1196,14 +1196,19 @@ Settings) is eligibility too. `kinds` is any of `item`, `badge`, `emote`
 (Twitch supports all three, Kick only `item`; `PLATFORM_REWARD_KINDS`), an
 empty list farms nothing from its group, and a benefit with no type counts as
 `item`.
-A benefit's type is LurkLoot's own vocabulary, `RewardBenefitType` (`BADGE`,
-`EMOTE`, `CODE`, `DIRECT_ENTITLEMENT`, `POOL`, `UNKNOWN`, in
-`REWARD_BENEFIT_TYPES`), not a platform's strings. Each platform's parser maps
-what its platform reports onto it and anything else onto `UNKNOWN`; Twitch's
-`distributionType` values match one to one (`twitchBenefitType`), and Kick
-reports none. Shared helpers such as `isBadgeReward`, `isCodeReward` and
-`rewardKinds` read only that vocabulary. A code reward's alert says where the
-code waits, the platform's drops inventory (#1073).
+A benefit's type (`RewardBenefit.type`) is LurkLoot's own vocabulary,
+`RewardBenefitType`: `badge`, `emote`, `code` (redeemed on the game's site from
+the platform's drops inventory), `item` (delivered into the game), `pool` and
+`unknown` (`REWARD_BENEFIT_TYPES`). A platform's own type names stop at its
+parser, which maps them onto it and anything new onto `unknown`
+(`twitchBenefitType`); Kick reports none. Shared code such as `isBadgeReward`,
+`isCodeReward` and `rewardKinds` reads only `benefits`, and
+`rewardBenefitTypes.test.ts` fails if a platform's field or type name appears
+outside the platform modules. Campaigns stored in the older Twitch-shaped form
+(`distributionType` on each benefit, `benefitType` on the reward) are converted
+once on load by `normalizeStoredCampaigns`, inside `mergeSchedulerState`, so
+nothing else reads that shape. A code reward's alert says where the code waits
+(#1073).
 `pinnedKinds` and `favouriteKinds` (#932) choose the kinds for pinned campaigns
 and for campaigns of a favourite game; `kinds` is every other campaign's. A
 campaign's group is its ranking tier (`campaignRewardGroup`): a pinned campaign

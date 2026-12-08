@@ -174,7 +174,7 @@ describe("evaluateCampaignFarming", () => {
     const badgeReward = {
       ...campaign().rewards[0],
       id: "badge",
-      benefits: [{ id: "b", distributionType: "BADGE" as const }],
+      benefits: [{ id: "b", type: "badge" as const }],
     };
 
     // Resetting the filter also ends farming only pins, so nothing follows.
@@ -360,7 +360,7 @@ describe("rewardFilter", () => {
   const badge = {
     ...watch,
     id: "badge",
-    benefits: [{ id: "b", distributionType: "BADGE" as const }],
+    benefits: [{ id: "b", type: "badge" as const }],
   };
   const subscription = {
     ...watch,

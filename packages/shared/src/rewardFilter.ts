@@ -177,12 +177,11 @@ export function campaignRewardFilter(
   };
 }
 
-export function rewardKinds(reward: Pick<DropReward, "benefits" | "benefitType">): RewardKind[] {
-  const types = reward.benefits
-    ? reward.benefits.map((benefit) => benefit.distributionType)
-    : [reward.benefitType];
+export function rewardKinds(reward: Pick<DropReward, "benefits">): RewardKind[] {
   const kinds = new Set<RewardKind>(
-    types.map((type) => (type === "BADGE" ? "badge" : type === "EMOTE" ? "emote" : "item")),
+    (reward.benefits ?? []).map(({ type }) =>
+      type === "badge" ? "badge" : type === "emote" ? "emote" : "item",
+    ),
   );
   if (kinds.size === 0) kinds.add("item");
   return [...kinds];

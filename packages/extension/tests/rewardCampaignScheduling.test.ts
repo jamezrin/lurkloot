@@ -31,7 +31,7 @@ function groupReward(patch: Partial<DropReward> = {}): DropReward {
     claimId: "viewer#night-out#g1",
     claimKey: "viewer#night-out#g1#1",
     repeat: { grantCount: 1, times: 3 },
-    benefits: [{ id: "ball", name: "Poke Ball", distributionType: "BADGE" }],
+    benefits: [{ id: "ball", name: "Poke Ball", type: "badge" }],
     ...patch,
   };
 }
