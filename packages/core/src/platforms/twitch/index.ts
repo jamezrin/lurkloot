@@ -7,6 +7,7 @@ import type {
   DropReward,
   PlatformAuthHealth,
   WatchSession,
+  WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
@@ -34,6 +35,8 @@ import {
   type KnownChannelChecks,
   type PageFetcher,
   type PlatformAdapter,
+  channelCandidateForLogin,
+  watchlistStatusFromCheck,
 } from "../adapter";
 import { TwitchChannelPointsPushController, type TwitchPlaybackNotice } from "./channelPointsPush";
 import {
@@ -2698,6 +2701,28 @@ export class TwitchAdapter implements PlatformAdapter {
       }
       return [];
     }
+  }
+
+  // Anonymous StreamInfo batches, the same probe discovery uses for known
+  // channels: a failed entry or a rate limit leaves channels unanswered rather
+  // than falling back to one request per channel.
+  async fetchWatchlistStatus(
+    logins: readonly string[],
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<Record<string, WatchlistChannelStatus>> {
+    const probe: TwitchKnownChannelProbe = { rateLimited: false, attemptedAvailability: new Set() };
+    const streams = await this.batchStreamInfoChecks(
+      logins.map((login) => channelCandidateForLogin("twitch", login)),
+      undefined,
+      signal,
+      probe,
+    );
+    return Object.fromEntries(
+      streams.checks.map((check) => [
+        check.candidate.username.toLowerCase(),
+        watchlistStatusFromCheck(check),
+      ]),
+    );
   }
 
   async prepareKnownChannelChecks(

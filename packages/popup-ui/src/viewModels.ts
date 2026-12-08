@@ -5,7 +5,9 @@ import type {
   Platform,
   RewardFilter,
   WatchSession,
+  WatchlistStatusPoll,
 } from "@lurkloot/shared/models";
+import { freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
 import {
   NO_CATEGORY_ID,
   categoryListIndex,
@@ -508,19 +510,44 @@ export function streamerItemFromFallback(
   username: string,
   session: WatchSession,
   t: TFunction,
+  watchlistStatus?: WatchlistStatusPoll,
+  now = Date.now(),
 ): StreamerItem {
   const channel = session.channel;
-  const live =
+  // The channel being watched has the freshest numbers: the session's own.
+  if (
     channel != null
     && channel.username.toLowerCase() === username.toLowerCase()
-    && session.status === "watching";
-  if (!live) return { id: username, name: username, live: false, subtitle: t("watchlistChannel") };
+    && session.status === "watching"
+  ) {
+    return {
+      id: username,
+      name: channel.displayName ?? username,
+      live: true,
+      subtitle: channel.categoryName,
+      viewers: channel.viewerCount,
+    };
+  }
+  // An answer is shown only while fresh: reads stop when the platform is turned
+  // off, and the last answer must not stay up as if it were current.
+  const status = freshWatchlistStatus(
+    watchlistStatus?.channels[username.trim().toLowerCase()],
+    now,
+  );
+  if (!status?.live) {
+    return {
+      id: username,
+      name: status?.displayName ?? username,
+      live: false,
+      subtitle: t("watchlistChannel"),
+    };
+  }
   return {
     id: username,
-    name: channel.displayName ?? username,
+    name: status.displayName ?? username,
     live: true,
-    subtitle: channel.categoryName,
-    viewers: channel.viewerCount,
+    subtitle: status.categoryName,
+    viewers: status.viewerCount,
   };
 }
 

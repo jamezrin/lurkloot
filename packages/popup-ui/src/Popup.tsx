@@ -3,6 +3,7 @@ import type React from "react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
+import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { RotateCcw } from "lucide-react";
 import type {
   ActivityPage,
@@ -1312,6 +1313,7 @@ export function PopupFrame({
     }
     return { select: selectRewardLane, pending, failed: failedRewardLanes };
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
+  const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
 
   if (!snapshot) {
     return (
@@ -1487,7 +1489,13 @@ export function PopupFrame({
   };
   const watchlistChannels = settings.platform[platform].watchlistChannels;
   const idleWatchlist = watchlistChannels.map((username) =>
-    streamerItemFromFallback(username, session, t),
+    streamerItemFromFallback(
+      username,
+      session,
+      t,
+      snapshot.state.watchlistStatus?.[platform],
+      watchlistStatusNow,
+    ),
   );
   const screenshotWatchlist = watchlistShot
     ? idleWatchlist.map((item) => {

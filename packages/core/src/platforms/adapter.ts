@@ -10,6 +10,7 @@ import type {
   PlatformAccountProgress,
   PlatformAuthHealth,
   WatchSession,
+  WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { ResolvedCompatibility } from "../compatibility/types";
@@ -24,6 +25,22 @@ const channelOrigins: Record<Platform, string> = {
   kick: "https://kick.com",
   twitch: "https://www.twitch.tv",
 };
+
+// What a channel check says about the stream, for a Watchlist badge.
+export function watchlistStatusFromCheck(check: ChannelCheck): WatchlistChannelStatus {
+  const { candidate } = check;
+  if (!check.live)
+    return {
+      live: false,
+      ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
+    };
+  return {
+    live: true,
+    ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
+    ...(candidate.categoryName ? { categoryName: candidate.categoryName } : {}),
+    ...(candidate.viewerCount != null ? { viewerCount: candidate.viewerCount } : {}),
+  };
+}
 
 export function channelCandidateForLogin(platform: Platform, username: string): ChannelCandidate {
   return {
@@ -202,6 +219,13 @@ export interface PlatformAdapter {
   fetchAccountProgress?(
     options?: AdapterOperationOptions,
   ): Promise<PlatformAccountProgress | undefined>;
+  // Reads whether each of these channels (lowercase logins) is live, for the
+  // Watchlist's badges only. A channel the platform did not answer for is left
+  // out, never reported offline. Rejects only when nothing could be read.
+  fetchWatchlistStatus?(
+    logins: readonly string[],
+    options?: AdapterOperationOptions,
+  ): Promise<Record<string, WatchlistChannelStatus>>;
   // Live search of the platform's categories/games, powering the "Farm only these
   // categories" picker in Settings. Returns id + name (+ box art) matches.
   searchCategories?(query: string): Promise<CategorySelection[]>;

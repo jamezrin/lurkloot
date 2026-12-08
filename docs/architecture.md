@@ -188,6 +188,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `manualWatch.ts` | the watch-tab effect handlers (#591), `lifecycleSlice` (read) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 9 |
 | `supplementalSources.ts` | the supplemental target effect handler (#591) | none | 1 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
+| `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
@@ -691,7 +692,7 @@ re-ensures its jobs on every start, through the startup reconciliation below.
 lacks is inert: ensuring it schedules nothing and a fire of it does nothing. On the CLI that covers
 the manual-watch claim jobs and Kick challenges (browser tabs) and the integrity refresh (integrity
 capture). The one-minute channel-points job runs on both hosts (#590); the CLI used to claim channel
-points only at poll cadence. The one-minute account-progress job runs on both hosts too. The
+points only at poll cadence. The one-minute account-progress and Watchlist status jobs run on both hosts too. The
 host delivers fires to `controller.runJob(name)`. Since #591 that includes the CLI's tick jobs: it has
 no tick driver of its own. A disabled platform's tick cleans up its state, as it always did on the
 extension, and logs "Platform disabled" once, when it becomes disabled. The CLI logs subscription
@@ -1958,6 +1959,39 @@ semantics adds its own shape instead of bending a common one.
   `global.css`. The badge shows the streak (its flame grey until today's reward is claimed) and any
   recharges; hovering or pressing it opens a card with the exact XP, the streak's week and today's
   daily-reward state.
+
+## Watchlist Status
+
+The Watchlist shows a live badge on every live channel, not only the one being watched (#1124).
+
+- **Model** (`@lurkloot/shared/models`): `state.watchlistStatus` holds one `WatchlistStatusPoll` per
+  platform: the attempt stamp `lastCheckedAt` and, per lowercase login still in the Watchlist, a
+  `WatchlistChannelStatusEntry` with its own `checkedAt` and the last answer (`status`, `fetchedAt`).
+  Persisted, merged as `optionalPlatform`. Farming never reads it.
+- **Adapter**: the optional `fetchWatchlistStatus(logins)`. A channel the platform did not answer
+  for is left out, never reported offline. Twitch sends the anonymous `StreamInfo` batch discovery
+  uses for known channels (`batchStreamInfoChecks` in probe mode: 20 channels a request, no
+  per-channel fallback, stopped by a 429), so a full Watchlist costs two requests. Kick has no batch
+  lookup, so it goes through `checkChannels` as best-effort requests: one `api/v2/channels/<slug>`
+  each, three at a time, stopped by a 429.
+- **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
+  minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
+  5-minute stamp is due or a Watchlist channel has no entry yet (just added). Every channel gets an
+  entry on every attempt, answered or not, so a failing channel waits for the interval like the rest.
+  `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it is under 10 minutes
+  old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
+  longer in the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
+  Like account progress, it holds no lock while reading, commits under the platform lock, and is
+  display only (a failure is a debug diagnostic). Every abort (shutdown, host reset) moves an abort
+  generation that a poll captures before it loads settings and state; a poll whose loads, read or
+  commit straddle an abort, or that runs while a reset holds `observersOpen` closed, neither reads
+  nor commits.
+- **Popup**: `streamerItemFromFallback` (`popup-ui/src/viewModels.ts`) prefers the watched session's
+  own numbers for the channel being watched, and otherwise the stored answer while
+  `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
+  up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
+  `useWatchlistStatusNow` (`popup-ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
+  live answer expires (`nextWatchlistStatusExpiry`). Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
 

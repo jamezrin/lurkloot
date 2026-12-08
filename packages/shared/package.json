@@ -16,6 +16,7 @@
     "./watchPauseSchedule": "./src/watchPauseSchedule.ts",
     "./notificationChannels": "./src/notificationChannels.ts",
     "./notificationChannels/discord": "./src/notificationChannels/discord.ts",
+    "./watchlistStatus": "./src/watchlistStatus.ts",
     "./settingsSchema": "./src/settingsSchema.ts",
     "./settingsExport": "./src/settingsExport.ts",
     "./i18n": "./src/i18n.ts",

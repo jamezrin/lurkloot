@@ -463,6 +463,11 @@ export interface ControllerCalls<S extends EngineSettings> {
   ensureAccountProgressJob(): Promise<void>;
   runAccountProgressPolls(): Promise<void>;
 
+  // watchlistStatus.ts
+  abortWatchlistStatusPolls(reason: string): void;
+  ensureWatchlistStatusJob(): Promise<void>;
+  runWatchlistStatusPolls(): Promise<void>;
+
   // kickRuntime.ts
   abortKickChallengeClaims(reason: string): void;
   clearKickChallengeJobBestEffort(): Promise<void>;

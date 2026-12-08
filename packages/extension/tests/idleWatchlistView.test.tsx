@@ -3,10 +3,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
-import type { WatchSourceId } from "@lurkloot/shared/models";
+import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
 import { I18nContext } from "../../popup-ui/src/context";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../popup-ui/src/idleWatchlist";
 import type { StreamerItem, TFunction } from "../../popup-ui/src/types";
+import { streamerItemFromFallback } from "../../popup-ui/src/viewModels";
+import { useWatchlistStatusNow } from "../../popup-ui/src/watchlistStatusClock";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;
@@ -81,6 +83,17 @@ describe("watchlist view", () => {
     );
     expect(container.querySelector<HTMLInputElement>("[data-watchlist-input]")?.value).toBe(
       "LootForge",
+    );
+  });
+
+  it("finds a listed channel by its login even when it shows a display name", () => {
+    const { container, onChange } = mount([{ id: "lootforge", name: "루트포지", live: true }]);
+
+    submit(container, "LootForge");
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(container.querySelector("[data-watchlist-notice]")?.textContent).toBe(
+      "watchlistDuplicate:lootforge",
     );
   });
 
@@ -258,5 +271,100 @@ describe("watchlist watch-streak controls (#897)", () => {
     expect(places(kept)).toEqual([["watchlist", "watchSourceWatchlist"]]);
     showStreaks(kept);
     expect(places(kept)).toEqual([["watch_streaks", "watchSourceWatchStreaks"]]);
+  });
+});
+
+describe("watchlist rows from the Watchlist status (#1124)", () => {
+  const POLL_NOW = Date.parse("2026-12-05T12:01:00.000Z");
+  const idle = { platform: "kick", status: "idle" } as WatchSession;
+  const poll: WatchlistStatusPoll = {
+    lastCheckedAt: "2026-12-05T12:00:00.000Z",
+    channels: {
+      dano: {
+        checkedAt: "2026-12-05T12:00:00.000Z",
+        fetchedAt: "2026-12-05T12:00:00.000Z",
+        status: { live: true, categoryName: "Just Chatting", viewerCount: 1200 },
+      },
+      quiet: {
+        checkedAt: "2026-12-05T12:00:00.000Z",
+        fetchedAt: "2026-12-05T12:00:00.000Z",
+        status: { live: false },
+      },
+      unknown: { checkedAt: "2026-12-05T12:00:00.000Z" },
+    },
+  };
+
+  it("marks a live channel live even when it is not the one being watched", () => {
+    expect(streamerItemFromFallback("Dano", idle, t, poll, POLL_NOW)).toEqual({
+      id: "Dano",
+      name: "Dano",
+      live: true,
+      subtitle: "Just Chatting",
+      viewers: 1200,
+    });
+  });
+
+  it("shows no badge for an offline channel or one the platform did not answer for", () => {
+    for (const name of ["quiet", "unknown", "never-read"]) {
+      expect(streamerItemFromFallback(name, idle, t, poll, POLL_NOW)).toMatchObject({
+        live: false,
+      });
+    }
+  });
+
+  it("shows no badge for an answer too old to trust, such as one left by a platform turned off", () => {
+    const now = Date.parse("2026-12-05T12:00:00.000Z");
+    expect(streamerItemFromFallback("dano", idle, t, poll, now + 9 * 60_000)).toMatchObject({
+      live: true,
+    });
+    expect(streamerItemFromFallback("dano", idle, t, poll, now + 11 * 60_000)).toMatchObject({
+      live: false,
+    });
+  });
+
+  it("prefers the watched session's own numbers for the channel being watched", () => {
+    const watching = {
+      platform: "kick",
+      status: "watching",
+      channel: { username: "dano", displayName: "Dano", categoryName: "Rust", viewerCount: 5 },
+    } as WatchSession;
+    expect(streamerItemFromFallback("dano", watching, t, poll, POLL_NOW)).toMatchObject({
+      live: true,
+      subtitle: "Rust",
+      viewers: 5,
+    });
+  });
+  // An unchanged snapshot keeps its identity, so nothing else re-renders the
+  // popup: the clock itself must take the badge down when the answer expires.
+  it("takes a live badge down when its answer expires, with the same poll object", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-05T12:09:00.000Z") });
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const renders: boolean[] = [];
+    function Row() {
+      const now = useWatchlistStatusNow(poll);
+      const item = streamerItemFromFallback("dano", idle, t, poll, now);
+      renders.push(item.live);
+      return <span>{item.live ? "live" : "idle"}</span>;
+    }
+    const container = document.getElementById("app")!;
+    try {
+      act(() => {
+        root = createRoot(container);
+        root.render(<Row />);
+      });
+      expect(container.textContent).toBe("live");
+      // Nothing re-renders before the answer expires at 12:10.
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(container.textContent).toBe("live");
+      expect(renders).toEqual([true]);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(container.textContent).toBe("idle");
+      // No live answer left, so no timer keeps re-rendering it.
+      act(() => vi.advanceTimersByTime(60 * 60_000));
+      expect(renders).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
