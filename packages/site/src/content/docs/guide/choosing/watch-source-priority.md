@@ -17,7 +17,7 @@ Lurkloot can watch for several reasons, called *sources*. **Watch-source priorit
 | [Watch streaks](/guide/farming/watch-streaks) | Twitch | 1st |
 | Drops | Twitch and Kick | 2nd on Twitch, 1st on Kick |
 | [NoPixelV](/guide/farming/nopixel) | Twitch | 3rd |
-| [Fortnite](/guide/farming/fortnite) | Twitch | 4th |
+| [Fortnite](/guide/farming/fortnite) (paused) | Twitch | 4th, hidden |
 | [Watchlist](/guide/farming/watchlist) | Twitch and Kick | Last |
 
 ## How it decides

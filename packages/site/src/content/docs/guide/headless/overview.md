@@ -43,6 +43,6 @@ The full list is in [Extension or CLI?](/guide/getting-started/extension-or-cli)
 
 - Claiming Twitch drops from the CLI alone, on a live account.
 - Twitch's live connection (instant channel-point claims, watch streaks) with code and browser sign-ins.
-- NoPixel and Fortnite with sign-ins other than credentials imported from the extension.
+- NoPixel with sign-ins other than credentials imported from the extension.
 
 If you try one of these, a [bug report](/guide/troubleshooting/report-a-problem), or a note that it worked, helps.

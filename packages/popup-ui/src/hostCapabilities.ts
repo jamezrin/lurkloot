@@ -1,5 +1,6 @@
 import React from "react";
 import type { WatchSourceId } from "@lurkloot/shared/models";
+import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 
 /** What the host behind a PopupAdapter supports. Each flag guards a group of
  * settings and actions; a control whose capability is false is left out of
@@ -60,10 +61,12 @@ export function useHostCapabilities(): Readonly<PopupHostCapabilities> {
 const TWITCH_EXTENSION_SOURCES: ReadonlySet<WatchSourceId> = new Set(["nopixel", "fortnite"]);
 
 /** Whether a watch source is shown to this host. Hidden sources keep their
- * place in the saved order; only the display leaves them out. */
+ * place in the saved order; only the display leaves them out. A retired
+ * provider (RETIRED_TWITCH_EXTENSION_PROVIDERS) is hidden from every host. */
 export function watchSourceShown(
   source: WatchSourceId,
   capabilities: Readonly<PopupHostCapabilities>,
 ): boolean {
+  if (isTwitchExtensionProviderRetired(source)) return false;
   return capabilities.twitchExtensions || !TWITCH_EXTENSION_SOURCES.has(source);
 }

@@ -11,7 +11,7 @@ The extension uses the Twitch and Kick sessions already signed in to your browse
 
 - It never asks for your password.
 - There is no Lurkloot account, no Lurkloot server and no analytics. Your settings, progress and activity stay in your browser.
-- It talks to Twitch and Kick directly. When you turn on [NoPixel](/guide/farming/nopixel) or [Fortnite](/guide/farming/fortnite), it also talks to that extension's own service, and only after your browser asks you for permission. That service gets the same viewer pass a Twitch extension normally gets. Depending on how your accounts are linked, it can tell who you are and update your rewards there. It never gets your Twitch or Kick login.
+- It talks to Twitch and Kick directly. When you turn on [NoPixel](/guide/farming/nopixel), it also talks to that extension's own service, and only after your browser asks you for permission. That service gets the same viewer pass a Twitch extension normally gets. Depending on how your accounts are linked, it can tell who you are and update your rewards there. It never gets your Twitch or Kick login.
 
 The CLI can also post your reward and no-drops alerts to a Discord channel, but only to a webhook you add yourself. See [Discord notifications](/guide/settings/discord-notifications).
 

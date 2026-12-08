@@ -1,4 +1,19 @@
-import type { Platform, WatchSourceId } from "./models";
+import type { Platform, TwitchExtensionProviderId, WatchSourceId } from "./models";
+
+// Twitch Extension providers whose extension Twitch no longer serves. Fortnite's
+// extension and its backend were taken down (checked 2026-12-08: Twitch lists
+// the extension as gone and its backend host no longer resolves). A retired
+// provider keeps its code, settings, permissions and place in the watch order,
+// so it comes back by deleting its entry here. Until then no host discovers,
+// starts or shows it, and its saved "enabled" is left as the user set it.
+export const RETIRED_TWITCH_EXTENSION_PROVIDERS: ReadonlySet<TwitchExtensionProviderId> = new Set([
+  "fortnite",
+]);
+
+/** Whether a Twitch Extension provider, or the watch source of one, is retired. */
+export function isTwitchExtensionProviderRetired(id: string): boolean {
+  return RETIRED_TWITCH_EXTENSION_PROVIDERS.has(id as TwitchExtensionProviderId);
+}
 
 // This registry describes supported sources, independently of provider enablement,
 // permissions or host capabilities. Missing sources append in this default order.

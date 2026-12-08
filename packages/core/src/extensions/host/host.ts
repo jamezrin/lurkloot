@@ -1,7 +1,11 @@
 import { discoverTwitchExtensionChannels } from "../discovery";
 import { pausedForManualWatch } from "../../core/manualWatch";
 import { pausedBySchedule } from "../../core/watchPause";
-import { twitchExtensionProviderOrigins, twitchExtensionProviders } from "../registry";
+import {
+  twitchExtensionProviderAvailable,
+  twitchExtensionProviderOrigins,
+  twitchExtensionProviders,
+} from "../registry";
 import type {
   ChannelCandidate,
   EngineSettings,
@@ -486,6 +490,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
       settings.platform.twitch.watchSourcePriority,
     );
     const providers = [...twitchExtensionProviders]
+      .filter(twitchExtensionProviderAvailable)
       .filter((provider) => source === undefined || provider.id === source)
       .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
     for (const provider of providers) {
@@ -606,7 +611,11 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
     for (const provider of twitchExtensionProviders) {
       const id = provider.id;
       activeReprobes.delete(id);
-      if (!settings.twitchExtensions[id].enabled || !allowed.has(id)) {
+      if (
+        !twitchExtensionProviderAvailable(provider)
+        || !settings.twitchExtensions[id].enabled
+        || !allowed.has(id)
+      ) {
         delete summaries[id];
         continue;
       }

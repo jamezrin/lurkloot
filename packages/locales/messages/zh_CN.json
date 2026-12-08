@@ -396,7 +396,7 @@
     "message": "Twitch 扩展"
   },
   "tourExtensionsBody": {
-    "message": "一些游戏通过 Twitch 扩展发放奖励，例如 NoPixel 和 Fortnite。开启每一项，即可也挂机获取这些奖励。"
+    "message": "一些游戏通过 Twitch 扩展发放奖励，例如 NoPixel。开启每一项，即可也挂机获取这些奖励。"
   },
   "tourKickProgressTitle": {
     "message": "你的 Kick 等级"

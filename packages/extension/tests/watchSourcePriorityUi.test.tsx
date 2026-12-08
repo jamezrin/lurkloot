@@ -17,6 +17,13 @@ import {
 import { filterSettingsTree } from "../../popup-ui/src/settingsSearch";
 import type { Platform } from "@lurkloot/shared/models";
 
+// These tests drive Fortnite as a second provider, so it is un-retired here.
+// twitchExtensionRetirement.test.ts covers the retirement itself.
+vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@lurkloot/shared/watchSources")>()),
+  isTwitchExtensionProviderRetired: () => false,
+}));
+
 let root: Root | undefined;
 afterEach(() => {
   if (root) act(() => root?.unmount());

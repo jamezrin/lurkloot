@@ -38,7 +38,7 @@ It is free, fully open source, and runs as a browser extension or, in beta, as a
 - Subscriber badges
 - Channel points
 - Watchlist
-- Fortnite and NoPixel, through their Twitch channel extensions
+- NoPixel, through its Twitch channel extension
 
 **Kick**
 
@@ -60,7 +60,7 @@ When no drop, extension, or other reward is eligible, the Watchlist takes over. 
 
 ## Optional extras
 
-Fortnite collects sprites and phase rewards. NoPixel earns daily packs and can join giveaways. Both stay off until you enable them in the popup, and enabling one asks the browser for access to that extension's site. Drop campaigns are still watched first unless you change the order.
+NoPixel earns daily packs and can join giveaways. It stays off until you enable it in the popup, and enabling it asks the browser for access to that extension's site. Fortnite support is paused because Twitch removed its extension. Drop campaigns are still watched first unless you change the order.
 
 ## Compared with other miners
 
@@ -95,7 +95,7 @@ That login sees every drop campaign. `auth twitch device-login` needs no browser
 
 Without Docker, each [GitHub release](https://github.com/jamezrin/lurkloot/releases/latest) also has the CLI as a standalone `lurkloot` executable for Linux (x64, arm64), macOS (Apple Silicon, Intel) and Windows (x64), which needs no Node installed. Unpack the `lurkloot-cli-*` archive for your system and run `lurkloot` from it; the user guide's [Run the CLI as a program](https://lurkloot.jamezrin.com/guide/headless/executable) covers the first run.
 
-The CLI farms Twitch and Kick, and can also earn [NoPixel](https://lurkloot.jamezrin.com/guide/farming/nopixel) and [Fortnite](https://lurkloot.jamezrin.com/guide/farming/fortnite) rewards.
+The CLI farms Twitch and Kick, and can also earn [NoPixel](https://lurkloot.jamezrin.com/guide/farming/nopixel) rewards.
 
 ### The app
 

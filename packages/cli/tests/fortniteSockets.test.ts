@@ -11,6 +11,14 @@ import { FORTNITE_SOCKET_URL } from "@lurkloot/core/extensions/fortnite/socket";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createFortniteSockets } from "../src/runtime/fortniteSockets";
 
+// This drives the Fortnite socket through a running loop, so Fortnite is
+// un-retired here; the extension's twitchExtensionRetirement.test.ts covers
+// the retirement itself.
+vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@lurkloot/shared/watchSources")>()),
+  isTwitchExtensionProviderRetired: () => false,
+}));
+
 const { upgrades, socketState } = vi.hoisted(() => ({
   upgrades: vi.fn(),
   socketState: { defer: false, close: vi.fn(), finish: undefined as (() => void) | undefined },

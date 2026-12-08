@@ -1,4 +1,8 @@
-import { twitchExtensionProviderOrigins, twitchExtensionProviders } from "../registry";
+import {
+  twitchExtensionProviderAvailable,
+  twitchExtensionProviderOrigins,
+  twitchExtensionProviders,
+} from "../registry";
 import type { TwitchExtensionProviderId } from "../types";
 import type { TwitchExtensionProviderDescriptor } from "../types";
 
@@ -51,6 +55,9 @@ export function createProviderPermissions(options: {
   }
   function enable(id: TwitchExtensionProviderId, granted?: Promise<boolean>): Promise<boolean> {
     const provider = descriptor(id);
+    // A retired provider cannot be turned on. Its saved setting stays as it
+    // is, and no permission is requested for a backend that is gone.
+    if (!twitchExtensionProviderAvailable(provider)) return Promise.resolve(false);
     const generation = generations.get(id) ?? 0;
     // Invoke directly from the UI gesture, BEFORE any asynchronous storage
     // reads or serialization; permissions.request needs the gesture intact.
@@ -139,6 +146,11 @@ export function createProviderPermissions(options: {
         const results = await Promise.allSettled(
           twitchExtensionProviders.map(async (provider) => {
             const generation = generations.get(provider.id) ?? 0;
+            // Retired: stop it without rewriting the user's saved setting.
+            if (!twitchExtensionProviderAvailable(provider)) {
+              options.runtime.stop(provider);
+              return;
+            }
             if (!(await options.enabled(provider.id))) {
               options.runtime.stop(provider);
               return;

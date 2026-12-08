@@ -9,6 +9,13 @@ import { WorkspaceRail } from "../../popup-ui/src/shell";
 import type { AutomationPresentation } from "../../popup-ui/src/automationStatus";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
 
+// These tests drive Fortnite as a second provider, so it is un-retired here.
+// twitchExtensionRetirement.test.ts covers the retirement itself.
+vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@lurkloot/shared/watchSources")>()),
+  isTwitchExtensionProviderRetired: () => false,
+}));
+
 vi.mock("@lurkloot/locales", async (importOriginal) =>
   (await import("./helpers/popupCatalog")).delayedLocales(importOriginal),
 );
