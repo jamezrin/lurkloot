@@ -396,7 +396,7 @@
     "message": "Twitch エクステンション"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel や Fortnite など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。それぞれをオンにすると、それらの報酬もファームできます。"
+    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。それぞれをオンにすると、それらの報酬もファームできます。"
   },
   "tourKickProgressTitle": {
     "message": "Kick のレベル"

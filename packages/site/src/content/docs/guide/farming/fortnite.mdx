@@ -1,6 +1,6 @@
 ---
 title: Fortnite
-description: Collect Fortnite sprites and phase rewards from the Fortnite Twitch extension.
+description: Fortnite rewards are paused because Twitch removed the Fortnite extension.
 sidebar:
   order: 10
 support:
@@ -19,37 +19,20 @@ The rest of this page describes how it worked.
 
 ## What it did
 
-- Finds a live Fortnite stream that has the extension, and watches it in the background.
-- Collects sprites as they appear and earns the rewards for each phase. Each confirmed capture shows in Activity.
-- When there is nothing left to collect, it lets other sources take over and checks back later.
+- Found a live Fortnite stream that had the extension, and watched it in the background.
+- Collected sprites as they appeared and earned the rewards for each phase. Each confirmed capture showed in Activity.
+- When there was nothing left to collect, it let other sources take over and checked back later.
 
 ## Settings
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Allow Fortnite takeovers** | Off | Starts eligible takeovers during interactive phases. |
+| **Allow Fortnite takeovers** | Off | Started eligible takeovers during interactive phases. |
 
 ## In the CLI
 
-The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.json`](/guide/headless/config) instead:
-
-```jsonc title="config.json"
-{
-  "settings": {
-    "twitchExtensions": {
-      "fortnite": {
-        "enabled": true,
-        "allowTakeovers": false
-      }
-    }
-  }
-}
-```
-
-`allowTakeovers` is **Allow Fortnite takeovers**. The CLI does not need to ask for permission first.
+The CLI's app no longer shows Fortnite either. A `"fortnite"` block left in [`config.json`](/guide/headless/config) is still read without errors, but it does nothing while Fortnite is paused.
 
 ## Things to know
 
-- **Order against drops.** By default, drops and NoPixel come first, then Fortnite, then your Watchlist. Change it in [Watch-source priority](/guide/choosing/watch-source-priority).
-- **No tab fallback.** Fortnite is always watched in the background. If that stops working on a channel, Lurkloot rests that channel for a few minutes and moves on.
-- Some Twitch extensions ask you to share your Twitch identity with them before they work. If rewards never arrive, open a Fortnite stream on Twitch once and check the extension's panel.
+- Fortnite keeps its place in your [watch-source order](/guide/choosing/watch-source-priority) while it is paused, but it is skipped and not shown.

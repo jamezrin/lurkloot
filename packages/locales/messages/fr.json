@@ -396,7 +396,7 @@
     "message": "Extensions Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Certains jeux distribuent des récompenses via les extensions Twitch, comme NoPixel et Fortnite. Activez chacune pour farmer aussi ces récompenses."
+    "message": "Certains jeux distribuent des récompenses via les extensions Twitch, comme NoPixel. Activez chacune pour farmer aussi ces récompenses."
   },
   "tourKickProgressTitle": {
     "message": "Votre niveau Kick"

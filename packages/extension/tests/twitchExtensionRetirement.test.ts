@@ -80,7 +80,10 @@ describe("retired Twitch Extension providers", () => {
     const state = structuredClone(DEFAULT_STATE);
     state.authHealth.twitch = { status: "healthy" };
     state.sessions.twitch = { platform: "twitch", status: "idle", offlineChecks: 0 };
-    const query = vi.fn(async () => ({ data: {} }));
+    const query = vi.fn(
+      async (_query: string, _variables: Record<string, unknown>, _signal?: AbortSignal) =>
+        ({ data: {} }) as unknown,
+    );
     const fortniteDriver = vi.fn(async () => ({ stop: vi.fn() }));
     const host = createTwitchExtensionHost({
       source: { query, hasSession: async () => true, now: () => Date.now() },
@@ -88,7 +91,7 @@ describe("retired Twitch Extension providers", () => {
         contains: async () => true,
         request: async () => true,
       },
-      drivers: { fortnite: fortniteDriver },
+      drivers: { fortnite: fortniteDriver, nopixel: async () => ({ stop: vi.fn() }) },
       loadSettings: async () => settings,
       loadState: async () => state,
       savePatch: async (patch: SettingsPatch) => {
@@ -115,6 +118,87 @@ describe("retired Twitch Extension providers", () => {
     expect(s.fortniteDriver).not.toHaveBeenCalled();
     expect(s.host.snapshot().fortnite).toBeUndefined();
     expect(s.settings().twitchExtensions.fortnite.enabled).toBe(true);
+  });
+
+  it("releases a session still held by Fortnite to NoPixelV, even ranked above it", async () => {
+    const s = hostSetup();
+    const now = Date.now();
+    const jwt = `e30.${btoa(JSON.stringify({ channel_id: "123", exp: Math.floor(now / 1000) + 3600, role: "viewer", opaque_user_id: "Utest", user_id: "42" }))}.signature`;
+    const install = (id: string) => ({
+      installation: {
+        extension: { id, version: "1.0.0" },
+        activationConfig: { state: "ACTIVE" },
+      },
+    });
+    const noPixel = install("nstuq90nghenyqwqme61jgvmtp253a");
+    const streams: Record<string, { id: string; login: string; ext: ReturnType<typeof install> }> =
+      {
+        "32982": { id: "123", login: "buddha", ext: noPixel },
+        "33214": { id: "789", login: "happyhappygal", ext: install(fortnite.extensionId) },
+      };
+    s.query.mockImplementation((async (_query: string, variables: Record<string, unknown>) => {
+      if (typeof variables.channelID === "string")
+        return {
+          data: {
+            user: { channel: { selfInstalledExtensions: [{ ...noPixel, token: { jwt } }] } },
+          },
+        };
+      if (typeof variables.gameID === "string") {
+        const stream = streams[variables.gameID];
+        return {
+          data: {
+            game: {
+              streams: {
+                edges: [{ node: { broadcaster: { id: stream.id, login: stream.login } } }],
+              },
+            },
+          },
+        };
+      }
+      const logins = variables.logins as string[];
+      return {
+        data: {
+          users: Object.values(streams)
+            .filter((stream) => logins.includes(stream.login))
+            .map((stream) => ({
+              id: stream.id,
+              login: stream.login,
+              channel: { selfInstalledExtensions: [stream.ext] },
+            })),
+        },
+      };
+    }) as never);
+    s.settings().twitchExtensions.nopixel.enabled = true;
+    s.settings().platform.twitch.watchSourcePriority = [
+      "fortnite",
+      "nopixel",
+      "drops",
+      "watchlist",
+    ];
+    s.state.sessions.twitch = {
+      platform: "twitch",
+      status: "watching",
+      offlineChecks: 0,
+      watchMode: "tabless",
+      supplementalWatch: { id: "fortnite", tablessOnly: true },
+      channel: {
+        platform: "twitch",
+        username: "happyhappygal",
+        url: "https://www.twitch.tv/happyhappygal",
+        channelId: "789",
+        live: true,
+      },
+    };
+    for (let tick = 0; tick < 5; tick++)
+      expect(await s.host.chooseWatchTarget(s.settings(), s.state)).toMatchObject({
+        id: "nopixel",
+        channel: { username: "buddha" },
+      });
+    const asked = s.query.mock.calls.map(
+      ([, variables]) => (variables as { gameID?: string }).gameID,
+    );
+    expect(asked).not.toContain("33214");
+    expect(s.fortniteDriver).not.toHaveBeenCalled();
   });
 
   it("is hidden from every popup host and its view falls back to the Queue", () => {

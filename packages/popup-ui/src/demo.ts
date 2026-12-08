@@ -589,7 +589,7 @@ function demoWatchStreakHistory(now: number): WatchStreakHistory {
 
 // The tour reads the same data as the default demo, plus what its steps point at:
 // the Queue shows every tier (pin, favourite, then the unlinked campaign farmed
-// last), the Extensions step shows both providers, and Tips stay out of the way.
+// last), the Extensions step shows the providers (a retired one is hidden), and Tips stay out of the way.
 function tourSnapshot(base: RuntimeSnapshot): RuntimeSnapshot {
   const now = Date.now();
   const updatedAt = new Date(now - 30_000).toISOString();
