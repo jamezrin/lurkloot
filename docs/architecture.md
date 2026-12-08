@@ -1459,9 +1459,16 @@ reward) and does not take the watch back for 30 minutes (`NO_PROGRESS_HOLD_MS`):
 `knownChannelRanking` never hands it the watch, and full selection ranks it
 last for that reward, as it ranks the channel that just stalled. Only a move
 creates a hold; a stalled channel the rotation stays on, because nothing else
-qualified, gets none.
-The hold is bounded because a stall is only three flat progress readings and
-platforms report progress late, so a channel that earns can be marked too.
+qualified, gets none. The record keeps its own scope through an idle stretch,
+such as every channel going offline, and is dropped only once a different
+reward is farmed. Discovery (`collectDiscoverySnapshot`) reads the same record:
+for the campaign being farmed it checks held channels, and the current channel
+once a progress reading came back flat, after the others. Kick's batch stops a
+campaign's chain at its first live match, so with them first an alternative
+was never observed and selection could only fall back to them;
+`discoverySnapshot.test.ts` ("channels the no-progress rotation leaves") covers
+it. The hold is bounded because a stall is only `offlineRetryLimit` flat
+progress readings (three by default) and platforms report progress late, so a channel that earns can be marked too.
 Each further stall on the same channel for the same reward doubles the hold, up
 to four hours (`NO_PROGRESS_HOLD_MAX_MS`): a campaign can earn on fewer channels
 than its allow list says, for example one restricted only in its description,

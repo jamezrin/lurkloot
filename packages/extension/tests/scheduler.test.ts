@@ -3308,6 +3308,23 @@ describe("scheduler tick", () => {
         expect(next.sessions.kick.noProgressChannels).toBeUndefined();
       });
 
+      it("keeps the hold while nothing can be farmed", async () => {
+        // Both channels go offline and farming goes idle. When both come back
+        // for the same reward, the held channel must still wait its turn.
+        let state = await step(stalledOnKnown(), 20);
+        expect(state.sessions.kick.channel?.username).toBe("directory");
+
+        for (let check = 0; check < 4; check += 1) {
+          state = await step(state, 21, ["directory", "known"]);
+        }
+        expect(state.sessions.kick.status).not.toBe("watching");
+        expect(heldLogins(state)).toEqual(["known"]);
+
+        state = await step(state, 21);
+        expect(state.sessions.kick.channel?.username).toBe("directory");
+        expect(heldLogins(state)).toEqual(["known"]);
+      });
+
       it("forgets the record when the farmed reward changes", async () => {
         const state = await step(stalledOnKnown(), 20);
         expect(heldLogins(state)).toEqual(["known"]);

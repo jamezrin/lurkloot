@@ -7,8 +7,10 @@ import {
   type DiscoveryRefreshResult,
 } from "@lurkloot/core/discoverySnapshot";
 import { selectWatchTargetFromSnapshot } from "@lurkloot/core/scheduler";
+import type { ChannelCheckRequest } from "@lurkloot/core/adapter";
 import type {
   ChannelCandidate,
+  ChannelCheck,
   DropCampaign,
   Platform,
   SchedulerState,
@@ -886,6 +888,103 @@ describe("collectDiscoverySnapshot", () => {
 
     expect(result.followedChannels).toEqual([]);
     expect(listFollowedChannels).not.toHaveBeenCalled();
+  });
+
+  describe("channels the no-progress rotation leaves", () => {
+    // Kick's batch checks a campaign's ordinary candidates in order and stops
+    // at the first live one. With the stalling current channel first, a third
+    // channel was never observed, so the scheduler could only fall back to the
+    // channel it was moving away from or to one on hold.
+    const campaign: DropCampaign = {
+      id: "campaign",
+      platform: "kick",
+      name: "Campaign",
+      status: "active",
+      startsAt: new Date(0).toISOString(),
+      endsAt: new Date(10_000_000).toISOString(),
+      rewards: [],
+    };
+    const candidate = (username: string): ChannelCandidate => ({
+      platform: "kick",
+      username,
+      displayName: username,
+      url: `https://kick.com/${username}`,
+    });
+    const current = candidate("current");
+    const held = candidate("held");
+    const other = candidate("other");
+
+    async function observed(session: NonNullable<SchedulerState["sessions"]["kick"]>) {
+      const checkChannels = vi.fn(async (requests: ChannelCheckRequest[]) => {
+        const checks: Array<ChannelCheck | undefined> = [];
+        let satisfied = false;
+        for (const request of requests) {
+          if (satisfied && !request.alwaysCheck) {
+            checks.push(undefined);
+            continue;
+          }
+          checks.push({ live: true, categoryMatches: true, candidate: request.channel });
+          if (!request.alwaysCheck) satisfied = true;
+        }
+        return { checks, uniqueChannelChecks: checks.filter(Boolean).length };
+      });
+      const adapter = {
+        platform: "kick" as const,
+        refreshCampaigns: vi.fn(async () => [campaign]),
+        listCandidateChannels: vi.fn(async () => [held, current, other]),
+        checkChannel: vi.fn(),
+        checkChannels,
+        selectCandidateChannel: undefined,
+      };
+      const result = await collectDiscoverySnapshot(
+        adapter,
+        session,
+        new AbortController().signal,
+        () => 1_000,
+        false,
+      );
+      return result.campaigns[0]?.candidates.map(({ candidate }) => candidate.username);
+    }
+
+    const watchingCurrent = (
+      extra: Partial<NonNullable<SchedulerState["sessions"]["kick"]>> = {},
+    ): NonNullable<SchedulerState["sessions"]["kick"]> => ({
+      platform: "kick",
+      status: "watching",
+      channel: current,
+      campaignId: campaign.id,
+      rewardId: "reward",
+      offlineChecks: 0,
+      playbackChecks: 0,
+      ...extra,
+    });
+
+    it("checks the current channel first while it earns", async () => {
+      expect(await observed(watchingCurrent())).toEqual(["current"]);
+    });
+
+    it("checks the others first once the current channel stops earning, and skips held ones", async () => {
+      const session = watchingCurrent({
+        noProgressChecks: 1,
+        noProgressChannels: {
+          campaignId: campaign.id,
+          rewardId: "reward",
+          channels: [{ login: "held", until: new Date(2_000).toISOString(), stalls: 1 }],
+        },
+      });
+      expect(await observed(session)).toEqual(["other"]);
+    });
+
+    it("checks a channel whose hold has expired in its usual place", async () => {
+      const session = watchingCurrent({
+        noProgressChannels: {
+          campaignId: campaign.id,
+          rewardId: "reward",
+          channels: [{ login: "held", until: new Date(500).toISOString(), stalls: 1 }],
+        },
+      });
+      expect(await observed(session)).toEqual(["current"]);
+    });
   });
 
   it("keeps Kick channel-specific eligibility unknown", async () => {

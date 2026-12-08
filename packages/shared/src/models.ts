@@ -280,7 +280,8 @@ export interface WatchSession {
   // platforms report progress late, so a stall can also mark a channel that
   // earns. `stalls` counts this reward's stalls on the channel and doubles each
   // new hold; an entry outlives its hold for that, and goes once the channel
-  // earns. Cleared when the farmed campaign or reward changes.
+  // earns. Kept while nothing is farmed, and cleared once a different campaign
+  // or reward is farmed.
   noProgressChannels?: {
     campaignId: string;
     rewardId: string;

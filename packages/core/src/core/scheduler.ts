@@ -955,8 +955,8 @@ function sessionForDecision(
 }
 
 // How long a channel the no-progress rotation left stays unable to take the
-// watch back. Not the whole reward: a stall is three flat progress readings,
-// and platforms report progress late often enough that a channel which earns
+// watch back. Not the whole reward: a stall is offlineRetryLimit flat progress
+// readings (three by default), and platforms report progress late often enough that a channel which earns
 // gets marked too. Each further stall on the same channel for the same reward
 // doubles the hold, up to NO_PROGRESS_HOLD_MAX_MS: a campaign can earn on
 // fewer channels than its allow list says (one restricted only in its
@@ -994,8 +994,8 @@ function heldNoProgressChannels(
   return noProgressEntries(previous, scope).filter(({ until }) => Date.parse(until) > now);
 }
 
-// The no-progress record for the session `next` (read by knownChannelRanking
-// and selectWatchTarget). A channel the rotation moves away from this tick gets
+// The no-progress record for the session `next` (read by knownChannelRanking,
+// selectWatchTarget and discovery). A channel the rotation moves away from this tick gets
 // a hold twice as long as its last one. One it stays on, because nothing else
 // qualified, gets none: the watch never left it. The channel watched since the
 // last reading loses its entry once that reward earned a minute on it, even
@@ -1008,7 +1008,10 @@ function nextNoProgressChannels(
   now = Date.now(),
 ): WatchSession["noProgressChannels"] {
   const { campaignId, rewardId } = next;
-  if (next.status !== "watching" || !campaignId || !rewardId) return undefined;
+  // Nothing farmed this tick, for example while every channel is offline: the
+  // record keeps its own scope, and the next watch keeps it only when that is
+  // the same reward.
+  if (next.status !== "watching" || !campaignId || !rewardId) return previous.noProgressChannels;
   const entries = new Map(
     noProgressEntries(previous, next).map((entry) => [entry.login, entry] as const),
   );
@@ -1133,10 +1136,14 @@ async function selectWatchTarget(
       currentWatch?.keep.reasonCode === "no_progress" && previous.channel
         ? previous.channel.username.toLowerCase()
         : undefined;
-    const held = heldNoProgressChannels(previous, previous, Date.now()).map(({ login }) => login);
+    // Scoped by the record itself, which outlives an idle stretch.
+    const record = previous.noProgressChannels;
+    const held = record
+      ? heldNoProgressChannels(previous, record, Date.now()).map(({ login }) => login)
+      : [];
     const stalled = (campaign: DropCampaign, reward: DropReward) => {
       const logins = new Set(justStalled ? [justStalled] : []);
-      if (campaign.id === previous.campaignId && reward.id === previous.rewardId)
+      if (campaign.id === record?.campaignId && reward.id === record.rewardId)
         for (const login of held) logins.add(login);
       return logins;
     };

@@ -94,6 +94,29 @@ export type DiscoverySnapshotListener = (
   state: Readonly<DiscoverySnapshotState>,
 ) => void | Promise<void>;
 
+// Lowercased logins discovery checks after the rest of a campaign's candidates
+// (see collectDiscoverySnapshot): the session's channel once its progress
+// stopped moving, and the channels whose no-progress hold for the campaign has
+// not expired. The scheduler owns both records; this only reads them.
+function noProgressPassOver(
+  session: WatchSession | undefined,
+  campaignId: string,
+  now: number,
+): ReadonlySet<string> {
+  const logins = new Set<string>();
+  if (!session) return logins;
+  if (session.campaignId === campaignId && session.channel && (session.noProgressChecks ?? 0) > 0)
+    logins.add(session.channel.username.toLowerCase());
+  // Read by its own scope: the record outlives an idle stretch.
+  const record = session.noProgressChannels;
+  if (record?.campaignId === campaignId && Array.isArray(record.channels)) {
+    for (const { login, until } of record.channels) {
+      if (Date.parse(until) > now) logins.add(login);
+    }
+  }
+  return logins;
+}
+
 export async function collectDiscoverySnapshot(
   adapter: Pick<
     PlatformAdapter,
@@ -224,6 +247,19 @@ export async function collectDiscoverySnapshot(
     for (const candidate of current ? [current, ...listedCandidates] : listedCandidates) {
       const login = candidate.username.toLowerCase();
       if (!excluded.has(login)) listed.set(login, candidate);
+    }
+    // The channels the no-progress rotation may leave or has just left go
+    // last: the current one once a reading came back flat, and any still held
+    // for this campaign. Kick's batch and the other paths stop at the first
+    // live match, so with them first an alternative is never observed and the
+    // scheduler, which also ranks them last, could only fall back to them.
+    const passOver = noProgressPassOver(session, campaign.id, eligibilityTime);
+    if (passOver.size > 0) {
+      const ordered = [...listed].sort(
+        ([left], [right]) => Number(passOver.has(left)) - Number(passOver.has(right)),
+      );
+      listed.clear();
+      for (const [login, candidate] of ordered) listed.set(login, candidate);
     }
     const knownOnly = includeKnown
       ? [...knownChannels].filter(([login]) => !listed.has(login))
