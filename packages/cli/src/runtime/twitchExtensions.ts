@@ -3,6 +3,7 @@ import {
   createTwitchExtensionHost,
 } from "@lurkloot/core/extensions/host";
 import { createTwitchExtensionCommitHook } from "@lurkloot/core/extensions/host/commitHook";
+import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 import type { EngineSettings, SchedulerState, WatchSourceId } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
@@ -68,7 +69,10 @@ export function createCliTwitchExtensionLane(options: {
   }
   const enabled = (settings: EngineSettings) =>
     settings.platform.twitch.enabled
-    && Object.values(settings.twitchExtensions).some((provider) => provider.enabled);
+    // A retired provider left enabled in config.json starts no host.
+    && Object.entries(settings.twitchExtensions).some(
+      ([id, provider]) => provider.enabled && !isTwitchExtensionProviderRetired(id),
+    );
   const commits = createTwitchExtensionCommitHook(
     {
       invalidate: (settings) => host?.invalidate(settings),

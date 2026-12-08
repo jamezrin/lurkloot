@@ -7,6 +7,14 @@ import {
 import { DEFAULT_SETTINGS, applySettingsPatch } from "@lurkloot/shared/settings";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
+
+// These tests drive Fortnite as a second provider, so it is un-retired here.
+// twitchExtensionRetirement.test.ts covers the retirement itself.
+vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@lurkloot/shared/watchSources")>()),
+  isTwitchExtensionProviderRetired: () => false,
+}));
+
 function setup(
   memory?: TwitchExtensionLaneMemoryPort,
   viewerLogin: () => Promise<string | undefined> = async () => "viewer",

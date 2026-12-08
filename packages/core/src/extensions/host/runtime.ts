@@ -1,4 +1,8 @@
-import { twitchExtensionProviderOrigins, twitchExtensionProviders } from "../registry";
+import {
+  twitchExtensionProviderAvailable,
+  twitchExtensionProviderOrigins,
+  twitchExtensionProviders,
+} from "../registry";
 import { validateTwitchExtensionReport } from "../reports";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { TwitchExtensionProviderId, TwitchExtensionReport } from "@lurkloot/shared/models";
@@ -189,7 +193,11 @@ export function createTwitchExtensionRuntime(options: {
         && /^[a-zA-Z0-9_]{1,25}$/.test(target.username)
           ? target.username
           : undefined;
-      if (!channelId || !/^\d{1,20}$/.test(channelId)) {
+      if (
+        !twitchExtensionProviderAvailable(provider)
+        || !channelId
+        || !/^\d{1,20}$/.test(channelId)
+      ) {
         stop(id);
         // A disabled/re-enabled provider may retry after a protocol fix, but
         // never repeatedly restart a violating driver during the same selection.

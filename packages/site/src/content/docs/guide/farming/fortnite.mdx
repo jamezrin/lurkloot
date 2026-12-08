@@ -4,25 +4,20 @@ description: Collect Fortnite sprites and phase rewards from the Fortnite Twitch
 sidebar:
   order: 10
 support:
-  extension: "yes"
-  cli: "partial"
-  note: Works in the CLI with credentials imported from the extension. With other CLI sign-ins it is tried but has not been fully tested.
+  extension: "no"
+  cli: "no"
+  note: Paused. Twitch removed the Fortnite extension, so there is nothing to collect.
 ---
 
-import GuidePopup from "../../../../components/guide/GuidePopup.astro";
+## Paused
 
-Fortnite streams on Twitch can run a Fortnite extension that hands out sprites and phase rewards to viewers. Lurkloot can collect them in the background.
+Twitch has removed the Fortnite extension, and its service is gone. Lurkloot no longer shows Fortnite in the popup or the CLI's app, and does not try to collect anything for it.
 
-<GuidePopup view="fortnite" caption="The Fortnite view. Sample data." />
+If you had it on, your choice is kept, and nothing else changes. Should the extension come back, Fortnite can return in an update without you setting it up again.
 
-## Turning it on
+The rest of this page describes how it worked.
 
-1. Open the Twitch platform in the popup, then **Extensions** → **Fortnite**.
-2. Switch it on. Your browser asks for permission to reach the extension's site. Allow it.
-
-It is off until you turn it on.
-
-## What it does
+## What it did
 
 - Finds a live Fortnite stream that has the extension, and watches it in the background.
 - Collects sprites as they appear and earns the rewards for each phase. Each confirmed capture shows in Activity.

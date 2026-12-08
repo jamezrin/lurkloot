@@ -173,7 +173,8 @@ describe("app over the control plane", () => {
     // The rail includes Twitch Extension providers and Accounts.
     expect(container.querySelector('[data-rail-group="navExtensions"]')).not.toBeNull();
     expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
-    expect(container.querySelector('button[data-view="fortnite"]')).not.toBeNull();
+    // Fortnite is retired: its extension is gone from Twitch.
+    expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
     expect(container.querySelector('button[data-host-view="accounts"]')).not.toBeNull();
     // No tips, rate or star nudges, update notice or onboarding tour.
     expect(container.textContent).not.toContain(text("rateNudgeTitle"));
@@ -241,17 +242,17 @@ describe("app over the control plane", () => {
     await vi.waitFor(() => expect(sessions()).toHaveLength(0));
   });
 
-  it("enables Fortnite from its provider view through the control plane", async () => {
+  it("enables NoPixelV from its provider view through the control plane", async () => {
     const { container, client } = await mountApp();
-    await click(container.querySelector('button[data-view="fortnite"]'));
-    const toggle = () => container.querySelector('[role="switch"][aria-label="Fortnite"]');
+    await click(container.querySelector('button[data-view="nopixel"]'));
+    const toggle = () => container.querySelector('[role="switch"][aria-label="NoPixelV"]');
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("false"));
     await click(toggle());
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("true"));
     expect(client.calls).toContainEqual({
       method: "POST",
       path: "/v1/session/messages",
-      body: { type: "setTwitchExtensionEnabled", provider: "fortnite", enabled: true },
+      body: { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true },
     });
   });
 

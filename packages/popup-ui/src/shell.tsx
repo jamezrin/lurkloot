@@ -15,6 +15,7 @@ import {
   Trophy,
 } from "lucide-react";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
+import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 import type { AutomationPresentation } from "./automationStatus";
 import { PLATFORMS } from "./constants";
 import { useT } from "./context";
@@ -63,10 +64,14 @@ const COMBINED_DROPS_ITEMS: NavItem[] = [
 // name and a badge each. They have a group of their own; the other watch
 // sources follow in another. Each group lists its entries in the user's watch
 // order.
-const EXTENSION_ITEMS: NavItem[] = [
-  { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
-  { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
-];
+const EXTENSION_ITEMS: NavItem[] = (
+  [
+    { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
+    { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
+  ] satisfies NavItem[]
+).filter((item) => !isTwitchExtensionProviderRetired(item.view));
+// Every provider view, retired ones included, for the capability fallback.
+const ALL_EXTENSION_VIEWS: ReadonlySet<PopupView> = new Set(["nopixel", "fortnite"]);
 const OTHER_ITEMS: NavItem[] = [{ view: "watchlist", labelKey: "navWatchlist", icon: Eye }];
 const SOURCE_ITEMS: NavItem[] = [...EXTENSION_ITEMS, ...OTHER_ITEMS];
 
@@ -131,9 +136,8 @@ export function viewForHost(
   view: PopupView,
   capabilities: Readonly<PopupHostCapabilities>,
 ): PopupView {
-  return !capabilities.twitchExtensions && EXTENSION_ITEMS.some((item) => item.view === view)
-    ? "queue"
-    : view;
+  if (isTwitchExtensionProviderRetired(view)) return "queue";
+  return !capabilities.twitchExtensions && ALL_EXTENSION_VIEWS.has(view) ? "queue" : view;
 }
 
 export function viewForPlatform(view: PopupView, platform: Platform): PopupView {

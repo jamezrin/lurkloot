@@ -19,6 +19,7 @@ import type {
   TwitchExtensionSummary,
 } from "@lurkloot/shared/models";
 import type { PopupAdapter } from "./types";
+import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 import { useT } from "./context";
 import { WatchSourcePlace } from "./watchSourcePriority";
 import { SettingRow, SettingsSection } from "./settingsControls";
@@ -51,6 +52,12 @@ const PROVIDERS = [
   optionTitle: string;
   optionHint: string;
 }[];
+
+// The providers the popup lists. A retired one (its extension is gone from
+// Twitch) keeps its entry above but is never offered.
+const AVAILABLE_PROVIDERS = PROVIDERS.filter(
+  (provider) => !isTwitchExtensionProviderRetired(provider.id),
+);
 
 export async function changeTwitchExtensionEnabled(
   adapter: PopupAdapter,
@@ -351,7 +358,9 @@ export function TwitchExtensionDrops({
 }) {
   const t = useT();
   const [expanded, setExpanded] = useState(true);
-  const enabled = PROVIDERS.filter((provider) => settings.twitchExtensions[provider.id].enabled);
+  const enabled = AVAILABLE_PROVIDERS.filter(
+    (provider) => settings.twitchExtensions[provider.id].enabled,
+  );
   if (enabled.length === 0) return null;
   const completed = enabled.filter(
     (provider) => summaries?.[provider.id]?.status === "complete",
@@ -574,7 +583,7 @@ export function twitchExtensionSearchText(t: (key: string) => string): string {
   return [
     t("extensionSettingsTitle"),
     t("extensionSettingsHint"),
-    ...PROVIDERS.flatMap((provider) => [
+    ...AVAILABLE_PROVIDERS.flatMap((provider) => [
       provider.name,
       t(provider.hint),
       t(provider.optionTitle),
@@ -635,7 +644,7 @@ export function TwitchExtensionSettings({
   const matches = (...texts: string[]) =>
     !normalizedQuery || texts.join(" ").toLocaleLowerCase().includes(normalizedQuery);
   const groupMatch = matches(t("extensionSettingsTitle"), t("extensionSettingsHint"));
-  const visible = PROVIDERS.filter(
+  const visible = AVAILABLE_PROVIDERS.filter(
     (provider) =>
       groupMatch
       || matches(provider.name, t(provider.hint), t(provider.optionTitle), t(provider.optionHint)),

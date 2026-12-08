@@ -1,3 +1,4 @@
+import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 import type { TwitchExtensionProviderDescriptor } from "./types";
 
 export const twitchExtensionProviders: readonly TwitchExtensionProviderDescriptor[] = Object.freeze(
@@ -37,6 +38,15 @@ export function twitchExtensionProviderOrigins(
 // The origin the provider's extension frame has on Twitch.
 export function twitchExtensionFrameOrigin(provider: TwitchExtensionProviderDescriptor): string {
   return `https://${provider.extensionId}.ext-twitch.tv`;
+}
+
+// Whether a host may discover or run the provider. A retired provider
+// (RETIRED_TWITCH_EXTENSION_PROVIDERS) stays registered, with its permissions
+// and socket rules, but is never started.
+export function twitchExtensionProviderAvailable(
+  provider: Pick<TwitchExtensionProviderDescriptor, "id">,
+): boolean {
+  return !isTwitchExtensionProviderRetired(provider.id);
 }
 
 export function twitchExtensionProvider(id: string): TwitchExtensionProviderDescriptor | undefined {
