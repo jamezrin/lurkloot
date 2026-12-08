@@ -1989,7 +1989,9 @@ The Watchlist shows a live badge on every live channel, not only the one being w
 - **Popup**: `streamerItemFromFallback` (`popup-ui/src/viewModels.ts`) prefers the watched session's
   own numbers for the channel being watched, and otherwise the stored answer while
   `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
-  up as live. Duplicate Watchlist entries are found by login (the row id), never by display name.
+  up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
+  `useWatchlistStatusNow` (`popup-ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
+  live answer expires (`nextWatchlistStatusExpiry`). Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
 

@@ -8,6 +8,7 @@ import { I18nContext } from "../../popup-ui/src/context";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../popup-ui/src/idleWatchlist";
 import type { StreamerItem, TFunction } from "../../popup-ui/src/types";
 import { streamerItemFromFallback } from "../../popup-ui/src/viewModels";
+import { useWatchlistStatusNow } from "../../popup-ui/src/watchlistStatusClock";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;
@@ -332,5 +333,38 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       subtitle: "Rust",
       viewers: 5,
     });
+  });
+  // An unchanged snapshot keeps its identity, so nothing else re-renders the
+  // popup: the clock itself must take the badge down when the answer expires.
+  it("takes a live badge down when its answer expires, with the same poll object", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-05T12:09:00.000Z") });
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const renders: boolean[] = [];
+    function Row() {
+      const now = useWatchlistStatusNow(poll);
+      const item = streamerItemFromFallback("dano", idle, t, poll, now);
+      renders.push(item.live);
+      return <span>{item.live ? "live" : "idle"}</span>;
+    }
+    const container = document.getElementById("app")!;
+    try {
+      act(() => {
+        root = createRoot(container);
+        root.render(<Row />);
+      });
+      expect(container.textContent).toBe("live");
+      // Nothing re-renders before the answer expires at 12:10.
+      act(() => vi.advanceTimersByTime(59_000));
+      expect(container.textContent).toBe("live");
+      expect(renders).toEqual([true]);
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(container.textContent).toBe("idle");
+      // No live answer left, so no timer keeps re-rendering it.
+      act(() => vi.advanceTimersByTime(60 * 60_000));
+      expect(renders).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

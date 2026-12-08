@@ -1,4 +1,8 @@
-import type { WatchlistChannelStatus, WatchlistChannelStatusEntry } from "./models";
+import type {
+  WatchlistChannelStatus,
+  WatchlistChannelStatusEntry,
+  WatchlistStatusPoll,
+} from "./models";
 
 // How often a Watchlist is read. A live badge does not need to be fresher, and
 // Kick has no batch lookup, so each read there costs a request per channel.
@@ -19,4 +23,20 @@ export function freshWatchlistStatus(
   // A stamp in the future means the clock moved backwards; it proves nothing.
   if (!Number.isFinite(fetchedAt) || fetchedAt > now) return undefined;
   return now - fetchedAt < WATCHLIST_STATUS_MAX_AGE_MS ? entry.status : undefined;
+}
+
+// When the earliest live answer in the poll stops being fresh, or undefined
+// when none is live and fresh. Lets a view that may not re-render on its own
+// (an unchanged snapshot keeps its identity) take a live badge down on time.
+export function nextWatchlistStatusExpiry(
+  poll: WatchlistStatusPoll | undefined,
+  now: number,
+): number | undefined {
+  let next: number | undefined;
+  for (const entry of Object.values(poll?.channels ?? {})) {
+    if (!freshWatchlistStatus(entry, now)?.live) continue;
+    const expiry = Date.parse(entry.fetchedAt ?? "") + WATCHLIST_STATUS_MAX_AGE_MS;
+    if (next === undefined || expiry < next) next = expiry;
+  }
+  return next;
 }
