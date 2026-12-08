@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "Rentetan menonton $1 hari"
+    "message": "Rentetan $1 hari"
+  },
+  "kickStreakTitle": {
+    "message": "Rentetan harian"
+  },
+  "kickStreakRecharges": {
+    "message": "Isi ulang: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Hadiah hari ini sudah diklaim, jadi hari ini dihitung untuk rentetanmu."
+  },
+  "kickStreakTodayReady": {
+    "message": "Hadiah hari ini sudah siap. Lurkloot mengklaimnya saat klaim otomatis aktif."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Hari ini: $1 / $2 menit ditonton untuk hadiah harian yang menjaga rentetanmu."
+  },
+  "kickStreakHint": {
+    "message": "Kick menjaga rentetanmu saat kamu mengklaim hadiah harian."
+  },
+  "kickStreakBroken": {
+    "message": "Rentetanmu putus. Klaim hadiah hari ini untuk memulai yang baru."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Rentetanmu hampir putus. Gunakan isi ulang di Kick untuk memulihkan hari yang terlewat ($1)."
   },
   "rewardRepeatProgress": {
     "message": "Hari $1 dari $2"

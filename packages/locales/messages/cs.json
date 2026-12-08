@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1-denní série sledování"
+    "message": "Série $1 dní"
+  },
+  "kickStreakTitle": {
+    "message": "Denní série"
+  },
+  "kickStreakRecharges": {
+    "message": "Obnovení: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Dnešní odměna je vyzvednuta, takže se dnešek počítá do série."
+  },
+  "kickStreakTodayReady": {
+    "message": "Dnešní odměna je připravena. Lurkloot ji vyzvedne automaticky, pokud je automatické vyzvedávání zapnuté."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Dnes: $1 / $2 min sledování k denní odměně, která udržuje sérii."
+  },
+  "kickStreakHint": {
+    "message": "Kick udrží vaši sérii, když vyzvednete denní odměnu."
+  },
+  "kickStreakBroken": {
+    "message": "Série se přerušila. Vyzvedněte dnešní odměnu a začněte novou."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Série se brzy přeruší. Použijte na Kicku obnovení a vraťte zmeškané dny ($1)."
   },
   "rewardRepeatProgress": {
     "message": "Den $1 z $2"

@@ -1866,7 +1866,7 @@ environment and the store.
 
 ## Account Progress
 
-A platform may track the viewer's own progress (Kick: the global viewer level and the daily watch
+A platform may track the viewer's own progress (Kick: the global viewer level and the daily
 streak). The shared abstraction is only "this platform has account progress to show beside its
 switch"; it says nothing about levels or streaks, so a platform that adds something with other
 semantics adds its own shape instead of bending a common one.
@@ -1876,9 +1876,15 @@ semantics adds its own shape instead of bending a common one.
   holds one `AccountProgressPoll` per platform: the attempt stamp `lastCheckedAt`, and the last good
   read `progress` with its `fetchedAt`. It is persisted, merged as `optionalPlatform`.
 - **Adapter**: the optional `fetchAccountProgress`. Kick's (`platforms/kick/accountProgress.ts`)
-  reads `web.kick.com/api/v1/gamification/user/level`, then
-  `/gamification/users/{user_id}/streak` for the user the level belongs to. A failed streak read
-  keeps the level; an unreadable level reads nothing.
+  reads `web.kick.com/api/v1/gamification/user/level`, then, together, the signed-in user's own
+  `/gamification/streak?window_size=7` and `/gamification/challenges`. The streak carries Kick's
+  day window (`claimed`, `recharged`, `pending` for today, `future`, `missing`), padded with
+  upcoming days to seven as kick.com pads it, the recharge balance, whether the run is breaking (the
+  day before today's pending one is `missing`, across both windows, kick.com's rule) and, when Kick
+  offers a recharge now, the days it would restore. The challenge with `contributes_to_streak` is
+  the daily reward whose claim keeps the streak; its watch minutes and claim show today's state.
+  Lurkloot never spends a recharge: that stays a user action on kick.com. A failed streak or
+  challenge read keeps the level; an unreadable level reads nothing.
 - **Job, never the tick** (`background/accountProgress.ts`): `lurkloot.account-progress` wakes every
   minute on every host, so no tick waits on a platform's progress endpoint. A wake only compares
   the stored stamp; a platform is read when it is enabled, signed in and its 10-minute stamp is due
@@ -1894,7 +1900,9 @@ semantics adds its own shape instead of bending a common one.
   560px) layout, where the strip has no room beside the watching lines, source chip and switch. The Kick view
   (`kickAccountProgress.tsx`) draws its own badge (no Kick assets) with the level in the
   digits-only "Archivo Condensed Digits" face, declared in `popup-ui/src/fonts.css` and the site's
-  `global.css`.
+  `global.css`. The badge shows the streak (its flame grey until today's reward is claimed) and any
+  recharges; hovering or pressing it opens a card with the exact XP, the streak's week and today's
+  daily-reward state.
 
 ## Chat Presence
 

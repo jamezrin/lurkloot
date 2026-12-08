@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1일 연속 시청"
+    "message": "$1일 연속"
+  },
+  "kickStreakTitle": {
+    "message": "일일 연속"
+  },
+  "kickStreakRecharges": {
+    "message": "재충전: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "오늘 보상을 받았으므로 오늘도 연속 기록에 포함됩니다."
+  },
+  "kickStreakTodayReady": {
+    "message": "오늘 보상을 받을 수 있습니다. 자동 받기가 켜져 있으면 Lurkloot가 받습니다."
+  },
+  "kickStreakTodayProgress": {
+    "message": "오늘: 연속 기록을 유지하는 일일 보상까지 $1 / $2분 시청"
+  },
+  "kickStreakHint": {
+    "message": "일일 보상을 받으면 Kick이 연속 기록을 유지합니다."
+  },
+  "kickStreakBroken": {
+    "message": "연속 기록이 끊겼습니다. 오늘 보상을 받아 새로 시작하세요."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "연속 기록이 곧 끊깁니다. Kick에서 재충전을 사용해 빠진 날($1)을 복구하세요."
   },
   "rewardRepeatProgress": {
     "message": "$2일 중 $1일차"

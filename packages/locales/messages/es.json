@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "Racha de $1 días viendo"
+    "message": "Racha de $1 días"
+  },
+  "kickStreakTitle": {
+    "message": "Racha diaria"
+  },
+  "kickStreakRecharges": {
+    "message": "Recargas: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "La recompensa de hoy está reclamada, así que hoy cuenta para tu racha."
+  },
+  "kickStreakTodayReady": {
+    "message": "La recompensa de hoy está lista. Lurkloot la reclama cuando el reclamo automático está activado."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Hoy: $1 / $2 min vistos para la recompensa diaria que mantiene tu racha."
+  },
+  "kickStreakHint": {
+    "message": "Kick mantiene tu racha cuando reclamas la recompensa diaria."
+  },
+  "kickStreakBroken": {
+    "message": "Se rompió tu racha. Reclama la recompensa de hoy para empezar una nueva."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Tu racha está a punto de romperse. Usa una recarga en Kick para restaurar los días perdidos ($1)."
   },
   "rewardRepeatProgress": {
     "message": "Día $1 de $2"

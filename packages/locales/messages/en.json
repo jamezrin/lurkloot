@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1-day watch streak"
+    "message": "$1-day streak"
+  },
+  "kickStreakTitle": {
+    "message": "Daily streak"
+  },
+  "kickStreakRecharges": {
+    "message": "Recharges: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Today's reward is claimed, so today counts toward your streak."
+  },
+  "kickStreakTodayReady": {
+    "message": "Today's reward is ready. Lurkloot claims it when auto-claim is on."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Today: $1 / $2 min watched toward the daily reward that keeps your streak."
+  },
+  "kickStreakHint": {
+    "message": "Kick keeps your streak when you claim the daily reward."
+  },
+  "kickStreakBroken": {
+    "message": "Your streak broke. Claim today's reward to start a new one."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Your streak is about to break. Use a recharge on Kick to restore the missed days ($1)."
   },
   "rewardRepeatProgress": {
     "message": "Day $1 of $2"

@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1 Tage Zuschau-Serie"
+    "message": "$1-Tage-Serie"
+  },
+  "kickStreakTitle": {
+    "message": "Tägliche Serie"
+  },
+  "kickStreakRecharges": {
+    "message": "Aufladungen: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Die heutige Belohnung ist abgeholt, daher zählt heute für deine Serie."
+  },
+  "kickStreakTodayReady": {
+    "message": "Die heutige Belohnung ist bereit. Lurkloot holt sie ab, wenn die automatische Abholung aktiv ist."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Heute: $1 / $2 Min. geschaut für die tägliche Belohnung, die deine Serie hält."
+  },
+  "kickStreakHint": {
+    "message": "Kick hält deine Serie, wenn du die tägliche Belohnung abholst."
+  },
+  "kickStreakBroken": {
+    "message": "Deine Serie ist gerissen. Hol die heutige Belohnung ab, um eine neue zu starten."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Deine Serie droht zu reißen. Nutze eine Aufladung auf Kick, um die verpassten Tage ($1) wiederherzustellen."
   },
   "rewardRepeatProgress": {
     "message": "Tag $1 von $2"

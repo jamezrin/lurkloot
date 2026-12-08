@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1 दिन की देखने की स्ट्रीक"
+    "message": "$1 दिन की स्ट्रीक"
+  },
+  "kickStreakTitle": {
+    "message": "दैनिक स्ट्रीक"
+  },
+  "kickStreakRecharges": {
+    "message": "रीचार्ज: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "आज का इनाम मिल चुका है, इसलिए आज स्ट्रीक में गिना जाएगा।"
+  },
+  "kickStreakTodayReady": {
+    "message": "आज का इनाम तैयार है। ऑटो-क्लेम चालू होने पर Lurkloot इसे ले लेता है।"
+  },
+  "kickStreakTodayProgress": {
+    "message": "आज: स्ट्रीक बनाए रखने वाले दैनिक इनाम के लिए $1 / $2 मिनट देखे गए।"
+  },
+  "kickStreakHint": {
+    "message": "दैनिक इनाम लेने पर Kick आपकी स्ट्रीक बनाए रखता है।"
+  },
+  "kickStreakBroken": {
+    "message": "आपकी स्ट्रीक टूट गई। नई शुरू करने के लिए आज का इनाम लें।"
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "आपकी स्ट्रीक टूटने वाली है। छूटे दिन वापस लाने के लिए Kick पर एक रीचार्ज इस्तेमाल करें ($1)।"
   },
   "rewardRepeatProgress": {
     "message": "दिन $1 / $2"

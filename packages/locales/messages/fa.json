@@ -2409,7 +2409,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1 روز پیاپی تماشا"
+    "message": "تداوم $1 روزه"
+  },
+  "kickStreakTitle": {
+    "message": "تداوم روزانه"
+  },
+  "kickStreakRecharges": {
+    "message": "شارژ مجدد: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "پاداش امروز دریافت شده، پس امروز در تداوم شما حساب می‌شود."
+  },
+  "kickStreakTodayReady": {
+    "message": "پاداش امروز آماده است. اگر دریافت خودکار روشن باشد، Lurkloot آن را دریافت می‌کند."
+  },
+  "kickStreakTodayProgress": {
+    "message": "امروز: $1 از $2 دقیقه تماشا برای پاداش روزانه‌ای که تداوم شما را حفظ می‌کند."
+  },
+  "kickStreakHint": {
+    "message": "وقتی پاداش روزانه را دریافت کنید، Kick تداوم شما را حفظ می‌کند."
+  },
+  "kickStreakBroken": {
+    "message": "تداوم شما قطع شد. پاداش امروز را دریافت کنید تا تداوم جدیدی شروع شود."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "تداوم شما در شرف قطع شدن است. از یک شارژ مجدد در Kick برای بازگرداندن روزهای از دست‌رفته ($1) استفاده کنید."
   },
   "rewardRepeatProgress": {
     "message": "روز $1 از $2"
