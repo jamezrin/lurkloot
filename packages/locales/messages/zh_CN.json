@@ -2405,6 +2405,30 @@
   "kickStreakDays": {
     "message": "连续观看 $1 天"
   },
+  "kickStreakTitle": {
+    "message": "每日连续观看"
+  },
+  "kickStreakRecharges": {
+    "message": "补签：$1"
+  },
+  "kickStreakTodayKept": {
+    "message": "今日奖励已领取，今天计入连续记录。"
+  },
+  "kickStreakTodayReady": {
+    "message": "今日奖励已可领取。开启自动领取后，Lurkloot 会自动领取。"
+  },
+  "kickStreakTodayProgress": {
+    "message": "今日：已观看 $1 / $2 分钟，以维持连续记录的每日奖励。"
+  },
+  "kickStreakHint": {
+    "message": "领取每日奖励时，Kick 会保持你的连续记录。"
+  },
+  "kickStreakBroken": {
+    "message": "连续记录已中断。领取今日奖励即可开始新的记录。"
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "连续记录即将中断。在 Kick 上使用补签卡可恢复错过的天数（$1）。"
+  },
   "rewardRepeatProgress": {
     "message": "第 $1 天，共 $2 天"
   },

@@ -798,7 +798,7 @@ export interface SchedulerState {
 // Account progress is whatever a platform itself tracks for the viewer, so each
 // platform gets its own member with its own semantics; nothing outside that
 // platform's adapter and its popup view reads the fields. Kick: the global
-// viewer level earned by watch time, and the daily watch streak.
+// viewer level earned by watch time, and the daily streak.
 export interface KickAccountProgress {
   platform: "kick";
   level: number;
@@ -806,7 +806,44 @@ export interface KickAccountProgress {
   progressXp: number;
   xpToNextLevel: number;
   // Undefined when the streak could not be read; the level still stands.
-  streakDays?: number;
+  streak?: KickStreak;
+  // Today's streak-keeping reward. Undefined when it could not be read.
+  dailyReward?: KickDailyReward;
+}
+
+// One day of Kick's streak window, as Kick reports it: "claimed" and
+// "recharged" days are kept, "pending" is today before its reward is claimed,
+// "future" is still ahead, and "missing" is a day that was lost.
+export type KickStreakDayStatus = "claimed" | "recharged" | "pending" | "future" | "missing";
+
+export interface KickStreakDay {
+  // The day's place in the run (Kick's streak_number).
+  number: number;
+  status: KickStreakDayStatus;
+}
+
+// Kick's daily streak (web.kick.com/api/v1/gamification/streak). A day is kept
+// by claiming the daily reward; a recharge can save a run after missed days.
+export interface KickStreak {
+  // Kick's current_streak: the days in the run, today's only once it is claimed.
+  length: number;
+  // Kick's current window, padded with upcoming days to its full width.
+  days: KickStreakDay[];
+  // Recharges the account holds.
+  recharges: number;
+  // The day before today was missed, so the run ends unless it is recharged.
+  broken: boolean;
+  // Days a recharge would restore, when Kick offers one now.
+  rechargeableDays?: number;
+}
+
+// The daily challenge whose claim keeps the streak, read from Kick's challenge
+// list (contributes_to_streak).
+export interface KickDailyReward {
+  // Watch minutes counted toward it today, and the minutes it needs.
+  progressMinutes: number;
+  thresholdMinutes: number;
+  claimed: boolean;
 }
 
 export type PlatformAccountProgress = KickAccountProgress;

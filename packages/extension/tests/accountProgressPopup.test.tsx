@@ -3,16 +3,21 @@ import type React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AccountProgressPoll } from "@lurkloot/shared/models";
+import type { AccountProgressPoll, KickAccountProgress } from "@lurkloot/shared/models";
 import { AccountProgressSlot } from "../../popup-ui/src/accountProgress";
-import { kickLevelPercent } from "../../popup-ui/src/kickAccountProgress";
+import {
+  kickLevelPercent,
+  kickStreakShownLength,
+  kickStreakTodayKept,
+} from "../../popup-ui/src/kickAccountProgress";
 import { StatusStrip } from "../../popup-ui/src/statusStrip";
 import { I18nContext } from "../../popup-ui/src/context";
 
 const messages: Record<string, string> = {
   kickLevelSummary: "Kick level $1 · $2% to level $3",
   kickLevelXp: "$1 / $2 XP",
-  kickStreakDays: "$1-day watch streak",
+  kickStreakDays: "$1-day streak",
+  kickStreakRecharges: "Recharges: $1",
 };
 const t = (key: string, substitutions?: string | string[]) => {
   const values = substitutions === undefined ? [] : [substitutions].flat();
@@ -41,7 +46,16 @@ function render(node: React.ReactNode): HTMLElement {
   return container;
 }
 
-const kickPoll = (streakDays?: number): AccountProgressPoll => ({
+const week = (pending: number) =>
+  Array.from({ length: 7 }, (_, index) => {
+    const number = pending - 3 + index;
+    return {
+      number,
+      status: number < pending ? "claimed" : number === pending ? "pending" : "future",
+    } as const;
+  });
+
+const kickPoll = (extra: Partial<KickAccountProgress> = {}): AccountProgressPoll => ({
   lastCheckedAt: "2026-10-16T18:00:00.000Z",
   fetchedAt: "2026-10-16T18:00:00.000Z",
   progress: {
@@ -49,8 +63,19 @@ const kickPoll = (streakDays?: number): AccountProgressPoll => ({
     level: 56,
     progressXp: 7146,
     xpToNextLevel: 4636,
-    ...(streakDays === undefined ? {} : { streakDays }),
+    ...extra,
   },
+});
+
+const streak = (
+  length: number,
+  extra: Partial<NonNullable<KickAccountProgress["streak"]>> = {},
+) => ({
+  length,
+  days: week(length + 1),
+  recharges: 0,
+  broken: false,
+  ...extra,
 });
 
 function strip(accountProgress: React.ReactNode): HTMLElement {
@@ -68,36 +93,71 @@ function strip(accountProgress: React.ReactNode): HTMLElement {
 }
 
 describe("account progress beside the platform switch", () => {
-  it("shows Kick's level, its progress and the streak", () => {
-    const view = strip(<AccountProgressSlot poll={kickPoll(25)} signedIn />);
+  it("shows Kick's level, its progress, the streak and the recharges", () => {
+    const view = strip(
+      <AccountProgressSlot poll={kickPoll({ streak: streak(25, { recharges: 1 }) })} signedIn />,
+    );
     const badge = view.querySelector('[data-account-progress="kick"]');
     expect(badge?.getAttribute("aria-label")).toBe(
-      "Kick level 56 · 60% to level 57. 25-day watch streak",
-    );
-    expect(badge?.getAttribute("data-tooltip")).toBe(
-      "Kick level 56 · 60% to level 57\n7,146 / 11,782 XP\n25-day watch streak",
+      "Kick level 56 · 60% to level 57. 25-day streak. Recharges: 1",
     );
     expect(badge?.querySelector("[data-kick-level]")?.textContent).toBe("56");
     expect(view.querySelector("[data-kick-level-bar]")).not.toBeNull();
     expect(view.querySelector("[data-kick-streak]")?.textContent).toBe("25");
+    expect(view.querySelector("[data-kick-recharges]")?.textContent).toBe("1");
   });
 
-  it("leaves the streak out when there is none", () => {
+  it("greys the flame until today's reward is claimed", () => {
+    const flame = (progress: Partial<KickAccountProgress>) =>
+      strip(<AccountProgressSlot poll={kickPoll(progress)} signedIn />)
+        .querySelector("[data-kick-streak-today]")
+        ?.getAttribute("data-kick-streak-today");
+    expect(flame({ streak: streak(25) })).toBe("open");
     expect(
-      strip(<AccountProgressSlot poll={kickPoll(0)} signedIn />).querySelector(
-        "[data-kick-streak]",
-      ),
-    ).toBeNull();
+      flame({
+        streak: streak(25),
+        dailyReward: { progressMinutes: 60, thresholdMinutes: 60, claimed: true },
+      }),
+    ).toBe("kept");
+  });
+
+  it("leaves the streak and recharges out when there are none", () => {
+    for (const poll of [kickPoll({ streak: streak(0) }), kickPoll()]) {
+      const view = strip(<AccountProgressSlot poll={poll} signedIn />);
+      expect(view.querySelector("[data-kick-streak]")).toBeNull();
+      expect(view.querySelector("[data-kick-recharges]")).toBeNull();
+    }
+  });
+
+  it("shows a broken run no recharge can save as over, like kick.com", () => {
+    expect(kickStreakShownLength(streak(9, { broken: true }))).toBe(0);
+    expect(kickStreakShownLength(streak(9, { broken: true, rechargeableDays: 2 }))).toBe(9);
+    expect(kickStreakShownLength(streak(9))).toBe(9);
+  });
+
+  it("reads today as kept from the daily reward, else from the window", () => {
+    const progress = kickPoll().progress as KickAccountProgress;
+    expect(kickStreakTodayKept({ ...progress, streak: streak(3) })).toBe(false);
     expect(
-      strip(<AccountProgressSlot poll={kickPoll()} signedIn />).querySelector("[data-kick-streak]"),
-    ).toBeNull();
+      kickStreakTodayKept({
+        ...progress,
+        streak: { ...streak(3), days: [{ number: 3, status: "claimed" }] },
+      }),
+    ).toBe(true);
+    expect(
+      kickStreakTodayKept({
+        ...progress,
+        streak: streak(3),
+        dailyReward: { progressMinutes: 60, thresholdMinutes: 60, claimed: true },
+      }),
+    ).toBe(true);
   });
 
   it("shows nothing while signed out or before a first read", () => {
     expect(
-      strip(<AccountProgressSlot poll={kickPoll(25)} signedIn={false} />).querySelector(
-        "[data-account-progress]",
-      ),
+      strip(
+        <AccountProgressSlot poll={kickPoll({ streak: streak(25) })} signedIn={false} />,
+      ).querySelector("[data-account-progress]"),
     ).toBeNull();
     expect(
       strip(

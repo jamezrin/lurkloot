@@ -2403,7 +2403,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "Serie di $1 giorni di visione"
+    "message": "Serie di $1 giorni"
+  },
+  "kickStreakTitle": {
+    "message": "Serie giornaliera"
+  },
+  "kickStreakRecharges": {
+    "message": "Ricariche: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Il premio di oggi è stato riscosso, quindi oggi conta per la serie."
+  },
+  "kickStreakTodayReady": {
+    "message": "Il premio di oggi è pronto. Lurkloot lo riscuote quando la riscossione automatica è attiva."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Oggi: $1 / $2 min guardati per il premio giornaliero che mantiene la serie."
+  },
+  "kickStreakHint": {
+    "message": "Kick mantiene la serie quando riscuoti il premio giornaliero."
+  },
+  "kickStreakBroken": {
+    "message": "La serie si è interrotta. Riscuoti il premio di oggi per iniziarne una nuova."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "La serie sta per interrompersi. Usa una ricarica su Kick per ripristinare i giorni mancanti ($1)."
   },
   "rewardRepeatProgress": {
     "message": "Giorno $1 di $2"

@@ -1,6 +1,6 @@
 ---
 title: Kick daily challenges and level
-description: Claim Kick's daily challenge rewards and keep track of your viewer level and watch streak.
+description: Claim Kick's daily challenge rewards and keep track of your viewer level and daily streak.
 sidebar:
   order: 8
 support:
@@ -16,9 +16,19 @@ With **Auto-claim daily challenges** on (the default), Lurkloot claims the rewar
 
 The setting is in Settings, in the Kick section.
 
-## Level and watch streak
+## Level and daily streak
 
-On Kick, the status strip shows a small badge with your viewer level, how close you are to the next one, and your daily watch streak, for example *Kick level 12 · 40% to level 13* and *5-day watch streak*. It refreshes about every 10 minutes. It is hidden when you are signed out, or when the popup is too narrow to fit it.
+On Kick, the status strip shows a small badge with your viewer level, how close you are to the next one, your daily streak and any streak recharges you hold. It refreshes about every 10 minutes. It is hidden when you are signed out, or when the popup is too narrow to fit it.
+
+Kick keeps your streak going on each day you claim its daily reward, which takes some watch time. With **Auto-claim daily challenges** on, Lurkloot claims it for you. The streak's flame stays grey until today's reward is claimed.
+
+Hover over the badge, or click it, to see:
+
+- your exact XP toward the next level;
+- your streak's week, with the days you kept, the days a recharge restored, today, and the days still ahead;
+- how many minutes you have watched toward today's reward, or that it is already claimed.
+
+If you miss a day, Kick lets you spend a recharge to save the streak. Lurkloot never spends one for you: the card tells you when one can save your streak, and you use it on Kick.
 
 ## Keeping it going when there are no drops
 

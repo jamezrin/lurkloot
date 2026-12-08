@@ -2403,7 +2403,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "سلسلة مشاهدة لمدة $1 يوم"
+    "message": "سلسلة $1 يومًا"
+  },
+  "kickStreakTitle": {
+    "message": "السلسلة اليومية"
+  },
+  "kickStreakRecharges": {
+    "message": "إعادة الشحن: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "تم استلام مكافأة اليوم، لذا يُحتسب اليوم ضمن سلسلتك."
+  },
+  "kickStreakTodayReady": {
+    "message": "مكافأة اليوم جاهزة. يستلمها Lurkloot تلقائيًا عند تفعيل الاستلام التلقائي."
+  },
+  "kickStreakTodayProgress": {
+    "message": "اليوم: $1 / $2 دقيقة مشاهدة نحو المكافأة اليومية التي تحافظ على سلسلتك."
+  },
+  "kickStreakHint": {
+    "message": "تحافظ Kick على سلسلتك عندما تستلم المكافأة اليومية."
+  },
+  "kickStreakBroken": {
+    "message": "انقطعت سلسلتك. استلم مكافأة اليوم لبدء سلسلة جديدة."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "ستنقطع سلسلتك قريبًا. استخدم إعادة شحن على Kick لاستعادة الأيام الفائتة ($1)."
   },
   "rewardRepeatProgress": {
     "message": "اليوم $1 من $2"
