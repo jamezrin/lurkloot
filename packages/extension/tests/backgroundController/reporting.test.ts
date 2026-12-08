@@ -1125,7 +1125,7 @@ describe("background controller", () => {
       ...source,
       rewards: source.rewards.map((reward) => ({
         ...reward,
-        benefits: [{ name: reward.name, distributionType: "CODE" }],
+        benefits: [{ name: reward.name, distributionType: "CODE" as const }],
       })),
     });
     env.state.campaigns.twitch = [asCode(campaign("twitch", "in_progress"))];

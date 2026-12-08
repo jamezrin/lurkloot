@@ -8,7 +8,7 @@ import {
   type TwitchRewardGroup,
   type TwitchRewardGroupSelf,
 } from "@lurkloot/core/twitch/rewardCampaigns";
-import { twitchStreamCategoryMatches } from "@lurkloot/core/twitch/parser";
+import { twitchBenefitType, twitchStreamCategoryMatches } from "@lurkloot/core/twitch/parser";
 import { preserveClaimedRewards } from "@lurkloot/core/scheduler";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import {
@@ -420,6 +420,26 @@ describe("twitch reward campaign parsing (#904)", () => {
     const lagging = parse(nightOut(), { g1: inProgress(20, { status: "CLAIMABLE" }) });
     const [held] = preserveClaimedRewards([lagging], [recorded]);
     expect(held?.rewards[0]?.status).toBe("claimed");
+  });
+});
+
+describe("twitch benefit types", () => {
+  it("maps Twitch's distribution types onto LurkLoot's vocabulary, unknown ones to UNKNOWN", () => {
+    expect(["BADGE", "EMOTE", "CODE", "DIRECT_ENTITLEMENT", "POOL"].map(twitchBenefitType)).toEqual(
+      ["BADGE", "EMOTE", "CODE", "DIRECT_ENTITLEMENT", "POOL"],
+    );
+    expect(twitchBenefitType("SOMETHING_NEW")).toBe("UNKNOWN");
+    expect(twitchBenefitType(undefined)).toBeUndefined();
+    expect(twitchBenefitType("")).toBeUndefined();
+  });
+
+  it("parses a reward-campaign benefit of an unknown type as UNKNOWN", () => {
+    const group = watchGroup("u1", {
+      rewards: [{ id: "u1-reward", name: "Mystery", distributionType: "SOMETHING_NEW" }],
+    });
+    const reward = parse(nightOut([group]), { u1: inProgress(1) }).rewards[0]!;
+    expect(reward.benefitType).toBe("UNKNOWN");
+    expect(reward.benefits?.[0]?.distributionType).toBe("UNKNOWN");
   });
 });
 

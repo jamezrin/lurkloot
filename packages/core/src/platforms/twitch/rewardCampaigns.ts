@@ -6,7 +6,7 @@ import type {
   RewardBenefit,
   RewardRequirementType,
 } from "@lurkloot/shared/models";
-import { twitchBoxArtUrl, withCampaignStatus } from "./parser";
+import { twitchBenefitType, twitchBoxArtUrl, withCampaignStatus } from "./parser";
 
 // Twitch reward campaigns (#904, #1073): campaigns that Twitch's drops page
 // lists apart from drop campaigns, in the dashboard's
@@ -292,7 +292,7 @@ function rewardBenefits(group: TwitchRewardGroup): RewardBenefit[] {
         ? poolRewards.length > 0 && poolRewards.every(isBadgeItem)
           ? "BADGE"
           : "POOL"
-        : item.distributionType;
+        : twitchBenefitType(item.distributionType);
     return {
       ...(item.id ? { id: item.id } : {}),
       ...(item.name ? { name: item.name } : {}),

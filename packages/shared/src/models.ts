@@ -71,7 +71,22 @@ export type RateNudgeStatus = "pending" | "rated" | "dismissed";
 // stars or dismisses it, after which it never shows again.
 export type GithubStarNudgeStatus = "pending" | "starred" | "dismissed";
 
-export type RewardBenefitType = "UNKNOWN" | "BADGE" | "EMOTE" | "DIRECT_ENTITLEMENT" | string;
+// What a reward's benefit is, in LurkLoot's own vocabulary. Each platform's
+// parser maps the types its platform reports onto these, and anything it does
+// not know onto UNKNOWN; nothing outside a platform module reads a platform's
+// own type strings. Twitch's DropsReward.distributionType values happen to
+// match one to one. Kick reports no benefit types. A POOL hands out one of
+// several entries; a pool of badges only is a BADGE.
+export const REWARD_BENEFIT_TYPES = [
+  "BADGE",
+  "EMOTE",
+  "CODE",
+  "DIRECT_ENTITLEMENT",
+  "POOL",
+  "UNKNOWN",
+] as const;
+
+export type RewardBenefitType = (typeof REWARD_BENEFIT_TYPES)[number];
 
 export interface RewardBenefit {
   id?: string;

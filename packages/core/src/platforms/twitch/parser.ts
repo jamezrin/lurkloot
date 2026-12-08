@@ -3,7 +3,9 @@ import type {
   DropCampaign,
   DropReward,
   RewardBenefit,
+  RewardBenefitType,
 } from "@lurkloot/shared/models";
+import { REWARD_BENEFIT_TYPES } from "@lurkloot/shared/models";
 import { twitchCategoryDropsUrl } from "@lurkloot/shared/categories";
 import {
   isSubscriptionReward,
@@ -438,13 +440,17 @@ function parseTwitchReward(
     name: benefits[0]?.name ?? reward.name ?? `Reward ${reward.id}`,
     imageUrl: benefits[0]?.imageAssetURL,
     benefitIds: benefits.map((benefit) => benefit.id).filter((id): id is string => Boolean(id)),
-    benefitType: benefits[0]?.distributionType,
+    ...(twitchBenefitType(benefits[0]?.distributionType)
+      ? { benefitType: twitchBenefitType(benefits[0]?.distributionType) }
+      : {}),
     benefits: benefits.map(
       (benefit): RewardBenefit => ({
         ...(benefit.id ? { id: benefit.id } : {}),
         ...(benefit.name ? { name: benefit.name } : {}),
         ...(benefit.imageAssetURL ? { imageUrl: benefit.imageAssetURL } : {}),
-        ...(benefit.distributionType ? { distributionType: benefit.distributionType } : {}),
+        ...(twitchBenefitType(benefit.distributionType)
+          ? { distributionType: twitchBenefitType(benefit.distributionType) }
+          : {}),
       }),
     ),
     requiredMinutes,
@@ -753,4 +759,14 @@ export function campaignHasClaimableReward(campaign: DropCampaign): boolean {
 export function twitchBoxArtUrl(boxArtURL: string | undefined): string | undefined {
   if (!boxArtURL) return undefined;
   return boxArtURL.replace("{width}", "144").replace("{height}", "192");
+}
+
+// Twitch's DropsReward.distributionType in LurkLoot's vocabulary
+// (RewardBenefitType). Twitch's values match it one to one; one it does not
+// know is UNKNOWN, and a benefit Twitch did not type stays untyped.
+export function twitchBenefitType(type: string | null | undefined): RewardBenefitType | undefined {
+  if (!type) return undefined;
+  return (REWARD_BENEFIT_TYPES as readonly string[]).includes(type)
+    ? (type as RewardBenefitType)
+    : "UNKNOWN";
 }
