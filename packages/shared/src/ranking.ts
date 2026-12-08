@@ -1,6 +1,11 @@
 import { favouriteCategoryIndex } from "./categories";
-import type { DropCampaign, EngineSettings, RewardKind } from "./models";
-import { campaignRewardFilter, rewardKinds, rewardMatchesFilter } from "./rewardFilter";
+import type { DropCampaign, EngineSettings } from "./models";
+import {
+  campaignRewardFilter,
+  REWARD_KIND_PRIORITY,
+  rewardKinds,
+  rewardMatchesFilter,
+} from "./rewardFilter";
 import { isRewardAvailableToEarn, isRewardObtained, rewardFeasibility } from "./rewards";
 import { isCampaignUnlinked } from "./unlinkedCampaigns";
 
@@ -57,10 +62,6 @@ function endScore(campaign: DropCampaign): number {
   return Number.isFinite(endsAt) ? endsAt : Number.MAX_SAFE_INTEGER;
 }
 
-// The "reward_type" strategy's order (#1189): a badge first, then an emote,
-// then an in-game item.
-const REWARD_KIND_RANK: Record<RewardKind, number> = { badge: 0, emote: 1, item: 2 };
-
 // The rank of the best reward kind still left to earn in the campaign, among
 // the rewards the user farms for it. Only rewards not yet obtained count, so a
 // campaign whose badge is already claimed ranks by what it still offers. A
@@ -71,7 +72,7 @@ function rewardKindScore(campaign: DropCampaign, settings: EngineSettings): numb
   for (const reward of campaign.rewards) {
     if (isRewardObtained(reward) || !rewardMatchesFilter(reward, filter)) continue;
     for (const kind of rewardKinds(reward)) {
-      if (filter.kinds.includes(kind)) best = Math.min(best, REWARD_KIND_RANK[kind]);
+      if (filter.kinds.includes(kind)) best = Math.min(best, REWARD_KIND_PRIORITY.indexOf(kind));
     }
   }
   return best;

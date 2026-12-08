@@ -125,7 +125,8 @@ describe("RewardFilterFields", () => {
     expect(document.getElementById(grid.getAttribute("aria-labelledby")!)?.textContent).toBe(
       "rewardKindsTitle",
     );
-    // Columns in Queue order, rows in the platform's order.
+    // Columns in Queue order; rows badges first, the order the reward-type
+    // strategy ranks by (#1189).
     expect(
       [...grid.querySelectorAll<HTMLElement>("thead th[data-reward-group]")].map(
         (heading) => heading.dataset.rewardGroup,
@@ -135,7 +136,7 @@ describe("RewardFilterFields", () => {
       [...grid.querySelectorAll<HTMLElement>('tbody th[scope="row"]')].map(
         (heading) => heading.textContent,
       ),
-    ).toEqual(["rewardKindItem", "rewardKindBadge", "rewardKindEmote"]);
+    ).toEqual(["rewardKindBadge", "rewardKindEmote", "rewardKindItem"]);
     expect(grid.querySelectorAll('[role="checkbox"]')).toHaveLength(9);
     expect(cell(container, "favourite", "emote").getAttribute("aria-label")).toBe(
       "rewardKindForGroup",

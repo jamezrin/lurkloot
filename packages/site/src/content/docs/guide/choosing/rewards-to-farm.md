@@ -14,9 +14,9 @@ When you have changed anything from the defaults, the button is highlighted with
 
 ## Reward types
 
-On Twitch, a reward is one of **In-game items**, **Badges** or **Emotes**. Kick only has in-game items. A reward is farmed if any part of it matches.
+On Twitch, a reward is one of **Badges**, **Emotes** or **In-game items**. Kick only has in-game items. A reward is farmed if any part of it matches.
 
-The types are a grid with three rows, one for each group in the Queue:
+The types are a grid with one row for each type, badges first, and three columns, one for each group in the Queue:
 
 - **Pinned campaigns**
 - **Favourite games**
@@ -26,9 +26,9 @@ Tick the types you want for each group. Click a heading to tick or untick a whol
 
 Some examples:
 
-- **Only in-game items, everywhere:** untick the Badges and Emotes columns.
-- **Only farm what I pin:** untick the Favourite games and Other campaigns rows. Campaigns you have not pinned then say *Pin it to farm it*.
-- **Badges only from my favourite games:** tick Badges in the Favourite games row only.
+- **Only in-game items, everywhere:** untick the Badges and Emotes rows.
+- **Only farm what I pin:** untick the Favourite games and Other campaigns columns. Campaigns you have not pinned then say *Pin it to farm it*.
+- **Badges only from my favourite games:** tick Badges in the Favourite games column only.
 
 If a reward you chose needs another reward first, such as a badge you left unticked, Lurkloot farms that one too. Lurkloot stops working on a campaign once the rewards you chose from it are earned. It still claims anything else from that campaign that becomes ready.
 

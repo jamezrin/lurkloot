@@ -13,6 +13,12 @@ import { rewardRequiresSubscription } from "./rewards";
 
 export const REWARD_KINDS: readonly RewardKind[] = ["item", "badge", "emote"];
 
+// Reward kinds from most to least wanted: the order the "reward_type" Queue
+// strategy ranks campaigns by (#1189) and the order the Rewards to farm grid
+// lists them in, so both read the same way. Stored kinds lists keep
+// REWARD_KINDS order.
+export const REWARD_KIND_PRIORITY: readonly RewardKind[] = ["badge", "emote", "item"];
+
 export const PLATFORM_REWARD_KINDS: Record<Platform, readonly RewardKind[]> = {
   twitch: ["item", "badge", "emote"],
   kick: ["item"],

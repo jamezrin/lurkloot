@@ -15,6 +15,7 @@ import type {
 import {
   PLATFORM_REWARD_KINDS,
   REWARD_GROUPS,
+  REWARD_KIND_PRIORITY,
   REWARD_KINDS,
   SUBSCRIPTION_REWARD_MODES,
   defaultRewardFilter,
@@ -214,7 +215,10 @@ function RewardKindsGrid({
   const [hovered, setHovered] = useState<GridLine | null>(null);
   const [focused, setFocused] = useState<GridLine | null>(null);
   const line = hovered ?? focused;
-  const available = PLATFORM_REWARD_KINDS[platform];
+  // Rows in priority order, badges first, as the reward-type strategy ranks.
+  const available = REWARD_KIND_PRIORITY.filter((kind) =>
+    PLATFORM_REWARD_KINDS[platform].includes(kind),
+  );
   const ticked = REWARD_GROUPS.reduce(
     (count, group) => count + rewardGroupKinds(filter, group).length,
     0,
