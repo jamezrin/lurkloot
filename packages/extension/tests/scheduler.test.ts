@@ -3079,14 +3079,23 @@ describe("scheduler tick", () => {
         watchedMinutes: number,
         offline: string[] = [],
         rewardId?: string,
+        options: { candidates?: ChannelCandidate[]; followed?: string[] } = {},
       ): Promise<SchedulerState> {
-        const kick = adapter("kick", [dropsAt(watchedMinutes, rewardId)], [directory, known]);
+        const kick = adapter(
+          "kick",
+          [dropsAt(watchedMinutes, rewardId)],
+          options.candidates ?? [directory, known],
+        );
         vi.mocked(kick.checkChannel).mockImplementation(async (candidate) => ({
           live: !offline.includes(candidate.username),
           categoryMatches: true,
           campaignMatches: true,
           candidate,
         }));
+        if (options.followed) {
+          const followed = options.followed;
+          kick.listFollowedChannels = vi.fn(async () => followed);
+        }
         const result = await runSchedulerTick(
           state,
           settings({
@@ -3235,6 +3244,68 @@ describe("scheduler tick", () => {
           state = await step(state, 21 + check, ["directory"]);
         }
         expect(state.sessions.kick.channel?.username).toBe("known");
+      });
+
+      it("lets a live followed channel take over while the Watchlist channel is held", async () => {
+        // Selection must rank the held channel last too. Otherwise it keeps
+        // picking the held Watchlist channel, which may not take the watch, and
+        // the followed channel never gets it.
+        const fan = kickChannel("fan", 100);
+        const candidates = [directory, known, fan];
+        let state = await step(stalledOnKnown(), 20, ["fan"], undefined, { candidates });
+        expect(state.sessions.kick.channel?.username).toBe("directory");
+
+        state = await step(state, 21, [], undefined, { candidates, followed: ["fan"] });
+        expect(state.sessions.kick).toMatchObject({
+          channel: expect.objectContaining({ username: "fan" }),
+          reasonCode: "target_changed",
+        });
+        expect(heldLogins(state)).toEqual(["known"]);
+      });
+
+      it("does not hand the watch to a held channel when the current one goes offline", async () => {
+        const other = kickChannel("other", 10);
+        const candidates = [directory, known, other];
+        let state = await step(stalledOnKnown(), 20, [], undefined, { candidates });
+        expect(state.sessions.kick.channel?.username).toBe("directory");
+
+        for (let check = 0; check < 3; check += 1) {
+          state = await step(state, 21, ["directory"], undefined, { candidates });
+        }
+        expect(state.sessions.kick.channel?.username).toBe("other");
+        expect(heldLogins(state)).toEqual(["known"]);
+      });
+
+      it("does not hold a channel the watch never left", async () => {
+        // The only candidate stalls: the rotation has nowhere to go and stays,
+        // so there is nothing to hold it back from later.
+        const state = await step(stalledOnKnown(), 20, [], undefined, { candidates: [known] });
+        expect(state.sessions.kick.channel?.username).toBe("known");
+        expect(state.sessions.kick.noProgressChannels).toBeUndefined();
+      });
+
+      it("clears a channel's stall count when it earns on the tick another takes over", async () => {
+        const fan = kickChannel("fan", 100);
+        const state = watching(fan);
+        state.sessions.kick = {
+          ...state.sessions.kick,
+          lastWatchedMinutes: 20,
+          noProgressChannels: {
+            campaignId: "drops",
+            rewardId: "reward-in_progress",
+            channels: [{ login: "fan", until: "2000-01-01T00:00:00.000Z", stalls: 2 }],
+          },
+        };
+
+        const next = await step(state, 21, [], undefined, {
+          candidates: [fan, known],
+          followed: ["fan"],
+        });
+        expect(next.sessions.kick).toMatchObject({
+          channel: expect.objectContaining({ username: "known" }),
+          reasonCode: "higher_priority_watchlist",
+        });
+        expect(next.sessions.kick.noProgressChannels).toBeUndefined();
       });
 
       it("forgets the record when the farmed reward changes", async () => {

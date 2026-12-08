@@ -371,10 +371,13 @@ export async function chooseCampaignDecision(
   >,
   signal?: AbortSignal,
   reportMetrics?: (metrics: { campaignsChecked: number; candidatesChecked: number }) => void,
-  // Lowercased usernames to pass over this tick because they just failed to earn
-  // progress. Advisory, not an exclusion: a campaign whose only candidate is
-  // skipped keeps it, since rotating to nothing is worse than a slow channel.
-  skipChannels?: ReadonlySet<string>,
+  // Lowercased usernames to pass over this tick because they failed to earn
+  // progress, for every campaign or (as a function) per campaign and reward.
+  // Advisory, not an exclusion: a campaign whose only candidate is skipped
+  // keeps it, since rotating to nothing is worse than a slow channel.
+  skipChannelsFor?:
+    | ReadonlySet<string>
+    | ((campaign: DropCampaign, reward: DropReward) => ReadonlySet<string> | undefined),
   includeIdleWatchlist = true,
   // Maintained watch-streak rows (#897). Every Idle choice reads the same plan.
   streaks: IdleWatchlistStreakPlan = NO_WATCH_STREAKS,
@@ -462,6 +465,8 @@ export async function chooseCampaignDecision(
     // below can reject every other candidate — all offline, wrong category — and
     // a stalled channel still beats no channel, so they stay reachable as a last
     // resort instead of costing the campaign the whole tick.
+    const skipChannels =
+      typeof skipChannelsFor === "function" ? skipChannelsFor(campaign, reward) : skipChannelsFor;
     const skipped = skipChannels?.size
       ? deduplicated.filter((candidate) => skipChannels.has(candidate.username.toLowerCase()))
       : [];
@@ -989,13 +994,17 @@ function heldNoProgressChannels(
   return noProgressEntries(previous, scope).filter(({ until }) => Date.parse(until) > now);
 }
 
-// The no-progress record for the session `next` (read by knownChannelRanking).
-// The channel the rotation is leaving this tick gets a hold twice as long as
-// its last one; the current channel loses its entry once it earns a minute.
+// The no-progress record for the session `next` (read by knownChannelRanking
+// and selectWatchTarget). A channel the rotation moves away from this tick gets
+// a hold twice as long as its last one. One it stays on, because nothing else
+// qualified, gets none: the watch never left it. The channel watched since the
+// last reading loses its entry once that reward earned a minute on it, even
+// when the watch moves away on the same tick.
 function nextNoProgressChannels(
   previous: WatchSession,
-  retention: Pick<WatchRetention, "keep" | "reasonCode" | "lastWatchedMinutes">,
+  retention: Pick<WatchRetention, "reasonCode">,
   next: WatchSession,
+  campaigns: readonly DropCampaign[],
   now = Date.now(),
 ): WatchSession["noProgressChannels"] {
   const { campaignId, rewardId } = next;
@@ -1005,7 +1014,8 @@ function nextNoProgressChannels(
   );
   const sameReward = previous.campaignId === campaignId && previous.rewardId === rewardId;
   const leaving = previous.channel?.username.toLowerCase();
-  if (retention.reasonCode === "no_progress" && leaving && sameReward) {
+  const moved = previous.channel?.url !== next.channel?.url;
+  if (retention.reasonCode === "no_progress" && leaving && sameReward && moved) {
     const prior = entries.get(leaving);
     const stalls = (typeof prior?.stalls === "number" ? prior.stalls : 0) + 1;
     const hold = Math.min(NO_PROGRESS_HOLD_MS * 2 ** (stalls - 1), NO_PROGRESS_HOLD_MAX_MS);
@@ -1015,15 +1025,9 @@ function nextNoProgressChannels(
       stalls,
     });
   }
-  const earned =
-    retention.keep
-    && sameReward
-    && leaving !== undefined
-    && previous.channel?.url === next.channel?.url
-    && previous.lastWatchedMinutes !== undefined
-    && retention.lastWatchedMinutes !== undefined
-    && retention.lastWatchedMinutes > previous.lastWatchedMinutes;
-  if (earned) entries.delete(leaving);
+  // lastWatchedMinutes is only carried while the channel stays the same, so
+  // progress since that reading was earned on `leaving`.
+  if (leaving && sameReward && watchProgress(campaigns, previous).advanced) entries.delete(leaving);
   return entries.size > 0 ? { campaignId, rewardId, channels: [...entries.values()] } : undefined;
 }
 
@@ -1122,10 +1126,20 @@ async function selectWatchTarget(
     retention = currentWatch.keep;
     candidatesChecked += 1;
   } else {
-    const stalled =
+    // The channel that just stalled goes last for every campaign. For the
+    // reward it stalled on, so does every channel whose no-progress hold has
+    // not expired, so the hold applies to selection and not only to takeover.
+    const justStalled =
       currentWatch?.keep.reasonCode === "no_progress" && previous.channel
-        ? new Set([previous.channel.username.toLowerCase()])
+        ? previous.channel.username.toLowerCase()
         : undefined;
+    const held = heldNoProgressChannels(previous, previous, Date.now()).map(({ login }) => login);
+    const stalled = (campaign: DropCampaign, reward: DropReward) => {
+      const logins = new Set(justStalled ? [justStalled] : []);
+      if (campaign.id === previous.campaignId && reward.id === previous.rewardId)
+        for (const login of held) logins.add(login);
+      return logins;
+    };
     decision = await chooseCampaignDecision(
       platform,
       campaigns,
@@ -2521,7 +2535,7 @@ export async function* decidePlatformTick(
       tick.state.managedWatchTabs = withoutManagedWatchTab(tick.state.managedWatchTabs, platform);
     }
     const session = sessionForDecision(decision, previous, shouldKeep);
-    session.noProgressChannels = nextNoProgressChannels(previous, shouldKeep, session);
+    session.noProgressChannels = nextNoProgressChannels(previous, shouldKeep, session, campaigns);
     session.supplementalWatch = supplemental
       ? { id: supplemental.id, tablessOnly: true }
       : undefined;
