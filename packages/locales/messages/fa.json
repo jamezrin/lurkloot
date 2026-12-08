@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "کمپین $1 پایان‌یافت"
   },
+  "notificationCodeReady": {
+    "message": "کد آماده استفاده است"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "کد $1 را در موجودی drops خود در $2 پیدا کنید."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

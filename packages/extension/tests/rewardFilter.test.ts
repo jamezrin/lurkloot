@@ -38,24 +38,20 @@ describe("reward filter", () => {
   it("reads kinds from every benefit", () => {
     expect(
       rewardKinds({
-        benefits: [{ distributionType: "DIRECT_ENTITLEMENT" }, { distributionType: "BADGE" }],
+        benefits: [{ type: "item" }, { type: "badge" }],
       }),
     ).toEqual(["item", "badge"]);
   });
 
   it("counts untyped and unknown benefits as items", () => {
     expect(rewardKinds({ benefits: [{}] })).toEqual(["item"]);
-    expect(rewardKinds({ benefits: [{ distributionType: "UNKNOWN" }] })).toEqual(["item"]);
+    expect(rewardKinds({ benefits: [{ type: "unknown" }] })).toEqual(["item"]);
     expect(rewardKinds({})).toEqual(["item"]);
-  });
-
-  it("falls back to the legacy first-benefit type", () => {
-    expect(rewardKinds({ benefitType: "EMOTE" })).toEqual(["emote"]);
   });
 
   it("matches a mixed reward on any of its kinds", () => {
     const mixed = reward({
-      benefits: [{ distributionType: "DIRECT_ENTITLEMENT" }, { distributionType: "BADGE" }],
+      benefits: [{ type: "item" }, { type: "badge" }],
     });
     expect(rewardMatchesFilter(mixed, filter({ kinds: ["badge"] }))).toBe(true);
   });
@@ -84,7 +80,7 @@ describe("reward filter", () => {
     ).toBe("kind");
     expect(
       campaignFilterMiss(
-        campaign([reward({ requiredSubs: 1, benefits: [{ distributionType: "BADGE" }] })]),
+        campaign([reward({ requiredSubs: 1, benefits: [{ type: "badge" }] })]),
         filter({ kinds: ["badge"], subscriptions: "skip" }),
       ),
     ).toBe("subscription");
@@ -189,7 +185,7 @@ describe("reward kinds per Queue group", () => {
     ]);
     expect(campaignRewardFilter(campaign("plain"), settings).kinds).toEqual(["badge"]);
     // An item reward is farmed for the starred game, not for the rest.
-    const item = reward({ benefits: [{ id: "b", distributionType: "DIRECT_ENTITLEMENT" }] });
+    const item = reward({ benefits: [{ id: "b", type: "item" }] });
     const starred = campaignRewardFilter(campaign("starred", "starred"), settings);
     expect(rewardMatchesFilter(item, { ...starred, subscriptions: "include" })).toBe(true);
     expect(

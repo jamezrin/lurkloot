@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "Завершилась $1"
   },
+  "notificationCodeReady": {
+    "message": "Код готов к активации"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "Найдите код для $1 в своём инвентаре дропов на $2."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

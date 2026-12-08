@@ -12,7 +12,7 @@ import type {
   CompatibilityResolution,
   ResolvedCompatibility,
 } from "@lurkloot/shared/compatibility";
-import { isWatchReward } from "@lurkloot/shared/rewards";
+import { isCodeReward, isWatchReward } from "@lurkloot/shared/rewards";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { withActivityDiagnostics } from "../core/activityDiagnostics";
 import {
@@ -31,6 +31,8 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
   notificationRewardEarned: "Reward earned",
   notificationNoDropsLeft: "No drops left",
   notificationRewardFromCampaign: "$1 from $2",
+  notificationCodeReady: "Code ready to redeem",
+  notificationCodeReadyMessage: "Find the code for $1 in your $2 drops inventory.",
   notificationNoDropsLeftMessage: "$1 has no eligible drops to farm.",
   notificationChallengeClaimed: "Challenge reward claimed",
   notificationChallengeReward: "You won a $1 card from your $2 challenge.",
@@ -558,11 +560,16 @@ export function createReporting<S extends EngineSettings>(
   ): Promise<void> {
     if (settings.notifyRewardEarned) {
       for (const { platform, campaign, reward } of newlyEarnedRewards(previous, next)) {
+        // A code waits in the platform's inventory until the user redeems it,
+        // so the alert says where to find it (#1073).
+        const code = isCodeReward(reward);
         await notify(settings, {
           type: "reward_earned",
           key: `earned:${platform}:${campaign.id}:${reward.id}`,
-          title: await tr("notificationRewardEarned"),
-          message: await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
+          title: await tr(code ? "notificationCodeReady" : "notificationRewardEarned"),
+          message: code
+            ? await tr("notificationCodeReadyMessage", [reward.name, platformLabel(platform)])
+            : await tr("notificationRewardFromCampaign", [reward.name, campaign.name]),
           ...rewardNotificationDetails(platform, campaign, reward, await campaignEndsLabels()),
         });
       }

@@ -11,6 +11,7 @@ import { normalizeCriticalHealth } from "@lurkloot/shared/criticalHealth";
 import { isRecord } from "@lurkloot/shared/records";
 import { currentReasonCode } from "@lurkloot/shared/events";
 import { normalizeWatchStreakState } from "./watchStreaks";
+import { normalizeStoredCampaigns } from "./storedCampaigns";
 
 const AUTH_STATUSES = new Set<PlatformAuthStatus>([
   "checking",
@@ -171,7 +172,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     },
     manualWatch: { ...stored?.manualWatch },
     manualWatchTabs: { ...stored?.manualWatchTabs },
-    campaigns: { ...DEFAULT_STATE.campaigns, ...stored?.campaigns },
+    campaigns: normalizeStoredCampaigns({ ...DEFAULT_STATE.campaigns, ...stored?.campaigns }),
     ...(criticalHealth ? { criticalHealth } : {}),
     ...(watchStreaks ? { watchStreaks } : { watchStreaks: undefined }),
   };

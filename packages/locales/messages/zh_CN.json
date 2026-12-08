@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "已于$1结束"
   },
+  "notificationCodeReady": {
+    "message": "兑换码已就绪"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "在你的 $2 掉宝库存中找到 $1 的兑换码。"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

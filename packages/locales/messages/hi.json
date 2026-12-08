@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "$1 समाप्त हो गया"
   },
+  "notificationCodeReady": {
+    "message": "रिडीम करने के लिए कोड तैयार है"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "$2 पर अपनी drops इन्वेंट्री में $1 का कोड खोजें।"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

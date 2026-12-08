@@ -937,7 +937,7 @@ describe("scheduler campaign selection", () => {
       favouriteKinds: ["badge" as const],
     };
     const badgeReward = (id: string, patch: Partial<DropReward> = {}): DropReward =>
-      item(id, { benefits: [{ id: `${id}-benefit`, distributionType: "BADGE" }], ...patch });
+      item(id, { benefits: [{ id: `${id}-benefit`, type: "badge" }], ...patch });
 
     // #917/#932: items are off for most campaigns but on for a starred game.
     it("farms a favourite game's item campaign while items are off for the rest", async () => {

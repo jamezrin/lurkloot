@@ -1196,6 +1196,19 @@ Settings) is eligibility too. `kinds` is any of `item`, `badge`, `emote`
 (Twitch supports all three, Kick only `item`; `PLATFORM_REWARD_KINDS`), an
 empty list farms nothing from its group, and a benefit with no type counts as
 `item`.
+A benefit's type (`RewardBenefit.type`) is LurkLoot's own vocabulary,
+`RewardBenefitType`: `badge`, `emote`, `code` (redeemed on the game's site from
+the platform's drops inventory), `item` (delivered into the game), `pool` and
+`unknown` (`REWARD_BENEFIT_TYPES`). A platform's own type names stop at its
+parser, which maps them onto it and anything new onto `unknown`
+(`twitchBenefitType`); Kick reports none. Shared code such as `isBadgeReward`,
+`isCodeReward` and `rewardKinds` reads only `benefits`, and
+`rewardBenefitTypes.test.ts` fails if a platform's field or type name appears
+outside the platform modules. Campaigns stored in the older Twitch-shaped form
+(`distributionType` on each benefit, `benefitType` on the reward) are converted
+once on load by `normalizeStoredCampaigns`, inside `mergeSchedulerState`, so
+nothing else reads that shape. A code reward's alert says where the code waits
+(#1073).
 `pinnedKinds` and `favouriteKinds` (#932) choose the kinds for pinned campaigns
 and for campaigns of a favourite game; `kinds` is every other campaign's. A
 campaign's group is its ranking tier (`campaignRewardGroup`): a pinned campaign
@@ -1485,9 +1498,10 @@ which set their headers directly:
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If `StreamInfo` fails, validation falls back to parsing channel page HTML.
 - Special Events (`509663`) and IRL (`509672`) campaigns with an allow list skip the category match (#784): their participating channels stream their own category. The watch still reports the category the channel is actually streaming. Without an allow list, the streamed category must match as usual.
 - Reward claiming calls `DropsPage_ClaimDropRewards`.
-- Reward campaigns (#904), such as the Pokémon badge events, are sitewide campaigns that Twitch lists apart from drop campaigns. `packages/core/src/platforms/twitch/rewardCampaigns.ts` owns their queries and parsing, and they join the normal Drops queue as `DropCampaign`s with `sitewide: true`.
-  - Discovery: an inline `rewardCampaignsAvailableToUser` query lists them, keeping the watch-based ones. Each campaign's structure comes from an inline `dropsCampaign(id)` query: reward groups, their `categories`, and repeat and lane config. The persisted dashboard query is left alone, because the CLI's integrity check replays it.
-  - Progress: per-user progress (`self`) comes only from a channel's drops tray (`channelDropCampaignsProgress`). The farmed campaign's progress is read from the watched channel on every refresh. Every other campaign is read from a live channel in one of its categories, at most every few minutes.
+- Reward campaigns (#904) are campaigns that Twitch lists apart from drop campaigns. Some are sitewide, such as the Pokémon badge events; others belong to one game, such as Fallout 76's code rewards (#1073). `packages/core/src/platforms/twitch/rewardCampaigns.ts` owns their queries and parsing, and they join the normal Drops queue as `DropCampaign`s with `sitewide` taken from Twitch's `isSitewide`. The adapter remembers which campaigns are reward campaigns (`TwitchRewardCampaignCache.isRewardCampaign`), and claims their groups by the drops tray's statuses whether or not they are sitewide.
+  - Discovery: an inline `rewardCampaignsAvailableToUser` query lists them, keeping the watch-based ones, sitewide or not. Each campaign's structure comes from an inline `dropsCampaign(id)` query: reward groups, their `categories`, and repeat and lane config. A campaign whose groups name no category earns in the game the listing gives it, which also supplies its `gameName`, box art and directory slug. The persisted dashboard query is left alone, because the CLI's integrity check replays it.
+  - Progress: per-user progress (`self`) comes only from a channel's drops tray (`channelDropCampaignsProgress`). The farmed campaign's progress is read from the watched channel on every refresh. Every other campaign is read from live channels in its categories, at most every few minutes. A sitewide campaign is listed by any channel's tray, so one channel per category is read. Each campaign due gets a fair share of the per-refresh probe limit, so a campaign with many categories, or one no tray ever lists, cannot starve another.
+  - Participating channels (#1073): a reward campaign that is not sitewide, such as a game's code reward, runs only on channels whose tray lists it; the top Drops-enabled stream of its game may run a different drop. Every tray read records which reward campaigns it listed (`rememberTray`): a listing counts for five minutes, its absence for an hour, so the search for a participating channel works down the game's directory instead of re-reading its top streams. Discovery reads channels known to list the campaign first, then the game's top 30 Drops-enabled streams, skipping channels whose recent tray did not list it. Channel selection and the watched channel's re-check treat the tray as the campaign's availability check, in place of `AvailableDrops`, which never lists reward campaigns, whatever the strict-availability setting: at most four unread trays per selection, and a channel left unread is not selected. A failed tray read rejects a candidate but leaves an existing watch alone (#400).
   - Fail-closed rule: a group whose progress nobody has reported is an action reward. It is never farmed, so a finished group cannot be watched for ever.
   - Caching: the listing, structures, progress, equipped lanes and category slugs are cached on `TwitchDiscoveryState.rewardCampaigns`, which an account switch replaces.
   - Backoff: every read is backed off whatever its outcome. A listing or structure read that fails, or a campaign that no probed tray lists, is tried again only after its freshness window, so a persistent failure costs a bounded number of requests, not one per tick. A campaign a tray lists counts as answered even where some of its groups carry no `self`.

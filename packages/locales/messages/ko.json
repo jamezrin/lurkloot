@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "$1 종료됨"
   },
+  "notificationCodeReady": {
+    "message": "코드를 사용할 준비가 됨"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "$2 드롭스 인벤토리에서 $1 코드를 찾으세요."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

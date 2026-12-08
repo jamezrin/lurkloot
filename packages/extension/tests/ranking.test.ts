@@ -279,7 +279,7 @@ describe("rankCampaigns with rewards earned once per window", () => {
   const dailyReward = (patch: Partial<DropReward> = {}): DropReward => ({
     id: "daily",
     name: "GTA DVD Chest",
-    benefits: [{ id: "chest", name: "GTA DVD Chest", distributionType: "BADGE" }],
+    benefits: [{ id: "chest", name: "GTA DVD Chest", type: "badge" }],
     requiredMinutes: 60,
     requirement: "watch",
     isWatchBased: true,
