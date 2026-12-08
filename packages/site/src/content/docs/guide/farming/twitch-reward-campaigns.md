@@ -9,7 +9,7 @@ support:
   note: In the CLI, pick lanes from its app.
 ---
 
-Besides game drops, Twitch runs reward campaigns, which its drops page lists under *Open Reward Campaigns*. Some are sitewide, such as badge events: watching any channel in the campaign's categories counts. Others belong to one game, such as a game's code rewards: watching that game counts. Lurkloot puts both in the same [Queue](/guide/popup/queue) as drops and farms them the same way. Campaigns that need a subscription are left out.
+Besides game drops, Twitch runs reward campaigns, which its drops page lists under *Open Reward Campaigns*. Some are sitewide, such as badge events: watching any channel in the campaign's categories counts. Others belong to one game, such as a game's code rewards: only that game's channels taking part in the campaign count, so Lurkloot watches one Twitch confirms is taking part. Lurkloot puts both in the same [Queue](/guide/popup/queue) as drops and farms them the same way. Campaigns that need a subscription are left out.
 
 ## Code rewards
 

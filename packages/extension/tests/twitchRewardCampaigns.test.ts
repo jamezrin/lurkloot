@@ -181,7 +181,10 @@ describe("twitch reward campaign parsing (#904)", () => {
           unlockRequirements: { subsGoal: 1, minuteWatchedGoal: 0 },
         },
       ]),
-    ).toEqual([{ id: "first-partners" }, { id: "world-pets", game: WORLD_PETS_GAME }]);
+    ).toEqual([
+      { id: "first-partners", sitewide: true },
+      { id: "world-pets", sitewide: false, game: WORLD_PETS_GAME },
+    ]);
   });
 
   it("farms a game's reward campaign in that game's category (#1073)", () => {
@@ -683,6 +686,162 @@ describe("twitch adapter reward campaigns (#904)", () => {
     expect(variables[operations.indexOf("RewardCampaignProgress")]).toEqual({ channelID: "888" });
   });
 
+  // Fallout 76's directory, top stream first. Only the second one runs World
+  // Pets (the top one runs a different Fallout 76 drop), as a live log showed
+  // on 2026-12-08: the top stream's drops tray did not list the campaign.
+  const FALLOUT_STREAMS = [
+    { login: "top-streamer", id: "top-id" },
+    { login: "participant", id: "participant-id" },
+  ];
+
+  function worldPetsFetcher(options: { failParticipantTray?: () => boolean } = {}) {
+    return rewardFetcher({
+      campaigns: [worldPets()],
+      listing: () => ({
+        data: {
+          rewardCampaignsAvailableToUser: [
+            {
+              id: "world-pets",
+              isSitewide: false,
+              game: FALLOUT_76,
+              unlockRequirements: { minuteWatchedGoal: 60, subsGoal: 0 },
+            },
+          ],
+        },
+      }),
+      directory: () => ({
+        data: {
+          game: {
+            streams: {
+              edges: FALLOUT_STREAMS.map(({ login, id }) => ({
+                node: {
+                  id: `${login}-broadcast`,
+                  viewersCount: 100,
+                  broadcaster: { id, login, displayName: login },
+                },
+              })),
+            },
+          },
+        },
+      }),
+      progress: (channelID) => {
+        if (channelID === "participant-id" && options.failParticipantTray?.())
+          throw new Error("tray unavailable");
+        return {
+          data: {
+            channelDropCampaignsProgress:
+              channelID === "participant-id"
+                ? [
+                    {
+                      id: "world-pets",
+                      rewardGroups: [{ id: "wp1", self: inProgress(25, { currentWindow: null }) }],
+                    },
+                  ]
+                : [],
+          },
+        };
+      },
+    });
+  }
+
+  function falloutCandidate({ login, id }: { login: string; id: string }) {
+    return {
+      platform: "twitch" as const,
+      username: login,
+      url: `https://www.twitch.tv/${login}`,
+      channelId: id,
+      broadcastId: `${login}-broadcast`,
+      categoryId: FALLOUT_76.id,
+      live: true,
+      isAclMatch: false,
+    };
+  }
+
+  it("reads a game campaign's progress from a channel that runs it, past one that does not (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const { fetcher, operations, variables } = worldPetsFetcher();
+    const campaigns = await twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    }).refreshCampaigns();
+
+    const campaign = campaigns.find((item) => item.id === "world-pets");
+    expect(campaign).toMatchObject({ sitewide: false, eligibility: "eligible" });
+    expect(campaign?.rewards[0]).toMatchObject({ requirement: "watch", watchedMinutes: 25 });
+    const trays = operations
+      .map((op, index) => (op === "RewardCampaignProgress" ? variables[index] : undefined))
+      .filter(Boolean);
+    expect(trays).toEqual([{ channelID: "top-id" }, { channelID: "participant-id" }]);
+  });
+
+  it("selects only a channel whose drops tray lists the game campaign (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const { fetcher, operations } = worldPetsFetcher();
+    const adapter = twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    });
+    const campaign = (await adapter.refreshCampaigns()).find((item) => item.id === "world-pets")!;
+
+    operations.length = 0;
+    const selection = await adapter.selectCandidateChannel?.(
+      FALLOUT_STREAMS.map(falloutCandidate),
+      campaign,
+    );
+    expect(selection?.channel?.username).toBe("participant");
+    // Both trays were read during discovery, so selection asks Twitch nothing,
+    // and never asks AvailableDrops, which does not list reward campaigns.
+    expect(operations).not.toContain("RewardCampaignProgress");
+    expect(operations).not.toContain("DropsHighlightService_AvailableDrops");
+
+    // A watched channel whose tray stops listing the campaign is let go.
+    const check = await adapter.checkChannel?.(falloutCandidate(FALLOUT_STREAMS[0]!), { campaign });
+    expect(check?.campaignMatches).not.toBe(true);
+  });
+
+  it("never settles on a channel that does not run the game campaign over hours of ticks (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.parse("2026-12-10T12:00:00Z");
+    // The participant's tray fails now and then, as a real request can.
+    let tick = 0;
+    const { fetcher, operations } = worldPetsFetcher({ failParticipantTray: () => tick % 7 === 3 });
+    const discoveryState = new TwitchDiscoveryState();
+    const chosen = new Set<string>();
+    for (tick = 0; tick < 180; tick += 1) {
+      vi.setSystemTime(start + tick * 60_000);
+      const adapter = twitchAdapter(fetcher, undefined, { discoveryState });
+      const campaign = (await adapter.refreshCampaigns()).find((item) => item.id === "world-pets");
+      if (!campaign || campaign.eligibility !== "eligible") continue;
+      const selection = await adapter.selectCandidateChannel?.(
+        FALLOUT_STREAMS.map(falloutCandidate),
+        campaign,
+      );
+      if (selection?.channel) chosen.add(selection.channel.username);
+    }
+    expect([...chosen]).toEqual(["participant"]);
+    // Trays are re-read about once per freshness window per channel, not every
+    // tick: three hours cost a bounded number of reads.
+    const trayReads = operations.filter((op) => op === "RewardCampaignProgress").length;
+    expect(trayReads).toBeLessThan(180);
+  });
+
+  it("claims a game campaign's group with the tray's success statuses (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const { fetcher } = worldPetsFetcher();
+    const discoveryState = new TwitchDiscoveryState();
+    const campaign = (
+      await twitchAdapter(fetcher, undefined, { discoveryState }).refreshCampaigns()
+    ).find((item) => item.id === "world-pets")!;
+    const claim = rewardFetcher({ claimStatus: "LIMITED" });
+    await expect(
+      twitchAdapter(claim.fetcher, undefined, { discoveryState }).claimReward(
+        campaign,
+        campaign.rewards[0]!,
+      ),
+    ).resolves.toBe(true);
+  });
+
   it("reads the farmed campaign's progress from the watched channel on every refresh", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
@@ -941,7 +1100,7 @@ describe("twitch adapter reward campaigns (#904)", () => {
     expect(reads).toBe(3);
   });
 
-  it("probes a campaign the probe limit skipped on the next refresh", async () => {
+  it("shares the probe limit, so a campaign with many categories cannot starve another", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     const crowded = {
@@ -987,8 +1146,9 @@ describe("twitch adapter reward campaigns (#904)", () => {
       }).refreshCampaigns();
       return campaigns.find((item) => item.id === "quiet")?.rewards[0];
     };
-    expect((await quietReward(0))?.requirement).toBe("action");
-    expect(await quietReward(1)).toMatchObject({ requirement: "watch", watchedMinutes: 3 });
+    // Each due campaign gets half of the four probes, so the quiet one is read
+    // on the first refresh although the crowded one is listed first.
+    expect(await quietReward(0)).toMatchObject({ requirement: "watch", watchedMinutes: 3 });
   });
 
   it("keeps a read in flight for the old account out of the new account's cache", async () => {

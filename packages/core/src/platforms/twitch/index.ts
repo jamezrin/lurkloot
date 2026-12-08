@@ -1,5 +1,4 @@
 import type {
-  CampaignCategory,
   CategorySelection,
   ChannelCandidate,
   ChannelIdentity,
@@ -127,6 +126,12 @@ const DISCOVERY_DETAIL_PRUNE_LIMIT = 32;
 // Directory reads per refresh to find a live channel whose drops tray reports a
 // reward campaign's progress (#904).
 const REWARD_PROGRESS_PROBE_LIMIT = 4;
+// How many of a game's Drops-enabled streams are read when looking for the
+// channels a reward campaign runs on (#1073).
+const PARTICIPATION_DIRECTORY_LIMIT = 10;
+// Drops trays read per channel selection for a reward campaign that runs only
+// on participating channels; the rest wait for the next selection (#1073).
+const PARTICIPATION_TRAY_CHECK_LIMIT = 4;
 // Channel search for a campaign that earns in several categories (#904).
 const MULTI_CATEGORY_CANDIDATE_TARGET = 12;
 const MULTI_CATEGORY_DIRECTORY_LIMIT = 4;
@@ -1434,11 +1439,12 @@ export class TwitchAdapter implements PlatformAdapter {
       return [];
     }
 
-    // The game the listing gives each campaign; a sitewide one has none.
-    const games = new Map<string, NonNullable<FarmableRewardCampaign["game"]>>();
+    // What the listing says of each campaign: whether it is sitewide, and the
+    // game it belongs to.
+    const listings = new Map<string, FarmableRewardCampaign>();
     for (const entry of listed) {
+      listings.set(entry.id, entry);
       if (!entry.game) continue;
-      games.set(entry.id, entry.game);
       // The listing names the game's directory slug, which saves resolving it.
       if (entry.game.slug && !cache.slug(entry.game.id))
         cache.rememberSlug(entry.game.id, entry.game.slug);
@@ -1457,7 +1463,7 @@ export class TwitchAdapter implements PlatformAdapter {
     const progress = await this.rewardCampaignProgress(
       cache,
       structures,
-      games,
+      listings,
       farmedCampaignId,
       watchedChannelId,
       signal,
@@ -1482,7 +1488,8 @@ export class TwitchAdapter implements PlatformAdapter {
           campaign,
           progress,
           equippedLanes,
-          game: campaign.id ? games.get(campaign.id) : undefined,
+          game: campaign.id ? listings.get(campaign.id)?.game : undefined,
+          sitewide: campaign.id ? listings.get(campaign.id)?.sitewide : undefined,
           userId,
         }),
       )
@@ -1632,21 +1639,28 @@ export class TwitchAdapter implements PlatformAdapter {
     );
     const campaigns = response.data?.channelDropCampaignsProgress ?? [];
     const progress = rewardGroupProgress(campaigns);
+    const listed = listedCampaignIds(campaigns);
     cache.rememberProgress(progress);
-    return { progress, listed: listedCampaignIds(campaigns) };
+    cache.rememberTray(channelId, listed);
+    return { progress, listed };
   }
 
   // Progress for every reward group. Twitch reports it only in a channel's
   // drops tray, so it is read from the watched channel for the farmed campaign
-  // and from a live channel in each other campaign's categories. A campaign is
-  // probed at most once per freshness window, whether or not its probe found
-  // it, so a campaign no tray lists costs nothing between windows. A group
-  // nobody answered for keeps its last known progress, or none, which leaves it
-  // unfarmed (parseTwitchRewardCampaign).
+  // and from live channels in each other campaign's categories. A sitewide
+  // campaign is listed by any channel's tray, so one per category is read. One
+  // that is not runs only on participating channels (#1073): channels already
+  // known to list it are read first, then the game's Drops-enabled directory,
+  // skipping channels whose recent tray did not list it. A campaign is probed
+  // at most once per freshness window, whether or not its probe found it, and
+  // each campaign due gets a fair share of the probe limit, so a campaign no
+  // tray lists costs nothing between windows and cannot starve another. A
+  // group nobody answered for keeps its last known progress, or none, which
+  // leaves it unfarmed (parseTwitchRewardCampaign).
   private async rewardCampaignProgress(
     cache: TwitchRewardCampaignCache,
     campaigns: readonly TwitchDropsCampaign[],
-    games: ReadonlyMap<string, CampaignCategory>,
+    listings: ReadonlyMap<string, FarmableRewardCampaign>,
     farmedCampaignId: string | undefined,
     watchedChannelId: string | undefined,
     signal?: AbortSignal,
@@ -1674,21 +1688,58 @@ export class TwitchAdapter implements PlatformAdapter {
     if (farmed && watchedChannelId) await read(watchedChannelId);
 
     let probes = 0;
-    for (const campaign of campaigns) {
-      if (!campaign.id || listed.has(campaign.id)) continue;
-      const attempt = `probe:${campaign.id}`;
-      if (cache.attemptedRecently(attempt, PROGRESS_FRESH_MS)) continue;
-      // Recorded only once a probe actually runs for it: a campaign the probe
-      // limit skipped this refresh goes first on the next one, rather than
-      // being starved by a campaign that uses up the limit every time.
-      let probed = false;
-      for (const category of rewardCampaignCategories(campaign, games.get(campaign.id))) {
-        if (probes >= REWARD_PROGRESS_PROBE_LIMIT || listed.has(campaign.id)) break;
-        if (!probed) cache.recordAttempt(attempt);
-        probed = true;
+    const probed: string[] = [];
+    const due = campaigns.filter(
+      (campaign): campaign is TwitchDropsCampaign & { id: string } =>
+        Boolean(campaign.id)
+        && !listed.has(campaign.id as string)
+        && !cache.attemptedRecently(`probe:${campaign.id}`, PROGRESS_FRESH_MS),
+    );
+    const share = Math.max(1, Math.ceil(REWARD_PROGRESS_PROBE_LIMIT / Math.max(due.length, 1)));
+    for (const campaign of due) {
+      const id = campaign.id;
+      const listing = listings.get(id);
+      let used = 0;
+      const canProbe = () =>
+        probes < REWARD_PROGRESS_PROBE_LIMIT && used < share && !listed.has(id);
+      const probe = async (channelId: string): Promise<void> => {
+        // Recorded only once a probe actually runs for it: a campaign the probe
+        // limit skipped this refresh goes first on the next one.
+        if (used === 0) cache.recordAttempt(`probe:${id}`);
+        used += 1;
         probes += 1;
-        const channelId = await this.liveChannelInCategory(cache, category, signal);
-        if (channelId) await read(channelId);
+        await read(channelId);
+        probed.push(`${channelId}${listed.has(id) ? ` (lists ${id})` : ""}`);
+      };
+      const categories = rewardCampaignCategories(campaign, listing?.game);
+      if (listing?.sitewide === false) {
+        const tried = new Set<string>();
+        for (const channelId of cache.participants(id)) {
+          if (!canProbe()) break;
+          tried.add(channelId);
+          await probe(channelId);
+        }
+        for (const category of categories) {
+          if (!canProbe()) break;
+          const channels = await this.liveChannelsInCategory(
+            cache,
+            category,
+            PARTICIPATION_DIRECTORY_LIMIT,
+            signal,
+          );
+          for (const channelId of channels) {
+            if (!canProbe()) break;
+            if (tried.has(channelId) || cache.participates(channelId, id) === false) continue;
+            tried.add(channelId);
+            await probe(channelId);
+          }
+        }
+        continue;
+      }
+      for (const category of categories) {
+        if (!canProbe()) break;
+        const [channelId] = await this.liveChannelsInCategory(cache, category, 1, signal);
+        if (channelId) await probe(channelId);
       }
     }
     for (const campaign of campaigns) {
@@ -1698,7 +1749,7 @@ export class TwitchAdapter implements PlatformAdapter {
     diagnostic(
       this.emit,
       "debug",
-      `Twitch reward campaign progress: ${campaigns.filter((campaign) => campaign.id && listed.has(campaign.id)).length}/${campaigns.length} campaigns listed by a drops tray this refresh (${probes} probe channels${farmed && watchedChannelId ? ", watched channel read" : ""})`,
+      `Twitch reward campaign progress: ${campaigns.filter((campaign) => campaign.id && listed.has(campaign.id)).length}/${campaigns.length} campaigns listed by a drops tray this refresh (${probes} probe channels${probed.length > 0 ? `: ${probed.join(", ")}` : ""}${farmed && watchedChannelId ? ", watched channel read" : ""})`,
       "twitch",
     );
     return progress;
@@ -1718,20 +1769,22 @@ export class TwitchAdapter implements PlatformAdapter {
     return resolved ?? twitchSlugFromName(category.name);
   }
 
-  private async liveChannelInCategory(
+  // The broadcaster ids of the category's top Drops-enabled live streams.
+  private async liveChannelsInCategory(
     cache: TwitchRewardCampaignCache,
     category: { id: string; name: string },
+    limit: number,
     signal?: AbortSignal,
-  ): Promise<string | undefined> {
+  ): Promise<string[]> {
     try {
       const directory = await this.fetchGameDirectory(
         await this.categorySlug(cache, category, signal),
-        1,
+        limit,
         signal,
       );
       return (directory.data?.game?.streams?.edges ?? [])
         .map((edge) => edge.node?.broadcaster?.id)
-        .find((id): id is string => Boolean(id));
+        .filter((id): id is string => Boolean(id));
     } catch (error) {
       signal?.throwIfAborted();
       diagnostic(
@@ -1740,7 +1793,7 @@ export class TwitchAdapter implements PlatformAdapter {
         `Twitch live-channel directory for ${category.name} failed: ${errorMessage(error)}`,
         "twitch",
       );
-      return undefined;
+      return [];
     }
   }
 
@@ -2671,6 +2724,8 @@ export class TwitchAdapter implements PlatformAdapter {
             check.live && twitchStreamCategoryMatches(check.candidate.categoryId, campaign),
         );
         // Sitewide campaigns earn by category and never appear in AvailableDrops.
+        // A reward campaign that is not goes on to its drops-tray check, through
+        // batchCampaignAvailability (#1073).
         if (campaign.sitewide) return { checked: matching.length, observations: matching };
 
         const identified = matching.flatMap((check) => {
@@ -2900,6 +2955,24 @@ export class TwitchAdapter implements PlatformAdapter {
     broadcastInvalidations: number;
     progressOverrides: number;
   }> {
+    if (this.needsParticipation(campaignId)) {
+      const { matches, reads } = await this.rewardCampaignParticipation(
+        candidates.map((candidate) => candidate.channelId),
+        campaignId,
+        false,
+        signal,
+      );
+      return {
+        matches,
+        batchRequests: reads,
+        singleFallbacks: 0,
+        cacheHits: 0,
+        cacheMisses: 0,
+        cacheExpirations: 0,
+        broadcastInvalidations: 0,
+        progressOverrides: 0,
+      };
+    }
     const matches = new Map<string, boolean | undefined>();
     const uncached: TwitchAvailabilityCandidate[] = [];
     let cacheHits = 0;
@@ -3389,9 +3462,70 @@ export class TwitchAdapter implements PlatformAdapter {
   }
 
   // A sitewide campaign is never among the campaigns a channel advertises, so
-  // the per-channel lookup could only ever reject it.
+  // the per-channel lookup could only ever reject it. A reward campaign that
+  // runs only on participating channels is always checked, whatever the
+  // setting: a channel that does not run it earns nothing (#1073).
   private strictAvailabilityFor(campaign: DropCampaign): boolean {
+    if (this.needsParticipation(campaign.id)) return true;
     return Boolean(this.options.strictCampaignAvailability) && !campaign.sitewide;
+  }
+
+  private needsParticipation(campaignId: string): boolean {
+    return this.discoveryState.rewardCampaigns.needsParticipation(campaignId);
+  }
+
+  // A reward group is claimed through the drops tray, whose statuses decide
+  // success (#904), whether or not the campaign is sitewide.
+  private isRewardCampaign(campaign: DropCampaign): boolean {
+    return (
+      Boolean(campaign.sitewide)
+      || this.discoveryState.rewardCampaigns.isRewardCampaign(campaign.id)
+    );
+  }
+
+  // Whether each channel runs a reward campaign that needs participating
+  // channels (#1073). AvailableDrops never lists reward campaigns, so the
+  // channel's drops tray is the check: a recent read answers at once, and at
+  // most PARTICIPATION_TRAY_CHECK_LIMIT channels are read per call. A channel
+  // left unread counts as not running it, so a selection never settles on an
+  // unconfirmed channel; the next selection reads the next ones, as the ones
+  // read are remembered. A failed read answers `onFailure`.
+  private async rewardCampaignParticipation(
+    channelIds: readonly string[],
+    campaignId: string,
+    onFailure: false | undefined,
+    signal?: AbortSignal,
+  ): Promise<{ matches: Map<string, boolean | undefined>; reads: number }> {
+    const cache = this.discoveryState.rewardCampaigns;
+    const matches = new Map<string, boolean | undefined>();
+    let reads = 0;
+    for (const channelId of channelIds) {
+      if (matches.has(channelId)) continue;
+      const known = cache.participates(channelId, campaignId);
+      if (known !== undefined) {
+        matches.set(channelId, known);
+        continue;
+      }
+      if (reads >= PARTICIPATION_TRAY_CHECK_LIMIT) {
+        matches.set(channelId, false);
+        continue;
+      }
+      reads += 1;
+      try {
+        const { listed } = await this.channelCampaignProgress(cache, channelId, signal);
+        matches.set(channelId, listed.has(campaignId));
+      } catch (error) {
+        signal?.throwIfAborted();
+        diagnostic(
+          this.emit,
+          "warn",
+          `Twitch drops tray for channel ${channelId} failed; cannot confirm it runs reward campaign ${campaignId}: ${errorMessage(error)}`,
+          "twitch",
+        );
+        matches.set(channelId, onFailure);
+      }
+    }
+    return { matches, reads };
   }
 
   private async checkCampaignAvailability(
@@ -3402,6 +3536,16 @@ export class TwitchAdapter implements PlatformAdapter {
     signal?: AbortSignal,
     metrics?: { checks: number; cacheHits: number },
   ): Promise<boolean | undefined> {
+    if (this.needsParticipation(campaignId)) {
+      // A failed read leaves the watch alone (#400) rather than ending it.
+      const { matches } = await this.rewardCampaignParticipation(
+        [channelId],
+        campaignId,
+        undefined,
+        signal,
+      );
+      return matches.get(channelId);
+    }
     if (this.discoveryState.hasProgressConfirmedAvailability(channelId, campaignId)) return true;
     const lookup = this.discoveryState.cachedChannelAvailability(
       channelId,
@@ -3717,14 +3861,14 @@ export class TwitchAdapter implements PlatformAdapter {
     const payload = result.data?.claimDropRewards;
     const status = payload?.status;
     if (status === "ELIGIBLE_FOR_ALL" || status === "DROP_INSTANCE_ALREADY_CLAIMED") {
-      if (campaign.sitewide || !twitchClaimGrantedNothing(payload)) return true;
+      if (this.isRewardCampaign(campaign) || !twitchClaimGrantedNothing(payload)) return true;
       this.reportUnlinkedClaimRefusal(campaign, reward);
       return false;
     }
     // A reward-campaign group is claimed through the drops tray, which also
     // counts a limited grant or an answer without a status as success (#904).
     if (
-      campaign.sitewide
+      this.isRewardCampaign(campaign)
       && result.data?.claimDropRewards
       && isTwitchRewardGroupClaimAccepted(status)
     )

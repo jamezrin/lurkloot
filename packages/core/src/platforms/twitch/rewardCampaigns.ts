@@ -198,6 +198,9 @@ export function isTwitchRewardGroupClaimAccepted(status: string | null | undefin
 // A listed reward campaign LurkLoot can farm, with the game it belongs to.
 export interface FarmableRewardCampaign {
   id: string;
+  // Twitch's isSitewide. A campaign that is not runs only on participating
+  // channels: those whose drops tray lists it (#1073).
+  sitewide: boolean;
   game?: CampaignCategory & { slug?: string; boxArtUrl?: string };
 }
 
@@ -213,6 +216,7 @@ export function farmableRewardCampaigns(
     return [
       {
         id: listing.id,
+        sitewide: listing.isSitewide !== false,
         ...(game?.id
           ? {
               game: {
@@ -380,6 +384,8 @@ export interface ParseRewardCampaignInput {
   equippedLanes: ReadonlyMap<string, string>;
   // The game the listing ties the campaign to; a sitewide campaign has none.
   game?: FarmableRewardCampaign["game"];
+  // Twitch's isSitewide from the listing; true when not given.
+  sitewide?: boolean;
   userId?: string;
   now?: number;
 }
@@ -451,6 +457,7 @@ export function parseTwitchRewardCampaign({
   progress,
   equippedLanes,
   game,
+  sitewide = true,
   userId,
   now = Date.now(),
 }: ParseRewardCampaignInput): DropCampaign | undefined {
@@ -537,9 +544,9 @@ export function parseTwitchRewardCampaign({
         ? { gameImageUrl: game?.boxArtUrl ?? campaign.imageURL }
         : {}),
       categories: rewardCampaignCategories(campaign, game),
-      // Earned in its categories, never advertised by a channel, whether or not
-      // Twitch calls the campaign sitewide (DropCampaign.sitewide).
-      sitewide: true,
+      // A campaign that is not sitewide earns only on participating channels,
+      // which the adapter confirms through each channel's drops tray.
+      sitewide,
       ...(choices.length > 0 ? { laneChoices: choices } : {}),
       ...(campaign.startAt ? { startsAt: campaign.startAt } : {}),
       ...(campaign.endAt ? { endsAt: campaign.endAt } : {}),
@@ -574,6 +581,8 @@ const PROGRESS_STALE_MS = 3 * PROGRESS_FRESH_MS;
 // Reward campaigns start and end rarely; the listing is not worth a request on
 // every tick.
 export const LISTING_FRESH_MS = 5 * 60_000;
+// How long a channel's drops tray answers for which reward campaigns run on it.
+export const TRAY_FRESH_MS = 5 * 60_000;
 // A failed lane read is tried again this soon: lanes gate what is farmed, and
 // one blip must not stop a lane watch for a whole listing window.
 export const LANE_RETRY_MS = 30_000;
@@ -589,6 +598,10 @@ export class TwitchRewardCampaignCache {
   private readonly structures = new Map<string, { value: TwitchDropsCampaign; at: number }>();
   private readonly progress = new Map<string, { self: TwitchRewardGroupSelf; at: number }>();
   private retained: DropCampaign[] = [];
+  private readonly rewardIds = new Set<string>();
+  private readonly participationIds = new Set<string>();
+  // The reward campaigns each channel's drops tray listed, and when.
+  private readonly trays = new Map<string, { listed: ReadonlySet<string>; at: number }>();
   private listing?: { campaigns: FarmableRewardCampaign[]; at: number };
   // When a read was last tried, whatever came of it: a read that keeps failing
   // or answering nothing is tried again only after its freshness window, not
@@ -727,6 +740,43 @@ export class TwitchRewardCampaignCache {
 
   retain(campaigns: DropCampaign[]): void {
     this.retained = campaigns;
+    for (const campaign of campaigns) {
+      this.rewardIds.add(campaign.id);
+      if (campaign.sitewide === false) this.participationIds.add(campaign.id);
+      else this.participationIds.delete(campaign.id);
+    }
+  }
+
+  // Whether this campaign was discovered as a reward campaign, whose groups
+  // are claimed by the drops tray's statuses.
+  isRewardCampaign(campaignId: string): boolean {
+    return this.rewardIds.has(campaignId);
+  }
+
+  // Whether this reward campaign runs only on participating channels (#1073).
+  needsParticipation(campaignId: string): boolean {
+    return this.participationIds.has(campaignId);
+  }
+
+  rememberTray(channelId: string, listed: ReadonlySet<string>, now = Date.now()): void {
+    // Stale trays answer nothing, so they are dropped rather than kept for ever.
+    for (const [id, tray] of this.trays) if (now - tray.at >= TRAY_FRESH_MS) this.trays.delete(id);
+    this.trays.set(channelId, { listed, at: now });
+  }
+
+  // Whether the channel's drops tray, read recently, lists the campaign;
+  // undefined when it was not read recently.
+  participates(channelId: string, campaignId: string, now = Date.now()): boolean | undefined {
+    const tray = this.trays.get(channelId);
+    if (!tray || now - tray.at >= TRAY_FRESH_MS) return undefined;
+    return tray.listed.has(campaignId);
+  }
+
+  // The channels whose recent trays list the campaign.
+  participants(campaignId: string, now = Date.now()): string[] {
+    return [...this.trays.entries()]
+      .filter(([, tray]) => now - tray.at < TRAY_FRESH_MS && tray.listed.has(campaignId))
+      .map(([channelId]) => channelId);
   }
 
   retainedCampaigns(): DropCampaign[] {
