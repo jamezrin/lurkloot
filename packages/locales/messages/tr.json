@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "$1 sona erdi"
   },
+  "notificationCodeReady": {
+    "message": "Kod kullanıma hazır"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "$2 üzerindeki drop envanterinde $1 için kodu bul."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

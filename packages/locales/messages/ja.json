@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "$1に終了しました"
   },
+  "notificationCodeReady": {
+    "message": "コードを引き換えできます"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "$2 のドロップ インベントリで $1 のコードを確認してください。"
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

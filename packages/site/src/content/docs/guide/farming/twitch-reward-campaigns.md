@@ -13,7 +13,7 @@ Besides game drops, Twitch runs reward campaigns, which its drops page lists und
 
 ## Code rewards
 
-Some game reward campaigns give you a code to redeem on the game's own site. Lurkloot farms the watch time. Once it is done, the reward shows under *Rewards* at the bottom of your Twitch Drops Inventory, marked as a code: press Redeem there to see it. Redeeming it on the game's site is up to you.
+Some game reward campaigns give you a code to redeem on the game's own site. Lurkloot farms the watch time and, with reward notifications on, tells you when the code is ready. The reward then shows under *Rewards* at the bottom of your Twitch Drops Inventory, marked as a code: press Redeem there to see it. Redeeming it on the game's site is up to you.
 
 ## Rewards that repeat
 

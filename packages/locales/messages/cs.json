@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "Skončilo $1"
   },
+  "notificationCodeReady": {
+    "message": "Kód je připraven k uplatnění"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "Najdi kód pro $1 ve svém inventáři drops na $2."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

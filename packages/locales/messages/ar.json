@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "انتهت $1"
   },
+  "notificationCodeReady": {
+    "message": "رمز جاهز للاسترداد"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "ابحث عن الرمز الخاص بـ $1 في مخزون الإسقاطات (Drops) لديك على $2."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

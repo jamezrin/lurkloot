@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "Terminou $1"
   },
+  "notificationCodeReady": {
+    "message": "Código pronto para resgate"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "Encontre o código de $1 no seu inventário de drops da $2."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

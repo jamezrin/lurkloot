@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "Zakończyło się $1"
   },
+  "notificationCodeReady": {
+    "message": "Kod gotowy do realizacji"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "Znajdź kod dla $1 w swoim ekwipunku dropów na $2."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

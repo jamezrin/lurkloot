@@ -1214,6 +1214,12 @@
   "notificationCampaignEnded": {
     "message": "Berakhir $1"
   },
+  "notificationCodeReady": {
+    "message": "Kode siap ditukarkan"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "Temukan kode untuk $1 di inventaris drops $2 Anda."
+  },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
   },

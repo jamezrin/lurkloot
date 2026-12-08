@@ -1119,6 +1119,28 @@ describe("background controller", () => {
     });
   });
 
+  it("says where to find the code when the earned reward is a code (#1073)", async () => {
+    const env = harness(farming({ ...DEFAULT_SETTINGS, notifyRewardEarned: true }));
+    const asCode = (source: ReturnType<typeof campaign>) => ({
+      ...source,
+      rewards: source.rewards.map((reward) => ({
+        ...reward,
+        benefits: [{ name: reward.name, distributionType: "CODE" }],
+      })),
+    });
+    env.state.campaigns.twitch = [asCode(campaign("twitch", "in_progress"))];
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+      asCode(campaign("twitch", "claimed")),
+    ]);
+
+    await env.controller.tick();
+
+    expect(env.deps.createNotification).toHaveBeenCalledWith({
+      title: "Code ready to redeem",
+      message: "Find the code for Reward in your Twitch drops inventory.",
+    });
+  });
+
   it.each(["claimable", "claimed"] as const)(
     "does not notify for a newly discovered %s reward",
     async (status) => {

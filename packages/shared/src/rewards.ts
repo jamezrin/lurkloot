@@ -181,6 +181,14 @@ export const isBadgeReward = (
   reward: Pick<DropReward, "benefits" | "benefitType" | "name" | "imageUrl">,
 ): boolean => rewardBadgeBenefit(reward) !== undefined;
 
+// A reward that hands out a code to redeem on the game's own site, which the
+// platform keeps in the user's drops inventory (#1073). Typed by the platform,
+// as badges are.
+export const isCodeReward = (reward: Pick<DropReward, "benefits" | "benefitType">): boolean =>
+  reward.benefits
+    ? reward.benefits.some((benefit) => benefit.distributionType === "CODE")
+    : reward.benefitType === "CODE";
+
 // Subscription marks (docs/superpowers/specs/2026-10-03-subscription-marks-design.md).
 // A mark is the user's word that a subscription reward's subscription was made.
 // It lives on rewards only and never changes a reward's or campaign's status,
