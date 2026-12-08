@@ -78,9 +78,10 @@ function nightOut(groups: TwitchRewardGroup[] = [watchGroup("g1")]): TwitchDrops
   };
 }
 
-// A reward campaign tied to one game (#1073), from a HAR of Twitch's drops page
-// (2026-12-08): the listing names the game, and the code reward's group names
-// no categories of its own.
+// A reward campaign tied to one game (#1073). The listing fields follow a HAR
+// of Twitch's drops page (2026-12-08), which names the game. The dropsCampaign
+// structure below is assumed, not captured: a code reward whose group names no
+// categories of its own, so the listing's game stands in.
 const FALLOUT_76 = {
   id: "506246",
   slug: "fallout-76",

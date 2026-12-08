@@ -13,7 +13,7 @@ Besides game drops, Twitch runs reward campaigns, which its drops page lists und
 
 ## Code rewards
 
-Some game reward campaigns give you a code to redeem on the game's own site. Twitch sends the code to your notifications once you have watched long enough. Lurkloot farms the watch time; redeeming the code is up to you.
+Some game reward campaigns give you a code to redeem on the game's own site. Lurkloot farms the watch time; redeeming the code is up to you. The campaign's page on Twitch says where to find the code.
 
 ## Rewards that repeat
 
