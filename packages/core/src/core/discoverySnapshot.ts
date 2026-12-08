@@ -16,6 +16,7 @@ import {
   type PlatformAdapter,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
+import { heldLogins, noProgressEntries } from "./noProgressHold";
 
 export type ChannelEligibility = true | false | "unknown";
 
@@ -93,29 +94,6 @@ export interface DiscoveryRefreshContext<TRequest = undefined> {
 export type DiscoverySnapshotListener = (
   state: Readonly<DiscoverySnapshotState>,
 ) => void | Promise<void>;
-
-// Lowercased logins discovery checks after the rest of a campaign's candidates
-// (see collectDiscoverySnapshot): the session's channel once its progress
-// stopped moving, and the channels whose no-progress hold for the campaign has
-// not expired. The scheduler owns both records; this only reads them.
-function noProgressPassOver(
-  session: WatchSession | undefined,
-  campaignId: string,
-  now: number,
-): ReadonlySet<string> {
-  const logins = new Set<string>();
-  if (!session) return logins;
-  if (session.campaignId === campaignId && session.channel && (session.noProgressChecks ?? 0) > 0)
-    logins.add(session.channel.username.toLowerCase());
-  // Read by its own scope: the record outlives an idle stretch.
-  const record = session.noProgressChannels;
-  if (record?.campaignId === campaignId && Array.isArray(record.channels)) {
-    for (const { login, until } of record.channels) {
-      if (Date.parse(until) > now) logins.add(login);
-    }
-  }
-  return logins;
-}
 
 export async function collectDiscoverySnapshot(
   adapter: Pick<
@@ -248,15 +226,25 @@ export async function collectDiscoverySnapshot(
       const login = candidate.username.toLowerCase();
       if (!excluded.has(login)) listed.set(login, candidate);
     }
-    // The channels the no-progress rotation may leave or has just left go
-    // last: the current one once a reading came back flat, and any still held
-    // for this campaign. Kick's batch and the other paths stop at the first
-    // live match, so with them first an alternative is never observed and the
-    // scheduler, which also ranks them last, could only fall back to them.
-    const passOver = noProgressPassOver(session, campaign.id, eligibilityTime);
-    if (passOver.size > 0) {
+    // Kick's batch, and the plain loop below, stop a campaign's ordinary
+    // candidates at the first live match, and the current channel comes
+    // first. Once a progress reading came back flat, the no-progress rotation
+    // may need an alternative, so the current channel no longer stops the
+    // chain: it is still checked (its liveness is what offline detection
+    // reads), and the rest are checked after it. Channels on hold for this
+    // campaign go last, reached only when nothing else is live. The selection
+    // ranks both last too (selectWatchTarget).
+    const stalling =
+      current && (session?.noProgressChecks ?? 0) > 0 ? current.username.toLowerCase() : undefined;
+    const record = session?.noProgressChannels;
+    const held = new Set(
+      record?.campaignId === campaign.id
+        ? heldLogins(noProgressEntries(record, record), eligibilityTime)
+        : [],
+    );
+    if (held.size > 0) {
       const ordered = [...listed].sort(
-        ([left], [right]) => Number(passOver.has(left)) - Number(passOver.has(right)),
+        ([left], [right]) => Number(held.has(left)) - Number(held.has(right)),
       );
       listed.clear();
       for (const [login, candidate] of ordered) listed.set(login, candidate);
@@ -272,7 +260,9 @@ export async function collectDiscoverySnapshot(
           campaign: watchCampaign,
           ...(includeKnown && knownChannels.has(login)
             ? { alwaysCheck: true, bestEffort: true }
-            : {}),
+            : login === stalling
+              ? { alwaysCheck: true }
+              : {}),
         });
         batchRecorders.push((check) => observed.push(observe(check, watchCampaign)));
       }
@@ -317,7 +307,8 @@ export async function collectDiscoverySnapshot(
         candidatesChecked += 1;
         checkedLogins.add(login);
         observed.push(observe(check, watchCampaign));
-        if (!(includeKnown && knownChannels.has(login)) && passes(check)) break;
+        if (!(includeKnown && knownChannels.has(login)) && login !== stalling && passes(check))
+          break;
       }
     }
     observations.push({ campaign, candidates: observed });

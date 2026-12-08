@@ -1445,43 +1445,66 @@ strategy, then name and id, and last the unlinked campaigns of a platform set to
 farm them last. Channel ordering within the selected campaign is also shared.
 Allow-listed channels rank first. With `preferKnownChannels` (on by default),
 Watchlist channels rank ahead of live follows, and live follows rank ahead of
-other channels. Viewer count breaks ties. The same ranking holds while a drop
-is farmed: when a channel of a better rank is observed live for the campaign
-being farmed, the current watch moves to it (`higher_priority_watchlist` for a
-Watchlist channel, `target_changed` for a follow). The fast path that keeps the
-top campaign without a search first looks for such a channel in the snapshot
-(`knownChannelLiveForCampaign`), and `shouldKeepWatching` stops a same-campaign
-watch for one (`knownChannelRanking`). Only a strictly better rank moves the
-watch, so two channels of one rank never trade places, and drop progress, which
-belongs to the account, is kept. A channel the no-progress rotation left is
-recorded on the session (`noProgressChannels`, scoped to the campaign and
-reward) and does not take the watch back for 30 minutes (`NO_PROGRESS_HOLD_MS`):
-`knownChannelRanking` never hands it the watch, and full selection ranks it
-last for that reward, as it ranks the channel that just stalled. Only a move
-creates a hold; a stalled channel the rotation stays on, because nothing else
-qualified, gets none. The record keeps its own scope through an idle stretch,
-such as every channel going offline, and is dropped only once a different
-reward is farmed. Discovery (`collectDiscoverySnapshot`) reads the same record:
-for the campaign being farmed it checks held channels, and the current channel
-once a progress reading came back flat, after the others. Kick's batch stops a
-campaign's chain at its first live match, so with them first an alternative
-was never observed and selection could only fall back to them;
-`discoverySnapshot.test.ts` ("channels the no-progress rotation leaves") covers
-it. The hold is bounded because a stall is only `offlineRetryLimit` flat
-progress readings (three by default) and platforms report progress late, so a channel that earns can be marked too.
-Each further stall on the same channel for the same reward doubles the hold, up
-to four hours (`NO_PROGRESS_HOLD_MAX_MS`): a campaign can earn on fewer channels
-than its allow list says, for example one restricted only in its description,
-and retrying such a channel every half hour costs minutes each time. A channel
-whose reward earns a minute while it is watched loses its entry, even when the
-watch moves away on the same tick. Selection can still fall back to a held
-channel when no other channel qualifies. `scheduler.test.ts` ("known channels take over
-the drop being farmed") covers both paths and Kick-style batched discovery.
-Per-platform excluded drop channels
+other channels. Viewer count breaks ties. Per-platform excluded drop channels
 filter campaign and supplemental provider candidates; explicitly listed
 Watchlist channels remain available for idle watching. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
 narrow eligibility before ranking.
+
+The same channel ranking holds while a drop is farmed (#1209). When a channel
+of a better rank is observed live for the campaign being farmed, the current
+watch moves to it (`higher_priority_watchlist` for a Watchlist channel,
+`target_changed` for a follow). The fast path that keeps the top campaign
+without a search first looks for such a channel in the selection view
+(`knownChannelLiveForCampaign`), and `shouldKeepWatching` stops a same-campaign
+watch for one (`knownChannelRanking`). Only a strictly better rank moves the
+watch, so two channels of one rank never trade places, and drop progress, which
+belongs to the account, is kept. As in selection, the allow list outranks
+preference: a known channel outside it never takes over from an allow-listed
+one. Both read the discovery snapshot, so the
+takeover adds no provider requests. `scheduler.test.ts` ("known channels take
+over the drop being farmed") covers both paths and Kick-style batched discovery.
+
+A known channel that earns nothing would take the watch straight back after
+the no-progress rotation (#400) moved it away, so the session records a
+*no-progress hold* (`WatchSession.noProgressChannels`):
+
+- **Owner.** The scheduler writes the record once per tick
+  (`nextNoProgressChannels`). The scheduler and discovery read it only through
+  `packages/core/src/core/noProgressHold.ts`, so they agree on its scope and on
+  when a hold has expired.
+- **Scope.** One campaign and reward. The record keeps that scope through an
+  idle stretch, such as every channel going offline, and is dropped once a
+  different reward is farmed.
+- **Creation.** Only a move creates a hold: the channel the rotation leaves.
+  A stalled channel the rotation stays on, because nothing else qualified,
+  gets none.
+- **Length.** 30 minutes (`NO_PROGRESS_HOLD_MS`), doubling with each further
+  stall on the same channel for the same reward, up to four hours
+  (`NO_PROGRESS_HOLD_MAX_MS`). It expires because a stall is only
+  `offlineRetryLimit` flat progress readings (three by default) and platforms
+  report progress late, so a channel that earns can be marked too. It grows
+  because a campaign can earn on fewer channels than its allow list says, for
+  example one restricted only in its description, and retrying such a channel
+  every half hour costs minutes each time.
+- **Release.** An entry goes once its reward earns a minute while that channel
+  is watched, even when the watch moves away on the same tick.
+- **Selection.** `knownChannelRanking` never hands a held channel the watch,
+  and full selection ranks it last for that reward, as it ranks the channel
+  that just stalled. Both stay reachable as a last resort, so selection still
+  falls back to them when no other channel qualifies.
+- **Discovery.** Kick's batch, and the plain per-channel loop, stop a
+  campaign's ordinary candidates at the first live match, and the current
+  channel comes first. Once a progress reading comes back flat,
+  `collectDiscoverySnapshot` still checks the current channel but lets the
+  chain continue past it, and it checks held channels last. Without this an
+  alternative was never observed, and selection could only fall back to the
+  channel it was leaving or to one on hold. The current channel must stay
+  observed: offline detection reads its liveness, and the selection view
+  reads an unobserved current channel as live. The extra checks happen only
+  for the farmed campaign while its progress is flat or a hold is active.
+  `discoverySnapshot.test.ts` ("channels the no-progress rotation leaves")
+  covers this.
 
 For exactly how a campaign's farmability (`campaignFarmable`, feeding `isEligible`) and the popup list it lands in (`campaignSection`) are decided — and why they deliberately diverge on reward timing — see [`campaign-farmability-visibility.md`](campaign-farmability-visibility.md).
 

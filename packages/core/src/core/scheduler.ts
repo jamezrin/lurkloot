@@ -83,6 +83,7 @@ import { pausedForManualWatch } from "./manualWatch";
 import { pausedBySchedule } from "./watchPause";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCadence";
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
+import { heldLogins, noProgressEntries } from "./noProgressHold";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { watchStreakChannelsFor } from "@lurkloot/shared/settings";
 import {
@@ -321,7 +322,7 @@ function knownChannelRanking(
   // A known channel the no-progress rotation just moved away from does not get
   // the watch back while its hold lasts.
   const stalled = new Set(
-    heldNoProgressChannels(previous, previous, Date.now()).map(({ login }) => login),
+    heldLogins(noProgressEntries(previous.noProgressChannels, previous), Date.now()),
   );
   let followed: Promise<ReadonlySet<string>> | undefined;
   const followedLogins = () => {
@@ -341,6 +342,9 @@ function knownChannelRanking(
       if (!rankable()) return undefined;
       const login = candidate.username.toLowerCase();
       if (login === currentLogin || stalled.has(login)) return undefined;
+      // The allow list outranks preference in selection too: a channel outside
+      // it may not earn the drop at all, so it never takes over from one inside.
+      if (previous.channel?.isAclMatch && !candidate.isAclMatch) return undefined;
       if (watchlist.has(login)) {
         return stopWatching(
           `Watchlist channel ${candidate.username} is live for the current campaign`,
@@ -966,34 +970,6 @@ function sessionForDecision(
 const NO_PROGRESS_HOLD_MS = 30 * 60_000;
 const NO_PROGRESS_HOLD_MAX_MS = 4 * 60 * 60_000;
 
-type NoProgressEntry = NonNullable<WatchSession["noProgressChannels"]>["channels"][number];
-
-// Every no-progress entry on `previous` for the reward `scope` farms, expired
-// or not. A malformed record has none.
-function noProgressEntries(
-  previous: WatchSession,
-  scope: Pick<WatchSession, "campaignId" | "rewardId">,
-): NoProgressEntry[] {
-  const recorded = previous.noProgressChannels;
-  if (
-    !recorded
-    || recorded.campaignId !== scope.campaignId
-    || recorded.rewardId !== scope.rewardId
-    || !Array.isArray(recorded.channels)
-  )
-    return [];
-  return recorded.channels;
-}
-
-// The entries whose hold has not expired.
-function heldNoProgressChannels(
-  previous: WatchSession,
-  scope: Pick<WatchSession, "campaignId" | "rewardId">,
-  now: number,
-): NoProgressEntry[] {
-  return noProgressEntries(previous, scope).filter(({ until }) => Date.parse(until) > now);
-}
-
 // The no-progress record for the session `next` (read by knownChannelRanking,
 // selectWatchTarget and discovery). A channel the rotation moves away from this tick gets
 // a hold twice as long as its last one. One it stays on, because nothing else
@@ -1013,7 +989,9 @@ function nextNoProgressChannels(
   // the same reward.
   if (next.status !== "watching" || !campaignId || !rewardId) return previous.noProgressChannels;
   const entries = new Map(
-    noProgressEntries(previous, next).map((entry) => [entry.login, entry] as const),
+    noProgressEntries(previous.noProgressChannels, next).map(
+      (entry) => [entry.login, entry] as const,
+    ),
   );
   const sameReward = previous.campaignId === campaignId && previous.rewardId === rewardId;
   const leaving = previous.channel?.username.toLowerCase();
@@ -1138,9 +1116,7 @@ async function selectWatchTarget(
         : undefined;
     // Scoped by the record itself, which outlives an idle stretch.
     const record = previous.noProgressChannels;
-    const held = record
-      ? heldNoProgressChannels(previous, record, Date.now()).map(({ login }) => login)
-      : [];
+    const held = heldLogins(noProgressEntries(record, record ?? {}), Date.now());
     const stalled = (campaign: DropCampaign, reward: DropReward) => {
       const logins = new Set(justStalled ? [justStalled] : []);
       if (campaign.id === record?.campaignId && reward.id === record.rewardId)

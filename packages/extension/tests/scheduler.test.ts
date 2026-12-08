@@ -3038,6 +3038,22 @@ describe("scheduler tick", () => {
       expect(result.state.sessions.kick.channel?.username).toBe("directory");
     });
 
+    it("does not move from an allow-listed channel to a known one outside the allow list", async () => {
+      // Selection ranks the allow list above preference, so it would never
+      // pick the known channel; the fast path must not run it every tick.
+      const allowed = { ...directory, isAclMatch: true };
+      const result = await tick(allowed, [allowed, known]);
+
+      expect(result.state.sessions.kick.channel?.username).toBe("directory");
+      expect(result.state.sessions.kick.reasonCode).toBe("keeping_current_watch");
+      expect(result.events).toContainEqual(
+        expect.objectContaining({
+          category: "diagnostic",
+          message: expect.stringMatching(/^Campaign selection fast path retained current watch/),
+        }),
+      );
+    });
+
     it("moves on the full selection path too, when a campaign above it has no channel", async () => {
       // The fast path only covers the top campaign. Here selection runs, settles
       // on the current campaign again, and must still hand it to the known channel.

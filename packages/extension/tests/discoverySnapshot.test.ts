@@ -894,7 +894,9 @@ describe("collectDiscoverySnapshot", () => {
     // Kick's batch checks a campaign's ordinary candidates in order and stops
     // at the first live one. With the stalling current channel first, a third
     // channel was never observed, so the scheduler could only fall back to the
-    // channel it was moving away from or to one on hold.
+    // channel it was moving away from or to one on hold. The current channel
+    // must still be observed, though: offline detection reads its liveness,
+    // and an unobserved current channel reads as live.
     const campaign: DropCampaign = {
       id: "campaign",
       platform: "kick",
@@ -914,7 +916,10 @@ describe("collectDiscoverySnapshot", () => {
     const held = candidate("held");
     const other = candidate("other");
 
-    async function observed(session: NonNullable<SchedulerState["sessions"]["kick"]>) {
+    async function observed(
+      session: NonNullable<SchedulerState["sessions"]["kick"]>,
+      offline: string[] = [],
+    ) {
       const checkChannels = vi.fn(async (requests: ChannelCheckRequest[]) => {
         const checks: Array<ChannelCheck | undefined> = [];
         let satisfied = false;
@@ -923,8 +928,9 @@ describe("collectDiscoverySnapshot", () => {
             checks.push(undefined);
             continue;
           }
-          checks.push({ live: true, categoryMatches: true, candidate: request.channel });
-          if (!request.alwaysCheck) satisfied = true;
+          const live = !offline.includes(request.channel.username);
+          checks.push({ live, categoryMatches: true, candidate: request.channel });
+          if (live && !request.alwaysCheck) satisfied = true;
         }
         return { checks, uniqueChannelChecks: checks.filter(Boolean).length };
       });
@@ -943,7 +949,9 @@ describe("collectDiscoverySnapshot", () => {
         () => 1_000,
         false,
       );
-      return result.campaigns[0]?.candidates.map(({ candidate }) => candidate.username);
+      return result.campaigns[0]?.candidates.map(
+        ({ candidate, live }) => `${candidate.username}${live ? "" : " (offline)"}`,
+      );
     }
 
     const watchingCurrent = (
@@ -963,8 +971,8 @@ describe("collectDiscoverySnapshot", () => {
       expect(await observed(watchingCurrent())).toEqual(["current"]);
     });
 
-    it("checks the others first once the current channel stops earning, and skips held ones", async () => {
-      const session = watchingCurrent({
+    const stallingWithHeld = () =>
+      watchingCurrent({
         noProgressChecks: 1,
         noProgressChannels: {
           campaignId: campaign.id,
@@ -972,7 +980,24 @@ describe("collectDiscoverySnapshot", () => {
           channels: [{ login: "held", until: new Date(2_000).toISOString(), stalls: 1 }],
         },
       });
-      expect(await observed(session)).toEqual(["other"]);
+
+    it("reaches past the current channel once it stops earning, and leaves held ones last", async () => {
+      expect(await observed(stallingWithHeld())).toEqual(["current", "other"]);
+    });
+
+    it("still observes the current channel going offline while it stops earning", async () => {
+      expect(await observed(stallingWithHeld(), ["current"])).toEqual([
+        "current (offline)",
+        "other",
+      ]);
+    });
+
+    it("reaches a held channel when nothing else is live", async () => {
+      expect(await observed(stallingWithHeld(), ["other"])).toEqual([
+        "current",
+        "other (offline)",
+        "held",
+      ]);
     });
 
     it("checks a channel whose hold has expired in its usual place", async () => {
