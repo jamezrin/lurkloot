@@ -1104,7 +1104,7 @@
     "message": "Włącz, aby najpierw farmić wybrane typy nagród w wybranej przez Ciebie kolejności."
   },
   "rewardKindOrderOnHint": {
-    "message": "Kampanie z typem wyżej na tej liście idą pierwsze, przed „Następnie według”. Przypięte kampanie zachowują Twoją kolejność."
+    "message": "Kampanie z typem wyżej na tej liście idą pierwsze, przed „Następnie według”. Przypięte kampanie i kolejność ulubionych gier nadal są na początku."
   },
   "rewardKindOrderMoveUp": {
     "message": "Przesuń $1 w górę"

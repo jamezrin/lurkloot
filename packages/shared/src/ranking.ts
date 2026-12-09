@@ -6,7 +6,7 @@ import {
   rewardKinds,
   rewardMatchesFilter,
 } from "./rewardFilter";
-import { isRewardAvailableToEarn, rewardFeasibility } from "./rewards";
+import { isRewardAvailableToEarn, isRewardObtained, rewardFeasibility } from "./rewards";
 import { isCampaignUnlinked } from "./unlinkedCampaigns";
 
 // Which layer placed a campaign in the list. The popup labels its group
@@ -64,24 +64,40 @@ function endScore(campaign: DropCampaign): number {
 
 // Whether the engine would work toward this reward now: still to earn, in its
 // window, and finishable before the deadline, as the scheduler's activeReward
-// judges it. A reward waiting on another one of the campaign still counts:
-// farming the campaign is how it unlocks.
+// judges it. A reward waiting on another one of the campaign still counts when
+// farming can unlock it: each unmet prerequisite is obtained, waiting to be
+// claimed or itself earnable now. One behind a subscription reward, which watching never earns, does not.
 function isRewardEarnableNow(
   campaign: DropCampaign,
   reward: DropCampaign["rewards"][number],
   settings: EngineSettings,
   now: number,
+  visiting: Set<string> = new Set(),
 ): boolean {
-  return (
-    isRewardAvailableToEarn(reward, now)
-    && rewardFeasibility(
+  if (
+    !isRewardAvailableToEarn(reward, now)
+    || rewardFeasibility(
       campaign,
       reward,
       settings.skipUnfinishableRewards,
       settings.deadlineSafetyMarginMinutes,
       now,
-    ).kind !== "insufficient_time"
-  );
+    ).kind === "insufficient_time"
+  )
+    return false;
+  if (reward.preconditionsMet !== false) return true;
+  // A cycle in the prerequisites never unlocks.
+  if (visiting.has(reward.id)) return false;
+  visiting.add(reward.id);
+  return (reward.preconditionRewardIds ?? []).every((id) => {
+    const prerequisite = campaign.rewards.find((candidate) => candidate.id === id);
+    if (!prerequisite) return false;
+    return (
+      isRewardObtained(prerequisite)
+      || prerequisite.status === "claimable"
+      || isRewardEarnableNow(campaign, prerequisite, settings, now, visiting)
+    );
+  });
 }
 
 // The best kind, in its platform's reward type order (#1189), among the
@@ -178,7 +194,7 @@ export function hasOpenRepeatWindow(
 // open (hasOpenRepeatWindow) goes ahead of the strategy: it needs little time
 // each window, and a window it misses is lost for good. Then, when the
 // platform has a reward type order (rewardKindRank), the campaign with the
-// better kind goes first (#1189). In tier 2 both only break ties within one
+// better kind goes first (#1189), in a list of one platform. In tier 2 both only break ties within one
 // favourite game. Pin order is never changed.
 //
 // Ranking never decides whether a campaign may be farmed. Eligibility runs
@@ -198,6 +214,12 @@ export function rankCampaigns(
     }
     return open;
   };
+  // Each platform has its own reward type order, so it applies only to a list
+  // of one platform, as every caller passes. Comparing by it only between
+  // campaigns of the same platform in a mixed list would not be a consistent
+  // order: the end date would still decide between platforms, and the two could
+  // disagree in a cycle.
+  const onePlatform = campaigns.every((campaign) => campaign.platform === campaigns[0]?.platform);
   const kindRanks = new Map<string, number>();
   const kindRank = (campaign: DropCampaign): number => {
     let rank = kindRanks.get(campaign.id);
@@ -221,9 +243,7 @@ export function rankCampaigns(
     const windows = Number(windowOpen(right)) - Number(windowOpen(left));
     if (windows !== 0) return windows;
 
-    // Each platform has its own order, so only campaigns of one platform are
-    // compared by it.
-    if (left.platform === right.platform) {
+    if (onePlatform) {
       const kinds = kindRank(left) - kindRank(right);
       if (kinds !== 0) return kinds;
     }

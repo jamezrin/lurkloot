@@ -585,17 +585,76 @@ describe("rankCampaigns with a reward type order", () => {
     ]);
   });
 
-  it("only compares campaigns of the platform whose order it is", () => {
-    const kickLoot = campaign("kick-loot", {
-      platform: "kick",
-      endsAt: new Date(now + 5 * hour).toISOString(),
-      rewards: [reward("kick-item", "item")],
+  it("orders a list of several platforms consistently, without the reward type order", () => {
+    const day = 24 * hour;
+    const twitchBadge = campaign("twitch-badge", {
+      endsAt: new Date(now + 3 * day).toISOString(),
+      rewards: [reward("twitch-badge-reward", "badge")],
     });
-    // Twitch's loot is last in Twitch's order, but Kick has no order: the two
-    // compare by end date alone.
-    expect(ids(rankCampaigns([kickLoot, loot], ordered(["badge", "emote", "item"]), now))).toEqual([
+    const twitchItem = campaign("twitch-item", {
+      endsAt: new Date(now + 1 * day).toISOString(),
+      rewards: [reward("twitch-item-reward", "item")],
+    });
+    const kickItem = campaign("kick-item", {
+      platform: "kick",
+      endsAt: new Date(now + 2 * day).toISOString(),
+      rewards: [reward("kick-item-reward", "item")],
+    });
+    // Twitch's order alone would put its badge above its item, while the end
+    // date puts the item above Kick's and Kick's above the badge: a cycle, so a
+    // mixed list compares by the strategy alone, whatever order it comes in.
+    const lists = [
+      [twitchBadge, twitchItem, kickItem],
+      [twitchItem, kickItem, twitchBadge],
+      [kickItem, twitchBadge, twitchItem],
+      [kickItem, twitchItem, twitchBadge],
+    ];
+    for (const list of lists) {
+      expect(ids(rankCampaigns(list, ordered(["badge", "emote", "item"]), now))).toEqual([
+        "twitch-item",
+        "kick-item",
+        "twitch-badge",
+      ]);
+    }
+  });
+
+  it("counts a badge behind a watch reward farming can earn", () => {
+    const chained = campaign("chained-badge", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("chain-item", "item"),
+        reward("chain-badge", "badge", {
+          preconditionRewardIds: ["chain-item"],
+          preconditionsMet: false,
+        }),
+      ],
+    });
+    expect(ids(rankCampaigns([loot, chained], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "chained-badge",
       "loot",
-      "kick-loot",
+    ]);
+  });
+
+  it("does not count a badge behind a subscription reward", () => {
+    const gated = campaign("gated-badge", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("gate-sub", "item", {
+          requirement: "subscription",
+          isWatchBased: false,
+          requiredMinutes: 0,
+        }),
+        reward("gate-watch", "item"),
+        reward("gate-badge", "badge", {
+          preconditionRewardIds: ["gate-sub"],
+          preconditionsMet: false,
+        }),
+      ],
+    });
+    // Only its watch item can be farmed, and the loot ends sooner.
+    expect(ids(rankCampaigns([gated, loot], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "loot",
+      "gated-badge",
     ]);
   });
 });

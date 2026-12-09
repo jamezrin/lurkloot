@@ -37,7 +37,7 @@ To farm some reward types before others, turn on **Order by reward type** under 
 
 Say you put badges first. A badge drop in a new event category you never starred is farmed before in-game loot that ends sooner. Once its badge is claimed, that campaign goes back to its usual place.
 
-Only rewards you can earn right now count. A badge that needs a subscription, has not started yet, or cannot be finished in time does not move its campaign up.
+Only rewards you can earn right now count. A badge that needs a subscription or has not started yet does not move its campaign up, and neither does one that cannot be finished in time while **Skip rewards that cannot be completed** is on.
 
 The reward type order never moves a campaign above your pinned ones. Among favourite games, your game order still comes first: the reward type order only decides between campaigns of the same game.
 

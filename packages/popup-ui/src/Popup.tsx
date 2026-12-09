@@ -37,7 +37,7 @@ import {
 import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/shared/i18n";
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
-import { subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
 import {
   I18nContext,
   PopupRuntimeContext,
@@ -1398,7 +1398,19 @@ export function PopupFrame({
   // the sections it owns (campaignSection), so a campaign is never missing from
   // the popup entirely — it is in the Queue, under Skipped or Upcoming, or in
   // Completed.
-  const rawCampaigns = rankCampaigns(snapshot.state.campaigns[platform], settings);
+  // With the user's subscription marks applied first, as the engine applies
+  // them on its next check, so a mark reorders the list at once and the cards'
+  // reasons describe the order shown.
+  const subscriptionMarks = settings.platform[platform].subscribedRewardMarks ?? [];
+  // One instant for the order and the views, so both judge the same rewards.
+  const rankedAt = Date.now();
+  const rawCampaigns = rankCampaigns(
+    snapshot.state.campaigns[platform].map((campaign) =>
+      applySubscriptionMarks(campaign, subscriptionMarks),
+    ),
+    settings,
+    rankedAt,
+  );
   const session = snapshot.state.sessions[platform];
   const sessionChannel = channelViewFromSession(session);
   const criticalFailure = snapshot.state.criticalHealth?.[platform];
@@ -1447,6 +1459,7 @@ export function PopupFrame({
           campaignViewFromCampaign(campaign, session, excludedIds.has(campaign.id), {
             skipUnfinishableRewards: settings.skipUnfinishableRewards,
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
+            now: rankedAt,
             settings: {
               ...settings,
               platform: {

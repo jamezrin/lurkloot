@@ -239,7 +239,10 @@ function RewardKindsGrid({
   const move = (kind: RewardKind, offset: -1 | 1, button: HTMLButtonElement) => {
     const next = moveKindInOrder(filter, kind, offset);
     if (next === filter) return;
-    if (document.activeElement === button)
+    // The button's own root: the site demo mounts the popup in a shadow root,
+    // where document.activeElement is the shadow host.
+    const root = button.getRootNode() as Document | ShadowRoot;
+    if (root.activeElement === button)
       pendingFocus.current = `${kind}.${offset === -1 ? "up" : "down"}`;
     setAnnouncement(
       t("rewardKindOrderMoved", [

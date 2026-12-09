@@ -65,7 +65,7 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
         "rewardFilter": {
           "pinnedKinds": ["item", "badge", "emote"],
           "favouriteKinds": ["item", "badge"],
-          "kinds": ["item"],
+          "kinds": ["item", "badge"],
           "subscriptions": "include",
           "kindOrder": ["badge", "emote", "item"]
         },
@@ -76,7 +76,7 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 }
 ```
 
-This farms everything from pinned campaigns, items and badges from favourite games, and only items from everything else, farming campaigns with a badge first. Campaigns without a linked account are farmed last.
+This farms everything from pinned campaigns, and items and badges from favourite games and everything else. Outside your pins, campaigns with a badge to earn go first, then those with only items. Campaigns without a linked account are farmed last.
 
 - The three columns are `pinnedKinds` (Pinned campaigns), `favouriteKinds` (Favourite games) and `kinds` (Other campaigns).
 - The types are `"item"`, `"badge"` and `"emote"`. Kick only has `"item"`. An empty list, `[]`, farms nothing from that column.

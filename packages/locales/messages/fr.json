@@ -1104,7 +1104,7 @@
     "message": "Activez pour farmer d'abord certains types de récompenses, dans l'ordre de votre choix."
   },
   "rewardKindOrderOnHint": {
-    "message": "Les campagnes dont le type figure plus haut dans cette liste passent en premier, avant Ensuite par. Les campagnes épinglées gardent votre ordre."
+    "message": "Les campagnes dont le type figure plus haut dans cette liste passent en premier, avant Ensuite par. Les campagnes épinglées et l'ordre de vos jeux favoris passent toujours en premier."
   },
   "rewardKindOrderMoveUp": {
     "message": "Monter $1"

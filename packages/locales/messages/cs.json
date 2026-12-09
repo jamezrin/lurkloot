@@ -1104,7 +1104,7 @@
     "message": "Zapněte, chcete-li nejdříve farmit některé typy odměn v pořadí, které si zvolíte."
   },
   "rewardKindOrderOnHint": {
-    "message": "Kampaně s typem výše v tomto seznamu jdou první, před Poté podle. Připnuté kampaně si zachovají vaše pořadí."
+    "message": "Kampaně s typem výše v tomto seznamu jdou první, před Poté podle. Připnuté kampaně a pořadí oblíbených her mají přednost."
   },
   "rewardKindOrderMoveUp": {
     "message": "Posunout $1 nahoru"

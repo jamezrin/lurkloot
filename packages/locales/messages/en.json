@@ -1104,7 +1104,7 @@
     "message": "Turn on to farm some reward types first, in an order you choose."
   },
   "rewardKindOrderOnHint": {
-    "message": "Campaigns with a type higher in this list go first, before Then by. Pinned campaigns keep your order."
+    "message": "Campaigns with a type higher in this list go first, before Then by. Pinned campaigns and your favourite games' order still come first."
   },
   "rewardKindOrderMoveUp": {
     "message": "Move $1 up"

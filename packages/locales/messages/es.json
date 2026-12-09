@@ -1104,7 +1104,7 @@
     "message": "Actívalo para farmear primero algunos tipos de recompensa, en el orden que elijas."
   },
   "rewardKindOrderOnHint": {
-    "message": "Las campañas con un tipo más alto en esta lista van primero, antes de Después por. Las campañas fijadas mantienen tu orden."
+    "message": "Las campañas con un tipo más alto en esta lista van primero, antes de Después por. Las campañas fijadas y el orden de tus juegos favoritos siguen yendo primero."
   },
   "rewardKindOrderMoveUp": {
     "message": "Subir $1"

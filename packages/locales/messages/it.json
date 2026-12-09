@@ -1104,7 +1104,7 @@
     "message": "Attiva per farmare prima alcuni tipi di ricompensa, nell'ordine che scegli."
   },
   "rewardKindOrderOnHint": {
-    "message": "Le campagne con un tipo più in alto in questo elenco vanno prima, prima di Poi per. Le campagne fissate mantengono il tuo ordine."
+    "message": "Le campagne con un tipo più in alto in questo elenco vanno prima, prima di Poi per. Le campagne fissate e l'ordine dei giochi preferiti restano sempre le prime."
   },
   "rewardKindOrderMoveUp": {
     "message": "Sposta $1 su"
