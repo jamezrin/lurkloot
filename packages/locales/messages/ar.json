@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "إيموتات"
   },
+  "rewardKindOrderTitle": {
+    "message": "الترتيب حسب نوع المكافأة"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "فعّله لفارم بعض أنواع المكافآت أولاً، بالترتيب الذي تختاره."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "تأتي الحملات ذات النوع الأعلى في هذه القائمة أولاً، قبل ثم حسب. تبقى الحملات المثبتة وترتيب الألعاب المفضلة في المقدمة."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "نقل $1 لأعلى"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "نقل $1 لأسفل"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 الآن في المرتبة $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "مكافآت الاشتراك"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
+  },
+  "rankReasonRewardOrder": {
+    "message": "نوع المكافأة: $1"
   },
   "queueEditFavourites": {
     "message": "تعديل"

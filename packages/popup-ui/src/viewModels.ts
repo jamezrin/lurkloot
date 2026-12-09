@@ -71,7 +71,7 @@ export {
   replacePlatformPins,
   type CampaignRankTier,
 } from "@lurkloot/shared/ranking";
-import { campaignRankTier } from "@lurkloot/shared/ranking";
+import { campaignRankTier, rewardOrderKind } from "@lurkloot/shared/ranking";
 import { campaignSection } from "@lurkloot/shared/campaignFilters";
 
 export function gameItemsFromCampaigns(campaigns: DropCampaign[], t: TFunction): GameItem[] {
@@ -348,6 +348,7 @@ export function campaignViewFromCampaign(
       ? categoryListIndex(campaign, settings.platform[campaign.platform].favouriteCategories) !== -1
       : false,
     rankTier: settings ? campaignRankTier(campaign, settings) : "strategy",
+    rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
     section: settings ? campaignSection(campaign, settings) : "queue",
     linked: campaign.accountLinked !== false,
     linkUrl: campaign.accountLinkUrl || undefined,

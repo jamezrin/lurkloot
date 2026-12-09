@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "شکلک‌ها"
   },
+  "rewardKindOrderTitle": {
+    "message": "مرتب‌سازی بر اساس نوع پاداش"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "برای فارم کردن برخی از انواع پاداش به ترتیبی که انتخاب می‌کنید، اول آن را روشن کنید."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "کمپین‌هایی که نوعشان در این فهرست بالاتر است، پیش از «سپس بر اساس» می‌آیند. کمپین‌های سنجاق‌شده و ترتیب بازی‌های محبوب شما همچنان اول می‌آیند."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 را بالاتر ببر"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 را پایین‌تر ببر"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 اکنون شماره $2 است."
+  },
   "subscriptionRewardsTitle": {
     "message": "پاداش‌های اشتراکی"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "کانال‌هایش از موارد پایین‌تر کمتر است"
+  },
+  "rankReasonRewardOrder": {
+    "message": "نوع پاداش: $1"
   },
   "queueEditFavourites": {
     "message": "ویرایش"

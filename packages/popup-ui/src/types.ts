@@ -7,6 +7,7 @@ import type {
   DropCampaign,
   Platform,
   RewardFilter,
+  RewardKind,
   RewardRequirementType,
   RewardStatus,
   SupportedLocale,
@@ -180,6 +181,9 @@ export type CampaignView = {
   categoryBlocked?: boolean;
   favourited?: boolean;
   rankTier: CampaignRankTier;
+  // The kind that placed it in the platform's reward type order (#1189);
+  // absent when no order is set or it has nothing to earn now.
+  rewardOrderKind?: RewardKind;
   section: CampaignSection;
   starts: string;
   ends: string;

@@ -1159,7 +1159,13 @@ acts on. Four tiers, in order:
    reordering moves a favourite into a shown neighbour's slot, so hidden ones
    stay where they were.
 3. `priorityMode` — one live strategy (`ending_soonest` or
-   `lowest_availability`), then name, then id.
+   `lowest_availability`), then name, then id. When the platform's
+   `rewardFilter.kindOrder` is set (#1189), `rewardOrderKind` goes before the
+   strategy: the best kind, in that order, among the rewards the campaign's
+   filter farms that the engine would work toward now (`isRewardAvailableToEarn`
+   and not `insufficient_time`). In tier 2 it only breaks ties within one
+   favourite game, and campaigns of different platforms are never compared by
+   it. The popup's "why this rank" line names that kind.
 4. With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
    (`isCampaignUnlinked`) that tiers 1 and 2 did not place, by the same
    strategy. The tier is assigned after the pin and favourite checks, so a pin

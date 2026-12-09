@@ -400,3 +400,294 @@ describe("rankCampaigns with rewards earned once per window", () => {
     ]);
   });
 });
+
+// Reward type order (#1189): a badge campaign in a game nobody starred goes
+// ahead of in-game loot that ends sooner, in whatever order the user set.
+describe("rankCampaigns with a reward type order", () => {
+  const reward = (
+    id: string,
+    type: "badge" | "emote" | "item",
+    patch: Partial<DropReward> = {},
+  ): DropReward => ({
+    id,
+    name: id,
+    benefits: [{ id, name: id, type }],
+    requiredMinutes: 60,
+    requirement: "watch",
+    isWatchBased: true,
+    watchedMinutes: 0,
+    status: "locked",
+    ...patch,
+  });
+  const loot = campaign("loot", {
+    endsAt: new Date(now + 2 * hour).toISOString(),
+    rewards: [reward("loot-item", "item")],
+  });
+  const emote = campaign("emote", {
+    endsAt: new Date(now + 10 * hour).toISOString(),
+    rewards: [reward("emote-reward", "emote")],
+  });
+  const badge = campaign("badge", {
+    endsAt: new Date(now + 20 * hour).toISOString(),
+    rewards: [reward("badge-item", "item"), reward("badge-reward", "badge")],
+  });
+  const laterBadge = campaign("later-badge", {
+    endsAt: new Date(now + 30 * hour).toISOString(),
+    rewards: [reward("later-badge-reward", "badge")],
+  });
+  const ordered = (kindOrder: string[], twitch: Record<string, unknown> = {}) =>
+    settings({ platform: { twitch: { rewardFilter: { kindOrder }, ...twitch } } });
+
+  it("leaves the order to the strategy while no order is set", () => {
+    expect(ids(rankCampaigns([laterBadge, badge, emote, loot], settings(), now))).toEqual([
+      "loot",
+      "emote",
+      "badge",
+      "later-badge",
+    ]);
+  });
+
+  it("ranks by the order, then by the strategy", () => {
+    expect(
+      ids(
+        rankCampaigns([loot, laterBadge, emote, badge], ordered(["badge", "emote", "item"]), now),
+      ),
+    ).toEqual(["badge", "later-badge", "emote", "loot"]);
+  });
+
+  it("puts items first when the user orders them first", () => {
+    expect(
+      ids(
+        rankCampaigns([laterBadge, emote, badge, loot], ordered(["item", "emote", "badge"]), now),
+      ),
+    ).toEqual(["loot", "badge", "emote", "later-badge"]);
+  });
+
+  it("uses the strategy after the order", () => {
+    const scarce = campaign("scarce-badge", {
+      endsAt: new Date(now + 40 * hour).toISOString(),
+      allowedChannels: ["one"],
+      rewards: [reward("scarce-badge-reward", "badge")],
+    });
+    const lowest = settings({
+      priorityMode: "lowest_availability",
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    });
+    expect(ids(rankCampaigns([loot, laterBadge, scarce], lowest, now))).toEqual([
+      "scarce-badge",
+      "later-badge",
+      "loot",
+    ]);
+  });
+
+  it("ranks a campaign by what is left once its badge is claimed", () => {
+    const claimed = campaign("badge", {
+      ...badge,
+      rewards: [
+        reward("badge-item", "item"),
+        reward("badge-reward", "badge", { status: "claimed" }),
+      ],
+    });
+    expect(
+      ids(rankCampaigns([claimed, loot, emote], ordered(["badge", "emote", "item"]), now)),
+    ).toEqual(["emote", "loot", "badge"]);
+  });
+
+  it("does not lift a campaign by a badge it cannot earn now", () => {
+    const subscriptionBadge = campaign("subscription-badge", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("sub-item", "item"),
+        reward("sub-badge", "badge", {
+          requiredMinutes: 0,
+          requiredSubs: 1,
+          requirement: "subscription",
+          isWatchBased: false,
+        }),
+      ],
+    });
+    const laterWindow = campaign("later-window", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("window-item", "item"),
+        reward("window-badge", "badge", { availableFrom: new Date(now + 5 * hour).toISOString() }),
+      ],
+    });
+    const unfinishable = campaign("unfinishable", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("short-item", "item"),
+        reward("long-badge", "badge", { requiredMinutes: 50 * 60 }),
+      ],
+    });
+    expect(
+      ids(
+        rankCampaigns(
+          [unfinishable, laterWindow, subscriptionBadge, emote, loot],
+          ordered(["badge", "emote", "item"]),
+          now,
+        ),
+      ),
+    ).toEqual(["emote", "loot", "later-window", "subscription-badge", "unfinishable"]);
+  });
+
+  it("ignores reward kinds the user does not farm", () => {
+    const withoutBadges = settings({
+      platform: {
+        twitch: {
+          rewardFilter: { kinds: ["item", "emote"], kindOrder: ["badge", "emote", "item"] },
+        },
+      },
+    });
+    expect(ids(rankCampaigns([badge, emote, loot], withoutBadges, now))).toEqual([
+      "emote",
+      "loot",
+      "badge",
+    ]);
+  });
+
+  it("never moves a campaign above pins, or across favourite games", () => {
+    const favouriteLoot = campaign("favourite-loot", {
+      endsAt: new Date(now + 3 * hour).toISOString(),
+      categories: [{ id: "rust", name: "Rust" }],
+      rewards: [reward("favourite-loot-item", "item")],
+    });
+    const favouriteBadge = campaign("favourite-badge", {
+      endsAt: new Date(now + 30 * hour).toISOString(),
+      categories: [{ id: "rust", name: "Rust" }],
+      rewards: [reward("favourite-badge-reward", "badge")],
+    });
+    const secondFavouriteBadge = campaign("second-favourite-badge", {
+      endsAt: new Date(now + 30 * hour).toISOString(),
+      categories: [{ id: "delta", name: "Delta Force" }],
+      rewards: [reward("second-favourite-badge-reward", "badge")],
+    });
+    const result = rankCampaigns(
+      [badge, secondFavouriteBadge, favouriteLoot, favouriteBadge, emote, loot],
+      ordered(["badge", "emote", "item"], {
+        campaignPins: ["loot"],
+        favouriteCategories: [
+          { id: "rust", name: "Rust" },
+          { id: "delta", name: "Delta Force" },
+        ],
+      }),
+      now,
+    );
+    expect(ids(result)).toEqual([
+      "loot",
+      // Within one favourite game the order breaks the tie; across games the
+      // user's game order stands.
+      "favourite-badge",
+      "favourite-loot",
+      "second-favourite-badge",
+      "badge",
+      "emote",
+    ]);
+  });
+
+  it("orders a list of several platforms consistently, without the reward type order", () => {
+    const day = 24 * hour;
+    const twitchBadge = campaign("twitch-badge", {
+      endsAt: new Date(now + 3 * day).toISOString(),
+      rewards: [reward("twitch-badge-reward", "badge")],
+    });
+    const twitchItem = campaign("twitch-item", {
+      endsAt: new Date(now + 1 * day).toISOString(),
+      rewards: [reward("twitch-item-reward", "item")],
+    });
+    const kickItem = campaign("kick-item", {
+      platform: "kick",
+      endsAt: new Date(now + 2 * day).toISOString(),
+      rewards: [reward("kick-item-reward", "item")],
+    });
+    // Twitch's order alone would put its badge above its item, while the end
+    // date puts the item above Kick's and Kick's above the badge: a cycle, so a
+    // mixed list compares by the strategy alone, whatever order it comes in.
+    const lists = [
+      [twitchBadge, twitchItem, kickItem],
+      [twitchItem, kickItem, twitchBadge],
+      [kickItem, twitchBadge, twitchItem],
+      [kickItem, twitchItem, twitchBadge],
+    ];
+    for (const list of lists) {
+      expect(ids(rankCampaigns(list, ordered(["badge", "emote", "item"]), now))).toEqual([
+        "twitch-item",
+        "kick-item",
+        "twitch-badge",
+      ]);
+    }
+  });
+
+  it("counts a badge behind a watch reward farming can earn", () => {
+    const chained = campaign("chained-badge", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("chain-item", "item"),
+        reward("chain-badge", "badge", {
+          preconditionRewardIds: ["chain-item"],
+          preconditionsMet: false,
+        }),
+      ],
+    });
+    expect(ids(rankCampaigns([loot, chained], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "chained-badge",
+      "loot",
+    ]);
+  });
+
+  it("counts a badge whose prerequisites share one", () => {
+    const locked = { preconditionsMet: false } as const;
+    const shared = campaign("shared-chain", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("d", "item"),
+        reward("c", "item", { ...locked, preconditionRewardIds: ["d"] }),
+        reward("b", "item", { ...locked, preconditionRewardIds: ["c"] }),
+        reward("r", "badge", { ...locked, preconditionRewardIds: ["c", "b"] }),
+      ],
+    });
+    expect(ids(rankCampaigns([loot, shared], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "shared-chain",
+      "loot",
+    ]);
+  });
+
+  it("does not count a badge in a prerequisite cycle", () => {
+    const locked = { preconditionsMet: false } as const;
+    const cyclic = campaign("cyclic", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("cyclic-item", "item"),
+        reward("x", "item", { ...locked, preconditionRewardIds: ["y"] }),
+        reward("y", "badge", { ...locked, preconditionRewardIds: ["x"] }),
+      ],
+    });
+    expect(ids(rankCampaigns([cyclic, loot], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "loot",
+      "cyclic",
+    ]);
+  });
+
+  it("does not count a badge behind a subscription reward", () => {
+    const gated = campaign("gated-badge", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("gate-sub", "item", {
+          requirement: "subscription",
+          isWatchBased: false,
+          requiredMinutes: 0,
+        }),
+        reward("gate-watch", "item"),
+        reward("gate-badge", "badge", {
+          preconditionRewardIds: ["gate-sub"],
+          preconditionsMet: false,
+        }),
+      ],
+    });
+    // Only its watch item can be farmed, and the loot ends sooner.
+    expect(ids(rankCampaigns([gated, loot], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "loot",
+      "gated-badge",
+    ]);
+  });
+});

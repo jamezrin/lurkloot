@@ -74,6 +74,7 @@ const MUTATIONS: Record<string, unknown> = {
     subscriptions: "skip",
     pinnedKinds: ["item", "badge"],
     favouriteKinds: [],
+    kindOrder: ["item", "emote", "badge"],
   },
   "platform.twitch.campaignPins": ["campaign-b", "campaign-a"],
   "platform.twitch.excludedCampaignIds": ["campaign-x"],
@@ -205,6 +206,21 @@ describe("settings store round trip", () => {
     const reloaded = await store.load();
     expect(getPath(reloaded, path)).toEqual(MUTATIONS[path]);
     expect(reloaded).toEqual(engine);
+  });
+
+  it("drops a reward type order from the file when it is turned off", async () => {
+    const store = createCliSettingsStore(configPath);
+    const engine = await store.load();
+    const filter = engine.platform.twitch.rewardFilter;
+    engine.platform.twitch.rewardFilter = { ...filter, kindOrder: ["emote", "badge", "item"] };
+    await store.save(engine);
+    expect(readFileSync(configPath, "utf8")).toContain("kindOrder");
+    const on = await store.load();
+    const { kindOrder: _order, ...off } = on.platform.twitch.rewardFilter;
+    on.platform.twitch.rewardFilter = off;
+    await store.save(on);
+    expect(readFileSync(configPath, "utf8")).not.toContain("kindOrder");
+    expect((await store.load()).platform.twitch.rewardFilter.kindOrder).toBeUndefined();
   });
 
   it("accepts an unchanged save and leaves the file byte-identical", async () => {

@@ -427,7 +427,8 @@ export interface ManualWatchState {
 
 // The one live strategy that ranks every campaign no pin or favourite game
 // already placed. A strategy is always in effect: which campaigns are farmed at
-// all is the reward filter's per-group choice (#932), not a mode.
+// all is the reward filter's per-group choice (#932), not a mode. Reward type
+// order is the reward filter's kindOrder, applied before the strategy.
 export type PriorityMode = "ending_soonest" | "lowest_availability";
 
 // Per-platform reward filter: which reward kinds a platform farms, and how
@@ -447,6 +448,10 @@ export interface RewardFilter {
   // other lists (it replaced farmPinnedOnly in schema 12).
   pinnedKinds: RewardKind[];
   favouriteKinds: RewardKind[];
+  // Reward type order (#1189): when set, campaigns that are not pinned go
+  // first by the best reward kind they can earn now, in this order, before
+  // the live strategy. Absent means off. It holds every kind the platform has.
+  kindOrder?: RewardKind[];
 }
 export type RewardFilterMiss = "kind" | "subscription";
 

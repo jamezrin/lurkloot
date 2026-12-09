@@ -8,6 +8,7 @@ import type {
   Platform,
   PriorityMode,
   RewardFilter,
+  RewardKind,
   UnlinkedCampaignMode,
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter, isRewardFilterNarrowed } from "@lurkloot/shared/rewardFilter";
@@ -35,6 +36,19 @@ import {
 import { Dropdown } from "./dropdown";
 import { budgetTaker, useMountBudget } from "./mountBudget";
 import { RewardFilterMenu } from "./rewardFilterMenu";
+
+// The Rewards to farm grid's row names, for the reward type order's reason.
+const KIND_LABEL_KEYS: Record<RewardKind, string> = {
+  badge: "rewardKindBadge",
+  emote: "rewardKindEmote",
+  item: "rewardKindItem",
+};
+
+// Each strategy's reason line on a campaign card ranked by it.
+const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
+  ending_soonest: "rankReasonEnding",
+  lowest_availability: "rankReasonAvailability",
+};
 
 const TIER_LABEL_KEYS: Record<CampaignRankTier, string> = {
   pinned: "queueGroupPinned",
@@ -126,6 +140,7 @@ export function QueuePanel({
     liveRewardFilter.pinnedKinds,
     liveRewardFilter.favouriteKinds,
     liveRewardFilter.kinds,
+    liveRewardFilter.kindOrder ?? "",
   ].join("|");
   const rewardFilter = useMemo(() => liveRewardFilter, [kindsKey, liveRewardFilter.subscriptions]);
   const rewardFilterNarrowed = isRewardFilterNarrowed(rewardFilter, platform);
@@ -320,12 +335,15 @@ export function QueuePanel({
         String(campaign.favouriteIndex + 1),
       ]);
     }
-    const byStrategy = t(
-      strategy === "lowest_availability" ? "rankReasonAvailability" : "rankReasonEnding",
-    );
-    return campaign.rankTier === "unlinked"
-      ? `${t("rankReasonUnlinked")} · ${byStrategy}`
-      : byStrategy;
+    // Reward type order (#1189) comes before the strategy, so it leads.
+    const reasons = [
+      campaign.rankTier === "unlinked" ? t("rankReasonUnlinked") : undefined,
+      campaign.rewardOrderKind
+        ? t("rankReasonRewardOrder", t(KIND_LABEL_KEYS[campaign.rewardOrderKind]))
+        : undefined,
+      t(STRATEGY_RANK_REASON[strategy]),
+    ];
+    return reasons.filter(Boolean).join(" · ");
   }
 
   // Campaigns outside the queue: action required, skipped and upcoming.

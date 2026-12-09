@@ -160,7 +160,9 @@ export function defaultConfigJsonc(): string {
         // "skip" leaves them out, "only" farms just subscription rewards (they
         // wait on you subscribing to the channel). Only matching rewards (and
         // what they wait on) are farmed, and a campaign is left once those are
-        // earned.
+        // earned. Add "kindOrder", e.g. ["badge", "emote", "item"], to farm
+        // campaigns with a type earlier in the list first, before
+        // priorityMode; pinned campaigns keep their order.
         "rewardFilter": ${json(twitch.rewardFilter)},
         // This platform's campaign IDs to farm first, in this order. Everything
         // else follows the favourite games below, then priorityMode.

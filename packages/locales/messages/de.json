@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Emotes"
   },
+  "rewardKindOrderTitle": {
+    "message": "Nach Belohnungstyp sortieren"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Aktivieren, um zuerst einige Belohnungstypen in einer selbst gewählten Reihenfolge zu farmen."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Kampagnen mit einem Typ weiter oben in dieser Liste kommen zuerst, vor Danach nach. Angeheftete Kampagnen und die Reihenfolge deiner Lieblingsspiele kommen weiterhin zuerst."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 nach oben verschieben"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 nach unten verschieben"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 ist jetzt Nummer $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "Abo-Belohnungen"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Weniger Kanäle als die darunter"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Belohnungstyp: $1"
   },
   "queueEditFavourites": {
     "message": "Bearbeiten"

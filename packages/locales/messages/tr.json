@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Emote'ler"
   },
+  "rewardKindOrderTitle": {
+    "message": "Ödül türüne göre sırala"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Seçtiğiniz sırayla bazı ödül türlerini önce farm etmek için açın."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Bu listede daha yukarıda olan türdeki kampanyalar, Sonra şuna göre seçeneğinden önce gelir. Sabitlenmiş kampanyalar ve favori oyunların sıralaması yine en önde gelir."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 satırını yukarı taşı"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 satırını aşağı taşı"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 artık $2. sırada."
+  },
   "subscriptionRewardsTitle": {
     "message": "Abonelik ödülleri"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Alttakilerden daha az kanal"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Ödül türü: $1"
   },
   "queueEditFavourites": {
     "message": "Düzenle"

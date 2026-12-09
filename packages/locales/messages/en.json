@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Emotes"
   },
+  "rewardKindOrderTitle": {
+    "message": "Order by reward type"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Turn on to farm some reward types first, in an order you choose."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Campaigns with a type higher in this list go first, before Then by. Pinned campaigns and your favourite games' order still come first."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Move $1 up"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Move $1 down"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 is now number $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "Subscription rewards"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Fewer channels than those below"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Reward type: $1"
   },
   "queueEditFavourites": {
     "message": "Edit"

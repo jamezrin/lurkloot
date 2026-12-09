@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  PRIORITY_MODES,
   booleanOr,
   clampInteger,
   clampNumber,
@@ -109,8 +110,6 @@ export interface CliSettings {
   compatibility: CompatibilitySettings;
   twitchExtensions: EngineSettings["twitchExtensions"];
 }
-
-const PRIORITY_MODES: PriorityMode[] = ["ending_soonest", "lowest_availability"];
 
 // Defaults are derived from the shared DEFAULT_SETTINGS so there is a single
 // source of truth for values shared with the extension.
@@ -436,7 +435,7 @@ function rewardFilterOffenders(platform: string, raw: unknown): CliSettingsOffen
   }
   const offenders: CliSettingsOffender[] = [];
   const filter = raw as Record<string, unknown>;
-  const kindLists = ["kinds", "pinnedKinds", "favouriteKinds"];
+  const kindLists = ["kinds", "pinnedKinds", "favouriteKinds", "kindOrder"];
   for (const key of Object.keys(filter)) {
     if (!kindLists.includes(key) && key !== "subscriptions")
       offenders.push({ path: `${path}.${key}`, message: `unknown setting "${key}" under ${path}` });

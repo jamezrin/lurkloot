@@ -596,6 +596,16 @@ describe("category modes", () => {
       expect(() => parseFilter(null)).toThrow(/platform\.twitch\.rewardFilter/);
     });
 
+    it("accepts a reward type order and rejects one naming no kind", () => {
+      expect(
+        toEngineSettings(parseFilter({ kindOrder: ["item", "badge"] })).platform.twitch.rewardFilter
+          .kindOrder,
+      ).toEqual(["item", "badge", "emote"]);
+      expect(() => parseFilter({ kindOrder: ["item", "loot"] })).toThrow(
+        /platform\.twitch\.rewardFilter\.kindOrder/,
+      );
+    });
+
     it("rejects an unknown nested key", () => {
       expect(() => parseFilter({ kind: ["item"] })).toThrow(/unknown setting "kind"/);
     });

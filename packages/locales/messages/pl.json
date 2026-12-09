@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Emotki"
   },
+  "rewardKindOrderTitle": {
+    "message": "Sortuj według typu nagrody"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Włącz, aby najpierw farmić wybrane typy nagród w wybranej przez Ciebie kolejności."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Kampanie z typem wyżej na tej liście idą pierwsze, przed „Następnie według”. Przypięte kampanie i kolejność ulubionych gier nadal są na początku."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Przesuń $1 w górę"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Przesuń $1 w dół"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 ma teraz numer $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "Nagrody za subskrypcję"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Mniej kanałów niż te poniżej"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Typ nagrody: $1"
   },
   "queueEditFavourites": {
     "message": "Edytuj"

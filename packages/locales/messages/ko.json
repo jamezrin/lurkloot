@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "이모트"
   },
+  "rewardKindOrderTitle": {
+    "message": "보상 유형별로 정렬"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "켜면 원하는 순서대로 일부 보상 유형을 먼저 파밍합니다."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "이 목록에서 위에 있는 유형의 캠페인이 '그다음 기준'보다 먼저 옵니다. 고정된 캠페인과 즐겨찾는 게임의 순서는 여전히 가장 먼저 옵니다."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 위로 이동"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 아래로 이동"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1은(는) 이제 $2번입니다."
+  },
   "subscriptionRewardsTitle": {
     "message": "구독 보상"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "아래 항목보다 채널 적음"
+  },
+  "rankReasonRewardOrder": {
+    "message": "보상 유형: $1"
   },
   "queueEditFavourites": {
     "message": "편집"

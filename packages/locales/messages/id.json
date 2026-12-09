@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Emote"
   },
+  "rewardKindOrderTitle": {
+    "message": "Urutkan menurut jenis hadiah"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Aktifkan untuk farm beberapa jenis hadiah lebih dulu, dengan urutan yang Anda pilih."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Kampanye dengan jenis yang lebih tinggi di daftar ini didahulukan, sebelum Lalu menurut. Kampanye yang disematkan dan urutan game favorit tetap didahulukan."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Naikkan $1"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Turunkan $1"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 sekarang nomor $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "Hadiah langganan"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Lebih sedikit saluran dari yang di bawah"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Jenis hadiah: $1"
   },
   "queueEditFavourites": {
     "message": "Ubah"

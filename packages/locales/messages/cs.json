@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Emotikony"
   },
+  "rewardKindOrderTitle": {
+    "message": "Řadit podle typu odměny"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Zapněte, chcete-li nejdříve farmit některé typy odměn v pořadí, které si zvolíte."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Kampaně s typem výše v tomto seznamu jdou první, před Poté podle. Připnuté kampaně a pořadí oblíbených her mají přednost."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Posunout $1 nahoru"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Posunout $1 dolů"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 je nyní na pozici $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "Odměny za předplatné"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Méně kanálů než ty pod ní"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Typ odměny: $1"
   },
   "queueEditFavourites": {
     "message": "Upravit"

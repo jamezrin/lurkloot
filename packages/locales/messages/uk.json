@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Емоути"
   },
+  "rewardKindOrderTitle": {
+    "message": "Сортувати за типом нагороди"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Увімкніть, щоб спочатку фармити деякі типи нагород у порядку, який ви оберете."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Кампанії з типом вище в цьому списку йдуть першими, перед пунктом «Потім за». Закріплені кампанії та порядок улюблених ігор, як і раніше, мають пріоритет."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Підняти $1"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Опустити $1"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 тепер має номер $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "Нагороди за підписку"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Менше каналів, ніж у тих, що нижче"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Тип нагороди: $1"
   },
   "queueEditFavourites": {
     "message": "Редагувати"

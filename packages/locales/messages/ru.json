@@ -1097,6 +1097,24 @@
   "rewardKindEmote": {
     "message": "Эмоуты"
   },
+  "rewardKindOrderTitle": {
+    "message": "Сортировать по типу награды"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Включите, чтобы сначала фармить некоторые типы наград в выбранном вами порядке."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Кампании с типом выше в этом списке идут первыми, перед пунктом «Затем по». Закреплённые кампании и порядок любимых игр по-прежнему идут первыми."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "Поднять $1"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "Опустить $1"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 теперь под номером $2."
+  },
   "subscriptionRewardsTitle": {
     "message": "Награды за подписку"
   },
@@ -2206,6 +2224,9 @@
   },
   "rankReasonAvailability": {
     "message": "Меньше каналов, чем у нижних"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Тип награды: $1"
   },
   "queueEditFavourites": {
     "message": "Изменить"
