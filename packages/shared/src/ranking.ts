@@ -86,10 +86,11 @@ function isRewardEarnableNow(
   )
     return false;
   if (reward.preconditionsMet !== false) return true;
-  // A cycle in the prerequisites never unlocks.
+  // A cycle in the prerequisites never unlocks. `visiting` holds only the
+  // path being followed, so two rewards sharing a prerequisite is no cycle.
   if (visiting.has(reward.id)) return false;
   visiting.add(reward.id);
-  return (reward.preconditionRewardIds ?? []).every((id) => {
+  const unlockable = (reward.preconditionRewardIds ?? []).every((id) => {
     const prerequisite = campaign.rewards.find((candidate) => candidate.id === id);
     if (!prerequisite) return false;
     return (
@@ -98,6 +99,8 @@ function isRewardEarnableNow(
       || isRewardEarnableNow(campaign, prerequisite, settings, now, visiting)
     );
   });
+  visiting.delete(reward.id);
+  return unlockable;
 }
 
 // The best kind, in its platform's reward type order (#1189), among the

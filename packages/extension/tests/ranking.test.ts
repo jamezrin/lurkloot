@@ -635,6 +635,39 @@ describe("rankCampaigns with a reward type order", () => {
     ]);
   });
 
+  it("counts a badge whose prerequisites share one", () => {
+    const locked = { preconditionsMet: false } as const;
+    const shared = campaign("shared-chain", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("d", "item"),
+        reward("c", "item", { ...locked, preconditionRewardIds: ["d"] }),
+        reward("b", "item", { ...locked, preconditionRewardIds: ["c"] }),
+        reward("r", "badge", { ...locked, preconditionRewardIds: ["c", "b"] }),
+      ],
+    });
+    expect(ids(rankCampaigns([loot, shared], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "shared-chain",
+      "loot",
+    ]);
+  });
+
+  it("does not count a badge in a prerequisite cycle", () => {
+    const locked = { preconditionsMet: false } as const;
+    const cyclic = campaign("cyclic", {
+      endsAt: new Date(now + 20 * hour).toISOString(),
+      rewards: [
+        reward("cyclic-item", "item"),
+        reward("x", "item", { ...locked, preconditionRewardIds: ["y"] }),
+        reward("y", "badge", { ...locked, preconditionRewardIds: ["x"] }),
+      ],
+    });
+    expect(ids(rankCampaigns([cyclic, loot], ordered(["badge", "emote", "item"]), now))).toEqual([
+      "loot",
+      "cyclic",
+    ]);
+  });
+
   it("does not count a badge behind a subscription reward", () => {
     const gated = campaign("gated-badge", {
       endsAt: new Date(now + 20 * hour).toISOString(),
