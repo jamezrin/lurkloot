@@ -782,6 +782,12 @@
   "preferKnownChannelsDescription": {
     "message": "Saat drop tersedia di beberapa saluran, pilih yang Anda ikuti atau ada di daftar pantau, bukan yang asing."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Selesaikan kampanye berdasarkan Hadiah untuk di-farm"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Menampilkan kampanye di Selesai begitu Anda memiliki semua hadiah yang termasuk dalam pilihan Hadiah untuk di-farm Anda, meskipun kampanye memiliki hadiah lain yang tidak Anda farm. Farming tidak terpengaruh."
+  },
   "farmingTabsDescription": {
     "message": "Kontrol farming lewat tab video. Kontrol per tab dinonaktifkan saat mode hemat tanpa tab aktif."
   },

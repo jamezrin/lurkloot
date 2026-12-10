@@ -680,6 +680,11 @@ export interface EngineSettings {
   postClaimHandoffMaxSeconds: number;
   skipUnfinishableRewards: boolean;
   deadlineSafetyMarginMinutes: number;
+  // Display only: list a campaign as Completed (Finished) once every reward its
+  // Rewards to farm choices cover is obtained, even with other rewards left
+  // that those choices skip. Off lists it there only when every reward is
+  // claimed. Nothing that farms or claims reads it (see campaignSection).
+  completedByRewardFilter: boolean;
   // Kill switch for the critical-failure detector and its popup prompt. On by
   // default; thresholds themselves are fixed constants in core.
   criticalFailurePromptEnabled: boolean;

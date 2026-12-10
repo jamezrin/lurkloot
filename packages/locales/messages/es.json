@@ -782,6 +782,12 @@
   "preferKnownChannelsDescription": {
     "message": "Cuando un drop está disponible en varios canales, elige uno que sigues o que está en tu lista de visualización antes que uno desconocido."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Terminar campañas según Recompensas a farmear"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Muestra una campaña en Completadas cuando tengas todas las recompensas que incluyen tus elecciones de Recompensas a farmear, aunque tenga otras recompensas que no farmeas. El farmeo no se ve afectado."
+  },
   "farmingTabsDescription": {
     "message": "Controles para farmeo con pestañas de vídeo. Los controles de pestaña se deshabilitan mientras el modo sin pestaña de bajo consumo está activo."
   },
