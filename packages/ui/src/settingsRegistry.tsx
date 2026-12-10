@@ -366,6 +366,20 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
               />
             ),
           },
+          // Display only, so saving it needs no tick.
+          {
+            id: "general.drops.completedByRewardFilter",
+            titleKey: "completedByRewardFilterTitle",
+            descriptionKey: "completedByRewardFilterDescription",
+            render: () => (
+              <SettingRow
+                title={t("completedByRewardFilterTitle")}
+                description={t("completedByRewardFilterDescription")}
+                checked={settings.completedByRewardFilter}
+                onChange={setFlag("completedByRewardFilter")}
+              />
+            ),
+          },
           {
             id: "general.drops.forgetExcluded",
             titleKey: "forgetExcludedTitle",

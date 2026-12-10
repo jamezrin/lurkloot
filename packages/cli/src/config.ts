@@ -68,6 +68,9 @@ export function defaultConfigJsonc(): string {
     // Prefer an Watchlist or followed channel over a bigger anonymous one
     // when picking who to farm a campaign on.
     "preferKnownChannels": ${json(defaults.preferKnownChannels)},
+    // The app's Completed list: also list a campaign once every reward the
+    // Rewards to farm choices cover is claimed. Display only.
+    "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
     "offlineRetryLimit": ${json(defaults.offlineRetryLimit)},
     // How often campaign discovery and watch state are refreshed (1-60 minutes).
     "pollIntervalMinutes": ${json(defaults.pollIntervalMinutes)},

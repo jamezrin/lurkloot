@@ -782,6 +782,12 @@
   "preferKnownChannelsDescription": {
     "message": "Quando un drop è disponibile su più canali, ne sceglie uno che segui o presente nella tua Lista di visione invece di uno sconosciuto."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Completa le campagne in base alle Ricompense da farmare"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Inserisce una campagna in Completate quando hai tutte le ricompense incluse nelle tue scelte Ricompense da farmare, anche se ha altre ricompense che non farmi. Il farming non viene influenzato."
+  },
   "farmingTabsDescription": {
     "message": "Controlli per farming con schede video. I controlli specifici delle schede sono disabilitati in modalità tabless a basso consumo."
   },

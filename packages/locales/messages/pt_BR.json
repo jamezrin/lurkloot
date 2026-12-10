@@ -782,6 +782,12 @@
   "preferKnownChannelsDescription": {
     "message": "Quando um drop está disponível em vários canais, escolhe um que você segue ou que está na sua Lista de visualização em vez de um desconhecido."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Concluir campanhas por Recompensas para farmar"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Lista a campanha em Concluídas assim que você tiver todas as recompensas incluídas nas suas escolhas de Recompensas para farmar, mesmo que ela tenha outras recompensas que você não farma. O farm não é afetado."
+  },
   "farmingTabsDescription": {
     "message": "Controles para farming com abas de vídeo. Controles específicos de aba ficam desativados no modo sem aba de baixo consumo."
   },

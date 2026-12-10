@@ -2093,7 +2093,11 @@ falls back to the Queue when the platform changes under it.
 
 `campaignSection` in `@lurkloot/shared/campaignFilters` puts every campaign in
 exactly one list — queue, skipped, upcoming, completed or expired — so a campaign
-is never missing from the popup and never in two places. The Queue groups its
+is never missing from the popup and never in two places. With the display-only
+`completedByRewardFilter` setting, a campaign whose farmed rewards are all
+obtained counts as completed too (see
+[`campaign-farmability-visibility.md`](campaign-farmability-visibility.md)).
+The Queue groups its
 rows by ranking tier, and Skipped rows carry the reason the engine gave plus the
 single action that resolves it. Changes that can affect the active scheduler
 target can request a targeted tick for the affected platform.
