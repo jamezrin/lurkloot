@@ -28,6 +28,7 @@ export {
   createActivityStream,
   createDiagnosticsExportRequest,
   formatActivityEvent,
+  formatActivityEventSegments,
   isActivityRequestCurrent,
   isDiagnosticsExportCurrent,
   isLatestActivityMutation,
@@ -37,6 +38,7 @@ export type {
   ActivityCard,
   ActivityCardIcon,
   ActivityCardTone,
+  ActivityTextSegment,
   DiagnosticsExportRequest,
 } from "./activity.logic";
 export type {

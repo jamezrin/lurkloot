@@ -10,7 +10,7 @@ import { openHttpsLink } from "./links";
 import { ImageWithFallback, Pill } from "./primitives";
 import {
   buildActivityTimeline,
-  formatActivityEvent,
+  formatActivityEventSegments,
   groupTimelineByDay,
   type TimelineBlock,
 } from "./activity.logic";
@@ -54,7 +54,19 @@ export const CompactActivityRow = React.memo(function CompactActivityRow({
         {formatEventTime(event.at)}
       </span>
       <span className="min-w-0 break-words text-zinc-600 dark:text-zinc-300">
-        {formatActivityEvent(event, t)}
+        {formatActivityEventSegments(event, t).map((segment, index) =>
+          segment.emphasis ? (
+            <b
+              key={index}
+              data-activity-name
+              className="font-semibold text-zinc-800 dark:text-zinc-100"
+            >
+              {segment.text}
+            </b>
+          ) : (
+            <React.Fragment key={index}>{segment.text}</React.Fragment>
+          ),
+        )}
       </span>
     </li>
   );
@@ -208,8 +220,16 @@ const RewardRow = React.memo(function RewardRow({ event }: { event: ActivityHist
             {formatClock(event.at)}
           </time>
         </div>
-        {view.subtitle ? (
-          <p className="truncate text-zinc-500 dark:text-zinc-400">{view.subtitle}</p>
+        {view.subtitleLead || view.subtitle ? (
+          <p className="truncate text-zinc-500 dark:text-zinc-400">
+            {view.subtitleLead ? (
+              <b data-activity-name className="font-semibold text-zinc-700 dark:text-zinc-200">
+                {view.subtitleLead}
+              </b>
+            ) : null}
+            {view.subtitleLead && view.subtitle ? " · " : null}
+            {view.subtitle}
+          </p>
         ) : null}
         {view.chips.length > 0 ? (
           <div className="mt-0.5 flex flex-wrap gap-1">

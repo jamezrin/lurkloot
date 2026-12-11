@@ -17,6 +17,7 @@ import {
   createActivityRequestScope,
   createActivityStream,
   formatActivityEvent,
+  formatActivityEventSegments,
   isActivityRequestCurrent,
   isDiagnosticsExportCurrent,
   isLatestActivityMutation,
@@ -295,6 +296,54 @@ describe("activity view model", () => {
       "activityFarmingStopped:Reward|Campaign|activityReasonRuntimeRestart:",
     );
     expect(t).toHaveBeenCalledWith("activityReasonRuntimeRestart");
+  });
+
+  it("splits out the campaign name wherever the translation places it", () => {
+    const messages: Record<string, string> = {
+      activityFarmingStarted: "De $2: empezó $1",
+      activityExtensionTakeoverStarted: "$1 takeover on $2",
+    };
+    const t = (key: string, substitutions?: string | string[]) => {
+      const values = Array.isArray(substitutions) ? substitutions : [substitutions ?? ""];
+      return messages[key]!.replace(/\$(\d)/g, (_, index) => values[Number(index) - 1] ?? "");
+    };
+    const started: ActivityHistoryRecord = {
+      id: "started",
+      at,
+      category: "activity",
+      code: "farming_started",
+      level: "info",
+      platform: "twitch",
+      data: {
+        campaignId: "campaign",
+        campaignName: "Rust\u0001 Drops",
+        rewardId: "reward",
+        rewardName: "Hat",
+      },
+    };
+    const takeover: ActivityHistoryRecord = {
+      id: "takeover",
+      at,
+      category: "activity",
+      code: "twitch_extension_action",
+      level: "info",
+      platform: "twitch",
+      data: { provider: "fortnite", action: "takeover_started", channel: "ninja" },
+    };
+
+    expect(formatActivityEventSegments(started, t)).toEqual([
+      { text: "De " },
+      { text: "Rust Drops", emphasis: true },
+      { text: ": empezó Hat" },
+    ]);
+    expect(formatActivityEvent(started, t)).toBe("De Rust\u0001 Drops: empezó Hat");
+    expect(formatActivityEventSegments(takeover, t)).toEqual([
+      { text: "Fortnite", emphasis: true },
+      { text: " takeover on ninja" },
+    ]);
+    expect(formatActivityEventSegments(event("plain"), (key) => key)).toEqual([
+      { text: "activityInterruption" },
+    ]);
   });
 
   it("formats managed page-context opens and closes with their reasons", () => {
