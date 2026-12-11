@@ -18,6 +18,9 @@ export interface RewardView {
   imageUrl?: string;
   // A second, smaller picture over the corner of the first: a drop's game.
   overlayImageUrl?: string;
+  // Where the reward came from, set apart ahead of the subtitle: a drop's game
+  // (its campaign when the game is unknown), an extension's game.
+  subtitleLead?: string;
   subtitle?: string;
   chips: RewardChip[];
   rarity?: string;
@@ -71,8 +74,11 @@ export function isRewardEvent(event: ActivityHistoryRecord): boolean {
 }
 
 function obtainedView(data: RewardObtainedData, t: TFunction): RewardView {
-  const via = sourceLabel(data);
-  const base = { imageUrl: data.imageUrl, subtitle: joined([via, data.channel]) };
+  const base = {
+    imageUrl: data.imageUrl,
+    subtitleLead: sourceLabel(data),
+    subtitle: data.channel,
+  };
   switch (data.kind) {
     case "challenge_card": {
       // Lower case: the rarity colours are keyed that way, whatever the platform sends.
@@ -146,7 +152,11 @@ export function buildRewardView(
         title: event.data.rewardName,
         imageUrl: event.data.rewardImageUrl,
         overlayImageUrl: event.data.gameImageUrl,
-        subtitle: joined([event.data.gameName, event.data.campaignName, event.data.channel]),
+        subtitleLead: event.data.gameName || event.data.campaignName,
+        subtitle: joined([
+          event.data.gameName ? event.data.campaignName : undefined,
+          event.data.channel,
+        ]),
         chips: [{ label: event.data.method }],
         linkUrl: event.data.campaignUrl,
         linkLabel: `${t("viewDropPage")}: ${event.data.campaignName}`,

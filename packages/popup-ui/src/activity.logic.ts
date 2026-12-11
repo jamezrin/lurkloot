@@ -283,9 +283,23 @@ function formatDisplayValue(value: string): string {
     .join(" ");
 }
 
+// A run of an activity sentence; `emphasis` marks a game or campaign name,
+// which the Activity view sets apart from the rest of the sentence.
+export type ActivityTextSegment = { text: string; emphasis?: true };
+
+// Wrap a name while the localized sentence is built around it, then split the
+// sentence on them, so a translation can put the name anywhere.
+const NAME_START = "\u0001";
+const NAME_END = "\u0002";
+
+function markName(value: string): string {
+  return `${NAME_START}${value.replaceAll(NAME_START, "").replaceAll(NAME_END, "")}${NAME_END}`;
+}
+
 function formatCurrentActivity(
   event: StoredEngineEvent & { category: "activity" },
   t: TFunction,
+  name: (value: string) => string = (value) => value,
 ): string {
   switch (event.code) {
     case "twitch_extension_action":
@@ -296,18 +310,18 @@ function formatCurrentActivity(
           sprite_captured: "activityExtensionSpriteCaptured",
           takeover_started: "activityExtensionTakeoverStarted",
         }[event.data.action],
-        [event.data.provider === "nopixel" ? "NoPixelV" : "Fortnite", event.data.channel],
+        [name(event.data.provider === "nopixel" ? "NoPixelV" : "Fortnite"), event.data.channel],
       );
     case "farming_started":
-      return t("activityFarmingStarted", [event.data.rewardName, event.data.campaignName]);
+      return t("activityFarmingStarted", [event.data.rewardName, name(event.data.campaignName)]);
     case "farming_stopped":
       return t("activityFarmingStopped", [
         event.data.rewardName,
-        event.data.campaignName,
+        name(event.data.campaignName),
         formatStopReason(event.data.reason, t),
       ]);
     case "reward_claimed":
-      return t("activityRewardClaimed", [event.data.rewardName, event.data.campaignName]);
+      return t("activityRewardClaimed", [event.data.rewardName, name(event.data.campaignName)]);
     case "interruption": {
       const reason = formatStopReason(event.data.reason, t);
       return event.data.detail
@@ -372,6 +386,24 @@ function formatCurrentActivity(
 export function formatActivityEvent(event: ActivityHistoryRecord, t: TFunction): string {
   if ("legacy" in event || event.category === "diagnostic") return event.message;
   return formatCurrentActivity(event, t);
+}
+
+// formatActivityEvent's sentence, split so the names in it can be styled.
+export function formatActivityEventSegments(
+  event: ActivityHistoryRecord,
+  t: TFunction,
+): ActivityTextSegment[] {
+  if ("legacy" in event || event.category === "diagnostic") return [{ text: event.message }];
+  const [lead = "", ...named] = formatCurrentActivity(event, t, markName).split(NAME_START);
+  const segments: ActivityTextSegment[] = lead ? [{ text: lead }] : [];
+  for (const part of named) {
+    const end = part.indexOf(NAME_END);
+    const text = end === -1 ? part : part.slice(0, end);
+    const rest = end === -1 ? "" : part.slice(end + NAME_END.length);
+    if (text) segments.push({ text, emphasis: true });
+    if (rest) segments.push({ text: rest });
+  }
+  return segments;
 }
 
 export function buildActivityCard(
