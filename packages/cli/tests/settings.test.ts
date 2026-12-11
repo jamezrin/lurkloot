@@ -688,3 +688,17 @@ describe("subscription marks in the CLI config", () => {
     expect(settings.platform.kick.subscribedRewardMarks).toEqual([]);
   });
 });
+
+describe("hidden Completed campaigns in the CLI config", () => {
+  it("accepts and normalizes hiddenCompletedCampaignIds on both platforms", () => {
+    const settings = parseCliSettings({
+      platform: {
+        twitch: { hiddenCompletedCampaignIds: [" done ", "done", "", "Other"] },
+        kick: {},
+      },
+    });
+
+    expect(settings.platform.twitch.hiddenCompletedCampaignIds).toEqual(["done", "Other"]);
+    expect(settings.platform.kick.hiddenCompletedCampaignIds).toEqual([]);
+  });
+});

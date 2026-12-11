@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Kampanye masuk ke sini jika berakhir sebelum selesai."
   },
+  "completedHide": {
+    "message": "Sembunyikan dari Selesai"
+  },
+  "completedUnhide": {
+    "message": "Tampilkan di Selesai"
+  },
+  "completedHideAll": {
+    "message": "Sembunyikan semua"
+  },
+  "completedHidden": {
+    "message": "Tersembunyi"
+  },
+  "completedUnhideAll": {
+    "message": "Tampilkan semua"
+  },
   "settingsTitle": {
     "message": "Pengaturan"
   },

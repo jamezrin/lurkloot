@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Kampaně se sem přesunou, když skončí nedokončené."
   },
+  "completedHide": {
+    "message": "Skrýt z Dokončených"
+  },
+  "completedUnhide": {
+    "message": "Zobrazit v Dokončených"
+  },
+  "completedHideAll": {
+    "message": "Skrýt vše"
+  },
+  "completedHidden": {
+    "message": "Skryté"
+  },
+  "completedUnhideAll": {
+    "message": "Zobrazit vše"
+  },
   "settingsTitle": {
     "message": "Nastavení"
   },

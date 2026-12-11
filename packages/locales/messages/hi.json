@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "अधूरे खत्म होने पर कैंपेन यहाँ आते हैं।"
   },
+  "completedHide": {
+    "message": "पूर्ण से छिपाएँ"
+  },
+  "completedUnhide": {
+    "message": "पूर्ण में दिखाएँ"
+  },
+  "completedHideAll": {
+    "message": "सभी छिपाएँ"
+  },
+  "completedHidden": {
+    "message": "छिपे हुए"
+  },
+  "completedUnhideAll": {
+    "message": "सभी दिखाएँ"
+  },
   "settingsTitle": {
     "message": "सेटिंग्स"
   },

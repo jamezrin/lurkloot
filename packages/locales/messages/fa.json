@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "کمپین‌هایی که پیش از تکمیل تمام شوند، اینجا نمایش داده می‌شوند."
   },
+  "completedHide": {
+    "message": "پنهان کردن از تکمیل‌شده"
+  },
+  "completedUnhide": {
+    "message": "نمایش در تکمیل‌شده"
+  },
+  "completedHideAll": {
+    "message": "پنهان کردن همه"
+  },
+  "completedHidden": {
+    "message": "پنهان‌شده"
+  },
+  "completedUnhideAll": {
+    "message": "نمایش همه"
+  },
   "settingsTitle": {
     "message": "تنظیمات"
   },

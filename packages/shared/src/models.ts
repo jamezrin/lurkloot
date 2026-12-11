@@ -579,6 +579,10 @@ export interface PlatformSettings {
   // subscribed. Lurkloot then treats that reward's subscription as detected
   // (docs/superpowers/specs/2026-10-03-subscription-marks-design.md).
   subscribedRewardMarks?: string[];
+  // Finished campaigns the user hid from Completed (#1238). Display only: the
+  // engine never reads it, and an id stops hiding its campaign once that
+  // campaign is no longer finished.
+  hiddenCompletedCampaignIds?: string[];
   // Join the chat of every channel watched tablessly on this platform, so the
   // account appears in its chatter list. Off by default. Providers that need
   // chat presence (NoPixelV) join it regardless.

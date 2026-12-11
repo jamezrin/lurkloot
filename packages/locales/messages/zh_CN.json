@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "活动未完成即结束时会出现在这里。"
   },
+  "completedHide": {
+    "message": "从已完成中隐藏"
+  },
+  "completedUnhide": {
+    "message": "在已完成中显示"
+  },
+  "completedHideAll": {
+    "message": "全部隐藏"
+  },
+  "completedHidden": {
+    "message": "已隐藏"
+  },
+  "completedUnhideAll": {
+    "message": "全部显示"
+  },
   "settingsTitle": {
     "message": "设置"
   },
