@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "Руководство пользователя"
   },
+  "openInTab": {
+    "message": "Открыть во вкладке"
+  },
   "openSettings": {
     "message": "Открыть настройки"
   },

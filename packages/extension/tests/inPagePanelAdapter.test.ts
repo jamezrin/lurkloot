@@ -28,6 +28,7 @@ describe("in-page panel adapter", () => {
     "getPendingChangelogVersion",
     "dismissPendingChangelogVersion",
     "changelogUrl",
+    "openInTab",
   ])("does not expose %s", (member) => {
     expect(createInPagePanelAdapter()).not.toHaveProperty(member);
   });

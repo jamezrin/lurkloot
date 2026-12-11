@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "ユーザーガイド"
   },
+  "openInTab": {
+    "message": "タブで開く"
+  },
   "openSettings": {
     "message": "設定を開く"
   },

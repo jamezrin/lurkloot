@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "Uživatelská příručka"
   },
+  "openInTab": {
+    "message": "Otevřít na kartě"
+  },
   "openSettings": {
     "message": "Otevřít nastavení"
   },

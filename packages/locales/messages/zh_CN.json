@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "用户指南"
   },
+  "openInTab": {
+    "message": "在标签页中打开"
+  },
   "openSettings": {
     "message": "打开设置"
   },

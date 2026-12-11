@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "Kullanıcı kılavuzu"
   },
+  "openInTab": {
+    "message": "Sekmede aç"
+  },
   "openSettings": {
     "message": "Ayarları aç"
   },

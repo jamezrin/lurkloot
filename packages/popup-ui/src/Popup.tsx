@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
-import { RotateCcw } from "lucide-react";
+import { Maximize2, RotateCcw } from "lucide-react";
 import type {
   ActivityPage,
   ActivitySessionsPage,
@@ -185,8 +185,9 @@ export interface PopupTourFrame {
 }
 
 /** A full-window frame instead of the popup's fixed 720x600 one, for a host
- * that runs in a whole browser tab (the CLI app). The same views render in
- * it; the host can add destinations of its own to the rail. */
+ * that runs in a whole browser tab (the CLI app, the extension's app tab). The
+ * same views render in it; the host can add destinations of its own to the
+ * rail. */
 export interface PopupWindowFrame {
   // The host's own destinations, after Activity and Settings in the rail.
   hostViews?: readonly PopupHostView[];
@@ -1913,6 +1914,11 @@ export function PopupFrame({
                           {/* A window frame's refresh sits in its header. */}
                           {windowFrame ? null : (
                             <div className="flex shrink-0 items-center gap-0.5">
+                              {adapter.openInTab ? (
+                                <IconButton label={t("openInTab")} onClick={adapter.openInTab}>
+                                  <Maximize2 size={15} />
+                                </IconButton>
+                              ) : null}
                               {refreshButton}
                             </div>
                           )}
