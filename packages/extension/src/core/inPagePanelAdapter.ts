@@ -24,6 +24,8 @@ import { createRuntimeRequestSender } from "./runtimeRequests";
 //                      Update notices belong to the toolbar popup.
 //   getPendingOnboarding / dismissPendingOnboarding
 //                      The first-run tour belongs to the toolbar popup.
+//   openInTab          The app tab carries every action, the ones above
+//                      included, so its way in is the toolbar popup's too.
 //   compatibilityRegistry / resolveCompatibility
 //                      Only the settings view needs these, and the panel is
 //                      read-mostly. Leaving them out keeps @lurkloot/core out
