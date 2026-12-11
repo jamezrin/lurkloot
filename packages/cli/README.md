@@ -121,7 +121,7 @@ Supported `settings` keys: `autoClaim`, `priorityMode`,
 `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
 `enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
 `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
-`categories`, `favouriteCategories`, `blockedCategories`, plus Twitch's
+`categories`, `favouriteCategories`, `blockedCategories`, `hiddenCompletedCampaignIds`, plus Twitch's
 `autoClaimChannelPoints` and Kick's `autoClaimChallenges`.
 
 Campaign order has three layers, and only the last one is automatic:

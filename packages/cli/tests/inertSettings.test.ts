@@ -99,7 +99,9 @@ type Backing =
   // Needs an adapter feature, checked against the CLI's built adapters below.
   | { feature: AdapterFeature; platforms: readonly Platform[] }
   // Accepted only so the config parser can warn that it is ignored.
-  | { parserWarning: string };
+  | { parserWarning: string }
+  // Read only by the app UI that `lurkloot serve` serves; farming never reads it.
+  | { appUi: string };
 
 const engine = (reason: string): Backing => ({ engine: reason });
 const PER_PLATFORM: Record<string, Backing> = {
@@ -116,6 +118,7 @@ const PER_PLATFORM: Record<string, Backing> = {
   favouriteCategories: engine("scheduler campaign priority and CLI live discovery games"),
   blockedCategories: engine("scheduler campaign filter"),
   subscribedRewardMarks: engine("scheduler subscription detection"),
+  hiddenCompletedCampaignIds: { appUi: "Completed list" },
 };
 const BACKING: Record<string, Backing> = {
   autoClaim: engine("claim service"),

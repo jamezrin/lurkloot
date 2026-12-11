@@ -715,3 +715,12 @@ describe("subscription marks in the generated config", () => {
     expect(config.settings.platform.kick.subscribedRewardMarks).toEqual([]);
   });
 });
+
+describe("hidden Completed campaigns in the generated config", () => {
+  it("lists hiddenCompletedCampaignIds for both platforms", () => {
+    const config = parseJsonc(defaultConfigJsonc());
+
+    expect(config.settings.platform.twitch.hiddenCompletedCampaignIds).toEqual([]);
+    expect(config.settings.platform.kick.hiddenCompletedCampaignIds).toEqual([]);
+  });
+});
