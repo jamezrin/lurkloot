@@ -12,7 +12,7 @@ A campaign may be in the popup, just not where you expect:
 - **Skipped**, at the bottom of the Queue, with the reason it is not farmed.
 - **Action required**, if it needs a subscription or a choice.
 - **Upcoming**, if it has not started yet.
-- **Completed**, if every reward is claimed, or it ended. A finished campaign you hid is under **Hidden**, at the bottom of **Finished**.
+- **Completed**, if every reward is claimed, or it ended. A finished or expired campaign you hid is under **Hidden**, at the bottom of that tab.
 
 ## Check your filters
 

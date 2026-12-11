@@ -49,20 +49,20 @@ function view(source: DropCampaign, hiddenIds: string[] = []): CampaignView {
 }
 
 describe("setCompletedHidden", () => {
-  const finished = new Set(["a", "b", "c"]);
+  const terminal = new Set(["a", "b", "c"]);
 
   it("adds hidden campaigns once, in the order they were hidden", () => {
-    expect(setCompletedHidden(["a"], finished, ["b", "a", "b"], true)).toEqual(["a", "b"]);
+    expect(setCompletedHidden(["a"], terminal, ["b", "a", "b"], true)).toEqual(["a", "b"]);
   });
 
   it("removes campaigns shown again", () => {
-    expect(setCompletedHidden(["a", "b", "c"], finished, ["b", "c"], false)).toEqual(["a"]);
+    expect(setCompletedHidden(["a", "b", "c"], terminal, ["b", "c"], false)).toEqual(["a"]);
   });
 
-  it("drops ids that are no longer finished, and never hides an unfinished campaign", () => {
-    // "gone" left the platform's list; "x" is not finished (it came back to Drops).
-    expect(setCompletedHidden(["gone", "a"], finished, ["x", "c"], true)).toEqual(["a", "c"]);
-    expect(setCompletedHidden(["gone", "a"], finished, ["a"], false)).toEqual([]);
+  it("drops ids that are no longer terminal, and never hides an unfinished campaign", () => {
+    // "gone" left the platform's list; "x" is not finished or expired (it came back to Drops).
+    expect(setCompletedHidden(["gone", "a"], terminal, ["x", "c"], true)).toEqual(["a", "c"]);
+    expect(setCompletedHidden(["gone", "a"], terminal, ["a"], false)).toEqual([]);
   });
 });
 
@@ -87,14 +87,18 @@ describe("hidden Completed campaigns in settings", () => {
 });
 
 describe("hidden flag on campaign views", () => {
-  it("marks only a finished campaign the user hid", () => {
+  it("marks a finished or expired campaign the user hid", () => {
     expect(view(campaign("done", true), ["done"]).hidden).toBe(true);
     expect(view(campaign("done", true)).hidden).toBeUndefined();
+    const ended = view({ ...campaign("ended", false), status: "expired" }, ["ended"]);
+    expect(ended.section).toBe("expired");
+    expect(ended.hidden).toBe(true);
   });
 
-  it("does not hide a listed campaign that is no longer finished", () => {
+  it("does not hide a listed campaign that is no longer finished or expired", () => {
     const again = view(campaign("again", false), ["again"]);
     expect(again.section).not.toBe("completed");
+    expect(again.section).not.toBe("expired");
     expect(again.hidden).toBeUndefined();
   });
 });
@@ -186,22 +190,67 @@ describe("hiding finished campaigns in Completed", () => {
     expect(onSetHidden).toHaveBeenLastCalledWith(["hidden"], false);
   });
 
-  it("offers no hide controls on Expired, and lists every row without a host that saves them", () => {
-    const expired = view({ ...campaign("ended", false), status: "expired" });
-    const container = mount([...campaigns, expired], vi.fn());
-    act(() =>
-      container.querySelector<HTMLButtonElement>('[data-completed-tab="expired"]')?.click(),
-    );
-    expect(rowIds(container, "expired")).toEqual(["ended"]);
-    expect(container.querySelector("[data-completed-hide]")).toBeNull();
-    expect(container.querySelector("[data-completed-hide-all]")).toBeNull();
-    expect(container.querySelector("[data-completed-hidden-toggle]")).toBeNull();
-
-    act(() => root?.unmount());
-    root = undefined;
+  it("lists every row without a host that saves them", () => {
     const readOnly = mount(campaigns);
     expect(rowIds(readOnly, "finished")).toEqual(["shown", "other", "hidden"]);
     expect(readOnly.querySelector("[data-completed-hide]")).toBeNull();
     expect(readOnly.querySelector("[data-completed-hidden-toggle]")).toBeNull();
+  });
+});
+
+describe("hiding expired campaigns in Completed", () => {
+  const hiddenIds = ["hidden-ended"];
+  const campaigns = [
+    view({ ...campaign("shown-ended", false), status: "expired" }, hiddenIds),
+    view({ ...campaign("other-ended", false), status: "expired" }, hiddenIds),
+    view({ ...campaign("hidden-ended", false), status: "expired" }, hiddenIds),
+  ];
+
+  it("lists hidden expired campaigns only in their own collapsed group, out of the tab count", () => {
+    const container = mount(campaigns, vi.fn());
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[data-completed-tab="expired"]')?.click(),
+    );
+
+    expect(rowIds(container, "expired")).toEqual(["shown-ended", "other-ended"]);
+    expect(container.querySelector('[data-completed-tab="expired"]')?.textContent).toContain("2");
+    const toggle = container.querySelector<HTMLButtonElement>("[data-completed-hidden-toggle]");
+    expect(toggle?.textContent).toContain("completedHidden");
+    expect(toggle?.textContent).toContain("1");
+    expect(rowIds(container, "hidden")).toEqual([]);
+
+    act(() => toggle?.click());
+    expect(rowIds(container, "hidden")).toEqual(["hidden-ended"]);
+  });
+
+  it("hides one expired row, every expired row, or shows hidden ones again", () => {
+    const onSetHidden = vi.fn();
+    const container = mount(campaigns, onSetHidden);
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[data-completed-tab="expired"]')?.click(),
+    );
+
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>('[data-campaign-id="other-ended"] [data-completed-hide]')
+        ?.click(),
+    );
+    expect(onSetHidden).toHaveBeenLastCalledWith(["other-ended"], true);
+
+    act(() => container.querySelector<HTMLButtonElement>("[data-completed-hide-all]")?.click());
+    expect(onSetHidden).toHaveBeenLastCalledWith(["shown-ended", "other-ended"], true);
+
+    act(() =>
+      container.querySelector<HTMLButtonElement>("[data-completed-hidden-toggle]")?.click(),
+    );
+    const unhide = container.querySelector<HTMLButtonElement>(
+      '[data-campaign-id="hidden-ended"] [data-completed-hide]',
+    );
+    expect(unhide?.getAttribute("aria-label")).toBe("completedUnhide");
+    act(() => unhide?.click());
+    expect(onSetHidden).toHaveBeenLastCalledWith(["hidden-ended"], false);
+
+    act(() => container.querySelector<HTMLButtonElement>("[data-completed-unhide-all]")?.click());
+    expect(onSetHidden).toHaveBeenLastCalledWith(["hidden-ended"], false);
   });
 });

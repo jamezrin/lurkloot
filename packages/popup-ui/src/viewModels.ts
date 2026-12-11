@@ -351,7 +351,7 @@ export function campaignViewFromCampaign(
     rankTier: settings ? campaignRankTier(campaign, settings) : "strategy",
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
     section,
-    ...(section === "completed"
+    ...((section === "completed" || section === "expired")
     && settings?.platform[campaign.platform].hiddenCompletedCampaignIds?.includes(campaign.id)
       ? { hidden: true }
       : {}),

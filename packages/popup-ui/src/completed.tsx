@@ -15,6 +15,10 @@ type CompletedTab = "finished" | "expired";
 const TEXT_ACTION_CLASS =
   "shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:bg-[var(--ink-soft)] hover:decoration-current dark:text-zinc-200 dark:decoration-zinc-600";
 
+function isTerminalSection(section: CampaignView["section"]): boolean {
+  return section === "completed" || section === "expired";
+}
+
 /** Campaigns that are over, kept out of the queue and out of the ranking.
  *
  * Each row carries exactly one terminal state (#569): no progress, no rank, no
@@ -22,9 +26,9 @@ const TEXT_ACTION_CLASS =
  * campaign is not waiting for anything, so nothing here may suggest it is.
  * Rewards still expand, which is the reason to come back to this view at all.
  *
- * Finished rows can be hidden (#1238). Hiding only changes this list: the
- * platform's own record is untouched, and the hidden rows stay one click away
- * in a group of their own. */
+ * Finished and Expired rows can be hidden (#1238). Hiding only changes this
+ * list: the platform's own record is untouched, and the hidden rows stay one
+ * click away in a group of their own on that tab. */
 export function CompletedPanel({
   campaigns,
   gameMap,
@@ -55,18 +59,29 @@ export function CompletedPanel({
       ),
     [campaigns, canHide],
   );
-  const hidden = useMemo(
+  const expired = useMemo(
+    () =>
+      campaigns.filter(
+        (campaign) => campaign.section === "expired" && !(canHide && campaign.hidden),
+      ),
+    [campaigns, canHide],
+  );
+  const hiddenFinished = useMemo(
     () =>
       canHide
         ? campaigns.filter((campaign) => campaign.section === "completed" && campaign.hidden)
         : [],
     [campaigns, canHide],
   );
-  const expired = useMemo(
-    () => campaigns.filter((campaign) => campaign.section === "expired"),
-    [campaigns],
+  const hiddenExpired = useMemo(
+    () =>
+      canHide
+        ? campaigns.filter((campaign) => campaign.section === "expired" && campaign.hidden)
+        : [],
+    [campaigns, canHide],
   );
   const rows = tab === "finished" ? finished : expired;
+  const hidden = tab === "finished" ? hiddenFinished : hiddenExpired;
 
   // A focus request can name a campaign in either list (the status strip links
   // to a campaign that may have finished since), so follow it to its tab.
@@ -74,7 +89,10 @@ export function CompletedPanel({
     if (!focus) return;
     if (expired.some((campaign) => campaign.id === focus.id)) setTab("expired");
     else if (finished.some((campaign) => campaign.id === focus.id)) setTab("finished");
-    else if (hidden.some((campaign) => campaign.id === focus.id)) {
+    else if (hiddenExpired.some((campaign) => campaign.id === focus.id)) {
+      setTab("expired");
+      setShowHidden(true);
+    } else if (hiddenFinished.some((campaign) => campaign.id === focus.id)) {
       setTab("finished");
       setShowHidden(true);
     }
@@ -98,7 +116,7 @@ export function CompletedPanel({
         }
         onRefreshCampaign={onRefreshCampaign}
         onToggleHidden={
-          onSetHidden && campaign.section === "completed"
+          onSetHidden && isTerminalSection(campaign.section)
             ? () => void onSetHidden([campaign.id], !campaign.hidden)
             : undefined
         }
@@ -126,13 +144,13 @@ export function CompletedPanel({
           }))}
           onChange={(value: CompletedTab) => setTab(value)}
         />
-        {canHide && tab === "finished" && finished.length > 0 ? (
+        {canHide && rows.length > 0 ? (
           <button
             type="button"
             data-completed-hide-all
             onClick={() =>
               void onSetHidden!(
-                finished.map((campaign) => campaign.id),
+                rows.map((campaign) => campaign.id),
                 true,
               )
             }
@@ -153,7 +171,7 @@ export function CompletedPanel({
         </div>
       )}
 
-      {canHide && tab === "finished" && hidden.length > 0 ? (
+      {canHide && hidden.length > 0 ? (
         <div data-queue-group="hidden" className="space-y-1">
           <div className="flex items-center gap-1">
             <button

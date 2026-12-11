@@ -113,8 +113,8 @@ export type CampaignCardProps = {
   terminal?: boolean;
   pinned?: boolean;
   onPin?: () => void;
-  // Hides a finished row from Completed, or shows a hidden one again. Only
-  // Completed passes it.
+  // Hides a finished or expired row from Completed, or shows a hidden one
+  // again. Only Completed passes it.
   onToggleHidden?: () => void;
   // Why the ranking put this row where it is, shown among the facts. Only the
   // queue passes it: nothing else on screen is ranked.

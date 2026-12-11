@@ -1593,7 +1593,7 @@ export function PopupFrame({
     // Both tabs of that view, so the rail's number matches what it opens onto.
     completed: campaigns.filter(
       (campaign) =>
-        (campaign.section === "completed" && !campaign.hidden) || campaign.section === "expired",
+        (campaign.section === "completed" || campaign.section === "expired") && !campaign.hidden,
     ).length,
     games:
       settings.platform[platform].categoryMode === "all"
@@ -1656,7 +1656,10 @@ export function PopupFrame({
                 settings.platform[platform].hiddenCompletedCampaignIds ?? [],
                 new Set(
                   campaigns
-                    .filter((campaign) => campaign.section === "completed")
+                    .filter(
+                      (campaign) =>
+                        campaign.section === "completed" || campaign.section === "expired",
+                    )
                     .map((campaign) => campaign.id),
                 ),
                 ids,
