@@ -99,7 +99,7 @@ export function TooltipScope({ children }: { children: React.ReactNode }): React
                     />
                   </Tooltip.Popup>
                 ) : (
-                  <Tooltip.Popup className="max-w-[16rem] whitespace-pre-line rounded-md bg-zinc-900 px-2 py-1 text-[11px] font-medium leading-snug text-white transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none dark:bg-zinc-100 dark:text-zinc-900">
+                  <Tooltip.Popup className="max-w-[16rem] whitespace-pre-line rounded-md bg-zinc-900 px-2 py-1 text-body font-medium leading-snug text-white transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none dark:bg-zinc-100 dark:text-zinc-900">
                     {payload && "text" in payload ? payload.text : null}
                   </Tooltip.Popup>
                 )}

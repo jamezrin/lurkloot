@@ -93,7 +93,7 @@ export function WatchSourcePriority({
     "flex size-6 shrink-0 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-text)] disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-zinc-700 dark:hover:text-zinc-100";
   return (
     <div className="space-y-2">
-      <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+      <p className="text-body leading-relaxed text-zinc-500 dark:text-zinc-400">
         {t("watchSourcePriorityDescription")}
       </p>
       <ol aria-label={t("watchSourcePriorityTitle")} className="list-none space-y-1">
@@ -107,12 +107,12 @@ export function WatchSourcePriority({
             >
               <span
                 aria-hidden="true"
-                className="w-4 shrink-0 text-end font-mono text-[11px] font-semibold tabular-nums text-zinc-400"
+                className="w-4 shrink-0 text-end font-mono text-body font-semibold tabular-nums text-zinc-400"
               >
                 {index + 1}
               </span>
               <Icon size={14} aria-hidden className="shrink-0 text-zinc-500 dark:text-zinc-400" />
-              <span className="min-w-0 flex-1 text-[12px] font-semibold text-zinc-800 dark:text-zinc-100">
+              <span className="min-w-0 flex-1 text-label font-semibold text-zinc-800 dark:text-zinc-100">
                 {t(WATCH_SOURCE_NAME_KEYS[source])}
               </span>
               {(["up", "down"] as const).map((direction) => (
@@ -149,7 +149,7 @@ export function WatchSourcePriority({
       </ol>
       <button
         type="button"
-        className="ms-auto flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)] dark:hover:bg-zinc-800"
+        className="ms-auto flex items-center gap-1.5 rounded-lg px-2 py-1 text-body font-medium text-zinc-500 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)] dark:hover:bg-zinc-800"
         onClick={() => {
           setAnnouncement(t("watchSourcePriorityResetDone"));
           void onChange([...DEFAULT_WATCH_SOURCE_PRIORITY[platform]]);
@@ -196,16 +196,16 @@ export function WatchSourcePlace({
         {named ? (
           <div
             data-watch-source-place-name
-            className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+            className="mb-0.5 flex items-center gap-1.5 text-body font-semibold text-zinc-500 dark:text-zinc-400"
           >
             <Icon size={12} aria-hidden className="shrink-0" />
             {t(WATCH_SOURCE_NAME_KEYS[source])}
           </div>
         ) : null}
-        <div className="text-[12px] font-medium text-zinc-800 dark:text-zinc-100">
+        <div className="text-label font-medium text-zinc-800 dark:text-zinc-100">
           {t("watchSourcePlace", [String(index + 1), String(shown.length)])}
         </div>
-        <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+        <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
           {before.length === 0
             ? t("watchSourcePlaceFirst")
             : t("watchSourcePlaceAfter", before.join(", "))}
@@ -214,7 +214,7 @@ export function WatchSourcePlace({
       <button
         type="button"
         onClick={onChangeOrder}
-        className="shrink-0 rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-text)] hover:border-[var(--accent-ring)] dark:border-zinc-700"
+        className="shrink-0 rounded-full border border-zinc-200 px-2.5 py-1 text-body font-semibold text-[var(--accent-text)] hover:border-[var(--accent-ring)] dark:border-zinc-700"
       >
         {t("watchSourceChangeOrderShort")}
       </button>

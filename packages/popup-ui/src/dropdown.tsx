@@ -105,7 +105,7 @@ export function Dropdown<T extends string>({
                   key={option.value}
                   value={option.value}
                   data-value={option.value}
-                  className="flex h-7 cursor-default select-none items-center gap-2 rounded-md px-2 text-[11.5px] text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[selected]:font-semibold data-[highlighted]:text-zinc-950 data-[selected]:text-zinc-950 dark:text-zinc-200 dark:data-[highlighted]:bg-zinc-800 dark:data-[highlighted]:text-white dark:data-[selected]:text-white"
+                  className="flex h-7 cursor-default select-none items-center gap-2 rounded-md px-2 text-body text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[selected]:font-semibold data-[highlighted]:text-zinc-950 data-[selected]:text-zinc-950 dark:text-zinc-200 dark:data-[highlighted]:bg-zinc-800 dark:data-[highlighted]:text-white dark:data-[selected]:text-white"
                 >
                   <Select.ItemText className="min-w-0 flex-1 truncate">
                     {option.label}

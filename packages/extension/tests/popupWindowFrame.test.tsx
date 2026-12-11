@@ -185,6 +185,23 @@ describe("popup frame", () => {
   });
 });
 
+describe("window frame type scale", () => {
+  it("marks the root element while a window frame is drawn, and clears it after", async () => {
+    // styles.css retunes the --fs-* type steps on :root[data-frame="window"],
+    // so menus portalled to the body follow the frame.
+    await mount({ windowFrame: {} });
+    expect(document.documentElement.dataset.frame).toBe("window");
+    act(() => root?.unmount());
+    root = undefined;
+    expect(document.documentElement.dataset.frame).toBeUndefined();
+  });
+
+  it("leaves the root element alone in the extension popup", async () => {
+    await mount({});
+    expect(document.documentElement.dataset.frame).toBeUndefined();
+  });
+});
+
 describe("open in tab", () => {
   const OPEN_IN_TAB = '[aria-label="[openInTab]"]';
 

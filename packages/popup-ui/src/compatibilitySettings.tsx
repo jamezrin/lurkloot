@@ -91,7 +91,7 @@ function LifecycleBadge({ lifecycle }: { lifecycle: CompatibilityLifecycle }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-semibold leading-none whitespace-nowrap",
+        "inline-flex items-center rounded-full px-1.5 py-0.5 text-micro font-semibold leading-none whitespace-nowrap",
         lifecycle === "recommended"
           ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
           : lifecycle === "legacy"
@@ -137,8 +137,8 @@ function CompatibilityRow({
     <div className="py-2">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-[12px] font-medium text-zinc-800 dark:text-zinc-100">{title}</div>
-          <div className="mt-0.5 text-[10px] leading-snug text-zinc-500 dark:text-zinc-400">
+          <div className="text-label font-medium text-zinc-800 dark:text-zinc-100">{title}</div>
+          <div className="mt-0.5 text-meta leading-snug text-zinc-500 dark:text-zinc-400">
             {description}
           </div>
         </div>
@@ -150,26 +150,26 @@ function CompatibilityRow({
         />
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-        <span className="text-[11px] font-medium text-zinc-700 dark:text-zinc-200">
+        <span className="text-body font-medium text-zinc-700 dark:text-zinc-200">
           {optionTitle(t, resolvedId)}
         </span>
         <LifecycleBadge lifecycle={lifecycle} />
         {automatic ? (
           component ? (
-            <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
+            <span className="text-meta text-zinc-400 dark:text-zinc-500">
               {t("compatibilityFromProfile")}
             </span>
           ) : null
         ) : (
-          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+          <span className="text-meta font-semibold text-amber-600 dark:text-amber-400">
             {t("compatibilityOverridden")}
           </span>
         )}
-        <code className="w-full truncate text-[10px] text-zinc-400 dark:text-zinc-500">
+        <code className="w-full truncate text-meta text-zinc-400 dark:text-zinc-500">
           {resolvedId}
         </code>
         {replacement ? (
-          <span className="w-full text-[10px] text-amber-600 dark:text-amber-400">
+          <span className="w-full text-meta text-amber-600 dark:text-amber-400">
             {t("compatibilityReplacedBy", optionTitle(t, replacement))}
           </span>
         ) : null}
@@ -271,7 +271,7 @@ export function PlatformCompatibilitySettings({
       )}
       <div className="py-2">
         {overridden ? (
-          <div className="mb-2 flex items-start gap-1.5 rounded-lg bg-amber-500/10 p-2 text-[10px] text-amber-700 dark:text-amber-300">
+          <div className="mb-2 flex items-start gap-1.5 rounded-lg bg-amber-500/10 p-2 text-meta text-amber-700 dark:text-amber-300">
             <TriangleAlert size={12} className="mt-0.5 shrink-0" />
             <span>{t("compatibilityOverrideWarning")}</span>
           </div>
@@ -280,7 +280,7 @@ export function PlatformCompatibilitySettings({
           type="button"
           disabled={!overridden}
           onClick={() => void onChange(automaticPatchFor(platform))}
-          className="flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2 py-1 text-[11px] font-semibold text-zinc-500 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40 dark:border-zinc-700"
+          className="flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2 py-1 text-body font-semibold text-zinc-500 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40 dark:border-zinc-700"
         >
           <RotateCcw size={12} />
           {t("compatibilityRestoreAutomatic")}

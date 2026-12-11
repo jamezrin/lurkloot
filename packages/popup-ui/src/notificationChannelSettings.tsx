@@ -8,10 +8,10 @@ import { usePopupRuntime, useT } from "./context";
 import { cn } from "./primitives";
 
 const FIELD_CLASS =
-  "w-full min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-800 outline-none focus-visible:border-[var(--accent-ring)] disabled:opacity-60 aria-[invalid=true]:border-red-500/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+  "w-full min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-body font-semibold text-zinc-800 outline-none focus-visible:border-[var(--accent-ring)] disabled:opacity-60 aria-[invalid=true]:border-red-500/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 const BUTTON_CLASS =
-  "shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
+  "shrink-0 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-body font-semibold text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
 
 // The generic copy for a failed test, which names the channel ($1). The
 // channel's own key covers a setup the service no longer accepts.
@@ -188,10 +188,10 @@ export function NotificationChannelSettings<C>({
 
   return (
     <div data-notification-channel={spec.id} className="py-2.5">
-      <div className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">
+      <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">
         {t(spec.titleKey)}
       </div>
-      <div className="mt-0.5 max-w-[46ch] text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+      <div className="mt-0.5 max-w-[60ch] text-body leading-snug text-zinc-500 dark:text-zinc-400">
         {t(spec.descriptionKey)}
       </div>
       {spec.fields.map((field, index) => (
@@ -230,7 +230,7 @@ export function NotificationChannelSettings<C>({
         data-notification-status
         aria-live="polite"
         className={cn(
-          "mt-1.5 text-[11px] leading-snug",
+          "mt-1.5 text-body leading-snug",
           status?.failed ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400",
         )}
       >

@@ -42,6 +42,45 @@
     Menlo, monospace;
 }
 
+/* The type scale: five steps, named for what they set, instead of a px value
+   per component. The popup keeps its compact 720px sizes; the window frame (the
+   app tab, `lurkloot serve`, the desktop app) fills a whole screen and reads
+   one size up. The steps resolve through --fs-* so the window can retune them
+   in one place. The window's values sit on the root element, which the Popup
+   marks with data-frame="window" while it draws the window frame, so menus
+   and tooltips portalled to the body follow the frame they belong to. An
+   attribute rather than :root:has(): the toolbar popup never draws the
+   window frame and must not pay for a root selector that watches the DOM.
+
+     micro  counts, badges, kbd hints
+     meta   secondary lines: times, channel names, hints
+     body   ordinary text and controls
+     label  row titles and nav items
+     title  card and section titles */
+@theme inline {
+  --text-micro: var(--fs-micro);
+  --text-meta: var(--fs-meta);
+  --text-body: var(--fs-body);
+  --text-label: var(--fs-label);
+  --text-title: var(--fs-title);
+}
+
+:root, :host {
+  --fs-micro: 9px;
+  --fs-meta: 10px;
+  --fs-body: 11px;
+  --fs-label: 12px;
+  --fs-title: 13px;
+}
+
+:root[data-frame="window"] {
+  --fs-micro: 10.5px;
+  --fs-meta: 11.5px;
+  --fs-body: 13px;
+  --fs-label: 13.5px;
+  --fs-title: 15px;
+}
+
 /* Lurkloot is flat and monochrome. Black ink is the only accent: primary
  * buttons, selections, switches, progress and the farming state all use it, and
  * it inverts to off-white on a dark ground. Surfaces are solid fills separated
@@ -76,7 +115,8 @@
   --surface: #ffffff;
   --surface-edge: #e4e4e7;
 
-  /* The rail is black in both themes. */
+  /* The rail is black in both themes: near-black in the dark one, a shade
+     above the page so it keeps an edge. */
   --rail-bg: #0a0a0a;
   --rail-edge: #1f1f1f;
   --rail-selected: #1f1f1f;
@@ -97,9 +137,11 @@
     --accent-softer: rgb(255 255 255 / 0.04);
     --surface: #111111;
     --surface-edge: #262626;
-    --rail-bg: #000000;
-    --rail-edge: #1a1a1a;
-    --rail-selected: #1c1c1c;
+    /* A shade above the page, with a visible edge: pure black against the
+       near-black page left the rail with no boundary. */
+    --rail-bg: #0f0f10;
+    --rail-edge: #232326;
+    --rail-selected: #232326;
     --platform-twitch-text: #c4a7ff;
     --platform-kick-text: #7bfd49;
   }

@@ -110,7 +110,7 @@ export function IdleWatchlistPanel({
         {streaks && tab === "streaks" ? null : (
           <span
             data-watchlist-count
-            className="font-mono text-[11px] text-zinc-400 tabular dark:text-zinc-500"
+            className="font-mono text-body text-zinc-400 tabular dark:text-zinc-500"
           >
             {streamers.length}/{IDLE_WATCHLIST_LIMIT}
           </span>
@@ -148,13 +148,15 @@ export function IdleWatchlistPanel({
                   full ? "watchlistFull" : "watchlistAddPlaceholder",
                   String(IDLE_WATCHLIST_LIMIT),
                 )}
-                className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[var(--accent-ring)] disabled:cursor-not-allowed disabled:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:disabled:bg-zinc-900/50"
+                className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-label leading-4 font-medium text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[var(--accent-ring)] disabled:cursor-not-allowed disabled:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:disabled:bg-zinc-900/50"
               />
               <button
                 type="submit"
                 data-watchlist-add
                 disabled={full || !value.trim()}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--ink)] px-3 text-xs font-semibold text-[var(--ink-contrast)] disabled:opacity-40"
+                // Until there is a name to add, an outlined button rather than a
+                // faded black slab, which read as broken rather than waiting.
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-label leading-4 font-semibold text-[var(--ink-contrast)] disabled:cursor-default disabled:border-zinc-200 disabled:bg-transparent disabled:text-zinc-400 dark:disabled:border-zinc-700 dark:disabled:text-zinc-500"
               >
                 <Plus size={13} aria-hidden /> {t("add")}
               </button>
@@ -163,7 +165,7 @@ export function IdleWatchlistPanel({
               <p
                 role="status"
                 data-watchlist-notice
-                className="px-1 text-[11px] text-amber-600 dark:text-amber-400"
+                className="px-1 text-body text-amber-600 dark:text-amber-400"
               >
                 {notice}
               </p>
@@ -184,10 +186,10 @@ export function IdleWatchlistPanel({
           ) : (
             <div data-tour="watchlist" className="space-y-1.5">
               <div className="flex items-center gap-2 pt-1">
-                <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">
                   {t("watchlistOrderTitle")}
                 </span>
-                <span className="truncate text-[10px] text-zinc-400 dark:text-zinc-500">
+                <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
                   {t("watchlistOrderHint")}
                 </span>
                 <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />

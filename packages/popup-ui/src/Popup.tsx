@@ -1,6 +1,14 @@
 import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
@@ -220,11 +228,13 @@ export const POPUP_FRAME_CLASS =
   "@container relative flex h-[600px] w-[720px] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
 const WINDOW_FRAME_CLASS =
   "@container relative flex h-dvh w-full overflow-clip [contain:strict] bg-zinc-50 dark:bg-zinc-950";
-// In the window frame, a view's title row and body share one centred column,
-// so a wide screen gets margins instead of rows stretched edge to edge. The
-// combined drops page is wider by its sidebar.
-const WINDOW_CONTENT_CLASS = "mx-auto w-full max-w-[60rem]";
-const WINDOW_DROPS_CONTENT_CLASS = "mx-auto w-full max-w-[120rem]";
+// In the window frame, a view's title row and body share one column, so a
+// wide screen gets a margin instead of rows stretched edge to edge. Every
+// page's column starts at the same edge, next to the sidebar, so the title
+// stays put when the page changes: centring columns of different widths made
+// it jump sideways. The combined drops page is wider by its two side cards.
+const WINDOW_CONTENT_CLASS = "w-full max-w-[64rem]";
+const WINDOW_DROPS_CONTENT_CLASS = "w-full max-w-[120rem]";
 type CombinedDropSection = "games" | "completed";
 const isCombinedDropSection = (view: PopupView): view is CombinedDropSection =>
   view === "games" || view === "completed";
@@ -443,6 +453,18 @@ export function PopupFrame({
   const wideViewport = useCombinedDropsViewport();
   const combineDropViews = Boolean(windowFrame?.combineDropViews) && wideViewport;
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed(windowFrame?.storage, wideViewport);
+  // The window frame's type steps are set on the root element (styles.css),
+  // so menus and tooltips portalled to the body read them too. Before paint,
+  // so the first frame is not drawn at the popup's sizes.
+  const inWindowFrame = Boolean(windowFrame);
+  useLayoutEffect(() => {
+    if (!inWindowFrame || typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.dataset.frame = "window";
+    return () => {
+      delete root.dataset.frame;
+    };
+  }, [inWindowFrame]);
   const viewTheHostShows = viewForHost(requestedView, hostCapabilities);
   const view: PopupView =
     combineDropViews && isCombinedDropSection(viewTheHostShows) ? "queue" : viewTheHostShows;
@@ -1922,11 +1944,21 @@ export function PopupFrame({
             them to ViewToolbar, which moves them into the slot here. */}
                         <div
                           className={cn(
-                            "flex shrink-0 items-center gap-2 px-3 pt-2.5",
-                            windowFrame && windowContentClass,
+                            "flex shrink-0 items-center",
+                            // Every page's title row is one height, whatever
+                            // controls it carries, so the content below
+                            // starts at the same line on every page.
+                            windowFrame
+                              ? cn("min-h-[52px] gap-3 px-4 pt-3", windowContentClass)
+                              : "gap-2 px-3 pt-2.5",
                           )}
                         >
-                          <h1 className="font-display shrink-0 truncate text-[15px] font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">
+                          <h1
+                            className={cn(
+                              "font-display shrink-0 truncate font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50",
+                              windowFrame ? "text-[19px]" : "text-[15px]",
+                            )}
+                          >
                             {viewTitle}
                           </h1>
                           <div
@@ -1962,8 +1994,8 @@ export function PopupFrame({
                           >
                             <div
                               className={cn(
-                                "space-y-2 p-3 pt-2",
-                                windowFrame && windowContentClass,
+                                "space-y-2 pt-2",
+                                windowFrame ? cn("px-4 pb-4", windowContentClass) : "px-3 pb-3",
                                 combinedDropsPage && "flex min-h-0 flex-1 flex-col",
                               )}
                             >

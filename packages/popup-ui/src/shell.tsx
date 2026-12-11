@@ -212,6 +212,32 @@ export function WorkspaceRail({
       .filter((source) => source !== "watch_streaks")
       .map((source) => items.find((item) => item.view === WATCH_SOURCE_VIEWS[source]))
       .filter((item): item is NavItem => Boolean(item));
+  const othersGroup = (
+    <NavGroup
+      labelKey="navGroupOthers"
+      showHeading={!sidebar}
+      items={inWatchOrder(OTHER_ITEMS)}
+      view={currentView}
+      platform={platform}
+      counts={counts}
+      liveView={liveView}
+      onViewChange={onViewChange}
+    />
+  );
+  const railLinks = (
+    <div className="flex flex-col gap-0.5">
+      {/* The platform's own inventory page: a way out of the popup rather than
+        a destination in it, so it sits with the other bottom entries and
+        carries an external-link mark instead of ever reading as current. */}
+      <RailLink
+        id="inventory"
+        label={t("openInventory")}
+        icon={Package}
+        onClick={onOpenInventory}
+      />
+      <RailLink id="guide" label={t("openGuide")} icon={BookOpen} onClick={onOpenGuide} />
+    </div>
+  );
   return (
     <RailModeContext.Provider value={mode}>
       <nav
@@ -230,7 +256,7 @@ export function WorkspaceRail({
         <div
           className={cn(
             "flex items-center gap-2 px-1",
-            sidebar ? "-mx-2 h-[58px] shrink-0 border-b border-[var(--rail-edge)] px-3" : "pt-0.5",
+            sidebar ? "-mx-2 h-[60px] shrink-0 border-b border-[var(--rail-edge)] px-3" : "pt-0.5",
             mode === "collapsed" && "justify-center px-0",
           )}
         >
@@ -260,6 +286,10 @@ export function WorkspaceRail({
           liveView={liveView}
           onViewChange={onViewChange}
         />
+        {/* The sidebar has room to spare and one page per entry, so the
+          Watchlist sits with Drops as a page of its own, under no heading:
+          a heading over a single entry only added noise. */}
+        {sidebar ? othersGroup : null}
         <NavGroup
           labelKey="navExtensions"
           tourId="rail-extensions"
@@ -270,30 +300,11 @@ export function WorkspaceRail({
           liveView={liveView}
           onViewChange={onViewChange}
         />
-        <NavGroup
-          labelKey="navGroupOthers"
-          items={inWatchOrder(OTHER_ITEMS)}
-          view={currentView}
-          platform={platform}
-          counts={counts}
-          liveView={liveView}
-          onViewChange={onViewChange}
-        />
+        {sidebar ? null : othersGroup}
 
         <div className="flex-1" />
 
-        <div className="flex flex-col gap-0.5">
-          {/* The platform's own inventory page: a way out of the popup rather than
-            a destination in it, so it sits with the other bottom entries and
-            carries an external-link mark instead of ever reading as current. */}
-          <RailLink
-            id="inventory"
-            label={t("openInventory")}
-            icon={Package}
-            onClick={onOpenInventory}
-          />
-          <RailLink id="guide" label={t("openGuide")} icon={BookOpen} onClick={onOpenGuide} />
-        </div>
+        {sidebar ? null : railLinks}
         <NavGroup
           items={FOOTER_ITEMS}
           view={currentView}
@@ -315,28 +326,30 @@ export function WorkspaceRail({
             ))}
           </div>
         ) : null}
+        {/* In the sidebar the ways out (inventory, guide) close the list,
+          under the app's own pages and apart from them. */}
+        {sidebar ? (
+          <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-3">{railLinks}</div>
+        ) : null}
         {onOpenChangelog ? (
           <button
             type="button"
             data-rail-link="changelog"
             onClick={onOpenChangelog}
             className={cn(
-              "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-[11px] font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
+              "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-body font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
               RAIL_FLEX[mode],
             )}
           >
             <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
             {t("railWhatsNew")}
-            <span className="ms-auto font-mono text-[10px] font-medium text-zinc-400">
+            <span className="ms-auto font-mono text-meta font-medium text-zinc-400">
               v{version}
             </span>
           </button>
         ) : (
           <div
-            className={cn(
-              "px-2 font-mono text-[10px] leading-tight text-zinc-500",
-              RAIL_BLOCK[mode],
-            )}
+            className={cn("px-2 font-mono text-meta leading-tight text-zinc-500", RAIL_BLOCK[mode])}
           >
             v{version}
           </div>
@@ -360,7 +373,7 @@ function SidebarToggle({ sidebar }: { sidebar: RailSidebar }): React.ReactElemen
       aria-controls="window-sidebar"
       onClick={sidebar.onToggleCollapsed}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg border-t border-[var(--rail-edge)] px-2 pt-2.5 pb-1 text-start text-[12px] font-medium text-zinc-500 outline-none transition-colors hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-label font-medium text-zinc-500 outline-none transition-colors hover:bg-white/[0.04] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
         sidebar.collapsed && "justify-center",
       )}
     >
@@ -368,7 +381,13 @@ function SidebarToggle({ sidebar }: { sidebar: RailSidebar }): React.ReactElemen
       {sidebar.collapsed ? null : <span className="truncate">{label}</span>}
     </button>
   );
-  return sidebar.collapsed ? <Tip label={label}>{button}</Tip> : button;
+  // The divider sits on its own row: on the button itself, the button's
+  // rounded corners bent its ends.
+  return (
+    <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-2">
+      {sidebar.collapsed ? <Tip label={label}>{button}</Tip> : button}
+    </div>
+  );
 }
 
 function RailLink({
@@ -390,7 +409,7 @@ function RailLink({
       data-rail-link={id}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-start text-[12px] font-medium text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-start text-label font-medium text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
         mode === "collapsed" && "justify-center",
       )}
     >
@@ -404,6 +423,7 @@ function RailLink({
 
 function NavGroup({
   labelKey,
+  showHeading = true,
   tourId,
   items,
   view,
@@ -413,6 +433,9 @@ function NavGroup({
   onViewChange,
 }: {
   labelKey?: string;
+  // Whether the group draws its label as a heading; it keeps it as a hook
+  // either way.
+  showHeading?: boolean;
   // The onboarding tour's anchor for the group.
   tourId?: string;
   liveView?: PopupView;
@@ -430,10 +453,10 @@ function NavGroup({
   if (visible.length === 0) return null;
   return (
     <div data-rail-group={labelKey} data-tour={tourId} className="flex flex-col gap-0.5">
-      {labelKey ? (
+      {labelKey && showHeading ? (
         <div
           className={cn(
-            "px-2 pb-1 text-[10.5px] font-medium tracking-[0.01em] text-zinc-500",
+            "px-2 pb-1 text-meta font-medium tracking-[0.01em] text-zinc-500",
             RAIL_BLOCK[mode],
           )}
         >
@@ -476,6 +499,17 @@ function NavButton({
   const t = useT();
   const mode = React.useContext(RailModeContext);
   const collapsed = mode === "collapsed";
+  const expanded = mode === "expanded";
+  const liveDot = (placement: string) => (
+    <Tip label={t("navWatchingNow")}>
+      <span
+        data-rail-live
+        role="img"
+        aria-label={t("navWatchingNow")}
+        className={cn("h-1.5 w-1.5 rounded-full bg-white ring-2 ring-[var(--rail-bg)]", placement)}
+      />
+    </Tip>
+  );
   const button = (
     <button
       type="button"
@@ -484,41 +518,37 @@ function NavButton({
       {...attributes}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-start text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-start text-label font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+        // Selected reads apart from hovered: a lit bar at the start edge and
+        // bolder text on the selected fill, where hover only tints.
         selected
-          ? "rail-selected border-transparent text-white"
-          : "border-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100",
+          ? "rail-selected relative border-transparent font-semibold text-white before:absolute before:inset-y-1.5 before:-start-2 before:w-[3px] before:rounded-e-full before:bg-white"
+          : "border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100",
         collapsed && "justify-center",
       )}
     >
       <span className="relative shrink-0">
         <Icon size={14} />
-        {live ? (
-          <Tip label={t("navWatchingNow")}>
-            <span
-              data-rail-live
-              role="img"
-              aria-label={t("navWatchingNow")}
-              className="absolute -end-1 -top-1 h-1.5 w-1.5 rounded-full bg-white ring-2 ring-[var(--rail-bg)]"
-            />
-          </Tip>
-        ) : null}
+        {live && !expanded ? liveDot("absolute -end-1 -top-1") : null}
         {/* Collapsed to an icon, the count rides on it as a badge. */}
         {collapsed && count ? (
           <span
             aria-hidden
             data-rail-count-badge
-            className="tabular absolute -bottom-1.5 -end-2.5 min-w-[15px] rounded-full bg-zinc-700 px-1 text-center font-mono text-[9px] leading-[13px] font-semibold text-zinc-100 ring-2 ring-[var(--rail-bg)]"
+            className="tabular absolute -bottom-1.5 -end-2.5 min-w-[15px] rounded-full bg-zinc-700 px-1 text-center font-mono text-micro leading-[13px] font-semibold text-zinc-100 ring-2 ring-[var(--rail-bg)]"
           >
             {count}
           </span>
         ) : null}
       </span>
       <span className={cn("truncate", RAIL_INLINE[mode])}>{label}</span>
+      {/* With room for labels, the dot follows the label instead of sitting
+        on the icon's corner, where it covered part of the glyph. */}
+      {live && expanded ? liveDot("shrink-0") : null}
       {count === undefined ? null : (
         <span
           className={cn(
-            "ms-auto font-mono text-[10.5px] tabular",
+            "ms-auto font-mono text-meta tabular",
             RAIL_INLINE[mode],
             selected ? "text-zinc-300" : "text-zinc-600",
           )}
@@ -568,7 +598,7 @@ function PlatformRail({
               aria-label={details.label}
               data-platform-status={id}
               data-state={status.state}
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-[7px] px-1.5 py-1 text-[12px] font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-200 focus-visible:ring-2 focus-visible:ring-white/40 data-[active]:bg-[var(--rail-selected)] data-[active]:text-white"
+              className="flex min-w-0 items-center justify-center gap-1.5 rounded-[7px] px-1.5 py-1 text-label font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-200 focus-visible:ring-2 focus-visible:ring-white/40 data-[active]:bg-[var(--rail-selected)] data-[active]:text-white"
             >
               <span
                 aria-hidden

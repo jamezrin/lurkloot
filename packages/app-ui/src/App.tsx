@@ -191,7 +191,7 @@ export function App({
         <div
           role="status"
           data-connection-lost
-          className="fixed inset-x-0 top-0 z-50 mx-auto w-fit rounded-b-lg bg-amber-500 px-3 py-1.5 text-[12px] font-semibold text-black"
+          className="fixed inset-x-0 top-0 z-50 mx-auto w-fit rounded-b-lg bg-amber-500 px-3 py-1.5 text-label font-semibold text-black"
         >
           {t("appConnectionLost")}
         </div>
@@ -202,7 +202,7 @@ export function App({
           key={notice.id}
           role="alert"
           data-app-notice
-          className="fixed bottom-4 end-4 z-50 flex max-w-[28rem] items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[12px] text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+          className="fixed bottom-4 end-4 z-50 flex max-w-[28rem] items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
           <button
@@ -238,7 +238,7 @@ function UpdateBar({
     <div
       role="status"
       data-desktop-update={update.status}
-      className="fixed bottom-4 start-4 z-50 flex max-w-[28rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[12px] text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+      className="fixed bottom-4 start-4 z-50 flex max-w-[28rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
     >
       <span className="min-w-0 flex-1 leading-relaxed">{text}</span>
       {update.status === "installing" ? null : (
@@ -328,11 +328,11 @@ function TokenDialog({
         <h2 id="token-dialog-title" className="font-display text-base font-bold">
           {t("appTokenTitle")}
         </h2>
-        <p className="text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+        <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
           {t("appTokenBody")}
         </p>
         {request.reason === "rejected" ? (
-          <p role="alert" className="text-[12px] text-amber-700 dark:text-amber-400">
+          <p role="alert" className="text-label text-amber-700 dark:text-amber-400">
             {t("appTokenRejected")}
           </p>
         ) : null}

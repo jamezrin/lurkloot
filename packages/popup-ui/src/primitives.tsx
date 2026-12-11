@@ -69,7 +69,7 @@ export function SearchBox({
         aria-label={placeholder}
         placeholder={placeholder}
         className={cn(
-          "w-full rounded-xl border border-zinc-200 bg-white pl-8 pr-3 text-xs font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100",
+          "w-full rounded-xl border border-zinc-200 bg-white pl-8 pr-3 text-label leading-4 font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100",
           compact ? "py-1" : "py-2",
         )}
       />
@@ -188,7 +188,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-meta font-semibold leading-none whitespace-nowrap",
         tones[tone],
       )}
     >
@@ -292,8 +292,8 @@ export function RankInput({
   const skipBlur = React.useRef(false);
   const textClass =
     size === "rail"
-      ? "flex w-4 items-center justify-center text-center text-[10px] font-bold tabular leading-none"
-      : "w-4 text-center text-[11px] font-bold tabular";
+      ? "flex w-4 items-center justify-center text-center text-meta font-bold tabular leading-none"
+      : "w-4 text-center text-body font-bold tabular";
   const color: React.CSSProperties = { color: "var(--ink-text)" };
 
   React.useEffect(() => {
@@ -409,7 +409,7 @@ export function SectionHeader({
         // In a destination of its own the section cannot fold away, so the
         // toggle would be a control that does nothing.
         {...(collapsible ? {} : { disabled: true, tabIndex: -1, "aria-hidden": true })}
-        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-1 text-[11px] font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-400 dark:hover:text-zinc-100"
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-1 text-body font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-400 dark:hover:text-zinc-100"
       >
         {collapsible ? (
           <motion.span
@@ -539,7 +539,7 @@ export function CompactRow({
       )}
       <span
         className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center text-[11px] font-bold",
+          "flex h-8 w-8 shrink-0 items-center justify-center text-body font-bold",
           avatarImageUrl ? "overflow-hidden rounded-lg" : "rounded-full",
         )}
         style={avatarStyle}
@@ -552,17 +552,17 @@ export function CompactRow({
             href={titleHref}
             target="_blank"
             rel="noreferrer"
-            className="truncate text-[13px] font-medium leading-tight text-zinc-900 outline-none hover:text-[var(--accent-text)] hover:underline focus-visible:text-[var(--accent-text)] dark:text-zinc-100"
+            className="truncate text-title font-medium leading-tight text-zinc-900 outline-none hover:text-[var(--accent-text)] hover:underline focus-visible:text-[var(--accent-text)] dark:text-zinc-100"
           >
             {title}
           </a>
         ) : (
-          <span className="truncate text-[13px] font-medium leading-tight text-zinc-900 dark:text-zinc-100">
+          <span className="truncate text-title font-medium leading-tight text-zinc-900 dark:text-zinc-100">
             {title}
           </span>
         )}
         {subtitle ? (
-          <span className="truncate text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">
+          <span className="truncate text-body leading-tight text-zinc-500 dark:text-zinc-400">
             {subtitle}
           </span>
         ) : null}

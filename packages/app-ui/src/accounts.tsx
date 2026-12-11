@@ -28,11 +28,11 @@ const PLATFORM_LABEL: Record<Platform, string> = { twitch: "Twitch", kick: "Kick
 
 const CARD = "rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)] p-4";
 const PRIMARY_BUTTON =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-label leading-4 font-semibold text-[var(--ink-contrast)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40";
 const SECONDARY_BUTTON =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 outline-none hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-label leading-4 font-semibold text-zinc-800 outline-none hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
 const INPUT =
-  "min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 outline-none placeholder:font-sans placeholder:text-zinc-400 focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100";
+  "min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-label leading-4 text-zinc-900 outline-none placeholder:font-sans placeholder:text-zinc-400 focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100";
 
 /** Describes a failed sign-in request by its typed code, never by echoing
  * anything the user pasted. `platform` is the one the request was for, so an
@@ -93,11 +93,11 @@ export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
 
   return (
     <section data-accounts className="space-y-3">
-      <p className="max-w-[72ch] text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+      <p className="max-w-[72ch] text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
         {t("appAccountsIntro")}
       </p>
       {loadError ? (
-        <p role="alert" className="text-[12px] text-amber-700 dark:text-amber-400">
+        <p role="alert" className="text-label text-amber-700 dark:text-amber-400">
           {loadError}
         </p>
       ) : null}
@@ -129,7 +129,7 @@ function AccountHeader({
         <span
           data-account-status={auth?.status ?? "loading"}
           className={cn(
-            "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+            "rounded-full px-2 py-0.5 text-body font-semibold",
             tone === "ok" && "bg-[var(--ink)] text-[var(--ink-contrast)]",
             tone === "muted" && "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
             tone === "warning"
@@ -139,7 +139,7 @@ function AccountHeader({
           {t(labelKey)}
         </span>
         {source && source !== "none" ? (
-          <span className="ms-auto text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="ms-auto text-body text-zinc-500 dark:text-zinc-400">
             {t(source === "environment" ? "appAccountSourceEnvironment" : "appAccountSourceStored")}
           </span>
         ) : null}
@@ -154,7 +154,7 @@ function EnvironmentNote(): React.ReactElement {
   return (
     <p
       data-environment-override
-      className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+      className="rounded-lg bg-amber-50 px-3 py-2 text-label leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
     >
       {t("appAccountEnvironmentNote")}
     </p>
@@ -168,7 +168,7 @@ function NoticeLine({ notice }: { notice?: Notice }): React.ReactElement | null 
       role={notice.tone === "error" ? "alert" : "status"}
       data-account-notice={notice.tone}
       className={cn(
-        "text-[12px]",
+        "text-label",
         notice.tone === "error"
           ? "text-amber-700 dark:text-amber-400"
           : "text-zinc-700 dark:text-zinc-200",
@@ -248,15 +248,15 @@ function Method({
       <div className="flex items-start gap-2">
         <Icon size={15} className="mt-0.5 shrink-0 text-zinc-500" />
         <div className="min-w-0 space-y-0.5">
-          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-900 dark:text-zinc-50">
+          <h3 className="flex items-center gap-1.5 text-title font-semibold text-zinc-900 dark:text-zinc-50">
             {title}
             {badge ? (
-              <span className="rounded-full border border-zinc-300 px-1.5 text-[10px] font-semibold text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+              <span className="rounded-full border border-zinc-300 px-1.5 text-meta font-semibold text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
                 {badge}
               </span>
             ) : null}
           </h3>
-          <p className="text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+          <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
             {description}
           </p>
         </div>
@@ -432,7 +432,7 @@ function BrowserLogin({ api, onChanged }: { api: AuthApi; onChanged(): void }): 
       description={t("appTwitchBrowserLoginDescription")}
     >
       {signInWindow ? (
-        <div data-sign-in-window className="space-y-2 text-[12px] leading-relaxed">
+        <div data-sign-in-window className="space-y-2 text-label leading-relaxed">
           <p className="text-zinc-600 dark:text-zinc-300">{t("appTwitchSignInWindowStep")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -452,7 +452,7 @@ function BrowserLogin({ api, onChanged }: { api: AuthApi; onChanged(): void }): 
                 type="button"
                 data-browser-login-paste
                 onClick={() => setPasteFlow(true)}
-                className="text-[12px] font-medium text-zinc-500 underline-offset-2 hover:underline dark:text-zinc-400"
+                className="text-label font-medium text-zinc-500 underline-offset-2 hover:underline dark:text-zinc-400"
               >
                 {t("appTwitchSignInWindowPasteInstead")}
               </button>
@@ -478,7 +478,7 @@ function BrowserLogin({ api, onChanged }: { api: AuthApi; onChanged(): void }): 
   function pasteSteps(): React.ReactElement {
     return (
       <>
-        <ol className="list-decimal space-y-2 ps-4 text-[12px] leading-relaxed text-zinc-600 marker:text-zinc-400 dark:text-zinc-300">
+        <ol className="list-decimal space-y-2 ps-4 text-label leading-relaxed text-zinc-600 marker:text-zinc-400 dark:text-zinc-300">
           <li>
             <span>{t("appTwitchBrowserLoginStepOpen")}</span>{" "}
             <button
@@ -520,7 +520,7 @@ function BrowserLogin({ api, onChanged }: { api: AuthApi; onChanged(): void }): 
             </form>
           </li>
         </ol>
-        <details className="group rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-[12px] dark:border-zinc-700">
+        <details className="group rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-label dark:border-zinc-700">
           <summary className="cursor-pointer font-semibold text-zinc-700 marker:text-zinc-400 dark:text-zinc-200">
             {t("appTwitchBrowserLoginFallbackTitle")}
           </summary>
@@ -663,9 +663,7 @@ export function DeviceLoginFlow({
         <div className="space-y-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
           <div className="flex flex-wrap items-center gap-3">
             <div>
-              <div className="text-[10.5px] font-medium text-zinc-500">
-                {t("appDeviceLoginCode")}
-              </div>
+              <div className="text-meta font-medium text-zinc-500">{t("appDeviceLoginCode")}</div>
               <div
                 data-device-login-code
                 className="font-mono text-[20px] font-semibold tracking-[0.12em] text-zinc-900 dark:text-zinc-50"
@@ -700,7 +698,7 @@ export function DeviceLoginFlow({
           {phoneOnly ? (
             <div className="flex flex-wrap items-center gap-3">
               <QrCode value={login.verificationUrl} label={t("appDeviceLoginQrLabel")} />
-              <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+              <p className="min-w-0 flex-1 text-label leading-relaxed text-zinc-600 dark:text-zinc-300">
                 {t("appKickDeviceLoginScan")}
               </p>
             </div>
@@ -710,12 +708,12 @@ export function DeviceLoginFlow({
               href={login.verificationUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="block truncate font-mono text-[11px] text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400"
+              className="block truncate font-mono text-body text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400"
             >
               {login.verificationUrl}
             </a>
           ) : null}
-          <p role="status" className="text-[12px] text-zinc-500 dark:text-zinc-400">
+          <p role="status" className="text-label text-zinc-500 dark:text-zinc-400">
             {t("appDeviceLoginWaiting")}
           </p>
         </div>

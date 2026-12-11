@@ -66,7 +66,7 @@ export function StatusStrip({
       data-tour="status-strip"
       className={
         inHeader
-          ? "relative flex min-w-0 flex-1 items-center gap-2.5 py-2"
+          ? "relative flex min-w-0 flex-1 items-center gap-2.5"
           : "relative flex min-h-[58px] shrink-0 items-center gap-2.5 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-3.5 py-2"
       }
     >
@@ -102,7 +102,7 @@ export function StatusStrip({
         // The switch names itself to assistive tech; the words are for the eye.
         <span
           aria-hidden
-          className="@max-4xl/header:hidden shrink-0 text-[12px] font-semibold text-zinc-700 dark:text-zinc-200"
+          className="@max-4xl/header:hidden shrink-0 text-label font-semibold text-zinc-700 dark:text-zinc-200"
         >
           {t("automationTitle", label)}
         </span>
@@ -143,7 +143,7 @@ function StripLead({
             <div
               className={cn("flex h-full w-full items-end bg-gradient-to-br p-1", campaign.tint)}
             >
-              <span className="text-[10px] font-black leading-none text-white drop-shadow">
+              <span className="text-meta font-black leading-none text-white drop-shadow">
                 {campaign.thumbnail}
               </span>
             </div>
@@ -197,7 +197,7 @@ function WatchingLines({
 
   return (
     <div data-automation-state="running" className="min-w-0">
-      <div className="flex min-w-0 items-center gap-1 text-[12.5px] font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
+      <div className="flex min-w-0 items-center gap-1 text-label font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
         {campaign && onCampaignClick ? (
           <Tip label={`${t("farmingLabel")} ${title}`}>
             <button
@@ -212,7 +212,7 @@ function WatchingLines({
           <span className="min-w-0 truncate">{title}</span>
         )}
       </div>
-      <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+      <div className="mt-0.5 flex min-w-0 items-center gap-1 text-body text-zinc-500 dark:text-zinc-400">
         <span className="shrink-0">{t("watchingLabel")}</span>
         {channel.url ? (
           <a

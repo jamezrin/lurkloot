@@ -9,7 +9,9 @@ import { EVENT_LEVEL_COLOR, PLATFORMS } from "./constants";
 import { useT } from "./context";
 import { formatEventTime } from "./format";
 import { Tabs } from "@base-ui/react/tabs";
-import { SearchBox } from "./primitives";
+import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
+import { cn, SearchBox } from "./primitives";
+import { ViewToolbar } from "./viewToolbar";
 import { buildActivityExport } from "./activity.logic";
 import { ActivitySessionTimeline, CompactActivityRow } from "./activitySessions";
 
@@ -156,7 +158,7 @@ export function ActivityLog({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between px-0.5">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+        <span className="flex items-center gap-1.5 text-body font-semibold text-zinc-600 dark:text-zinc-300">
           <Clock3 size={13} className="text-zinc-400" />
           {t(
             showDiagnostics ? "platformDiagnostics" : "platformActivity",
@@ -165,18 +167,20 @@ export function ActivityLog({
           {errorCount > 0 ? (
             <span
               role="status"
-              className="rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white"
+              className="rounded-full px-1.5 py-0.5 text-micro font-bold text-white"
               style={{ backgroundColor: EVENT_LEVEL_COLOR.error }}
             >
               {errorCount}
             </span>
           ) : null}
         </span>
-        <span className="text-[10px] font-medium text-zinc-400">
+        <span className="text-meta font-medium text-zinc-400">
           {lastTickAt ? t("lastCheck", formatEventTime(lastTickAt)) : t("noChecksYet")}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* The log's own actions sit in the page's title row, beside the
+        title, the way every other view carries its controls. */}
+      <ViewToolbar>
         {diagnosticLogging ? (
           <Tabs.Root
             value={showDiagnostics ? "diagnostics" : "activity"}
@@ -184,14 +188,14 @@ export function ActivityLog({
           >
             <Tabs.List
               activateOnFocus
-              className="flex items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 dark:border-zinc-800 dark:bg-black/30"
+              className={cn("flex items-center gap-0.5", SEGMENT_TRACK_CLASS)}
             >
               {(["activity", "diagnostics"] as const).map((value) => (
                 <Tabs.Tab
                   key={value}
                   value={value}
                   data-activity-view-tab={value}
-                  className="rounded-md px-2 py-0.5 text-[9px] font-semibold text-zinc-400 outline-none transition not-data-[active]:hover:text-zinc-600 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[active]:bg-[var(--ink)] data-[active]:text-[var(--ink-contrast)] dark:not-data-[active]:hover:text-zinc-200"
+                  className={cn("px-2.5 py-0.5 text-meta", SEGMENT_OPTION_CLASS)}
                 >
                   {t(value === "diagnostics" ? "diagnosticsViewTab" : "activityViewTab")}
                 </Tabs.Tab>
@@ -204,9 +208,9 @@ export function ActivityLog({
             type="button"
             onClick={() => void copyVisible()}
             disabled={visible.length === 0}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold transition disabled:opacity-50 ${copied === null ? "border-zinc-200 text-zinc-400 dark:border-zinc-700" : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"}`}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-meta font-semibold transition disabled:opacity-50 ${copied === null ? "border-zinc-200 text-zinc-600 hover:bg-[var(--ink-soft)] hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-50" : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"}`}
           >
-            {copied === null ? <Clipboard size={10} /> : <Check size={10} />}
+            {copied === null ? <Clipboard size={11} /> : <Check size={11} />}
             {copied === null
               ? t(showDiagnostics ? "copyLoadedActivityLog" : "copyActivityLog")
               : t("copyActivityLogCopied", String(copied))}
@@ -217,9 +221,9 @@ export function ActivityLog({
             type="button"
             onClick={() => void exportAll()}
             disabled={exporting}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold transition disabled:opacity-50 ${exported === null ? "border-zinc-200 text-zinc-400 dark:border-zinc-700" : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"}`}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-meta font-semibold transition disabled:opacity-50 ${exported === null ? "border-zinc-200 text-zinc-600 hover:bg-[var(--ink-soft)] hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-50" : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"}`}
           >
-            {exported === null ? <Download size={10} /> : <Check size={10} />}
+            {exported === null ? <Download size={11} /> : <Check size={11} />}
             {exported === null
               ? t("exportAllDiagnostics")
               : t("exportAllDiagnosticsDone", String(exported))}
@@ -229,23 +233,23 @@ export function ActivityLog({
           type="button"
           onClick={onClear}
           disabled={clearing}
-          className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold transition disabled:opacity-50 ${clearArmed ? "border-red-300 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "border-zinc-200 text-zinc-400 dark:border-zinc-700"}`}
+          className={`rounded-full border px-2.5 py-0.5 text-meta font-semibold transition disabled:opacity-50 ${clearArmed ? "border-red-300 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "border-zinc-200 text-zinc-600 hover:bg-[var(--ink-soft)] hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-50"}`}
         >
           {t(clearArmed ? "confirmClearActivityHistory" : "clearActivityHistory")}
         </button>
-      </div>
+      </ViewToolbar>
       {clearFailed ? (
-        <p role="alert" className="px-0.5 text-[10px] font-medium text-red-500">
+        <p role="alert" className="px-0.5 text-meta font-medium text-red-500">
           {t("clearActivityFailed")}
         </p>
       ) : null}
       {copyFailed ? (
-        <p role="alert" className="px-0.5 text-[10px] font-medium text-red-500">
+        <p role="alert" className="px-0.5 text-meta font-medium text-red-500">
           {t("copyActivityLogFailed")}
         </p>
       ) : null}
       {exportFailed ? (
-        <p role="alert" className="px-0.5 text-[10px] font-medium text-red-500">
+        <p role="alert" className="px-0.5 text-meta font-medium text-red-500">
           {t("exportAllDiagnosticsFailed")}
         </p>
       ) : null}
@@ -268,7 +272,7 @@ export function ActivityLog({
         {showTimeline ? (
           <ActivitySessionTimeline sessions={sessions} events={visible} platform={platform} />
         ) : visible.length === 0 ? (
-          <p className="px-2.5 py-6 text-center text-[11px] text-zinc-400">
+          <p className="px-2.5 py-6 text-center text-body text-zinc-400">
             {showDiagnostics && searchingDiagnostics && trimmedSearchQuery
               ? t("noDiagnosticsMatch", trimmedSearchQuery)
               : t(showDiagnostics ? "noDiagnostics" : "noActivity")}
@@ -286,7 +290,7 @@ export function ActivityLog({
           type="button"
           onClick={onLoadMore}
           disabled={loadingMore}
-          className="w-full rounded-lg border border-zinc-200 px-2 py-1.5 text-[10px] font-semibold text-zinc-500 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
+          className="w-full rounded-lg border border-zinc-200 px-2 py-1.5 text-meta font-semibold text-zinc-500 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900"
         >
           {t("loadMoreActivity")}
         </button>

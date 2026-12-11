@@ -33,6 +33,7 @@ import {
   scrollIntoPanel,
   type SortableDragEndEvent,
 } from "./primitives";
+import { TEXT_ACTION_CLASS } from "./controls";
 import { Dropdown } from "./dropdown";
 import { budgetTaker, useMountBudget } from "./mountBudget";
 import { RewardFilterMenu } from "./rewardFilterMenu";
@@ -487,7 +488,7 @@ export function QueuePanel({
         <EmptyPanel>{t("noCampaigns")}</EmptyPanel>
       ) : searching ? (
         searchResults.length === 0 ? (
-          <p className="px-1 py-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
+          <p className="px-1 py-6 text-center text-label leading-4 text-zinc-400 dark:text-zinc-500">
             {t("campaignSearchNoResults", query.trim())}
           </p>
         ) : (
@@ -548,7 +549,7 @@ export function QueuePanel({
                         options={strategyOptions}
                         onChange={(value) => void onStrategyChange(value as PriorityMode)}
                         attributes={{ "data-queue-strategy": "" }}
-                        className="rounded-md px-1 py-0.5 text-[10.5px] font-semibold text-zinc-700 hover:bg-[var(--ink-soft)] focus-visible:ring-1 focus-visible:ring-[var(--accent-ring)] aria-expanded:bg-[var(--ink-soft)] dark:text-zinc-200"
+                        className="rounded-md px-1 py-0.5 text-meta font-semibold text-zinc-700 hover:bg-[var(--ink-soft)] focus-visible:ring-1 focus-visible:ring-[var(--accent-ring)] aria-expanded:bg-[var(--ink-soft)] dark:text-zinc-200"
                       />
                     ) : pinned ? (
                       t("queueGroupPinnedHint")
@@ -809,9 +810,9 @@ function GroupDivider({
 }): React.ReactElement {
   return (
     <div className="flex items-center gap-2 pt-2">
-      <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">{label}</span>
+      <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">{label}</span>
       {typeof hint === "string" ? (
-        <span className="truncate text-[10px] text-zinc-400 dark:text-zinc-500">{hint}</span>
+        <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">{hint}</span>
       ) : hint ? (
         <div className="-ms-1 min-w-0">{hint}</div>
       ) : null}
@@ -823,7 +824,7 @@ function GroupDivider({
           type="button"
           {...(action.attribute ? { [action.attribute]: "" } : {})}
           onClick={action.onClick}
-          className="shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:bg-[var(--ink-soft)] hover:decoration-current dark:text-zinc-200 dark:decoration-zinc-600"
+          className={TEXT_ACTION_CLASS}
         >
           {action.label}
         </button>
@@ -842,7 +843,7 @@ function SkippedGuideLink(): React.ReactElement | null {
       type="button"
       data-queue-guide-link="skipped"
       onClick={() => openHttpsLink(GUIDE_SKIPPED_URL, runtime.adapter.openLink)}
-      className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-start text-[11px] text-zinc-500 outline-none hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:text-zinc-100"
+      className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1 text-start text-body text-zinc-500 outline-none hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-zinc-400 dark:text-zinc-400 dark:hover:text-zinc-100"
     >
       <span>{t("queueSkippedGuide")}</span>
       <ArrowUpRight size={11} className="shrink-0 opacity-70" />
@@ -874,7 +875,7 @@ function Disclosure({
         data-queue-disclosure={group}
         aria-expanded={expanded}
         onClick={onToggle}
-        className="flex w-full items-center gap-2 rounded-xl border border-dashed border-zinc-200 px-2.5 py-1.5 text-start text-[11px] text-zinc-500 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400"
+        className="flex w-full items-center gap-2 rounded-xl border border-dashed border-zinc-200 px-2.5 py-1.5 text-start text-body text-zinc-500 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400"
       >
         {group === "upcoming" ? (
           <Clock3 size={12} className="shrink-0" />
@@ -883,7 +884,7 @@ function Disclosure({
         )}
         <span className="font-semibold text-zinc-700 dark:text-zinc-200">{label}</span>
         {hint ? <span className="truncate">{hint}</span> : null}
-        <span className="ms-auto font-mono text-[10px] tabular">{count}</span>
+        <span className="ms-auto font-mono text-meta tabular">{count}</span>
         <ChevronRight
           size={12}
           className={cn("shrink-0 transition-transform", expanded && "rotate-90")}

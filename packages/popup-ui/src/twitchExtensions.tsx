@@ -288,7 +288,7 @@ function ProviderCard({
       />
       <span
         className={cn(
-          "shrink-0 text-[12px] font-semibold",
+          "shrink-0 text-label font-semibold",
           waiting ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-900 dark:text-zinc-50",
         )}
       >
@@ -305,7 +305,7 @@ function ProviderCard({
           status pill at popup width, so the row shows the count and keeps the
           sentence as the tooltip and the <progress> accessible name. */}
       <Tip label={progress?.label}>
-        <span className="min-w-0 flex-1 truncate text-[11px] font-medium tabular text-zinc-500 dark:text-zinc-400">
+        <span className="min-w-0 flex-1 truncate text-body font-medium tabular text-zinc-500 dark:text-zinc-400">
           {progress ? `${progress.earned}/${progress.required}` : null}
         </span>
       </Tip>
@@ -469,7 +469,7 @@ export function TwitchExtensionView({
           <Icon size={17} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-900 dark:text-zinc-50">
+          <div className="flex items-center gap-1.5 text-title font-semibold text-zinc-900 dark:text-zinc-50">
             {provider.name}
             {active ? (
               <span
@@ -479,7 +479,7 @@ export function TwitchExtensionView({
               />
             ) : null}
           </div>
-          <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+          <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
             {t(provider.hint)}
           </div>
         </div>
@@ -494,7 +494,7 @@ export function TwitchExtensionView({
         <p
           role="status"
           data-extension-failure
-          className="px-1 text-[11px] text-amber-700 dark:text-amber-400"
+          className="px-1 text-body text-amber-700 dark:text-amber-400"
         >
           {t(failure)}
         </p>
@@ -504,11 +504,11 @@ export function TwitchExtensionView({
         <>
           <div className="space-y-2 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-zinc-800 dark:text-zinc-100">
+              <span className="text-label font-semibold text-zinc-800 dark:text-zinc-100">
                 {t(statusKey(providerId, summary))}
               </span>
               {progress ? (
-                <span className="font-mono text-[11px] tabular text-zinc-500 dark:text-zinc-400">
+                <span className="font-mono text-body tabular text-zinc-500 dark:text-zinc-400">
                   {progress.earned}/{progress.required}
                 </span>
               ) : null}
@@ -521,10 +521,10 @@ export function TwitchExtensionView({
                     style={{ width: `${progress.percent}%`, backgroundColor: "var(--accent)" }}
                   />
                 </div>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{progress.label}</p>
+                <p className="text-body text-zinc-500 dark:text-zinc-400">{progress.label}</p>
               </>
             ) : (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t("extensionIdle")}</p>
+              <p className="text-body text-zinc-500 dark:text-zinc-400">{t("extensionIdle")}</p>
             )}
             {badges.length > 0 ? (
               <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -537,10 +537,10 @@ export function TwitchExtensionView({
 
           <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="min-w-0 flex-1">
-              <div className="text-[12px] font-medium text-zinc-800 dark:text-zinc-100">
+              <div className="text-label font-medium text-zinc-800 dark:text-zinc-100">
                 {t(provider.optionTitle)}
               </div>
-              <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+              <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
                 {t(provider.optionHint)}
               </div>
             </div>
@@ -553,7 +553,7 @@ export function TwitchExtensionView({
           </div>
         </>
       ) : (
-        <p className="rounded-2xl border border-dashed border-zinc-200 p-3 text-[11px] leading-snug text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+        <p className="rounded-2xl border border-dashed border-zinc-200 p-3 text-body leading-snug text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
           {t("extensionSettingsHint")}
         </p>
       )}
@@ -570,7 +570,7 @@ export function TwitchExtensionView({
         <button
           type="button"
           onClick={onSetup}
-          className="text-[11px] font-semibold text-[var(--accent-text)] hover:underline"
+          className="text-body font-semibold text-[var(--accent-text)] hover:underline"
         >
           {t("extensionAccountSetup")}
         </button>
@@ -681,10 +681,10 @@ export function TwitchExtensionSettings({
                   <Icon size={14} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-medium text-zinc-800 dark:text-zinc-100">
+                  <div className="text-title font-medium text-zinc-800 dark:text-zinc-100">
                     {provider.name}
                   </div>
-                  <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                  <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
                     {t(provider.hint)}
                   </div>
                 </div>
@@ -711,7 +711,7 @@ export function TwitchExtensionSettings({
         })}
       </div>
       {failure ? (
-        <p role="status" className="text-[11px] text-amber-700 dark:text-amber-400">
+        <p role="status" className="text-body text-amber-700 dark:text-amber-400">
           {t(failure)}
         </p>
       ) : null}

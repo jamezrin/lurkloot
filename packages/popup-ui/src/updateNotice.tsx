@@ -29,12 +29,12 @@ export function UpdateNotice({
       </span>
       <div className="min-w-0 flex-1">
         <p
-          className="text-[13px] font-semibold leading-tight"
+          className="text-title font-semibold leading-tight"
           style={{ color: "var(--brand-text)" }}
         >
           {t("updateNoticeTitle", version)}
         </p>
-        <p className="mt-0.5 text-[11px] leading-snug text-zinc-600 dark:text-zinc-300">
+        <p className="mt-0.5 text-body leading-snug text-zinc-600 dark:text-zinc-300">
           {t("updateNoticeBody")}
         </p>
         <a
@@ -42,7 +42,7 @@ export function UpdateNotice({
           target="_blank"
           rel="noreferrer"
           onClick={onDismiss}
-          className="mt-2 inline-flex items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-contrast)] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--brand-ring)]"
+          className="mt-2 inline-flex items-center rounded-lg px-2.5 py-1 text-body font-semibold text-[var(--brand-contrast)] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--brand-ring)]"
           style={{ backgroundColor: "var(--brand)" }}
         >
           {t("updateNoticeAction")}

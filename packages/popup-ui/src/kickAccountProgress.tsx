@@ -66,7 +66,7 @@ function StreakWeek({ streak }: { streak: KickStreak }): React.ReactElement {
           />
           <span
             className={cn(
-              "text-[10px] font-semibold leading-none tabular",
+              "text-meta font-semibold leading-none tabular",
               day.status === "pending"
                 ? "text-zinc-900 dark:text-zinc-50"
                 : "text-zinc-500 dark:text-zinc-400",
@@ -98,7 +98,7 @@ function StatChip({
       {...{ [attribute]: "" }}
       title={label}
       className={cn(
-        "flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-1 text-[11px] font-semibold leading-none tabular dark:bg-zinc-800",
+        "flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-1 text-body font-semibold leading-none tabular dark:bg-zinc-800",
         tone,
       )}
     >
@@ -136,7 +136,7 @@ function StreakFooter({ progress }: { progress: KickAccountProgress }): React.Re
   return (
     <p
       data-kick-streak-footer
-      className="flex items-start gap-1.5 border-t border-zinc-200 pt-2 text-[11px] leading-snug text-zinc-500 dark:border-zinc-800 dark:text-zinc-400"
+      className="flex items-start gap-1.5 border-t border-zinc-200 pt-2 text-body leading-snug text-zinc-500 dark:border-zinc-800 dark:text-zinc-400"
     >
       <Info size={12} aria-hidden className="mt-px shrink-0" />
       <span>{text}</span>
@@ -162,8 +162,8 @@ function KickProgressCard({
   return (
     <div className="space-y-2.5">
       <div className="space-y-1.5">
-        <p className="text-[12px] font-semibold text-zinc-900 dark:text-zinc-50">{summary}</p>
-        <p data-kick-level-xp className="text-[11px] text-zinc-500 tabular dark:text-zinc-400">
+        <p className="text-label font-semibold text-zinc-900 dark:text-zinc-50">{summary}</p>
+        <p data-kick-level-xp className="text-body text-zinc-500 tabular dark:text-zinc-400">
           {t("kickLevelXp", [
             number.format(progress.progressXp),
             number.format(progress.progressXp + progress.xpToNextLevel),
@@ -185,7 +185,7 @@ function KickProgressCard({
           className="space-y-2 border-t border-zinc-200 pt-2.5 dark:border-zinc-800"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold text-zinc-900 dark:text-zinc-50">
+            <span className="text-label font-semibold text-zinc-900 dark:text-zinc-50">
               {t("kickStreakTitle")}
             </span>
             <span className="flex items-center gap-1">
@@ -255,7 +255,7 @@ export function KickAccountProgressView({
         delay={150}
         aria-label={label}
         data-account-progress="kick"
-        className="relative me-1.5 inline-flex shrink-0 items-center overflow-hidden rounded-full border border-[var(--surface-edge)] px-2.5 py-[5px] text-[11px] leading-none outline-none transition-colors hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:hover:border-zinc-600"
+        className="relative me-1.5 inline-flex shrink-0 items-center overflow-hidden rounded-full border border-[var(--surface-edge)] px-2.5 py-[5px] text-body leading-none outline-none transition-colors hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:hover:border-zinc-600"
       >
         <span className="flex items-center gap-1 whitespace-nowrap font-semibold text-zinc-900 tabular dark:text-zinc-50">
           <span>

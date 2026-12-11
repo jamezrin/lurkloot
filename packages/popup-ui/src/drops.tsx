@@ -375,7 +375,7 @@ export function CampaignCard({
                     campaign.tint,
                   )}
                 >
-                  <span className="text-[11px] font-black leading-none tracking-normal text-white drop-shadow">
+                  <span className="text-body font-black leading-none tracking-normal text-white drop-shadow">
                     {campaign.thumbnail}
                   </span>
                 </div>
@@ -394,7 +394,7 @@ export function CampaignCard({
                   className="shrink-0 fill-current text-amber-500 dark:text-amber-400"
                 />
               ) : null}
-              <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
+              <span className="min-w-0 truncate text-title font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
                 {campaign.title}
               </span>
               {flags.map((flag) => (
@@ -418,7 +418,7 @@ export function CampaignCard({
                 </Tip>
               ))}
             </div>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-body leading-tight text-zinc-500 dark:text-zinc-400">
               <span className="min-w-0 truncate">{game.name}</span>
               {!timeline || finished ? (
                 <>
@@ -480,7 +480,7 @@ export function CampaignCard({
                   event.stopPropagation();
                   fix.onClick();
                 }}
-                className="shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100"
+                className="shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-meta font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100"
               >
                 {fix.label}
               </button>
@@ -560,7 +560,7 @@ export function CampaignCard({
           <div className="lurk-reveal">
             <div className="space-y-2.5 border-t border-zinc-100 p-2.5 dark:border-zinc-800">
               {farmingRejectionMessage ? (
-                <div className="flex items-center gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                <div className="flex items-center gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-2 py-1.5 text-body text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
                   <AlertTriangle size={12} className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     {farmingRejectionMessage}
@@ -574,7 +574,7 @@ export function CampaignCard({
                     <button
                       type="button"
                       onClick={fix.onClick}
-                      className="shrink-0 rounded-md border border-current px-2 py-0.5 text-[10px] font-semibold hover:bg-amber-100 dark:hover:bg-amber-500/20"
+                      className="shrink-0 rounded-md border border-current px-2 py-0.5 text-meta font-semibold hover:bg-amber-100 dark:hover:bg-amber-500/20"
                     >
                       {fix.label}
                     </button>
@@ -587,7 +587,7 @@ export function CampaignCard({
                     <li
                       key={notice.key}
                       className={cn(
-                        "flex min-h-5 items-center gap-1.5 text-[11px] font-medium",
+                        "flex min-h-5 items-center gap-1.5 text-body font-medium",
                         FLAG_TONE[notice.tone],
                       )}
                     >
@@ -599,7 +599,7 @@ export function CampaignCard({
                           target="_blank"
                           rel="noreferrer"
                           onClick={(event) => event.stopPropagation()}
-                          className="flex shrink-0 items-center gap-1 rounded-md border border-current px-2 py-0.5 text-[10px] font-semibold outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:hover:bg-red-500/10"
+                          className="flex shrink-0 items-center gap-1 rounded-md border border-current px-2 py-0.5 text-meta font-semibold outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:hover:bg-red-500/10"
                         >
                           {t("linkAccount")}
                           <ExternalLink size={10} className="opacity-70" />
@@ -612,24 +612,24 @@ export function CampaignCard({
               {stats.kind === "subscription" ? (
                 <div className="flex items-start justify-between gap-2 rounded-xl border border-zinc-100 bg-zinc-50/70 p-2.5 dark:border-zinc-800 dark:bg-zinc-800/40">
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+                    <div className="text-body font-semibold text-zinc-700 dark:text-zinc-200">
                       {t("subscriptionRequired")}
                     </div>
-                    <div className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+                    <div className="mt-0.5 text-meta text-zinc-500 dark:text-zinc-400">
                       {t("notEarnableByWatching")}
                     </div>
                   </div>
                   <div className="shrink-0 text-end">
                     <div
-                      className="text-xs font-semibold tabular"
+                      className="text-label leading-4 font-semibold tabular"
                       style={{ color: "var(--accent-text)" }}
                     >
                       {stats.completed}/{stats.totalRewards}
                     </div>
-                    <div className="mt-0.5 text-[9px] font-medium uppercase text-zinc-400 dark:text-zinc-500">
+                    <div className="mt-0.5 text-micro font-medium uppercase text-zinc-400 dark:text-zinc-500">
                       {t("subscriptionRewards")}
                     </div>
-                    <div className="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">
+                    <div className="mt-1 text-meta text-zinc-500 dark:text-zinc-400">
                       {stats.complete ? t("complete") : t("subscriptionProgressUnknown")}
                     </div>
                   </div>
@@ -637,10 +637,10 @@ export function CampaignCard({
               ) : null}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+                  <span className="flex items-center gap-1 text-body font-semibold text-zinc-700 dark:text-zinc-200">
                     <Gift size={12} className="text-zinc-400 dark:text-zinc-500" /> {t("rewards")}
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-zinc-500 tabular dark:text-zinc-400">
+                  <span className="font-mono text-body font-semibold text-zinc-500 tabular dark:text-zinc-400">
                     {stats.completed}/{stats.totalRewards}
                   </span>
                 </div>
@@ -725,7 +725,7 @@ export function CampaignCard({
               ) : null}
               {claimGuidance ? (
                 <div className="rounded-lg border border-amber-300/70 bg-amber-50 px-2 py-1.5 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium">
+                  <div className="flex items-center gap-1.5 text-body font-medium">
                     <Link2 size={12} className="shrink-0" />
                     <span>{t("externalGameAccountRequired")}</span>
                   </div>
@@ -733,7 +733,7 @@ export function CampaignCard({
                     type="button"
                     data-claim-link
                     onClick={() => runtime?.adapter.openLink(claimGuidance.url)}
-                    className="mt-1 flex w-full items-center gap-1.5 rounded-md border border-amber-300/70 bg-white/60 px-2 py-1 text-[11px] font-medium outline-none transition-colors hover:border-amber-400 hover:bg-white focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-amber-500/30 dark:bg-amber-950/20 dark:hover:bg-amber-950/40"
+                    className="mt-1 flex w-full items-center gap-1.5 rounded-md border border-amber-300/70 bg-white/60 px-2 py-1 text-body font-medium outline-none transition-colors hover:border-amber-400 hover:bg-white focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-amber-500/30 dark:bg-amber-950/20 dark:hover:bg-amber-950/40"
                   >
                     <span>{t("linkExternalGameAccount")}</span>
                     <ExternalLink size={11} className="ms-auto shrink-0 opacity-70" />
@@ -961,7 +961,7 @@ function CampaignProgress({
         </div>
         <span
           aria-hidden
-          className="w-8 shrink-0 text-end text-[10.5px] font-medium leading-none text-zinc-500 tabular dark:text-zinc-400"
+          className="w-8 shrink-0 text-end text-meta font-medium leading-none text-zinc-500 tabular dark:text-zinc-400"
         >
           {percent}%
         </span>
@@ -1040,10 +1040,10 @@ function Fact({
 }): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-[10.5px] text-zinc-500 dark:text-zinc-400">{label}</span>
+      <span className="text-meta text-zinc-500 dark:text-zinc-400">{label}</span>
       <span
         className={cn(
-          "text-[11px] font-medium tabular",
+          "text-body font-medium tabular",
           tone === "warning"
             ? "text-amber-600 dark:text-amber-400"
             : "text-zinc-800 dark:text-zinc-100",
@@ -1054,7 +1054,7 @@ function Fact({
       {detail ? (
         <span
           className={cn(
-            "text-[10.5px] tabular",
+            "text-meta tabular",
             tone === "warning"
               ? "text-amber-600 dark:text-amber-400"
               : "text-zinc-500 dark:text-zinc-400",
@@ -1269,11 +1269,11 @@ function CampaignActions({
 }
 
 const CAMPAIGN_LINK_CLASS =
-  "inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-text)] hover:underline";
+  "inline-flex items-center gap-1 text-body font-semibold text-[var(--ink-text)] hover:underline";
 
 function excludeClass(active: boolean): string {
   return cn(
-    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
+    "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-body font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
     active
       ? "border-amber-300/80 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
       : "border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 data-[popup-open]:border-zinc-400 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-100",
@@ -1301,10 +1301,10 @@ function ExcludeChoice({
       <Menu.CheckboxItemIndicator className="mt-0.5 text-[var(--ink-text)]">
         <Check size={12} strokeWidth={3} />
       </Menu.CheckboxItemIndicator>
-      <span className="col-start-2 row-start-1 text-[11.5px] font-semibold text-zinc-800 dark:text-zinc-100">
+      <span className="col-start-2 row-start-1 text-body font-semibold text-zinc-800 dark:text-zinc-100">
         {title}
       </span>
-      <span className="col-start-2 text-[10.5px] text-zinc-500 dark:text-zinc-400">{hint}</span>
+      <span className="col-start-2 text-meta text-zinc-500 dark:text-zinc-400">{hint}</span>
     </Menu.CheckboxItem>
   );
 }
@@ -1329,7 +1329,7 @@ function ActionChip({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-body font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
         pressed
           ? "border-zinc-400 bg-[var(--ink-soft)] text-[var(--ink-text)] dark:border-zinc-500"
           : "border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-100",
@@ -1396,7 +1396,14 @@ function RewardCarousel({
 
   return (
     <div className="relative -mx-0.5">
-      <div ref={rowRef} className="no-scrollbar flex gap-2 overflow-x-auto px-0.5 pb-1">
+      {/* In a window frame the tiles wrap onto more lines instead of
+        scrolling sideways: there is height to spare, and a scroller hid
+        rewards behind its arrow. Wrapped, the row never overflows, so the
+        arrows stay hidden on their own. */}
+      <div
+        ref={rowRef}
+        className="no-scrollbar flex gap-2 overflow-x-auto px-0.5 pb-1 in-data-[frame=window]:flex-wrap"
+      >
         {rewards.map((reward) => (
           <RewardTile
             key={reward.id}
@@ -1501,7 +1508,7 @@ function SubscriptionMarkControl({ marked, onToggle }: { marked: boolean; onTogg
   return marked ? (
     <div
       data-subscription-marked
-      className="flex items-center justify-between gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
+      className="flex items-center justify-between gap-1 text-meta font-medium text-emerald-600 dark:text-emerald-400"
     >
       <span>{t("subscriptionMarkedSubscribed")}</span>
       <button
@@ -1518,7 +1525,7 @@ function SubscriptionMarkControl({ marked, onToggle }: { marked: boolean; onTogg
       type="button"
       data-subscription-mark
       onClick={onToggle}
-      className="w-full rounded-md border border-zinc-200 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+      className="w-full rounded-md border border-zinc-200 px-1.5 py-0.5 text-meta font-semibold text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
     >
       {t("subscriptionMarkSubscribed")}
     </button>
@@ -1584,7 +1591,7 @@ function RewardTile({
                 reward.tint,
               )}
             >
-              <span className="px-1 text-center text-[11px] font-black tracking-wide text-zinc-900/70 mix-blend-multiply">
+              <span className="px-1 text-center text-body font-black tracking-wide text-zinc-900/70 mix-blend-multiply">
                 {reward.art}
               </span>
             </div>
@@ -1603,7 +1610,7 @@ function RewardTile({
           >
             <span
               data-reward-badge-chip
-              className="absolute left-1 top-1 flex items-center gap-0.5 rounded bg-white/90 px-1 py-px text-[9px] font-semibold text-zinc-700 shadow-sm dark:bg-zinc-950/85 dark:text-zinc-200"
+              className="absolute left-1 top-1 flex items-center gap-0.5 rounded bg-white/90 px-1 py-px text-micro font-semibold text-zinc-700 shadow-sm dark:bg-zinc-950/85 dark:text-zinc-200"
             >
               <Award size={9} aria-hidden />
               {t("rewardBadge")}
@@ -1612,14 +1619,14 @@ function RewardTile({
         ) : null}
       </div>
       <Tip label={reward.name}>
-        <div className="mb-1.5 line-clamp-1 text-[11px] font-medium text-zinc-800 dark:text-zinc-200">
+        <div className="mb-1.5 line-clamp-1 text-body font-medium text-zinc-800 dark:text-zinc-200">
           {reward.name}
         </div>
       </Tip>
       {reward.requirement === "watch" ? (
         <>
           <ProgressBar value={reward.progress ?? 0} size="sm" />
-          <div className="mt-1.5 flex items-center justify-between text-[10px] text-zinc-500 dark:text-zinc-400">
+          <div className="mt-1.5 flex items-center justify-between text-meta text-zinc-500 dark:text-zinc-400">
             <span
               className="font-semibold tabular"
               style={(reward.progress ?? 0) > 0 ? { color: "var(--accent-text)" } : undefined}
@@ -1630,18 +1637,18 @@ function RewardTile({
           </div>
           <RewardWindowLine reward={reward} />
           {lost ? (
-            <div className="mt-1 text-[10px] font-semibold leading-tight text-amber-600 dark:text-amber-400">
+            <div className="mt-1 text-meta font-semibold leading-tight text-amber-600 dark:text-amber-400">
               {t("rewardMissed")}
             </div>
           ) : reward.ineligibilityReason === "insufficient_time" ? (
-            <div className="mt-1 text-[10px] font-semibold leading-tight text-amber-600 dark:text-amber-400">
+            <div className="mt-1 text-meta font-semibold leading-tight text-amber-600 dark:text-amber-400">
               {t("insufficientTimeRemaining")}
             </div>
           ) : null}
           {reward.subscriptionMarked ? markControl : null}
         </>
       ) : reward.requirement === "subscription" ? (
-        <div className="space-y-1 text-[10px] leading-tight text-zinc-500 dark:text-zinc-400">
+        <div className="space-y-1 text-meta leading-tight text-zinc-500 dark:text-zinc-400">
           <div className="font-semibold text-zinc-700 dark:text-zinc-200">
             {t("subscriptionRequired")}
           </div>
@@ -1665,7 +1672,7 @@ function RewardTile({
           {markControl}
         </div>
       ) : (
-        <div className="text-[10px] font-semibold text-zinc-600 dark:text-zinc-300">
+        <div className="text-meta font-semibold text-zinc-600 dark:text-zinc-300">
           {reward.laneUnequipped ? t("rewardLaneNotEquipped") : t("actionRequired")}
         </div>
       )}
@@ -1683,7 +1690,7 @@ function RewardWindowLine({ reward }: { reward: RewardView }) {
   return (
     <div
       data-reward-window
-      className="mt-1 text-[10px] leading-tight text-zinc-500 dark:text-zinc-400"
+      className="mt-1 text-meta leading-tight text-zinc-500 dark:text-zinc-400"
     >
       <span className="tabular">
         {t("rewardRepeatProgress", [String(day), String(reward.repeat.times)])}
@@ -1721,10 +1728,10 @@ function LanePicker({
         const equippedLane = picked ?? choice.lanes.find((lane) => lane.equipped)?.lane;
         return (
           <div key={choice.track}>
-            <div className="mb-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300">
+            <div className="mb-1 text-body font-medium text-zinc-600 dark:text-zinc-300">
               {equippedLane !== undefined ? t("rewardLanesTitle") : t("rewardLanesPick")}
             </div>
-            <p data-lane-hint className="mb-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p data-lane-hint className="mb-1.5 text-body text-zinc-500 dark:text-zinc-400">
               {t("rewardLanesOwnedOnly")}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -1740,7 +1747,7 @@ function LanePicker({
                     disabled={equipped}
                     onClick={() => picker.select(campaignId, choice.track, lane.lane)}
                     className={cn(
-                      "flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
+                      "flex items-center gap-1.5 rounded-md border px-2 py-1 text-body font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
                       equipped
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                         : "border-zinc-200 bg-white hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600",
@@ -1751,18 +1758,14 @@ function LanePicker({
                     ) : null}
                     <span>{lane.name}</span>
                     {equipped ? (
-                      <span className="text-[10px] opacity-80">{t("rewardLaneEquipped")}</span>
+                      <span className="text-meta opacity-80">{t("rewardLaneEquipped")}</span>
                     ) : null}
                   </button>
                 );
               })}
             </div>
             {picker.failed.has(key) ? (
-              <p
-                role="alert"
-                data-lane-failed
-                className="mt-1 text-[11px] font-medium text-red-500"
-              >
+              <p role="alert" data-lane-failed className="mt-1 text-body font-medium text-red-500">
                 {t("rewardLaneSelectFailed")}
               </p>
             ) : null}

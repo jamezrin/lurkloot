@@ -90,7 +90,7 @@ export function WatchStreaksTab({
             type="button"
             data-watch-streaks-show-channels
             onClick={onShowChannels}
-            className="mt-2 inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-3 py-1 text-xs font-semibold text-[var(--ink-contrast)]"
+            className="mt-2 inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-3 py-1 text-label leading-4 font-semibold text-[var(--ink-contrast)]"
           >
             <Plus size={13} aria-hidden /> {t("watchStreaksAddChannels")}
           </button>
@@ -98,7 +98,7 @@ export function WatchStreaksTab({
       ) : available.length > 0 ? (
         <div data-watch-streaks-available className="space-y-1.5 pt-1">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+            <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">
               {t("watchStreaksAvailableTitle")}
             </span>
             <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
@@ -111,7 +111,7 @@ export function WatchStreaksTab({
                 data-watch-streaks-add={channel}
                 aria-label={t("watchlistStreakToggle", channel)}
                 onClick={() => streaks.onToggle(channel, true)}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--surface-edge)] bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors outline-none hover:border-orange-500/50 hover:text-orange-600 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:text-orange-400"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--surface-edge)] bg-white px-2.5 py-1 text-body font-medium text-zinc-700 transition-colors outline-none hover:border-orange-500/50 hover:text-orange-600 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:text-orange-400"
               >
                 <Plus size={11} aria-hidden />
                 {channel}
@@ -123,7 +123,7 @@ export function WatchStreaksTab({
 
       <p
         data-watchlist-streak-hint
-        className="flex items-start gap-1 px-1 text-[10px] text-zinc-400 dark:text-zinc-500"
+        className="flex items-start gap-1 px-1 text-meta text-zinc-400 dark:text-zinc-500"
       >
         <Flame size={10} aria-hidden className="mt-px shrink-0 text-orange-500" />
         {t("watchlistStreakHint", String(streaks.budgetMinutes))}
@@ -169,10 +169,10 @@ export function WatchStreakHistoryCard({
         <div className="min-w-0 flex-1 px-3 pt-2.5 pb-3">
           <div className="mb-1.5 flex items-center gap-1.5">
             <Flame size={12} aria-hidden className="shrink-0 text-orange-500" />
-            <span className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-50">
+            <span className="text-body font-semibold text-zinc-900 dark:text-zinc-50">
               {t("watchStreakHistoryTitle")}
             </span>
-            <span className="truncate text-[10px] text-zinc-400 dark:text-zinc-500">
+            <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
               {t("watchStreakHistoryWindow")}
             </span>
           </div>
@@ -208,7 +208,7 @@ export function WatchStreakHistoryCard({
 
       {channels.length > 0 ? (
         <div className="border-t border-[var(--surface-edge)] px-3 py-2">
-          <div className="mb-1.5 text-[10px] font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
+          <div className="mb-1.5 text-meta font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
             {t("watchStreakHistoryChannels", String(STRIP_DAYS))}
           </div>
           <ul className="divide-y divide-[var(--surface-edge)]">
@@ -228,7 +228,7 @@ export function WatchStreakHistoryCard({
         </div>
       ) : null}
 
-      <p className="border-t border-[var(--surface-edge)] px-3 py-1.5 text-[10px] text-zinc-400 dark:text-zinc-500">
+      <p className="border-t border-[var(--surface-edge)] px-3 py-1.5 text-meta text-zinc-400 dark:text-zinc-500">
         {summary.totalCredited === 0 && !hasAnyDay(history)
           ? t("watchStreakHistoryEmpty")
           : t("watchStreakHistoryNote")}
@@ -254,7 +254,7 @@ function Stat({
 }): React.ReactElement {
   return (
     <div data-watch-streak-stat={id} className="flex flex-col-reverse px-2 py-1.5 text-center">
-      <dt className="truncate text-[10px] text-zinc-400 dark:text-zinc-500">{label}</dt>
+      <dt className="truncate text-meta text-zinc-400 dark:text-zinc-500">{label}</dt>
       <dd className="flex items-center justify-center gap-0.5 text-sm font-semibold text-zinc-900 tabular dark:text-zinc-50">
         {flame ? <Flame size={12} aria-hidden className="text-orange-500" /> : null}
         {value}
@@ -366,7 +366,7 @@ function Heatmap({
             <React.Fragment key={week[0]}>
               <span
                 aria-hidden
-                className="h-3 w-[15px] overflow-visible text-[9px] leading-3 whitespace-nowrap text-zinc-400 dark:text-zinc-500"
+                className="h-3 w-[15px] overflow-visible text-micro leading-3 whitespace-nowrap text-zinc-400 dark:text-zinc-500"
               >
                 {label}
               </span>
@@ -433,7 +433,7 @@ function ChannelStrip({
       <span className="flex w-28 shrink-0 flex-col items-start gap-0.5">
         <span
           className={cn(
-            "max-w-full truncate text-[11px] font-medium",
+            "max-w-full truncate text-body font-medium",
             atRisk ? "text-rose-600 dark:text-rose-400" : "text-zinc-700 dark:text-zinc-200",
           )}
         >
@@ -486,7 +486,7 @@ function ChannelStrip({
         <span
           data-watch-streak-run={run}
           className={cn(
-            "flex w-10 shrink-0 items-center justify-end gap-0.5 text-[11px] font-semibold tabular",
+            "flex w-10 shrink-0 items-center justify-end gap-0.5 text-body font-semibold tabular",
             run > 0 ? "text-orange-600 dark:text-orange-400" : "text-zinc-400 dark:text-zinc-500",
           )}
         >

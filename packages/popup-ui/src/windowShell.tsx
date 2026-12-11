@@ -10,6 +10,7 @@ import { PLATFORMS } from "./constants";
 import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { usePortalContainer } from "./portal";
+import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
 import { cn } from "./primitives";
 
 export type AccountStatusTone = "ok" | "muted" | "warning";
@@ -89,10 +90,10 @@ export function AccountChip({
       >
         {avatar}
         <span className="@max-3xl/header:hidden flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-[12px] font-semibold text-zinc-900 dark:text-zinc-50">
+          <span className="truncate text-label font-semibold text-zinc-900 dark:text-zinc-50">
             {title}
           </span>
-          <span className={cn("truncate text-[11px] font-medium", TONE_TEXT[tone])}>
+          <span className={cn("truncate text-body font-medium", TONE_TEXT[tone])}>
             {t(labelKey)}
           </span>
         </span>
@@ -117,8 +118,8 @@ export function AccountChip({
             <div className="flex items-center gap-2.5 px-2 py-2">
               {avatar}
               <div className="min-w-0 leading-tight">
-                <div className="truncate text-[12px] font-semibold">{title}</div>
-                <div className={cn("truncate text-[11px] font-medium", TONE_TEXT[tone])}>
+                <div className="truncate text-label font-semibold">{title}</div>
+                <div className={cn("truncate text-body font-medium", TONE_TEXT[tone])}>
                   {t(labelKey)}
                 </div>
               </div>
@@ -127,7 +128,7 @@ export function AccountChip({
             <Menu.Item
               data-account-manage
               onClick={onManage}
-              className="flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[12px] font-medium text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[highlighted]:text-zinc-950 dark:text-zinc-200 dark:data-[highlighted]:bg-zinc-800 dark:data-[highlighted]:text-white"
+              className="flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-label font-medium text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[highlighted]:text-zinc-950 dark:text-zinc-200 dark:data-[highlighted]:bg-zinc-800 dark:data-[highlighted]:text-white"
             >
               <UsersRound size={14} aria-hidden className="shrink-0 text-zinc-400" />
               {t("windowAccountManage")}
@@ -198,7 +199,7 @@ export function WindowHeader({
     // platform and account, rather than squeezing its call to action.
     <header
       data-window-header
-      className="@container/header flex min-h-[58px] shrink-0 flex-wrap items-center gap-x-3 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-3 py-1"
+      className="@container/header flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-3 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
     >
       <PlatformSwitch active={platform} presentation={presentation} onChange={onPlatformChange} />
       {account ? (
@@ -236,7 +237,7 @@ function PlatformSwitch({
         data-tour="platform-switch"
         activateOnFocus
         aria-label={t("navPlatform")}
-        className="flex shrink-0 gap-0.5 rounded-lg border border-[var(--surface-edge)] bg-zinc-100 p-0.5 dark:bg-zinc-900"
+        className={cn("flex shrink-0 gap-0.5", SEGMENT_TRACK_CLASS)}
       >
         {platformIds.map((id) => {
           const details = PLATFORMS[id];
@@ -249,7 +250,10 @@ function PlatformSwitch({
               aria-label={details.label}
               data-platform-status={id}
               data-state={status.state}
-              className="flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[active]:bg-[var(--surface)] data-[active]:text-zinc-900 data-[active]:shadow-sm dark:hover:text-zinc-100 dark:data-[active]:bg-zinc-800 dark:data-[active]:text-zinc-50"
+              className={cn(
+                "flex min-w-0 items-center gap-1.5 px-2.5 py-1 text-label",
+                SEGMENT_OPTION_CLASS,
+              )}
             >
               <span
                 aria-hidden

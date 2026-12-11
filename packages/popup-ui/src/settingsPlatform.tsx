@@ -119,13 +119,13 @@ function ChannelListEditor({
   return (
     <div className="space-y-2">
       {channels.length === 0 ? (
-        <div className="text-[11px] text-zinc-400">{empty}</div>
+        <div className="text-body text-zinc-400">{empty}</div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {channels.map((channel) => (
             <span
               key={channel}
-              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+              className="inline-flex max-w-full items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-body font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
             >
               <span className="truncate">{channel}</span>
               <RemoveRowButton
@@ -149,11 +149,11 @@ function ChannelListEditor({
             value={value}
             onChange={(event) => setValue(event.target.value)}
             placeholder={t("channelPlaceholder")}
-            className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+            className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-label leading-4 font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
           />
           <button
             type="submit"
-            className="rounded-lg bg-[var(--ink)] px-3 text-xs font-semibold text-[var(--ink-contrast)]"
+            className="rounded-lg bg-[var(--ink)] px-3 text-label leading-4 font-semibold text-[var(--ink-contrast)]"
           >
             {t("add")}
           </button>
@@ -162,7 +162,7 @@ function ChannelListEditor({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 py-2 text-xs font-medium text-zinc-500 transition-colors hover:border-zinc-400 hover:text-zinc-700 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-200"
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 py-2 text-label leading-4 font-medium text-zinc-500 transition-colors hover:border-zinc-400 hover:text-zinc-700 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-200"
         >
           <Plus size={14} /> {t("addChannel")}
         </button>
@@ -222,14 +222,14 @@ function CategoryFilterEditor({
           mode-specific instruction, plus the reordering hint that only means
           anything in include mode with a non-empty list. */}
       <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+        <span className="text-body leading-snug text-zinc-500 dark:text-zinc-400">
           {t("includeCategoriesInstruction", label)}
         </span>
       </div>
       {categories.length === 0 ? (
         // An empty allowlist farms nothing, which is almost never what the user
         // meant: warn.
-        <div className="flex items-start gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-2.5 py-2 text-[11px] leading-snug text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-300/70 bg-amber-50 px-2.5 py-2 text-body leading-snug text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           <AlertTriangle size={13} className="mt-0.5 shrink-0" />
           <span>{t("noCategoriesSelected", label)}</span>
         </div>
@@ -370,7 +370,7 @@ function CategoryPickerCombobox({
             setOpen(true);
           }}
           placeholder={t("searchCategories", PLATFORMS[platform].label)}
-          className="w-full rounded-xl border border-zinc-200 bg-white py-2 pl-8 pr-3 text-xs font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+          className="w-full rounded-xl border border-zinc-200 bg-white py-2 pl-8 pr-3 text-label leading-4 font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
         />
       </div>
       {open ? (
@@ -384,7 +384,7 @@ function CategoryPickerCombobox({
           ) : null}
           {showOther ? (
             searching ? (
-              <div className="px-2 py-1.5 text-[11px] text-zinc-400">{t("searching")}</div>
+              <div className="px-2 py-1.5 text-body text-zinc-400">{t("searching")}</div>
             ) : otherResults.length > 0 ? (
               <CategoryPickerGroup
                 label={t("otherCategories")}
@@ -394,7 +394,7 @@ function CategoryPickerCombobox({
             ) : null
           ) : null}
           {isEmpty ? (
-            <div className="px-2 py-1.5 text-[11px] text-zinc-400">{t("noCategoriesFound")}</div>
+            <div className="px-2 py-1.5 text-body text-zinc-400">{t("noCategoriesFound")}</div>
           ) : null}
         </div>
       ) : null}
@@ -413,7 +413,7 @@ function CategoryPickerGroup({
 }) {
   return (
     <div className="space-y-0.5 py-1 first:pt-0">
-      <div className="px-2 text-[10px] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+      <div className="px-2 text-meta font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
         {label}
       </div>
       {items.map((item) => (
@@ -427,7 +427,7 @@ function CategoryPickerGroup({
               ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
             })
           }
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-label font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
         >
           {item.imageUrl ? (
             <img src={item.imageUrl} alt="" className="h-4 w-4 shrink-0 rounded object-cover" />

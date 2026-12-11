@@ -67,7 +67,7 @@ function useNow(intervalMs = 30_000): number {
 }
 
 const FIELD_CLASS =
-  "rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold tabular text-zinc-800 outline-none focus-visible:border-[var(--accent-ring)] aria-[invalid=true]:border-red-500/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+  "rounded-lg border border-zinc-200 bg-white px-2 py-1 text-body font-semibold tabular text-zinc-800 outline-none focus-visible:border-[var(--accent-ring)] aria-[invalid=true]:border-red-500/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 // The daily watch pause editor (#1162). Edits a draft and saves only a valid
 // schedule, so an invalid one is shown and never stored; the engine re-checks
@@ -132,7 +132,7 @@ export function WatchPauseScheduleSettings({
       {draft.enabled ? (
         <div className="pb-2.5">
           <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <label className="flex flex-col gap-1 text-body text-zinc-500 dark:text-zinc-400">
               {t("watchPauseStartLabel")}
               <input
                 type="time"
@@ -143,7 +143,7 @@ export function WatchPauseScheduleSettings({
                 className={FIELD_CLASS}
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <label className="flex flex-col gap-1 text-body text-zinc-500 dark:text-zinc-400">
               {t("watchPauseEndLabel")}
               <input
                 type="time"
@@ -154,7 +154,7 @@ export function WatchPauseScheduleSettings({
                 className={FIELD_CLASS}
               />
             </label>
-            <label className="flex min-w-[10rem] flex-1 flex-col gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <label className="flex min-w-[10rem] flex-1 flex-col gap-1 text-body text-zinc-500 dark:text-zinc-400">
               {t("watchPauseTimeZoneLabel")}
               <input
                 type="text"
@@ -183,7 +183,7 @@ export function WatchPauseScheduleSettings({
             data-watch-pause-status
             aria-live="polite"
             className={cn(
-              "mt-1.5 text-[11px] leading-snug",
+              "mt-1.5 text-body leading-snug",
               issueMessages.length > 0
                 ? "text-red-600 dark:text-red-400"
                 : "text-zinc-500 dark:text-zinc-400",

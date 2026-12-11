@@ -2175,14 +2175,29 @@ the header shows `AccountChip`, which reads the sign-in from `authHealth` throug
 view. A platform has one account today. The chip is where a second will be picked: its menu lists
 the platform's accounts above "Manage accounts", and the page below follows the chosen one.
 
-In the window frame a view's title row and body share one centred column capped at 60rem
-(`WINDOW_CONTENT_CLASS`), so a wide screen gets margins rather than stretched rows; campaign lists
-stay a single column, as in the popup. With `combineDropViews` (the app UI sets it) and a viewport
+In the window frame a view's title row and body share one column capped at 64rem
+(`WINDOW_CONTENT_CLASS`), so a wide screen gets a margin rather than stretched rows; campaign lists
+stay a single column, as in the popup. Every page's column starts at the sidebar's edge rather than
+being centred, so the title stays put as the page changes, and the title row has one height on
+every page. The sidebar's brand row and the header are the same height (60px), so their borders
+meet in one line. In the sidebar the Watchlist sits under Drops with no heading, and the ways out
+(inventory, guide) close the list below the app's own pages.
+
+The window frame reads one type size up from the popup. Components size text with five named
+steps, `text-micro`, `text-meta`, `text-body`, `text-label` and `text-title`, which resolve
+through `--fs-*` in `styles.css`. The popup's values are its compact sizes. While it draws the
+window frame, `PopupFrame` marks the root element `data-frame="window"`, and `:root[data-frame="window"]`
+takes the window's larger values, so menus and tooltips portalled to the body follow too (an
+attribute, not `:root:has()`, so the toolbar popup pays for no DOM-watching root selector). In a
+window frame the reward tiles wrap onto more lines instead of scrolling sideways. `tests/popupTypeScale.test.ts` keeps raw small `text-[Npx]`
+sizes out of the components. Every single-choice switch (Segmented, the Settings choices, the
+Activity tabs, the header's platform switch) shares `SEGMENT_TRACK_CLASS` and
+`SEGMENT_OPTION_CLASS` from `controls.tsx`, so the chosen option is always filled with ink. With `combineDropViews` (the app UI sets it) and a viewport
 of at least 1280px (`COMBINED_DROPS_MEDIA_QUERY`), Completed and Games leave the rail. The Queue,
 Games and Completed become cards on one Drops page (`CombinedDropsPage` in `combinedDrops.tsx`,
 up to 120rem wide), and the rail's one drops entry is named Drops. With room for them (the page's
-container from 72rem) the three cards stand side by side; narrower, Games and Completed stack beside
-the Queue. A narrower window keeps the popup's three views, and resizing switches between the two:
+container from 110rem, a very wide screen) the three cards stand side by side; narrower, the Queue
+takes the larger share and Games and Completed stack beside it. A narrower window keeps the popup's three views, and resizing switches between the two:
 a window widened on Completed or Games lands on the combined page at that section, and narrowed
 again lands on the Queue.
 

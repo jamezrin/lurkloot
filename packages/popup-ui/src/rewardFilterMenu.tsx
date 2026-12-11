@@ -37,6 +37,7 @@ import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { usePortalContainer } from "./portal";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
+import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
 import { cn, Toggle } from "./primitives";
 import { Tip } from "./tooltip";
 
@@ -77,8 +78,8 @@ const UNLINKED_MODE_HINT_KEYS: Record<UnlinkedCampaignMode, string> = {
 };
 
 const SECTION_TITLE_CLASS =
-  "text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
-const HINT_CLASS = "text-[10.5px] leading-snug text-zinc-500 dark:text-zinc-400";
+  "text-meta font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+const HINT_CLASS = "text-meta leading-snug text-zinc-500 dark:text-zinc-400";
 const BOX_CLASS =
   "grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border border-zinc-300 group-data-[checked]:border-[var(--ink)] group-data-[checked]:bg-[var(--ink)] group-data-[checked]:text-[var(--ink-contrast)] group-data-[disabled]:opacity-60 dark:border-zinc-600";
 
@@ -113,14 +114,17 @@ function SegmentedChoice<T extends string>({
         if (option && option !== value) onChange(option);
       }}
       {...{ [`data-${attribute}-mode`]: value }}
-      className="flex gap-0.5 rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 dark:border-zinc-800 dark:bg-black/30"
+      className={cn("flex gap-0.5", SEGMENT_TRACK_CLASS)}
     >
       {options.map((option) => (
         <Radio.Root
           key={option}
           value={option}
           {...{ [`data-${attribute}-option`]: option }}
-          className="flex-1 cursor-default select-none rounded-md py-1 text-center text-[11px] font-semibold text-zinc-500 outline-none transition focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] not-data-[checked]:hover:text-zinc-800 data-[checked]:bg-[var(--ink)] data-[checked]:text-[var(--ink-contrast)] dark:text-zinc-400 dark:not-data-[checked]:hover:text-zinc-100"
+          className={cn(
+            "flex-1 cursor-default select-none py-1 text-center text-body",
+            SEGMENT_OPTION_CLASS,
+          )}
         >
           {optionLabel(option)}
         </Radio.Root>
@@ -295,7 +299,7 @@ function RewardKindsGrid({
                   key={group}
                   scope="col"
                   data-reward-group={group}
-                  className="w-16 px-0.5 pb-1.5 align-top text-[10px] font-semibold text-zinc-500 dark:text-zinc-400"
+                  className="w-16 px-0.5 pb-1.5 align-top text-meta font-semibold text-zinc-500 dark:text-zinc-400"
                 >
                   <Tip label={action}>
                     <button
@@ -330,7 +334,7 @@ function RewardKindsGrid({
               <tr key={kind} className="group/row">
                 <th
                   scope="row"
-                  className="rounded-s-md py-0.5 text-start text-[11.5px] font-normal text-zinc-700 group-hover/row:bg-[var(--ink-soft)] dark:text-zinc-200"
+                  className="rounded-s-md py-0.5 text-start text-body font-normal text-zinc-700 group-hover/row:bg-[var(--ink-soft)] dark:text-zinc-200"
                 >
                   <Tip label={action}>
                     <button
@@ -444,7 +448,7 @@ function RewardKindsGrid({
       {canOrder ? (
         <div className="space-y-0.5 pt-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11.5px] font-medium text-zinc-700 dark:text-zinc-200">
+            <span className="text-body font-medium text-zinc-700 dark:text-zinc-200">
               {t("rewardKindOrderTitle")}
             </span>
             <Toggle
@@ -623,7 +627,7 @@ export function RewardFilterMenu({
         onFocus={warmNow}
         aria-label={t(narrowed ? "rewardFilterTitleCustomized" : "rewardFilterTitle")}
         {...(narrowed ? { "data-narrowed": "" } : {})}
-        className="flex max-w-[11rem] shrink-0 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 outline-none transition-colors hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[narrowed]:border-[var(--accent-ring)] data-[narrowed]:bg-[var(--accent-soft)] data-[narrowed]:text-[var(--accent-text)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600"
+        className="flex max-w-[11rem] shrink-0 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-body font-semibold text-zinc-700 outline-none transition-colors hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[narrowed]:border-[var(--accent-ring)] data-[narrowed]:bg-[var(--accent-soft)] data-[narrowed]:text-[var(--accent-text)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600"
       >
         {narrowed ? (
           <span
@@ -666,7 +670,7 @@ export function RewardFilterMenu({
                     onChange(defaultRewardFilter(platform));
                     if (unlinkedChanged) onUnlinkedCampaignsChange(DEFAULT_UNLINKED_CAMPAIGN_MODE);
                   }}
-                  className="shrink-0 rounded-md px-1 py-1 text-start text-[11.5px] font-semibold text-zinc-800 underline decoration-zinc-300 underline-offset-2 outline-none hover:bg-[var(--ink-soft)] hover:decoration-current focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-100 dark:decoration-zinc-600"
+                  className="shrink-0 rounded-md px-1 py-1 text-start text-body font-semibold text-zinc-800 underline decoration-zinc-300 underline-offset-2 outline-none hover:bg-[var(--ink-soft)] hover:decoration-current focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-100 dark:decoration-zinc-600"
                 >
                   {t("rewardFilterReset")}
                 </button>

@@ -12,17 +12,12 @@ body,
   margin: 0;
 }
 
-/* popup-ui sizes everything in px for a 720px popup, which reads small on a
-   large monitor, so the page is zoomed up on wide viewports. The zoom sits on
+/* popup-ui's window frame already reads one type size up from the popup (its
+   --fs-* steps), so only very large monitors zoom the page further. The zoom sits on
    body so menus portalled out of the frame scale with it; it multiplies the
    frame's dvh height too, so that is divided back out. */
 :root {
   --app-zoom: 1;
-}
-@media (min-width: 1600px) {
-  :root {
-    --app-zoom: 1.125;
-  }
 }
 @media (min-width: 2200px) {
   :root {

@@ -279,7 +279,7 @@ export function SettingsView({
     return (
       <>
         {includeDescription && group.description ? (
-          <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+          <p className="text-body leading-snug text-zinc-500 dark:text-zinc-400">
             {group.description}
           </p>
         ) : null}
@@ -301,7 +301,7 @@ export function SettingsView({
       </ViewToolbar>
 
       {visible.length === 0 && !showActions && !showExtensions ? (
-        <p className="px-1 py-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
+        <p className="px-1 py-6 text-center text-label leading-4 text-zinc-400 dark:text-zinc-500">
           {t("settingsSearchNoResults", query.trim())}
         </p>
       ) : searching ? (
@@ -566,7 +566,7 @@ function ActionRow({
       <div className="min-w-0">
         <div
           className={cn(
-            "text-[12.5px] font-semibold",
+            "text-label font-semibold",
             danger ? "text-red-600 dark:text-red-400" : "text-zinc-800 dark:text-zinc-100",
           )}
         >
@@ -574,7 +574,7 @@ function ActionRow({
         </div>
         <div
           className={cn(
-            "mt-0.5 max-w-[46ch] text-[11px] leading-snug",
+            "mt-0.5 max-w-[60ch] text-body leading-snug",
             tone === "warning"
               ? "text-amber-700 dark:text-amber-300"
               : "text-zinc-500 dark:text-zinc-400",
@@ -583,7 +583,7 @@ function ActionRow({
           {hint}
         </div>
         {error ? (
-          <p role="alert" className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+          <p role="alert" className="mt-1 text-body font-medium text-red-600 dark:text-red-400">
             {error}
           </p>
         ) : null}
@@ -616,7 +616,7 @@ function ActionButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 disabled:opacity-50",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-body font-semibold outline-none transition-colors focus-visible:ring-2 disabled:opacity-50",
         primary
           && danger
           && "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-400 dark:bg-red-700 dark:hover:bg-red-600",

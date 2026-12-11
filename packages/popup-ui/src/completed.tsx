@@ -8,12 +8,9 @@ import { CampaignCard } from "./drops";
 import { fallbackGame } from "./viewModels";
 import type { CampaignView, GameItem } from "./types";
 import { EmptyPanel, cn } from "./primitives";
-import { Segmented } from "./controls";
+import { Segmented, TEXT_ACTION_CLASS } from "./controls";
 
 type CompletedTab = "finished" | "expired";
-
-const TEXT_ACTION_CLASS =
-  "shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:bg-[var(--ink-soft)] hover:decoration-current dark:text-zinc-200 dark:decoration-zinc-600";
 
 function isTerminalSection(section: CampaignView["section"]): boolean {
   return section === "completed" || section === "expired";
@@ -179,13 +176,13 @@ export function CompletedPanel({
               data-completed-hidden-toggle
               aria-expanded={showHidden}
               onClick={() => setShowHidden((current) => !current)}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed border-zinc-200 px-2.5 py-1.5 text-start text-[11px] text-zinc-500 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed border-zinc-200 px-2.5 py-1.5 text-start text-body text-zinc-500 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400"
             >
               <EyeOff size={12} className="shrink-0" />
               <span className="font-semibold text-zinc-700 dark:text-zinc-200">
                 {t("completedHidden")}
               </span>
-              <span className="ms-auto font-mono text-[10px] tabular">{hidden.length}</span>
+              <span className="ms-auto font-mono text-meta tabular">{hidden.length}</span>
               <ChevronRight
                 size={12}
                 className={cn("shrink-0 transition-transform", showHidden && "rotate-90")}
