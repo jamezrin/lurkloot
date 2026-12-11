@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "راهنمای کاربر"
   },
+  "openInTab": {
+    "message": "بازکردن در برگه"
+  },
   "openSettings": {
     "message": "بازکردن تنظیمات"
   },

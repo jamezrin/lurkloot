@@ -67,6 +67,7 @@ async function mount(options: {
   windowFrame?: PopupWindowFrame;
   signedOutTwitch?: boolean;
   excludeFirstTwitchCampaign?: boolean;
+  openInTab?: () => void;
 }): Promise<{
   container: HTMLElement;
   sent: RuntimeMessage[];
@@ -90,6 +91,7 @@ async function mount(options: {
       return result as T;
     },
     ...(options.hostCapabilities ? { hostCapabilities: options.hostCapabilities } : {}),
+    ...(options.openInTab ? { openInTab: options.openInTab } : {}),
   };
   const container = document.getElementById("app")!;
   await act(async () => {
@@ -170,6 +172,42 @@ describe("popup frame", () => {
     const { container, openLink } = await mount({ signedOutTwitch: true });
     await click(container.querySelector('[data-auth-action="twitch"]'));
     expect(openLink).toHaveBeenCalledWith("https://www.twitch.tv/login");
+  });
+
+  // The extension's app tab (#1237): a window frame with no sign-in view.
+  it("opens the platform's sign-in page from a window frame without a sign-in view", async () => {
+    const { container, openLink } = await mount({
+      windowFrame: { combineDropViews: true },
+      signedOutTwitch: true,
+    });
+    await click(container.querySelector('[data-auth-action="twitch"]'));
+    expect(openLink).toHaveBeenCalledWith("https://www.twitch.tv/login");
+  });
+});
+
+describe("open in tab", () => {
+  const OPEN_IN_TAB = '[aria-label="[openInTab]"]';
+
+  it("offers the host's app tab beside Refresh in the popup", async () => {
+    const openInTab = vi.fn();
+    const { container } = await mount({ openInTab });
+    const button = container.querySelector(OPEN_IN_TAB);
+    expect(button?.parentElement?.querySelector('[aria-label="[refreshSchedule]"]')).not.toBeNull();
+    await click(button);
+    expect(openInTab).toHaveBeenCalledOnce();
+  });
+
+  it("is left out for a host without an app tab", async () => {
+    const { container } = await mount({});
+    expect(container.querySelector(OPEN_IN_TAB)).toBeNull();
+  });
+
+  it("is left out of a window frame, which is already the tab", async () => {
+    const { container } = await mount({
+      windowFrame: { combineDropViews: true },
+      openInTab: vi.fn(),
+    });
+    expect(container.querySelector(OPEN_IN_TAB)).toBeNull();
   });
 });
 

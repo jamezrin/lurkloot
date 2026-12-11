@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "Guida utente"
   },
+  "openInTab": {
+    "message": "Apri in una scheda"
+  },
   "openSettings": {
     "message": "Apri impostazioni"
   },

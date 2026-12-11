@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "사용자 가이드"
   },
+  "openInTab": {
+    "message": "탭에서 열기"
+  },
   "openSettings": {
     "message": "설정 열기"
   },

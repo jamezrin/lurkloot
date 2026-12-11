@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "उपयोगकर्ता गाइड"
   },
+  "openInTab": {
+    "message": "टैब में खोलें"
+  },
   "openSettings": {
     "message": "सेटिंग्स खोलें"
   },

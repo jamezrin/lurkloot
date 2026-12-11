@@ -233,6 +233,9 @@
   "openGuide": {
     "message": "Panduan pengguna"
   },
+  "openInTab": {
+    "message": "Buka di tab"
+  },
   "openSettings": {
     "message": "Buka pengaturan"
   },
