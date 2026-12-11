@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "未完了のまま終了したキャンペーンはここに表示されます。"
   },
+  "completedHide": {
+    "message": "完了から非表示"
+  },
+  "completedUnhide": {
+    "message": "完了に表示"
+  },
+  "completedHideAll": {
+    "message": "すべて非表示"
+  },
+  "completedHidden": {
+    "message": "非表示"
+  },
+  "completedUnhideAll": {
+    "message": "すべて表示"
+  },
   "settingsTitle": {
     "message": "設定"
   },

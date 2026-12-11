@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "끝까지 완료하지 못한 캠페인이 여기에 표시됩니다."
   },
+  "completedHide": {
+    "message": "완료됨에서 숨기기"
+  },
+  "completedUnhide": {
+    "message": "완료됨에 표시"
+  },
+  "completedHideAll": {
+    "message": "모두 숨기기"
+  },
+  "completedHidden": {
+    "message": "숨김"
+  },
+  "completedUnhideAll": {
+    "message": "모두 표시"
+  },
   "settingsTitle": {
     "message": "설정"
   },

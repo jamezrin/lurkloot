@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Кампанії потрапляють сюди, якщо завершилися незавершеними."
   },
+  "completedHide": {
+    "message": "Приховати із Завершених"
+  },
+  "completedUnhide": {
+    "message": "Показати в Завершених"
+  },
+  "completedHideAll": {
+    "message": "Приховати всі"
+  },
+  "completedHidden": {
+    "message": "Приховані"
+  },
+  "completedUnhideAll": {
+    "message": "Показати всі"
+  },
   "settingsTitle": {
     "message": "Налаштування"
   },

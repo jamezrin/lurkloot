@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Kampanyalar tamamlanmadan biterse buraya gelir."
   },
+  "completedHide": {
+    "message": "Tamamlananlardan gizle"
+  },
+  "completedUnhide": {
+    "message": "Tamamlananlarda göster"
+  },
+  "completedHideAll": {
+    "message": "Tümünü gizle"
+  },
+  "completedHidden": {
+    "message": "Gizlenenler"
+  },
+  "completedUnhideAll": {
+    "message": "Tümünü göster"
+  },
   "settingsTitle": {
     "message": "Ayarlar"
   },

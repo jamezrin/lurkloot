@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Les campagnes arrivent ici quand elles se terminent inachevées."
   },
+  "completedHide": {
+    "message": "Masquer de Terminées"
+  },
+  "completedUnhide": {
+    "message": "Afficher dans Terminées"
+  },
+  "completedHideAll": {
+    "message": "Tout masquer"
+  },
+  "completedHidden": {
+    "message": "Masquées"
+  },
+  "completedUnhideAll": {
+    "message": "Tout afficher"
+  },
   "settingsTitle": {
     "message": "Paramètres"
   },

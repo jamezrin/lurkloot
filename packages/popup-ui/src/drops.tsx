@@ -11,6 +11,8 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gift,
   Hourglass,
   Link2,
@@ -111,6 +113,9 @@ export type CampaignCardProps = {
   terminal?: boolean;
   pinned?: boolean;
   onPin?: () => void;
+  // Hides a finished row from Completed, or shows a hidden one again. Only
+  // Completed passes it.
+  onToggleHidden?: () => void;
   // Why the ranking put this row where it is, shown among the facts. Only the
   // queue passes it: nothing else on screen is ranked.
   rankReason?: string;
@@ -153,6 +158,7 @@ export function CampaignCard({
   terminal = false,
   pinned,
   onPin,
+  onToggleHidden,
   rankReason,
   onToggleFavouriteCategory,
   onToggleBlockedCategory,
@@ -498,6 +504,23 @@ export function CampaignCard({
                   )}
                 >
                   <Pin size={13} fill={pinned ? "currentColor" : "none"} />
+                </button>
+              </Tip>
+            ) : null}
+            {onToggleHidden ? (
+              <Tip label={t(campaign.hidden ? "completedUnhide" : "completedHide")}>
+                <button
+                  type="button"
+                  data-completed-hide
+                  aria-pressed={Boolean(campaign.hidden)}
+                  aria-label={t(campaign.hidden ? "completedUnhide" : "completedHide")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleHidden();
+                  }}
+                  className="grid h-6 w-6 place-items-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                >
+                  {campaign.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
                 </button>
               </Tip>
             ) : null}

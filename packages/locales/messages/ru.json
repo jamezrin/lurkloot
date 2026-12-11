@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Кампании попадают сюда, если закончились незавершёнными."
   },
+  "completedHide": {
+    "message": "Скрыть из Завершённых"
+  },
+  "completedUnhide": {
+    "message": "Показать в Завершённых"
+  },
+  "completedHideAll": {
+    "message": "Скрыть все"
+  },
+  "completedHidden": {
+    "message": "Скрытые"
+  },
+  "completedUnhideAll": {
+    "message": "Показать все"
+  },
   "settingsTitle": {
     "message": "Настройки"
   },

@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "تصل الحملات إلى هنا عندما تنتهي دون اكتمال."
   },
+  "completedHide": {
+    "message": "إخفاء من المكتملة"
+  },
+  "completedUnhide": {
+    "message": "إظهار في المكتملة"
+  },
+  "completedHideAll": {
+    "message": "إخفاء الكل"
+  },
+  "completedHidden": {
+    "message": "مخفية"
+  },
+  "completedUnhideAll": {
+    "message": "إظهار الكل"
+  },
   "settingsTitle": {
     "message": "الإعدادات"
   },

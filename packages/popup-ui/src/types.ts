@@ -185,6 +185,9 @@ export type CampaignView = {
   // absent when no order is set or it has nothing to earn now.
   rewardOrderKind?: RewardKind;
   section: CampaignSection;
+  // A finished campaign the user hid from Completed (#1238). Never set on a
+  // campaign in any other section.
+  hidden?: boolean;
   starts: string;
   ends: string;
   // All channels this drop is restricted to, each with a link to its page. Empty

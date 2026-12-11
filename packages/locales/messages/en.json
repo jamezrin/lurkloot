@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Campaigns land here when they end unfinished."
   },
+  "completedHide": {
+    "message": "Hide from Completed"
+  },
+  "completedUnhide": {
+    "message": "Show in Completed"
+  },
+  "completedHideAll": {
+    "message": "Hide all"
+  },
+  "completedHidden": {
+    "message": "Hidden"
+  },
+  "completedUnhideAll": {
+    "message": "Show all"
+  },
   "settingsTitle": {
     "message": "Settings"
   },

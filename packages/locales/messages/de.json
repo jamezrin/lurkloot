@@ -203,6 +203,21 @@
   "completedEmptyExpired": {
     "message": "Kampagnen landen hier, wenn sie unvollendet enden."
   },
+  "completedHide": {
+    "message": "Aus Abgeschlossen ausblenden"
+  },
+  "completedUnhide": {
+    "message": "In Abgeschlossen anzeigen"
+  },
+  "completedHideAll": {
+    "message": "Alle ausblenden"
+  },
+  "completedHidden": {
+    "message": "Ausgeblendet"
+  },
+  "completedUnhideAll": {
+    "message": "Alle anzeigen"
+  },
   "settingsTitle": {
     "message": "Einstellungen"
   },
