@@ -29,7 +29,7 @@ Campaigns are grouped by why they are where they are:
 | **Skipped** | Campaigns that will not be farmed, each with the reason and, where there is one, a button that fixes it. |
 | **Upcoming** | Campaigns that have not started yet. |
 
-Finished and expired campaigns move to **Completed**.
+Finished and expired campaigns move to **Completed**. See [Tidy up Completed](#tidy-up-completed) to hide the ones you no longer need to see.
 
 Each card says why it has its place, for example *Pinned at 2*, *Rust is favourite 1*, *Ends sooner than those below*, or *Account not linked*.
 
@@ -61,6 +61,35 @@ The Skipped group gives each campaign its reason in plain words. **Why is a camp
 | *… requires a qualifying subscription.* | See [Subscription rewards](/guide/farming/subscription-rewards). |
 | *… is waiting for an earlier reward or requirement.* | The campaign unlocks rewards in order. It continues once the earlier one is done. |
 | *This campaign has no farmable rewards.* | Nothing in it can be earned by watching. |
+
+## Tidy up Completed
+
+**Completed** has two tabs: **Finished**, for campaigns with every reward claimed, and **Expired**, for campaigns that ended before they were done. **Finished** keeps growing, so you can hide the campaigns you no longer care about:
+
+- **Hide from Completed**, the eye button on a finished campaign, hides that one.
+- **Hide all**, beside the tabs, hides every finished campaign shown.
+
+Hiding only tidies the list. Your rewards stay claimed on Twitch and Kick, and nothing about farming changes.
+
+Hidden campaigns wait under **Hidden**, at the bottom of **Finished**. Open it to put one back with **Show in Completed**, or every one with **Show all**. They stay hidden when the list refreshes. If a hidden campaign gets a new reward to earn, it goes back to the Queue like any other campaign. Resetting your settings shows every hidden campaign again.
+
+### In the CLI
+
+The CLI's app (`lurkloot serve`) hides campaigns the same way. In [`config.json`](/guide/headless/config), hidden campaigns are saved per platform in `hiddenCompletedCampaignIds`, as a list of campaign IDs:
+
+```jsonc title="config.json"
+{
+  "settings": {
+    "platform": {
+      "twitch": {
+        "hiddenCompletedCampaignIds": []
+      }
+    }
+  }
+}
+```
+
+Twitch and Kick do not show those IDs, so hide campaigns from the app rather than by hand.
 
 ## No campaigns at all?
 
