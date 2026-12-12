@@ -1,9 +1,6 @@
-export {
-  Popup,
-  POPUP_FRAME_CLASS,
-  screenshotVariant,
-  type PopupWindowFrame,
-} from "./Popup";
+export { Popup, screenshotVariant } from "./Popup";
+export { POPUP_FRAME_CLASS } from "./compactFrame";
+export type { PopupWindowFrame } from "./windowFrame";
 // For a host's own views rendered inside the frame (PopupWindowFrame.hostViews).
 export { usePopupRuntime, useT } from "./context";
 export { cn } from "./primitives";

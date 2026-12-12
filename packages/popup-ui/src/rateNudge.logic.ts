@@ -28,7 +28,15 @@ export function shouldShowRateNudge(
   now: Date,
   minDays: number,
 ): boolean {
-  if (status !== "pending" || !installedAt) return false;
+  return status === "pending" && installedForDays(installedAt, now, minDays);
+}
+
+export function installedForDays(
+  installedAt: string | undefined,
+  now: Date,
+  minDays: number,
+): boolean {
+  if (!installedAt) return false;
   const installedMs = Date.parse(installedAt);
   if (Number.isNaN(installedMs)) return false;
   return now.getTime() - installedMs >= minDays * DAY_MS;

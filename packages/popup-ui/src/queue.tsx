@@ -882,9 +882,18 @@ function Disclosure({
         ) : (
           <Pin size={12} className="shrink-0" />
         )}
-        <span className="font-semibold text-zinc-700 dark:text-zinc-200">{label}</span>
-        {hint ? <span className="truncate">{hint}</span> : null}
-        <span className="ms-auto font-mono text-meta tabular">{count}</span>
+        {/* Two columns, so a long hint wraps under itself and not under the label. */}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="max-w-1/2 shrink-0 font-semibold text-zinc-700 dark:text-zinc-200">
+            {label}
+          </span>
+          {hint ? (
+            <span data-queue-disclosure-hint className="min-w-0 flex-1 break-words">
+              {hint}
+            </span>
+          ) : null}
+        </span>
+        <span className="shrink-0 font-mono text-meta tabular">{count}</span>
         <ChevronRight
           size={12}
           className={cn("shrink-0 transition-transform", expanded && "rotate-90")}

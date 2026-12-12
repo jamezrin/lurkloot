@@ -353,7 +353,8 @@ describe("queue view", () => {
       settings,
     );
     const hint = (c: Element) =>
-      c.querySelector('[data-queue-disclosure="skipped"] span:nth-of-type(2)')?.textContent;
+      c.querySelector('[data-queue-disclosure="skipped"] [data-queue-disclosure-hint]')
+        ?.textContent;
     expect(hint(container)).toBe("queueSkippedByFilter:2");
 
     const plain = mergeSettings({

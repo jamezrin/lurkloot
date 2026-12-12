@@ -7,6 +7,18 @@
 // Set LURKLOOT_FIXTURE_TOKEN to make it require `Authorization: Bearer`, as a
 // non-loopback serve does, to try the access token prompt.
 import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
+import type {
+  BrowserLoginAnswer,
+  BrowserLoginLink,
+  ControlPlaneErrorBody,
+  ControlPlaneErrorCode,
+  DeviceLoginAnswer,
+  DeviceLoginView,
+  LogoutAnswer,
+  PlatformAuthHealthView,
+  SessionAuthAnswer,
+  SessionView,
+} from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { ExtensionSettings, Platform } from "@lurkloot/shared/models";
 import {
@@ -46,13 +58,7 @@ let settings: ExtensionSettings | undefined;
 let activityCleared = false;
 let removedCampaignIds: string[] = [];
 const signedIn: Record<Platform, boolean> = { twitch: true, kick: false };
-interface FixtureDeviceLogin {
-  platform: Platform;
-  status: "pending" | "approved" | "expired" | "failed" | "cancelled";
-  startedAt: string;
-  verificationUrl: string;
-  userCode: string;
-  expiresAt: string;
+interface FixtureDeviceLogin extends DeviceLoginView {
   polls: number;
 }
 const deviceLogins: Partial<Record<Platform, FixtureDeviceLogin>> = {};
@@ -68,8 +74,18 @@ export function resetFixture(): void {
   delete deviceLogins.kick;
 }
 
-function error(status: number, code: string, message: string, paths?: string[]): Answer {
-  return { status, body: { error: { code, message, ...(paths ? { paths } : {}) } } };
+function ok<T>(body: T): Answer {
+  return { status: 200, body };
+}
+
+function error(
+  status: number,
+  code: ControlPlaneErrorCode,
+  message: string,
+  paths?: string[],
+): Answer {
+  const body: ControlPlaneErrorBody = { error: { code, message, ...(paths ? { paths } : {}) } };
+  return { status, body };
 }
 
 async function snapshot(): Promise<RuntimeSnapshot> {
@@ -174,21 +190,23 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
   }
 }
 
-function deviceView(login: FixtureDeviceLogin | undefined) {
+function deviceView(login: FixtureDeviceLogin | undefined): DeviceLoginView | null {
   if (!login) return null;
   const { polls: _polls, ...view } = login;
   return view;
 }
 
-function authView(platform: Platform, auth: RuntimeSnapshot["state"]["authHealth"][Platform]) {
+function authView(
+  platform: Platform,
+  { status, reasonCode, checkedAt }: RuntimeSnapshot["state"]["authHealth"][Platform],
+): PlatformAuthHealthView {
   return {
-    auth: {
-      ...auth,
-      credential: signedIn[platform]
-        ? { present: true, source: "stored", status: "checking" }
-        : { present: false, source: "none", status: "missing_credentials" },
-    },
-    deviceLogin: deviceView(deviceLogins[platform]),
+    status,
+    ...(reasonCode ? { reasonCode } : {}),
+    ...(checkedAt ? { checkedAt } : {}),
+    credential: signedIn[platform]
+      ? { present: true, source: "stored", status: "checking" }
+      : { present: false, source: "none", status: "missing_credentials" },
   };
 }
 
@@ -206,54 +224,46 @@ export async function handleFixtureRequest(
   if (route === "GET /v1/health") return { status: 200, body: { status: "ok" } };
   if (route === "GET /v1/session") {
     const current = await snapshot();
-    return {
-      status: 200,
-      body: {
-        id: "default",
-        version: demo.version,
-        platforms: {
-          twitch: { enabled: current.settings.platform.twitch.enabled },
-          kick: { enabled: current.settings.platform.kick.enabled },
-        },
-        // The fixture has no environment: every field is the app's to change.
-        notificationChannels: Object.fromEntries(
-          NOTIFICATION_CHANNEL_IDS.map((id) => [id, { environmentFields: [] }]),
-        ),
-      },
-    };
+    const view = (platform: Platform) => ({
+      enabled: current.settings.platform[platform].enabled,
+      auth: authView(platform, current.state.authHealth[platform]),
+    });
+    return ok<SessionView>({
+      id: "default",
+      version: demo.version,
+      platforms: { twitch: view("twitch"), kick: view("kick") },
+      // The fixture has no environment: every field is the app's to change.
+      notificationChannels: Object.fromEntries(
+        NOTIFICATION_CHANNEL_IDS.map((id) => [id, { environmentFields: [] }]),
+      ) as unknown as SessionView["notificationChannels"],
+    });
   }
   if (route === "POST /v1/session/messages") return handleMessage(body as RuntimeMessage);
   if (route === "GET /v1/session/auth") {
     const current = await snapshot();
-    return {
-      status: 200,
-      body: {
-        platforms: {
-          twitch: authView("twitch", current.state.authHealth.twitch),
-          kick: authView("kick", current.state.authHealth.kick),
-        },
-      },
-    };
+    const view = (platform: Platform) => ({
+      auth: authView(platform, current.state.authHealth[platform]),
+      deviceLogin: deviceView(deviceLogins[platform]),
+    });
+    return ok<SessionAuthAnswer>({ platforms: { twitch: view("twitch"), kick: view("kick") } });
   }
   if (route === "GET /v1/session/auth/twitch/browser-login")
-    return {
-      status: 200,
-      body: {
-        platform: "twitch",
-        // Not Twitch: the fixture never sends anyone to a real sign-in.
-        authorizeUrl: "https://example.com/fixture-twitch-sign-in",
-        redirectUri: "https://www.twitch.tv/",
-      },
-    };
+    return ok<BrowserLoginLink>({
+      platform: "twitch",
+      // Not Twitch: the fixture never sends anyone to a real sign-in.
+      authorizeUrl: "https://example.com/fixture-twitch-sign-in",
+      redirectUri: "https://www.twitch.tv/",
+    });
   if (route === "POST /v1/session/auth/twitch/browser-login") {
     const address = (body as { address?: unknown } | undefined)?.address;
     if (typeof address !== "string" || !/#access_token=\w+/.test(address))
       return error(400, "invalid_redirect", "The pasted address has no access_token");
     signedIn.twitch = true;
-    return {
-      status: 200,
-      body: { platform: "twitch", environmentOverride: false, login: "fixture_viewer" },
-    };
+    return ok<BrowserLoginAnswer>({
+      platform: "twitch",
+      environmentOverride: false,
+      login: "fixture_viewer",
+    });
   }
   const match = /^\/v1\/session\/auth\/(twitch|kick)\/(device-login|logout)$/.exec(path);
   if (match) {
@@ -262,7 +272,7 @@ export async function handleFixtureRequest(
       const forgotten = signedIn[platform];
       signedIn[platform] = false;
       delete deviceLogins[platform];
-      return { status: 200, body: { platform, forgotten, environmentOverride: false } };
+      return ok<LogoutAnswer>({ platform, forgotten, environmentOverride: false });
     }
     if (method === "POST") {
       deviceLogins[platform] = {
@@ -277,12 +287,12 @@ export async function handleFixtureRequest(
         expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
         polls: 0,
       };
-      return { status: 200, body: { deviceLogin: deviceView(deviceLogins[platform]) } };
+      return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(deviceLogins[platform]) });
     }
     const login = deviceLogins[platform];
     if (method === "DELETE") {
       if (login?.status === "pending") login.status = "cancelled";
-      return { status: 200, body: { deviceLogin: deviceView(login) } };
+      return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
     }
     if (method === "GET") {
       // Approved after a few polls, as if the code were confirmed elsewhere.
@@ -290,7 +300,7 @@ export async function handleFixtureRequest(
         login.status = "approved";
         signedIn[platform] = true;
       }
-      return { status: 200, body: { deviceLogin: deviceView(login) } };
+      return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
     }
     return error(405, "method_not_allowed", "Method not allowed");
   }

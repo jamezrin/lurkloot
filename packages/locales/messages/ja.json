@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "ユーザーガイド"
   },
+  "supportViaKofi": {
+    "message": "Ko-fiで支援する"
+  },
+  "kofiNudgeTitle": {
+    "message": "Lurklootで時間を節約できましたか？"
+  },
+  "kofiNudgeBody": {
+    "message": "コーヒーを一杯ごちそうしていただけると、バグの修正やTwitchとKickの変更への対応に役立ちます。"
+  },
   "openInTab": {
     "message": "タブで開く"
   },

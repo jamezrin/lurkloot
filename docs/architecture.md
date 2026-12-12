@@ -735,6 +735,13 @@ to the controller through the same config store as other settings. `testNotifica
 controller like any core message (see "Notification Channels"). Snapshot replies attach the
 lane's transient provider summaries. Core stays free of HTTP.
 
+What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the session and
+sign-in answers, the message envelope and the error body with its codes. It holds types only. The
+CLI's serializers, the app UI's client and the app UI's fixture are all checked against it, so a
+changed field or error code fails the typecheck on each side. HTTP handling and the sign-in flows
+stay in the CLI, `fetch` and browser storage in the app UI
+(`packages/extension/tests/controlPlaneContract.test.ts`).
+
 The loop has one shutdown. SIGINT, SIGTERM and the loop's optional `stopSignal` (an `AbortSignal`)
 all run it. Shutdown stops timers and closes the host first, waiting for it to finish binding if
 necessary. It then waits for any startup reconciliation in progress, which can begin a state save
@@ -2097,6 +2104,12 @@ nudge for a host no store distributes. `reviewStoreLink` in
 names it (`rateNudgeBody` or `rateNudgeBodyFirefox`); `rateNudge.test.ts`
 pins the mapping. popup-ui never inspects the browser itself.
 
+The [Ko-fi invitation](assets/kofi-invitation.png) shares the popup notice slot with updates, store reviews
+and GitHub stars. All three take priority. After 14 days, an extension user
+can see the invitation on a fresh opening. Following its link or dismissing it
+sets the extension-only `kofiNudgeDismissed` preference. No payment information
+is requested or tracked.
+
 ### Popup message catalogs
 
 The popup's `t` (`createTranslator` in `packages/popup-ui/src/translator.ts`)
@@ -2139,7 +2152,7 @@ declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
 - `extensionPreferences`: start on browser launch, the Queue's tips banner and
   its setting, the in-page panel, diagnostic logging (and with it the Activity
   log's diagnostics stream, which a host without the preference never shows,
-  whatever the merged settings default to), and the rate and GitHub star nudges.
+  whatever the merged settings default to), and the rate, GitHub star and Ko-fi nudges.
 - `language`: the language setting. Split from `extensionPreferences` because
   the app UI keeps a language of its own (in `localStorage`, since the CLI
   config cannot hold `languageOverride`) without the extension's preferences.
@@ -2184,7 +2197,16 @@ so the background stays continuous behind the sidebar toggle.
 
 ### Window frame and the app UI (#979)
 
-`Popup` takes an optional `windowFrame` (`PopupWindowFrame` in `Popup.tsx`). Without it the frame
+`Popup.tsx` holds the runtime and the views, and draws them in one of two frames that take the same
+`FrameProps` (`frame.tsx`): `CompactFrame` (`compactFrame.tsx`) for the toolbar popup, the in-page
+panel, the site demo and the tour, and `WindowFrame` (`windowFrame.tsx`) for the extension's app tab
+and the serve app. Sizes, the header, the sidebar, the account block and Open in tab belong to the
+frame that has them; `Popup.tsx` only picks the frame, and reads from `useWindowFrameLayout` whether
+the drops and Watchlist views are combined. What one host alone has stays out of `popup-ui`:
+Accounts, serve sign-in and the HTTP adapter in `app-ui`, extension messaging, browser sign-in and
+tabs in `extension`. `tests/windowFrameHosts.test.ts` guards this.
+
+`Popup` takes an optional `windowFrame` (`PopupWindowFrame` in `windowFrame.tsx`). Without it the frame
 is the popup's fixed 720x600 one, its class kept in `POPUP_FRAME_CLASS`, which
 `tests/popupWindowFrame.test.tsx` holds the extension popup to. With it the same frame fills the
 window (`data-frame="window"`), and the host can add destinations of its own (`PopupHostView`:
@@ -2226,7 +2248,7 @@ on one row, so their borders meet in one line; a call to action that wraps makes
 The window frame reads one type size up from the popup. Components size text with five named
 steps, `text-micro`, `text-meta`, `text-body`, `text-label` and `text-title`, which resolve
 through `--fs-*` in `styles.css`. The popup's values are its compact sizes. While it draws the
-window frame, `PopupFrame` marks the root element `data-frame="window"`, and `:root[data-frame="window"]`
+window frame, `useWindowFrameLayout` marks the root element `data-frame="window"`, and `:root[data-frame="window"]`
 takes the window's larger values, so menus and tooltips portalled to the body follow too (an
 attribute, not `:root:has()`, so the toolbar popup pays for no DOM-watching root selector). The
 mark is counted, so it stays while any window frame in the document is drawn. Each frame's own

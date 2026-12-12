@@ -8,6 +8,7 @@ import {
   Gamepad2,
   Eye,
   Gift,
+  Heart,
   ListChecks,
   Maximize2,
   Package,
@@ -174,6 +175,7 @@ export function WorkspaceRail({
   onPlatformChange,
   onOpenInventory,
   onOpenGuide,
+  onOpenKofi,
   onOpenChangelog,
   onOpenInTab,
   hostViews = [],
@@ -196,6 +198,7 @@ export function WorkspaceRail({
   onPlatformChange(platform: Platform): void;
   onOpenInventory(): void;
   onOpenGuide(): void;
+  onOpenKofi(): void;
   // The release notes for this version, where the host can link to them.
   onOpenChangelog?(): void;
   // Moves the whole popup to a browser tab, where the host has one to move to.
@@ -248,6 +251,7 @@ export function WorkspaceRail({
         onClick={onOpenInventory}
       />
       <RailLink id="guide" label={t("openGuide")} icon={BookOpen} onClick={onOpenGuide} />
+      <RailLink id="kofi" label={t("supportViaKofi")} icon={KofiHeart} onClick={onOpenKofi} />
     </div>
   );
   return (
@@ -258,8 +262,8 @@ export function WorkspaceRail({
         data-tour="rail"
         {...(sidebar ? { "data-sidebar": mode } : {})}
         className={cn(
-          "rail flex shrink-0 flex-col gap-3 border-e border-[var(--rail-edge)] px-2 text-zinc-400",
-          mode === "auto" && "@[560px]:w-[176px] w-[60px] py-3",
+          "rail flex shrink-0 flex-col border-e border-[var(--rail-edge)] px-2 text-zinc-400",
+          mode === "auto" ? "@[560px]:w-[176px] w-[60px] gap-2 py-3" : "gap-3",
           // The sidebar's brand row is as tall as the window's header beside it.
           mode === "expanded" && "w-[220px]",
           mode === "collapsed" && "w-[60px]",
@@ -365,7 +369,7 @@ export function WorkspaceRail({
               ))}
             </div>
           ) : null}
-          {/* In the sidebar the ways out (inventory, guide) close the list,
+          {/* In the sidebar the external links close the list,
           under the app's own pages and apart from them. */}
           {sidebar ? (
             <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-3">{railLinks}</div>
@@ -438,6 +442,10 @@ function SidebarToggle({ sidebar }: { sidebar: RailSidebar }): React.ReactElemen
   return sidebar.collapsed ? <Tip label={label}>{button}</Tip> : button;
 }
 
+function KofiHeart({ size, className }: { size?: number; className?: string }): React.ReactElement {
+  return <Heart aria-hidden size={size} className={cn(className, "fill-current text-rose-400")} />;
+}
+
 function RailLink({
   id,
   label,
@@ -462,7 +470,14 @@ function RailLink({
       )}
     >
       <Icon size={14} className="shrink-0" />
-      <span className={cn("truncate", RAIL_INLINE[mode])}>{label}</span>
+      <span
+        className={cn(
+          id === "kofi" ? "min-w-0 text-balance leading-tight" : "truncate",
+          RAIL_INLINE[mode],
+        )}
+      >
+        {label}
+      </span>
       <ArrowUpRight size={12} className={cn("ms-auto shrink-0 text-zinc-600", RAIL_BLOCK[mode])} />
     </button>
   );

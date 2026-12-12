@@ -1,12 +1,14 @@
 import type React from "react";
 import { motion } from "motion/react";
-import { Star, X } from "lucide-react";
+import { Heart, Star, X } from "lucide-react";
+import { KOFI_URL } from "./constants";
 import { useT } from "./context";
 import { cn } from "./primitives";
 import { Tip } from "./tooltip";
 import type { ReviewStoreLink } from "./rateNudge.logic";
 
 export {
+  installedForDays,
   reviewStoreLink,
   shouldShowGithubStarNudge,
   shouldShowRateNudge,
@@ -23,6 +25,66 @@ export function RateNudge({
 }): React.ReactElement {
   const t = useT();
   return (
+    <NudgeCard
+      title={t("rateNudgeTitle")}
+      body={t(store.bodyKey)}
+      href={store.href}
+      action={t("rateNudgeAction")}
+      icon={FilledStar}
+      onAction={onRate}
+      onDismiss={onDismiss}
+    />
+  );
+}
+
+function FilledStar({ size }: { size: number }) {
+  return <Star size={size} fill="currentColor" />;
+}
+
+function SupportHeart({ size }: { size: number }) {
+  return (
+    <Heart size={size} fill="currentColor" className={size === 16 ? "text-rose-400" : undefined} />
+  );
+}
+
+export function KofiNudge({ onDismiss }: { onDismiss(): void }): React.ReactElement {
+  const t = useT();
+  return (
+    <NudgeCard
+      title={t("kofiNudgeTitle")}
+      body={t("kofiNudgeBody")}
+      href={KOFI_URL}
+      action={t("supportViaKofi")}
+      icon={SupportHeart}
+      onAction={onDismiss}
+      onDismiss={onDismiss}
+      dismissLabel={t("appDismiss")}
+    />
+  );
+}
+
+export function NudgeCard({
+  title,
+  body,
+  href,
+  action,
+  icon: Icon,
+  onAction,
+  onDismiss,
+  dismissLabel,
+}: {
+  title: string;
+  body: string;
+  href: string;
+  action: string;
+  icon: React.ComponentType<{ size: number }>;
+  onAction(): void;
+  onDismiss(): void;
+  dismissLabel?: string;
+}): React.ReactElement {
+  const t = useT();
+  const dismiss = dismissLabel ?? t("rateNudgeDismiss");
+  return (
     <motion.div
       initial={{ opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
@@ -32,31 +94,29 @@ export function RateNudge({
       style={{ backgroundColor: "var(--ink-soft)" }}
     >
       <span className="mt-0.5 shrink-0" style={{ color: "var(--ink-text)" }}>
-        <Star size={16} fill="currentColor" />
+        <Icon size={16} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-title font-semibold leading-tight" style={{ color: "var(--ink-text)" }}>
-          {t("rateNudgeTitle")}
+          {title}
         </p>
-        <p className="mt-0.5 text-body leading-snug text-zinc-600 dark:text-zinc-300">
-          {t(store.bodyKey)}
-        </p>
+        <p className="mt-0.5 text-body leading-snug text-zinc-600 dark:text-zinc-300">{body}</p>
         <a
-          href={store.href}
+          href={href}
           target="_blank"
           rel="noreferrer"
-          onClick={onRate}
+          onClick={onAction}
           className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-body font-semibold text-[var(--ink-contrast)] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
           style={{ backgroundColor: "var(--ink)" }}
         >
-          <Star size={12} fill="currentColor" />
-          {t("rateNudgeAction")}
+          <Icon size={12} />
+          {action}
         </a>
       </div>
-      <Tip label={t("rateNudgeDismiss")}>
+      <Tip label={dismiss}>
         <button
           type="button"
-          aria-label={t("rateNudgeDismiss")}
+          aria-label={dismiss}
           onClick={onDismiss}
           className={cn(
             "flex h-6 w-6 shrink-0 items-center justify-center rounded-md outline-none transition-colors",

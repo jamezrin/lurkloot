@@ -28,6 +28,7 @@ describe("engine settings", () => {
     "languageOverride",
     "rateNudgeStatus",
     "githubStarNudgeStatus",
+    "kofiNudgeDismissed",
     "diagnosticLogging",
   ] as const;
 

@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "Посібник користувача"
   },
+  "supportViaKofi": {
+    "message": "Підтримати через Ko-fi"
+  },
+  "kofiNudgeTitle": {
+    "message": "Lurkloot заощадив вам час?"
+  },
+  "kofiNudgeBody": {
+    "message": "Якщо хочете пригостити мене кавою, це допоможе виправляти помилки й встигати за змінами на Twitch і Kick."
+  },
   "openInTab": {
     "message": "Відкрити у вкладці"
   },

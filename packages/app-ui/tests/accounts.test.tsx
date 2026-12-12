@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DeviceLoginAnswer, DeviceLoginView } from "@lurkloot/shared/controlPlane";
 import {
   AccountsView,
   DEVICE_LOGIN_POLL_MS,
@@ -8,7 +9,7 @@ import {
   describeAuthError,
 } from "../src/accounts";
 import { ControlPlaneError } from "../src/api";
-import { type AuthApi, createAuthApi, type DeviceLogin } from "../src/auth";
+import { type AuthApi, createAuthApi } from "../src/auth";
 import {
   DESKTOP_HOST_PROPERTY,
   SIGN_IN_WINDOW_FRAGMENT,
@@ -160,22 +161,19 @@ describe("Accounts", () => {
 
   it("keeps a cancelled device login cancelled when a poll sent before the cancel answers after it", async () => {
     vi.useFakeTimers();
-    const pendingLogin: DeviceLogin = {
+    const pendingLogin: DeviceLoginView = {
       platform: "twitch",
       status: "pending",
       startedAt: "2026-11-07T10:00:00.000Z",
       verificationUrl: "https://www.twitch.tv/activate",
       userCode: "ABCD-EFGH",
     };
-    let answerPoll!: (value: { deviceLogin: DeviceLogin | null }) => void;
-    let answerCancel!: (value: { deviceLogin: DeviceLogin | null }) => void;
+    let answerPoll!: (value: DeviceLoginAnswer) => void;
+    let answerCancel!: (value: DeviceLoginAnswer) => void;
     const api = {
-      deviceLogin: vi.fn(
-        () => new Promise<{ deviceLogin: DeviceLogin | null }>((resolve) => (answerPoll = resolve)),
-      ),
+      deviceLogin: vi.fn(() => new Promise<DeviceLoginAnswer>((resolve) => (answerPoll = resolve))),
       cancelDeviceLogin: vi.fn(
-        () =>
-          new Promise<{ deviceLogin: DeviceLogin | null }>((resolve) => (answerCancel = resolve)),
+        () => new Promise<DeviceLoginAnswer>((resolve) => (answerCancel = resolve)),
       ),
     } as unknown as AuthApi;
     document.body.innerHTML = '<div id="root"></div>';
