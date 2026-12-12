@@ -556,6 +556,10 @@ export interface ControllerCalls<S extends EngineSettings> {
   ): Promise<RuntimeSnapshot<S>>;
   resumeFarmingAfterManualClose(platform: Platform): Promise<RuntimeSnapshot<S>>;
   dismissCriticalFailure(platform: Platform): Promise<RuntimeSnapshot<S>>;
+  // removedCampaigns.ts
+  removeCompletedCampaigns(
+    message: Extract<CoreRuntimeMessage, { type: "removeCompletedCampaigns" }>,
+  ): Promise<RuntimeSnapshot<S>>;
   searchCategories(
     message: Extract<CoreRuntimeMessage, { type: "searchCategories" }>,
   ): Promise<CategorySearchResult>;

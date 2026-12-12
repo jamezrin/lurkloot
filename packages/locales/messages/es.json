@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Las campañas llegan aquí cuando terminan sin completarse."
   },
-  "completedHide": {
-    "message": "Ocultar de Completadas"
+  "completedRemove": {
+    "message": "Eliminar permanentemente"
   },
-  "completedUnhide": {
-    "message": "Mostrar en Completadas"
+  "completedRemoveAll": {
+    "message": "Eliminar todo"
   },
-  "completedHideAll": {
-    "message": "Ocultar todas"
-  },
-  "completedHidden": {
-    "message": "Ocultas"
-  },
-  "completedUnhideAll": {
-    "message": "Mostrar todas"
+  "completedRemoveAllConfirm": {
+    "message": "¿Eliminar todo permanentemente?"
   },
   "settingsTitle": {
     "message": "Configuración"
@@ -1485,7 +1479,7 @@
     "message": "Restablecer Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "Esto detiene el farmeo, cierra las pestañas abiertas por Lurkloot y borra permanentemente todos sus datos. Twitch y Kick seguirán conectados."
+    "message": "Esto detiene el farmeo, cierra las pestañas abiertas por Lurkloot y borra permanentemente todos sus datos. Las campañas que eliminaste de «Completadas» seguirán eliminadas. Twitch y Kick seguirán conectados."
   },
   "factoryResetCancel": {
     "message": "Cancelar"

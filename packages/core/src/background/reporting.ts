@@ -603,7 +603,10 @@ export function createReporting<S extends EngineSettings>(
     if (settings.notifyNoDropsLeft) {
       const isDropsExhausted = (state: SchedulerState, platform: Platform): boolean =>
         state.sessions[platform].status === "idle"
-        && state.campaigns[platform].length > 0
+        // Removing every campaign from Completed leaves none stored; that is
+        // still a platform whose drops ran out, not one that was never read.
+        && (state.campaigns[platform].length > 0
+          || Boolean(state.removedCampaigns?.[platform]?.length))
         && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign));
 
       for (const platform of PLATFORMS) {

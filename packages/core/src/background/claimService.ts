@@ -21,6 +21,7 @@ import {
   createRewardClaimGuard,
   type RewardClaimGuard,
 } from "../core/rewardClaims";
+import { rememberedClaims } from "../core/removedCampaigns";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { KICK_DROP_CLAIMS_ALARM_NAME, TWITCH_DROP_CLAIMS_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
@@ -605,7 +606,7 @@ export function createClaimService<S extends EngineSettings>(
           operation.signal.throwIfAborted();
           const campaigns = (claimCampaigns = reconcileRefreshedCampaigns(
             refreshed,
-            state.campaigns[platform],
+            rememberedClaims(state, platform),
             settings.platform[platform].subscribedRewardMarks ?? [],
           ));
           const claimResult = await claimReadyRewards(

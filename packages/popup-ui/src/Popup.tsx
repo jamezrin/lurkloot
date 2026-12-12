@@ -130,7 +130,6 @@ import { UpdateNotice } from "./updateNotice";
 import { QueuePanel } from "./queue";
 import { blockTogglePatch, favouriteTogglePatch } from "./categoryActions";
 import { CompletedPanel } from "./completed";
-import { setCompletedHidden } from "./completed.logic";
 import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
 import { RunSwitch } from "./controls";
@@ -1251,6 +1250,22 @@ export function PopupFrame({
     }
   }
 
+  // Deletes campaigns from Completed for good. A poll already in flight read
+  // the list before the removal, so its answer is dropped.
+  async function removeCompletedCampaigns(campaignIds: string[]): Promise<void> {
+    try {
+      const next = await adapter.send<RuntimeSnapshot>({
+        type: "removeCompletedCampaigns",
+        platform,
+        campaignIds,
+      });
+      snapshotRequestGenerationRef.current += 1;
+      setSnapshot(snapshotWithMergedSettings(next));
+    } catch (error) {
+      console.error("Failed to remove campaigns from Completed", error);
+    }
+  }
+
   async function refreshNow(): Promise<void> {
     if (!snapshot || refreshing) return;
     setRefreshing(true);
@@ -1626,8 +1641,7 @@ export function PopupFrame({
     queue: campaigns.filter((campaign) => campaign.section === "queue").length,
     // Both tabs of that view, so the rail's number matches what it opens onto.
     completed: campaigns.filter(
-      (campaign) =>
-        (campaign.section === "completed" || campaign.section === "expired") && !campaign.hidden,
+      (campaign) => campaign.section === "completed" || campaign.section === "expired",
     ).length,
     games:
       settings.platform[platform].categoryMode === "all"
@@ -1689,27 +1703,7 @@ export function PopupFrame({
       focus={campaignFocus}
       refreshing={refreshing}
       onRefreshCampaign={() => refreshNow()}
-      onSetHidden={(ids, hidden) =>
-        updateSettings({
-          platform: {
-            [platform]: {
-              hiddenCompletedCampaignIds: setCompletedHidden(
-                settings.platform[platform].hiddenCompletedCampaignIds ?? [],
-                new Set(
-                  campaigns
-                    .filter(
-                      (campaign) =>
-                        campaign.section === "completed" || campaign.section === "expired",
-                    )
-                    .map((campaign) => campaign.id),
-                ),
-                ids,
-                hidden,
-              ),
-            },
-          },
-        })
-      }
+      onRemove={removeCompletedCampaigns}
     />
   );
   const queueContent = (
