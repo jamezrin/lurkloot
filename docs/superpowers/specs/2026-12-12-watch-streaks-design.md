@@ -96,8 +96,12 @@ One settings migration:
 
 - `packages/core/src/background/watchStreakLane.ts` owns streaks: the list, which channels run, their
   attempts and the outcome. Pure rules stay in `packages/core/src/core/watchStreaks.ts`.
-- The Twitch adapter offers two optional methods: one reads the streak list, the other sends one
-  minute-watched for a channel. The lane names no platform. An adapter without them has no streaks.
+- The Twitch adapter offers one optional streak source: it reads the list, finds live streams, sends
+  one minute-watched, and says how many channels the platform credits at once. The lane names no
+  platform. An adapter without the source has no streaks.
+- The lane is the only writer of the list and the attempts. The push connection hands it payouts. A
+  tick never writes them, so an older tick cannot restore an old copy.
+- Its requests never open a tab to renew an integrity token.
 - It runs on its own one-minute job, never inside the tick, and holds no lock while a request is out.
   It follows `background/watchlistStatus.ts` for single-flight reads, commits and aborts.
 - The scheduler loses the `watch_streaks` source and everything that accrues or plans for it.
@@ -131,9 +135,11 @@ Twitch credits at most two channels at a time. The lane is the only owner of tha
 - It starts with two. A tab Lurkloot is playing takes one. The user's own watching takes one when
   **Pause on manual watch** is off.
 - Due streaks take what is left. The tabless heartbeat's own minute-watched, which only earns
-  passive points, is sent only while a slot is free. The heartbeat asks the lane before each one. Its
+  passive points, is sent only while a slot is free. The heartbeat asks before each one, and a lane
+  that stops running cannot hold its points back for more than 150 seconds. Its
   segment requests, which earn Drop progress, never stop.
-- If the channel being watched tablessly is itself a due, kept streak, its own events keep it. It
+- If the channel being watched tablessly is itself a due, kept streak, and its heartbeat sends points
+  events, those keep it. It
   uses one slot and the lane sends nothing extra for it.
 - A streak that has started keeps its slot until it ends. It loses it only if the number of slots
   drops.

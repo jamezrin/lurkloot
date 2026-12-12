@@ -4,7 +4,7 @@
 
 **Goal:** Keep Twitch watch streaks in the background on the channels the user picks, from Twitch's own streak list plus the Watchlist, without ever taking the watch from a Drop.
 
-**Architecture:** A core service, the streak lane, runs on its own one-minute job. It reads Twitch's streak list through the adapter, picks due channels and sends one minute-watched a minute for each. A small in-memory ledger holds Twitch's limit of two credited channels and is shared with the tabless heartbeat. The scheduler's `watch_streaks` source and its accrual code are deleted.
+**Architecture:** A core service, the streak lane, runs on its own one-minute job. It reads Twitch's streak list through the adapter, picks due channels and sends one minute-watched a minute for each. A small in-memory ledger holds the platform's limit of credited channels (two on Twitch) and is shared with the tabless heartbeat. The scheduler's `watch_streaks` source and its accrual code are deleted.
 
 **Tech Stack:** TypeScript (strict, ESM), pnpm workspace, Vitest, React popup, WXT, Astro/Starlight guide.
 
@@ -13,21 +13,24 @@
 ## Global Constraints
 
 - `@lurkloot/core` imports no WXT or browser globals. The lane and ledger name no platform; Twitch code stays in `platforms/twitch/`.
-- At most **2** channels send a minute-watched in any 60 s. One channel never sends twice within **55 s**.
+- At most **2** Twitch channels send a minute-watched in any 60 s. The number comes from the Twitch adapter, not from shared code. One channel never sends twice within **55 s**.
 - List read every **5 min**, or every minute once a running channel has sent **4** events. A list older than **15 min** is not used.
 - A round is **15** events, then **30 min** rest, at most **3** rounds. Tries reset on a new broadcast, a newer `achievedAt`, or **24 h** after the first try.
+- **One writer.** Only the lane writes the streak list and the attempts. Other services hand it what they saw. Both state keys merge as `"global"`, so a tick that started earlier can never put back an old copy.
+- **Commits** go through `transaction.commit(platforms, guard, mutate)`, with the rules applied to the latest stored state inside `mutate`. No lock is held during a request.
+- **No tabs.** List reads and watch events use the plain GQL transport, never `gqlWithIntegrityRetry`, which can open a twitch.tv tab to get a new token.
 - A `204` is never treated as proof. A list or event failure is a debug diagnostic, never an auth status, platform error or backoff.
 - Default is `"picked"`. A click always wins. An update must not change which channels are kept.
 - Diagnostics are English literals. Other locales are translated by an inexpensive subagent per locale (CLAUDE.md), never by the implementer.
 - No new permission. Never log a token, or store or commit user ids from live runs.
-- Two pull requests into `develop`: **PR A** = Tasks 2–3, **PR B** = Tasks 4–11. Task 1 gates both.
+- Two pull requests into `develop`: **PR A** = Tasks 2–3, **PR B** = Tasks 4–11. Task 1 gates both. Between Tasks 4 and 7 the PR B branch keeps no streaks, so it merges only as a whole.
 
 ## Review Focus
 
-1. **The flame goes off while its streak is running:** no event goes out after the next job run. (Task 6)
-2. **The computer sleeps for hours mid-streak:** on wake there is one event, not a burst, and an ended broadcast is dropped. (Task 6)
-3. **The channel being farmed is itself due:** it is not sent twice a minute, and its streak is still confirmed. (Tasks 5, 6)
-4. **"All channels" with 100 streaks due:** resting and failed channels give up their slot, so every channel gets a turn. (Task 4)
+1. **The flame goes off while its streak is running:** no event goes out after the next job run. (Task 7)
+2. **The computer sleeps for hours mid-streak:** on wake there is one event, not a burst, and an ended broadcast is dropped. (Task 7)
+3. **The channel being farmed is itself due:** it is not sent twice a minute, and its streak is still confirmed. (Tasks 6, 7)
+4. **"All channels" with 100 streaks due:** resting and failed channels give up their slot, so every channel gets a turn. (Task 5)
 5. **A listed channel was deleted or its owner is null:** that row is skipped and the rest of the list still works. (Task 2)
 
 ## File Map
@@ -61,8 +64,8 @@ Needs the maintainer's signed-in browser. Scripts are throwaway: keep them in th
 
 **Decide before going on:**
 - Step 2 or 3 fails: stop and take it back to the maintainer.
-- Step 4 fails: in Task 6 a playing tab takes 2 slots instead of 1.
-- Step 6 shows `expiresAt` is not the deadline: in Task 4 drop the first sort key and its test line.
+- Step 4 fails: in Task 7 a playing tab takes 2 slots instead of 1.
+- Step 6 shows `expiresAt` is not the deadline: in Task 5 drop the first sort key and its test line.
 
 ---
 
@@ -72,8 +75,8 @@ Needs the maintainer's signed-in browser. Scripts are throwaway: keep them in th
 
 **Files:**
 - Create: `packages/core/src/platforms/twitch/watchStreaks.ts`, `packages/core/src/background/watchStreakLane.ts`
-- Modify: `packages/shared/src/models.ts`, `packages/core/src/platforms/adapter.ts`, `packages/core/src/platforms/twitch/index.ts`, `packages/core/src/core/watchStreaks.ts` (merge), `packages/core/src/background/{constants,jobs,types,controller,lifecycle}.ts`
-- Test: `packages/extension/tests/twitchWatchStreaks.test.ts`, `packages/extension/tests/backgroundController/watchStreakLane.test.ts`, `packages/extension/tests/watchStreaks.test.ts`
+- Modify: `packages/shared/src/models.ts`, `packages/core/src/platforms/adapter.ts`, `packages/core/src/platforms/twitch/index.ts`, `packages/core/src/background/{platformState,constants,jobs,types,controller,lifecycle}.ts`
+- Test: `packages/extension/tests/twitchWatchStreaks.test.ts`, `packages/extension/tests/backgroundController/watchStreakLane.test.ts`
 
 **Interfaces:**
 - Produces, in `@lurkloot/shared/models`:
@@ -86,9 +89,17 @@ export interface WatchStreakEntry {
   stream?: WatchStreakStream; // present while live
 }
 export interface WatchStreakList { accountId: string; checkedAt: string; fetchedAt?: string; entries: WatchStreakEntry[] }
-// WatchStreakState gains: list?: WatchStreakList
+// SchedulerState gains its own key, merged as "global":
+// watchStreakLists?: Partial<Record<Platform, WatchStreakList>>
 ```
-- Produces, on `PlatformAdapter`: `fetchWatchStreaks?(options?: AdapterOperationOptions): Promise<{ accountId: string; entries: WatchStreakEntry[] }>`. Rejects when nothing could be read.
+- Produces, on `PlatformAdapter`, one optional capability, so a platform has all of it or none:
+```ts
+watchStreaks?: WatchStreakSource;
+export interface WatchStreakSource {
+  // Rejects when nothing could be read.
+  read(options?: AdapterOperationOptions): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
+}
+```
 - Produces: `parseTwitchWatchStreaks(all: unknown, due: unknown): WatchStreakEntry[]`; `WATCH_STREAK_ALARM_NAME = "lurkloot.watch-streaks"`; controller calls `ensureWatchStreakJob(): Promise<void>`, `runWatchStreaks(): Promise<void>`, `abortWatchStreaks(reason: string): void`.
 
 - [ ] **Step 1: Write the failing parser and adapter tests**
@@ -103,14 +114,15 @@ it("skips a row with no channel, no owner or an unreadable count", ...)
   expect(entries.map((e) => e.login)).toEqual(["a"]);
 it("keeps a due channel that ALL leaves out", ...)          // login present, due true
 it("rejects when Twitch returns a null list or no current user", ...)
-  await expect(adapter.fetchWatchStreaks!()).rejects.toThrow("Twitch returned no watch streaks");
+  await expect(adapter.watchStreaks!.read()).rejects.toThrow("Twitch returned no watch streaks");
 it("sends the request authenticated and asks for ALL and NEEDS_PROGRESS", ...)
+it("never asks for a new integrity token when the read is rejected", ...)       // ensureIntegrity not called
 ```
 
 - [ ] **Step 2: Run** `pnpm --filter @lurkloot/extension exec vitest run tests/twitchWatchStreaks.test.ts`. Expected: FAIL, module not found.
-- [ ] **Step 3: Implement the query, parser and adapter method.** Use the `BatchGetWatchStreaks` query from the spike doc plus `currentUser { id }`, `stream { id createdAt game { id name } }` and `owner { id login profileImageURL(width: 70) }`. Send it inline through `gqlWithIntegrityRetry`, once per filter. Lowercase logins.
+- [ ] **Step 3: Implement the query, parser and adapter method.** Use the `BatchGetWatchStreaks` query from the spike doc plus `currentUser { id }`, `stream { id createdAt game { id name } }` and `owner { id login profileImageURL(width: 70) }`. Send it inline through the plain `gql` transport, once per filter. Lowercase logins.
 - [ ] **Step 4: Run it again.** Expected: PASS.
-- [ ] **Step 5: Write the failing job and merge tests,** using `harness` as `watchlistStatus.test.ts` does
+- [ ] **Step 5: Write the failing job tests,** using `harness` as `watchlistStatus.test.ts` does
 
 ```ts
 it("is ensured with the cadence jobs, every minute", ...)
@@ -120,11 +132,10 @@ it("does not read while Twitch is off or signed out", ...)
 it("drops a list that belongs to another account", ...)                       // authHealth.accountId changes -> list undefined until the next read
 it("does not commit a read that finishes after shutdown or a host reset", ...)
 it("never runs inside a tick and holds no tick while reading", ...)
-// watchStreaks.test.ts
-it("keeps the list with the newer checkedAt when states merge", ...)          // mergeWatchStreakState, both argument orders
+it("keeps the new list when a tick that started before the read commits after it", ...)
 ```
 
-- [ ] **Step 6: Implement the service,** following `background/watchlistStatus.ts` for single flight, abort generation and commits, and wire it where that service is wired in `jobs.ts`, `types.ts`, `controller.ts` and `lifecycle.ts`. Discard a read whose `accountId` differs from `authHealth.accountId`.
+- [ ] **Step 6: Implement the service,** following `background/watchlistStatus.ts` for single flight and abort generation, committing as the constraints say, and wire it where that service is wired in `jobs.ts`, `types.ts`, `controller.ts` and `lifecycle.ts`. Discard a read whose `accountId` differs from `authHealth.accountId`.
 - [ ] **Step 7: Run** both files plus `tests/backgroundController` and `tests/coreBoundary.test.ts`. Expected: PASS.
 - [ ] **Step 8: Commit** `feat(twitch): read the account's watch streaks`.
 
@@ -135,7 +146,7 @@ it("keeps the list with the newer checkedAt when states merge", ...)          //
 - Test: `packages/extension/tests/watchStreakHistory.test.tsx`
 
 **Interfaces:**
-- Consumes: `state.watchStreaks.twitch.list` (Task 2).
+- Consumes: `state.watchStreakLists.twitch` (Task 2).
 - Produces: `IdleWatchlistStreaks` gains `counts: Readonly<Record<string, number>>`, keyed by lowercase login. Locale key `watchStreakCount` = "Twitch streak: $1".
 
 - [ ] **Step 1: Write the failing tests:** `"shows Twitch's count on a maintained channel"` finds `[data-watch-streak-count]` with text `4`; `"shows no count for a channel Twitch does not list"` finds none.
@@ -149,17 +160,16 @@ it("keeps the list with the newer checkedAt when states merge", ...)          //
 
 ## PR B: The streak lane
 
-Branch from `develop` after PR A merges. Tasks 4–8 leave the old source working or removed together, so do not release between them.
+Branch from `develop` after PR A merges. The old way goes first, so the new rules never share types or state with it.
 
-### Task 4: Pure rules
+### Task 4: Settings, migration and removal of the old way
 
 **Files:**
 - Create: `packages/shared/src/watchStreaks.ts`
-- Modify: `packages/shared/src/models.ts`, `packages/core/src/core/watchStreaks.ts`
-- Test: `packages/extension/tests/watchStreaks.test.ts`, `packages/extension/tests/keptWatchStreaks.test.ts`
+- Modify: `packages/shared/src/{models,settings,settingsSchema,watchSources}.ts`, `packages/core/src/core/{scheduler,watchStreaks,defaults}.ts`, `packages/core/src/background/{discovery,tickEffects,adapterSettings,channelPoints,platformState}.ts`, `packages/cli/src/{settings,config}.ts`, `packages/popup-ui/src/{shell,watchSourcePriority,settingsRegistry,watchStreakHistory,Popup}.tsx`
+- Test: `packages/extension/tests/keptWatchStreaks.test.ts`, `packages/extension/tests/{settingsMigrations,watchSourceSettings,adapterSettings,settingsRegistry}.test.ts`, the scheduler tests, `packages/cli/tests/{settingsStore,watchSourcePriority,inertSettings}.test.ts`
 
 **Interfaces:**
-- Consumes: `WatchStreakEntry`, `WatchStreakList` (Task 2).
 - Produces, in `@lurkloot/shared/watchStreaks`:
 ```ts
 export type WatchStreakDefault = "picked" | "watchlist" | "all";
@@ -172,15 +182,7 @@ export function keepsWatchStreak(choice: WatchStreakChoice, login: string): bool
 export function setWatchStreakKept(choice: WatchStreakChoice, login: string, kept: boolean):
   Pick<WatchStreakChoice, "watchStreakChannels" | "watchStreakIgnoredChannels">;
 ```
-- Produces, in `core/watchStreaks.ts`. `WatchStreakAttempt` keeps its identity, `outcome`, `startedAt`, `updatedAt` and `completedAt`, loses `watchedMs`, `unhealthyChecks` and `failedRounds`, and gains `startCount: number; startCountedAt?: string; sent: number; rounds: number; lastSentAt?: string; retryAt?: string`:
-```ts
-export function dueWatchStreaks(list: WatchStreakList, choice: WatchStreakChoice, attempts: readonly WatchStreakAttempt[], now: number): WatchStreakEntry[];
-export function recordWatchEvent(state: WatchStreakState, entry: WatchStreakEntry, accountId: string, now: number): WatchStreakState;
-// Confirms or ends attempts from a new list; returns the ones that just ended.
-export function settleWatchStreaks(state: WatchStreakState, list: WatchStreakList, choice: WatchStreakChoice, now: number): { state: WatchStreakState; ended: WatchStreakAttempt[] };
-export function recordWatchStreakCredit(state: WatchStreakState, seen: { accountId: string; channelId: string; at: number }): { state: WatchStreakState; attempt: WatchStreakAttempt } | undefined;
-```
-  Keep `pruneWatchStreaks`, `mergeWatchStreakState` and the history helpers. Stored attempts in the old shape are folded into history and dropped.
+- Produces: `platform.twitch.watchStreakDefault`, `.watchStreakChannels`, `.watchStreakIgnoredChannels`; `watchStreakChoiceFor(settings: EngineSettings, platform: Platform): WatchStreakChoice | undefined` (undefined on Kick); `CURRENT_SETTINGS_SCHEMA_VERSION = 14`; `AdapterFeature` gains `"watchStreaks"`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -193,7 +195,47 @@ it.each([
 it("ignores case and stray spaces in logins", ...)
 it("keeps a click when the channel leaves the Watchlist", ...)
 
-// watchStreaks.test.ts
+// migration and settings
+it("moves watchlistStreakChannels to watchStreakChannels and keeps the same channels", ...)
+  // v13 { watchlistChannels: ["a","b"], watchlistStreakChannels: ["a"] } -> kept: a only; default "picked"
+it("drops watch_streaks from a saved order and keeps the rest in place", ...)
+it("removes the budget, retry and tries settings with one diagnostic each", ...)
+it("lets a current watchStreakChannels win over the old key", ...)
+it("normalizes the lists: lowercase, unique, and ignored wins over picked", ...)
+it("rejects an unknown watchStreakDefault in the CLI config, naming the field", ...)
+it("warns that streak settings have no effect on an adapter without them", ...)
+// scheduler
+it("selects the same Drop whether or not streaks are kept", ...)
+it("watches a kept Watchlist channel as an ordinary row", ...)
+```
+
+- [ ] **Step 2: Run** them. Expected: FAIL.
+- [ ] **Step 3: Implement** the helpers, migration 14 and the settings. The flames save through `setWatchStreakKept`; the tab keeps its current layout until Task 8.
+- [ ] **Step 4: Delete** the `watch_streaks` source id, `chooseWatchStreakDecision`, `IdleWatchlistStreakPlan` and its parameters, `observeWatchStreaks`, accrual, `openWatchStreakAttempt`, the push credit handler, `mergeWatchStreakState` with its `"watchStreaks"` merge kind (the key becomes `"global"`), `orderIdleWatchlist`'s streak ordering, the tuning type with its rows and messages, and `WatchStreakState.observing`, `.rows` and `.observerAvailable`. Delete the tests that only covered them.
+- [ ] **Step 5: Run** `pnpm typecheck && pnpm test && pnpm knip`. Expected: PASS, with `git grep -n "watch_streaks"` showing only the migration and its tests.
+- [ ] **Step 6: Commit** `refactor(streaks): separate streaks from the watch order`.
+
+### Task 5: Attempt rules
+
+**Files:**
+- Modify: `packages/shared/src/models.ts`, `packages/core/src/core/watchStreaks.ts`
+- Test: `packages/extension/tests/watchStreaks.test.ts`
+
+**Interfaces:**
+- Consumes: `WatchStreakEntry`, `WatchStreakList` (Task 2); `WatchStreakChoice`, `keepsWatchStreak` (Task 4).
+- Produces, in `core/watchStreaks.ts`. `WatchStreakAttempt` keeps its identity, `outcome`, `startedAt`, `updatedAt` and `completedAt`, loses `watchedMs`, `unhealthyChecks` and `failedRounds`, and gains `startCount: number; startCountedAt?: string; sent: number; rounds: number; lastSentAt?: string; retryAt?: string`:
+```ts
+export function dueWatchStreaks(list: WatchStreakList, choice: WatchStreakChoice, attempts: readonly WatchStreakAttempt[], now: number): WatchStreakEntry[];
+export function recordWatchEvent(state: WatchStreakState, entry: WatchStreakEntry, accountId: string, now: number): WatchStreakState;
+// Confirms or ends attempts from a new list; returns the ones that just ended.
+export function settleWatchStreaks(state: WatchStreakState, list: WatchStreakList, choice: WatchStreakChoice, now: number): { state: WatchStreakState; ended: WatchStreakAttempt[] };
+export function recordWatchStreakCredit(state: WatchStreakState, seen: { accountId: string; channelId: string; at: number }): { state: WatchStreakState; attempt: WatchStreakAttempt } | undefined;
+```
+  Keep `pruneWatchStreaks` and the history helpers. Stored attempts in the old shape are folded into history and dropped.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
 it("orders by soonest expiry, then highest count, then new Watchlist channels in their order", ...)
 it("leaves out channels that are offline, not due, not kept or resting", ...)
 it("puts a running channel first so it keeps its slot", ...)
@@ -208,12 +250,12 @@ it("folds attempts stored in the old shape into history", ...)
 it("never matches a payout or a list from another account", ...)
 ```
 
-- [ ] **Step 2: Run** both files. Expected: FAIL.
-- [ ] **Step 3: Implement.** Constants live in `core/watchStreaks.ts`: `WATCH_STREAK_ROUND_EVENTS = 15`, `WATCH_STREAK_REST_MS = 30 * 60_000`, `WATCH_STREAK_MAX_ROUNDS = 3`, `WATCH_STREAK_RETRY_RESET_MS = 24 * 60 * 60_000`, `WATCH_STREAK_MIN_GAP_MS = 55_000`. Leave the old accrual exports for Task 7 to delete.
+- [ ] **Step 2: Run** it. Expected: FAIL.
+- [ ] **Step 3: Implement.** Constants live in `core/watchStreaks.ts`: `WATCH_STREAK_ROUND_EVENTS = 15`, `WATCH_STREAK_REST_MS = 30 * 60_000`, `WATCH_STREAK_MAX_ROUNDS = 3`, `WATCH_STREAK_RETRY_RESET_MS = 24 * 60 * 60_000`, `WATCH_STREAK_MIN_GAP_MS = 55_000`.
 - [ ] **Step 4: Run** again. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(core): add the rules for background watch streaks`.
 
-### Task 5: The two slots
+### Task 6: Credited-channel slots
 
 **Files:**
 - Create: `packages/core/src/core/watchCreditSlots.ts`
@@ -223,14 +265,21 @@ it("never matches a payout or a list from another account", ...)
 **Interfaces:**
 - Produces:
 ```ts
-export const WATCH_CREDIT_CHANNELS = 2;
 export class WatchCreditSlots {
-  // Records the send when allowed. `reserved`: channels that go ahead of this one.
-  claim(channelId: string, options: { capacity: number; reserved?: readonly string[]; now: number }): boolean;
+  // Records the send when allowed. A reserved channel goes ahead of any other.
+  claim(channelId: string, options: { capacity: number; now: number }): boolean;
   seed(sends: ReadonlyArray<{ channelId: string; at: number }>): void;
+  // Whether someone claimed this channel in the last 60 s.
+  covered(channelId: string, now: number): boolean;
+  // Channels that go first. Lapses after WATCH_CREDIT_RESERVATION_MS unless renewed.
+  reserve(channelIds: readonly string[], now: number): void;
+  // Refuses everyone until seed() runs, or WATCH_CREDIT_RESERVATION_MS passes.
+  holdUntilSeeded(now: number): void;
 }
+export const WATCH_CREDIT_RESERVATION_MS = 150_000;
 ```
-- Produces: `createTablessWatcher?(options?: { mayCreditPoints?: (channelId: string) => boolean }): TablessWatchController`; `TwitchHeartbeatContext.mayCreditPoints?: () => boolean`; controller call `mayCreditPoints(platform: Platform, channelId: string): boolean`, which returns `true` until Task 6 replaces it.
+- Produces: `WatchStreakSource.creditedChannels: number`, which is `2` on Twitch.
+- Produces: `createTablessWatcher?(options?: { mayCreditPoints?: (channelId: string) => boolean }): TablessWatchController`; `TwitchHeartbeatContext.mayCreditPoints?: () => boolean`; controller call `mayCreditPoints(platform: Platform, channelId: string): boolean`. It claims from the ledger, or returns `true` when the platform has no `watchStreaks`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -240,6 +289,8 @@ it("refuses the same channel within 55 seconds", ...)
 it("refuses an unreserved channel while two others are reserved", ...)
 it("allows a reserved channel that is also the one being watched, once a minute", ...)
 it("counts seeded sends after a restart", ...)
+it("refuses every claim while held, until seeded or the hold lapses", ...)
+it("lets the heartbeat earn points again when a reservation is not renewed", ...)   // a lane that stops cannot silence points
 // HLS heartbeat
 it("requests segments but sends no minute-watched while points are refused", ...)   // tick ok: true, HEADs sent, no SendEvents
 it("sends again on the next poll after points are allowed", ...)                    // a refusal does not use up the 59 s interval
@@ -249,24 +300,24 @@ it("sends as before when no gate is given", ...)
 - [ ] **Step 2: Run** them. Expected: FAIL.
 - [ ] **Step 3: Implement.** The HLS strategy checks the gate before it stamps `lastTelemetryAt`. Both `createTablessWatcher` calls in `background/heartbeat.ts` pass the gate.
 - [ ] **Step 4: Run** again with `tests/backgroundController/heartbeat.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(core): share Twitch's two credited channels`.
+- [ ] **Step 5: Commit** `feat(core): share the platform's credited channels`.
 
-### Task 6: The lane
+### Task 7: The lane
 
 **Files:**
 - Modify: `packages/core/src/background/{watchStreakLane,channelPoints,types,controller}.ts`, `packages/core/src/platforms/adapter.ts`, `packages/core/src/platforms/twitch/index.ts`
 - Test: `packages/extension/tests/backgroundController/{watchStreakLane,channelPoints}.test.ts`, `packages/extension/tests/twitchWatchStreaks.test.ts`
 
 **Interfaces:**
-- Consumes: Task 4's rules, `WatchCreditSlots` (Task 5).
-- Produces, on `PlatformAdapter`:
+- Consumes: Task 5's rules, `WatchCreditSlots` (Task 6), `watchStreakChoiceFor` (Task 4).
+- Produces, on `WatchStreakSource`:
 ```ts
 // One minute-watched. Rejects when the platform does not accept it.
-sendWatchEvent?(entry: WatchStreakEntry, accountId: string, options?: AdapterOperationOptions): Promise<void>;
+sendEvent(entry: WatchStreakEntry, accountId: string, options?: AdapterOperationOptions): Promise<void>;
 // Live streams of these logins, for Watchlist channels with no streak. Unanswered logins are left out.
-fetchStreakStreams?(logins: readonly string[], options?: AdapterOperationOptions): Promise<WatchStreakEntry[]>;
+findStreams(logins: readonly string[], options?: AdapterOperationOptions): Promise<WatchStreakEntry[]>;
 ```
-- Until Task 7 adds the settings, the lane reads `watchStreakDefault: "picked"` and `watchStreakChannels` from `watchlistStreakChannels`.
+- Produces: controller call `recordWatchStreakPayout(notice: WatchStreakNotice): Promise<void>`, owned by the lane. `channelPoints.ts` passes each push to it and writes no streak state.
 
 - [ ] **Step 1: Write the failing tests** (harness, fake timers, one job run a minute)
 
@@ -284,7 +335,10 @@ it("keeps a 30-hour stream twice and a restart within 30 minutes once", ...)
 it("uses one slot beside a playing tab or the user's own watching, and none beside both", ...)
 it.each(["Twitch off", "signed out", "daily pause", "farming tab closed by the user", "manual watch with pause on"])("sends nothing: %s", ...)
 it("stops when the list is older than 15 minutes", ...)
-it("treats a rejected event as unsent and does not throw", ...)
+it("counts a rejected event as a try and does not throw", ...)
+it("stores each send before making it, so a restart never repeats one", ...)
+it("still sends for a watched channel whose heartbeat earns no points", ...)   // the legacy gql-v1 heartbeat claims no slot
+it("keeps a payout, a new list and a cleared attempt when an older tick commits last", ...)
 // channelPoints.test.ts
 it("follows the points topic while any streak is kept", ...)
 it("ends the attempt on a WATCH_STREAK push without requesting a tick", ...)
@@ -295,40 +349,16 @@ it("returns only live channels with a channel id and broadcast id", ...)
 
 - [ ] **Step 2: Run** them. Expected: FAIL.
 - [ ] **Step 3: Implement the adapter methods** with `buildSpadeInput` and `batchStreamInfoChecks` in probe mode. Entries from the second have `count: 0` and `due: true`.
-- [ ] **Step 4: Implement the lane.** One run: load settings and state; return if paused; read the list if due; `settleWatchStreaks`; work out capacity; claim a slot and send for each of `dueWatchStreaks` in order; commit. `mayCreditPoints` uses the same ledger, with the running channels reserved, and is `false` until the first run has seeded it. Hosts without the lane's job, such as `run --once`, and platforms without streaks always get `true`. Emit the existing `watch_streak_ended` activity for each ended attempt.
+- [ ] **Step 4: Implement the lane.** One run:
+  1. Load settings and state. Return if paused, with nothing reserved.
+  2. Read the list if it is due and commit it with `settleWatchStreaks`.
+  3. Work out capacity: `creditedChannels`, less one for a playing tab and one for the user's own watching.
+  4. Reserve the first channels of `dueWatchStreaks` that fit. Skip sending for one the heartbeat already claimed (`covered`), but record its minute.
+  5. For the others: claim a slot, commit `recordWatchEvent`, then send.
+
+  `ensureWatchStreakJob` holds the ledger, and the first run seeds it from stored `lastSentAt`, paused or not. `run --once` never ensures the job, so nothing is held there. Emit the existing `watch_streak_ended` activity for each ended attempt, once its commit is accepted.
 - [ ] **Step 5: Run** again with the whole `tests/backgroundController` folder. Expected: PASS.
 - [ ] **Step 6: Commit** `feat(twitch): keep watch streaks in the background`.
-
-### Task 7: Settings, migration and removal of the watch source
-
-**Files:**
-- Modify: `packages/shared/src/{models,settings,settingsSchema,watchSources}.ts`, `packages/core/src/core/{scheduler,watchStreaks,defaults}.ts`, `packages/core/src/background/{discovery,tickEffects,adapterSettings,watchStreakLane,channelPoints}.ts`, `packages/cli/src/{settings,config}.ts`, `packages/popup-ui/src/{shell,watchSourcePriority,settingsRegistry,watchStreakHistory}.tsx`
-- Test: `packages/extension/tests/{settingsMigrations,watchSourceSettings,adapterSettings,settingsRegistry}.test.ts`, the scheduler tests, `packages/cli/tests/{settingsStore,watchSourcePriority,inertSettings}.test.ts`
-
-**Interfaces:**
-- Produces: `platform.twitch.watchStreakDefault`, `.watchStreakChannels`, `.watchStreakIgnoredChannels`; `watchStreakChoiceFor(settings: EngineSettings, platform: Platform): WatchStreakChoice | undefined` (undefined on Kick); `CURRENT_SETTINGS_SCHEMA_VERSION = 14`; `AdapterFeature` gains `"watchStreaks"`.
-
-- [ ] **Step 1: Write the failing tests**
-
-```ts
-it("moves watchlistStreakChannels to watchStreakChannels and keeps the same channels", ...)
-  // v13 { watchlistChannels: ["a","b"], watchlistStreakChannels: ["a"] } -> kept: a only; default "picked"
-it("drops watch_streaks from a saved order and keeps the rest in place", ...)
-it("removes the budget, retry and tries settings with one diagnostic each", ...)
-it("lets a current watchStreakChannels win over the old key", ...)
-it("normalizes the lists: lowercase, unique, and ignored wins over picked", ...)
-it("rejects an unknown watchStreakDefault in the CLI config, naming the field", ...)
-it("warns that streak settings have no effect on an adapter without them", ...)
-// scheduler
-it("selects the same Drop whether or not streaks are kept", ...)
-it("watches a kept Watchlist channel as an ordinary row", ...)
-```
-
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement** migration 14 and the settings, and switch the lane to `watchStreakChoiceFor`.
-- [ ] **Step 4: Delete** the `watch_streaks` source id, `chooseWatchStreakDecision`, `IdleWatchlistStreakPlan` and its parameters, `observeWatchStreaks`, accrual, `openWatchStreakAttempt`, `orderIdleWatchlist`'s streak ordering, the tuning type with its rows and messages, and `WatchStreakState.observing`, `.rows` and `.observerAvailable`. Delete the tests that only covered them.
-- [ ] **Step 5: Run** `pnpm typecheck && pnpm test && pnpm knip`. Expected: PASS, with `git grep -n "watch_streaks"` showing only the migration and its tests.
-- [ ] **Step 6: Commit** `feat(settings): choose which watch streaks to keep`.
 
 ### Task 8: The Streaks tab
 
