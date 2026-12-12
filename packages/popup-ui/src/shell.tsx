@@ -261,136 +261,149 @@ export function WorkspaceRail({
           "rail flex shrink-0 flex-col gap-3 border-e border-[var(--rail-edge)] px-2 text-zinc-400",
           mode === "auto" && "@[560px]:w-[176px] w-[60px] py-3",
           // The sidebar's brand row is as tall as the window's header beside it.
-          mode === "expanded" && "nice-scroll w-[220px] overflow-y-auto",
-          mode === "collapsed" && "nice-scroll w-[60px] overflow-y-auto",
+          mode === "expanded" && "w-[220px]",
+          mode === "collapsed" && "w-[60px]",
         )}
       >
         <div
-          className={cn(
-            "flex items-center gap-2",
-            // cn() does not merge classes, so each padding is set in one branch.
-            sidebar ? "-mx-2 h-[60px] shrink-0 border-b border-[var(--rail-edge)]" : "px-1 pt-0.5",
-            sidebar && (mode === "collapsed" ? "justify-center px-0" : "px-3"),
-            // Collapsed to icons, the rail has no room beside the mark.
-            onOpenInTab && "@max-[560px]:flex-col",
-          )}
+          className={
+            sidebar
+              ? "nice-scroll -mx-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2"
+              : "contents"
+          }
         >
-          <LurklootMark size={26} className="shrink-0" />
-          <span
+          <div
             className={cn(
-              "font-display truncate text-[15px] font-bold tracking-[-0.02em] text-white",
-              RAIL_INLINE[mode],
+              "flex items-center gap-2",
+              // cn() does not merge classes, so each padding is set in one branch.
+              sidebar
+                ? "-mx-2 h-[60px] shrink-0 border-b border-[var(--rail-edge)]"
+                : "px-1 pt-0.5",
+              sidebar && (mode === "collapsed" ? "justify-center px-0" : "px-3"),
+              // Collapsed to icons, the rail has no room beside the mark.
+              onOpenInTab && "@max-[560px]:flex-col",
             )}
           >
-            Lurkloot
-          </span>
-          {/* It acts on the whole popup, so it sits with the app's name rather
+            <LurklootMark size={26} className="shrink-0" />
+            <span
+              className={cn(
+                "font-display truncate text-[15px] font-bold tracking-[-0.02em] text-white",
+                RAIL_INLINE[mode],
+              )}
+            >
+              Lurkloot
+            </span>
+            {/* It acts on the whole popup, so it sits with the app's name rather
             than in a view's title row or among the destinations. */}
-          {onOpenInTab ? (
-            <Tip label={t("openInTab")}>
-              <button
-                type="button"
-                data-rail-open-in-tab
-                aria-label={t("openInTab")}
-                onClick={onOpenInTab}
-                className="@[560px]:ms-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40"
-              >
-                <Maximize2 size={14} />
-              </button>
-            </Tip>
-          ) : null}
-        </div>
+            {onOpenInTab ? (
+              <Tip label={t("openInTab")}>
+                <button
+                  type="button"
+                  data-rail-open-in-tab
+                  aria-label={t("openInTab")}
+                  onClick={onOpenInTab}
+                  className="@[560px]:ms-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40"
+                >
+                  <Maximize2 size={14} />
+                </button>
+              </Tip>
+            ) : null}
+          </div>
 
-        {/* Above the entries, because it decides what they hold: their counts,
+          {/* Above the entries, because it decides what they hold: their counts,
           and which of them exist at all. */}
-        <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
+          <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
 
-        <NavGroup
-          // Combined, the Queue is the whole drops page: one entry, named for
-          // it, needs no group heading.
-          labelKey={combineDropViews ? undefined : "navGroupDrops"}
-          items={combineDropViews ? COMBINED_DROPS_ITEMS : DROPS_ITEMS}
-          view={currentView}
-          platform={platform}
-          counts={counts}
-          liveView={liveView}
-          onViewChange={onViewChange}
-        />
-        {/* The sidebar has room to spare and one page per entry, so the
+          <NavGroup
+            // Combined, the Queue is the whole drops page: one entry, named for
+            // it, needs no group heading.
+            labelKey={combineDropViews ? undefined : "navGroupDrops"}
+            items={combineDropViews ? COMBINED_DROPS_ITEMS : DROPS_ITEMS}
+            view={currentView}
+            platform={platform}
+            counts={counts}
+            liveView={liveView}
+            onViewChange={onViewChange}
+          />
+          {/* The sidebar has room to spare and one page per entry, so the
           Watchlist sits with Drops as a page of its own, under no heading:
           a heading over a single entry only added noise. */}
-        {sidebar ? othersGroup : null}
-        <NavGroup
-          labelKey="navExtensions"
-          tourId="rail-extensions"
-          items={hostCapabilities.twitchExtensions ? inWatchOrder(EXTENSION_ITEMS) : []}
-          view={currentView}
-          platform={platform}
-          counts={counts}
-          liveView={liveView}
-          onViewChange={onViewChange}
-        />
-        {sidebar ? null : othersGroup}
+          {sidebar ? othersGroup : null}
+          <NavGroup
+            labelKey="navExtensions"
+            tourId="rail-extensions"
+            items={hostCapabilities.twitchExtensions ? inWatchOrder(EXTENSION_ITEMS) : []}
+            view={currentView}
+            platform={platform}
+            counts={counts}
+            liveView={liveView}
+            onViewChange={onViewChange}
+          />
+          {sidebar ? null : othersGroup}
 
-        <div className="flex-1" />
+          <div className="flex-1" />
 
-        {sidebar ? null : railLinks}
-        <NavGroup
-          items={FOOTER_ITEMS}
-          view={currentView}
-          platform={platform}
-          counts={counts}
-          onViewChange={onViewChange}
-        />
-        {hostViews.length > 0 ? (
-          <div data-rail-group="host" className="flex flex-col gap-0.5">
-            {hostViews.map((entry) => (
-              <NavButton
-                key={entry.id}
-                label={t(entry.labelKey)}
-                icon={entry.icon}
-                selected={hostView === entry.id}
-                attributes={{ "data-host-view": entry.id }}
-                onClick={() => onHostViewChange?.(entry.id)}
-              />
-            ))}
-          </div>
-        ) : null}
-        {/* In the sidebar the ways out (inventory, guide) close the list,
+          {sidebar ? null : railLinks}
+          <NavGroup
+            items={FOOTER_ITEMS}
+            view={currentView}
+            platform={platform}
+            counts={counts}
+            onViewChange={onViewChange}
+          />
+          {hostViews.length > 0 ? (
+            <div data-rail-group="host" className="flex flex-col gap-0.5">
+              {hostViews.map((entry) => (
+                <NavButton
+                  key={entry.id}
+                  label={t(entry.labelKey)}
+                  icon={entry.icon}
+                  selected={hostView === entry.id}
+                  attributes={{ "data-host-view": entry.id }}
+                  onClick={() => onHostViewChange?.(entry.id)}
+                />
+              ))}
+            </div>
+          ) : null}
+          {/* In the sidebar the ways out (inventory, guide) close the list,
           under the app's own pages and apart from them. */}
-        {sidebar ? (
-          <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-3">{railLinks}</div>
-        ) : null}
-        {onOpenChangelog ? (
-          <button
-            type="button"
-            data-rail-link="changelog"
-            onClick={onOpenChangelog}
-            className={cn(
-              "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-body font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
-              RAIL_FLEX[mode],
-            )}
-          >
-            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
-            {t("railWhatsNew")}
-            <span className="ms-auto font-mono text-meta font-medium text-zinc-400">
+          {sidebar ? (
+            <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-3">{railLinks}</div>
+          ) : null}
+          {onOpenChangelog ? (
+            <button
+              type="button"
+              data-rail-link="changelog"
+              onClick={onOpenChangelog}
+              className={cn(
+                "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-body font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
+                RAIL_FLEX[mode],
+              )}
+            >
+              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
+              {t("railWhatsNew")}
+              <span className="ms-auto font-mono text-meta font-medium text-zinc-400">
+                v{version}
+              </span>
+            </button>
+          ) : (
+            <div
+              className={cn(
+                "px-2 font-mono text-meta leading-tight text-zinc-500",
+                RAIL_BLOCK[mode],
+              )}
+            >
               v{version}
-            </span>
-          </button>
-        ) : (
-          <div
-            className={cn("px-2 font-mono text-meta leading-tight text-zinc-500", RAIL_BLOCK[mode])}
-          >
-            v{version}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
         {sidebar ? (
           // Stays in view while the entries above scroll in a short window.
           // The divider sits on this row: on a button itself, the button's
           // rounded corners bent its ends.
           <div
             data-sidebar-foot
-            className="rail sticky bottom-0 z-10 -mx-2 flex flex-col gap-1 border-t border-[var(--rail-edge)] px-2 py-2"
+            className="-mx-2 flex shrink-0 flex-col gap-1 border-t border-[var(--rail-edge)] px-2 py-2"
           >
             {account}
             <SidebarToggle sidebar={sidebar} />
@@ -549,6 +562,7 @@ function NavButton({
     <button
       type="button"
       aria-label={label}
+      data-ui="nav-item"
       aria-current={selected ? "page" : undefined}
       {...attributes}
       onClick={onClick}

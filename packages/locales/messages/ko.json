@@ -647,6 +647,33 @@
   "settingsGeneralDescription": {
     "message": "언어, 시작, 팝업 동작."
   },
+  "themeAppearance": {
+    "message": "모양"
+  },
+  "themeClassic": {
+    "message": "클래식"
+  },
+  "themeImmersive": {
+    "message": "몰입형"
+  },
+  "themeSystem": {
+    "message": "시스템 설정 따르기"
+  },
+  "themeLight": {
+    "message": "밝은 테마"
+  },
+  "themeDark": {
+    "message": "어두운 테마"
+  },
+  "themeMode": {
+    "message": "색상 모드"
+  },
+  "themeAlwaysLight": {
+    "message": "항상 밝게"
+  },
+  "themeAlwaysDark": {
+    "message": "항상 어둡게"
+  },
   "settingsGroupAppearance": {
     "message": "모양 및 동작"
   },

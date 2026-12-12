@@ -647,6 +647,33 @@
   "settingsGeneralDescription": {
     "message": "Jazyk, spuštění a chování vyskakovacího okna."
   },
+  "themeAppearance": {
+    "message": "Vzhled"
+  },
+  "themeClassic": {
+    "message": "Klasické"
+  },
+  "themeImmersive": {
+    "message": "Pohlcující"
+  },
+  "themeSystem": {
+    "message": "Podle systému"
+  },
+  "themeLight": {
+    "message": "Světlý motiv"
+  },
+  "themeDark": {
+    "message": "Tmavý motiv"
+  },
+  "themeMode": {
+    "message": "Režim barev"
+  },
+  "themeAlwaysLight": {
+    "message": "Vždy světlý"
+  },
+  "themeAlwaysDark": {
+    "message": "Vždy tmavý"
+  },
   "settingsGroupAppearance": {
     "message": "Vzhled a chování"
   },

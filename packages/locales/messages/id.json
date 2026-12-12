@@ -647,6 +647,33 @@
   "settingsGeneralDescription": {
     "message": "Bahasa, startup, dan perilaku popup."
   },
+  "themeAppearance": {
+    "message": "Tampilan"
+  },
+  "themeClassic": {
+    "message": "Klasik"
+  },
+  "themeImmersive": {
+    "message": "Imersif"
+  },
+  "themeSystem": {
+    "message": "Ikuti sistem"
+  },
+  "themeLight": {
+    "message": "Tema terang"
+  },
+  "themeDark": {
+    "message": "Tema gelap"
+  },
+  "themeMode": {
+    "message": "Mode warna"
+  },
+  "themeAlwaysLight": {
+    "message": "Selalu terang"
+  },
+  "themeAlwaysDark": {
+    "message": "Selalu gelap"
+  },
   "settingsGroupAppearance": {
     "message": "Tampilan & perilaku"
   },

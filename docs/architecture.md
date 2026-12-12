@@ -2159,6 +2159,28 @@ it out, and moving a row swaps it with its listed neighbour.
 `tests/popupHostCapabilities.test.tsx` guards both the default and a CLI-like
 host.
 
+### Built-in themes
+
+The popup UI owns the theme registry, picker and document styling in `src/themes/`.
+The host adapter stores only `popup:appearance` (mode and one built-in ID per
+scheme). This keeps appearance local to the extension or app and outside engine
+settings, settings backups and the CLI config. Unknown or mismatched IDs fall
+back independently to the corresponding Lurkloot theme. Only the bundled registry
+supplies colors and decoration names. Stored values never become CSS.
+The provider marks the document root so portalled menus inherit the theme.
+Site and store previews omit the provider and follow the system scheme.
+
+Immersive themes use bundled SVG scenes and fonts. The document's
+`data-decoration` scopes styles to the selected theme. Picker samples use
+`data-art` to preview each scene independently. The three progress components
+share `data-ui="progress-track"` and `data-ui="progress-fill"` while each
+retains its own timing, marker positions and accessibility semantics.
+The navigation owns the scene. Its links scroll above a separate footer
+so the background stays continuous behind the sidebar toggle.
+
+[Theme picker](assets/theme-picker.webp) · [Vice City](assets/vice-city.webp) ·
+[Overworld](assets/overworld.webp) · [Wasteland](assets/wasteland.webp)
+
 ### Window frame and the app UI (#979)
 
 `Popup` takes an optional `windowFrame` (`PopupWindowFrame` in `Popup.tsx`). Without it the frame

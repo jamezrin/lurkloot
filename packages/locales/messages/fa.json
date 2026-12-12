@@ -647,6 +647,33 @@
   "settingsGeneralDescription": {
     "message": "زبان، راه‌اندازی و رفتار پنجرهٔ افزونه."
   },
+  "themeAppearance": {
+    "message": "ظاهر"
+  },
+  "themeClassic": {
+    "message": "کلاسیک"
+  },
+  "themeImmersive": {
+    "message": "فراگیر"
+  },
+  "themeSystem": {
+    "message": "پیروی از سیستم"
+  },
+  "themeLight": {
+    "message": "تم روشن"
+  },
+  "themeDark": {
+    "message": "تم تاریک"
+  },
+  "themeMode": {
+    "message": "حالت رنگ"
+  },
+  "themeAlwaysLight": {
+    "message": "همیشه روشن"
+  },
+  "themeAlwaysDark": {
+    "message": "همیشه تاریک"
+  },
   "settingsGroupAppearance": {
     "message": "ظاهر و رفتار"
   },

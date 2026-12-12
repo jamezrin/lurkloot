@@ -647,6 +647,33 @@
   "settingsGeneralDescription": {
     "message": "Dil, başlangıç ve açılır pencere davranışı."
   },
+  "themeAppearance": {
+    "message": "Görünüm"
+  },
+  "themeClassic": {
+    "message": "Klasik"
+  },
+  "themeImmersive": {
+    "message": "Sürükleyici"
+  },
+  "themeSystem": {
+    "message": "Sistemi takip et"
+  },
+  "themeLight": {
+    "message": "Açık tema"
+  },
+  "themeDark": {
+    "message": "Koyu tema"
+  },
+  "themeMode": {
+    "message": "Renk modu"
+  },
+  "themeAlwaysLight": {
+    "message": "Her zaman açık"
+  },
+  "themeAlwaysDark": {
+    "message": "Her zaman koyu"
+  },
   "settingsGroupAppearance": {
     "message": "Görünüm ve Davranış"
   },

@@ -647,6 +647,33 @@
   "settingsGeneralDescription": {
     "message": "Langue, démarrage et comportement de la fenêtre contextuelle."
   },
+  "themeAppearance": {
+    "message": "Apparence"
+  },
+  "themeClassic": {
+    "message": "Classiques"
+  },
+  "themeImmersive": {
+    "message": "Immersifs"
+  },
+  "themeSystem": {
+    "message": "Suivre le système"
+  },
+  "themeLight": {
+    "message": "Thème clair"
+  },
+  "themeDark": {
+    "message": "Thème sombre"
+  },
+  "themeMode": {
+    "message": "Mode de couleur"
+  },
+  "themeAlwaysLight": {
+    "message": "Toujours clair"
+  },
+  "themeAlwaysDark": {
+    "message": "Toujours sombre"
+  },
   "settingsGroupAppearance": {
     "message": "Apparence et comportement"
   },

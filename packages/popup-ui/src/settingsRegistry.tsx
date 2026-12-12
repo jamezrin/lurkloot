@@ -1,3 +1,4 @@
+import { ThemePicker } from "./themes/appearance";
 import type React from "react";
 import type {
   CategorySelection,
@@ -189,6 +190,19 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 onChange={(value) => void onSettingsChange({ languageOverride: value })}
               />
             ),
+          },
+          {
+            id: "general.appearance.theme",
+            titleKey: "themeAppearance",
+            descriptionKey: "themeMode",
+            searchKeys: [
+              "themeSystem",
+              "themeLight",
+              "themeDark",
+              "themeAlwaysLight",
+              "themeAlwaysDark",
+            ],
+            render: () => <ThemePicker />,
           },
           {
             id: "general.appearance.autoStart",
