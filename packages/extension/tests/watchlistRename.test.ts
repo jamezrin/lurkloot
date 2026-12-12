@@ -21,7 +21,7 @@ const OLD_PLATFORM = {
   },
 };
 
-function expectCarriedOver(settings: ReturnType<typeof mergeSettings>) {
+function expectCarriedOver(settings: Pick<ReturnType<typeof mergeSettings>, "platform">) {
   expect(settings.platform.twitch.watchlistChannels).toEqual(["alpha", "beta"]);
   expect(settings.platform.twitch.watchlistStreakChannels).toEqual(["beta"]);
   expect(settings.platform.twitch.watchSourcePriority).toEqual([
@@ -30,6 +30,7 @@ function expectCarriedOver(settings: ReturnType<typeof mergeSettings>) {
     "drops",
     "nopixel",
     "fortnite",
+    "alienware",
   ]);
   expect(settings.platform.kick.watchlistChannels).toEqual(["gamma"]);
   expect(settings.platform.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
@@ -45,7 +46,14 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
       twitch: {
         watchlistChannels: ["alpha", "beta"],
         watchlistStreakChannels: ["beta"],
-        watchSourcePriority: ["watchlist", "watch_streaks", "drops", "nopixel", "fortnite"],
+        watchSourcePriority: [
+          "watchlist",
+          "watch_streaks",
+          "drops",
+          "nopixel",
+          "fortnite",
+          "alienware",
+        ],
       },
       kick: { watchlistChannels: ["gamma"], watchSourcePriority: ["watchlist", "drops"] },
     });
@@ -86,6 +94,7 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
       "drops",
       "nopixel",
       "fortnite",
+      "alienware",
     ]);
   });
 

@@ -20,7 +20,12 @@ const progress: KickAccountProgress = {
   level: 56,
   progressXp: 7146,
   xpToNextLevel: 4636,
-  streakDays: 25,
+  streak: {
+    length: 25,
+    days: [{ number: 26, status: "pending" }],
+    recharges: 0,
+    broken: false,
+  },
 };
 
 function signedIn(extra: Partial<SchedulerState> = {}): SchedulerState {

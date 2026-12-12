@@ -1,4 +1,5 @@
-import { fetchKickInBackgroundWith, fetchTwitchInBackgroundWith } from "@lurkloot/core/transport";
+import { fetchKickInBackgroundWith } from "@lurkloot/core/kick/transport";
+import { fetchTwitchInBackgroundWith } from "@lurkloot/core/twitch/transport";
 import type { PlatformCredentials } from "../authStore";
 import { kickCookieApi, twitchCookieApi } from "./cookieApi";
 import {
@@ -19,12 +20,12 @@ export function createHttpTransport(
   _enabled: EnabledPlatforms,
   twitchIntegrity?: CliTwitchIntegrity,
 ): TransportHandle {
-  const twitchApi = twitchCookieApi(creds);
   const kickApi = kickCookieApi(creds);
-  const { adapters, createAdapter, createAdapters } = createCliAdapters(creds, {
+  const adapters = createCliAdapters(creds, {
     twitchIntegrity,
-    twitchFetcher: () => ({
-      fetchJson: (url, init) => fetchTwitchInBackgroundWith(twitchApi, url, init),
+    twitchFetcher: (credentials) => ({
+      fetchJson: (url, init) =>
+        fetchTwitchInBackgroundWith(twitchCookieApi(credentials), url, init),
     }),
     twitchHeartbeat: () => ({
       heartbeatFetchText: async (url, init) => {
@@ -68,9 +69,7 @@ export function createHttpTransport(
     }),
   });
   return {
-    adapters,
-    createAdapter,
-    createAdapters,
+    ...adapters,
     async dispose() {
       // The http transport holds no long-lived resources.
     },

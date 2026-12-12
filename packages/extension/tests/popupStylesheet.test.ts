@@ -84,7 +84,7 @@ describe("popup stylesheet", () => {
   });
 });
 
-describe("toggle layout", () => {
+describe("rendered popup styles", () => {
   let browser: Browser | undefined;
   let page: Page;
   let css: string;
@@ -97,6 +97,125 @@ describe("toggle layout", () => {
   });
 
   afterAll(async () => browser?.close());
+
+  it("keeps its own typeface over the stylesheet Chrome gives extension pages", async () => {
+    // Chrome adds this unlayered rule to every extension page. It beat the
+    // base layer, so the extension read in the system font and the app UI,
+    // which is no extension page, in Geist.
+    await page.setContent("<p>text</p>");
+    await page.addStyleTag({ content: css });
+    await page.addStyleTag({ content: "body { font-family: Arial, sans-serif; font-size: 75%; }" });
+    const text = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector("p")!);
+      return { family: style.fontFamily, size: style.fontSize };
+    });
+    expect(text.family).toMatch(/^"?Geist Variable/);
+    expect(text.size).toBe("16px");
+  });
+
+  // The site draws the popup in a shadow root, where the tokens come from
+  // :host. A shadow host matches no compound such as :host:not([data-scheme]),
+  // so a dark selector written for the document root left the site with light
+  // tokens under dark utilities: a white header with white text.
+  it.each([
+    { system: "dark", scheme: undefined, root: "dark", host: "dark" },
+    { system: "light", scheme: undefined, root: "light", host: "light" },
+    { system: "dark", scheme: "light", root: "light", host: "dark" },
+    { system: "light", scheme: "dark", root: "dark", host: "light" },
+  ] as const)(
+    "gives the document and a shadow root their tokens with a $system system and scheme $scheme",
+    async ({ system, scheme, root, host }) => {
+      const tokens = {
+        light: { surface: "#fff", ink: "#0a0a0a", accent: "#0a0a0a" },
+        dark: { surface: "#111", ink: "#fafafa", accent: "#fafafa" },
+      };
+      await page.emulateMedia({ colorScheme: system });
+      try {
+        await page.setContent("<div id='host'></div>");
+        await page.addStyleTag({ content: css });
+        const read = await page.evaluate(
+          ({ css, scheme }) => {
+            if (scheme) document.documentElement.dataset.scheme = scheme;
+            const host = document.querySelector("#host")!;
+            const style = document.createElement("style");
+            style.textContent = css;
+            host.attachShadow({ mode: "open" }).append(style);
+            const tokensOf = (element: Element) => {
+              const computed = getComputedStyle(element);
+              return {
+                surface: computed.getPropertyValue("--surface"),
+                ink: computed.getPropertyValue("--ink"),
+                accent: computed.getPropertyValue("--accent"),
+              };
+            };
+            return { root: tokensOf(document.documentElement), host: tokensOf(host) };
+          },
+          { css, scheme },
+        );
+        expect(read).toEqual({ root: tokens[root], host: tokens[host] });
+      } finally {
+        await page.emulateMedia({ colorScheme: null });
+      }
+    },
+  );
+
+  // The site's demo lets a visitor pick a theme, so it themes an element inside
+  // the shadow root. It must win over the host, which only follows the system.
+  it.each([
+    { system: "dark", scheme: "light", surface: "#fff", accent: "#0a0a0a" },
+    { system: "light", scheme: "dark", surface: "#111", accent: "#fafafa" },
+  ] as const)(
+    "gives a theme root in a shadow root the $scheme tokens with a $system system",
+    async ({ system, scheme, surface, accent }) => {
+      await page.emulateMedia({ colorScheme: system });
+      try {
+        await page.setContent("<div id='host'></div>");
+        const read = await page.evaluate(
+          ({ css, scheme }) => {
+            const shadow = document.querySelector("#host")!.attachShadow({ mode: "open" });
+            shadow.innerHTML = `<div data-theme-root data-scheme="${scheme}" data-theme="${scheme}"><p class="text-zinc-900 dark:text-zinc-100">text</p><p class="text-zinc-900">light</p><p class="text-zinc-100">dark</p></div>`;
+            const style = document.createElement("style");
+            style.textContent = css;
+            shadow.append(style);
+            const root = getComputedStyle(shadow.querySelector("div")!);
+            const [text, light, dark] = Array.from(
+              shadow.querySelectorAll("p"),
+              (node) => getComputedStyle(node).color,
+            );
+            return {
+              surface: root.getPropertyValue("--surface"),
+              accent: root.getPropertyValue("--accent"),
+              colorScheme: root.colorScheme,
+              text: text === light ? "light" : text === dark ? "dark" : text,
+            };
+          },
+          { css, scheme },
+        );
+        expect(read).toEqual({ surface, accent, colorScheme: scheme, text: scheme });
+      } finally {
+        await page.emulateMedia({ colorScheme: null });
+      }
+    },
+  );
+
+  it("paints an immersive theme inside a shadow root", async () => {
+    await page.setContent("<div id='host'></div>");
+    const read = await page.evaluate((css) => {
+      const shadow = document.querySelector("#host")!.attachShadow({ mode: "open" });
+      shadow.innerHTML =
+        '<div data-theme-root data-scheme="dark" data-theme="night-city" data-decoration="scene-night-city" style="--theme-surface:#123456;--theme-accent:#fedcba"><nav class="rail"></nav></div>';
+      const style = document.createElement("style");
+      style.textContent = css;
+      shadow.append(style);
+      const root = getComputedStyle(shadow.querySelector("div")!);
+      return {
+        surface: root.getPropertyValue("--surface"),
+        accent: root.getPropertyValue("--accent"),
+        scene: getComputedStyle(shadow.querySelector("nav")!).backgroundImage.includes("url("),
+      };
+    }, css);
+    expect(read).toEqual({ surface: "#123456", accent: "#fedcba", scene: true });
+  });
 
   it.each([
     { direction: "ltr", parentDirection: "ltr", size: "sm", distance: 13 },

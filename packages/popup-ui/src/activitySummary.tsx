@@ -13,10 +13,13 @@ import { formatRelative } from "./format";
  * itself carries: the last check and what each platform is doing. */
 export function ActivityHostSummary({
   lastTickAt,
+  refresh,
   presentation,
   sessions,
 }: {
   lastTickAt?: string;
+  // The button that runs a check now, beside when the last one ran.
+  refresh?: React.ReactNode;
   presentation: Record<Platform, AutomationPresentation>;
   sessions: Record<Platform, WatchSession>;
 }): React.ReactElement {
@@ -27,15 +30,15 @@ export function ActivityHostSummary({
       <div className="flex gap-3 rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)] p-3.5">
         <History size={16} className="mt-0.5 shrink-0 text-zinc-400" aria-hidden />
         <div className="min-w-0 space-y-1">
-          <h2 className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-50">
+          <h2 className="text-title font-semibold text-zinc-900 dark:text-zinc-50">
             {t("activityNoHistoryTitle")}
           </h2>
-          <p className="text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+          <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
             {t("activityNoHistoryBody")}
           </p>
         </div>
       </div>
-      <dl className="divide-y divide-[var(--surface-edge)] rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)] text-[12px]">
+      <dl className="divide-y divide-[var(--surface-edge)] rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)] text-label">
         <div className="flex items-center gap-3 px-3.5 py-2.5">
           <dt className="text-zinc-500 dark:text-zinc-400">{t("activityLastCheck")}</dt>
           <dd
@@ -44,11 +47,12 @@ export function ActivityHostSummary({
           >
             {lastCheck || t("activityNoCheckYet")}
           </dd>
+          {refresh ? <dd className="-my-1 -me-1.5 -ms-2">{refresh}</dd> : null}
         </div>
         {(Object.keys(PLATFORMS) as Platform[]).map((platform) => {
           const status = presentation[platform];
           const channel = sessions[platform]?.channel;
-          const detail = status.detailKey ? t(status.detailKey) : undefined;
+          const detail = status.detailKey ? t(status.detailKey, status.detailArgs) : undefined;
           return (
             <div
               key={platform}

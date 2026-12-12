@@ -1,4 +1,3 @@
-import React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
@@ -78,6 +77,9 @@ function mount(options: {
           t: (key, substitutions) =>
             ({
               activityFarmingStarted: "Started farming a reward",
+              activityFarmingStopped: Array.isArray(substitutions)
+                ? `Stopped farming ${substitutions[0]} from ${substitutions[1]}.`
+                : "",
               activityRewardClaimed: "Claimed Golden Hat from Summer Campaign",
               activityPageContextOpened: "Opened managed page context for kick.com",
               platformActivity: "Kick activity",
@@ -445,6 +447,45 @@ describe("activity log view", () => {
 
     expect(container.querySelector('img[alt="Golden Hat"]')).toBeNull();
     expect(container.querySelector("[data-activity-reward-fallback]")?.textContent).toBe("G");
+  });
+
+  it("sets game and campaign names apart from the rest of a row", () => {
+    const stopped: ActivityHistoryRecord = {
+      id: "stopped-1",
+      at: "2026-07-25T11:00:00.000Z",
+      category: "activity",
+      code: "farming_stopped",
+      level: "warn",
+      platform: "kick",
+      data: {
+        campaignId: "campaign-1",
+        campaignName: "Summer Campaign",
+        rewardId: "reward-1",
+        rewardName: "Golden Hat",
+        reason: "runtime_restart",
+      },
+    };
+    const { container } = mount({
+      showDiagnostics: false,
+      activityEvents: [
+        { ...REWARD_ACTIVITY, data: { ...REWARD_ACTIVITY.data, gameName: "Rust" } },
+        stopped,
+      ],
+    });
+
+    const reward = container.querySelector('[data-activity-reward-layout="drop"]')!;
+    expect(reward.querySelector("b[data-activity-name]")?.textContent).toBe("Rust");
+    expect(reward.textContent).toContain("Rust · Summer Campaign");
+
+    const toggle = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("activitySectionStatus"),
+    )!;
+    act(() => toggle.click());
+    const row = container.querySelector('[data-activity-status-row="stopped-1"]')!;
+    expect(row.textContent).toContain("Stopped farming Golden Hat from Summer Campaign.");
+    expect(
+      [...row.querySelectorAll("b[data-activity-name]")].map((name) => name.textContent),
+    ).toEqual(["Summer Campaign"]);
   });
 
   it("lists operational events under the day's collapsed status", () => {

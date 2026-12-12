@@ -10,18 +10,19 @@ import { twitchExtensionProvider } from "../extensions/registry";
 import { pausedForManualWatch, recentManualWatch } from "../core/manualWatch";
 import type { PlatformAdapter } from "../platforms/adapter";
 import type {
-  TwitchChannelPointsClaimNotice,
-  TwitchChannelPointsPushController,
-  TwitchPlaybackNotice,
-  TwitchPointsEarnedNotice,
-  TwitchWatchStreakNotice,
-} from "../platforms/twitch/channelPointsPush";
+  ChannelPointsClaimNotice,
+  ChannelPointsPushController,
+  PlaybackNotice,
+  PointsEarnedNotice,
+  WatchStreakNotice,
+} from "../core/channelPointsPush";
 import {
   recordWatchStreakCredit,
   watchStreakPolicy,
   watchStreakStateFor,
 } from "../core/watchStreaks";
 import { TWITCH_CHANNEL_POINTS_ALARM_NAME } from "./constants";
+import { requestedAdapterSettings } from "./adapterSettings";
 import { type ControllerSlices, lateBound } from "./context";
 import { emitHostCallbackError } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -162,6 +163,7 @@ export function createChannelPoints<S extends EngineSettings>(
   | "stopTwitchChannelPointsPushAndReport"
   | "stopTwitchChannelPointsPushInBackground"
   | "twitchChannelPointsPushEpoch"
+  | "twitchChannelPointsPushAvailable"
   | "registerTwitchChannelPointsEffects"
   | "runTwitchChannelPointsClaim"
 > {
@@ -176,11 +178,12 @@ export function createChannelPoints<S extends EngineSettings>(
   // The Hermes observer: the channel-points topic and, since #759, the watched
   // channel's playback topic. A failed start stops and clears it, so the next
   // reconcile creates a fresh one.
-  const push = new ObserverSlot<TwitchChannelPointsPushController>(
+  const push = new ObserverSlot<ChannelPointsPushController>(
     "twitch",
     "Twitch channel-points observer",
     "discard",
   );
+  const pushAvailabilityReports = new WeakMap<ChannelPointsPushController, "debug" | "warn">();
   // The check a stream-down push scheduled; a stream-up or a stop cancels it.
   let streamDownCheck: { timer: ReturnType<typeof setTimeout>; channelId: string } | undefined;
   function cancelStreamDownCheck(): void {
@@ -304,7 +307,7 @@ export function createChannelPoints<S extends EngineSettings>(
     });
   }
 
-  function stopTwitchChannelPointsPushInBackground(): void {
+  function stopTwitchChannelPointsPushInBackground(): Promise<void> {
     const run = stopTwitchChannelPointsPushAndReport().catch((error) => {
       diagnosticEvent(
         "warn",
@@ -313,6 +316,7 @@ export function createChannelPoints<S extends EngineSettings>(
       );
     });
     trackBackgroundWork(run);
+    return run;
   }
 
   function reconcileTwitchChannelPointsPushFromSettingsInBackground(settings: S): void {
@@ -403,12 +407,13 @@ export function createChannelPoints<S extends EngineSettings>(
   }
 
   function handlePointsEarned(
-    controller: TwitchChannelPointsPushController,
-    notice: TwitchPointsEarnedNotice,
+    controller: ChannelPointsPushController,
+    notice: PointsEarnedNotice,
   ): void {
     if (push.current !== controller || lifecycleSlice.controllerShutdown) return;
     const run = withEventCollector(async (emit, events) => {
       const identity = await channelIdentity(notice.channelId);
+      if (push.current !== controller || lifecycleSlice.controllerShutdown) return;
       emit({
         category: "activity",
         code: "points_earned",
@@ -445,13 +450,45 @@ export function createChannelPoints<S extends EngineSettings>(
     );
   }
 
+  function reportPersistentPushFailure(
+    controller: ChannelPointsPushController,
+    settings: EngineSettings,
+    claims: boolean,
+    streaks: boolean,
+    emit: EventEmitter,
+  ): void {
+    if (controller.watchStreaksAvailable !== false) return;
+    const previousLevel = pushAvailabilityReports.get(controller);
+    if (previousLevel === "warn") return;
+    const requestedClaims =
+      claims
+      && requestedAdapterSettings("twitch", settings, ports.capabilities).some(
+        ({ entry }) => entry.field === "channelPointsPushClaim",
+      );
+    const level = streaks || requestedClaims ? "warn" : "debug";
+    if (level === previousLevel) return;
+    // A settings change can promote a previous debug report to a warning.
+    pushAvailabilityReports.set(controller, level);
+    const detail = streaks
+      ? " Watch streaks are paused until the points subscription is confirmed."
+      : requestedClaims
+        ? " Channel-point bonus claims will use polling."
+        : "";
+    emit({
+      category: "diagnostic",
+      platform: "twitch",
+      level,
+      message: `Twitch channel-points push is unavailable after repeated connection failures.${detail}`,
+    });
+  }
+
   // Commits a payout against the attempt it belongs to, re-checked against the
   // latest stored state: a payout for an account no longer signed in, or one
   // no attempt can be attributed to, changes nothing. A tick that was running
   // meanwhile merges its attempts forward and cannot undo it.
   function handleWatchStreakNotice(
-    controller: TwitchChannelPointsPushController,
-    notice: TwitchWatchStreakNotice,
+    controller: ChannelPointsPushController,
+    notice: WatchStreakNotice,
   ): void {
     if (push.current !== controller || lifecycleSlice.controllerShutdown) return;
     const run = withEventCollector(async (emit, events) => {
@@ -518,8 +555,8 @@ export function createChannelPoints<S extends EngineSettings>(
   // caught up; the tick then ends the watch on one offline check, since the
   // push agrees (ChannelCheck.offlineConfirmed). A stream-up cancels it.
   function handlePlaybackNotice(
-    controller: TwitchChannelPointsPushController,
-    notice: TwitchPlaybackNotice,
+    controller: ChannelPointsPushController,
+    notice: PlaybackNotice,
   ): void {
     if (push.current !== controller || lifecycleSlice.controllerShutdown) return;
     cancelStreamDownCheck();
@@ -561,28 +598,31 @@ export function createChannelPoints<S extends EngineSettings>(
     await push.reconcile({
       wanted: claims || streaks || points || channelId !== undefined,
       factory: adapter.createChannelPointsPushController,
+      revision: adapter.channelPointsPushRevision,
+      onChange: cancelStreamDownCheck,
       open: observersOpen,
       since,
       emit,
-      start: (controller) =>
-        controller.start({
+      start: (controller) => {
+        reportPersistentPushFailure(controller, settings, claims, streaks, emit);
+        return controller.start({
           ...(claims
             ? {
-                onClaimAvailable: (notice: TwitchChannelPointsClaimNotice) => {
+                onClaimAvailable: (notice: ChannelPointsClaimNotice) => {
                   if (push.current !== controller) return;
-                  queueTwitchChannelPointsPushClaim(notice);
+                  queueTwitchChannelPointsPushClaim(controller, notice);
                 },
               }
             : {}),
           ...(streaks
             ? {
-                onWatchStreakEarned: (notice: TwitchWatchStreakNotice) =>
+                onWatchStreakEarned: (notice: WatchStreakNotice) =>
                   handleWatchStreakNotice(controller, notice),
               }
             : {}),
           ...(points
             ? {
-                onPointsEarned: (notice: TwitchPointsEarnedNotice) =>
+                onPointsEarned: (notice: PointsEarnedNotice) =>
                   handlePointsEarned(controller, notice),
               }
             : {}),
@@ -590,8 +630,7 @@ export function createChannelPoints<S extends EngineSettings>(
             ? {
                 playback: {
                   channelId,
-                  onNotice: (notice: TwitchPlaybackNotice) =>
-                    handlePlaybackNotice(controller, notice),
+                  onNotice: (notice: PlaybackNotice) => handlePlaybackNotice(controller, notice),
                 },
               }
             : {}),
@@ -617,13 +656,18 @@ export function createChannelPoints<S extends EngineSettings>(
                 },
               }
             : {}),
-        }),
+        });
+      },
     });
   }
 
   // Read where the state the push follows is committed, under its lock.
   function twitchChannelPointsPushEpoch(): number {
     return push.epoch;
+  }
+
+  function twitchChannelPointsPushAvailable(adapter: PlatformAdapter): boolean {
+    return push.observerFor(adapter.channelPointsPushRevision)?.watchStreaksAvailable ?? true;
   }
 
   // After a Twitch tick commits (#695), with no lock held: the push follows
@@ -702,7 +746,10 @@ export function createChannelPoints<S extends EngineSettings>(
     if (controller) for (const event of controller.drainEvents()) emit(event);
   }
 
-  function queueTwitchChannelPointsPushClaim(notice: TwitchChannelPointsClaimNotice): void {
+  function queueTwitchChannelPointsPushClaim(
+    controller: ChannelPointsPushController,
+    notice: ChannelPointsClaimNotice,
+  ): void {
     if (lifecycleSlice.controllerShutdown) return;
     if (pushClaimsInFlight.has(notice.claimId)) return;
     pushClaimsInFlight.add(notice.claimId);
@@ -710,7 +757,7 @@ export function createChannelPoints<S extends EngineSettings>(
       withEventCollector(async (emit, events) => {
         try {
           drainPushEvents(emit);
-          await claimTwitchChannelPointsFromPush(notice, emit);
+          await claimTwitchChannelPointsFromPush(controller, notice, emit);
         } finally {
           pushClaimsInFlight.delete(notice.claimId);
           drainPushEvents(emit);
@@ -742,7 +789,8 @@ export function createChannelPoints<S extends EngineSettings>(
   }
 
   async function claimTwitchChannelPointsFromPush(
-    notice: TwitchChannelPointsClaimNotice,
+    controller: ChannelPointsPushController,
+    notice: ChannelPointsClaimNotice,
     emit: EventEmitter,
   ): Promise<void> {
     if (lifecycleSlice.controllerShutdown) return;
@@ -750,7 +798,12 @@ export function createChannelPoints<S extends EngineSettings>(
       ports.storage.loadSettings(),
       ports.storage.loadState(),
     ]);
-    if (!pushSettingsAllow(settings) || state.authHealth.twitch.status !== "healthy") return;
+    if (
+      push.current !== controller
+      || !pushSettingsAllow(settings)
+      || state.authHealth.twitch.status !== "healthy"
+    )
+      return;
     const channel = eligibleTwitchChannelPointsChannel(settings, state);
     if (!channel) return;
     if (channel.channelId !== undefined && channel.channelId !== notice.channelId) return;
@@ -762,6 +815,7 @@ export function createChannelPoints<S extends EngineSettings>(
         await claims.afterRunning(async () => {
           signal.throwIfAborted();
           const adapter = createAdapter("twitch", settings, emit, true);
+          if (push.observerFor(adapter.channelPointsPushRevision) !== controller) return false;
           return (
             (await adapter.claimChannelPoints?.(channel, {
               claimId: notice.claimId,
@@ -822,6 +876,7 @@ export function createChannelPoints<S extends EngineSettings>(
     stopTwitchChannelPointsPushAndReport,
     stopTwitchChannelPointsPushInBackground,
     twitchChannelPointsPushEpoch,
+    twitchChannelPointsPushAvailable,
     registerTwitchChannelPointsEffects,
     runTwitchChannelPointsClaim,
   };

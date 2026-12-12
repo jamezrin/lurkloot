@@ -60,10 +60,10 @@ export function CriticalFailurePanel({
           <AlertTriangle size={16} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold leading-tight text-red-900 dark:text-red-200">
+          <p className="text-title font-semibold leading-tight text-red-900 dark:text-red-200">
             {t("criticalFailureTitle")}
           </p>
-          <p className="mt-0.5 text-[11px] leading-snug text-red-800 dark:text-red-300">
+          <p className="mt-0.5 text-body leading-snug text-red-800 dark:text-red-300">
             {t(
               reason === "page_context_churn"
                 ? "criticalFailureBodyTabChurn"
@@ -76,28 +76,28 @@ export function CriticalFailurePanel({
         <button
           type="button"
           onClick={() => void copyAndReport()}
-          className="inline-flex items-center rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-red-400"
+          className="inline-flex items-center rounded-lg bg-red-600 px-2.5 py-1 text-body font-semibold text-white outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-red-400"
         >
           {t("criticalFailureCopyAndReport")}
         </button>
         <button
           type="button"
           onClick={onDismiss}
-          className="inline-flex items-center rounded-lg border border-red-300 px-2.5 py-1 text-[11px] font-semibold text-red-800 outline-none transition-colors hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-red-400 dark:border-red-800 dark:text-red-200 dark:hover:bg-red-900/40"
+          className="inline-flex items-center rounded-lg border border-red-300 px-2.5 py-1 text-body font-semibold text-red-800 outline-none transition-colors hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-red-400 dark:border-red-800 dark:text-red-200 dark:hover:bg-red-900/40"
         >
           {t("criticalFailureDismiss")}
         </button>
       </div>
       {fallbackReport === null ? null : (
         <div className="mt-2.5">
-          <p className="text-[11px] leading-snug text-red-800 dark:text-red-300">
+          <p className="text-body leading-snug text-red-800 dark:text-red-300">
             {t("criticalFailureClipboardFallback")}
           </p>
           <textarea
             readOnly
             value={fallbackReport}
             onFocus={(event) => event.currentTarget.select()}
-            className="mt-1 h-28 w-full rounded-lg border border-red-200 bg-white p-2 font-mono text-[10px] text-zinc-700 dark:border-red-900 dark:bg-zinc-900 dark:text-zinc-200"
+            className="mt-1 h-28 w-full rounded-lg border border-red-200 bg-white p-2 font-mono text-meta text-zinc-700 dark:border-red-900 dark:bg-zinc-900 dark:text-zinc-200"
           />
         </div>
       )}

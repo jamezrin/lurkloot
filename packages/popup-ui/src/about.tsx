@@ -54,7 +54,7 @@ function AboutLink({
         target="_blank"
         rel="noreferrer"
         aria-label={label}
-        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 outline-none transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 px-2.5 py-1 text-body font-semibold text-zinc-700 outline-none transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
       >
         {children}
         <span>{text}</span>

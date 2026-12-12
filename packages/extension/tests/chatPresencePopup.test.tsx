@@ -50,8 +50,6 @@ function strip(chatPresence?: ChatPresenceStatus): HTMLElement {
       farmingChannel={{ name: "prod", url: "https://www.twitch.tv/prod" } as never}
       chatPresence={chatPresence}
       enabled
-      pending={false}
-      onToggle={() => undefined}
     />,
   );
 }

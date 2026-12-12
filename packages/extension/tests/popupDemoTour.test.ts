@@ -1,3 +1,4 @@
+import { PLATFORMS } from "@lurkloot/shared/models";
 import { describe, expect, it } from "vitest";
 import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
 import type { ActivityPage, RuntimeSnapshot } from "@lurkloot/shared/messages";
@@ -39,10 +40,10 @@ describe("tour demo scenario", () => {
     const { settings } = await snapshot("tour");
     expect(settings.twitchExtensions.nopixel.enabled).toBe(true);
     expect(settings.twitchExtensions.fortnite.enabled).toBe(true);
-    expect(state.accountProgress?.kick?.progress?.streakDays).toBeGreaterThan(0);
+    expect(state.accountProgress?.kick?.progress?.streak?.length).toBeGreaterThan(0);
   });
 
-  it.each(["twitch", "kick"] as const)("returns localizable %s activity", async (platform) => {
+  it.each(PLATFORMS)("returns localizable %s activity", async (platform) => {
     const page = await activity("tour", platform);
     expect(page.events.length).toBeGreaterThanOrEqual(3);
     for (const event of page.events) {

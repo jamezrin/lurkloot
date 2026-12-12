@@ -1,18 +1,38 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { isIPv4, isIPv6, type AddressInfo } from "node:net";
-import type { CoreRuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
+import { isIP, isIPv4, isIPv6, type AddressInfo } from "node:net";
+import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
+import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
+import { PLATFORMS, type EngineSettings, type Platform } from "@lurkloot/shared/models";
 import type {
-  EngineSettings,
-  Platform,
-  PlatformAuthReasonCode,
-  PlatformAuthStatus,
-} from "@lurkloot/shared/models";
+  ControlPlaneErrorBody,
+  ControlPlaneErrorCode,
+  MessageAnswer,
+  SessionPlatformView,
+  SessionView,
+} from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
-import type { CredentialSource, LocalCredentialHealth } from "../authStore";
+import {
+  isNotificationChannelId,
+  NOTIFICATION_CHANNEL_IDS,
+  type NotificationChannelId,
+} from "@lurkloot/shared/notificationChannels";
+import type { LocalCredentialHealth } from "../authStore";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
+import {
+  normalizeAddress,
+  NO_TRUSTED_NETWORKS,
+  parseTrustedNetworks,
+  type TrustedNetworks,
+} from "./trustedNetworks";
 
 // `lurkloot serve`'s local HTTP control plane (#975). It carries the popup's
 // own RuntimeMessage contract to the farming controller, behind a loopback
@@ -20,70 +40,76 @@ import { serveAppAsset } from "./appAssets";
 // the session view is built from safe health fields only.
 
 export const SERVE_TOKEN_ENV = "LURKLOOT_SERVE_TOKEN";
+export const SERVE_TRUSTED_NETWORKS_ENV = "LURKLOOT_SERVE_TRUSTED_NETWORKS";
+export const SERVE_INSECURE_ENV = "LURKLOOT_SERVE_INSECURE";
 export const DEFAULT_SERVE_HOST = "127.0.0.1";
 export const DEFAULT_SERVE_PORT = 8420;
 // A token guarding a non-loopback bind must not be guessable.
-export const MIN_SERVE_TOKEN_LENGTH = 16;
-export const MAX_REQUEST_BODY_BYTES = 64 * 1024;
+const MIN_SERVE_TOKEN_LENGTH = 16;
+const MAX_REQUEST_BODY_BYTES = 64 * 1024;
 // One process serves one account; the id lets a later multi-account host add
 // sessions without changing the protocol.
-export const DEFAULT_SESSION_ID = "default";
+const DEFAULT_SESSION_ID = "default";
 
-const PLATFORMS: readonly Platform[] = ["twitch", "kick"];
+interface MessageTraits {
+  // Names a platform, which must be twitch or kick.
+  platform: boolean;
+  writesSettings: boolean;
+  // Answered from the activity history (#1088), not the controller.
+  activityHistory?: true;
+}
 
-// The messages the CLI host supports: whether each names a platform, and
-// whether it writes settings. Anything else, extension-only messages included
-// (getTabId, playbackTelemetry, getPlaybackControl, exportCliCredentials,
-// resumeAfterManualClose), is refused before it reaches the controller.
+// The messages the CLI host supports: whether each names a platform, whether
+// it writes settings, and whether the activity history answers it. Anything
+// else, extension-only messages included (getTabId, playbackTelemetry,
+// getPlaybackControl, exportCliCredentials, resumeAfterManualClose,
+// resetExtension), is refused before it reaches the controller.
 const SUPPORTED_MESSAGES = {
+  setTwitchExtensionEnabled: { platform: false, writesSettings: true },
   getSnapshot: { platform: false, writesSettings: false },
+  exportDiagnostics: { platform: true, writesSettings: false },
   setPlatformEnabled: { platform: true, writesSettings: true },
   setAutomation: { platform: true, writesSettings: true },
   saveSettings: { platform: false, writesSettings: true },
   updateIdleWatchlist: { platform: true, writesSettings: true },
   claimReward: { platform: true, writesSettings: false },
+  removeCompletedCampaigns: { platform: true, writesSettings: false },
   selectRewardLane: { platform: true, writesSettings: false },
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
+  // Sends a test message through a notification channel's saved setup (#1214).
+  testNotificationChannel: { platform: false, writesSettings: false },
   dismissCriticalFailure: { platform: true, writesSettings: false },
-} as const satisfies Partial<
-  Record<CoreRuntimeMessage["type"], { platform: boolean; writesSettings: boolean }>
->;
+  getActivity: { platform: false, writesSettings: false, activityHistory: true },
+  getActivitySessions: { platform: true, writesSettings: false, activityHistory: true },
+  clearActivity: { platform: false, writesSettings: false, activityHistory: true },
+} as const satisfies Partial<Record<RuntimeMessage["type"], MessageTraits>>;
 
 export type ControlPlaneMessageType = keyof typeof SUPPORTED_MESSAGES;
-export type ControlPlaneMessage = Extract<CoreRuntimeMessage, { type: ControlPlaneMessageType }>;
+export type ControlPlaneMessage = Extract<RuntimeMessage, { type: ControlPlaneMessageType }>;
+type ActivityHistoryMessageType = {
+  [Type in ControlPlaneMessageType]: (typeof SUPPORTED_MESSAGES)[Type] extends {
+    activityHistory: true;
+  }
+    ? Type
+    : never;
+}[ControlPlaneMessageType];
+export type ControlPlaneActivityMessage = Extract<
+  ControlPlaneMessage,
+  { type: ActivityHistoryMessageType }
+>;
+export function isActivityHistoryMessage(
+  message: ControlPlaneMessage,
+): message is ControlPlaneActivityMessage {
+  return "activityHistory" in SUPPORTED_MESSAGES[message.type];
+}
 export const SUPPORTED_MESSAGE_TYPES = Object.keys(
   SUPPORTED_MESSAGES,
 ) as readonly ControlPlaneMessageType[];
 
-export function isSupportedMessageType(type: string): type is ControlPlaneMessageType {
+function isSupportedMessageType(type: string): type is ControlPlaneMessageType {
   return Object.hasOwn(SUPPORTED_MESSAGES, type);
 }
-
-export type ControlPlaneErrorCode =
-  | "forbidden_host"
-  | "forbidden_origin"
-  | "unauthorized"
-  | "not_found"
-  | "method_not_allowed"
-  | "unsupported_media_type"
-  | "payload_too_large"
-  | "invalid_json"
-  | "invalid_message"
-  | "unsupported_message"
-  | "settings_read_only"
-  | "settings_unrepresentable"
-  | "settings_invalid"
-  | "settings_unavailable"
-  | "settings_not_saved"
-  | "shutting_down"
-  | "internal_error"
-  // Sign-in routes (controlPlaneAuth.ts).
-  | "invalid_request"
-  | "invalid_redirect"
-  | "login_rejected"
-  | "login_cancelled"
-  | "upstream_unavailable";
 
 export class ServeConfigError extends Error {}
 
@@ -105,7 +131,7 @@ export function isLoopbackHost(name: string): boolean {
 }
 
 // The host name of a Host header value, without its port.
-export function hostHeaderName(value: string): string {
+function hostHeaderName(value: string): string {
   const trimmed = value.trim();
   if (trimmed.startsWith("[")) {
     const end = trimmed.indexOf("]");
@@ -122,10 +148,33 @@ export interface ServeBinding {
   host: string;
   port: number;
   token?: string;
+  // Devices that need no token. Only ever widens access: what a request may do
+  // without this, it may do with it.
+  trustedNetworks?: TrustedNetworks;
+  // The user turned the access check off: nobody needs a token. The Origin
+  // check, and the Host check of a loopback bind, stay.
+  insecure?: true;
+}
+
+// Reads an on/off variable. Anything else is refused, so a typo neither opens
+// the server nor leaves the user guessing why it is closed.
+function readSwitch(name: string, value: string | undefined): boolean {
+  switch (value?.trim().toLowerCase() ?? "") {
+    case "1":
+    case "true":
+      return true;
+    case "":
+    case "0":
+    case "false":
+      return false;
+    default:
+      throw new ServeConfigError(`${name} must be 1 or 0`);
+  }
 }
 
 // Validates the bind before anything starts: a non-loopback host needs an
-// access token, and a token must be long enough to be one.
+// access token, trusted networks or the insecure switch, and a token must be
+// long enough to be one.
 export function resolveServeBinding(input: {
   host?: string;
   port?: number;
@@ -136,40 +185,33 @@ export function resolveServeBinding(input: {
   const port = input.port ?? DEFAULT_SERVE_PORT;
   if (!Number.isInteger(port) || port < 0 || port > 65535)
     throw new ServeConfigError(`--port must be an integer from 0 to 65535, got ${port}`);
-  const rawToken = (input.env ?? process.env)[SERVE_TOKEN_ENV]?.trim();
+  const env = input.env ?? process.env;
+  const rawToken = env[SERVE_TOKEN_ENV]?.trim();
   const token = rawToken ? rawToken : undefined;
   if (token && token.length < MIN_SERVE_TOKEN_LENGTH)
     throw new ServeConfigError(
       `${SERVE_TOKEN_ENV} must be at least ${MIN_SERVE_TOKEN_LENGTH} characters long`,
     );
-  if (!isLoopbackHost(host) && !token)
+  let trustedNetworks: TrustedNetworks;
+  try {
+    trustedNetworks = parseTrustedNetworks(env[SERVE_TRUSTED_NETWORKS_ENV] ?? "");
+  } catch (error) {
+    throw new ServeConfigError(`${SERVE_TRUSTED_NETWORKS_ENV}: ${errorMessage(error)}`);
+  }
+  // Wins over both, so it works beside the token compose.yaml requires.
+  if (readSwitch(SERVE_INSECURE_ENV, env[SERVE_INSECURE_ENV]))
+    return { host, port, insecure: true };
+  const trusted = trustedNetworks.ranges.length > 0;
+  if (!isLoopbackHost(host) && !token && !trusted)
     throw new ServeConfigError(
-      `Refusing to bind ${host} without an access token: set ${SERVE_TOKEN_ENV}, or bind a loopback address`,
+      `Refusing to bind ${host} without an access token: set ${SERVE_TOKEN_ENV}, list the networks that need none in ${SERVE_TRUSTED_NETWORKS_ENV}, or bind a loopback address`,
     );
-  return token ? { host, port, token } : { host, port };
+  return { host, port, ...(token ? { token } : {}), ...(trusted ? { trustedNetworks } : {}) };
 }
 
-export interface SessionPlatformView {
-  enabled: boolean;
-  auth: {
-    // The engine's last live probe.
-    status: PlatformAuthStatus;
-    reasonCode?: PlatformAuthReasonCode;
-    checkedAt?: string;
-    // What the local credential store holds: presence and origin only.
-    credential: {
-      present: boolean;
-      source: CredentialSource;
-      status: LocalCredentialHealth["status"];
-    };
-  };
-}
-
-export interface SessionView {
-  id: string;
-  version: string;
-  platforms: Record<Platform, SessionPlatformView>;
-}
+export type NotificationEnvironmentFields = Partial<
+  Record<NotificationChannelId, readonly string[]>
+>;
 
 // Picks named safe fields only, so nothing added to the snapshot or the
 // credential reading later can leak through the session view.
@@ -178,6 +220,7 @@ export function buildSessionView(input: {
   version: string;
   snapshot: RuntimeSnapshot<EngineSettings>;
   credentials: Record<Platform, LocalCredentialHealth>;
+  notificationEnvironmentFields?: NotificationEnvironmentFields;
 }): SessionView {
   const view = (platform: Platform): SessionPlatformView => {
     const live = input.snapshot.state.authHealth[platform];
@@ -196,6 +239,12 @@ export function buildSessionView(input: {
     id: input.id ?? DEFAULT_SESSION_ID,
     version: input.version,
     platforms: { twitch: view("twitch"), kick: view("kick") },
+    notificationChannels: Object.fromEntries(
+      NOTIFICATION_CHANNEL_IDS.map((id) => [
+        id,
+        { environmentFields: [...(input.notificationEnvironmentFields?.[id] ?? [])] },
+      ]),
+    ) as SessionView["notificationChannels"],
   };
 }
 
@@ -210,6 +259,9 @@ export interface ControlPlaneRoute {
 }
 
 export interface ControlPlaneOptions extends ServeBinding {
+  // True when handleMessage answers the activity messages from a history. A
+  // host without one refuses them as unsupported.
+  activityHistory?: boolean;
   // True when the settings store applies and saves a patch (serve's config-file
   // store, #1000). A host without one refuses the settings messages with
   // settings_read_only.
@@ -227,6 +279,9 @@ export interface ControlPlaneOptions extends ServeBinding {
 export interface ControlPlane {
   host: string;
   port: number;
+  // An address that reaches the server from this machine: the bound one, or
+  // 127.0.0.1 for a wildcard bind. What `serve --ready-json` prints.
+  localUrl: string;
   close(): Promise<void>;
 }
 
@@ -283,6 +338,46 @@ function tokenMatches(header: string | undefined, expected: Buffer): boolean {
   return matches && match !== null;
 }
 
+// What proxies add to a request: any X-Forwarded-* and these. A proxy that adds
+// none cannot be told from a device, which the README warns about.
+const FORWARDING_HEADERS = ["forwarded", "via", "x-real-ip", "cf-connecting-ip", "true-client-ip"];
+
+function isForwarded(headers: IncomingHttpHeaders): boolean {
+  return Object.keys(headers).some(
+    (name) => name.startsWith("x-forwarded-") || FORWARDING_HEADERS.includes(name),
+  );
+}
+
+// Why a request may not go without the token, or undefined when it may: it
+// comes straight from a trusted device, to a Host that a hostile page cannot
+// make its own.
+export function tokenlessRefusal(
+  request: { remoteAddress: string | undefined; headers: IncomingHttpHeaders },
+  trusts: (address: string) => boolean,
+): { code: "forbidden_client" | "forbidden_host"; message: string } | undefined {
+  const address = request.remoteAddress && normalizeAddress(request.remoteAddress);
+  if (!address || !trusts(address))
+    return {
+      code: "forbidden_client",
+      message: `${address || "This address"} is not in ${SERVE_TRUSTED_NETWORKS_ENV}`,
+    };
+  // The peer is a proxy, so its address says nothing about the client's.
+  if (isForwarded(request.headers))
+    return {
+      code: "forbidden_client",
+      message: `Requests through a proxy need ${SERVE_TOKEN_ENV}`,
+    };
+  // DNS rebinding: with no token to stop it, a page on a name that resolves to
+  // this server would pass the Origin check. An address cannot be rebound.
+  const name = hostHeaderName(request.headers.host ?? "").replace(/^\[(.*)\]$/, "$1");
+  if (!isIP(name) && !isLoopbackHost(name))
+    return {
+      code: "forbidden_host",
+      message: `Open the server by its IP address; a host name needs ${SERVE_TOKEN_ENV}`,
+    };
+  return undefined;
+}
+
 function sendJson(
   response: ServerResponse,
   status: number,
@@ -301,18 +396,14 @@ function sendJson(
 }
 
 function sendError(response: ServerResponse, error: RequestError): void {
-  sendJson(
-    response,
-    error.status,
-    {
-      error: {
-        code: error.code,
-        message: error.message,
-        ...(error.paths ? { paths: error.paths } : {}),
-      },
+  const body: ControlPlaneErrorBody = {
+    error: {
+      code: error.code,
+      message: error.message,
+      ...(error.paths ? { paths: error.paths } : {}),
     },
-    error.headers,
-  );
+  };
+  sendJson(response, error.status, body, error.headers);
 }
 
 const ROUTES: Record<string, "GET" | "POST"> = {
@@ -391,8 +482,9 @@ async function readJsonBody(
 // Shape checks before the controller sees a message: a supported type, and a
 // known platform on the messages that name one. Field-level validation of a
 // settings patch is the settings store's job (#976); only the fields the
-// controller reads before the store sees the change are checked here.
-function settingsMessageFieldError(
+// controller reads before the store sees the change are checked here. An
+// activity query is checked whole, since the history reads every field.
+function messageFieldError(
   type: ControlPlaneMessageType,
   value: Record<string, unknown>,
 ): string | undefined {
@@ -403,6 +495,16 @@ function settingsMessageFieldError(
         ? "saveSettings needs a settingsPatch object"
         : undefined;
     }
+    case "setTwitchExtensionEnabled":
+      return typeof value.provider === "string"
+        && twitchExtensionProvider(value.provider)
+        && typeof value.enabled === "boolean"
+        ? undefined
+        : "setTwitchExtensionEnabled needs provider nopixel, fortnite or alienware and a boolean enabled";
+    case "testNotificationChannel":
+      return isNotificationChannelId(value.channel)
+        ? undefined
+        : `testNotificationChannel needs channel ${NOTIFICATION_CHANNEL_IDS.join(" or ")}`;
     case "setPlatformEnabled":
     case "setAutomation":
       return typeof value.enabled === "boolean" ? undefined : `${type} needs a boolean enabled`;
@@ -411,14 +513,36 @@ function settingsMessageFieldError(
         && (value.action === "add" || value.action === "remove")
         ? undefined
         : "updateIdleWatchlist needs a string channel and action add or remove";
+    case "removeCompletedCampaigns":
+      return Array.isArray(value.campaignIds)
+        && value.campaignIds.every((id) => typeof id === "string")
+        ? undefined
+        : "removeCompletedCampaigns needs campaignIds, a list of strings";
+    case "getActivity": {
+      if (value.category !== "activity" && value.category !== "diagnostic")
+        return "getActivity needs category activity or diagnostic";
+      if (value.platform !== undefined && !PLATFORMS.includes(value.platform as Platform))
+        return "getActivity platform must be twitch or kick";
+      if (
+        value.limit !== undefined
+        && (typeof value.limit !== "number" || !Number.isFinite(value.limit))
+      )
+        return "getActivity limit must be a number";
+      if (value.cursor !== undefined && typeof value.cursor !== "string")
+        return "getActivity cursor must be a string";
+      if (value.query !== undefined && typeof value.query !== "string")
+        return "getActivity query must be a string";
+      return undefined;
+    }
     default:
       return undefined;
   }
 }
 
-export function parseControlPlaneMessage(
+function parseControlPlaneMessage(
   value: unknown,
   settingsWritable = false,
+  activityHistory = false,
 ): ControlPlaneMessage {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new RequestError(400, "invalid_message", "The body must be a JSON object");
@@ -436,7 +560,13 @@ export function parseControlPlaneMessage(
     if (typeof platform !== "string" || !PLATFORMS.includes(platform as Platform))
       throw new RequestError(400, "invalid_message", `${type} needs platform twitch or kick`);
   }
-  const fieldError = settingsMessageFieldError(type, value as Record<string, unknown>);
+  if ("activityHistory" in SUPPORTED_MESSAGES[type] && !activityHistory)
+    throw new RequestError(
+      422,
+      "unsupported_message",
+      `Message type ${JSON.stringify(type)} needs an activity history, which this host does not keep`,
+    );
+  const fieldError = messageFieldError(type, value as Record<string, unknown>);
   if (fieldError) throw new RequestError(400, "invalid_message", fieldError);
   if (SUPPORTED_MESSAGES[type].writesSettings && !settingsWritable)
     throw new RequestError(
@@ -451,6 +581,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const { logger } = options;
   const loopbackBind = isLoopbackHost(options.host);
   const expectedToken = options.token ? digest(options.token) : undefined;
+  const trustedNetworks = options.trustedNetworks ?? NO_TRUSTED_NETWORKS;
   const maxBodyBytes = options.maxBodyBytes ?? MAX_REQUEST_BODY_BYTES;
   let closing = false;
 
@@ -462,6 +593,24 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     // still sends its own name as Host.
     if (loopbackBind && (!hostHeader || !isLoopbackHost(hostHeaderName(hostHeader))))
       throw new RequestError(403, "forbidden_host", "Host header is not a loopback name");
+  };
+
+  const guardAccess = (request: IncomingMessage): void => {
+    if (expectedToken && tokenMatches(request.headers.authorization, expectedToken)) return;
+    if (options.insecure || (!expectedToken && loopbackBind)) return;
+    const refusal = tokenlessRefusal(
+      { remoteAddress: request.socket.remoteAddress, headers: request.headers },
+      // Without a token this machine is let in, as on a loopback bind.
+      (address) => trustedNetworks.includes(address) || (!expectedToken && isLoopbackHost(address)),
+    );
+    if (!refusal) return;
+    if (trustedNetworks.ranges.length > 0)
+      logger.debug(`Access without a token refused: ${refusal.message}`, "serve");
+    // A 401 makes the app ask for a token, which only helps if there is one.
+    if (!expectedToken) throw new RequestError(403, refusal.code, refusal.message);
+    throw new RequestError(401, "unauthorized", "A valid bearer token is required", {
+      "www-authenticate": "Bearer",
+    });
   };
 
   const guard = (request: IncomingMessage): void => {
@@ -480,10 +629,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       if (!originHost || !hostHeader || originHost.toLowerCase() !== hostHeader.toLowerCase())
         throw new RequestError(403, "forbidden_origin", "Cross-origin requests are not allowed");
     }
-    if (expectedToken && !tokenMatches(request.headers.authorization, expectedToken))
-      throw new RequestError(401, "unauthorized", "A valid bearer token is required", {
-        "www-authenticate": "Bearer",
-      });
+    guardAccess(request);
   };
 
   const route = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
@@ -491,6 +637,8 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     const path = requestPath(request);
     if (options.appRoot && path !== "/v1" && !path.startsWith("/v1/")) {
       guardHost(request);
+      // With no token to ask for, the app could only fail: say why instead.
+      if (!expectedToken) guardAccess(request);
       await serveAppAsset(options.appRoot, request, response, path);
       return;
     }
@@ -525,9 +673,14 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       return;
     }
     const body = await readJsonBody(request, maxBodyBytes);
-    const message = parseControlPlaneMessage(body, options.settingsWritable ?? false);
+    const message = parseControlPlaneMessage(
+      body,
+      options.settingsWritable ?? false,
+      options.activityHistory ?? false,
+    );
     const result = await options.handleMessage(message);
-    sendJson(response, 200, { result: result ?? null });
+    const answer: MessageAnswer<unknown> = { result: result ?? null };
+    sendJson(response, 200, answer);
   };
 
   const server = createServer((request, response) => {
@@ -541,6 +694,11 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         }
         if (error instanceof RequestError) {
           sendError(response, error);
+          return;
+        }
+        // A page cursor this history did not issue is the caller's mistake.
+        if (error instanceof InvalidActivityCursorError) {
+          sendError(response, new RequestError(400, "invalid_message", error.message));
           return;
         }
         if (error instanceof CliSettingsStoreError) {
@@ -577,8 +735,21 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const url = `http://${shownHost}:${address.port}/`;
   // A wildcard bind is no address to open: name the one that works here.
   const wildcard = address.address === "0.0.0.0" || address.address === "::";
-  const localNote = wildcard ? `, on this machine http://127.0.0.1:${address.port}/` : "";
-  const tokenNote = expectedToken ? " (bearer token required)" : "";
+  const localUrl = wildcard ? `http://127.0.0.1:${address.port}/` : url;
+  const localNote = wildcard ? `, on this machine ${localUrl}` : "";
+  const trustedNote = trustedNetworks.ranges.join(", ");
+  const tokenNote = options.insecure
+    ? " (no token; open to anyone)"
+    : expectedToken
+      ? ` (bearer token required${trustedNote ? `, except from ${trustedNote}` : ""})`
+      : trustedNote && !loopbackBind
+        ? ` (no token; open to ${trustedNote})`
+        : "";
+  if (options.insecure)
+    logger.warn(
+      `${SERVE_INSECURE_ENV} is on: anyone who can reach this address can change settings and sign in or out; ${SERVE_TOKEN_ENV} and ${SERVE_TRUSTED_NETWORKS_ENV} are ignored`,
+      "serve",
+    );
   logger.info(
     options.appRoot
       ? `App and control plane at ${url}${tokenNote}${localNote}`
@@ -589,6 +760,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   return {
     host: address.address,
     port: address.port,
+    localUrl,
     close: () =>
       new Promise<void>((resolveClose) => {
         if (closing) {

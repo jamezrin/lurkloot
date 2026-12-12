@@ -146,9 +146,19 @@ describe("reward views", () => {
       title: "Golden Pickaxe",
       imageUrl: "https://static-cdn.jtvnw.net/reward.png",
       overlayImageUrl: "https://static-cdn.jtvnw.net/rust.jpg",
-      subtitle: "Rust · Season 12 Drops · shroud",
+      subtitleLead: "Rust",
+      subtitle: "Season 12 Drops · shroud",
       linkUrl: "https://www.twitch.tv/drops/campaigns",
     });
+  });
+
+  it("leads a drop's subtitle with its campaign when the game is unknown", () => {
+    const row = drop("d", "2026-10-30T11:00:00.000Z", "s") as Extract<
+      ActivityHistoryRecord,
+      { code: "reward_claimed" }
+    >;
+    const view = buildRewardView({ ...row, data: { ...row.data, gameName: undefined } }, t);
+    expect(view).toMatchObject({ subtitleLead: "Season 12 Drops", subtitle: "shroud" });
   });
 
   it("shows a Kick card in portrait with its rarity and consolation", () => {
@@ -255,7 +265,8 @@ describe("reward views", () => {
     expect(view).toMatchObject({
       layout: "pack",
       title: "rewardPackTitle:3",
-      subtitle: "NoPixelV · buddha",
+      subtitleLead: "NoPixelV",
+      subtitle: "buddha",
     });
     expect(view?.chips.map((chip) => chip.label)).toEqual([
       "rewardEditionNormal:2",
@@ -281,7 +292,8 @@ describe("reward views", () => {
       } as unknown as ActivityHistoryRecord,
       t,
     );
-    expect(view).toMatchObject({ layout: "generic", title: "Llama", subtitle: "Fortnite" });
+    expect(view).toMatchObject({ layout: "generic", title: "Llama", subtitleLead: "Fortnite" });
+    expect(view?.subtitle).toBeUndefined();
     expect(view?.chips.map((chip) => chip.label)).toEqual(["tier: 2"]);
   });
 

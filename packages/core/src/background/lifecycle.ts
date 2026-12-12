@@ -1,14 +1,15 @@
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
-import type {
-  EngineSettings,
-  ManagedWatchTab,
-  Platform,
-  SchedulerState,
-  WatchSession,
+import {
+  PLATFORMS,
+  type EngineSettings,
+  type ManagedWatchTab,
+  type Platform,
+  type SchedulerState,
+  type WatchSession,
 } from "@lurkloot/shared/models";
 import { isFarmingActive } from "@lurkloot/shared/settings";
 import { registerManagedPageContextTabs } from "../core/tabRegistry";
-import { ALARM_NAME, KICK_ALARM_NAME, PLATFORMS, TWITCH_ALARM_NAME } from "./constants";
+import { ALARM_NAME, KICK_ALARM_NAME, TWITCH_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
 import { emitHostCallbackError, farmingLifecycleEvents } from "./helpers";
 import type { BackgroundHostPorts } from "./hostPorts";
@@ -26,7 +27,7 @@ function staleStartupCleanup(
   const managedTabs = new Map<number, ManagedWatchTab>();
   const sessions = { ...state.sessions };
 
-  for (const platform of ["twitch", "kick"] as Platform[]) {
+  for (const platform of PLATFORMS) {
     const session = state.sessions[platform];
     const managedTab = state.managedWatchTabs?.[platform];
     const managedPageContextTab = state.managedPageContextTabs?.[platform];
@@ -84,11 +85,14 @@ export function createLifecycle<S extends EngineSettings>(
     | "abortClaimHandoffs"
     | "abortClaimOnlyOperations"
     | "abortAccountProgressPolls"
+    | "abortNotificationDeliveries"
+    | "abortWatchlistStatusPolls"
     | "abortKickChallengeClaims"
     | "abortTwitchChannelPointsClaims"
     | "reconcileFarmingSessions"
     | "cancelHeartbeatPublicationLeases"
     | "ensureAccountProgressJob"
+    | "ensureWatchlistStatusJob"
     | "ensureHeartbeatJob"
     | "clearHeartbeatOwnership"
     | "clearHeartbeatOwnershipInBackground"
@@ -99,10 +103,12 @@ export function createLifecycle<S extends EngineSettings>(
     | "closeTwitchIntegrityLifecycle"
     | "invalidateDiscoverySignalAdmission"
     | "invalidateSelection"
+    | "markPlatformsStarting"
     | "normalizeStartupSettings"
     | "persistAndReport"
     | "reconcileKickChallengeJob"
     | "reconcileDropClaimJobs"
+    | "reconcileWatchPauseJob"
     | "reconcileTwitchChannelPointsAlarm"
     | "refreshAuthHealth"
     | "reportBestEffort"
@@ -142,10 +148,13 @@ export function createLifecycle<S extends EngineSettings>(
     abortClaimHandoffs,
     abortClaimOnlyOperations,
     abortAccountProgressPolls,
+    abortNotificationDeliveries,
+    abortWatchlistStatusPolls,
     abortKickChallengeClaims,
     abortTwitchChannelPointsClaims,
     cancelHeartbeatPublicationLeases,
     ensureAccountProgressJob,
+    ensureWatchlistStatusJob,
     ensureHeartbeatJob,
     clearHeartbeatOwnership,
     clearHeartbeatOwnershipInBackground,
@@ -156,10 +165,12 @@ export function createLifecycle<S extends EngineSettings>(
     closeTwitchIntegrityLifecycle,
     invalidateDiscoverySignalAdmission,
     invalidateSelection,
+    markPlatformsStarting,
     normalizeStartupSettings,
     persistAndReport,
     reconcileKickChallengeJob,
     reconcileDropClaimJobs,
+    reconcileWatchPauseJob,
     reconcileTwitchChannelPointsAlarm,
     refreshAuthHealth,
     reportBestEffort,
@@ -192,6 +203,7 @@ export function createLifecycle<S extends EngineSettings>(
     await reconcileTwitchChannelPointsAlarm(settings);
     await reconcileDropClaimJobs(settings);
     await reconcileKickChallengeJob(settings);
+    await reconcileWatchPauseJob(settings);
     if (settings.autoStartDropFarming && isFarmingActive(settings)) {
       await tick(undefined, "install");
     } else {
@@ -214,6 +226,7 @@ export function createLifecycle<S extends EngineSettings>(
     await ensureSchedulerAlarms(pollIntervalMinutes);
     await ensureHeartbeatJob();
     await ensureAccountProgressJob();
+    await ensureWatchlistStatusJob();
   }
 
   // Re-anchors the tick jobs after a settings commit, with no lock held.
@@ -252,6 +265,7 @@ export function createLifecycle<S extends EngineSettings>(
     await reconcileTwitchChannelPointsAlarm(settings);
     await reconcileDropClaimJobs(settings);
     await reconcileKickChallengeJob(settings);
+    await reconcileWatchPauseJob(settings);
     // A restart kills any in-memory watchers; atomically release their lane
     // ownership before host cleanup, then let tick() rebuild fresh instances.
     await clearHeartbeatOwnership(PLATFORMS);
@@ -284,7 +298,7 @@ export function createLifecycle<S extends EngineSettings>(
     ) {
       await withEventCollector(async (emit, events) => {
         await tabs.pageContexts.release(state.managedPageContextTabs ?? {}, {
-          platforms: ["twitch", "kick"],
+          platforms: PLATFORMS,
           reason: "runtime_restart",
           emit,
         });
@@ -300,6 +314,8 @@ export function createLifecycle<S extends EngineSettings>(
   async function handleStartup(): Promise<void> {
     const settings = await reconcileStartup();
     if (settings.autoStartDropFarming && isFarmingActive(settings)) {
+      const resuming = PLATFORMS.filter((platform) => settings.platform[platform].enabled);
+      await markPlatformsStarting(resuming);
       await tick(undefined, "startup");
     } else {
       await refreshAuthHealth(PLATFORMS, settings, true);
@@ -315,7 +331,7 @@ export function createLifecycle<S extends EngineSettings>(
     };
   }
 
-  function shutdown(): void {
+  function shutdown(): Promise<void> {
     lifecycleSlice.controllerShutdown = true;
     for (const platform of PLATFORMS) {
       stopDiscoveryLane(platform);
@@ -329,7 +345,9 @@ export function createLifecycle<S extends EngineSettings>(
     abortClaimOnlyOperations("Controller shutdown");
     abortKickChallengeClaims("Controller shutdown");
     abortAccountProgressPolls("Controller shutdown");
+    abortWatchlistStatusPolls("Controller shutdown");
     abortTwitchChannelPointsClaims("Controller shutdown");
+    abortNotificationDeliveries("Controller shutdown");
     void clearTwitchIntegrityAlarmBestEffort();
     void clearTwitchChannelPointsAlarmBestEffort();
     void clearDropClaimJobsBestEffort();
@@ -338,8 +356,8 @@ export function createLifecycle<S extends EngineSettings>(
     void cancelHeartbeatPublicationLeases(PLATFORMS);
     clearHeartbeatOwnershipInBackground(PLATFORMS);
     stopDiscoverySignalControllersInBackground(PLATFORMS);
-    stopTwitchChannelPointsPushInBackground();
     stopChatPresenceInBackground(PLATFORMS);
+    return stopTwitchChannelPointsPushInBackground();
   }
 
   async function prepareForHostReset(resetHostStorage?: () => Promise<void>): Promise<void> {
@@ -353,10 +371,12 @@ export function createLifecycle<S extends EngineSettings>(
         invalidateSelection(platform);
       }
       abortActiveTicks("Host reset");
+      abortNotificationDeliveries("Host reset");
       closeTwitchIntegrityLifecycle("Host reset");
       abortClaimOnlyOperations("Host reset");
       abortKickChallengeClaims("Host reset");
       abortAccountProgressPolls("Host reset");
+      abortWatchlistStatusPolls("Host reset");
       abortTwitchChannelPointsClaims("Host reset");
       await stopDiscoverySignalControllersAndReport(PLATFORMS);
       await stopTwitchChannelPointsPushAndReport();

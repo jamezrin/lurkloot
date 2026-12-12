@@ -1,3 +1,4 @@
+import type { ControlPlaneErrorCode } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import { isControlPlaneError } from "./api";
 import type { Translate } from "./i18n";
@@ -10,7 +11,7 @@ export function isConnectionFailure(error: unknown): boolean {
   if (!isControlPlaneError(error)) return false;
   return (
     error.code === "network_error"
-    || error.code === "shutting_down"
+    || error.code === ("shutting_down" satisfies ControlPlaneErrorCode)
     || (error.status >= 500 && error.code.startsWith("http_"))
   );
 }
@@ -24,9 +25,12 @@ export function describeMessageError(
   t: Translate,
 ): string | undefined {
   if (message.type === "getSnapshot" || isConnectionFailure(error)) return undefined;
+  // The Send test action shows its own failure beside the button.
+  if (message.type === "testNotificationChannel") return undefined;
   if (!isControlPlaneError(error)) return t("appErrorGeneric", "unknown");
   const paths = error.paths?.length ? error.paths.join(", ") : "";
-  switch (error.code) {
+  // A newer serve or a proxy may send another code; those fall to the default.
+  switch (error.code as ControlPlaneErrorCode) {
     case "settings_unrepresentable":
       return t("appErrorSettingsUnrepresentable", paths);
     case "settings_invalid":

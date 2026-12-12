@@ -6,7 +6,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
-import type { CoreRuntimeMessage, RuntimeMessage } from "@lurkloot/shared/messages";
+import {
+  type ActivityHistoryRepository,
+  InvalidActivityCursorError,
+} from "@lurkloot/shared/activityHistory";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { EngineSettings } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import {
@@ -14,11 +18,15 @@ import {
   type ControlPlaneMessage,
   isLoopbackHost,
   resolveServeBinding,
+  SERVE_INSECURE_ENV,
   SERVE_TOKEN_ENV,
+  SERVE_TRUSTED_NETWORKS_ENV,
   ServeConfigError,
   startControlPlane,
   SUPPORTED_MESSAGE_TYPES,
+  tokenlessRefusal,
 } from "../src/runtime/controlPlane";
+import { parseTrustedNetworks } from "../src/runtime/trustedNetworks";
 import { serveLoop, startControllerControlPlane } from "../src/runtime/serve";
 import { describeCredentialHealth } from "../src/authStore";
 import { loadConfig } from "../src/config";
@@ -26,7 +34,7 @@ import { createLogger } from "../src/logger";
 import { createCliSettingsStore, type CliSettingsStoreOptions } from "../src/settingsStore";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { CLI_VERSION } from "../src/version";
-import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { discardingActivityHistory, idleTransport, memoryStateStore } from "./helpers/fakeFarming";
 
 const TOKEN = "serve-token-sentinel-0123456789";
 const TWITCH_SECRET = "twitch-secret-sentinel-abcdef";
@@ -118,7 +126,16 @@ afterEach(async () => {
   tempDir = undefined;
 });
 
-async function start(options: { token?: string; host?: string; settingsWritable?: boolean } = {}) {
+async function start(
+  options: {
+    token?: string;
+    host?: string;
+    trusted?: string;
+    insecure?: true;
+    settingsWritable?: boolean;
+    activityHistory?: ActivityHistoryRepository;
+  } = {},
+) {
   const handleMessage = vi.fn(async (message: ControlPlaneMessage) =>
     message.type === "getSnapshot" ? snapshot() : undefined,
   );
@@ -129,9 +146,12 @@ async function start(options: { token?: string; host?: string; settingsWritable?
         host: options.host ?? "127.0.0.1",
         port: 0,
         ...(options.token ? { token: options.token } : {}),
+        ...(options.trusted ? { trustedNetworks: parseTrustedNetworks(options.trusted) } : {}),
+        ...(options.insecure ? { insecure: true } : {}),
       },
       logger: quiet,
       settingsWritable: options.settingsWritable ?? false,
+      ...(options.activityHistory ? { activityHistory: options.activityHistory } : {}),
       describeCredentials: () =>
         describeCredentialHealth("/nonexistent-lurkloot-auth", {
           SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET,
@@ -163,11 +183,72 @@ describe("serve binding", () => {
     ).toEqual({ host: "0.0.0.0", port: 9000, token: TOKEN });
   });
 
+  it("keeps a configured token on a loopback bind", () => {
+    // How a launcher locks its own serve to its window (#1023).
+    expect(resolveServeBinding({ port: 0, env: { [SERVE_TOKEN_ENV]: TOKEN } })).toEqual({
+      host: "127.0.0.1",
+      port: 0,
+      token: TOKEN,
+    });
+  });
+
   it("refuses a short token and an invalid port", () => {
     expect(() => resolveServeBinding({ env: { [SERVE_TOKEN_ENV]: "short" } })).toThrow(
       /at least 16/,
     );
     expect(() => resolveServeBinding({ port: 70000, env: {} })).toThrow(/--port/);
+  });
+
+  it("binds a non-loopback host with trusted networks and no token", () => {
+    const binding = resolveServeBinding({
+      host: "0.0.0.0",
+      env: { [SERVE_TRUSTED_NETWORKS_ENV]: "192.168.1.0/24, fd00::/8" },
+    });
+    expect(binding.token).toBeUndefined();
+    expect(binding.trustedNetworks?.ranges).toEqual(["192.168.1.0/24", "fd00::/8"]);
+  });
+
+  it("treats an empty list of trusted networks as none", () => {
+    const env = { [SERVE_TRUSTED_NETWORKS_ENV]: " , " };
+    expect(resolveServeBinding({ env })).toEqual({ host: "127.0.0.1", port: 8420 });
+    expect(() => resolveServeBinding({ host: "0.0.0.0", env })).toThrow(/without an access token/);
+  });
+
+  it.each([
+    "nas.local",
+    "192.168.1.0/33",
+    "192.168.1.0/",
+    "192.168.1.0/24/8",
+    "192.168.1",
+    "fe80::1%eth0",
+    "0.0.0.0/0",
+    "::/0",
+    "::ffff:192.168.1.0/120",
+    "0:0:0:0:0:FFFF:c0a8:0101",
+    "192.168.1.0/24,oops",
+  ])("refuses to start with trusted networks %s, even with a token", (value) => {
+    const env = { [SERVE_TOKEN_ENV]: TOKEN, [SERVE_TRUSTED_NETWORKS_ENV]: value };
+    expect(() => resolveServeBinding({ env })).toThrow(ServeConfigError);
+    expect(() => resolveServeBinding({ env })).toThrow(SERVE_TRUSTED_NETWORKS_ENV);
+  });
+
+  it("binds a non-loopback host with the insecure switch, over a token", () => {
+    const networks = { [SERVE_TRUSTED_NETWORKS_ENV]: "10.0.0.0/8" };
+    for (const env of [{}, { [SERVE_TOKEN_ENV]: TOKEN }, networks])
+      for (const value of ["1", "true", " TRUE "])
+        expect(
+          resolveServeBinding({ host: "0.0.0.0", env: { ...env, [SERVE_INSECURE_ENV]: value } }),
+        ).toEqual({ host: "0.0.0.0", port: 8420, insecure: true });
+  });
+
+  it("leaves the check on for an off value, and refuses any other", () => {
+    for (const value of ["", "0", "false"])
+      expect(() =>
+        resolveServeBinding({ host: "0.0.0.0", env: { [SERVE_INSECURE_ENV]: value } }),
+      ).toThrow(/without an access token/);
+    expect(() => resolveServeBinding({ env: { [SERVE_INSECURE_ENV]: "yes please" } })).toThrow(
+      SERVE_INSECURE_ENV,
+    );
   });
 
   it("recognises loopback names only", () => {
@@ -179,24 +260,32 @@ describe("serve binding", () => {
 });
 
 describe("control plane message allow-list", () => {
-  it("lists only core messages the CLI host supports", () => {
+  it("lists only messages the CLI host supports", () => {
     expect([...SUPPORTED_MESSAGE_TYPES].sort()).toEqual(
       [
+        "clearActivity",
+        "getActivity",
+        "getActivitySessions",
         "claimReward",
         "dismissCriticalFailure",
+        "removeCompletedCampaigns",
+        "exportDiagnostics",
+        "setTwitchExtensionEnabled",
         "getSnapshot",
         "saveSettings",
         "searchCategories",
         "selectRewardLane",
         "setAutomation",
         "setPlatformEnabled",
+        "testNotificationChannel",
         "tickNow",
         "updateIdleWatchlist",
       ].sort(),
     );
   });
 
-  const accepted: CoreRuntimeMessage[] = [
+  const accepted: RuntimeMessage[] = [
+    { type: "setTwitchExtensionEnabled", provider: "fortnite", enabled: true },
     { type: "getSnapshot" },
     { type: "tickNow" },
     { type: "setPlatformEnabled", platform: "twitch", enabled: false },
@@ -207,6 +296,7 @@ describe("control plane message allow-list", () => {
     { type: "selectRewardLane", platform: "twitch", campaignId: "c", track: "t", lane: "l" },
     { type: "searchCategories", platform: "twitch", query: "valorant" },
     { type: "dismissCriticalFailure", platform: "kick" },
+    { type: "removeCompletedCampaigns", platform: "twitch", campaignIds: ["c"] },
   ];
 
   it.each(accepted)("forwards $type to the controller", async (message) => {
@@ -219,17 +309,30 @@ describe("control plane message allow-list", () => {
     });
   });
 
-  it.each(["saveSettings", "updateIdleWatchlist", "setPlatformEnabled", "setAutomation"] as const)(
-    "refuses %s while settings are read-only",
-    async (type) => {
-      const { port, handleMessage } = await start();
-      const message = accepted.find((candidate) => candidate.type === type);
-      const reply = await postMessage(port, message);
-      expect(reply.status).toBe(409);
-      expect(errorCode(reply)).toBe("settings_read_only");
-      expect(handleMessage).not.toHaveBeenCalled();
-    },
-  );
+  it("answers exportDiagnostics in the host using the controller snapshot", async () => {
+    const { port, handleMessage } = await start();
+    const reply = await postMessage(port, { type: "exportDiagnostics", platform: "twitch" });
+    expect(reply.status).toBe(200);
+    expect(reply.json).toMatchObject({
+      result: { events: [], report: expect.stringContaining("Lurkloot diagnostics log") },
+    });
+    expect(handleMessage.mock.calls).toEqual([[{ type: "getSnapshot" }]]);
+  });
+
+  it.each([
+    "saveSettings",
+    "updateIdleWatchlist",
+    "setPlatformEnabled",
+    "setAutomation",
+    "setTwitchExtensionEnabled",
+  ] as const)("refuses %s while settings are read-only", async (type) => {
+    const { port, handleMessage } = await start();
+    const message = accepted.find((candidate) => candidate.type === type);
+    const reply = await postMessage(port, message);
+    expect(reply.status).toBe(409);
+    expect(errorCode(reply)).toBe("settings_read_only");
+    expect(handleMessage).not.toHaveBeenCalled();
+  });
 
   const refused: RuntimeMessage[] = [
     { type: "getTabId" },
@@ -242,8 +345,6 @@ describe("control plane message allow-list", () => {
     },
     { type: "resumeAfterManualClose", platform: "twitch" },
     { type: "resetExtension" },
-    { type: "clearActivity" },
-    { type: "setTwitchExtensionEnabled", provider: "fortnite", enabled: true },
   ];
 
   it.each(refused)("refuses $type with a typed 422", async (message) => {
@@ -252,6 +353,96 @@ describe("control plane message allow-list", () => {
     expect(reply.status).toBe(422);
     expect(errorCode(reply)).toBe("unsupported_message");
     expect(handleMessage).not.toHaveBeenCalled();
+  });
+
+  function memoryHistory(): ActivityHistoryRepository & {
+    load: ReturnType<typeof vi.fn>;
+    loadSessions: ReturnType<typeof vi.fn>;
+    clear: ReturnType<typeof vi.fn>;
+  } {
+    return {
+      load: vi.fn(async () => ({ events: [], nextCursor: "next" })),
+      loadSessions: vi.fn(async () => []),
+      clear: vi.fn(async () => undefined),
+    };
+  }
+
+  it("answers the activity messages from the history, not the controller", async () => {
+    const activityHistory = memoryHistory();
+    const { port, handleMessage } = await start({ activityHistory });
+
+    const page = await postMessage(port, {
+      type: "getActivity",
+      category: "activity",
+      platform: "twitch",
+      limit: 80,
+    });
+    expect(page.status).toBe(200);
+    expect(page.json).toEqual({ result: { events: [], nextCursor: "next" } });
+    expect(activityHistory.load).toHaveBeenCalledWith({
+      category: "activity",
+      platform: "twitch",
+      limit: 80,
+    });
+
+    const sessions = await postMessage(port, { type: "getActivitySessions", platform: "kick" });
+    expect(sessions.json).toEqual({ result: { sessions: [] } });
+    expect(activityHistory.loadSessions).toHaveBeenCalledWith("kick");
+
+    const cleared = await postMessage(port, { type: "clearActivity" });
+    expect(cleared.json).toEqual({ result: null });
+    expect(activityHistory.clear).toHaveBeenCalledOnce();
+
+    expect(handleMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { type: "getActivity", category: "activity" },
+    { type: "getActivitySessions", platform: "twitch" },
+    { type: "clearActivity" },
+  ])("refuses $type without a history", async (message) => {
+    const { port, handleMessage } = await start();
+    const reply = await postMessage(port, message);
+    expect(reply.status).toBe(422);
+    expect(errorCode(reply)).toBe("unsupported_message");
+    expect(handleMessage).not.toHaveBeenCalled();
+  });
+
+  it("refuses malformed activity messages before the history", async () => {
+    const activityHistory = memoryHistory();
+    const { port } = await start({ activityHistory });
+    for (const message of [
+      { type: "getActivity" },
+      { type: "getActivity", category: "everything" },
+      { type: "getActivity", category: "activity", platform: "youtube" },
+      { type: "getActivity", category: "activity", limit: "80" },
+      { type: "getActivity", category: "activity", cursor: 7 },
+      { type: "getActivity", category: "activity", query: ["x"] },
+      { type: "getActivitySessions" },
+      { type: "getActivitySessions", platform: "youtube" },
+    ]) {
+      const reply = await postMessage(port, message);
+      expect([JSON.stringify(message), reply.status, errorCode(reply)]).toEqual([
+        JSON.stringify(message),
+        400,
+        "invalid_message",
+      ]);
+    }
+    expect(activityHistory.load).not.toHaveBeenCalled();
+    expect(activityHistory.loadSessions).not.toHaveBeenCalled();
+  });
+
+  it("answers a cursor the history did not issue with a 400", async () => {
+    const activityHistory = memoryHistory();
+    activityHistory.load.mockRejectedValueOnce(new InvalidActivityCursorError());
+    const { port } = await start({ activityHistory });
+    const reply = await postMessage(port, {
+      type: "getActivity",
+      category: "activity",
+      cursor: "forged",
+    });
+    expect(reply.status).toBe(400);
+    expect(errorCode(reply)).toBe("invalid_message");
   });
 
   it("refuses unknown and prototype-named types", async () => {
@@ -279,6 +470,16 @@ describe("control plane message allow-list", () => {
       ['{"type":"saveSettings","settingsPatch":[]}', 400, "invalid_message"],
       ['{"type":"setPlatformEnabled","platform":"kick","enabled":"yes"}', 400, "invalid_message"],
       ['{"type":"setAutomation","platform":"kick"}', 400, "invalid_message"],
+      ['{"type":"removeCompletedCampaigns","platform":"kick"}', 400, "invalid_message"],
+      [
+        '{"type":"removeCompletedCampaigns","platform":"kick","campaignIds":[7]}',
+        400,
+        "invalid_message",
+      ],
+      // A notification channel the CLI does not know, or none.
+      ['{"type":"testNotificationChannel"}', 400, "invalid_message"],
+      ['{"type":"testNotificationChannel","channel":"slack"}', 400, "invalid_message"],
+      ['{"type":"testNotificationChannel","channel":"__proto__"}', 400, "invalid_message"],
       [
         '{"type":"updateIdleWatchlist","platform":"kick","channel":7,"action":"add"}',
         400,
@@ -424,6 +625,127 @@ describe("control plane access", () => {
   });
 });
 
+describe("trusted networks", () => {
+  const networks = parseTrustedNetworks("192.168.1.0/24 10.0.0.5 fd00::/8 fe80::/10");
+  const refusal = (remoteAddress: string | undefined, headers: Record<string, string> = {}) =>
+    tokenlessRefusal(
+      { remoteAddress, headers: { host: "192.168.1.10:8420", ...headers } },
+      networks.includes,
+    )?.code;
+
+  it("matches the peer's address", () => {
+    for (const address of [
+      "192.168.1.1",
+      "192.168.1.255",
+      "::ffff:192.168.1.20",
+      "10.0.0.5",
+      "fd12::1",
+      "fe80::1%eth0",
+    ])
+      expect(refusal(address), address).toBeUndefined();
+    for (const address of [
+      "192.168.2.1",
+      "10.0.0.6",
+      "::ffff:8.8.8.8",
+      "2001:db8::1",
+      "",
+      undefined,
+    ])
+      expect(refusal(address), address).toBe("forbidden_client");
+  });
+
+  it("reads a range written with host bits, and keeps the families apart", () => {
+    expect(parseTrustedNetworks("192.168.1.50/24").includes("192.168.1.7")).toBe(true);
+    expect(parseTrustedNetworks("::/1").includes("8.8.8.8")).toBe(false);
+    expect(parseTrustedNetworks("::/1").includes("::ffff:8.8.8.8")).toBe(false);
+  });
+
+  it.each([
+    "forwarded",
+    "via",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
+    "cf-connecting-ip",
+    "true-client-ip",
+  ])("does not trust a proxied request (%s)", (header) => {
+    expect(refusal("192.168.1.1", { [header]: "192.168.1.20" })).toBe("forbidden_client");
+  });
+
+  it("trusts only a Host no page can rebind", () => {
+    for (const host of ["192.168.1.10", "[fd00::1]:8420", "localhost:8420"])
+      expect(refusal("192.168.1.1", { host }), host).toBeUndefined();
+    for (const host of ["evil.example:8420", "nas.local", "192.168.1.10.nip.io", ""])
+      expect(refusal("192.168.1.1", { host }), host).toBe("forbidden_host");
+  });
+
+  it("lets a trusted device in without the token, and others in with it", async () => {
+    const trusted = await start({ host: "0.0.0.0", token: TOKEN, trusted: "127.0.0.0/8" });
+    expect((await postMessage(trusted.port, { type: "tickNow" })).status).toBe(200);
+    const host = "nas.local";
+    const named = await send(trusted.port, { headers: { host } });
+    expect(named.status).toBe(401);
+    expect(
+      (await send(trusted.port, { headers: { host, authorization: `Bearer ${TOKEN}` } })).status,
+    ).toBe(200);
+
+    const other = await start({ host: "0.0.0.0", token: TOKEN, trusted: "10.0.0.0/8" });
+    expect((await postMessage(other.port, { type: "tickNow" })).status).toBe(401);
+    expect(other.handleMessage).not.toHaveBeenCalled();
+  });
+
+  it("answers 403, not a token prompt, when there is no token", async () => {
+    const { port, handleMessage } = await start({ host: "0.0.0.0", trusted: "10.0.0.0/8" });
+    // This machine, as on a loopback bind.
+    expect((await send(port)).status).toBe(200);
+    const rebound = await postMessage(
+      port,
+      { type: "tickNow" },
+      { host: "evil.example", origin: "http://evil.example" },
+    );
+    expect(rebound.status).toBe(403);
+    expect(errorCode(rebound)).toBe("forbidden_host");
+    const proxied = await postMessage(port, { type: "tickNow" }, { "x-forwarded-for": "10.0.0.1" });
+    expect(proxied.status).toBe(403);
+    expect(errorCode(proxied)).toBe("forbidden_client");
+    expect(handleMessage).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a cross-origin request from a trusted device", async () => {
+    const { port } = await start({ host: "0.0.0.0", trusted: "127.0.0.0/8" });
+    const reply = await postMessage(port, { type: "tickNow" }, { origin: "https://evil.example" });
+    expect(errorCode(reply)).toBe("forbidden_origin");
+  });
+
+  it("takes nothing away from a loopback bind with no token", async () => {
+    const { port } = await start({ trusted: "10.0.0.0/8" });
+    expect((await send(port, { headers: { "x-forwarded-for": "10.0.0.1" } })).status).toBe(200);
+  });
+});
+
+describe("insecure switch", () => {
+  it("lets anyone in, by name or through a proxy, but no other site's page", async () => {
+    const { port } = await start({ host: "0.0.0.0", insecure: true });
+    const host = "nas.local";
+    const headers = { host, origin: "http://nas.local", "x-forwarded-for": "8.8.8.8" };
+    expect((await postMessage(port, { type: "tickNow" }, headers)).status).toBe(200);
+    const foreign = await postMessage(
+      port,
+      { type: "tickNow" },
+      { host, origin: "https://evil.example" },
+    );
+    expect(errorCode(foreign)).toBe("forbidden_origin");
+  });
+
+  it("keeps the Host check of a loopback bind", async () => {
+    const { port } = await start({ insecure: true });
+    expect(errorCode(await send(port, { headers: { host: "evil.example" } }))).toBe(
+      "forbidden_host",
+    );
+  });
+});
+
 describe("session view", () => {
   it("reports version, platforms and masked auth health", async () => {
     const { port } = await start();
@@ -449,6 +771,7 @@ describe("session view", () => {
           },
         },
       },
+      notificationChannels: { discord: { environmentFields: [] } },
     });
     // The session view picks safe fields only, never the account id.
     expect(reply.text).not.toContain(ACCOUNT_SECRET);
@@ -460,9 +783,19 @@ describe("serveLoop", () => {
   it("farms with the shared loop and answers the API until SIGTERM", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
     const transport = idleTransport();
+    const createAdapter = transport.createAdapter;
+    transport.createAdapter = (platform, emit, settings) => {
+      emit?.({
+        category: "diagnostic",
+        level: "debug",
+        platform,
+        message: `Unexpected value ${TOKEN}`,
+      });
+      return createAdapter(platform, emit, settings);
+    };
     let port = 0;
     const running = serveLoop({
-      binding: { host: "127.0.0.1", port: 0 },
+      binding: { host: "127.0.0.1", port: 0, token: TOKEN },
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(tempDir, "state.json"),
       stateStore: memoryStateStore(),
@@ -477,17 +810,33 @@ describe("serveLoop", () => {
     });
     try {
       await vi.waitFor(() => expect(port).not.toBe(0));
-      const session = await send(port, { path: "/v1/session" });
+      const headers = { authorization: `Bearer ${TOKEN}` };
+      const session = await send(port, { path: "/v1/session", headers });
       expect(session.status).toBe(200);
       expect((session.json as { version: string }).version).toBe(CLI_VERSION);
-      const snap = await postMessage(port, { type: "getSnapshot" });
+      const snap = await postMessage(port, { type: "getSnapshot" }, headers);
       expect(snap.status).toBe(200);
       expect((snap.json as { result: { state: unknown } }).result.state).toBeDefined();
       await vi.waitFor(async () => {
-        const reply = await send(port, { path: "/v1/session" });
+        const reply = await send(port, { path: "/v1/session", headers });
         const auth = (reply.json as { platforms: { twitch: { auth: { status: string } } } })
           .platforms.twitch.auth;
         expect(auth.status).toBe("healthy");
+      });
+      const message = { type: "exportDiagnostics", platform: "twitch" };
+      expect((await postMessage(port, message)).status).toBe(401);
+      expect((await postMessage(port, { ...message, platform: "other" }, headers)).status).toBe(
+        400,
+      );
+      await vi.waitFor(async () => {
+        const reply = await postMessage(port, message, headers);
+        expect(reply.status).toBe(200);
+        expect(reply.text).not.toContain(TOKEN);
+        const { result } = reply.json as { result: { events: unknown[]; report: string } };
+        expect(result.events.length).toBeGreaterThan(0);
+        expect(result.report).toContain("Lurkloot diagnostics log");
+        expect(result.report).toContain("auth status: healthy");
+        expect(result.report).toContain("[redacted]");
       });
     } finally {
       process.emit("SIGTERM");
@@ -499,6 +848,7 @@ describe("serveLoop", () => {
   });
 
   it("reads and writes settings through an injected settings store", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
     let stored = toEngineSettings(DEFAULT_CLI_SETTINGS);
     const save = vi.fn(async (next: EngineSettings) => {
       stored = next;
@@ -507,7 +857,8 @@ describe("serveLoop", () => {
     const running = serveLoop({
       binding: { host: "127.0.0.1", port: 0 },
       settings: DEFAULT_CLI_SETTINGS,
-      statePath: "/nonexistent-lurkloot-state.json",
+      statePath: join(tempDir, "state.json"),
+      activityHistory: discardingActivityHistory(),
       stateStore: memoryStateStore(),
       settingsStore: {
         load: async () => stored,
@@ -549,6 +900,7 @@ describe("serveLoop", () => {
           binding: { host: "127.0.0.1", port: taken },
           settings: DEFAULT_CLI_SETTINGS,
           statePath: "/nonexistent-lurkloot-state.json",
+          activityHistory: discardingActivityHistory(),
           stateStore: memoryStateStore(),
           transport,
           logger: quiet,
@@ -702,6 +1054,39 @@ describe("serve saves settings to config.json", () => {
     }
   });
 
+  it("validates and persists Twitch Extension toggles", async () => {
+    const serving = await serveConfig();
+    try {
+      for (const fields of [
+        { provider: "unknown", enabled: true },
+        { provider: "nopixel", enabled: 1 },
+      ]) {
+        const reply = await postMessage(serving.port, {
+          type: "setTwitchExtensionEnabled",
+          ...fields,
+        });
+        expect(reply.status).toBe(400);
+      }
+      for (const enabled of [true, false]) {
+        const reply = await postMessage(serving.port, {
+          type: "setTwitchExtensionEnabled",
+          provider: "nopixel",
+          enabled,
+        });
+        expect(reply.status).toBe(200);
+        expect(reply.json).toEqual({ result: { enabled } });
+        expect((await currentSettings(serving.port)).twitchExtensions.nopixel.enabled).toBe(
+          enabled,
+        );
+        expect(loadConfig(serving.configPath).settings.twitchExtensions.nopixel.enabled).toBe(
+          enabled,
+        );
+      }
+    } finally {
+      await serving.stop();
+    }
+  });
+
   const rejected: Array<{
     patch: Record<string, unknown>;
     code: string;
@@ -713,9 +1098,9 @@ describe("serve saves settings to config.json", () => {
       paths: ["muteFarmingTabs"],
     },
     {
-      patch: { twitchExtensions: { nopixel: { enabled: true } } },
-      code: "settings_unrepresentable",
-      paths: ["twitchExtensions"],
+      patch: { twitchExtensions: { nopixel: { enabled: "yes" } } },
+      code: "settings_invalid",
+      paths: ["twitchExtensions.nopixel.enabled"],
     },
     {
       patch: { pauseOnManualWatch: true },

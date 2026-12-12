@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { createProviderPermissions } from "../src/extensions/permissions";
+import { createProviderPermissions } from "@lurkloot/core/extensions/host/permissions";
 import { twitchExtensionProviders } from "@lurkloot/core/extensions/registry";
+
+// These tests drive Fortnite as a second provider, so it is un-retired here.
+// twitchExtensionRetirement.test.ts covers the retirement itself.
+vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@lurkloot/shared/watchSources")>()),
+  isTwitchExtensionProviderRetired: () => false,
+}));
 
 const provider = twitchExtensionProviders[0];
 function setup(grant = true) {

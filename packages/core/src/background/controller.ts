@@ -12,14 +12,18 @@ import {
   createTickAdmissionSlice,
 } from "./context";
 import { createDiscovery } from "./discovery";
+import { createNotifications } from "./notifications";
 import { createDiscoverySignals } from "./discoverySignals";
 import { createHeartbeatCoordinator } from "./heartbeat";
 import { createFarmingSessions } from "./farmingSessions";
 import { createAccountProgress } from "./accountProgress";
+import { createWatchlistStatus } from "./watchlistStatus";
 import { createKickRuntime } from "./kickRuntime";
 import { createLifecycle } from "./lifecycle";
+import { bindManagedPageContexts } from "./managedPageContexts";
 import { createManualWatch } from "./manualWatch";
 import { createMessageHandler } from "./messages";
+import { createRemovedCampaigns } from "./removedCampaigns";
 import { createReporting } from "./reporting";
 import { createSettingsTransitions } from "./settingsTransitions";
 import { createStateCommit } from "./stateCommit";
@@ -28,6 +32,7 @@ import { createSupplementalSources } from "./supplementalSources";
 import { createTickAdmission } from "./tickAdmission";
 import { createTickRun } from "./tickRun";
 import { createTwitchIntegrity } from "./twitchIntegrity";
+import { createWatchPause } from "./watchPause";
 import { assertHostCapabilities, type BackgroundHostPorts, type TabEventsPort } from "./hostPorts";
 import { capabilityScopedJobs, runBackgroundJob } from "./jobs";
 import type { ControllerCalls } from "./types";
@@ -44,7 +49,9 @@ export {
   KICK_DROP_CLAIMS_ALARM_NAME,
   KICK_CHALLENGES_ALARM_NAME,
   ACCOUNT_PROGRESS_ALARM_NAME,
+  WATCHLIST_STATUS_ALARM_NAME,
   TWITCH_INTEGRITY_ALARM_NAME,
+  WATCH_PAUSE_ALARM_NAME,
   TWITCH_INTEGRITY_REFRESH_LEAD_MS,
   TWITCH_INTEGRITY_REFRESH_JITTER_MAX_MS,
 } from "./constants";
@@ -78,6 +85,7 @@ export type {
   CredentialsPort,
   EventsPort,
   HostCapabilities,
+  NotificationsPort,
   PageContextPort,
   PageContextRecoveryOptions,
   TabEventsPort,
@@ -88,6 +96,15 @@ export type {
   TwitchIntegrityPort,
   WatchTabPort,
 } from "./hostPorts";
+export {
+  ADAPTER_BACKED_SETTINGS,
+  ADAPTER_FEATURES,
+  adapterFeatures,
+  adapterOffers,
+  inertAdapterSettings,
+  requestedAdapterSettings,
+} from "./adapterSettings";
+export type { AdapterBackedSetting, AdapterFeature, InertSetting } from "./adapterSettings";
 export { BACKGROUND_JOBS, jobIsInert, MIN_JOB_PERIOD_MINUTES, runBackgroundJob } from "./jobs";
 export type { BackgroundJob, JobRunner, JobSchedule, JobSchedulerPort, ScheduledJob } from "./jobs";
 
@@ -134,8 +151,11 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createChatPresence(ports, transaction, { lifecycleSlice }, calls),
     ...createKickRuntime(ports, transaction, { lifecycleSlice }, calls),
     ...createAccountProgress(ports, { lifecycleSlice }, calls),
+    ...createWatchPause(ports, { lifecycleSlice }, calls),
+    ...createNotifications(ports, { lifecycleSlice }, calls),
+    ...createWatchlistStatus(ports, { lifecycleSlice }, calls),
     ...createFarmingSessions(ports, calls),
-    ...createAuthHealth(ports, calls),
+    ...createAuthHealth(ports, tabRegistry, calls),
     ...createManualWatch(ports, { tabRegistry, lifecycleSlice }, calls),
     ...createSupplementalSources(ports),
     ...createClaimService(ports, transaction, { lifecycleSlice }, calls),
@@ -145,8 +165,12 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createTickRun(ports, transaction, { tickSlice, tabRegistry, policySlice }, calls),
     ...createSettingsTransitions(transaction, { policySlice }, calls),
     ...createLifecycle(ports, { lifecycleSlice, tabRegistry }, calls),
+    ...createRemovedCampaigns(calls),
     ...createMessageHandler(calls),
   } satisfies ControllerCalls<S>);
+
+  if (capabilities.browserTabs)
+    bindManagedPageContexts(tabRegistry, ports.storage, transaction, lifecycleSlice, calls);
 
   // Prime the in-memory integrity token from storage (twitchIntegrity.ts).
   calls.startInitialTwitchIntegrityLoad();

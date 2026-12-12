@@ -1,20 +1,22 @@
 import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/popup-ui";
+import type { MessageAnswer } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
 import type { ControlPlaneClient } from "./api";
 
 /** What the CLI host behind `lurkloot serve` supports (#977). It farms without
- * tabs, runs no Twitch Extension providers, exports no credentials and keeps
- * none of the extension's preferences or its activity history. The language
- * is the app's own: it lives in this browser, not in config.json. */
+ * tabs, supports Twitch Extension providers, exports no credentials and keeps
+ * none of the extension's preferences. The Activity view pages through the CLI's
+ * own activity history (#1088). The app stores its language in the browser. */
 export const CLI_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object.freeze({
   tabs: false,
-  twitchExtensions: false,
+  twitchExtensions: true,
   credentialExport: false,
   extensionPreferences: false,
   language: true,
-  activityHistory: false,
+  activityHistory: true,
+  notificationChannels: true,
 });
 
 // UI-only preferences go to localStorage under this prefix: the selected
@@ -77,7 +79,11 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
 
   const post = async <T>(message: RuntimeMessage): Promise<T> => {
     try {
-      const answer = await client.request<{ result: T }>("POST", "/v1/session/messages", message);
+      const answer = await client.request<MessageAnswer<T>>(
+        "POST",
+        "/v1/session/messages",
+        message,
+      );
       options.onSuccess?.(message);
       return withLanguage(answer.result);
     } catch (error) {
@@ -91,6 +97,8 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
     hostCapabilities: CLI_HOST_CAPABILITIES,
     // No store distributes the CLI, so there is nothing to rate.
     reviewStore: null,
+    // The authenticated control-plane toggle is the opt-in on this host.
+    requestTwitchExtensionPermission: async () => true,
     async send<T>(message: RuntimeMessage): Promise<T> {
       if (message.type === "saveSettings" && "languageOverride" in message.settingsPatch) {
         const { languageOverride, ...rest } = message.settingsPatch;

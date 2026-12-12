@@ -1,0 +1,139 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
+import { ThemePicker, ThemeProvider } from "../../popup-ui/src/themes/appearance";
+import { normalizePreferences, resolveTheme, themes } from "../../popup-ui/src/themes/registry";
+
+it("accepts only built-in IDs for the right scheme and falls back independently", () => {
+  expect(new Set(themes.map((theme) => theme.id)).size).toBe(themes.length);
+  expect(normalizePreferences({ mode: "auto", light: "nord", dark: "removed" })).toEqual({
+    mode: "system",
+    light: "light",
+    dark: "dark",
+  });
+  for (const theme of themes) {
+    const preferences = normalizePreferences({ [theme.scheme]: theme.id });
+    expect(resolveTheme(preferences, theme.scheme === "dark")).toBe(theme);
+    expect(resolveTheme({ ...preferences, mode: theme.scheme }, theme.scheme !== "dark")).toBe(
+      theme,
+    );
+  }
+});
+
+it("persists both choices locally, follows OS changes and cleans up the document", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", () => media);
+  const adapter = createDemoPopupAdapter();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const render = (key: string) =>
+    act(async () => {
+      root.render(
+        <ThemeProvider key={key} adapter={adapter}>
+          <ThemePicker />
+        </ThemeProvider>,
+      );
+    });
+  const click = (name: string) =>
+    act(async () => {
+      const button = Array.from(container.querySelectorAll("button")).find(
+        (item) => item.textContent === name,
+      );
+      expect(button).toBeDefined();
+      button?.click();
+    });
+  const doc = document.documentElement;
+  try {
+    await render("first");
+    const groups = container.querySelectorAll("details:last-of-type section");
+    expect(groups[0]?.querySelector("[data-art]")).toBeNull();
+    expect(
+      Array.from(groups[1]!.querySelectorAll("[data-art]"), (node) =>
+        node.getAttribute("data-art"),
+      ),
+    ).toEqual(themes.flatMap((theme) => (theme.decoration ? [theme.decoration] : [])));
+    await click("Catppuccin Latte");
+    await click("Vice City");
+    expect(doc.dataset.theme).toBe("latte");
+    act(() => {
+      media.matches = true;
+      media.dispatchEvent(new Event("change"));
+    });
+    expect(doc.dataset.theme).toBe("vice-city");
+    expect(doc.dataset.decoration).toBe("sunset");
+    for (const theme of themes.filter((theme) => theme.decoration?.startsWith("scene-"))) {
+      await click(theme.name);
+      expect(doc.dataset.theme).toBe(theme.id);
+      expect(doc.dataset.decoration).toBe(theme.decoration);
+    }
+    await click("Vice City");
+    await click("themeAlwaysLight");
+    await render("second");
+    expect(doc.dataset.theme).toBe("latte");
+    expect(doc.dataset.decoration).toBeUndefined();
+    await click("themeSystem");
+    expect(doc.dataset.theme).toBe("vice-city");
+    expect(await adapter.getStorage("popup:appearance")).toEqual({
+      "popup:appearance": { mode: "system", light: "latte", dark: "vice-city" },
+    });
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+  expect(doc.dataset.theme).toBeUndefined();
+  expect(doc.style.getPropertyValue("--theme-accent")).toBe("");
+});
+
+it("themes only the element a host hands it, and leaves the document alone", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const adapter = createDemoPopupAdapter();
+  await adapter.setStorage({
+    "popup:appearance": { mode: "dark", light: "light", dark: "vice-city" },
+  });
+  const doc = document.documentElement;
+  // The guide sets this one itself; a popup drawn in the page must not take it.
+  doc.dataset.theme = "dark";
+  const themeRoot = document.createElement("div");
+  const root = createRoot(document.createElement("div"));
+  try {
+    await act(async () => {
+      root.render(
+        <ThemeProvider adapter={adapter} root={themeRoot}>
+          <ThemePicker />
+        </ThemeProvider>,
+      );
+    });
+    expect(themeRoot.dataset).toMatchObject({
+      scheme: "dark",
+      theme: "vice-city",
+      decoration: "sunset",
+    });
+    expect({ ...doc.dataset }).toEqual({ theme: "dark" });
+    expect(doc.style.getPropertyValue("--theme-accent")).toBe("");
+    act(() => root.unmount());
+    expect({ ...themeRoot.dataset }).toEqual({});
+    expect({ ...doc.dataset }).toEqual({ theme: "dark" });
+  } finally {
+    delete doc.dataset.theme;
+    vi.unstubAllGlobals();
+  }
+});
+
+it("bundles a distinct scene for each new immersive theme and its picker sample", () => {
+  const base = "../popup-ui/src/themes/";
+  const css = readFileSync(base + "collection.css", "utf8");
+  const collection = themes.filter((theme) => theme.decoration?.startsWith("scene-"));
+  expect(collection).toHaveLength(14);
+  for (const { id, decoration } of collection) {
+    expect(decoration).toBe(`scene-${id}`);
+    expect(css).toContain(`[data-decoration="${decoration}"]`);
+    expect(css).toContain(`[data-art="${decoration}"]`);
+    expect(css).toContain(`url("./scenes/${id}.svg")`);
+    const svg = readFileSync(`${base}scenes/${id}.svg`, "utf8");
+    expect(svg).not.toMatch(/<script|(?:href|src)="(?!#)/i);
+  }
+});

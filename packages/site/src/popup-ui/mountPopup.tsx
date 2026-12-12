@@ -47,6 +47,9 @@ export interface MountOptions {
   css?: string;
   // Open on this view instead of the drops queue.
   view?: PopupView;
+  // Offer the popup's themes. They style the popup alone, never the page. Off,
+  // the popup follows the system's light or dark setting.
+  themes?: boolean;
 }
 
 /** Mounts the real popup into `host`'s shadow root and returns the shadow root
@@ -59,7 +62,12 @@ export function mountPopup(
   const style = document.createElement("style");
   style.textContent = popupCss + (options.css ? `\n${options.css}` : "");
   const mount = document.createElement("div");
-  shadow.replaceChildren(style, mount);
+  // Wraps the React root rather than being it, so menus portalled into it stay
+  // out of the container React renders into.
+  const themeRoot = document.createElement("div");
+  if (options.themes) themeRoot.dataset.themeRoot = "";
+  themeRoot.append(mount);
+  shadow.replaceChildren(style, themeRoot);
   registerTailwindProperties(style.sheet);
 
   // A dedicated React root INSIDE the shadow tree: events + styles stay fully
@@ -69,6 +77,7 @@ export function mountPopup(
   root.render(
     <Popup
       adapter={adapter}
+      themeRoot={options.themes ? themeRoot : undefined}
       initialState={{
         preview: true,
         locale: "en",

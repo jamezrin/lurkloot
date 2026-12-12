@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { cn } from "./primitives";
 import { Tip } from "./tooltip";
 
@@ -89,14 +89,14 @@ export function Dropdown<T extends string>({
           align="end"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 outline-none"
+          className={FLOATING_POSITIONER_CLASS}
         >
           <Select.Popup
             ref={popupRef}
             aria-label={label}
             className={cn(
               FLOATING_POPUP_CLASS,
-              "max-h-[var(--available-height)] min-w-[var(--anchor-width)] max-w-[18rem]",
+              "max-h-[calc(var(--available-height)/var(--window-zoom,1))] min-w-[calc(var(--anchor-width)/var(--window-zoom,1))] max-w-[18rem]",
             )}
           >
             <Select.List className="nice-scroll max-h-[240px] overflow-y-auto overscroll-contain">
@@ -105,7 +105,7 @@ export function Dropdown<T extends string>({
                   key={option.value}
                   value={option.value}
                   data-value={option.value}
-                  className="flex h-7 cursor-default select-none items-center gap-2 rounded-md px-2 text-[11.5px] text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[selected]:font-semibold data-[highlighted]:text-zinc-950 data-[selected]:text-zinc-950 dark:text-zinc-200 dark:data-[highlighted]:bg-zinc-800 dark:data-[highlighted]:text-white dark:data-[selected]:text-white"
+                  className="flex h-7 cursor-default select-none items-center gap-2 rounded-md px-2 text-body text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[selected]:font-semibold data-[highlighted]:text-zinc-950 data-[selected]:text-zinc-950 dark:text-zinc-200 dark:data-[highlighted]:bg-zinc-800 dark:data-[highlighted]:text-white dark:data-[selected]:text-white"
                 >
                   <Select.ItemText className="min-w-0 flex-1 truncate">
                     {option.label}

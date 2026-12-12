@@ -31,7 +31,7 @@ function groupReward(patch: Partial<DropReward> = {}): DropReward {
     claimId: "viewer#night-out#g1",
     claimKey: "viewer#night-out#g1#1",
     repeat: { grantCount: 1, times: 3 },
-    benefits: [{ id: "ball", name: "Poke Ball", distributionType: "BADGE" }],
+    benefits: [{ id: "ball", name: "Poke Ball", type: "badge" }],
     ...patch,
   };
 }
@@ -101,6 +101,9 @@ describe("reward campaign scheduling (#904)", () => {
   });
 
   it("looks for channels only in the categories the settings allow", async () => {
+    // The fixture campaign has a fixed end date, so the test runs on a fixed clock.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0);
     const twitch = adapter(() => [rewardCampaign()]);
     const decision = await chooseCampaignDecision(
       "twitch",

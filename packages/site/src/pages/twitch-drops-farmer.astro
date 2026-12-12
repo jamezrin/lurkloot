@@ -7,20 +7,20 @@
 // the two pages is what makes them cannibalize each other in search.
 import Base from "../layouts/SitePage.astro";
 import Faq from "../components/Faq.astro";
-import { DOCKER_IMAGE, LINKS } from "../consts";
+import { CLI_GUIDE_PATH, DOCKER_IMAGE, LINKS } from "../consts";
 import { twitchFaqItems } from "../faq";
 
 const sections = [
   { href: "#how", label: "How it works" },
   { href: "#afk", label: "AFK farming" },
-  { href: "#headless", label: "Headless" },
+  { href: "#headless", label: "Headless", badge: "Beta" },
   { href: "#faq", label: "FAQ" },
 ];
 
 const steps = [
   {
     title: "Install and stay signed in",
-    body: "Add Lurkloot from the Chrome Web Store and sign in to Twitch the way you normally would. It rides on that session — there is no Lurkloot account and no password to hand over.",
+    body: "Add Lurkloot from the Chrome Web Store, or from Firefox Add-ons in Firefox, and sign in to Twitch the way you normally would. It rides on that session — there is no Lurkloot account and no password to hand over.",
   },
   {
     title: "Let it read your inventory",
@@ -73,7 +73,7 @@ const games = [
           claims each reward the moment it unlocks — while you do something else.
         </p>
         <div class="lp-hero__cta">
-          <a class="sg-pill sg-pill--lg" href={LINKS.chrome} target="_blank" rel="noopener">
+          <a class="sg-pill sg-pill--lg" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">
             Get Lurkloot — free
           </a>
           <a class="sg-pill sg-pill--lg sg-pill--ghost" href="#headless">Run it headless</a>
@@ -186,10 +186,10 @@ const games = [
     <section id="browsers" class="lp-sec">
       <div class="wrap"><div class="guide-section-heading">
         <p class="eyebrow">Browsers</p>
-        <h2>A Twitch Drops extension for every Chromium browser</h2></div><div class="guide-section-body">
+        <h2>A Twitch Drops extension for Chromium browsers and Firefox</h2></div><div class="guide-section-body">
         <p>
-          One Chrome Web Store listing covers Chrome, Edge, Brave, Opera and Vivaldi. Firefox
-          builds are published on GitHub Releases. The extension asks only for the host
+          One Chrome Web Store listing covers Chrome, Edge, Brave, Opera and Vivaldi, and
+          Firefox installs the same extension from Firefox Add-ons. The extension asks only for the host
           permissions it needs to reach Twitch and Kick — there is no analytics endpoint and
           no Lurkloot server in the path.
         </p>
@@ -203,20 +203,20 @@ const games = [
         <h2>Headless Twitch Drops farming in Docker</h2></div><div class="guide-section-body">
         <p>
           The same farming engine ships as a command-line runtime with no browser at all.
-          It uses Twitch's Smart TV device login and can scan live channels in games you
-          configure. Twitch no longer gives headless clients a complete campaign dashboard,
-          so this scan may miss campaigns when their channels are offline or unscanned.
+          You sign in once: open the link the CLI prints in any browser, sign in to Twitch,
+          and paste back the address you land on. That sign-in sees every drop campaign, and
+          it is stored locally. You can also bring your Twitch sign-in over from the extension.
         </p>
         <p>
-          You authorize once with Twitch's device-code login: the CLI prints an activation
-          URL and a short code, you approve it on any device, and the token is stored
-          locally. A prebuilt multi-architecture image (amd64 and arm64) runs it on a
-          server, a NAS or a Raspberry Pi. The CLI's Twitch farming path is still being
-          checked end to end; use the browser extension when full discovery matters.
+          A code sign-in, approved on any device, works too, but Twitch only shows it the
+          campaigns you have already started, so the CLI then looks for the rest on live
+          channels of games you choose. A prebuilt multi-architecture image (amd64 and arm64)
+          runs it on a server, a NAS or a Raspberry Pi. Claiming Twitch drops from the CLI is
+          still being checked end to end on live accounts.
         </p>
         <p><code class="lp-code">{DOCKER_IMAGE}</code></p>
         <p>
-          <a href={LINKS.cli} target="_blank" rel="noopener">Read the headless CLI guide →</a>
+          <a href={CLI_GUIDE_PATH}>Read the headless CLI guide →</a>
         </p>
       </div></div>
     </section>
@@ -243,9 +243,10 @@ const games = [
         <p class="eyebrow">Trust</p>
         <h2>Open source, and nothing leaves your machine</h2></div><div class="guide-section-body">
         <p>
-          Lurkloot never asks for your Twitch password, never exports your cookies, and has
-          no server of its own to send anything to. It runs locally against the session you
-          are already signed into. The whole codebase — extension, CLI and shared engine —
+          Lurkloot never asks for your Twitch password, sends your session only to Twitch, and has
+          no server of its own to send anything to. The only other copy of your sign-in is a file
+          you save yourself with Export credentials, to run the headless CLI. It runs locally
+          against the session you are already signed into. The whole codebase — extension, CLI and shared engine —
           is on <a href={LINKS.github} target="_blank" rel="noopener">GitHub</a> under Apache
           2.0, so the privacy claims are checkable rather than promised.
         </p>

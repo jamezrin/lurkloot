@@ -1,6 +1,6 @@
 import { mkdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { gitProvenance, stampBundle } from "@lurkloot/store-sync";
+import { gitProvenance, stampBundle } from "cws-listing-sync";
 import { NAME, PATHS } from "../lurkloot.mjs";
 
 // A generator writes a section into a hidden staging directory and moves it into

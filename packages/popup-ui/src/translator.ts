@@ -19,6 +19,18 @@ function catalogDefines(key: string, ...catalogs: Array<MessageCatalog | undefin
   return catalogs.some((catalog) => typeof catalog?.[key]?.message === "string");
 }
 
+// Whether the popup needs the English catalog. A host whose getMessage already
+// falls back to English answers every key itself while the language follows
+// the browser, so the catalog would only re-render every translated string
+// when it arrives. A chosen language still needs it for the keys its own
+// catalog lacks.
+export function needsFallbackCatalog(
+  languageOverride: LanguageOverride,
+  getMessageFallsBackToEnglish: boolean | undefined,
+): boolean {
+  return languageOverride !== "browser" || !getMessageFallsBackToEnglish;
+}
+
 // The popup's label lookup. Order: the host's own messages while the language
 // follows the browser (so the popup matches the rest of the browser UI), then
 // the selected locale's catalog, then English, and only then the host again for

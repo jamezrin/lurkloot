@@ -202,7 +202,7 @@ export function GamesPanel({
             fit="cover"
             fallback={
               <div
-                className="flex h-full w-full items-center justify-center text-[9px] font-black text-white"
+                className="flex h-full w-full items-center justify-center text-micro font-black text-white"
                 style={{
                   backgroundColor: GAME_ACCENTS[index % GAME_ACCENTS.length],
                 }}
@@ -213,10 +213,10 @@ export function GamesPanel({
           />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12px] font-semibold text-zinc-800 dark:text-zinc-100">
+          <div className="truncate text-label font-semibold text-zinc-800 dark:text-zinc-100">
             {category.name}
           </div>
-          <div className="text-[10px] text-zinc-400 dark:text-zinc-500">
+          <div className="text-meta text-zinc-400 dark:text-zinc-500">
             {count === 0
               ? t("gamesNoCampaigns")
               : count === 1
@@ -265,10 +265,10 @@ export function GamesPanel({
       >
         <Ban size={13} className="shrink-0 text-zinc-400 dark:text-zinc-500" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-300">
+          <div className="truncate text-label font-semibold text-zinc-600 dark:text-zinc-300">
             {category.name}
           </div>
-          <div className="text-[10px] text-zinc-400 dark:text-zinc-500">
+          <div className="text-meta text-zinc-400 dark:text-zinc-500">
             {contains(favouriteCategories, category)
               ? t("gamesBlockedKeepsStar")
               : t("gamesBlockedHint")}
@@ -278,7 +278,7 @@ export function GamesPanel({
           type="button"
           data-game-unblock
           onClick={() => void onBlockedChange(without(blockedCategories, category))}
-          className="shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100"
+          className="shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-meta font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100"
         >
           {t("gamesUnblock")}
         </button>
@@ -304,7 +304,7 @@ export function GamesPanel({
       {/* What the mode does and what the row buttons mean, said once, up top. */}
       <p
         data-games-mode-description
-        className="px-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400"
+        className="px-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400"
       >
         {t(categoryMode === "all" ? "gamesModeAllDescription" : "gamesModeIncludeDescription")}{" "}
         <span className="whitespace-nowrap">
@@ -333,7 +333,7 @@ export function GamesPanel({
             }}
             aria-label={t("gamesSearchPlaceholder", label)}
             placeholder={t("gamesSearchPlaceholder", label)}
-            className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pe-2 ps-8 text-xs font-medium text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+            className="w-full rounded-lg border border-zinc-200 bg-white py-1.5 pe-2 ps-8 text-label leading-4 font-medium text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
           />
         </div>
         {/* A view of the list, not a setting, so it looks like a chip rather
@@ -347,7 +347,7 @@ export function GamesPanel({
             setQuery("");
           }}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-body font-medium transition-colors",
             showBlocked
               ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ink-contrast)]"
               : "border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-100",
@@ -355,16 +355,14 @@ export function GamesPanel({
         >
           <Ban size={11} aria-hidden />
           {t("gamesBlocked")}
-          <span className="font-mono text-[10px] tabular opacity-70">
-            {blockedCategories.length}
-          </span>
+          <span className="font-mono text-meta tabular opacity-70">{blockedCategories.length}</span>
         </button>
       </div>
 
       {showBlocked ? (
         <div className="space-y-1">
           {blockedCategories.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-zinc-200 px-2.5 py-2 text-[11px] leading-snug text-zinc-400 dark:border-zinc-700 dark:text-zinc-500">
+            <p className="rounded-xl border border-dashed border-zinc-200 px-2.5 py-2 text-body leading-snug text-zinc-400 dark:border-zinc-700 dark:text-zinc-500">
               {t("gamesBlockedEmpty")}
             </p>
           ) : (
@@ -425,9 +423,9 @@ export function GamesPanel({
                 hint={t(categoryMode === "include" ? "gamesAddIncludeHint" : "gamesAddAllHint")}
               />
               {remote.searching ? (
-                <p className="px-1 py-1 text-[11px] text-zinc-400">{t("searching")}</p>
+                <p className="px-1 py-1 text-body text-zinc-400">{t("searching")}</p>
               ) : addable.length === 0 ? (
-                <p className="px-1 py-1 text-[11px] text-zinc-400">
+                <p className="px-1 py-1 text-body text-zinc-400">
                   {t(
                     visible.length === 0 && blockedMatches.length === 0
                       ? "noCategoriesFound"
@@ -450,14 +448,14 @@ export function GamesPanel({
                         />
                       ) : null}
                     </div>
-                    <div className="min-w-0 flex-1 truncate text-[12px] font-semibold text-zinc-700 dark:text-zinc-200">
+                    <div className="min-w-0 flex-1 truncate text-label font-semibold text-zinc-700 dark:text-zinc-200">
                       {category.name}
                     </div>
                     <button
                       type="button"
                       data-game-add
                       onClick={() => addGame(category)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-300 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-300 px-2 py-0.5 text-meta font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100"
                     >
                       {categoryMode === "include" ? (
                         <Plus size={11} aria-hidden />
@@ -593,8 +591,8 @@ function useCategorySearch(
 function GamesDivider({ label, hint }: { label: string; hint: string }): React.ReactElement {
   return (
     <div className="flex items-center gap-2 pt-1">
-      <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">{label}</span>
-      <span className="truncate text-[10px] text-zinc-400 dark:text-zinc-500">{hint}</span>
+      <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">{label}</span>
+      <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">{hint}</span>
       <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
     </div>
   );

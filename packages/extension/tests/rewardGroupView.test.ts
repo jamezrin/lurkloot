@@ -26,7 +26,7 @@ function itemCampaign(id: string, categoryId: string): DropCampaign {
         requiredMinutes: 60,
         watchedMinutes: 0,
         status: "locked",
-        benefits: [{ id: "b", distributionType: "DIRECT_ENTITLEMENT" }],
+        benefits: [{ id: "b", type: "item" }],
       },
     ],
   } as DropCampaign;
@@ -49,7 +49,7 @@ describe("campaign view reward group", () => {
     },
   } as never);
   const view = (campaign: DropCampaign) =>
-    campaignViewFromCampaign(campaign, 0, idleSession, false, {
+    campaignViewFromCampaign(campaign, idleSession, false, {
       skipUnfinishableRewards: settings.skipUnfinishableRewards,
       deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
       settings,
@@ -89,7 +89,7 @@ describe("campaign view reward group", () => {
         },
       },
     } as never);
-    const plain = campaignViewFromCampaign(itemCampaign("plain", "game"), 0, idleSession, false, {
+    const plain = campaignViewFromCampaign(itemCampaign("plain", "game"), idleSession, false, {
       skipUnfinishableRewards: pinnedOnly.skipUnfinishableRewards,
       deadlineSafetyMarginMinutes: pinnedOnly.deadlineSafetyMarginMinutes,
       settings: pinnedOnly,
@@ -114,7 +114,7 @@ describe("campaign view reward group", () => {
         },
       },
     } as never);
-    const plain = campaignViewFromCampaign(itemCampaign("plain", "game"), 0, idleSession, false, {
+    const plain = campaignViewFromCampaign(itemCampaign("plain", "game"), idleSession, false, {
       skipUnfinishableRewards: nothingPinned.skipUnfinishableRewards,
       deadlineSafetyMarginMinutes: nothingPinned.deadlineSafetyMarginMinutes,
       settings: nothingPinned,

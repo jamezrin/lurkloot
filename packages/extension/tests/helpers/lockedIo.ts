@@ -85,4 +85,12 @@ export const LOCKED_IO_CALLS = [
   "probeAuthHealth",
   "checkAuthHealth",
   "prepareSelection",
+  // Notification channel delivery (#1214): only queueing may run under a lock.
+  "flushNotifications",
+  "flushChannel",
+  "testNotificationChannel",
+  "channel.notify",
+  "item.channel.notify",
+  "port.fetch",
+  "ports.notifications?.fetch",
 ] as const;

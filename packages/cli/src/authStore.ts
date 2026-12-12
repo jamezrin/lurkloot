@@ -1,16 +1,17 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus } from "@lurkloot/shared/models";
+import type { CredentialSource, LocalCredentialStatus } from "@lurkloot/shared/controlPlane";
+import type { Platform, PlatformAuthReasonCode } from "@lurkloot/shared/models";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 
-export interface TwitchCredentials {
+interface TwitchCredentials {
   authToken?: string;
   deviceId?: string;
   clientId?: string;
   kasadaSessionCookie?: string;
 }
 
-export interface KickCredentials {
+interface KickCredentials {
   sessionToken?: string;
 }
 
@@ -19,7 +20,7 @@ export interface PlatformCredentials {
   kick?: KickCredentials;
 }
 
-export const CREDENTIALS_FILE = "credentials.json";
+const CREDENTIALS_FILE = "credentials.json";
 
 // Loads credentials from <authDir>/credentials.json, then layers SA_* env
 // overrides on top so Docker secrets / CI win over the on-disk store. Every
@@ -140,12 +141,6 @@ export function hasKickAuth(creds: PlatformCredentials): boolean {
   return Boolean(creds.kick?.sessionToken);
 }
 
-// Where the effective credential for a platform came from. Kept internal to the
-// CLI so status/logging can explain reachability without ever printing the value
-// itself: "environment" means an SA_* override won, "stored" means the on-disk
-// credentials.json supplied it, "none" means neither did.
-export type CredentialSource = "environment" | "stored" | "none";
-
 // A CLI-local, network-free reading of a platform's credential state, expressed
 // in the shared safe auth-health vocabulary. It never inspects browser cookies
 // and never carries a credential value — only whether one is present, where it
@@ -153,7 +148,7 @@ export type CredentialSource = "environment" | "stored" | "none";
 export interface LocalCredentialHealth {
   present: boolean;
   source: CredentialSource;
-  status: Extract<PlatformAuthStatus, "checking" | "missing_credentials" | "unavailable">;
+  status: LocalCredentialStatus;
   reasonCode?: Extract<PlatformAuthReasonCode, "credentials_missing" | "credential_lookup_failed">;
 }
 

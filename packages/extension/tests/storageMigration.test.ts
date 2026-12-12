@@ -25,7 +25,13 @@ vi.mock("../src/core/activityStorage", () => ({
   importLegacyActivityEvents: mocks.importLegacyActivityEvents,
 }));
 
-import { DEFAULT_STATE, loadState, resetStorage, saveState } from "../src/core/storage";
+import {
+  DEFAULT_STATE,
+  loadState,
+  resetStorage,
+  saveState,
+  forgetStorageCacheForTest,
+} from "../src/core/storage";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { withSchemaVersion } from "@lurkloot/shared/settingsSchema";
 
@@ -41,6 +47,7 @@ const legacyEvents: LegacyEventLogEntry[] = [
 
 describe("legacy activity migration", () => {
   beforeEach(() => {
+    forgetStorageCacheForTest();
     for (const key of Object.keys(mocks.values)) delete mocks.values[key];
     mocks.get.mockClear();
     mocks.set.mockClear();
@@ -140,6 +147,19 @@ describe("legacy activity migration", () => {
     expect(mocks.values.onboardingOffered).toBe(true);
     expect(mocks.values.schedulerState).toEqual(DEFAULT_STATE);
     expect(mocks.values.settings).toEqual(withSchemaVersion(DEFAULT_SETTINGS));
+  });
+
+  it("keeps the campaigns removed from Completed, and nothing else of the state", async () => {
+    const removedCampaigns = { twitch: [{ id: "done", claimed: [] }] };
+    mocks.values.schedulerState = {
+      ...DEFAULT_STATE,
+      lastTickAt: "2026-07-22T12:00:00.000Z",
+      removedCampaigns,
+    };
+
+    await resetStorage();
+
+    expect(mocks.values.schedulerState).toEqual({ ...DEFAULT_STATE, removedCampaigns });
   });
 
   it("reports activity reset failure and succeeds when retried", async () => {

@@ -2,13 +2,13 @@ import { vi } from "vitest";
 import { ignoreEvent, type PageFetcher } from "@lurkloot/core/adapter";
 import { KickAdapter, type KickAdapterOptions } from "@lurkloot/core/kick";
 import type { WebSocketFactory } from "@lurkloot/core/webSocket";
-import type { TwitchIntegrityRequest } from "@lurkloot/core/tabRegistry";
+import type { TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
 import { TwitchAdapter, type TwitchAdapterOptions } from "@lurkloot/core/twitch";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { testCompatibility } from "./compatibility";
 
 export const TWITCH_COMPAT = testCompatibility().twitch;
-export const KICK_COMPAT = testCompatibility().kick;
+const KICK_COMPAT = testCompatibility().kick;
 
 export function jsonFetcher(handler: (url: string, init?: RequestInit) => unknown): PageFetcher {
   const fetchJson = vi.fn(

@@ -11,7 +11,12 @@ import { I18nContext } from "../../popup-ui/src/context";
 import { RewardFilterFields, RewardFilterMenu } from "../../popup-ui/src/rewardFilterMenu";
 import type { TFunction } from "../../popup-ui/src/types";
 
-const t: TFunction = (key) => key;
+// Every key the components looked up, so a test can tell which of them rendered.
+const lookedUp: string[] = [];
+const t: TFunction = (key) => {
+  lookedUp.push(key);
+  return key;
+};
 
 // A filter whose groups farm `kinds` unless given their own (#932).
 function filterOf(
@@ -120,7 +125,8 @@ describe("RewardFilterFields", () => {
     expect(document.getElementById(grid.getAttribute("aria-labelledby")!)?.textContent).toBe(
       "rewardKindsTitle",
     );
-    // Columns in Queue order, rows in the platform's order.
+    // Columns in Queue order; rows badges first, the order the reward-type
+    // strategy ranks by (#1189).
     expect(
       [...grid.querySelectorAll<HTMLElement>("thead th[data-reward-group]")].map(
         (heading) => heading.dataset.rewardGroup,
@@ -130,7 +136,7 @@ describe("RewardFilterFields", () => {
       [...grid.querySelectorAll<HTMLElement>('tbody th[scope="row"]')].map(
         (heading) => heading.textContent,
       ),
-    ).toEqual(["rewardKindItem", "rewardKindBadge", "rewardKindEmote"]);
+    ).toEqual(["rewardKindBadge", "rewardKindEmote", "rewardKindItem"]);
     expect(grid.querySelectorAll('[role="checkbox"]')).toHaveLength(9);
     expect(cell(container, "favourite", "emote").getAttribute("aria-label")).toBe(
       "rewardKindForGroup",
@@ -160,6 +166,119 @@ describe("RewardFilterFields", () => {
       filterOf(["emote"], "include", { favourite: ["item", "emote"] }),
     );
     expect(container.querySelector("[data-subscription-mode]")).toBeNull();
+  });
+});
+
+describe("RewardFilterFields reward type order (#1189)", () => {
+  const twitch = defaultRewardFilter("twitch");
+  const rowNames = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('tbody th[scope="row"]')].map(
+      (heading) => heading.textContent,
+    );
+  const orderSwitch = (container: HTMLElement) =>
+    container.querySelector<HTMLButtonElement>(
+      '[role="switch"][aria-label="rewardKindOrderTitle"]',
+    );
+
+  // Both hints are laid out; only the one that applies is shown and read out.
+  const shownHint = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>("[data-reward-kind-order-hint]")]
+      .filter((hint) => hint.getAttribute("aria-hidden") !== "true")
+      .map((hint) => hint.textContent)
+      .join();
+
+  it("is off by default, with no arrows", () => {
+    const container = mount(
+      <RewardFilterFields
+        platform="twitch"
+        filter={twitch}
+        showSubscriptions={false}
+        onChange={() => undefined}
+      />,
+    );
+    expect(orderSwitch(container)?.getAttribute("aria-checked")).toBe("false");
+    expect(container.querySelector("[data-reward-kind-move]")).toBeNull();
+    expect(shownHint(container)).toBe("rewardKindOrderOffHint");
+  });
+
+  it("turns on from the default order", () => {
+    const onChange = vi.fn();
+    const container = mount(
+      <RewardFilterFields
+        platform="twitch"
+        filter={twitch}
+        showSubscriptions={false}
+        onChange={onChange}
+      />,
+    );
+    act(() => orderSwitch(container)!.click());
+    expect(onChange).toHaveBeenCalledWith({ ...twitch, kindOrder: ["badge", "emote", "item"] });
+  });
+
+  it("lists rows in the order set and moves one with its arrows", () => {
+    const onChange = vi.fn();
+    const itemsFirst: RewardFilter = { ...twitch, kindOrder: ["item", "badge", "emote"] };
+    const container = mount(
+      <RewardFilterFields
+        platform="twitch"
+        filter={itemsFirst}
+        showSubscriptions={false}
+        onChange={onChange}
+      />,
+    );
+    expect(rowNames(container)).toEqual(["rewardKindItem", "rewardKindBadge", "rewardKindEmote"]);
+    expect(shownHint(container)).toBe("rewardKindOrderOnHint");
+    const arrow = (kind: string, direction: string) =>
+      container.querySelector<HTMLButtonElement>(
+        `[data-reward-kind-order="${kind}"] [data-reward-kind-move="${direction}"]`,
+      )!;
+    expect(arrow("item", "up").disabled).toBe(true);
+    expect(arrow("emote", "down").disabled).toBe(true);
+    act(() => arrow("emote", "up").click());
+    expect(onChange).toHaveBeenCalledWith({ ...itemsFirst, kindOrder: ["item", "emote", "badge"] });
+    expect(container.querySelector("[data-reward-kind-order-status]")?.textContent).toBe(
+      "rewardKindOrderMoved",
+    );
+  });
+
+  it("keeps the arrows' column and both hints laid out while off, so nothing shifts", () => {
+    const layout = (filter: RewardFilter) => {
+      const container = mount(
+        <RewardFilterFields
+          platform="twitch"
+          filter={filter}
+          showSubscriptions={false}
+          onChange={() => undefined}
+        />,
+      );
+      const result = {
+        cells: [...container.querySelectorAll("tr")].map((row) => row.children.length),
+        slots: [...container.querySelectorAll("[data-reward-kind-order]")].map(
+          (slot) => slot.className,
+        ),
+        hints: container.querySelectorAll("[data-reward-kind-order-hint]").length,
+      };
+      act(() => root?.unmount());
+      root = undefined;
+      return result;
+    };
+    const off = layout(twitch);
+    expect(off.slots).toHaveLength(3);
+    expect(off.hints).toBe(2);
+    expect(layout({ ...twitch, kindOrder: ["badge", "emote", "item"] })).toEqual(off);
+  });
+
+  it("offers no order on a platform with one kind", () => {
+    const container = mount(
+      <RewardFilterFields
+        platform="kick"
+        filter={defaultRewardFilter("kick")}
+        showSubscriptions={false}
+        onChange={() => undefined}
+      />,
+    );
+    expect(orderSwitch(container)).toBeNull();
+    expect(container.querySelector("[data-reward-kind-order]")).toBeNull();
   });
 });
 
@@ -474,6 +593,100 @@ describe("RewardFilterMenu reset", () => {
       />,
     );
     act(() => container.querySelector<HTMLElement>("[data-reward-filter]")!.click());
-    expect(document.querySelector("[data-reward-filter-reset]")).toBeNull();
+    // Still there, so the menu keeps its height, but with nothing to reset.
+    expect(document.querySelector<HTMLButtonElement>("[data-reward-filter-reset]")?.disabled).toBe(
+      true,
+    );
+  });
+});
+
+describe("RewardFilterMenu pre-mounting", () => {
+  // Idle callbacks run only when a test says the browser is idle.
+  let idle: Array<() => void>;
+  const stubIdle = () => {
+    idle = [];
+    vi.stubGlobal("requestIdleCallback", (callback: () => void) => idle.push(callback));
+    vi.stubGlobal("cancelIdleCallback", () => undefined);
+  };
+  const render = () =>
+    mount(
+      <RewardFilterMenu
+        platform="twitch"
+        filter={defaultRewardFilter("twitch")}
+        showSubscriptions
+        onChange={() => undefined}
+        unlinkedCampaigns="include"
+        onUnlinkedCampaignsChange={() => undefined}
+      />,
+    );
+  const trigger = () => document.querySelector<HTMLElement>("[data-reward-filter]")!;
+  const grid = () => document.querySelector<HTMLElement>("[data-reward-kinds-grid]");
+  const hidden = (element: HTMLElement) => element.closest("[hidden]") !== null;
+
+  it("mounts the menu hidden once the browser is idle, before it is opened", () => {
+    stubIdle();
+    render();
+    expect(grid()).toBeNull();
+    act(() => idle.forEach((callback) => callback()));
+    expect(grid()).not.toBeNull();
+    expect(hidden(grid()!)).toBe(true);
+    expect(trigger().hasAttribute("data-popup-open")).toBe(false);
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("mounts it as soon as the trigger takes focus, without waiting for idle", () => {
+    stubIdle();
+    render();
+    act(() => trigger().focus());
+    expect(grid()).not.toBeNull();
+    expect(hidden(grid()!)).toBe(true);
+  });
+
+  it("shows the pre-mounted menu on open, and hides it again on Escape", async () => {
+    stubIdle();
+    render();
+    act(() => idle.forEach((callback) => callback()));
+    act(() => trigger().focus());
+    await act(async () => trigger().click());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    // Focus moves into the menu on open, as before.
+    expect(document.querySelector("[role=dialog]")!.contains(document.activeElement)).toBe(true);
+    expect(trigger().hasAttribute("data-popup-open")).toBe(true);
+    expect(hidden(grid()!)).toBe(false);
+    expect(document.querySelector("[role=dialog]")!.contains(grid())).toBe(true);
+    // The same controls as a menu mounted on open, and they still edit.
+    expect(grid()!.querySelectorAll('[role="checkbox"]')).toHaveLength(9);
+
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(trigger().hasAttribute("data-popup-open")).toBe(false);
+    expect(grid()).not.toBeNull();
+    expect(hidden(grid()!)).toBe(true);
+    // And back to the trigger on close.
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("opens and closes without re-rendering the controls it already mounted", async () => {
+    stubIdle();
+    render();
+    act(() => idle.forEach((callback) => callback()));
+    lookedUp.length = 0;
+    await act(async () => trigger().click());
+    expect(trigger().hasAttribute("data-popup-open")).toBe(true);
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(trigger().hasAttribute("data-popup-open")).toBe(false);
+    // The subscription and unlinked questions did not render again. (The grid
+    // does: focus lands on its first heading, which shades its column.)
+    expect(lookedUp).toContain("rewardFilterTitle");
+    expect(lookedUp).not.toContain("subscriptionRewardsTitle");
+    expect(lookedUp).not.toContain("unlinkedCampaignsTitle");
   });
 });

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { GLOBAL, sectionId } from "@lurkloot/store-sync";
+import { GLOBAL, sectionId } from "cws-listing-sync";
 import { DEFAULT_LOCALE, PATHS, SCREENSHOT_SIZE, SCREENSHOTS } from "../lurkloot.mjs";
 import { STORY_READINESS, withPopup } from "./popup.mjs";
 import {
@@ -88,9 +88,9 @@ async function shoot({ page, origin, popupPath, locale, shot, file, output }) {
   }
   await page.screenshot({ path: file, clip: { x: 0, y: 0, ...SCREENSHOT_SIZE } });
   const visibleText = (await page.locator("body").innerText()).replaceAll("Chrome Runner Skin", "");
-  if (/NoPixel|Fortnite|Firefox|Chrome/i.test(visibleText)) {
+  if (/NoPixel|Fortnite|Alienware|Firefox|Chrome/i.test(visibleText)) {
     throw new Error(
-      `Unexpected named provider or browser in ${shot.story}: ${visibleText.match(/.{0,60}(?:NoPixel|Fortnite|Firefox|Chrome).{0,60}/gi)}`,
+      `Unexpected named provider or browser in ${shot.story}: ${visibleText.match(/.{0,60}(?:NoPixel|Fortnite|Alienware|Firefox|Chrome).{0,60}/gi)}`,
     );
   }
   output(`[${locale}] Captured ${shot.file}.png: ${JSON.stringify(bounds)}`);

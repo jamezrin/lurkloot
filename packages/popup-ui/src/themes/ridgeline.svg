@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="64" viewBox="0 0 360 64">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#604037"/><stop offset="1" stop-color="#d96036"/></linearGradient>
+    <path id="fir" d="M0 0l-8 2 4-6-4 1 5-7-3 1 4-6-2 1 4-15 4 15-2-1 4 6-3-1 5 7-4-1 4 6z"/>
+    <g id="row">
+      <use href="#fir"/><use href="#fir" transform="translate(9 0) scale(.7)"/><use href="#fir" transform="translate(21 0) scale(1.3)"/>
+      <use href="#fir" x="30"/><use href="#fir" transform="translate(39 0) scale(.6)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h360v64H0z"/>
+  <path fill="#85412e" d="m0 32 48-5 50 12 39-12 40 14 53-19 25 8 67-19 38 9v44H0Z"/>
+  <g stroke="#211b18" fill="none">
+    <path stroke-width="1.5" d="M197 61 207 4l10 57m-18-8 15-15-10-14 6-9m4 38-14-15 10-14-6-9m-15 7h36l-18-8zm4-9h28l-14-7z"/>
+    <path d="M5 0Q126 61 189 22Q270 53 360 4M25 0Q129 42 193 13Q274 39 344 0M58 0Q155 61 225 22Q279 66 360 23"/>
+  </g>
+  <g fill="#40271f">
+    <use href="#row" x="102" y="60"/><use href="#row" x="144" y="64"/><use href="#row" x="233" y="62"/><use href="#row" x="272" y="55"/>
+  </g>
+  <g fill="#171614">
+    <use href="#row" x="82" y="53"/><use href="#row" x="128" y="60"/>
+    <use href="#row" transform="translate(173 59) scale(.52)"/><use href="#row" transform="translate(220 62) scale(.7)"/>
+    <use href="#row" x="258" y="56"/><use href="#row" x="297" y="49"/><use href="#row" x="335" y="43"/>
+    <path d="M0 36l90-5 79 25 56 1 87-15 48-5v27H0Z"/>
+  </g>
+</svg>

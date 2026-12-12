@@ -7,7 +7,7 @@ import { DEFAULT_STATE } from "../../src/core/storage";
 import type { PageFetcher } from "@lurkloot/core/adapter";
 import { createKickFetcher, KickClaimState, KickDiscoveryState } from "@lurkloot/core/kick";
 import { kickAdapter } from "../helpers/adapters";
-import { KickWafBlockedError } from "@lurkloot/core/transport";
+import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
 import {
   allDiagnostics,
   campaign,
@@ -1116,6 +1116,28 @@ describe("background controller", () => {
     expect(env.deps.createNotification).toHaveBeenCalledWith({
       title: "Reward earned",
       message: "Reward from twitch campaign",
+    });
+  });
+
+  it("says where to find the code when the earned reward is a code (#1073)", async () => {
+    const env = harness(farming({ ...DEFAULT_SETTINGS, notifyRewardEarned: true }));
+    const asCode = (source: ReturnType<typeof campaign>) => ({
+      ...source,
+      rewards: source.rewards.map((reward) => ({
+        ...reward,
+        benefits: [{ name: reward.name, type: "code" as const }],
+      })),
+    });
+    env.state.campaigns.twitch = [asCode(campaign("twitch", "in_progress"))];
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([
+      asCode(campaign("twitch", "claimed")),
+    ]);
+
+    await env.controller.tick();
+
+    expect(env.deps.createNotification).toHaveBeenCalledWith({
+      title: "Code ready to redeem",
+      message: "Find the code for Reward in your Twitch drops inventory.",
     });
   });
 

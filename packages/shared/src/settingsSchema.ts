@@ -1,3 +1,4 @@
+import { PLATFORMS } from "./models";
 import { normalizePlatformWatchSourcePriority } from "./watchSources";
 import { isRecord } from "./records";
 
@@ -9,7 +10,7 @@ import { isRecord } from "./records";
 // See docs/architecture.md ("Settings Migrations") before adding one.
 
 // Incremented for every semantic settings-shape migration.
-export const CURRENT_SETTINGS_SCHEMA_VERSION = 12;
+export const CURRENT_SETTINGS_SCHEMA_VERSION = 13;
 
 // Reserved metadata stored alongside the settings properties. It is stripped
 // before any runtime EngineSettings/ExtensionSettings/CliSettings value is
@@ -85,6 +86,7 @@ const MIGRATIONS: SettingsMigration[] = [
   { to: 10, migrate: migrateToV10 },
   { to: 11, migrate: migrateToV11 },
   { to: 12, migrate: migrateToV12 },
+  { to: 13, migrate: migrateToV13 },
 ];
 
 // Migration 1 consolidates every legacy shape that predates the registry: the
@@ -120,7 +122,7 @@ function migrateToV1(raw: Record<string, unknown>, diagnose: Diagnose): Record<s
     }
   }
 
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const block = platformBlock(raw, platform);
     if (!block) continue;
     renameProperty(
@@ -216,7 +218,7 @@ function migrateToV4(raw: Record<string, unknown>, diagnose: Diagnose): Record<s
   delete raw.running;
   if (wasRunning !== false) return raw;
   const disabled: string[] = [];
-  for (const key of ["twitch", "kick"]) {
+  for (const key of PLATFORMS) {
     const block = platformBlock(raw, key);
     if (!block || block.enabled === false) continue;
     block.enabled = false;
@@ -244,7 +246,7 @@ function migrateToV4(raw: Record<string, unknown>, diagnose: Diagnose): Record<s
 // carry over untouched, so a later switch to exclude and back restores the same
 // include priority ordering.
 function migrateToV5(raw: Record<string, unknown>, diagnose: Diagnose): Record<string, unknown> {
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const block = platformBlock(raw, platform);
     if (!block || !Object.hasOwn(block, "farmAllCategories")) continue;
     const legacy = block.farmAllCategories;
@@ -265,7 +267,7 @@ function migrateToV5(raw: Record<string, unknown>, diagnose: Diagnose): Record<s
 // Materializes complete per-platform source orders so hosts persist the new
 // shape once, including the legacy preference for watching Idle first.
 function migrateToV6(raw: Record<string, unknown>, _diagnose: Diagnose): Record<string, unknown> {
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const block = ensurePlatformBlock(raw, platform);
     if (block && !Object.hasOwn(block, "watchSourcePriority")) {
       block.watchSourcePriority = normalizePlatformWatchSourcePriority(
@@ -321,7 +323,7 @@ function migrateToV7(raw: Record<string, unknown>, diagnose: Diagnose): Record<s
     if (!Object.hasOwn(raw, "farmPinnedOnly")) raw.farmPinnedOnly = true;
   }
 
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const block = platformBlock(raw, platform);
     if (!block || block.categoryMode !== "exclude") continue;
     const listed = block.categories;
@@ -410,7 +412,7 @@ function migrateToV8(raw: Record<string, unknown>, diagnose: Diagnose): Record<s
   }
   const skipsSubscriptions = legacyEligibility.farmSubscriptionCampaigns === false;
 
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const existing = platformBlock(raw, platform);
     const derived: Record<string, unknown> = {};
     if (existing && Object.hasOwn(existing, "farmRewardTypes")) {
@@ -469,7 +471,7 @@ function rewardFilterFromFarmTypes(types: unknown, platform: string): Record<str
 // legacy value moves across as it is, so normalization (or the CLI's
 // validation) judges it, as renameProperty does.
 function migrateToV9(raw: Record<string, unknown>, diagnose: Diagnose): Record<string, unknown> {
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const block = platformBlock(raw, platform);
     if (!block || !Object.hasOwn(block, "farmUnlinkedCampaigns")) continue;
     const legacy = block.farmUnlinkedCampaigns;
@@ -490,7 +492,7 @@ function migrateToV9(raw: Record<string, unknown>, diagnose: Diagnose): Record<s
 // its watch-source id becomes "watchlist", keeping its place in the order. A
 // current key always wins, as renameProperty does.
 function migrateToV10(raw: Record<string, unknown>, diagnose: Diagnose): Record<string, unknown> {
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const block = platformBlock(raw, platform);
     if (!block) continue;
     const prefix = `platform.${platform}.`;
@@ -529,7 +531,7 @@ function migrateToV11(raw: Record<string, unknown>, diagnose: Diagnose): Record<
       replacements: [`platform.twitch.${key}`, `platform.kick.${key}`],
       message: `${key} moved to platform.twitch.${key} and platform.kick.${key}`,
     });
-    for (const platform of ["twitch", "kick"] as const) {
+    for (const platform of PLATFORMS) {
       const block = ensurePlatformBlock(raw, platform);
       if (block && !Object.hasOwn(block, key))
         block[key] = Array.isArray(legacy) ? [...legacy] : legacy;
@@ -552,7 +554,7 @@ const EVERY_REWARD_KIND = ["item", "badge", "emote"];
 const REWARD_KIND_LISTS = ["kinds", "pinnedKinds", "favouriteKinds"] as const;
 
 function migrateToV12(raw: Record<string, unknown>, diagnose: Diagnose): Record<string, unknown> {
-  for (const platform of ["twitch", "kick"] as const) {
+  for (const platform of PLATFORMS) {
     const block = platformBlock(raw, platform);
     if (!block) continue;
     const stored = block.rewardFilter;
@@ -583,6 +585,26 @@ function migrateToV12(raw: Record<string, unknown>, diagnose: Diagnose): Record<
     filter.favouriteKinds = [];
     filter.kinds = [];
   }
+  return raw;
+}
+
+// A Twitch watch order saved before the Alienware Arena provider existed would
+// get it appended last, behind the Watchlist, which nearly always has a live
+// channel, so the provider would never run. It takes the place the default
+// order gives it instead: right after the other Twitch Extension providers. An
+// order that names neither keeps the usual rule, the new source goes last.
+// Normalization drops anything else that is wrong with the list, as before.
+function migrateToV13(raw: Record<string, unknown>, _diagnose: Diagnose): Record<string, unknown> {
+  const block = platformBlock(raw, "twitch");
+  const priority = block?.watchSourcePriority;
+  if (!block || !Array.isArray(priority) || priority.includes("alienware")) return raw;
+  const after = Math.max(priority.lastIndexOf("fortnite"), priority.lastIndexOf("nopixel"));
+  if (after < 0) return raw;
+  block.watchSourcePriority = [
+    ...priority.slice(0, after + 1),
+    "alienware",
+    ...priority.slice(after + 1),
+  ];
   return raw;
 }
 

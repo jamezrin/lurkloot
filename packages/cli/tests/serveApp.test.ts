@@ -87,9 +87,11 @@ afterEach(async () => {
   plane = undefined;
 });
 
-async function start(options: { token?: string; appRoot?: string | undefined } = {}) {
+async function start(
+  options: { host?: string; token?: string; appRoot?: string | undefined } = {},
+) {
   plane = await startControlPlane({
-    host: "127.0.0.1",
+    host: options.host ?? "127.0.0.1",
     port: 0,
     ...(options.token ? { token: options.token } : {}),
     ...("appRoot" in options
@@ -103,6 +105,7 @@ async function start(options: { token?: string; appRoot?: string | undefined } =
       id: "default",
       version: "test",
       platforms: {} as never,
+      notificationChannels: { discord: { environmentFields: [] } },
     }),
   });
   return plane.port;
@@ -243,6 +246,14 @@ describe("serve's app UI", () => {
     ).toBe(200);
   });
 
+  it("says why instead of serving the page when no token could let the client in", async () => {
+    const port = await start({ host: "0.0.0.0" });
+    expect((await send(port, "/")).text).toBe(INDEX);
+    const reply = await send(port, "/", { headers: { host: "nas.local" } });
+    expect(reply.status).toBe(403);
+    expect(reply.text).toContain("Open the server by its IP address");
+  });
+
   it("refuses a foreign Host for the page too (DNS rebinding)", async () => {
     const port = await start();
     const reply = await send(port, "/", { headers: { host: "attacker.example:8420" } });
@@ -260,7 +271,12 @@ describe("serve's app UI", () => {
       appRoot: root,
       logger: quiet,
       handleMessage: async () => null,
-      describeSession: async () => ({ id: "default", version: "test", platforms: {} as never }),
+      describeSession: async () => ({
+        id: "default",
+        version: "test",
+        platforms: {} as never,
+        notificationChannels: { discord: { environmentFields: [] } },
+      }),
     });
     const post = (host: string) =>
       new Promise<number>((resolveStatus, rejectStatus) => {

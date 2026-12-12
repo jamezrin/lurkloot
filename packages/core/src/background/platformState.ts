@@ -51,6 +51,7 @@ export const SCHEDULER_STATE_MERGE = {
   manualClosePause: "optionalPlatform",
   gamification: "optionalPlatform",
   accountProgress: "optionalPlatform",
+  watchlistStatus: "optionalPlatform",
   campaignSearchBackoffs: "optionalPlatform",
   deadlineInfeasibleRewardIds: "optionalPlatform",
   watchStreaks: "watchStreaks",
@@ -61,6 +62,9 @@ export const SCHEDULER_STATE_MERGE = {
   // Written only by the farming-session reconcile, as a whole-state commit; a
   // platform tick never owns it.
   farmingSessions: "global",
+  // Written by the user's removals and by dropRemovedCampaigns, which every
+  // commit runs on the merged state. A tick's copy may predate a removal.
+  removedCampaigns: "global",
 } as const satisfies Record<
   keyof SchedulerState,
   "platform" | "optionalPlatform" | "watchStreaks" | "newestTimestamp" | "global"

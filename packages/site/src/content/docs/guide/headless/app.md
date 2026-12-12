@@ -1,0 +1,65 @@
+---
+title: The CLI web app
+description: Manage the CLI from a browser page with the same views as the extension popup.
+sidebar:
+  order: 6
+---
+
+`lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click the account at the bottom of the sidebar, then **Manage accounts**. The same menu switches between Twitch and Kick.
+
+Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
+
+## Opening it
+
+Start `lurkloot serve`, or the Docker Compose setup in [Run the CLI with Docker](/guide/headless/docker), and open `http://127.0.0.1:8420/` on the same machine.
+
+If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setup sets), the page asks for it once. It is kept in that browser tab only.
+
+## What is different from the popup
+
+- No tab settings, no auto-start and no in-page panel. The CLI has no browser.
+- The language is chosen per browser, in the app.
+- Activity has no Diagnostics tab. To save diagnostics for a bug report, see [Report a problem](/guide/troubleshooting/report-a-problem#from-the-cli).
+
+## Opening it from another machine
+
+By default the app only answers on the machine it runs on. To reach it from elsewhere:
+
+- An access token is required, unless you [trust your own network](#skipping-the-token-on-your-own-network). `serve` will not listen on other addresses without one of the two, unless you [turn the check off](#turning-the-check-off). Set the token in `LURKLOOT_SERVE_TOKEN` (at least 16 characters).
+- Start it with `--host 0.0.0.0` (or the address the proxy connects to), plus the token. Docker already does this. Left on its default address, `serve` turns away requests that arrive under another name, so the app will not load through a proxy.
+- Put it behind a reverse proxy that serves HTTPS, such as Caddy or Traefik, so the token is never sent in the clear. With nginx, add `proxy_set_header Host $http_host;`.
+- Keep the plain HTTP port itself closed to other machines, for example with a firewall, so the only way in is through the proxy.
+
+Do not expose it to the internet without HTTPS and a token. Anyone who can use it can change your settings and sign-ins.
+
+## Skipping the token on your own network
+
+List the devices that need no token in `LURKLOOT_SERVE_TRUSTED_NETWORKS`, as addresses or ranges separated by commas:
+
+```bash
+LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
+```
+
+Then open the app by the machine's IP address, such as `http://192.168.1.10:8420/`.
+
+Every device in that range can change your settings and sign you in or out, so only list a network where you trust everyone.
+
+- Use the IP address, not a name such as `nas.local`. Under a name the app still needs the token.
+- Through a reverse proxy the app still needs the token. Do not list the proxy's own address.
+- Set a token as well if you also open the app from elsewhere. Devices outside the list are asked for it, or turned away if there is none.
+
+With Docker Compose, download the current `compose.yaml`, add the variable as a line in `.env` next to the token, and change `"127.0.0.1:8420:8420"` to `"8420:8420"` under `ports:`. Then run `docker compose up -d` again. If the app still asks for the token, Docker is hiding your devices' addresses, which Docker Desktop and rootless Docker can do. Keep using the token there: listing Docker's own address would let in everyone who can reach the port.
+
+## Turning the check off
+
+To need no token from anyone, set `LURKLOOT_SERVE_INSECURE=1`:
+
+```bash
+LURKLOOT_SERVE_INSECURE=1 lurkloot serve --host 0.0.0.0
+```
+
+The app then also opens under a name such as `nas.local`, and through a reverse proxy. Any token or list of trusted devices you set is ignored.
+
+Anyone who can reach that address can change your settings and sign you in or out, and a harmful web page you visit may be able to as well. List your own network instead if you can. Use this only when something else controls who gets in, such as a proxy with its own sign-in, and never open the port to the internet.
+
+With Docker Compose, add the line to `.env` and change the port as described above.

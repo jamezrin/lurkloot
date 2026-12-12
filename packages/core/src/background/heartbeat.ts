@@ -1,9 +1,10 @@
-import type {
-  EngineSettings,
-  Platform,
-  SchedulerState,
-  TablessHeartbeatCadence,
-  WatchSession,
+import {
+  type EngineSettings,
+  PLATFORMS,
+  type Platform,
+  type SchedulerState,
+  type TablessHeartbeatCadence,
+  type WatchSession,
 } from "@lurkloot/shared/models";
 import type { EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import { isFarmingActive } from "@lurkloot/shared/settings";
@@ -13,6 +14,7 @@ import {
   hydrateManagedPageContextTabs,
 } from "../core/tabRegistry";
 import type { PlatformAdapter } from "../platforms/adapter";
+import { pausedBySchedule } from "../core/watchPause";
 import type { TablessWatchController, WatchContext } from "../core/tablessWatch";
 import {
   heartbeatContextKey,
@@ -23,7 +25,6 @@ import {
   validTablessHeartbeatCadence,
 } from "../core/heartbeatCadence";
 import {
-  PLATFORMS,
   WATCH_ALARM_NAME,
   WATCH_ALARM_PERIOD_MINUTES,
   WATCH_ALARM_SUSTAIN_PERIOD_MINUTES,
@@ -310,6 +311,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
         const adapter = adapters[platform];
         const wantsTabless =
           settings.platform[platform].enabled
+          && !pausedBySchedule(settings)
           && state.authHealth[platform].status === "healthy"
           && session.status === "watching"
           && session.watchMode === "tabless"
@@ -602,6 +604,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     const contextKey = heartbeatContextKey(session);
     const wantsTabless =
       settings.platform[platform].enabled
+      && !pausedBySchedule(settings)
       && state.authHealth[platform].status === "healthy"
       && session.status === "watching"
       && session.watchMode === "tabless"

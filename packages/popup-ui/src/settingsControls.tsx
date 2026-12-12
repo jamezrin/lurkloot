@@ -1,10 +1,9 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { Ban, ChevronDown, Lock, Minus, Plus } from "lucide-react";
+import { Ban, ChevronDown, Minus, Plus } from "lucide-react";
 import { NumberField } from "@base-ui/react/number-field";
-import type { ExtensionSettings } from "@lurkloot/shared/models";
-import { COLLAPSED_SETTINGS_SECTIONS_KEY } from "./constants";
-import { usePopupRuntime, useT } from "./context";
+import { useCollapsedSettingsSectionState } from "./collapsedSettingsSections";
+import { useT } from "./context";
 import { SearchBox, Toggle, cn } from "./primitives";
 import { Dropdown } from "./dropdown";
 import { Tip } from "./tooltip";
@@ -32,37 +31,10 @@ export function SettingsSection({
   collapsible?: boolean;
   children: React.ReactNode;
 }) {
-  const { adapter, preview } = usePopupRuntime();
-  const [collapsed, setCollapsed] = useState(false);
+  const { isCollapsed, setCollapsed } = useCollapsedSettingsSectionState();
+  const collapsed = isCollapsed(id);
   const sectionRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (preview || !collapsible) return;
-    let mounted = true;
-    void adapter.getStorage(COLLAPSED_SETTINGS_SECTIONS_KEY).then((stored) => {
-      if (!mounted) return;
-      const map = stored[COLLAPSED_SETTINGS_SECTIONS_KEY] as
-        | Record<string, boolean | undefined>
-        | undefined;
-      setCollapsed(map?.[id] === true);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [adapter, preview, id, collapsible]);
-
-  function toggleCollapsed(): void {
-    const nextCollapsed = !collapsed;
-    setCollapsed(nextCollapsed);
-    if (preview) return;
-    void adapter.getStorage(COLLAPSED_SETTINGS_SECTIONS_KEY).then((stored) => {
-      const map =
-        (stored[COLLAPSED_SETTINGS_SECTIONS_KEY] as Record<string, boolean> | undefined) ?? {};
-      const next = { ...map, [id]: nextCollapsed };
-      void adapter.setStorage({ [COLLAPSED_SETTINGS_SECTIONS_KEY]: next });
-    });
-  }
 
   const expanded = !collapsible || forceExpanded || !collapsed;
 
@@ -83,7 +55,7 @@ export function SettingsSection({
     <span className="flex min-w-0 items-center gap-1.5">
       <span
         data-settings-section-title
-        className="font-display text-[12.5px] font-bold leading-tight text-zinc-900 dark:text-zinc-50"
+        className="font-display text-label font-bold leading-tight text-zinc-900 dark:text-zinc-50"
       >
         {title}
       </span>
@@ -117,7 +89,7 @@ export function SettingsSection({
           <div className="py-1.5">
             {headingText}
             {description ? (
-              <span className="mt-1 block text-[10.5px] leading-snug text-zinc-500 dark:text-zinc-400">
+              <span className="mt-1 block text-meta leading-snug text-zinc-500 dark:text-zinc-400">
                 {description}
               </span>
             ) : null}
@@ -126,7 +98,7 @@ export function SettingsSection({
           <button
             type="button"
             aria-expanded={expanded}
-            onClick={toggleCollapsed}
+            onClick={() => setCollapsed(id, !collapsed)}
             className={cn(
               "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 rounded-lg py-1.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
               !expanded && "@[520px]:grid-cols-[8.5rem_minmax(0,1fr)_auto] @[520px]:gap-x-5",
@@ -136,7 +108,7 @@ export function SettingsSection({
             {description ? (
               <span
                 className={cn(
-                  "col-start-1 row-start-2 mt-1 block min-w-0 text-[10.5px] leading-snug text-zinc-500 dark:text-zinc-400",
+                  "col-start-1 row-start-2 mt-1 block min-w-0 text-meta leading-snug text-zinc-500 dark:text-zinc-400",
                   !expanded && "@[520px]:col-start-2 @[520px]:row-start-1 @[520px]:mt-0.5 truncate",
                 )}
               >
@@ -191,11 +163,11 @@ export function SettingsGroup({
       {/* Sticks below the section header while the group's rows scroll past;
         at full width the header sits in its own column, so it sticks at the top. */}
       <div className="@[520px]:top-0 sticky top-[var(--settings-section-header-height,0px)] z-[5] mb-0.5 flex items-center gap-1.5 bg-zinc-50 py-0.5 dark:bg-zinc-950">
-        <span className="text-[12.5px] font-semibold text-zinc-900 dark:text-zinc-50">{title}</span>
+        <span className="text-label font-semibold text-zinc-900 dark:text-zinc-50">{title}</span>
         {badge}
       </div>
       {description ? (
-        <p className="mb-1.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+        <p className="mb-1.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
           {description}
         </p>
       ) : null}
@@ -227,24 +199,6 @@ export function SettingsSearchBox({
   );
 }
 
-export function AdvancedSettingsSwitch({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange(value: boolean): void;
-}) {
-  const t = useT();
-  return (
-    <div className="flex items-center justify-between gap-3 px-1">
-      <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-        {t("settingsShowAdvancedTitle")}
-      </span>
-      <Toggle checked={checked} onChange={onChange} label={t("settingsShowAdvancedTitle")} />
-    </div>
-  );
-}
-
 export function SettingRow({
   title,
   description,
@@ -273,10 +227,8 @@ export function SettingRow({
         )}
       >
         <div className="min-w-0">
-          <div className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">
-            {title}
-          </div>
-          <div className="mt-0.5 max-w-[46ch] text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+          <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">{title}</div>
+          <div className="mt-0.5 max-w-[60ch] text-body leading-snug text-zinc-500 dark:text-zinc-400">
             {description}
           </div>
         </div>
@@ -298,10 +250,10 @@ export function ForgetExcludedCampaignsRow({
   return (
     <div className="flex items-center gap-3 py-2.5">
       <div className="min-w-0 flex-1">
-        <div className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">
+        <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">
           {t("forgetExcludedTitle")}
         </div>
-        <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+        <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
           {t("forgetExcludedDescription")}
         </div>
       </div>
@@ -310,7 +262,7 @@ export function ForgetExcludedCampaignsRow({
         disabled={disabled}
         onClick={() => void onForget()}
         className={cn(
-          "flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
+          "flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-body font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
           disabled
             ? "border-zinc-200 text-zinc-300 dark:border-zinc-800 dark:text-zinc-700"
             : "border-red-500/30 text-red-600 hover:border-red-500/60 hover:bg-red-500/5 dark:text-red-400",
@@ -352,7 +304,7 @@ export function SelectControl<T extends string>({
         onChange={onChange}
         disabled={disabled}
         title={disabled ? disabledReason : undefined}
-        className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 hover:border-zinc-300 focus-visible:border-[var(--accent-ring)] aria-expanded:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600"
+        className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-body font-semibold text-zinc-700 hover:border-zinc-300 focus-visible:border-[var(--accent-ring)] aria-expanded:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600"
       />
     </div>
   );
@@ -379,10 +331,8 @@ export function SelectSettingRow<T extends string>({
     <Tip label={disabled ? disabledReason : undefined}>
       <div className={cn("flex items-center gap-4 py-2.5", disabled && "opacity-60")}>
         <div className="min-w-0 flex-1">
-          <div className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">
-            {title}
-          </div>
-          <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+          <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">{title}</div>
+          <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
             {description}
           </div>
         </div>
@@ -435,10 +385,8 @@ export function NumberSettingRow({
     <Tip label={disabled ? disabledReason : undefined}>
       <div className={cn("flex items-center gap-3 py-2.5", disabled && "opacity-60")}>
         <div className="min-w-0 flex-1">
-          <div className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">
-            {title}
-          </div>
-          <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+          <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">{title}</div>
+          <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
             {description}
           </div>
         </div>
@@ -462,13 +410,13 @@ export function NumberSettingRow({
           }}
           className={cn("shrink-0", disabled && "cursor-not-allowed")}
         >
-          <NumberField.Group className="flex items-center gap-0.5 rounded-lg border border-zinc-200 bg-white p-0.5 text-[11px] font-semibold text-zinc-500 focus-within:border-[var(--accent-ring)] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+          <NumberField.Group className="flex items-center gap-0.5 rounded-lg border border-zinc-200 bg-white p-0.5 text-body font-semibold text-zinc-500 focus-within:border-[var(--accent-ring)] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
             <NumberField.Decrement aria-label={`${title} −`} className={stepButton}>
               <Minus size={11} aria-hidden />
             </NumberField.Decrement>
             <NumberField.Input
               aria-label={title}
-              className="w-9 bg-transparent text-center text-xs font-semibold tabular text-zinc-900 outline-none dark:text-zinc-100"
+              className="w-9 bg-transparent text-center text-label leading-4 font-semibold tabular text-zinc-900 outline-none dark:text-zinc-100"
             />
             <NumberField.Increment aria-label={`${title} +`} className={stepButton}>
               <Plus size={11} aria-hidden />
@@ -497,8 +445,8 @@ export function SettingsLinkRow({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5">
       <div className="min-w-0">
-        <div className="text-[12.5px] font-semibold text-zinc-800 dark:text-zinc-100">{title}</div>
-        <div className="mt-0.5 max-w-[46ch] text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+        <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">{title}</div>
+        <div className="mt-0.5 max-w-[60ch] text-body leading-snug text-zinc-500 dark:text-zinc-400">
           {description}
         </div>
       </div>
@@ -507,7 +455,7 @@ export function SettingsLinkRow({
           type="button"
           data-settings-link
           onClick={onClick}
-          className="shrink-0 rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-text)] outline-none hover:border-[var(--accent-ring)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:border-zinc-700"
+          className="shrink-0 rounded-full border border-zinc-200 px-2.5 py-1 text-body font-semibold text-[var(--accent-text)] outline-none hover:border-[var(--accent-ring)] focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:border-zinc-700"
         >
           {action}
         </button>

@@ -58,7 +58,7 @@ function settingsWithMarks(marks: string[]): ExtensionSettings {
 
 function view(campaign: DropCampaign, marks: string[] = []): CampaignView {
   const settings = settingsWithMarks(marks);
-  return campaignViewFromCampaign(campaign, 0, idleSession, false, {
+  return campaignViewFromCampaign(campaign, idleSession, false, {
     skipUnfinishableRewards: settings.skipUnfinishableRewards,
     deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
     settings,

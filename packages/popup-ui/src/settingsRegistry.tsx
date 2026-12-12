@@ -1,3 +1,4 @@
+import { ThemePicker } from "./themes/appearance";
 import type React from "react";
 import type {
   CategorySelection,
@@ -24,6 +25,14 @@ import {
   SettingsLinkRow,
 } from "./settingsControls";
 import { PlatformExcludedChannels } from "./settingsPlatform";
+import { WatchPauseScheduleSettings } from "./watchPauseSettings";
+import { NotificationChannelSettings } from "./notificationChannelSettings";
+import {
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+  type NotificationChannelId,
+  type NotificationSettingsPatch,
+} from "@lurkloot/shared/notificationChannels";
 import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
 import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriority";
@@ -69,16 +78,19 @@ export interface SettingsRegistryContext {
   // What the host supports. Entries that need a missing capability are left
   // out, and groups they empty with them. Omitted means every capability.
   hostCapabilities?: Readonly<PopupHostCapabilities>;
+  // Per notification channel, the fields the host sets itself, which are
+  // read-only here.
+  hostManagedNotificationFields?: Partial<Record<NotificationChannelId, readonly string[]>>;
 }
 
-export interface SettingsEntryDef extends SettingsEntryNode {
+interface SettingsEntryDef extends SettingsEntryNode {
   render(): React.ReactNode;
   // The host capability this setting depends on. Without it the entry is not
   // in the tree at all, so neither the view nor search can reach it.
   requires?: PopupHostCapability;
 }
 
-export interface SettingsGroupDef extends SettingsGroupNode<SettingsEntryDef> {
+interface SettingsGroupDef extends SettingsGroupNode<SettingsEntryDef> {
   // Set only by groups whose whole body is a single editor. The group header
   // then carries the editor's subtitle and count, so the editor renders bare
   // rather than repeating the heading inside a nested card.
@@ -180,6 +192,19 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ),
           },
           {
+            id: "general.appearance.theme",
+            titleKey: "themeAppearance",
+            descriptionKey: "themeMode",
+            searchKeys: [
+              "themeSystem",
+              "themeLight",
+              "themeDark",
+              "themeAlwaysLight",
+              "themeAlwaysDark",
+            ],
+            render: () => <ThemePicker />,
+          },
+          {
             id: "general.appearance.autoStart",
             requires: "extensionPreferences",
             titleKey: "autoStartTitle",
@@ -204,6 +229,17 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 description={t("pauseManualDescription")}
                 checked={settings.pauseOnManualWatch}
                 onChange={setFlag("pauseOnManualWatch")}
+              />
+            ),
+          },
+          {
+            id: "general.appearance.watchPause",
+            titleKey: "watchPauseTitle",
+            descriptionKey: "watchPauseDescription",
+            render: () => (
+              <WatchPauseScheduleSettings
+                schedule={settings.watchPauseSchedule}
+                onChange={(watchPauseSchedule) => onSettingsChange({ watchPauseSchedule })}
               />
             ),
           },
@@ -268,6 +304,27 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
               />
             ),
           },
+          // One entry per notification channel, drawn from its spec.
+          ...NOTIFICATION_CHANNEL_IDS.map(
+            (id): SettingsEntryDef => ({
+              id: `general.notifications.${id}`,
+              requires: "notificationChannels",
+              titleKey: NOTIFICATION_CHANNELS[id].titleKey,
+              descriptionKey: NOTIFICATION_CHANNELS[id].descriptionKey,
+              render: () => (
+                <NotificationChannelSettings
+                  spec={NOTIFICATION_CHANNELS[id]}
+                  config={settings.notifications[id]}
+                  managedFields={ctx.hostManagedNotificationFields?.[id] ?? []}
+                  onChange={(patch) =>
+                    onSettingsChange({
+                      notifications: { [id]: patch } as NotificationSettingsPatch,
+                    })
+                  }
+                />
+              ),
+            }),
+          ),
         ],
       },
       {

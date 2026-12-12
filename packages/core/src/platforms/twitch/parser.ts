@@ -3,6 +3,7 @@ import type {
   DropCampaign,
   DropReward,
   RewardBenefit,
+  RewardBenefitType,
 } from "@lurkloot/shared/models";
 import { twitchCategoryDropsUrl } from "@lurkloot/shared/categories";
 import {
@@ -438,13 +439,14 @@ function parseTwitchReward(
     name: benefits[0]?.name ?? reward.name ?? `Reward ${reward.id}`,
     imageUrl: benefits[0]?.imageAssetURL,
     benefitIds: benefits.map((benefit) => benefit.id).filter((id): id is string => Boolean(id)),
-    benefitType: benefits[0]?.distributionType,
     benefits: benefits.map(
       (benefit): RewardBenefit => ({
         ...(benefit.id ? { id: benefit.id } : {}),
         ...(benefit.name ? { name: benefit.name } : {}),
         ...(benefit.imageAssetURL ? { imageUrl: benefit.imageAssetURL } : {}),
-        ...(benefit.distributionType ? { distributionType: benefit.distributionType } : {}),
+        ...(twitchBenefitType(benefit.distributionType)
+          ? { type: twitchBenefitType(benefit.distributionType) }
+          : {}),
       }),
     ),
     requiredMinutes,
@@ -745,4 +747,29 @@ export function withCampaignStatus(
 
 export function campaignHasClaimableReward(campaign: DropCampaign): boolean {
   return campaign.rewards.some((reward) => reward.status === "claimable");
+}
+
+// Box art URLs come back with `{width}x{height}` placeholders, which Twitch
+// answers with its missing-art image unless they are filled in; size them for
+// the small picker avatar.
+export function twitchBoxArtUrl(boxArtURL: string | undefined): string | undefined {
+  if (!boxArtURL) return undefined;
+  return boxArtURL.replace("{width}", "144").replace("{height}", "192");
+}
+
+// Twitch's DropsReward.distributionType in LurkLoot's vocabulary
+// (RewardBenefitType). A type Twitch adds later is "unknown"; a benefit Twitch
+// did not type stays untyped. The only place Twitch's type names are read
+// outside Twitch-only rules such as requiresTwitchAccountLink.
+const TWITCH_BENEFIT_TYPES: Readonly<Record<string, RewardBenefitType>> = {
+  BADGE: "badge",
+  EMOTE: "emote",
+  CODE: "code",
+  DIRECT_ENTITLEMENT: "item",
+  POOL: "pool",
+};
+
+export function twitchBenefitType(type: string | null | undefined): RewardBenefitType | undefined {
+  if (!type) return undefined;
+  return TWITCH_BENEFIT_TYPES[type] ?? "unknown";
 }

@@ -219,9 +219,9 @@ function spotlightStyle(rect: Rect): React.CSSProperties {
 }
 
 const secondaryButton =
-  "rounded-lg px-2.5 py-1 text-[11px] font-semibold text-zinc-600 outline-none transition-colors hover:bg-black/5 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-zinc-100";
+  "rounded-lg px-2.5 py-1 text-body font-semibold text-zinc-600 outline-none transition-colors hover:bg-black/5 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-zinc-100";
 const primaryButton =
-  "rounded-lg px-3 py-1 text-[11px] font-semibold text-[var(--accent-contrast)] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]";
+  "rounded-lg px-3 py-1 text-body font-semibold text-[var(--accent-contrast)] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]";
 
 /** The onboarding tour drawn over the popup frame: a scrim with a cut-out
  * around the step's target, a second one around the rail entry of the step's
@@ -388,18 +388,18 @@ export function OnboardingOverlay({
           <p
             data-tour-progress
             aria-live="polite"
-            className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-500 tabular-nums dark:text-zinc-400"
+            className="mb-1 text-meta font-semibold uppercase tracking-wide text-zinc-500 tabular-nums dark:text-zinc-400"
           >
             {t("tourProgress", [String(index + 1), String(TOUR_STEPS.length)])}
           </p>
         ) : null}
         <h2
           id={titleId}
-          className="text-[13px] font-semibold leading-tight text-zinc-900 dark:text-zinc-100"
+          className="text-title font-semibold leading-tight text-zinc-900 dark:text-zinc-100"
         >
           {t(title)}
         </h2>
-        <p id={bodyId} className="mt-1 text-[11px] leading-snug text-zinc-600 dark:text-zinc-300">
+        <p id={bodyId} className="mt-1 text-body leading-snug text-zinc-600 dark:text-zinc-300">
           {t(body)}
         </p>
         <div className="mt-3 flex items-center gap-1.5">

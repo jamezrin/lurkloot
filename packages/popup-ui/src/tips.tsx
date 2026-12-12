@@ -80,7 +80,7 @@ export function TipsBanner({
 
   const tip = tips[tipIndex] ?? tips[0];
   return (
-    <div className="flex items-start gap-2 rounded-[10px] border border-zinc-200 bg-white px-2.5 py-2 text-[11px] dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="flex items-start gap-2 rounded-[10px] border border-zinc-200 bg-white px-2.5 py-2 text-body dark:border-zinc-800 dark:bg-zinc-900">
       <Info size={13} className="mt-0.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
       <AnimatePresence mode="wait" initial={false}>
         <motion.p

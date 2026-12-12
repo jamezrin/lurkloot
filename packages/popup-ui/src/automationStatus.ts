@@ -5,23 +5,26 @@ import type {
   WatchSession,
 } from "@lurkloot/shared/models";
 
-export type AutomationPresentationState =
+type AutomationPresentationState =
   | "starting"
   | "stopping"
   | "paused"
   | "paused_tab_closed"
+  | "paused_scheduled"
   | "running"
   | "checking"
   | "needs_sign_in"
   | "blocked"
   | "unavailable";
 
-export type AutomationTone = "muted" | "accent" | "warning" | "danger";
+type AutomationTone = "muted" | "accent" | "warning" | "danger";
 
 export interface AutomationPresentation {
   state: AutomationPresentationState;
   badgeKey: string;
   detailKey?: string;
+  // Substitutions for detailKey's placeholders.
+  detailArgs?: string[];
   tone: AutomationTone;
   operational: boolean;
   action?: AutomationAction;
@@ -31,12 +34,12 @@ export interface AutomationPresentation {
   manualWatchChannel?: { name: string; url?: string };
 }
 
-export type AutomationAction =
+type AutomationAction =
   | { kind: "link"; labelKey: "signInToTwitch" | "signInToKick"; url: string }
   // Undoes a pause the user caused by closing the managed watch tab.
   | { kind: "resume"; labelKey: "resumeFarming" };
 
-export const AUTH_SIGN_IN_URLS: Record<Platform, string> = {
+const AUTH_SIGN_IN_URLS: Record<Platform, string> = {
   twitch: "https://www.twitch.tv/login",
   kick: "https://kick.com/login",
 };
@@ -49,6 +52,7 @@ export function automationPresentation({
   session,
   manualClosePaused = false,
   manualWatch,
+  scheduledResume,
 }: {
   platform: Platform;
   enabled: boolean;
@@ -60,6 +64,9 @@ export function automationPresentation({
   // state: the record can outlive the pause it explained, and the session's own
   // reason code is the thing that says farming is paused for this reason.
   manualWatch?: ManualWatchState;
+  // When the daily watch pause ends, formatted for display. Read only while
+  // the session says the schedule paused it.
+  scheduledResume?: string;
 }): AutomationPresentation {
   if (pending) {
     return enabled
@@ -85,6 +92,20 @@ export function automationPresentation({
     case "healthy": {
       if (session?.status === "starting") {
         return presentation("starting", "automationStarting", "startingAutomation");
+      }
+      // The daily watch pause (#1162). The session's reason code is what says
+      // the engine paused for it; the resume time comes from the settings.
+      if (session?.status === "paused" && session?.reasonCode === "scheduled_pause") {
+        return scheduledResume
+          ? {
+              ...presentation(
+                "paused_scheduled",
+                "automationPausedSchedule",
+                "scheduledPauseResumeDetail",
+              ),
+              detailArgs: [scheduledResume],
+            }
+          : presentation("paused_scheduled", "automationPausedSchedule", "scheduledPauseDetail");
       }
       if (session?.status === "paused" && session?.reasonCode === "manual_watch") {
         const channel = manualWatch?.channel;

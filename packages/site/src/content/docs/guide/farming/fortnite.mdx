@@ -1,0 +1,38 @@
+---
+title: Fortnite
+description: Fortnite rewards are paused because Twitch removed the Fortnite extension.
+sidebar:
+  order: 10
+support:
+  extension: "no"
+  cli: "no"
+  note: Paused. Twitch removed the Fortnite extension, so there is nothing to collect.
+---
+
+## Paused
+
+Twitch has removed the Fortnite extension, and its service is gone. Lurkloot no longer shows Fortnite in the popup or the CLI's app, and does not try to collect anything for it.
+
+If you had it on, your choice is kept, and nothing else changes. Should the extension come back, Fortnite can return in an update without you setting it up again.
+
+The rest of this page describes how it worked.
+
+## What it did
+
+- Found a live Fortnite stream that had the extension, and watched it in the background.
+- Collected sprites as they appeared and earned the rewards for each phase. Each confirmed capture showed in Activity.
+- When there was nothing left to collect, it let other sources take over and checked back later.
+
+## Settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Allow Fortnite takeovers** | Off | Started eligible takeovers during interactive phases. |
+
+## In the CLI
+
+The CLI's app no longer shows Fortnite either. A `"fortnite"` block left in [`config.json`](/guide/headless/config) is still read without errors, but it does nothing while Fortnite is paused.
+
+## Things to know
+
+- Fortnite keeps its place in your [watch-source order](/guide/choosing/watch-source-priority) while it is paused, but it is skipped and not shown.

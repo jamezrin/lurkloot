@@ -1,6 +1,11 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  DeviceLoginAnswer,
+  DeviceLoginView,
+  PlatformAuthHealthView,
+} from "@lurkloot/shared/controlPlane";
 import {
   AccountsView,
   DEVICE_LOGIN_POLL_MS,
@@ -8,7 +13,12 @@ import {
   describeAuthError,
 } from "../src/accounts";
 import { ControlPlaneError } from "../src/api";
-import { type AuthApi, createAuthApi, type DeviceLogin } from "../src/auth";
+import { type AuthApi, createAuthApi } from "../src/auth";
+import {
+  DESKTOP_HOST_PROPERTY,
+  SIGN_IN_WINDOW_FRAGMENT,
+  TWITCH_SIGN_IN_EVENT,
+} from "../src/desktopHost";
 import { resetFixture } from "../fixture/controlPlane";
 import { fixtureClient } from "./helpers";
 import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
@@ -43,6 +53,9 @@ async function mountAccounts() {
   document.body.innerHTML = '<div id="root"></div>';
   const client = fixtureClient();
   const api = createAuthApi(client);
+  // The fixture starts signed in to Twitch, which hides the ways to sign in.
+  await api.logout("twitch");
+  client.calls.length = 0;
   const adapter = { ...createDemoPopupAdapter(), openLink: vi.fn() };
   const container = document.getElementById("root")!;
   await act(async () => {
@@ -63,6 +76,33 @@ async function mountAccounts() {
     ).toBe("missing_credentials"),
   );
   return { container, client, adapter };
+}
+
+/** The view over a serve whose accounts both answer with `auth`. */
+async function mountStatus(auth: PlatformAuthHealthView, answers: Partial<AuthApi> = {}) {
+  const api = {
+    ...answers,
+    status: async () => ({
+      platforms: {
+        twitch: { auth: { ...auth }, deviceLogin: null },
+        kick: { auth: { ...auth }, deviceLogin: null },
+      },
+    }),
+  } as unknown as AuthApi;
+  document.body.innerHTML = '<div id="root"></div>';
+  const container = document.getElementById("root")!;
+  const adapter = { ...createDemoPopupAdapter(), openLink: vi.fn() };
+  await act(async () => {
+    root = createRoot(container);
+    root.render(
+      <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+        <I18nContext.Provider value={i18n}>
+          <AccountsView api={api} />
+        </I18nContext.Provider>
+      </PopupRuntimeContext.Provider>,
+    );
+  });
+  return { container };
 }
 
 function type(input: HTMLInputElement, value: string) {
@@ -88,7 +128,7 @@ describe("Accounts", () => {
     await act(async () => type(input, address));
     await act(async () => submit.click());
     await vi.waitFor(() =>
-      expect(container.querySelector('[data-account-notice="ok"]')?.textContent).toContain(
+      expect(container.querySelector("[data-account-signed-in]")?.textContent).toContain(
         "fixture_viewer",
       ),
     );
@@ -100,6 +140,137 @@ describe("Accounts", () => {
     expect(container.innerHTML).not.toContain("abc123def456");
     expect(JSON.stringify({ ...localStorage })).not.toContain("abc123def456");
     expect(JSON.stringify({ ...sessionStorage })).not.toContain("abc123def456");
+  });
+
+  it("shows the account instead of the ways to sign in once signed in, and back after signing out", async () => {
+    const { container } = await mountAccounts();
+    const twitch = container.querySelector('[data-account="twitch"]')!;
+    expect(twitch.querySelector("[data-account-signed-in]")).toBeNull();
+    expect(twitch.querySelector("[data-account-logout]")).toBeNull();
+
+    const input = twitch.querySelector<HTMLInputElement>("[data-browser-login-address]")!;
+    await act(async () => type(input, "https://www.twitch.tv/#access_token=abc123def456"));
+    await act(async () =>
+      twitch.querySelector<HTMLButtonElement>("[data-browser-login-submit]")!.click(),
+    );
+    await vi.waitFor(() =>
+      expect(twitch.querySelector("[data-account-signed-in]")?.textContent).toBe(
+        "appTwitchBrowserLoginDoneAs:fixture_viewer",
+      ),
+    );
+    expect(twitch.querySelector("[data-browser-login-address]")).toBeNull();
+    expect(twitch.querySelector("[data-device-login]")).toBeNull();
+    // The other platform is still signed out.
+    expect(container.querySelector('[data-device-login="kick"]')).not.toBeNull();
+
+    await act(async () =>
+      twitch.querySelector<HTMLButtonElement>("[data-account-logout]")!.click(),
+    );
+    await vi.waitFor(() =>
+      expect(twitch.querySelector("[data-browser-login-address]")).not.toBeNull(),
+    );
+    expect(twitch.querySelector("[data-account-signed-in]")).toBeNull();
+    expect(twitch.querySelector('[data-account-notice="ok"]')?.textContent).toBe(
+      "appAccountSignedOutDone",
+    );
+  });
+
+  it.each([
+    ["invalid_credentials", false],
+    ["unavailable", true],
+    ["checking", true],
+  ] as const)(
+    "with a saved sign-in that is %s, shows it as signed in: %s",
+    async (status, kept) => {
+      const { container } = await mountStatus({
+        status,
+        credential: { present: true, source: "stored", status: "checking" },
+      });
+      for (const platform of ["twitch", "kick"]) {
+        const card = container.querySelector(`[data-account="${platform}"]`)!;
+        expect(Boolean(card.querySelector("[data-account-signed-in]"))).toBe(kept);
+        expect(Boolean(card.querySelector("[data-device-login]"))).toBe(!kept);
+        expect(card.querySelector("[data-account-logout]")).not.toBeNull();
+      }
+    },
+  );
+
+  // A platform that is off is not probed, so its last check can predate a
+  // sign-in or sign-out: what is saved decides then.
+  it.each([
+    ["missing_credentials", "stored", "healthy"],
+    ["healthy", "none", "missing_credentials"],
+  ] as const)(
+    "goes by the saved sign-in when the last check (%s) predates it (%s)",
+    async (status, source, shown) => {
+      const { container } = await mountStatus({
+        status,
+        credential: {
+          present: source === "stored",
+          source,
+          status: source === "stored" ? "checking" : "missing_credentials",
+        },
+      });
+      const card = container.querySelector('[data-account="kick"]')!;
+      expect(card.querySelector("[data-account-status]")?.getAttribute("data-account-status")).toBe(
+        shown,
+      );
+      expect(Boolean(card.querySelector("[data-account-signed-in]"))).toBe(source === "stored");
+    },
+  );
+
+  it("says it cannot check when the saved sign-ins cannot be read", async () => {
+    const { container } = await mountStatus({
+      status: "healthy",
+      credential: { present: false, source: "none", status: "unavailable" },
+    });
+    expect(
+      container
+        .querySelector('[data-account="kick"] [data-account-status]')
+        ?.getAttribute("data-account-status"),
+    ).toBe("unavailable");
+  });
+
+  // A platform that is off is not checked again after a new sign-in.
+  it("drops an old rejection once a new sign-in replaces it, but not a later one", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const auth: PlatformAuthHealthView = {
+      status: "invalid_credentials",
+      checkedAt: "2026-12-12T10:00:00.000Z",
+      credential: { present: true, source: "stored", status: "checking" },
+    };
+    const { container } = await mountStatus(auth, {
+      completeBrowserLogin: async () => ({
+        platform: "twitch",
+        environmentOverride: false,
+        login: "viewer",
+      }),
+    });
+    const twitch = container.querySelector('[data-account="twitch"]')!;
+    const signedIn = () => twitch.querySelector("[data-account-signed-in]");
+    expect(signedIn()).toBeNull();
+
+    await act(async () =>
+      type(
+        twitch.querySelector<HTMLInputElement>("[data-browser-login-address]")!,
+        "https://www.twitch.tv/#access_token=abc123def456",
+      ),
+    );
+    await act(async () =>
+      twitch.querySelector<HTMLButtonElement>("[data-browser-login-submit]")!.click(),
+    );
+    await vi.waitFor(() => expect(signedIn()).not.toBeNull());
+    expect(twitch.querySelector("[data-account-status]")?.textContent).toBe("appAccountSignedIn");
+    // Kick's own rejection stands.
+    expect(container.querySelector('[data-device-login="kick"]')).not.toBeNull();
+
+    // The new sign-in is checked, and refused too.
+    auth.checkedAt = "2026-12-12T10:05:00.000Z";
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    await vi.waitFor(() => expect(signedIn()).toBeNull());
+    expect(twitch.querySelector("[data-browser-login-address]")).not.toBeNull();
   });
 
   it("shows the Kick code, polls while it is pending and stops once it ends", async () => {
@@ -155,22 +326,19 @@ describe("Accounts", () => {
 
   it("keeps a cancelled device login cancelled when a poll sent before the cancel answers after it", async () => {
     vi.useFakeTimers();
-    const pendingLogin: DeviceLogin = {
+    const pendingLogin: DeviceLoginView = {
       platform: "twitch",
       status: "pending",
       startedAt: "2026-11-07T10:00:00.000Z",
       verificationUrl: "https://www.twitch.tv/activate",
       userCode: "ABCD-EFGH",
     };
-    let answerPoll!: (value: { deviceLogin: DeviceLogin | null }) => void;
-    let answerCancel!: (value: { deviceLogin: DeviceLogin | null }) => void;
+    let answerPoll!: (value: DeviceLoginAnswer) => void;
+    let answerCancel!: (value: DeviceLoginAnswer) => void;
     const api = {
-      deviceLogin: vi.fn(
-        () => new Promise<{ deviceLogin: DeviceLogin | null }>((resolve) => (answerPoll = resolve)),
-      ),
+      deviceLogin: vi.fn(() => new Promise<DeviceLoginAnswer>((resolve) => (answerPoll = resolve))),
       cancelDeviceLogin: vi.fn(
-        () =>
-          new Promise<{ deviceLogin: DeviceLogin | null }>((resolve) => (answerCancel = resolve)),
+        () => new Promise<DeviceLoginAnswer>((resolve) => (answerCancel = resolve)),
       ),
     } as unknown as AuthApi;
     document.body.innerHTML = '<div id="root"></div>';
@@ -256,5 +424,114 @@ describe("describeAuthError", () => {
 
   it("names both platforms only when the request was not for one", () => {
     expect(describeAuthError(unavailable, i18n.t)).toBe("appErrorUpstreamUnavailable");
+  });
+});
+
+describe("Twitch sign-in in the desktop app (#1026)", () => {
+  const signInLink = (container: HTMLElement) =>
+    container.querySelector<HTMLButtonElement>("[data-sign-in-window-open]");
+  const pasteInput = (container: HTMLElement) =>
+    container.querySelector<HTMLInputElement>("[data-browser-login-address]");
+  const report = async (detail: unknown) =>
+    act(async () => {
+      window.dispatchEvent(new CustomEvent(TWITCH_SIGN_IN_EVENT, { detail }));
+    });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, DESKTOP_HOST_PROPERTY);
+  });
+
+  function asDesktopApp() {
+    Object.defineProperty(window, DESKTOP_HOST_PROPERTY, {
+      value: Object.freeze({ twitchSignInWindow: true }),
+      configurable: true,
+    });
+  }
+
+  it("keeps the paste flow in a plain browser", async () => {
+    const { container } = await mountAccounts();
+    expect(container.querySelector("[data-sign-in-window]")).toBeNull();
+    expect(pasteInput(container)).not.toBeNull();
+  });
+
+  it("asks the desktop app for its sign-in window and shows who signed in", async () => {
+    asDesktopApp();
+    const { container, adapter, client } = await mountAccounts();
+    expect(pasteInput(container)).toBeNull();
+
+    await act(async () => signInLink(container)!.click());
+    await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalledTimes(1));
+    const opened = new URL(adapter.openLink.mock.calls[0][0] as string);
+    expect(opened.hash).toBe(`#${SIGN_IN_WINDOW_FRAGMENT}`);
+    expect(container.querySelector("[data-sign-in-window-waiting]")).not.toBeNull();
+
+    // The shell posts the address to serve itself, then reports the outcome.
+    await client.request("POST", "/v1/session/auth/twitch/browser-login", {
+      address: "https://www.twitch.tv/#access_token=abc123def456",
+    });
+    client.calls.length = 0;
+    await report({ status: "signedIn", login: "fixture_viewer", environmentOverride: false });
+    await vi.waitFor(() =>
+      expect(container.querySelector("[data-account-signed-in]")?.textContent).toBe(
+        "appTwitchBrowserLoginDoneAs:fixture_viewer",
+      ),
+    );
+    expect(container.querySelector("[data-sign-in-window-waiting]")).toBeNull();
+    // The shell posted the address itself: the page never did.
+    expect(
+      client.calls.filter(
+        (call) => call.method === "POST" && call.path === "/v1/session/auth/twitch/browser-login",
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("says when the window was closed early, and shows serve's refusal", async () => {
+    asDesktopApp();
+    const { container } = await mountAccounts();
+    await report({ status: "cancelled" });
+    expect(container.querySelector('[data-account-notice="error"]')?.textContent).toBe(
+      "appTwitchSignInWindowCancelled",
+    );
+    await report({
+      status: "failed",
+      error: { status: 400, code: "login_rejected", message: "Twitch rejected the token" },
+    });
+    expect(container.querySelector('[data-account-notice="error"]')?.textContent).toBe(
+      "appErrorLoginRejected",
+    );
+    expect(pasteInput(container)).toBeNull();
+  });
+
+  it.each(["redirect_unreadable", "redirect_unverified"])(
+    "falls back to pasting when the window cannot use Twitch's answer (%s)",
+    async (code) => {
+      asDesktopApp();
+      const { container, adapter } = await mountAccounts();
+      await report({ status: "failed", error: { code, message: "x" } });
+      expect(container.querySelector('[data-account-notice="error"]')?.textContent).toBe(
+        "appTwitchSignInWindowUnreadable",
+      );
+      expect(pasteInput(container)).not.toBeNull();
+      // The paste steps' link is unmarked, so the desktop app opens it in the
+      // system browser, where the address can be copied.
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>("[data-browser-login-open]")!.click(),
+      );
+      await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalledTimes(1));
+      expect(new URL(adapter.openLink.mock.calls[0][0] as string).hash).toBe("");
+    },
+  );
+
+  it("offers the paste flow on request and ignores events it cannot read", async () => {
+    asDesktopApp();
+    const { container } = await mountAccounts();
+    await report({ status: "somethingElse" });
+    await report("not an object");
+    expect(container.querySelector("[data-account-notice]")).toBeNull();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>("[data-browser-login-paste]")!.click(),
+    );
+    expect(pasteInput(container)).not.toBeNull();
+    expect(signInLink(container)).not.toBeNull();
   });
 });

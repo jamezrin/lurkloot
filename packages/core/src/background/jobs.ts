@@ -1,5 +1,6 @@
 import type { Platform } from "@lurkloot/shared/models";
 import { ACCOUNT_PROGRESS_JOBS } from "./accountProgress";
+import { WATCHLIST_STATUS_JOBS } from "./watchlistStatus";
 import { KICK_ALARM_NAME, TWITCH_ALARM_NAME } from "./constants";
 import { TWITCH_CHANNEL_POINTS_JOBS } from "./channelPoints";
 import { DROP_CLAIM_JOBS } from "./claimService";
@@ -7,6 +8,7 @@ import { HEARTBEAT_JOBS } from "./heartbeat";
 import { KICK_RUNTIME_JOBS } from "./kickRuntime";
 import type { HostCapabilities } from "./hostPorts";
 import { TWITCH_INTEGRITY_JOBS } from "./twitchIntegrity";
+import { WATCH_PAUSE_JOBS } from "./watchPause";
 
 // The job scheduler port (#593): the only way the engine schedules work. The
 // extension implements it with browser.alarms, the CLI with Node timers.
@@ -45,13 +47,15 @@ export interface JobSchedulerPort {
 export const MIN_JOB_PERIOD_MINUTES = 0.5;
 
 export interface JobRunner {
-  tickAndHandOff(platforms: Platform[], trigger: "alarm"): Promise<unknown>;
+  tickAndHandOff(platforms: readonly Platform[], trigger: "alarm"): Promise<unknown>;
   runWatchHeartbeat(): Promise<void>;
   runTwitchChannelPointsClaim(): Promise<void>;
   runDropClaims(platform: Platform): Promise<void>;
   runKickChallengeClaims(): Promise<void>;
   runAccountProgressPolls(): Promise<void>;
+  runWatchlistStatusPolls(): Promise<void>;
   runTwitchIntegrityRefresh(): Promise<void>;
+  runWatchPauseBoundary(): Promise<void>;
 }
 
 export interface BackgroundJob {
@@ -72,6 +76,8 @@ export const BACKGROUND_JOBS: Readonly<Record<string, BackgroundJob>> = {
   ...KICK_RUNTIME_JOBS,
   ...TWITCH_INTEGRITY_JOBS,
   ...ACCOUNT_PROGRESS_JOBS,
+  ...WATCH_PAUSE_JOBS,
+  ...WATCHLIST_STATUS_JOBS,
 };
 
 export function jobIsInert(name: string, capabilities: HostCapabilities): boolean {

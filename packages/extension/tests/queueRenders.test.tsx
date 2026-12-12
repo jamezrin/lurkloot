@@ -1,4 +1,4 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,12 @@ import { mergeSettings } from "@lurkloot/shared/settings";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
 import { I18nContext } from "../../popup-ui/src/context";
 import type { CampaignView, TFunction } from "../../popup-ui/src/types";
-import { campaignViewFromCampaign, reuseUnchangedViews } from "../../popup-ui/src/viewModels";
+import { CAMPAIGN_TINTS } from "../../popup-ui/src/constants";
+import {
+  campaignTint,
+  campaignViewFromCampaign,
+  reuseUnchangedViews,
+} from "../../popup-ui/src/viewModels";
 
 // Count how often each campaign's card renders. Both entry points are wrapped:
 // queued rows render through SortableCampaign, the rest through CampaignCard.
@@ -65,20 +70,28 @@ function source(id: string): DropCampaign {
 }
 
 const settings = mergeSettings(undefined);
-// A fresh set of view objects, as every snapshot poll produces.
-function freshViews(): CampaignView[] {
-  return rankCampaigns(["a", "b", "c"].map(source), settings).map((campaign, index) =>
-    campaignViewFromCampaign(campaign, index, idle, false, {
-      skipUnfinishableRewards: settings.skipUnfinishableRewards,
-      deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
-      settings,
+// A fresh set of view objects, as every snapshot poll produces, ranked as the
+// popup ranks them.
+function freshViews(ids = ["a", "b", "c"], pins: string[] = []): CampaignView[] {
+  const ranked = mergeSettings({
+    ...settings,
+    platform: {
+      ...settings.platform,
+      twitch: { ...settings.platform.twitch, campaignPins: pins },
+    },
+  });
+  return rankCampaigns(ids.map(source), ranked).map((campaign) =>
+    campaignViewFromCampaign(campaign, idle, false, {
+      skipUnfinishableRewards: ranked.skipUnfinishableRewards,
+      deadlineSafetyMarginMinutes: ranked.deadlineSafetyMarginMinutes,
+      settings: ranked,
     }),
   );
 }
 
 function mount(campaigns: CampaignView[]): {
   container: HTMLElement;
-  render(next: CampaignView[]): void;
+  render(next: CampaignView[], pinnedCount?: number): void;
 } {
   const { document, window } = parseHTML("<div id=app></div>");
   vi.stubGlobal("window", window);
@@ -102,7 +115,7 @@ function mount(campaigns: CampaignView[]): {
     onOpenGames: () => undefined,
     onOpenSettings: () => undefined,
   };
-  const render = (next: CampaignView[]) =>
+  const render = (next: CampaignView[], pinnedCount = 0) =>
     root!.render(
       <I18nContext.Provider value={i18n}>
         {/* A new handlers object on every render, as the popup passes inline arrows. */}
@@ -111,7 +124,7 @@ function mount(campaigns: CampaignView[]): {
           gameMap={{}}
           refreshing={false}
           strategy="ending_soonest"
-          pinnedCount={0}
+          pinnedCount={pinnedCount}
           unlinkedCampaigns="include"
           platform="twitch"
           rewardFilter={defaultRewardFilter("twitch")}
@@ -125,8 +138,34 @@ function mount(campaigns: CampaignView[]): {
     root = createRoot(container);
     render(campaigns);
   });
-  return { container, render: (next) => act(() => render(next)) };
+  return { container, render: (next, pinnedCount) => act(() => render(next, pinnedCount)) };
 }
+
+describe("campaign tint", () => {
+  it("follows the campaign's game, not its place in the list", () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    const tints = (views: CampaignView[]) =>
+      Object.fromEntries(views.map((view) => [view.id, view.tint]));
+    const unpinned = tints(freshViews(ids));
+    expect(tints(freshViews(ids, ["f", "c"]))).toEqual(unpinned);
+    expect(tints(freshViews([...ids].reverse()))).toEqual(unpinned);
+    for (const tint of Object.values(unpinned)) expect(CAMPAIGN_TINTS).toContain(tint);
+  });
+
+  it("gives a game's campaigns one tint, and spreads games over the palette", () => {
+    const campaign = (id: string, gameName: string) => ({ ...source(id), gameName });
+    expect(campaignTint(campaign("one", "Spellforge"))).toBe(
+      campaignTint(campaign("two", "spellforge ")),
+    );
+    const games = Array.from({ length: 120 }, (_, index) => campaign(`c${index}`, `Game ${index}`));
+    const used = new Map<string, number>();
+    for (const game of games) used.set(campaignTint(game), (used.get(campaignTint(game)) ?? 0) + 1);
+    expect(used.size).toBe(CAMPAIGN_TINTS.length);
+    // Roughly even: no colour takes more than twice its share.
+    for (const count of used.values())
+      expect(count).toBeLessThan((2 * 120) / CAMPAIGN_TINTS.length);
+  });
+});
 
 describe("queue rendering", () => {
   it("keeps the previous view object for a campaign whose view did not change", () => {
@@ -163,5 +202,30 @@ describe("queue rendering", () => {
     );
 
     expect([...renders.keys()]).toEqual(["b"]);
+  });
+
+  it("re-renders on a pin only the cards whose place or rank changed", () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    const before = freshViews(ids);
+    expect(before.map((view) => view.id)).toEqual(ids);
+    const { container, render } = mount(before);
+    const ranks = () =>
+      Object.fromEntries(
+        [...container.querySelectorAll<HTMLElement>("[data-campaign-rank]")].map((row) => [
+          row.dataset.campaignId,
+          row.dataset.campaignRank,
+        ]),
+      );
+    renders.clear();
+
+    // Pinning d moves it to the top: a, b and c each move down one, and e and
+    // f keep their rank, their colours and their view.
+    const after = reuseUnchangedViews(before, freshViews(ids, ["d"]));
+    expect(after.map((view) => view.id)).toEqual(["d", "a", "b", "c", "e", "f"]);
+    expect(after.find((view) => view.id === "e")).toBe(before.find((view) => view.id === "e"));
+    render(after, 1);
+
+    expect(ranks()).toEqual({ d: "1", a: "2", b: "3", c: "4", e: "5", f: "6" });
+    expect([...renders.keys()].sort()).toEqual(["a", "b", "c", "d"]);
   });
 });
