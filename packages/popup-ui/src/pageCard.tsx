@@ -24,7 +24,8 @@ export function PageCard({
   count?: React.ReactNode;
   // The card's header holds its view's toolbar.
   toolbar?: boolean;
-  // Stays in view above the scrolling body.
+  // Stays in view above the scrolling body. In a card too short for both it
+  // gives way, scrolling on its own, so the body never leaves the card.
   lead?: React.ReactNode;
   footer?: React.ReactNode;
   // The section's own data attributes.
@@ -63,13 +64,19 @@ export function PageCard({
         ) : null}
       </header>
       {lead ? (
-        <div data-card-lead className="@container shrink-0 px-2.5 pt-2.5">
+        <div
+          data-card-lead
+          className="nice-scroll @container min-h-0 overflow-y-auto px-2.5 pt-2.5"
+        >
           {lead}
         </div>
       ) : null}
       <div
         data-scroll-panel
-        className="nice-scroll @container min-h-0 flex-1 overflow-y-auto p-2.5"
+        className={cn(
+          "nice-scroll @container flex-1 overflow-y-auto p-2.5",
+          lead ? "min-h-20" : "min-h-0",
+        )}
       >
         <ViewToolbarSlotContext.Provider value={toolbarSlot}>
           {children}
