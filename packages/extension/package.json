@@ -30,7 +30,7 @@
     "@lurkloot/popup-ui": "workspace:*",
     "@lurkloot/shared": "workspace:*",
     "@wxt-dev/module-react": "^1.2.2",
-    "motion": "^14.0.0",
+    "motion": "^15.0.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "wxt": "^0.21.0"
