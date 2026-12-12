@@ -29,7 +29,7 @@ Campaigns are grouped by why they are where they are:
 | **Skipped** | Campaigns that will not be farmed, each with the reason and, where there is one, a button that fixes it. |
 | **Upcoming** | Campaigns that have not started yet. |
 
-Finished and expired campaigns move to **Completed**. See [Tidy up Completed](#tidy-up-completed) to hide the ones you no longer need to see.
+Finished and expired campaigns move to **Completed**.
 
 Each card says why it has its place, for example *Pinned at 2*, *Rust is favourite 1*, *Ends sooner than those below*, or *Account not linked*.
 
@@ -64,32 +64,16 @@ The Skipped group gives each campaign its reason in plain words. **Why is a camp
 
 ## Tidy up Completed
 
-**Completed** has two tabs: **Finished**, for campaigns with every reward claimed, and **Expired**, for campaigns that ended before they were done. Both lists keep growing, so you can hide the campaigns you no longer care about:
+**Completed** has two tabs: **Finished**, for campaigns with every reward claimed, and **Expired**, for campaigns that ended before they were done. Remove the ones you no longer care about:
 
-- **Hide from Completed**, the eye button on a finished or expired campaign, hides that one.
-- **Hide all**, beside the tabs, hides every campaign shown on the tab you are on.
+- **Remove permanently**, the bin button on a campaign, removes that one.
+- **Remove all**, beside the tabs, removes every campaign on the tab you are on. It asks you to click again first.
 
-Hiding only tidies the list. Your rewards stay claimed on Twitch and Kick, and nothing about farming changes.
+There is no undo. A removed campaign does not come back to Completed, even after Twitch or Kick lists it again or you [reset Lurkloot](/guide/settings/backup-and-reset#reset-lurkloot). Your rewards stay claimed on Twitch and Kick.
 
-Hidden campaigns wait under **Hidden**, at the bottom of that tab. Open it to put one back with **Show in Completed**, or every one with **Show all**. They stay hidden when the list refreshes. If a hidden finished campaign gets a new reward to earn, it goes back to the Queue like any other campaign. Resetting your settings shows every hidden campaign again.
+The one exception is about farming: if a removed campaign gets a new reward to earn, it shows up in the Queue so you do not miss it. Once that is claimed, or the campaign ends, it is gone again.
 
-### In the CLI
-
-The CLI's app (`lurkloot serve`) hides campaigns the same way. In [`config.json`](/guide/headless/config), hidden campaigns are saved per platform in `hiddenCompletedCampaignIds`, as a list of campaign IDs:
-
-```jsonc title="config.json"
-{
-  "settings": {
-    "platform": {
-      "twitch": {
-        "hiddenCompletedCampaignIds": []
-      }
-    }
-  }
-}
-```
-
-Twitch and Kick do not show those IDs, so hide campaigns from the app rather than by hand.
+The CLI's app (`lurkloot serve`) removes campaigns the same way.
 
 ## No campaigns at all?
 

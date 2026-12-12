@@ -11,8 +11,6 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
-  Eye,
-  EyeOff,
   Gift,
   Hourglass,
   Link2,
@@ -20,6 +18,7 @@ import {
   Pin,
   RotateCcw,
   Star,
+  Trash2,
   Users,
 } from "lucide-react";
 import type { CategorySelection, RewardFilter, RewardKind } from "@lurkloot/shared/models";
@@ -113,9 +112,8 @@ export type CampaignCardProps = {
   terminal?: boolean;
   pinned?: boolean;
   onPin?: () => void;
-  // Hides a finished or expired row from Completed, or shows a hidden one
-  // again. Only Completed passes it.
-  onToggleHidden?: () => void;
+  // Removes a finished or expired campaign for good. Only Completed passes it.
+  onRemove?: () => void;
   // Why the ranking put this row where it is, shown among the facts. Only the
   // queue passes it: nothing else on screen is ranked.
   rankReason?: string;
@@ -158,7 +156,7 @@ export function CampaignCard({
   terminal = false,
   pinned,
   onPin,
-  onToggleHidden,
+  onRemove,
   rankReason,
   onToggleFavouriteCategory,
   onToggleBlockedCategory,
@@ -507,20 +505,19 @@ export function CampaignCard({
                 </button>
               </Tip>
             ) : null}
-            {onToggleHidden ? (
-              <Tip label={t(campaign.hidden ? "completedUnhide" : "completedHide")}>
+            {onRemove ? (
+              <Tip label={t("completedRemove")}>
                 <button
                   type="button"
-                  data-completed-hide
-                  aria-pressed={Boolean(campaign.hidden)}
-                  aria-label={t(campaign.hidden ? "completedUnhide" : "completedHide")}
+                  data-completed-remove
+                  aria-label={t("completedRemove")}
                   onClick={(event) => {
                     event.stopPropagation();
-                    onToggleHidden();
+                    onRemove();
                   }}
-                  className="grid h-6 w-6 place-items-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  className="grid h-6 w-6 place-items-center rounded-md text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-zinc-500 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                 >
-                  {campaign.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                  <Trash2 size={13} />
                 </button>
               </Tip>
             ) : null}

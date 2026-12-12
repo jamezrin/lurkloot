@@ -121,7 +121,7 @@ Supported `settings` keys: `autoClaim`, `priorityMode`,
 `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
 `enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
 `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
-`categories`, `favouriteCategories`, `blockedCategories`, `hiddenCompletedCampaignIds`, plus Twitch's
+`categories`, `favouriteCategories`, `blockedCategories`, plus Twitch's
 `autoClaimChannelPoints` and Kick's `autoClaimChallenges`.
 
 Campaign order has three layers, and only the last one is automatic:
@@ -545,7 +545,8 @@ were. Sign-in errors use these codes:
 | 502 | `upstream_unavailable` | Twitch or Kick could not be reached to start a flow or check a token. |
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
-`selectRewardLane`, `searchCategories`, `dismissCriticalFailure`, the settings
+`removeCompletedCampaigns` (`platform` and a list of `campaignIds`), `selectRewardLane`,
+`searchCategories`, `dismissCriticalFailure`, the settings
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
 `getActivitySessions` and `clearActivity`. The provider toggle takes

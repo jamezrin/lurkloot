@@ -208,6 +208,7 @@ describe("control plane message allow-list", () => {
         "getActivitySessions",
         "claimReward",
         "dismissCriticalFailure",
+        "removeCompletedCampaigns",
         "exportDiagnostics",
         "setTwitchExtensionEnabled",
         "getSnapshot",
@@ -235,6 +236,7 @@ describe("control plane message allow-list", () => {
     { type: "selectRewardLane", platform: "twitch", campaignId: "c", track: "t", lane: "l" },
     { type: "searchCategories", platform: "twitch", query: "valorant" },
     { type: "dismissCriticalFailure", platform: "kick" },
+    { type: "removeCompletedCampaigns", platform: "twitch", campaignIds: ["c"] },
   ];
 
   it.each(accepted)("forwards $type to the controller", async (message) => {
@@ -408,6 +410,12 @@ describe("control plane message allow-list", () => {
       ['{"type":"saveSettings","settingsPatch":[]}', 400, "invalid_message"],
       ['{"type":"setPlatformEnabled","platform":"kick","enabled":"yes"}', 400, "invalid_message"],
       ['{"type":"setAutomation","platform":"kick"}', 400, "invalid_message"],
+      ['{"type":"removeCompletedCampaigns","platform":"kick"}', 400, "invalid_message"],
+      [
+        '{"type":"removeCompletedCampaigns","platform":"kick","campaignIds":[7]}',
+        400,
+        "invalid_message",
+      ],
       // A notification channel the CLI does not know, or none.
       ['{"type":"testNotificationChannel"}', 400, "invalid_message"],
       ['{"type":"testNotificationChannel","channel":"slack"}', 400, "invalid_message"],

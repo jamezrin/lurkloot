@@ -93,6 +93,22 @@ function handleDemoMessage(
       };
     case "selectRewardLane":
       return { selected: true };
+    case "removeCompletedCampaigns": {
+      const snapshot = demoSnapshot(scenario);
+      const { platform, campaignIds } = message;
+      return {
+        ...snapshot,
+        state: {
+          ...snapshot.state,
+          campaigns: {
+            ...snapshot.state.campaigns,
+            [platform]: snapshot.state.campaigns[platform].filter(
+              (campaign) => !campaignIds.includes(campaign.id),
+            ),
+          },
+        },
+      };
+    }
     case "claimReward":
     case "playbackTelemetry":
     case "clearActivity":

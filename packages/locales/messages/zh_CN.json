@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "活动未完成即结束时会出现在这里。"
   },
-  "completedHide": {
-    "message": "从已完成中隐藏"
+  "completedRemove": {
+    "message": "永久删除"
   },
-  "completedUnhide": {
-    "message": "在已完成中显示"
+  "completedRemoveAll": {
+    "message": "全部删除"
   },
-  "completedHideAll": {
-    "message": "全部隐藏"
-  },
-  "completedHidden": {
-    "message": "已隐藏"
-  },
-  "completedUnhideAll": {
-    "message": "全部显示"
+  "completedRemoveAllConfirm": {
+    "message": "全部永久删除？"
   },
   "settingsTitle": {
     "message": "设置"
@@ -1485,7 +1479,7 @@
     "message": "重置 Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "此操作会停止挂机、关闭 Lurkloot 打开的标签页，并永久清除所有 Lurkloot 数据。Twitch 和 Kick 仍会保持登录。"
+    "message": "此操作会停止挂机、关闭 Lurkloot 打开的标签页，并永久清除所有 Lurkloot 数据。你从“已完成”中删除的活动会保持删除状态。Twitch 和 Kick 仍会保持登录。"
   },
   "factoryResetCancel": {
     "message": "取消"

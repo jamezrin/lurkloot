@@ -186,6 +186,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `kickRuntime.ts` | its own challenge claim gate, claim operations and job reschedule queue (#588), `lifecycleSlice` | `reporting`, `stateCommit` | 9 |
 | `authHealth.ts` | its own refresh generations (#595) | `discovery`, `discoverySignals`, `reporting`, `stateCommit` | 5 |
 | `manualWatch.ts` | the watch-tab effect handlers (#591), `lifecycleSlice` (read) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 9 |
+| `removedCampaigns.ts` | none | `lifecycle`, `reporting`, `stateCommit` | 1 |
 | `supplementalSources.ts` | the supplemental target effect handler (#591) | none | 1 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
@@ -193,7 +194,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
 | `lifecycle.ts` | `lifecycleSlice` | `authHealth`, `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `heartbeat`, `kickRuntime`, `reporting`, `settingsTransitions`, `stateCommit`, `tickAdmission`, `twitchIntegrity` | 9 |
-| `messages.ts` | none: a routing table, one entry per runtime message (#591) | `claimService`, `discovery`, `manualWatch`, `reporting`, `settingsTransitions`, `tickAdmission` | 1 |
+| `messages.ts` | none: a routing table, one entry per runtime message (#591) | `claimService`, `discovery`, `manualWatch`, `removedCampaigns`, `reporting`, `settingsTransitions`, `tickAdmission` | 1 |
 
 Each module changes only its own state (#591). Where another module needs to change it, the
 owner provides a narrow method: tick admission's `trackBackgroundWork`, `suspendTickAdmission`
@@ -308,6 +309,16 @@ and never take the commit lock or call `saveState` themselves.
 - **Per-platform merge:** `SCHEDULER_STATE_MERGE` (`platformState.ts`) classifies every
   `SchedulerState` key as `platform`, `optionalPlatform`, `newestTimestamp` or `global`, and
   `mergePlatformState` is derived from it. A new key does not compile until it is classified.
+- **Campaigns removed from Completed (#1238):** `state.removedCampaigns` records, per platform, the
+  id of each campaign the user deleted with `removeCompletedCampaigns`. The platform keeps reporting
+  such a campaign, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
+  every state it commits: no writer can store one again while it is finished or expired. One that has
+  a reward to earn again is stored, shown in the Queue and farmed, and is dropped once it is over. A
+  record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`,
+  because Twitch can stop reporting a claim and the campaign would then read as unfinished. The key
+  is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
+  neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
+  one thing of the state it keeps. Records are never pruned.
 - **Things that already happened (#599):** a claim or a tab change is recorded even after its
   operation was superseded. A watch decision commits only while its selection is current and nothing
   it depended on changed; see "Scheduler tick effects".
@@ -1097,7 +1108,6 @@ Important setting groups:
 - Global automation: `autoStartDropFarming` and per-platform `enabled`. Farming is active while any platform is enabled; there is no master switch.
 - Farming behavior: `autoClaim`, `platform.twitch.autoClaimChannelPoints`, `priorityMode`, and per platform `campaignPins`, `excludedCampaignIds`, `rewardFilter` and `unlinkedCampaigns`.
 - Platform preferences: `platform[platform].watchSourcePriority`, `platform[platform].watchlistChannels`, `platform[platform].excludedChannels`, `platform[platform].categoryMode`, `platform[platform].categories`, `platform[platform].favouriteCategories`, and `platform[platform].blockedCategories`.
-- Display only: `platform[platform].hiddenCompletedCampaignIds`, the finished or expired campaigns the user hid from Completed (#1238). The engine never reads it, and the CLI accepts it only for its app UI (`inertSettings.test.ts` maps it to `appUi`). A campaign's view is `hidden` only while its section is `completed` or `expired`, so an id that no longer names a terminal campaign hides nothing. The popup writes the list through `setCompletedHidden` (`completed.logic.ts`), which keeps only ids of campaigns finished or expired at that moment, so it never outgrows Completed. Hiding never touches the platform's inventory, and a settings reset clears it.
 
 `categoryMode` is `"all"` or `"include"`, and one stored `categories` list serves
 both: `all` farms everything and leaves the list inactive, `include` farms only

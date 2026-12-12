@@ -20,7 +20,7 @@ Use it to back up your setup, or to copy it to another browser or [another brows
 
 ## Reset Lurkloot
 
-**Reset Lurkloot** erases all of Lurkloot's settings, farming progress and activity history, as if you had just installed it. It stops farming and closes the tabs Lurkloot opened. Your Twitch and Kick accounts stay signed in.
+**Reset Lurkloot** erases all of Lurkloot's settings, farming progress and activity history, as if you had just installed it. It stops farming and closes the tabs Lurkloot opened. Your Twitch and Kick accounts stay signed in. Campaigns you removed from **Completed** stay removed.
 
 This cannot be undone. Export your settings first if you might want them back.
 
