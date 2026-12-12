@@ -84,7 +84,7 @@
       },
       {
         "kind": "fixed",
-        "text": "Lurkloot and its toolbar icon no longer show Paused while it starts up, or when only one of your platforms is paused."
+        "text": "Lurkloot no longer shows Paused while it starts up, and its toolbar icon no longer does when one platform is paused but the other is farming."
       },
       {
         "kind": "fixed",
