@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "Panduan pengguna"
   },
+  "supportViaKofi": {
+    "message": "Dukung lewat Ko-fi"
+  },
+  "kofiNudgeTitle": {
+    "message": "Apakah Lurkloot menghemat waktu Anda?"
+  },
+  "kofiNudgeBody": {
+    "message": "Jika Anda ingin mentraktir saya kopi, itu membantu saya memperbaiki bug dan mengikuti perubahan di Twitch dan Kick."
+  },
   "openInTab": {
     "message": "Buka di tab"
   },

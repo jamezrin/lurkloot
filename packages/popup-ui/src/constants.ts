@@ -26,6 +26,7 @@ export const CHROME_WEB_STORE_REVIEW_URL = `${CHROME_WEB_STORE_URL}/reviews`;
 const FIREFOX_ADD_ONS_SLUG = "lurkloot";
 const FIREFOX_ADD_ONS_URL = `https://addons.mozilla.org/firefox/addon/${FIREFOX_ADD_ONS_SLUG}/`;
 export const FIREFOX_ADD_ONS_REVIEW_URL = `${FIREFOX_ADD_ONS_URL}reviews/`;
+export const KOFI_URL = "https://ko-fi.com/jamezrin";
 // Canonical marketing/landing site for the extension.
 export const SITE_URL = "https://lurkloot.jamezrin.com";
 // The user guide on the site, and the pages the popup links to directly. The
@@ -44,6 +45,7 @@ export const GITHUB_NEW_ISSUE_URL_BASE = "https://github.com/jamezrin/lurkloot/i
 export const RATE_NUDGE_MIN_DAYS = 3;
 // How long after install before the one-time GitHub star nudge appears.
 export const GITHUB_STAR_NUDGE_MIN_DAYS = 7;
+export const KOFI_NUDGE_MIN_DAYS = 14;
 
 export const GAME_ACCENTS = ["#2563eb", "#0891b2", "#ef4444", "#16a34a", "#9333ea", "#f59e0b"];
 

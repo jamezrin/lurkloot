@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "用户指南"
   },
+  "supportViaKofi": {
+    "message": "通过 Ko-fi 支持"
+  },
+  "kofiNudgeTitle": {
+    "message": "Lurkloot 是否为你节省了时间？"
+  },
+  "kofiNudgeBody": {
+    "message": "如果你愿意请我喝杯咖啡，这会帮助我修复问题并跟上 Twitch 和 Kick 的变化。"
+  },
   "openInTab": {
     "message": "在标签页中打开"
   },

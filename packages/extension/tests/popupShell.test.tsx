@@ -1,3 +1,4 @@
+import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -256,7 +257,13 @@ describe("popup workspace shell", () => {
       ...rail.querySelectorAll<HTMLButtonElement>("button[data-view], button[data-rail-link]"),
     ].map((button) => button.dataset.view ?? `link:${button.dataset.railLink}`);
 
-    expect(order.slice(-4)).toEqual(["link:inventory", "link:guide", "activity", "settings"]);
+    expect(order.slice(-5)).toEqual([
+      "link:inventory",
+      "link:guide",
+      "link:kofi",
+      "activity",
+      "settings",
+    ]);
     // And it is a way out, never a destination that could read as current.
     expect(rail.querySelector("[data-rail-link]")?.hasAttribute("aria-current")).toBe(false);
     expect(
@@ -352,6 +359,7 @@ describe("workspace rail sources", () => {
           onPlatformChange={() => undefined}
           onOpenInventory={() => undefined}
           onOpenGuide={() => undefined}
+          onOpenKofi={() => undefined}
           {...props}
         />,
       );
@@ -404,6 +412,19 @@ describe("links to the user guide", () => {
     return { adapter: { ...adapter, openLink: (url: string) => opened.push(url) }, opened };
   }
 
+  it("opens Ko-fi only on request and keeps the current view", async () => {
+    const { adapter, opened } = linkSpy();
+    const container = await mountPopup(adapter);
+    const view = currentView(container);
+    const link = container.querySelector<HTMLButtonElement>('button[data-rail-link="kofi"]');
+    expect(link?.getAttribute("aria-label")).toBe("Support via Ko-fi");
+    expect(link?.textContent).toBe("Support via Ko-fi");
+    expect(opened).toEqual([]);
+    act(() => link?.click());
+    expect(opened).toEqual(["https://ko-fi.com/jamezrin"]);
+    expect(currentView(container)).toBe(view);
+  });
+
   it("opens the guide from the rail", async () => {
     const { adapter, opened } = linkSpy();
     const container = await mountPopup(adapter);
@@ -413,5 +434,60 @@ describe("links to the user guide", () => {
     act(() => link?.click());
 
     expect(opened).toEqual([GUIDE_URL]);
+  });
+});
+
+describe("Ko-fi invitation", () => {
+  async function mountInvitation(days: number, dismissed = false, githubPending = false) {
+    const adapter = createDemoPopupAdapter();
+    const snapshot = await adapter.send<RuntimeSnapshot>({ type: "getSnapshot" });
+    snapshot.state.installedAt = new Date(Date.now() - days * 86_400_000).toISOString();
+    snapshot.settings = {
+      ...snapshot.settings,
+      rateNudgeStatus: "dismissed",
+      githubStarNudgeStatus: githubPending ? "pending" : "dismissed",
+      kofiNudgeDismissed: dismissed,
+    };
+    const saved: unknown[] = [];
+    const container = await mountPopup({
+      ...adapter,
+      async send<T>(message: RuntimeMessage): Promise<T> {
+        if (message.type === "getSnapshot") return snapshot as T;
+        if (message.type === "saveSettings") {
+          saved.push(message.settingsPatch);
+          return { ...snapshot, settings: { ...snapshot.settings, ...message.settingsPatch } } as T;
+        }
+        return adapter.send<T>(message);
+      },
+    });
+    return { container, saved };
+  }
+
+  const selector = 'a[href="https://ko-fi.com/jamezrin"]';
+  it.each([
+    [13, false],
+    [30, true],
+  ] as const)("stays hidden at day %i with dismissed=%s", async (days, dismissed) => {
+    const { container } = await mountInvitation(days, dismissed);
+    expect(container.querySelector(selector)).toBeNull();
+  });
+
+  it.each(["dismiss", "support"])("retires the invitation on %s at two weeks", async (action) => {
+    const { container, saved } = await mountInvitation(14);
+    const link = container.querySelector<HTMLAnchorElement>(selector);
+    expect(link?.textContent).toBe("Support via Ko-fi");
+    expect(link?.target).toBe("_blank");
+    const button = container.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]');
+    await act(async () => (action === "support" ? link : button)?.click());
+    expect(saved).toEqual([{ kofiNudgeDismissed: true }]);
+  });
+
+  it("does not replace a freshly dismissed GitHub card", async () => {
+    const { container, saved } = await mountInvitation(30, false, true);
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Not now"]')?.click(),
+    );
+    expect(saved).toEqual([{ githubStarNudgeStatus: "dismissed" }]);
+    expect(container.querySelector(selector)).toBeNull();
   });
 });

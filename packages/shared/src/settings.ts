@@ -213,6 +213,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   languageOverride: "browser",
   rateNudgeStatus: "pending",
   githubStarNudgeStatus: "pending",
+  kofiNudgeDismissed: false,
   showTips: true,
   // On by default: diagnostics only capture after they are enabled, so leaving
   // this off meant the first occurrence of any bug — the one being reported —
@@ -445,6 +446,7 @@ export function mergeSettings(value: Partial<ExtensionSettings> | undefined): Ex
     )
       ? (value!.githubStarNudgeStatus as GithubStarNudgeStatus)
       : DEFAULT_SETTINGS.githubStarNudgeStatus,
+    kofiNudgeDismissed: booleanOr(value?.kofiNudgeDismissed, DEFAULT_SETTINGS.kofiNudgeDismissed),
     showTips: booleanOr(value?.showTips, DEFAULT_SETTINGS.showTips),
     diagnosticLogging: booleanOr(value?.diagnosticLogging, DEFAULT_SETTINGS.diagnosticLogging),
     showInPagePanel: booleanOr(value?.showInPagePanel, DEFAULT_SETTINGS.showInPagePanel),

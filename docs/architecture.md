@@ -2096,6 +2096,12 @@ nudge for a host no store distributes. `reviewStoreLink` in
 names it (`rateNudgeBody` or `rateNudgeBodyFirefox`); `rateNudge.test.ts`
 pins the mapping. popup-ui never inspects the browser itself.
 
+The [Ko-fi invitation](assets/kofi-invitation.png) shares the popup notice slot with updates, store reviews
+and GitHub stars. All three take priority. After 14 days, an extension user
+can see the invitation on a fresh opening. Following its link or dismissing it
+sets the extension-only `kofiNudgeDismissed` preference. No payment information
+is requested or tracked.
+
 ### Popup message catalogs
 
 The popup's `t` (`createTranslator` in `packages/popup-ui/src/translator.ts`)
@@ -2138,7 +2144,7 @@ declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
 - `extensionPreferences`: start on browser launch, the Queue's tips banner and
   its setting, the in-page panel, diagnostic logging (and with it the Activity
   log's diagnostics stream, which a host without the preference never shows,
-  whatever the merged settings default to), and the rate and GitHub star nudges.
+  whatever the merged settings default to), and the rate, GitHub star and Ko-fi nudges.
 - `language`: the language setting. Split from `extensionPreferences` because
   the app UI keeps a language of its own (in `localStorage`, since the CLI
   config cannot hold `languageOverride`) without the extension's preferences.

@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "User guide"
   },
+  "supportViaKofi": {
+    "message": "Support via Ko-fi"
+  },
+  "kofiNudgeTitle": {
+    "message": "Has Lurkloot saved you time?"
+  },
+  "kofiNudgeBody": {
+    "message": "If you’d like to buy me a coffee, it helps me fix bugs and keep up with changes on Twitch and Kick."
+  },
   "openInTab": {
     "message": "Open in tab"
   },

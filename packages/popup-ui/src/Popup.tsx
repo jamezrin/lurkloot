@@ -69,6 +69,8 @@ import { GamesPanel } from "./games";
 import {
   GITHUB_STAR_NUDGE_MIN_DAYS,
   GUIDE_URL,
+  KOFI_NUDGE_MIN_DAYS,
+  KOFI_URL,
   PLATFORM_INVENTORY_URLS,
   PLATFORMS,
   RATE_NUDGE_MIN_DAYS,
@@ -119,6 +121,8 @@ import {
   type ActivityStream,
 } from "./activity.logic";
 import {
+  installedForDays,
+  KofiNudge,
   RateNudge,
   reviewStoreLink,
   shouldShowGithubStarNudge,
@@ -544,6 +548,7 @@ export function PopupFrame({
   const [clearingActivity, setClearingActivity] = useState(false);
   const [clearActivityFailed, setClearActivityFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [noticeAnswered, setNoticeAnswered] = useState(false);
   const [pendingChangelogVersion, setPendingChangelogVersion] = useState<string>();
   const [pendingAutomation, setPendingAutomation] = useState<Partial<Record<Platform, boolean>>>(
     {},
@@ -969,7 +974,13 @@ export function PopupFrame({
       });
   }
 
+  function answerNudge(patch: SettingsPatch): void {
+    setNoticeAnswered(true);
+    void updateSettings(patch);
+  }
+
   function dismissUpdateNotice(): void {
+    setNoticeAnswered(true);
     setPendingChangelogVersion(undefined);
     void adapter.dismissPendingChangelogVersion?.();
   }
@@ -1845,7 +1856,7 @@ export function PopupFrame({
   const noticeSlot = popupNoticeSlot({
     preview,
     hasUpdateNotice: Boolean(updateNotice),
-    // Both nudges record their answer in the extension's own preferences.
+    // The prompts record their answer in the extension’s own preferences.
     showRateNudge:
       hostCapabilities.extensionPreferences
       && reviewStore !== null
@@ -1863,6 +1874,11 @@ export function PopupFrame({
         now,
         GITHUB_STAR_NUDGE_MIN_DAYS,
       ),
+    showKofiNudge:
+      hostCapabilities.extensionPreferences
+      && !noticeAnswered
+      && !settings.kofiNudgeDismissed
+      && installedForDays(snapshot.state.installedAt, now, KOFI_NUDGE_MIN_DAYS),
   });
 
   const refreshButton = (
@@ -1944,6 +1960,7 @@ export function PopupFrame({
                           openHttpsLink(PLATFORM_INVENTORY_URLS[platform], adapter.openLink)
                         }
                         onOpenGuide={() => openHttpsLink(GUIDE_URL, adapter.openLink)}
+                        onOpenKofi={() => openHttpsLink(KOFI_URL, adapter.openLink)}
                         onOpenChangelog={
                           adapter.changelogUrl
                             ? () =>
@@ -2073,11 +2090,9 @@ export function PopupFrame({
                                     <RateNudge
                                       key="rate-nudge"
                                       store={reviewStore}
-                                      onRate={() =>
-                                        void updateSettings({ rateNudgeStatus: "rated" })
-                                      }
+                                      onRate={() => answerNudge({ rateNudgeStatus: "rated" })}
                                       onDismiss={() =>
-                                        void updateSettings({ rateNudgeStatus: "dismissed" })
+                                        answerNudge({ rateNudgeStatus: "dismissed" })
                                       }
                                     />
                                   ) : null}
@@ -2085,11 +2100,17 @@ export function PopupFrame({
                                     <GithubStarNudge
                                       key="github-star-nudge"
                                       onStar={() =>
-                                        void updateSettings({ githubStarNudgeStatus: "starred" })
+                                        answerNudge({ githubStarNudgeStatus: "starred" })
                                       }
                                       onDismiss={() =>
-                                        void updateSettings({ githubStarNudgeStatus: "dismissed" })
+                                        answerNudge({ githubStarNudgeStatus: "dismissed" })
                                       }
+                                    />
+                                  ) : null}
+                                  {noticeSlot === "kofi" ? (
+                                    <KofiNudge
+                                      key="kofi-nudge"
+                                      onDismiss={() => answerNudge({ kofiNudgeDismissed: true })}
                                     />
                                   ) : null}
                                 </AnimatePresence>
