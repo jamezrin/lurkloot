@@ -1,9 +1,29 @@
 import type React from "react";
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import { Toggle as BaseToggle } from "@base-ui/react/toggle";
+import { Switch } from "@base-ui/react/switch";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { Check } from "lucide-react";
+import { Check, Pause, Play } from "lucide-react";
+import { useT } from "./context";
 import { cn } from "./primitives";
+import { Tip } from "./tooltip";
+
+/** The one look of every single-choice switch: a tinted track, and the chosen
+ * option filled with ink. Segmented, the Settings choices, the Activity tabs
+ * and the window header's platform switch all draw from these, whichever Base
+ * UI part they sit on, so none of them reads the choice differently (the
+ * platform switch once showed it as a white chip where the rest used ink).
+ * Each part marks its choice with its own attribute: pressed, active or
+ * checked. */
+export const SEGMENT_TRACK_CLASS =
+  "rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 dark:border-zinc-800 dark:bg-black/30";
+export const SEGMENT_OPTION_CLASS =
+  "rounded-md font-semibold text-zinc-500 outline-none transition focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] not-data-[pressed]:not-data-[active]:not-data-[checked]:hover:text-zinc-800 dark:text-zinc-400 dark:not-data-[pressed]:not-data-[active]:not-data-[checked]:hover:text-zinc-100 data-[pressed]:bg-[var(--ink)] data-[pressed]:text-[var(--ink-contrast)] data-[active]:bg-[var(--ink)] data-[active]:text-[var(--ink-contrast)] data-[checked]:bg-[var(--ink)] data-[checked]:text-[var(--ink-contrast)]";
+
+/** A quiet action in a section's header row (Unpin all, Edit, Hide all):
+ * underlined text, one look wherever a header carries one. */
+export const TEXT_ACTION_CLASS =
+  "shrink-0 rounded-md px-1.5 py-0.5 text-meta font-semibold text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:bg-[var(--ink-soft)] hover:decoration-current dark:text-zinc-200 dark:decoration-zinc-600";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -42,18 +62,18 @@ export function Segmented<T extends string>({
         const picked = next[0] as T | undefined;
         if (picked && picked !== value) onChange(picked);
       }}
-      className="inline-flex w-fit items-center gap-0.5 rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 dark:border-zinc-800 dark:bg-black/30"
+      className={cn("inline-flex w-fit items-center gap-0.5", SEGMENT_TRACK_CLASS)}
     >
       {options.map((option) => (
         <BaseToggle
           key={option.value}
           value={option.value}
           {...(itemAttribute ? { [itemAttribute]: option.value } : {})}
-          className="rounded-md px-2.5 py-0.5 text-[10px] font-semibold text-zinc-400 outline-none transition not-data-[pressed]:hover:text-zinc-600 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[pressed]:bg-[var(--ink)] data-[pressed]:text-[var(--ink-contrast)] dark:not-data-[pressed]:hover:text-zinc-200"
+          className={cn("px-2.5 py-0.5 text-meta", SEGMENT_OPTION_CLASS)}
         >
           {option.label}
           {option.count !== undefined ? (
-            <span className="ms-1 font-mono text-[9.5px] tabular opacity-70">{option.count}</span>
+            <span className="ms-1 font-mono text-micro tabular opacity-70">{option.count}</span>
           ) : null}
         </BaseToggle>
       ))}
@@ -90,5 +110,62 @@ export function Checkbox({
         <Check size={10} strokeWidth={3} />
       </BaseCheckbox.Indicator>
     </BaseCheckbox.Root>
+  );
+}
+
+/** Starts and stops farming on one platform: play and pause in one segmented
+ * track. One switch, not two buttons, so a click anywhere flips it. Only
+ * running fills with ink, so a stopped platform reads as off at a glance
+ * rather than as the other choice. */
+export function RunSwitch({
+  running,
+  pending,
+  label,
+  onChange,
+}: {
+  running: boolean;
+  pending: boolean;
+  label: string;
+  onChange(value: boolean): void | Promise<void>;
+}): React.ReactElement {
+  const t = useT();
+  const cell = "flex items-center rounded-md px-2 py-1 transition-colors";
+  const idle = "text-zinc-400 dark:text-zinc-500";
+  return (
+    <Tip label={`${label}: ${t(running ? "automationRunning" : "pausedStatus")}`}>
+      <Switch.Root
+        data-run-switch
+        checked={running}
+        onCheckedChange={(value) => void onChange(value)}
+        disabled={pending}
+        aria-label={label}
+        nativeButton
+        render={<button type="button" />}
+        className={cn(
+          "flex shrink-0 gap-0.5 text-label outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-70",
+          SEGMENT_TRACK_CLASS,
+        )}
+      >
+        {/* The zero-width space gives an icon cell a text cell's height, so
+          the track is as tall as one with labels. */}
+        <span
+          aria-hidden
+          className={cn(cell, running ? "bg-[var(--ink)] text-[var(--ink-contrast)]" : idle)}
+        >
+          {"\u200b"}
+          <Play size={12} fill="currentColor" />
+        </span>
+        <span
+          aria-hidden
+          className={cn(
+            cell,
+            running ? idle : "bg-zinc-300 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100",
+          )}
+        >
+          {"\u200b"}
+          <Pause size={12} fill="currentColor" />
+        </span>
+      </Switch.Root>
+    </Tip>
   );
 }

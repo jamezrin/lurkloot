@@ -1,3 +1,4 @@
+import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type {
   ActivityHistoryRecord,
   PageContextCloseReason,
@@ -11,6 +12,7 @@ import type { Platform } from "@lurkloot/shared/models";
 import type { CriticalFailureReason } from "@lurkloot/shared/criticalHealth";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import { isRewardEvent, rewardTitle } from "./activityRewards";
+import { structuralShareById } from "./structuralShare";
 import type { TFunction } from "./types";
 
 export type ActivityStream = {
@@ -87,11 +89,17 @@ export function applyActivityPage(
   const adoptRefreshCursor =
     !current.initialized || Boolean(page.nextCursor && !refreshOverlapsCoverage);
 
-  return {
-    events: mergeActivityPages(current.events, page.events),
-    initialized: true,
-    nextCursor: kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor,
-  };
+  // Every poll's page is a fresh object graph from message passing. Rows that
+  // did not change keep their objects, so memoised rows skip them, and an
+  // unchanged poll returns `current` itself, so its state update is a no-op.
+  const events = structuralShareById(
+    current.events,
+    mergeActivityPages(current.events, page.events),
+  );
+  const nextCursor = kind === "page" || adoptRefreshCursor ? page.nextCursor : current.nextCursor;
+  if (current.initialized && events === current.events && nextCursor === current.nextCursor)
+    return current;
+  return { events, initialized: true, nextCursor };
 }
 
 export function createActivityRequestScope(platform: Platform, query = ""): ActivityRequestScope {
@@ -202,6 +210,8 @@ function formatStopReason(stored: FarmingStopReason, t: TFunction): string {
       return t("activityReasonManualWatch");
     case "manual_tab_close":
       return t("activityReasonManualTabClose");
+    case "scheduled_pause":
+      return t("activityReasonScheduledPause");
     case "permission_missing":
       return t("activityReasonPermissionMissing");
     case "authentication_unhealthy":
@@ -273,9 +283,23 @@ function formatDisplayValue(value: string): string {
     .join(" ");
 }
 
+// A run of an activity sentence; `emphasis` marks a game or campaign name,
+// which the Activity view sets apart from the rest of the sentence.
+export type ActivityTextSegment = { text: string; emphasis?: true };
+
+// Wrap a name while the localized sentence is built around it, then split the
+// sentence on them, so a translation can put the name anywhere.
+const NAME_START = "\u0001";
+const NAME_END = "\u0002";
+
+function markName(value: string): string {
+  return `${NAME_START}${value.replaceAll(NAME_START, "").replaceAll(NAME_END, "")}${NAME_END}`;
+}
+
 function formatCurrentActivity(
   event: StoredEngineEvent & { category: "activity" },
   t: TFunction,
+  name: (value: string) => string = (value) => value,
 ): string {
   switch (event.code) {
     case "twitch_extension_action":
@@ -286,18 +310,18 @@ function formatCurrentActivity(
           sprite_captured: "activityExtensionSpriteCaptured",
           takeover_started: "activityExtensionTakeoverStarted",
         }[event.data.action],
-        [event.data.provider === "nopixel" ? "NoPixelV" : "Fortnite", event.data.channel],
+        [name(event.data.provider === "nopixel" ? "NoPixelV" : "Fortnite"), event.data.channel],
       );
     case "farming_started":
-      return t("activityFarmingStarted", [event.data.rewardName, event.data.campaignName]);
+      return t("activityFarmingStarted", [event.data.rewardName, name(event.data.campaignName)]);
     case "farming_stopped":
       return t("activityFarmingStopped", [
         event.data.rewardName,
-        event.data.campaignName,
+        name(event.data.campaignName),
         formatStopReason(event.data.reason, t),
       ]);
     case "reward_claimed":
-      return t("activityRewardClaimed", [event.data.rewardName, event.data.campaignName]);
+      return t("activityRewardClaimed", [event.data.rewardName, name(event.data.campaignName)]);
     case "interruption": {
       const reason = formatStopReason(event.data.reason, t);
       return event.data.detail
@@ -362,6 +386,24 @@ function formatCurrentActivity(
 export function formatActivityEvent(event: ActivityHistoryRecord, t: TFunction): string {
   if ("legacy" in event || event.category === "diagnostic") return event.message;
   return formatCurrentActivity(event, t);
+}
+
+// formatActivityEvent's sentence, split so the names in it can be styled.
+export function formatActivityEventSegments(
+  event: ActivityHistoryRecord,
+  t: TFunction,
+): ActivityTextSegment[] {
+  if ("legacy" in event || event.category === "diagnostic") return [{ text: event.message }];
+  const [lead = "", ...named] = formatCurrentActivity(event, t, markName).split(NAME_START);
+  const segments: ActivityTextSegment[] = lead ? [{ text: lead }] : [];
+  for (const part of named) {
+    const end = part.indexOf(NAME_END);
+    const text = end === -1 ? part : part.slice(0, end);
+    const rest = end === -1 ? "" : part.slice(end + NAME_END.length);
+    if (text) segments.push({ text, emphasis: true });
+    if (rest) segments.push({ text: rest });
+  }
+  return segments;
 }
 
 export function buildActivityCard(
@@ -490,8 +532,14 @@ export interface ActivityExportInput {
 // event bodies already decide what user data leaves the machine, and this adds
 // no identity, account or channel information of its own.
 export function buildActivityExport(input: ActivityExportInput, t: TFunction): string {
+  if (input.diagnostics) {
+    return buildDiagnosticsExport({
+      ...input,
+      environment: { label: "browser", value: input.userAgent },
+    }).report;
+  }
   const header = [
-    `Lurkloot ${input.diagnostics ? "diagnostics" : "activity"} log`,
+    "Lurkloot activity log",
     `version: ${input.version}`,
     `platform: ${input.platform}`,
     `locale: ${input.locale}`,
@@ -689,7 +737,7 @@ export function buildActivityTimeline(
 
 // The local day a block is listed under: a session under the day it started,
 // so its header can show just the times.
-export function timelineBlockDay(block: TimelineBlock): string {
+function timelineBlockDay(block: TimelineBlock): string {
   return block.type === "session" ? localDay(block.summary.startedAt) : block.day;
 }
 

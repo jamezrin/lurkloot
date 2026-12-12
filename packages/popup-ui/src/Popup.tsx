@@ -1,13 +1,25 @@
+import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Clock3, RotateCcw, Settings as SettingsIcon } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import { AnimatePresence } from "motion/react";
+import { structuralShare, structuralShareById } from "./structuralShare";
+import { useWatchlistStatusNow } from "./watchlistStatusClock";
+import { RotateCcw } from "lucide-react";
 import type {
   ActivityPage,
   ActivitySessionsPage,
   CategorySearchResult,
   CliCredentialBlob,
   DiagnosticsExport,
+  RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
@@ -33,15 +45,18 @@ import {
 import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/shared/i18n";
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
-import { subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
 import {
   I18nContext,
   PopupRuntimeContext,
   RewardLaneContext,
+  type RewardLanePicker,
+  rewardLaneKey,
   SignInActionContext,
   SubscriptionMarkContext,
 } from "./context";
-import { createTranslator } from "./translator";
+import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
+import { createTranslator, needsFallbackCatalog } from "./translator";
 import {
   WorkspaceRail,
   viewForHost,
@@ -53,6 +68,7 @@ import { DEFAULT_HOST_CAPABILITIES, HostCapabilitiesContext } from "./hostCapabi
 import { GamesPanel } from "./games";
 import {
   GITHUB_STAR_NUDGE_MIN_DAYS,
+  GUIDE_URL,
   PLATFORM_INVENTORY_URLS,
   PLATFORMS,
   RATE_NUDGE_MIN_DAYS,
@@ -75,7 +91,6 @@ import {
   reuseIfUnchanged,
   reuseUnchangedViews,
   channelViewFromSession,
-  fallbackGame,
   gameItemsFromCampaigns,
   campaignSection,
   pinCampaignAt,
@@ -93,7 +108,6 @@ import {
   applyActivityMutationForRequest,
   beginActivityMutation,
   beginDiagnosticsExport,
-  buildActivityExport,
   buildDiagnosticsExportFilename,
   createActivityMutationSequence,
   createActivityRequestScope,
@@ -118,13 +132,17 @@ import { blockTogglePatch, favouriteTogglePatch } from "./categoryActions";
 import { CompletedPanel } from "./completed";
 import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
+import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
 import { AccountProgressSlot } from "./accountProgress";
 import { StatusStrip } from "./statusStrip";
 import { ViewToolbarSlotContext } from "./viewToolbar";
 import { CombinedDropsPage, useCombinedDropsViewport } from "./combinedDrops";
-import { AccountChip, WindowHeader, useSidebarCollapsed } from "./windowShell";
+import { WindowLoading } from "./windowLoading";
+import { AccountSwitcher, WindowHeader, useSidebarCollapsed } from "./windowShell";
 import { automationPresentation, type AutomationPresentation } from "./automationStatus";
+import { watchPauseWindowAt } from "@lurkloot/shared/watchPauseSchedule";
+import { formatWatchPauseInstant } from "./watchPauseSettings";
 import { changeTwitchExtensionEnabled, TwitchExtensionView } from "./twitchExtensions";
 import { SettingsView } from "./settings";
 import { TipsBanner } from "./tips";
@@ -156,6 +174,13 @@ function InertDuringTour({
   );
 }
 
+function withoutKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  if (!set.has(key)) return set;
+  const next = new Set(set);
+  next.delete(key);
+  return next;
+}
+
 function isPlatform(value: unknown): value is Platform {
   return value === "twitch" || value === "kick";
 }
@@ -170,8 +195,9 @@ export interface PopupTourFrame {
 }
 
 /** A full-window frame instead of the popup's fixed 720x600 one, for a host
- * that runs in a whole browser tab (the CLI app). The same views render in
- * it; the host can add destinations of its own to the rail. */
+ * that runs in a whole browser tab (the CLI app, the extension's app tab). The
+ * same views render in it; the host can add destinations of its own to the
+ * rail. */
 export interface PopupWindowFrame {
   // The host's own destinations, after Activity and Settings in the rail.
   hostViews?: readonly PopupHostView[];
@@ -185,10 +211,9 @@ export interface PopupWindowFrame {
   combineDropViews?: boolean;
   // Where the window remembers whether its sidebar is collapsed.
   storage?: Pick<Storage, "getItem" | "setItem">;
-  // The host view that manages accounts. With it the header carries an
-  // account chip for the platform shown, beside the platform switch, whose
-  // menu opens that view: where an account will be picked once a platform can
-  // have more than one.
+  // The host view that manages accounts. With it the foot of the sidebar
+  // carries an account block for the platform shown, whose menu lists the
+  // accounts and opens that view, in place of the view's own rail entry.
   accountsView?: string;
 }
 
@@ -199,15 +224,32 @@ export interface PopupWindowFrame {
 // contain-strict: the frame's size never depends on what is inside it, so
 // a change inside never makes the extension popup re-lay-out and
 // re-measure the whole document to resize its window.
+// How many window frames are drawn in each document: the root's mark is
+// removed only when the last one goes.
+const windowFrameCounts = new WeakMap<HTMLElement, number>();
+
+function markWindowFrame(root: HTMLElement): () => void {
+  windowFrameCounts.set(root, (windowFrameCounts.get(root) ?? 0) + 1);
+  root.dataset.frame = "window";
+  return () => {
+    const left = (windowFrameCounts.get(root) ?? 1) - 1;
+    windowFrameCounts.set(root, left);
+    if (left === 0) delete root.dataset.frame;
+  };
+}
+
 export const POPUP_FRAME_CLASS =
-  "@container relative flex h-[600px] w-[720px] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
+  "group/frame @container relative flex h-[600px] w-[720px] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
 const WINDOW_FRAME_CLASS =
-  "@container relative flex h-dvh w-full overflow-clip [contain:strict] bg-zinc-50 dark:bg-zinc-950";
-// In the window frame, a view's title row and body share one centred column,
-// so a wide screen gets margins instead of rows stretched edge to edge. The
-// combined drops page is wider by its sidebar.
-const WINDOW_CONTENT_CLASS = "mx-auto w-full max-w-[60rem]";
-const WINDOW_DROPS_CONTENT_CLASS = "mx-auto w-full max-w-[120rem]";
+  "group/frame @container relative flex h-dvh w-full overflow-clip [contain:strict] bg-zinc-50 dark:bg-zinc-950";
+// In the window frame, a view's title row and body share one column, so a
+// wide screen gets a margin instead of rows stretched edge to edge. Every
+// page's column starts at the same edge, next to the sidebar, so the title
+// stays put when the page changes: centring columns of different widths made
+// it jump sideways. The combined pages (Drops, and the Watchlist's channels
+// beside its streaks) are wider: they hold more than one card across.
+const WINDOW_CONTENT_CLASS = "w-full max-w-[64rem]";
+const WINDOW_COMBINED_CONTENT_CLASS = "w-full max-w-[120rem]";
 type CombinedDropSection = "games" | "completed";
 const isCombinedDropSection = (view: PopupView): view is CombinedDropSection =>
   view === "games" || view === "completed";
@@ -319,7 +361,11 @@ function OnboardingTourHost({
   // The loading shell, not the real frame: the real frame would flash the
   // user's data before a tour, and rendering nothing sizes the popup to zero.
   if (phase.kind === "loading")
-    return <PopupLoadingShell dir="ltr">{adapter.getMessage("loading")}</PopupLoadingShell>;
+    return windowFrame ? (
+      <WindowLoading dir="ltr">{adapter.getMessage("windowLoading")}</WindowLoading>
+    ) : (
+      <PopupLoadingShell dir="ltr">{adapter.getMessage("loading")}</PopupLoadingShell>
+    );
   if (phase.kind === "hidden") {
     return (
       <PopupFrame
@@ -350,6 +396,7 @@ function OnboardingTourHost({
 
 // The popup's size and surface before there is anything to show: the frame's
 // own loading state, and the tour host's while it asks whether a tour is due.
+// A window frame fills its page instead: WindowLoading.
 function PopupLoadingShell({
   dir,
   children,
@@ -389,7 +436,24 @@ export function PopupFrame({
     && (initialState?.view
       ? initialState.view === "watchlist"
       : variantShowsPopup(initialVariant) && initialVariant.view === "watchlist");
-  const [snapshot, setSnapshot] = useState<RuntimeSnapshot | null>(null);
+  const [snapshot, setSnapshotState] = useState<RuntimeSnapshot | null>(null);
+  // Every snapshot is structurally shared with the one on screen: an
+  // unchanged poll keeps the same object and renders nothing, and a changed
+  // one keeps the identity of every part that did not move, so the
+  // identity-keyed derivations below are reused for it.
+  const setSnapshot = useCallback(
+    (
+      update:
+        | RuntimeSnapshot
+        | null
+        | ((current: RuntimeSnapshot | null) => RuntimeSnapshot | null),
+    ) =>
+      setSnapshotState((current) => {
+        const next = typeof update === "function" ? update(current) : update;
+        return current && next ? structuralShare(current, next) : next;
+      }),
+    [],
+  );
   const [overrideCatalog, setOverrideCatalog] = useState<MessageCatalog | undefined>();
   const [fallbackCatalog, setFallbackCatalog] = useState<MessageCatalog | undefined>();
   const [platform, setPlatform] = useState<Platform>(
@@ -409,6 +473,15 @@ export function PopupFrame({
   const wideViewport = useCombinedDropsViewport();
   const combineDropViews = Boolean(windowFrame?.combineDropViews) && wideViewport;
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed(windowFrame?.storage, wideViewport);
+  // The window frame's type steps are set on the root element (styles.css),
+  // so menus and tooltips portalled to the body read them too. Before paint,
+  // so the first frame is not drawn at the popup's sizes. Counted, so the
+  // mark stays while any window frame in the document is still drawn.
+  const inWindowFrame = Boolean(windowFrame);
+  useLayoutEffect(() => {
+    if (!inWindowFrame || typeof document === "undefined") return;
+    return markWindowFrame(document.documentElement);
+  }, [inWindowFrame]);
   const viewTheHostShows = viewForHost(requestedView, hostCapabilities);
   const view: PopupView =
     combineDropViews && isCombinedDropSection(viewTheHostShows) ? "queue" : viewTheHostShows;
@@ -443,6 +516,11 @@ export function PopupFrame({
   const [extensionPending, setExtensionPending] = useState(false);
   const activityOpen = view === "activity" && !hostView;
   const activityHistory = hostCapabilities.activityHistory;
+  // Diagnostic logging is one of the extension's own preferences. A host
+  // without them (the CLI app) keeps no diagnostic history, whatever the
+  // merged settings default to, so its Activity view has no diagnostics stream.
+  const diagnosticLogging =
+    hostCapabilities.extensionPreferences && Boolean(snapshot?.settings.diagnosticLogging);
   const [activityStream, setActivityStream] = useState<ActivityStream>(createActivityStream);
   const [activitySessions, setActivitySessions] = useState<FarmingSessionSummary[]>([]);
   const [diagnosticStream, setDiagnosticStream] = useState<ActivityStream>(createActivityStream);
@@ -458,6 +536,16 @@ export function PopupFrame({
   const [pendingAutomation, setPendingAutomation] = useState<Partial<Record<Platform, boolean>>>(
     {},
   );
+  // Lanes picked in the lane picker (#904), shown as equipped from the click
+  // until the campaign shows them, and the tracks whose last pick failed.
+  const [pendingRewardLanes, setPendingRewardLanes] = useState<
+    Readonly<Record<string, PendingRewardLane>>
+  >({});
+  const [failedRewardLanes, setFailedRewardLanes] = useState<ReadonlySet<string>>(() => new Set());
+  const rewardLaneRequests = useRef<{ next: number; latest: Record<string, number> }>({
+    next: 0,
+    latest: {},
+  });
   // Request to jump to a campaign in the drops list (expand + scroll). The seq
   // counter lets repeated clicks on the same campaign re-trigger the effect.
   const [campaignFocus, setCampaignFocus] = useState<{ id: string; seq: number } | null>(null);
@@ -518,7 +606,12 @@ export function PopupFrame({
     return nextScope;
   }
 
+  const fallbackCatalogNeeded = needsFallbackCatalog(
+    languageOverride,
+    adapter.getMessageFallsBackToEnglish,
+  );
   useEffect(() => {
+    if (!fallbackCatalogNeeded) return;
     let cancelled = false;
     void loadCatalog("en").then((catalog) => {
       if (!cancelled) setFallbackCatalog(catalog);
@@ -526,7 +619,7 @@ export function PopupFrame({
     return () => {
       cancelled = true;
     };
-  }, [adapter]);
+  }, [adapter, fallbackCatalogNeeded]);
 
   useEffect(() => {
     let cancelled = false;
@@ -636,7 +729,7 @@ export function PopupFrame({
         })
         .then((page) => {
           if (!cancelled && isActivityRequestCurrent(requestScope, activityRequestScopeRef.current))
-            setActivitySessions(page?.sessions ?? []);
+            setActivitySessions((current) => structuralShareById(current, page?.sessions ?? []));
         })
         .catch(() => undefined);
     };
@@ -679,8 +772,8 @@ export function PopupFrame({
   }, [platform, trimmedDiagnosticSearchQuery]);
 
   useEffect(() => {
-    if (!snapshot?.settings.diagnosticLogging) handleShowDiagnosticsChange(false);
-  }, [snapshot?.settings.diagnosticLogging]);
+    if (!diagnosticLogging) handleShowDiagnosticsChange(false);
+  }, [diagnosticLogging]);
 
   // The failure report needs recent activity, but the Activity view's stream is
   // only populated once the user opens that tab — and the panel lives on the
@@ -709,7 +802,7 @@ export function PopupFrame({
       || preview
       || clearingActivity
       || !showDiagnostics
-      || !snapshot?.settings.diagnosticLogging
+      || !diagnosticLogging
     )
       return;
     let cancelled = false;
@@ -760,7 +853,7 @@ export function PopupFrame({
     clearingActivity,
     preview,
     showDiagnostics,
-    snapshot?.settings.diagnosticLogging,
+    diagnosticLogging,
   ]);
 
   function loadMoreActivity(): void {
@@ -796,7 +889,7 @@ export function PopupFrame({
           }),
       );
     }
-    if (showDiagnostics && snapshot?.settings.diagnosticLogging && diagnosticStream.nextCursor) {
+    if (showDiagnostics && diagnosticLogging && diagnosticStream.nextCursor) {
       const cursor = diagnosticStream.nextCursor;
       const pageRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
       requests.push(
@@ -1004,24 +1097,25 @@ export function PopupFrame({
       platform: request.platform,
     });
     if (!isDiagnosticsExportCurrent(request, diagnosticsExportRequestRef.current)) return undefined;
+    const { events, report } = buildDiagnosticsExport({
+      events: result.events,
+      platform: request.platform,
+      coverage: "full",
+      version: adapter.version,
+      environment: {
+        label: "browser",
+        value: typeof navigator === "undefined" ? "unknown" : navigator.userAgent,
+      },
+      locale,
+      at: exportedAt.toISOString(),
+      snapshot,
+    });
     downloadFile(
       buildDiagnosticsExportFilename(request.platform, exportedAt),
-      buildActivityExport(
-        {
-          events: result.events,
-          platform: request.platform,
-          diagnostics: true,
-          coverage: "full",
-          version: adapter.version,
-          userAgent: typeof navigator === "undefined" ? "unknown" : navigator.userAgent,
-          locale,
-          at: exportedAt.toISOString(),
-        },
-        t,
-      ),
+      report,
       "text/plain",
     );
-    return result.events.length;
+    return events.length;
   }
 
   // The provider views drive the same handler the settings list does, with a
@@ -1162,6 +1256,22 @@ export function PopupFrame({
     }
   }
 
+  // Deletes campaigns from Completed for good. A poll already in flight read
+  // the list before the removal, so its answer is dropped.
+  async function removeCompletedCampaigns(campaignIds: string[]): Promise<void> {
+    try {
+      const next = await adapter.send<RuntimeSnapshot>({
+        type: "removeCompletedCampaigns",
+        platform,
+        campaignIds,
+      });
+      snapshotRequestGenerationRef.current += 1;
+      setSnapshot(snapshotWithMergedSettings(next));
+    } catch (error) {
+      console.error("Failed to remove campaigns from Completed", error);
+    }
+  }
+
   async function refreshNow(): Promise<void> {
     if (!snapshot || refreshing) return;
     setRefreshing(true);
@@ -1246,29 +1356,71 @@ export function PopupFrame({
       rewardLaneHandler.current(campaignId, track, lane),
     [],
   );
+  // A pick stops being shown once the snapshot catches up with it.
+  useEffect(() => {
+    if (!snapshot) return;
+    setPendingRewardLanes((current) =>
+      settlePendingRewardLanes(current, snapshot.state.campaigns, Date.now()),
+    );
+  }, [snapshot]);
+  const rewardLanePicker = useMemo<RewardLanePicker>(() => {
+    const pending: Record<string, string> = {};
+    for (const [key, pick] of Object.entries(pendingRewardLanes)) {
+      if (pick.platform === platform) pending[key] = pick.lane;
+    }
+    return { select: selectRewardLane, pending, failed: failedRewardLanes };
+  }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
+  const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
 
   if (!snapshot) {
     return (
       <PopupRuntimeContext.Provider value={runtimeValue}>
         <I18nContext.Provider value={i18nValue}>
-          <PopupLoadingShell dir={dir}>{t("loading")}</PopupLoadingShell>
+          {windowFrame ? (
+            <WindowLoading dir={dir}>{t("windowLoading")}</WindowLoading>
+          ) : (
+            <PopupLoadingShell dir={dir}>{t("loading")}</PopupLoadingShell>
+          )}
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>
     );
   }
 
   const settings = mergeSettings(snapshot.settings);
+  // Shows the pick at once. The background answers when the platform has
+  // taken the lane, before the refresh that shows it in the campaign; a refused
+  // pick goes back to what the campaign shows and says it failed.
   rewardLaneHandler.current = (campaignId, track, lane) => {
-    const generation = snapshotRequestGenerationRef.current;
+    const key = rewardLaneKey(campaignId, track);
+    const requests = rewardLaneRequests.current;
+    const requestId = ++requests.next;
+    requests.latest[key] = requestId;
+    const pick: PendingRewardLane = { platform, campaignId, track, lane, requestId };
+    setPendingRewardLanes((current) => ({ ...current, [key]: pick }));
+    setFailedRewardLanes((current) => withoutKey(current, key));
     void adapter
-      .send<RuntimeSnapshot>({ type: "selectRewardLane", platform, campaignId, track, lane })
+      .send<RewardLaneSelection | undefined>({
+        type: "selectRewardLane",
+        platform,
+        campaignId,
+        track,
+        lane,
+      })
       .then(
-        (next) => {
-          if (generation !== snapshotRequestGenerationRef.current || !next) return;
-          setSnapshot(snapshotPreservingLocalSettings(next));
-        },
-        () => undefined,
-      );
+        // A host that answers with no verdict took the pick.
+        (reply) => reply?.selected !== false,
+        () => false,
+      )
+      .then((selected) => {
+        if (requests.latest[key] !== requestId) return;
+        setPendingRewardLanes((current) => {
+          if (current[key]?.requestId !== requestId) return current;
+          if (selected) return { ...current, [key]: { ...pick, selectedAt: Date.now() } };
+          const { [key]: _refused, ...rest } = current;
+          return rest;
+        });
+        if (!selected) setFailedRewardLanes((current) => new Set(current).add(key));
+      });
   };
   subscriptionMarkHandler.current = (campaignId, rewardId) => {
     const key = subscriptionMarkKey(campaignId, rewardId);
@@ -1307,7 +1459,19 @@ export function PopupFrame({
   // the sections it owns (campaignSection), so a campaign is never missing from
   // the popup entirely — it is in the Queue, under Skipped or Upcoming, or in
   // Completed.
-  const rawCampaigns = rankCampaigns(snapshot.state.campaigns[platform], settings);
+  // With the user's subscription marks applied first, as the engine applies
+  // them on its next check, so a mark reorders the list at once and the cards'
+  // reasons describe the order shown.
+  const subscriptionMarks = settings.platform[platform].subscribedRewardMarks ?? [];
+  // One instant for the order and the views, so both judge the same rewards.
+  const rankedAt = Date.now();
+  const rawCampaigns = rankCampaigns(
+    snapshot.state.campaigns[platform].map((campaign) =>
+      applySubscriptionMarks(campaign, subscriptionMarks),
+    ),
+    settings,
+    rankedAt,
+  );
   const session = snapshot.state.sessions[platform];
   const sessionChannel = channelViewFromSession(session);
   const criticalFailure = snapshot.state.criticalHealth?.[platform];
@@ -1352,10 +1516,11 @@ export function PopupFrame({
   const campaigns = inputsChanged
     ? reuseUnchangedViews(
         derived.current.campaigns,
-        rawCampaigns.map((campaign, index) =>
-          campaignViewFromCampaign(campaign, index, session, excludedIds.has(campaign.id), {
+        rawCampaigns.map((campaign) =>
+          campaignViewFromCampaign(campaign, session, excludedIds.has(campaign.id), {
             skipUnfinishableRewards: settings.skipUnfinishableRewards,
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
+            now: rankedAt,
             settings: {
               ...settings,
               platform: {
@@ -1398,7 +1563,13 @@ export function PopupFrame({
   };
   const watchlistChannels = settings.platform[platform].watchlistChannels;
   const idleWatchlist = watchlistChannels.map((username) =>
-    streamerItemFromFallback(username, session, t),
+    streamerItemFromFallback(
+      username,
+      session,
+      t,
+      snapshot.state.watchlistStatus?.[platform],
+      watchlistStatusNow,
+    ),
   );
   const screenshotWatchlist = watchlistShot
     ? idleWatchlist.map((item) => {
@@ -1421,6 +1592,11 @@ export function PopupFrame({
     twitch: pendingAutomation.twitch != null,
     kick: pendingAutomation.kick != null,
   };
+  // When the daily watch pause ends, for the status line (#1162).
+  const pauseWindow = watchPauseWindowAt(settings.watchPauseSchedule, Date.now());
+  const scheduledResume = pauseWindow?.active
+    ? formatWatchPauseInstant(pauseWindow.resumesAt, settings.watchPauseSchedule.timeZone)
+    : undefined;
   const automationPresentationByPlatform = Object.fromEntries(
     (Object.keys(PLATFORMS) as Platform[]).map((id) => [
       id,
@@ -1432,6 +1608,7 @@ export function PopupFrame({
         session: snapshot.state.sessions[id],
         manualClosePaused: Boolean(snapshot.state.manualClosePause?.[id]),
         manualWatch: snapshot.state.manualWatch?.[id],
+        scheduledResume,
       }),
     ]),
   ) as Record<Platform, AutomationPresentation>;
@@ -1483,7 +1660,14 @@ export function PopupFrame({
     watchlist: settings.platform[platform].watchlistChannels.length,
   };
   const combinedDropsPage = combineDropViews && view === "queue" && !hostView;
-  const windowContentClass = combinedDropsPage ? WINDOW_DROPS_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
+  // A wide window lays the Watchlist out as cards, the channels beside the
+  // streaks instead of behind their tab switch, on either platform: Kick keeps
+  // no streaks, but its Channels card must not move or resize on a switch.
+  const combinedWatchlistPage =
+    Boolean(windowFrame) && wideViewport && view === "watchlist" && !hostView;
+  // Both fill the window and scroll each card on its own.
+  const combinedPage = combinedDropsPage || combinedWatchlistPage;
+  const windowContentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
   // Games and Completed are views of their own in the popup, and the
   // combined drops page's sidebar in a window frame.
   const gamesPanel = (
@@ -1529,6 +1713,7 @@ export function PopupFrame({
       focus={campaignFocus}
       refreshing={refreshing}
       onRefreshCampaign={() => refreshNow()}
+      onRemove={removeCompletedCampaigns}
     />
   );
   const queueContent = (
@@ -1674,8 +1859,20 @@ export function PopupFrame({
       onClick={() => void refreshNow()}
       disabled={refreshing}
     >
-      <RotateCcw size={16} className={cn(refreshing && "animate-spin")} />
+      <RotateCcw size={14} className={cn(refreshing && "animate-spin")} />
     </IconButton>
+  );
+  // Refreshing looks for campaigns and runs a check, so the button sits with
+  // those: beside the title of a drops view, and beside Activity's last check.
+  const refreshInTitle =
+    !hostView && (view === "queue" || view === "games" || view === "completed");
+  const runSwitch = (
+    <RunSwitch
+      running={automation[platform]}
+      pending={automationPending[platform]}
+      label={t("automationTitle", PLATFORMS[platform].label)}
+      onChange={(value) => setAutomation(platform, value)}
+    />
   );
   const renderStatusStrip = (inHeader: boolean): React.ReactElement => (
     <StatusStrip
@@ -1699,9 +1896,7 @@ export function PopupFrame({
       onCampaignClick={session.supplementalWatch ? undefined : onFarmingTitleClick}
       onResume={resumeAfterManualClose}
       enabled={automation[platform]}
-      pending={automationPending[platform]}
-      onToggle={(value) => setAutomation(platform, value)}
-      beforeToggle={inHeader ? refreshButton : undefined}
+      runSwitch={runSwitch}
     />
   );
   return (
@@ -1709,13 +1904,16 @@ export function PopupFrame({
       <HostCapabilitiesContext.Provider value={hostCapabilities}>
         <I18nContext.Provider value={i18nValue}>
           <SubscriptionMarkContext.Provider value={toggleSubscriptionMark}>
-            <RewardLaneContext.Provider value={selectRewardLane}>
+            <RewardLaneContext.Provider value={rewardLanePicker}>
               <SignInActionContext.Provider value={signInAction}>
                 <main
                   dir={dir}
                   data-platform={platform}
                   data-view={hostView ? hostView.id : view}
-                  {...(windowFrame ? { "data-frame": "window" } : {})}
+                  // The frame's own mark resets the type steps for a popup in
+                  // a document a window frame marked, and names the group
+                  // window-only styles below it match.
+                  data-frame={windowFrame ? "window" : "popup"}
                   className={windowFrame ? WINDOW_FRAME_CLASS : POPUP_FRAME_CLASS}
                 >
                   <InertDuringTour touring={touring}>
@@ -1733,6 +1931,7 @@ export function PopupFrame({
                         onOpenInventory={() =>
                           openHttpsLink(PLATFORM_INVENTORY_URLS[platform], adapter.openLink)
                         }
+                        onOpenGuide={() => openHttpsLink(GUIDE_URL, adapter.openLink)}
                         onOpenChangelog={
                           adapter.changelogUrl
                             ? () =>
@@ -1742,7 +1941,25 @@ export function PopupFrame({
                                 )
                             : undefined
                         }
-                        hostViews={hostViews}
+                        // A window frame is already the tab.
+                        onOpenInTab={windowFrame ? undefined : adapter.openInTab}
+                        // The account block opens the accounts view, so it
+                        // needs no entry of its own.
+                        hostViews={hostViews?.filter(
+                          (entry) => entry.id !== windowFrame?.accountsView,
+                        )}
+                        account={
+                          windowFrame?.accountsView ? (
+                            <AccountSwitcher
+                              platform={platform}
+                              statusOf={(id) => snapshot.state.authHealth[id]?.status}
+                              collapsed={sidebarCollapsed}
+                              selected={hostView?.id === windowFrame.accountsView}
+                              onPick={selectPlatform}
+                              onManage={() => openHostView(windowFrame.accountsView!)}
+                            />
+                          ) : undefined
+                        }
                         hostView={hostView?.id}
                         onHostViewChange={openHostView}
                         combineDropViews={combineDropViews}
@@ -1758,21 +1975,7 @@ export function PopupFrame({
             never more than a glance away — including from Settings, where the
             old header hid it entirely. */}
                         {windowFrame ? (
-                          <WindowHeader
-                            platform={platform}
-                            presentation={automationPresentationByPlatform}
-                            onPlatformChange={selectPlatform}
-                            account={
-                              windowFrame.accountsView ? (
-                                <AccountChip
-                                  platform={platform}
-                                  status={snapshot.state.authHealth[platform]?.status}
-                                  onManage={() => openHostView(windowFrame.accountsView!)}
-                                />
-                              ) : undefined
-                            }
-                            status={renderStatusStrip(true)}
-                          />
+                          <WindowHeader>{renderStatusStrip(true)}</WindowHeader>
                         ) : (
                           renderStatusStrip(false)
                         )}
@@ -1781,44 +1984,59 @@ export function PopupFrame({
             them to ViewToolbar, which moves them into the slot here. */}
                         <div
                           className={cn(
-                            "flex shrink-0 items-center gap-2 px-3 pt-2.5",
-                            windowFrame && windowContentClass,
+                            "flex shrink-0 items-center",
+                            // Every page's title row is one height, whatever
+                            // controls it carries, so the content below
+                            // starts at the same line on every page.
+                            // A window frame's row has nothing after the
+                            // controls, so when they do not fit beside the
+                            // title they wrap onto a row of their own rather
+                            // than being clipped.
+                            windowFrame
+                              ? cn(
+                                  "min-h-[52px] flex-wrap gap-x-3 gap-y-2 px-4 pt-3",
+                                  windowContentClass,
+                                )
+                              : "gap-2 px-3 pt-2.5",
                           )}
                         >
-                          <h1 className="font-display shrink-0 truncate text-[15px] font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">
+                          <h1
+                            className={cn(
+                              "font-display shrink-0 truncate font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50",
+                              windowFrame ? "text-[19px]" : "text-[15px]",
+                            )}
+                          >
                             {viewTitle}
                           </h1>
+                          {refreshInTitle ? (
+                            <div className="-ms-1.5 shrink-0">{refreshButton}</div>
+                          ) : null}
                           <div
                             ref={setToolbarSlot}
                             data-view-toolbar
-                            className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+                            className={cn(
+                              "flex min-w-0 flex-wrap items-center gap-1.5",
+                              windowFrame ? "flex-[1_1_auto]" : "flex-1",
+                            )}
                           />
-                          {/* A window frame's refresh sits in its header. */}
-                          {windowFrame ? null : (
-                            <div className="flex shrink-0 items-center gap-0.5">
-                              {refreshButton}
-                            </div>
-                          )}
                         </div>
 
                         <ViewToolbarSlotContext.Provider value={toolbarSlot}>
                           <div
                             id="popup-platform-panel"
-                            data-scroll-panel={combinedDropsPage ? undefined : ""}
+                            data-scroll-panel={combinedPage ? undefined : ""}
                             className={cn(
                               "nice-scroll @container min-h-0 flex-1 text-zinc-700 dark:text-zinc-300",
-                              // The combined drops page fills the window and
-                              // scrolls each of its columns on its own.
-                              combinedDropsPage
-                                ? "flex flex-col overflow-hidden"
-                                : "overflow-y-auto",
+                              // A combined page fills the window and scrolls
+                              // each of its cards on its own.
+                              combinedPage ? "flex flex-col overflow-hidden" : "overflow-y-auto",
                             )}
                           >
                             <div
                               className={cn(
-                                "space-y-2 p-3 pt-2",
-                                windowFrame && windowContentClass,
-                                combinedDropsPage && "flex min-h-0 flex-1 flex-col",
+                                "space-y-2 pt-2",
+                                windowFrame ? cn("px-4 pb-4", windowContentClass) : "px-3 pb-3",
+                                combinedPage && "flex min-h-0 flex-1 flex-col",
                               )}
                             >
                               {/* The view itself is swapped outright rather than cross-faded: the
@@ -1827,9 +2045,7 @@ export function PopupFrame({
                 own enter/exit, which is where motion earns its place. */}
                               <div
                                 className={cn(
-                                  combinedDropsPage
-                                    ? "flex min-h-0 flex-1 flex-col gap-3"
-                                    : "space-y-3",
+                                  combinedPage ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3",
                                 )}
                               >
                                 <AnimatePresence initial={false}>
@@ -1902,6 +2118,7 @@ export function PopupFrame({
                                 ) : view === "activity" && !activityHistory ? (
                                   <ActivityHostSummary
                                     lastTickAt={snapshot.state.lastTickAt}
+                                    refresh={refreshButton}
                                     presentation={automationPresentationByPlatform}
                                     sessions={snapshot.state.sessions}
                                   />
@@ -1912,7 +2129,8 @@ export function PopupFrame({
                                     diagnosticEvents={diagnosticStream.events}
                                     platform={platform}
                                     lastTickAt={snapshot.state.lastTickAt}
-                                    diagnosticLogging={settings.diagnosticLogging}
+                                    refresh={refreshButton}
+                                    diagnosticLogging={diagnosticLogging}
                                     showDiagnostics={showDiagnostics}
                                     hasMore={Boolean(
                                       showDiagnostics
@@ -1945,6 +2163,7 @@ export function PopupFrame({
                                     key={platform}
                                     platform={platform}
                                     streamers={screenshotWatchlist}
+                                    cards={combinedWatchlistPage}
                                     watchOrder={settings.platform[platform].watchSourcePriority}
                                     onChangeOrder={() =>
                                       changeView("settings", `${platform}.watchSourcePriority`)
@@ -1959,6 +2178,7 @@ export function PopupFrame({
                                               snapshot.state.watchStreaks?.twitch?.rows ?? {},
                                             budgetMinutes:
                                               settings.platform.twitch.watchStreakBudgetMinutes,
+                                            history: snapshot.state.watchStreaks?.twitch?.history,
                                             onToggle: (username, enabled) => {
                                               const current =
                                                 settings.platform.twitch.watchlistStreakChannels;

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as controllerModule from "@lurkloot/core/controller";
+import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import type { PlatformAdapter } from "@lurkloot/core/adapter";
 import type { EventEmitter } from "@lurkloot/shared/events";
@@ -86,6 +87,38 @@ afterEach(() => {
   vi.resetModules();
 });
 
+describe("background Twitch Extensions wiring", () => {
+  it("uses the web Client-ID with the logged-in browser transport", async () => {
+    let deps: controllerModule.BackgroundHostPorts<ExtensionSettings> | undefined;
+    createBackgroundController.mockImplementation((nextDeps) => {
+      deps = nextDeps;
+      return { onCommit: vi.fn() };
+    });
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ data: { game: { streams: { edges: [] } } } }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("defineBackground", vi.fn());
+
+    await import("../entrypoints/background");
+
+    const state = structuredClone(DEFAULT_STATE);
+    state.authHealth.twitch = { status: "healthy" };
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.platform.twitch.enabled = true;
+    settings.twitchExtensions.nopixel.enabled = true;
+    await deps!.twitch.supplementalSources!.select(state, settings, undefined, "nopixel");
+
+    expect(fetch).toHaveBeenCalledOnce();
+    const [url, request] = fetch.mock.calls[0];
+    expect(url).toBe("https://gql.twitch.tv/gql");
+    expect(JSON.parse(String(request.body)).operationName).toBe("ExtensionDirectory");
+    const headers = new Headers(request.headers);
+    expect(headers.get("Client-ID")).toBe("kimne78kx3ncx6brgo4mv6wki5h1ko");
+    expect(headers.get("Authorization")).toBe("OAuth token");
+  });
+});
+
 describe("background integrity alarm wiring", () => {
   const source = readFileSync(new URL("../entrypoints/background.ts", import.meta.url), "utf8");
   const alarmListener = source.slice(
@@ -115,6 +148,8 @@ describe("background integrity alarm wiring", () => {
       runDropClaims: vi.fn(async () => undefined),
       runKickChallengeClaims: vi.fn(async () => undefined),
       runAccountProgressPolls: vi.fn(async () => undefined),
+      runWatchPauseBoundary: vi.fn(async () => undefined),
+      runWatchlistStatusPolls: vi.fn(async () => undefined),
     };
     const listener = controllerModule.createBackgroundAlarmListener({
       runJob: async (name) => {
@@ -132,11 +167,13 @@ describe("background integrity alarm wiring", () => {
     listener({ name: "lurkloot.twitch-integrity" });
     listener({ name: "lurkloot.twitch-channel-points" });
     listener({ name: "lurkloot.account-progress" });
+    listener({ name: "lurkloot.watchlist-status" });
     listener({ name: "unrelated.alarm" });
 
     expect(runner.runTwitchIntegrityRefresh).toHaveBeenCalledOnce();
     expect(runner.runTwitchChannelPointsClaim).toHaveBeenCalledOnce();
     expect(runner.runAccountProgressPolls).toHaveBeenCalledOnce();
+    expect(runner.runWatchlistStatusPolls).toHaveBeenCalledOnce();
     expect(runner.tickAndHandOff).toHaveBeenNthCalledWith(1, ["twitch"], "alarm");
     expect(runner.tickAndHandOff).toHaveBeenNthCalledWith(2, ["kick"], "alarm");
     expect(runner.tickAndHandOff).toHaveBeenCalledTimes(2);

@@ -58,10 +58,9 @@ function campaign(id: string, patch: Partial<DropCampaign> = {}): DropCampaign {
 }
 
 function views(sources: DropCampaign[], settings: ExtensionSettings): CampaignView[] {
-  return rankCampaigns(sources, settings).map((source, index) =>
+  return rankCampaigns(sources, settings).map((source) =>
     campaignViewFromCampaign(
       source,
-      index,
       idleSession,
       settings.platform.twitch.excludedCampaignIds.includes(source.id),
       {
@@ -248,7 +247,7 @@ describe("queue view", () => {
         {
           id: "badge-reward",
           name: "Badge",
-          benefits: [{ id: "b", distributionType: "BADGE" }],
+          benefits: [{ id: "b", type: "badge" }],
           requiredMinutes: 30,
           requirement: "watch",
           isWatchBased: true,
@@ -280,7 +279,7 @@ describe("queue view", () => {
         {
           id: `${id}-reward`,
           name: "Sub badge",
-          benefits: [{ id: "b", distributionType: "BADGE" }],
+          benefits: [{ id: "b", type: "badge" }],
           requiredSubs: 1,
           requiredMinutes: 0,
           requirement: "subscription",
@@ -296,7 +295,7 @@ describe("queue view", () => {
         {
           id: `${id}-reward`,
           name: "Badge",
-          benefits: [{ id: "b", distributionType: "BADGE" }],
+          benefits: [{ id: "b", type: "badge" }],
           requiredMinutes: 30,
           requirement: "watch",
           isWatchBased: true,
@@ -635,6 +634,39 @@ describe("queue view", () => {
     expect(strategy?.dataset.value).toBe("lowest_availability");
   });
 
+  it("names the reward type that placed a row, before the strategy", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    } as never);
+    const badge = campaign("badge", {
+      rewards: [
+        {
+          id: "badge-reward",
+          name: "badge reward",
+          benefits: [{ id: "badge", name: "badge", type: "badge" }],
+          requiredMinutes: 30,
+          requirement: "watch",
+          isWatchBased: true,
+          watchedMinutes: 0,
+          status: "locked",
+        },
+      ],
+    });
+    const { container } = queue(views([campaign("loot"), badge], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["badge", "loot"]);
+    expect(openCard(container, "badge").textContent).toContain(
+      "rankReasonRewardOrder:rewardKindBadge · rankReasonEnding",
+    );
+  });
+
+  it("gives no reward type reason while no order is set", () => {
+    const settings = mergeSettings(undefined);
+    const { container } = queue(views([campaign("one")], settings), settings);
+
+    expect(openCard(container, "one").textContent).not.toContain("rankReasonRewardOrder");
+  });
+
   it("lists unlinked campaigns in their own group after the strategy when farmed last", () => {
     const settings = mergeSettings({
       platform: { twitch: { campaignPins: ["pinned-unlinked"], unlinkedCampaigns: "last" } },
@@ -715,7 +747,6 @@ describe("campaign status pill", () => {
     const anHourAgo = new Date(Date.now() - 3_600_000).toISOString();
     const passed = campaignViewFromCampaign(
       campaign("passed", { endsAt: anHourAgo }),
-      0,
       idleSession,
       false,
     );
@@ -749,13 +780,11 @@ describe("campaign status pill", () => {
     ];
     const tight = campaignViewFromCampaign(
       campaign("tight", { endsAt: inAnHour, rewards }),
-      0,
       idleSession,
       false,
     );
     const roomy = campaignViewFromCampaign(
       campaign("roomy", { endsAt: new Date(Date.now() + 50 * 3_600_000).toISOString(), rewards }),
-      1,
       idleSession,
       false,
     );

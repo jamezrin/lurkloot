@@ -1,11 +1,10 @@
 import type React from "react";
-import { useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@base-ui/react/checkbox";
-import { CheckboxGroup } from "@base-ui/react/checkbox-group";
 import { Popover } from "@base-ui/react/popover";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import { Check, ChevronDown, ListOrdered, Pin, Star } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, ListOrdered, Pin, Star } from "lucide-react";
 import type {
   Platform,
   RewardFilter,
@@ -14,6 +13,7 @@ import type {
   UnlinkedCampaignMode,
 } from "@lurkloot/shared/models";
 import {
+  moveKindInOrder,
   PLATFORM_REWARD_KINDS,
   REWARD_GROUPS,
   REWARD_KINDS,
@@ -22,8 +22,10 @@ import {
   isRewardFilterNarrowed,
   normalizeRewardFilter,
   rewardGroupKinds,
+  rewardKindRows,
   toggleRewardGroup,
   toggleRewardKind,
+  withKindOrder,
   withRewardGroupKinds,
   type RewardGroup,
 } from "@lurkloot/shared/rewardFilter";
@@ -33,9 +35,10 @@ import {
 } from "@lurkloot/shared/unlinkedCampaigns";
 import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
-import { cn } from "./primitives";
+import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
+import { cn, Toggle } from "./primitives";
 import { Tip } from "./tooltip";
 
 const KIND_KEYS: Record<RewardKind, string> = {
@@ -75,8 +78,8 @@ const UNLINKED_MODE_HINT_KEYS: Record<UnlinkedCampaignMode, string> = {
 };
 
 const SECTION_TITLE_CLASS =
-  "text-[10px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
-const HINT_CLASS = "text-[10.5px] leading-snug text-zinc-500 dark:text-zinc-400";
+  "text-meta font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+const HINT_CLASS = "text-meta leading-snug text-zinc-500 dark:text-zinc-400";
 const BOX_CLASS =
   "grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border border-zinc-300 group-data-[checked]:border-[var(--ink)] group-data-[checked]:bg-[var(--ink)] group-data-[checked]:text-[var(--ink-contrast)] group-data-[disabled]:opacity-60 dark:border-zinc-600";
 
@@ -111,14 +114,17 @@ function SegmentedChoice<T extends string>({
         if (option && option !== value) onChange(option);
       }}
       {...{ [`data-${attribute}-mode`]: value }}
-      className="flex gap-0.5 rounded-lg border border-zinc-200 bg-zinc-100/70 p-0.5 dark:border-zinc-800 dark:bg-black/30"
+      className={cn("flex gap-0.5", SEGMENT_TRACK_CLASS)}
     >
       {options.map((option) => (
         <Radio.Root
           key={option}
           value={option}
           {...{ [`data-${attribute}-option`]: option }}
-          className="flex-1 cursor-default select-none rounded-md py-1 text-center text-[11px] font-semibold text-zinc-500 outline-none transition focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] not-data-[checked]:hover:text-zinc-800 data-[checked]:bg-[var(--ink)] data-[checked]:text-[var(--ink-contrast)] dark:text-zinc-400 dark:not-data-[checked]:hover:text-zinc-100"
+          className={cn(
+            "flex-1 cursor-default select-none py-1 text-center text-body",
+            SEGMENT_OPTION_CLASS,
+          )}
         >
           {optionLabel(option)}
         </Radio.Root>
@@ -215,7 +221,41 @@ function RewardKindsGrid({
   const [hovered, setHovered] = useState<GridLine | null>(null);
   const [focused, setFocused] = useState<GridLine | null>(null);
   const line = hovered ?? focused;
-  const available = PLATFORM_REWARD_KINDS[platform];
+  // Rows in the reward type order when one is set (#1189), else badges first.
+  const available = rewardKindRows(filter, platform);
+  const ordering = filter.kindOrder !== undefined;
+  // An order needs two kinds to mean anything: Kick has only items.
+  const canOrder = PLATFORM_REWARD_KINDS[platform].length > 1;
+  const moveButtons = useRef(new Map<string, HTMLButtonElement>());
+  const pendingFocus = useRef<string | undefined>(undefined);
+  const [announcement, setAnnouncement] = useState("");
+  // A moved row re-renders in its new place: keep focus on the button that
+  // moved it, or on its other arrow when that one is now disabled.
+  useEffect(() => {
+    const key = pendingFocus.current;
+    if (!key) return;
+    pendingFocus.current = undefined;
+    const [kind, direction] = key.split(".");
+    const button = moveButtons.current.get(key);
+    const other = moveButtons.current.get(`${kind}.${direction === "up" ? "down" : "up"}`);
+    (button?.disabled ? other : button)?.focus();
+  }, [filter.kindOrder]);
+  const move = (kind: RewardKind, offset: -1 | 1, button: HTMLButtonElement) => {
+    const next = moveKindInOrder(filter, kind, offset);
+    if (next === filter) return;
+    // The button's own root: the site demo mounts the popup in a shadow root,
+    // where document.activeElement is the shadow host.
+    const root = button.getRootNode() as Document | ShadowRoot;
+    if (root.activeElement === button)
+      pendingFocus.current = `${kind}.${offset === -1 ? "up" : "down"}`;
+    setAnnouncement(
+      t("rewardKindOrderMoved", [
+        t(KIND_KEYS[kind]),
+        String((next.kindOrder ?? []).indexOf(kind) + 1),
+      ]),
+    );
+    onChange(next);
+  };
   const ticked = REWARD_GROUPS.reduce(
     (count, group) => count + rewardGroupKinds(filter, group).length,
     0,
@@ -248,6 +288,7 @@ function RewardKindsGrid({
             {REWARD_GROUPS.map((group) => {
               const kinds = rewardGroupKinds(filter, group);
               const full = available.every((kind) => kinds.includes(kind));
+
               const next = toggleRewardGroup(filter, platform, group);
               const action = t(
                 full ? "rewardGridUntickAll" : "rewardGridTickAll",
@@ -258,7 +299,7 @@ function RewardKindsGrid({
                   key={group}
                   scope="col"
                   data-reward-group={group}
-                  className="w-16 px-0.5 pb-1.5 align-top text-[10px] font-semibold text-zinc-500 dark:text-zinc-400"
+                  className="w-16 px-0.5 pb-1.5 align-top text-meta font-semibold text-zinc-500 dark:text-zinc-400"
                 >
                   <Tip label={action}>
                     <button
@@ -276,6 +317,7 @@ function RewardKindsGrid({
                 </th>
               );
             })}
+            {canOrder ? <td className="w-4" /> : null}
           </tr>
         </thead>
         <tbody>
@@ -292,7 +334,7 @@ function RewardKindsGrid({
               <tr key={kind} className="group/row">
                 <th
                   scope="row"
-                  className="rounded-s-md py-0.5 text-start text-[11.5px] font-normal text-zinc-700 group-hover/row:bg-[var(--ink-soft)] dark:text-zinc-200"
+                  className="rounded-s-md py-0.5 text-start text-body font-normal text-zinc-700 group-hover/row:bg-[var(--ink-soft)] dark:text-zinc-200"
                 >
                   <Tip label={action}>
                     <button
@@ -302,7 +344,10 @@ function RewardKindsGrid({
                       data-reward-kind-toggle={kind}
                       onClick={() => next && onChange(next)}
                       {...watch({ kind })}
-                      className={cn(HEADING_BUTTON_CLASS, "w-full truncate px-1 py-0.5 text-start")}
+                      className={cn(
+                        HEADING_BUTTON_CLASS,
+                        "line-clamp-2 w-full px-1 py-0.5 text-start leading-tight",
+                      )}
                     >
                       {t(KIND_KEYS[kind])}
                     </button>
@@ -355,11 +400,89 @@ function RewardKindsGrid({
                     </td>
                   );
                 })}
+                {canOrder ? (
+                  // The column keeps its size while ordering is off, so the
+                  // grid does not shift when the arrows come and go.
+                  <td className="align-middle">
+                    <div className="flex h-7 flex-col items-center" data-reward-kind-order={kind}>
+                      {(ordering ? (["up", "down"] as const) : []).map((direction) => {
+                        const index = available.indexOf(kind);
+                        const label = t(
+                          direction === "up" ? "rewardKindOrderMoveUp" : "rewardKindOrderMoveDown",
+                          t(KIND_KEYS[kind]),
+                        );
+                        return (
+                          <Tip key={direction} label={label}>
+                            <button
+                              ref={(element) => {
+                                const key = `${kind}.${direction}`;
+                                if (element) moveButtons.current.set(key, element);
+                                else moveButtons.current.delete(key);
+                              }}
+                              type="button"
+                              aria-label={label}
+                              data-reward-kind-move={direction}
+                              disabled={
+                                direction === "up" ? index === 0 : index === available.length - 1
+                              }
+                              onClick={(event) =>
+                                move(kind, direction === "up" ? -1 : 1, event.currentTarget)
+                              }
+                              className="flex h-3.5 w-4 items-center justify-center rounded text-zinc-400 outline-none hover:bg-[var(--ink-soft)] hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent dark:hover:text-zinc-100"
+                            >
+                              {direction === "up" ? (
+                                <ChevronUp size={12} strokeWidth={2.5} aria-hidden />
+                              ) : (
+                                <ChevronDown size={12} strokeWidth={2.5} aria-hidden />
+                              )}
+                            </button>
+                          </Tip>
+                        );
+                      })}
+                    </div>
+                  </td>
+                ) : null}
               </tr>
             );
           })}
         </tbody>
       </table>
+      {canOrder ? (
+        <div className="space-y-0.5 pt-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-body font-medium text-zinc-700 dark:text-zinc-200">
+              {t("rewardKindOrderTitle")}
+            </span>
+            <Toggle
+              size="sm"
+              checked={ordering}
+              label={t("rewardKindOrderTitle")}
+              onChange={(value) => onChange(withKindOrder(filter, platform, value))}
+            />
+          </div>
+          {/* Both hints share one cell, so the menu keeps the taller one's
+              height whichever is showing. */}
+          <div className="grid">
+            {([true, false] as const).map((on) => (
+              <p
+                key={String(on)}
+                aria-hidden={on !== ordering || undefined}
+                data-reward-kind-order-hint={on ? "on" : "off"}
+                className={cn(
+                  HINT_CLASS,
+                  "col-start-1 row-start-1",
+                  on !== ordering && "invisible",
+                )}
+              >
+                {t(on ? "rewardKindOrderOnHint" : "rewardKindOrderOffHint")}
+              </p>
+            ))}
+          </div>
+          <span aria-live="polite" className="sr-only" data-reward-kind-order-status="">
+            {announcement}
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -414,6 +537,24 @@ export function RewardFilterFields({
   );
 }
 
+/** Whether a popup that mounts on open should already be mounted, hidden,
+ * before it is first opened. It turns true once the browser is first idle
+ * after the trigger mounts, or sooner when the trigger is hovered or focused
+ * (`warmNow`), and stays true. Mounting the menu's controls is a large part of
+ * what its first open costs, so doing it while nothing else runs keeps the click
+ * on the trigger cheaper. */
+function useWarmAfterIdle(): [warm: boolean, warmNow: () => void] {
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    // A browser without idle callbacks (Safari) warms it on hover or focus.
+    if (warm || typeof requestIdleCallback !== "function") return;
+    const id = requestIdleCallback(() => setWarm(true));
+    return () => cancelIdleCallback(id);
+  }, [warm]);
+  const warmNow = useCallback(() => setWarm(true), []);
+  return [warm, warmNow];
+}
+
 /** The Queue's "Rewards to farm" button and menu. The button always reads
  * "Rewards to farm" (#934): no short label can say what the grid and the other
  * questions hold, so it only shows, with its accent and a dot, that something
@@ -423,7 +564,10 @@ export function RewardFilterFields({
  * It is non-modal, like Dropdown: a modal popover locks page scroll by
  * restyling the body, and every body restyle makes Chrome re-measure the
  * extension popup. So any scroll outside the menu closes it
- * (useCloseOnOutsideScroll). */
+ * (useCloseOnOutsideScroll).
+ *
+ * The popup is mounted ahead of its first open and then kept mounted, hidden
+ * while closed (useWarmAfterIdle), so opening only shows and positions it. */
 export function RewardFilterMenu({
   platform,
   filter,
@@ -443,20 +587,64 @@ export function RewardFilterMenu({
   const [portalRef, container] = usePortalContainer();
   const [open, setOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
+  const [warm, warmNow] = useWarmAfterIdle();
   useCloseOnOutsideScroll(open, () => setOpen(false), popupRef, container);
   // The unlinked mode changes what is farmed as much as the filter does, so
   // it counts as customised too.
   const unlinkedChanged = unlinkedCampaigns !== DEFAULT_UNLINKED_CAMPAIGN_MODE;
-  const narrowed = unlinkedChanged || isRewardFilterNarrowed(filter, platform);
+  // So does a reward type order: it changes what is farmed first.
+  const narrowed =
+    unlinkedChanged
+    || isRewardFilterNarrowed(filter, platform)
+    || normalizeRewardFilter(filter, platform).kindOrder !== undefined;
+  // The controls do not depend on whether the menu is open, so opening it,
+  // which re-renders this component, leaves them be.
+  const fields = useMemo(
+    () => (
+      <div className="grid grid-cols-[minmax(0,1fr)_12.5rem] gap-x-4">
+        <RewardFilterFields
+          platform={platform}
+          filter={filter}
+          showSubscriptions={showSubscriptions}
+          onChange={onChange}
+          parts="kinds"
+        />
+        <div className="space-y-2 border-s border-zinc-200 ps-4 dark:border-zinc-800">
+          {showSubscriptions ? (
+            <RewardFilterFields
+              platform={platform}
+              filter={filter}
+              showSubscriptions={showSubscriptions}
+              onChange={onChange}
+              parts="subscriptions"
+            />
+          ) : null}
+          <div
+            className={cn(
+              showSubscriptions && "border-t border-zinc-200 pt-2 dark:border-zinc-800",
+            )}
+          >
+            <UnlinkedCampaignsField
+              value={unlinkedCampaigns}
+              onChange={onUnlinkedCampaignsChange}
+            />
+          </div>
+        </div>
+      </div>
+    ),
+    [platform, filter, showSubscriptions, onChange, unlinkedCampaigns, onUnlinkedCampaignsChange],
+  );
   return (
     <Popover.Root modal={false} open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         ref={portalRef}
         data-reward-filter=""
         data-tour="reward-filter"
+        onPointerEnter={warmNow}
+        onFocus={warmNow}
         aria-label={t(narrowed ? "rewardFilterTitleCustomized" : "rewardFilterTitle")}
         {...(narrowed ? { "data-narrowed": "" } : {})}
-        className="flex max-w-[11rem] shrink-0 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 outline-none transition-colors hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[narrowed]:border-[var(--accent-ring)] data-[narrowed]:bg-[var(--accent-soft)] data-[narrowed]:text-[var(--accent-text)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600"
+        className="flex max-w-[11rem] shrink-0 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-body font-semibold text-zinc-700 outline-none transition-colors hover:border-zinc-400 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[narrowed]:border-[var(--accent-ring)] data-[narrowed]:bg-[var(--accent-soft)] data-[narrowed]:text-[var(--accent-text)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600"
       >
         {narrowed ? (
           <span
@@ -472,68 +660,40 @@ export function RewardFilterMenu({
           className="shrink-0 text-zinc-400 transition-transform in-data-[popup-open]:rotate-180 dark:text-zinc-500"
         />
       </Popover.Trigger>
-      <Popover.Portal container={container}>
+      <Popover.Portal container={container} keepMounted={warm}>
         <Popover.Positioner
           align="end"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 outline-none"
+          className={FLOATING_POSITIONER_CLASS}
         >
           <Popover.Popup
             ref={popupRef}
             aria-label={t("rewardFilterTitle")}
             className={cn(
               FLOATING_POPUP_CLASS,
-              "nice-scroll max-h-[var(--available-height)] w-[33rem] max-w-[var(--available-width)] space-y-2 overflow-y-auto overscroll-contain p-3 shadow-lg",
+              "nice-scroll max-h-[calc(var(--available-height)/var(--window-zoom,1))] w-[33rem] max-w-[calc(var(--available-width)/var(--window-zoom,1))] space-y-2 overflow-y-auto overscroll-contain p-3 shadow-lg",
             )}
           >
-            <div className="grid grid-cols-[minmax(0,1fr)_12.5rem] gap-x-4">
-              <RewardFilterFields
-                platform={platform}
-                filter={filter}
-                showSubscriptions={showSubscriptions}
-                onChange={onChange}
-                parts="kinds"
-              />
-              <div className="space-y-2 border-s border-zinc-200 ps-4 dark:border-zinc-800">
-                {showSubscriptions ? (
-                  <RewardFilterFields
-                    platform={platform}
-                    filter={filter}
-                    showSubscriptions={showSubscriptions}
-                    onChange={onChange}
-                    parts="subscriptions"
-                  />
-                ) : null}
-                <div
-                  className={cn(
-                    showSubscriptions && "border-t border-zinc-200 pt-2 dark:border-zinc-800",
-                  )}
-                >
-                  <UnlinkedCampaignsField
-                    value={unlinkedCampaigns}
-                    onChange={onUnlinkedCampaignsChange}
-                  />
-                </div>
-              </div>
+            {fields}
+            {/* Always there, so the menu does not change height with the first
+                change made in it. */}
+            <div className="flex justify-end border-t border-zinc-200 pt-1.5 dark:border-zinc-800">
+              <button
+                type="button"
+                data-reward-filter-reset=""
+                disabled={!narrowed}
+                // Reset clears everything the button names: the unlinked
+                // mode too.
+                onClick={() => {
+                  onChange(defaultRewardFilter(platform));
+                  if (unlinkedChanged) onUnlinkedCampaignsChange(DEFAULT_UNLINKED_CAMPAIGN_MODE);
+                }}
+                className="shrink-0 rounded-md px-1 py-1 text-start text-body font-semibold text-zinc-800 underline decoration-zinc-300 underline-offset-2 outline-none enabled:hover:bg-[var(--ink-soft)] enabled:hover:decoration-current disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-100 dark:decoration-zinc-600"
+              >
+                {t("rewardFilterReset")}
+              </button>
             </div>
-            {narrowed ? (
-              <div className="flex justify-end border-t border-zinc-200 pt-1.5 dark:border-zinc-800">
-                <button
-                  type="button"
-                  data-reward-filter-reset=""
-                  // Reset clears everything the button names: the unlinked
-                  // mode too.
-                  onClick={() => {
-                    onChange(defaultRewardFilter(platform));
-                    if (unlinkedChanged) onUnlinkedCampaignsChange(DEFAULT_UNLINKED_CAMPAIGN_MODE);
-                  }}
-                  className="shrink-0 rounded-md px-1 py-1 text-start text-[11.5px] font-semibold text-zinc-800 underline decoration-zinc-300 underline-offset-2 outline-none hover:bg-[var(--ink-soft)] hover:decoration-current focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-100 dark:decoration-zinc-600"
-                >
-                  {t("rewardFilterReset")}
-                </button>
-              </div>
-            ) : null}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

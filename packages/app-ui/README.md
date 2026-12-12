@@ -3,9 +3,10 @@
 The full-window app UI for `lurkloot serve`: the extension popup's own views
 (Queue, Completed, Games, Watchlist, Activity, Settings) in a window-sized
 frame, plus an Accounts view for signing in, all over the CLI's HTTP control
-plane. A header across the window holds the Twitch/Kick switch, an account chip
-for the platform shown (its menu opens Accounts), what is being farmed and the
-farming switch. The sidebar collapses to icons and remembers the choice. In a
+plane. A header across the window holds what is being farmed and the farming
+switch. The sidebar starts with the Twitch/Kick switch and ends with the account
+of the platform shown (its menu opens Accounts). The sidebar collapses to icons and
+remembers the choice. In a
 window at least 1280px wide, Queue, Games and Completed are cards on one Drops
 page, side by side when there is room; a narrower window keeps the popup's
 separate views. It is a static bundle; nothing in it farms.
@@ -22,10 +23,10 @@ Every request goes to the same origin, under `/v1`
 - `/v1/session/auth/...`: Twitch browser sign-in (recommended), Twitch device
   code, Kick TV link (a QR code to scan in the Kick phone app), sign-out.
 
-Only what the CLI supports is shown: no tab settings, no Twitch Extension
-providers, no credential export, none of the extension's own preferences. The
-CLI keeps no activity history (it logs instead), so Activity shows the last
-check and each platform's status.
+The app shows CLI farming settings, including controls and live status for
+NoPixelV and Fortnite. Activity pages through the CLI's history kept by
+`run` and `serve`, groups events by farming session, and can clear the history.
+The CLI offers recent diagnostics through its separate export.
 
 What stays in the browser:
 

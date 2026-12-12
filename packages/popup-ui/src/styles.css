@@ -42,6 +42,48 @@
     Menlo, monospace;
 }
 
+/* The type scale: five steps, named for what they set, instead of a px value
+   per component. The popup keeps its compact 720px sizes; the window frame (the
+   app tab, `lurkloot serve`, the desktop app) fills a whole screen and reads
+   one size up. The steps resolve through --fs-* so the window can retune them
+   in one place. The window's values sit on the root element, which the Popup
+   marks with data-frame="window" while it draws the window frame, so menus
+   and tooltips portalled to the body follow the frame they belong to. An
+   attribute rather than :root:has(): the toolbar popup never draws the
+   window frame and must not pay for a root selector that watches the DOM.
+   Each frame carries its own data-frame too, so a compact popup drawn in a
+   document a window frame marked keeps the popup's sizes. Its menus, portalled
+   to that body, still read the window's.
+
+     micro  counts, badges, kbd hints
+     meta   secondary lines: times, channel names, hints
+     body   ordinary text and controls
+     label  row titles and nav items
+     title  card and section titles */
+@theme inline {
+  --text-micro: var(--fs-micro);
+  --text-meta: var(--fs-meta);
+  --text-body: var(--fs-body);
+  --text-label: var(--fs-label);
+  --text-title: var(--fs-title);
+}
+
+:root, :host, [data-frame="popup"] {
+  --fs-micro: 9px;
+  --fs-meta: 10px;
+  --fs-body: 11px;
+  --fs-label: 12px;
+  --fs-title: 13px;
+}
+
+:root[data-frame="window"], [data-frame="window"] {
+  --fs-micro: 10.5px;
+  --fs-meta: 11.5px;
+  --fs-body: 13px;
+  --fs-label: 13.5px;
+  --fs-title: 15px;
+}
+
 /* Lurkloot is flat and monochrome. Black ink is the only accent: primary
  * buttons, selections, switches, progress and the farming state all use it, and
  * it inverts to off-white on a dark ground. Surfaces are solid fills separated
@@ -76,7 +118,8 @@
   --surface: #ffffff;
   --surface-edge: #e4e4e7;
 
-  /* The rail is black in both themes. */
+  /* The rail is black in both themes: near-black in the dark one, a shade
+     above the page so it keeps an edge. */
   --rail-bg: #0a0a0a;
   --rail-edge: #1f1f1f;
   --rail-selected: #1f1f1f;
@@ -97,9 +140,11 @@
     --accent-softer: rgb(255 255 255 / 0.04);
     --surface: #111111;
     --surface-edge: #262626;
-    --rail-bg: #000000;
-    --rail-edge: #1a1a1a;
-    --rail-selected: #1c1c1c;
+    /* A shade above the page, with a visible edge: pure black against the
+       near-black page left the rail with no boundary. */
+    --rail-bg: #0f0f10;
+    --rail-edge: #232326;
+    --rail-selected: #232326;
     --platform-twitch-text: #c4a7ff;
     --platform-kick-text: #7bfd49;
   }
@@ -119,7 +164,6 @@
   body {
     margin: 0;
     min-width: 400px;
-    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -137,6 +181,16 @@
   ::selection {
     background-color: var(--accent-soft);
   }
+}
+
+/* Outside any layer, and by two selectors: Chrome gives every extension page a
+   stylesheet of its own that sets body to the system font at 75%, and an
+   unlayered rule beats a layered one whatever its specificity. In the base
+   layer this reached the app UI and lost in the extension, so the two hosts
+   drew the same views in different typefaces. */
+:root body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
 }
 
 @utility surface {
@@ -234,6 +288,38 @@
   animation: lurk-reveal 160ms ease-out;
 }
 
+/* A progress bar's fill is the track's full width, moved left by what is not
+   done yet, so it fills in on the compositor. Animating its width instead (as
+   Motion did) re-laid-out and repainted the page on every frame for half a
+   second whenever a bar appeared, as when a campaign card is opened. Like
+   Motion, a bar only fills in when it appears after its AnimatePresence first
+   rendered (ProgressBar adds lurk-progress-in). */
+@keyframes lurk-progress-in {
+  from { transform: translateX(-100%); }
+}
+.lurk-progress {
+  transition: transform 500ms cubic-bezier(0.25, 0.1, 0.35, 1);
+}
+.lurk-progress-in {
+  animation: lurk-progress-in 500ms cubic-bezier(0.25, 0.1, 0.35, 1) backwards;
+}
+
+/* The page a window frame shows while it loads (windowLoading.tsx). It waits a
+   moment before appearing, so a page that loads at once never flashes it. */
+@keyframes lurk-loading-in {
+  from { opacity: 0; }
+}
+.lurk-loading-in {
+  animation: lurk-loading-in 200ms ease-out 150ms backwards;
+}
+@keyframes lurk-mark-turning {
+  to { transform: rotate(1turn); }
+}
+.lurk-mark-turning {
+  transform-origin: 64px 64px;
+  animation: lurk-mark-turning 1.4s linear infinite;
+}
+
 /* Reduced motion switches transitions and animations off rather than making
    them near-instant. A tiny transition-duration on every element leaves the
    default transition-property, `all`, in force everywhere: any inherited
@@ -247,5 +333,9 @@
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* Its wait is not motion: without it every quick load would blink. */
+  .lurk-loading-in {
+    animation: lurk-loading-in 0s 150ms backwards !important;
   }
 }

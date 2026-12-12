@@ -28,6 +28,7 @@ describe("in-page panel adapter", () => {
     "getPendingChangelogVersion",
     "dismissPendingChangelogVersion",
     "changelogUrl",
+    "openInTab",
   ])("does not expose %s", (member) => {
     expect(createInPagePanelAdapter()).not.toHaveProperty(member);
   });
@@ -53,6 +54,12 @@ describe("in-page panel adapter", () => {
     ]) {
       expect(typeof adapter[member as keyof typeof adapter]).toBe("function");
     }
+  });
+
+  // browser.i18n answers in English for a key the UI locale lacks, so the
+  // panel skips the popup's English catalog while the language follows it.
+  it("declares that its messages fall back to English", () => {
+    expect(createInPagePanelAdapter().getMessageFallsBackToEnglish).toBe(true);
   });
 
   // The panel shows the rate nudge, and an adapter without reviewStore falls

@@ -32,6 +32,10 @@ import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
 // One changed value for every key the CLI schema holds. The completeness test
 // below fails when a CLI key is added without an entry here.
 const MUTATIONS: Record<string, unknown> = {
+  "twitchExtensions.nopixel.enabled": true,
+  "twitchExtensions.nopixel.autoOpenPacks": true,
+  "twitchExtensions.fortnite.enabled": true,
+  "twitchExtensions.fortnite.allowTakeovers": true,
   autoClaim: false,
   priorityMode: "lowest_availability",
   idleWatchlistFallbackOnly: false,
@@ -46,6 +50,14 @@ const MUTATIONS: Record<string, unknown> = {
   criticalFailurePromptEnabled: false,
   notifyRewardEarned: false,
   notifyNoDropsLeft: false,
+  watchPauseSchedule: {
+    enabled: true,
+    start: "22:30",
+    end: "06:15",
+    timeZone: "Europe/Madrid",
+  },
+  "notifications.discord.webhookUrl":
+    "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456",
   "platform.twitch.enabled": false,
   "platform.twitch.watchSourcePriority": [
     "watchlist",
@@ -62,6 +74,7 @@ const MUTATIONS: Record<string, unknown> = {
     subscriptions: "skip",
     pinnedKinds: ["item", "badge"],
     favouriteKinds: [],
+    kindOrder: ["item", "emote", "badge"],
   },
   "platform.twitch.campaignPins": ["campaign-b", "campaign-a"],
   "platform.twitch.excludedCampaignIds": ["campaign-x"],
@@ -193,6 +206,21 @@ describe("settings store round trip", () => {
     const reloaded = await store.load();
     expect(getPath(reloaded, path)).toEqual(MUTATIONS[path]);
     expect(reloaded).toEqual(engine);
+  });
+
+  it("drops a reward type order from the file when it is turned off", async () => {
+    const store = createCliSettingsStore(configPath);
+    const engine = await store.load();
+    const filter = engine.platform.twitch.rewardFilter;
+    engine.platform.twitch.rewardFilter = { ...filter, kindOrder: ["emote", "badge", "item"] };
+    await store.save(engine);
+    expect(readFileSync(configPath, "utf8")).toContain("kindOrder");
+    const on = await store.load();
+    const { kindOrder: _order, ...off } = on.platform.twitch.rewardFilter;
+    on.platform.twitch.rewardFilter = off;
+    await store.save(on);
+    expect(readFileSync(configPath, "utf8")).not.toContain("kindOrder");
+    expect((await store.load()).platform.twitch.rewardFilter.kindOrder).toBeUndefined();
   });
 
   it("accepts an unchanged save and leaves the file byte-identical", async () => {
@@ -336,17 +364,11 @@ describe("settings the CLI cannot hold", () => {
     await expectRejected(
       (engine) => {
         engine.muteFarmingTabs = true;
-        engine.twitchExtensions = { nopixel: { enabled: true } };
         engine.platform.twitch.tabOnly = true;
         engine.compatibility.extensionOnly = {};
       },
       "unrepresentable",
-      [
-        "platform.twitch.tabOnly",
-        "compatibility.extensionOnly",
-        "muteFarmingTabs",
-        "twitchExtensions",
-      ],
+      ["platform.twitch.tabOnly", "compatibility.extensionOnly", "muteFarmingTabs"],
     );
   });
 
@@ -451,6 +473,28 @@ describe("atomic writes", () => {
     expect(statSync(configPath).mode & 0o777).toBe(0o600);
     expect(loadConfig(configPath).settings.pollIntervalMinutes).toBe(30);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "makes a config that gets a webhook URL owner-only",
+    async () => {
+      chmodSync(configPath, 0o644);
+      const store = createCliSettingsStore(configPath);
+      const engine = await store.load();
+      engine.notifications.discord.webhookUrl =
+        "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
+      await store.save(engine);
+      expect(statSync(configPath).mode & 0o777).toBe(0o600);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "keeps a shared config's mode while it holds no secret",
+    async () => {
+      chmodSync(configPath, 0o644);
+      await createCliSettingsStore(configPath).save(await changedEngine());
+      expect(statSync(configPath).mode & 0o777).toBe(0o644);
+    },
+  );
 
   it("replaces a symlinked config's target and keeps the link", async () => {
     const target = join(dir, "real-config.json");
@@ -696,6 +740,10 @@ describe("store boundaries", () => {
       await running;
     }
     expect(readFileSync(configPath, "utf8")).toBe(before);
-    expect(readdirSync(dir).sort()).toEqual(["config.json"]);
+    expect(readdirSync(dir).sort()).toEqual([
+      "config.json",
+      "state.json.activity.json",
+      "state.json.diagnostics.json",
+    ]);
   });
 });

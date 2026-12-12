@@ -27,10 +27,10 @@ export function GithubStarNudge({
         <GithubMark size={16} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold leading-tight" style={{ color: "var(--ink-text)" }}>
+        <p className="text-title font-semibold leading-tight" style={{ color: "var(--ink-text)" }}>
           {t("githubStarNudgeTitle")}
         </p>
-        <p className="mt-0.5 text-[11px] leading-snug text-zinc-600 dark:text-zinc-300">
+        <p className="mt-0.5 text-body leading-snug text-zinc-600 dark:text-zinc-300">
           {t("githubStarNudgeBody")}
         </p>
         <a
@@ -38,7 +38,7 @@ export function GithubStarNudge({
           target="_blank"
           rel="noreferrer"
           onClick={onStar}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-contrast)] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+          className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-body font-semibold text-[var(--ink-contrast)] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
           style={{ backgroundColor: "var(--ink)" }}
         >
           <GithubMark size={12} />

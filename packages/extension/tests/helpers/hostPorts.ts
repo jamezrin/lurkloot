@@ -26,6 +26,7 @@ import type {
   WatchSession,
   WatchSourceId,
   WatchTabOptions,
+  WatchTabStopOutcome,
 } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 
@@ -74,7 +75,7 @@ export interface HostMocks<S extends EngineSettings> {
     session: WatchSession,
     options: Partial<WatchTabOptions>,
     emit: EventEmitter,
-  ): Promise<void>;
+  ): Promise<WatchTabStopOutcome | void>;
   closeManagedTabs?(
     tabs: ManagedWatchTab[],
     origin?: Exclude<TabClosureOrigin, "user">,
@@ -106,6 +107,9 @@ export interface HostMocks<S extends EngineSettings> {
     emit: EventEmitter,
   ): Promise<boolean>;
   discardPageContextRecoveryEvidence?(platform: Platform): void;
+  // The notifications port (#1214): present only when a test opts in, as only
+  // the command-line hosts pass one.
+  notificationFetch?(url: string, init: RequestInit): Promise<Response>;
   lockTracker?: LockTracker;
   // Shared with the tab functions a test drives directly (#598).
   tabRegistry?: TabRegistry;
@@ -129,6 +133,7 @@ export function mockedCapabilities<S extends EngineSettings>(
     supplementalSources: mocks.selectSupplementalWatchTarget !== undefined,
     // Extension-shaped mocks (with tabs) join chat like the extension does.
     chatPresence: browserTabs,
+    notificationChannels: mocks.notificationFetch !== undefined,
   };
 }
 
@@ -200,7 +205,7 @@ export function hostPortsFromMocks<S extends EngineSettings>(
                 options: Partial<WatchTabOptions>,
                 emit: EventEmitter,
               ) => {
-                await m.stopWatchTab?.(session, options, emit);
+                return (await m.stopWatchTab?.(session, options, emit)) ?? "stopped";
               },
               closeManaged: async (
                 tabs: ManagedWatchTab[],
@@ -272,6 +277,16 @@ export function hostPortsFromMocks<S extends EngineSettings>(
           }
         : {}),
     },
+    ...(capabilities.notificationChannels
+      ? {
+          notifications: {
+            fetch: (url: string, init: RequestInit) => {
+              if (!m.notificationFetch) throw new Error("No notificationFetch mock");
+              return m.notificationFetch(url, init);
+            },
+          },
+        }
+      : {}),
     testing: {
       ...(m.lockTracker ? { lockTracker: m.lockTracker } : {}),
       ...(m.wait ? { wait: (ms: number, signal: AbortSignal) => m.wait!(ms, signal) } : {}),

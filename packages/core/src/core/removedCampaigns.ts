@@ -1,0 +1,137 @@
+import { isCampaignExpired, isCampaignFinished } from "@lurkloot/shared/campaignFilters";
+import {
+  PLATFORMS,
+  type ClaimedRewardRecord,
+  type DropCampaign,
+  type DropReward,
+  type Platform,
+  type RemovedCampaign,
+  type SchedulerState,
+} from "@lurkloot/shared/models";
+
+// Campaigns the user removed from Completed (#1238). Removing one deletes it
+// from the stored campaigns and records its id, because the platform keeps
+// reporting it: every refresh would otherwise store it again.
+//
+// A record only ever keeps out a campaign that is finished or expired. One that
+// has a reward to earn again is stored like any other, so Lurkloot never skips
+// a reward without showing it, and it is dropped again once it ends.
+
+// What preserveClaimedRewards reads from the campaigns of an earlier check.
+export interface ClaimHistory {
+  readonly rewards: readonly Pick<DropReward, "id" | "status" | "claimKey" | "claimId">[];
+}
+
+function isCampaignOver(campaign: DropCampaign): boolean {
+  return isCampaignFinished(campaign) || isCampaignExpired(campaign);
+}
+
+function claimedRecord({ id, claimKey, claimId }: ClaimedRewardRecord): ClaimedRewardRecord {
+  return { id, ...(claimKey ? { claimKey } : {}), ...(claimId ? { claimId } : {}) };
+}
+
+// The campaigns `removed` lets through: all but the removed ones that are over.
+export function withoutRemovedCampaigns(
+  campaigns: DropCampaign[],
+  removed: readonly RemovedCampaign[] | undefined,
+): DropCampaign[] {
+  if (!removed?.length) return campaigns;
+  const ids = new Set(removed.map(({ id }) => id));
+  const kept = campaigns.filter((campaign) => !(ids.has(campaign.id) && isCampaignOver(campaign)));
+  return kept.length === campaigns.length ? campaigns : kept;
+}
+
+// Deletes every removed campaign that is over from the stored campaigns. The
+// state transaction runs it on each commit, so no writer can store one again.
+// A campaign's claims move to its record as it goes (see rememberedClaims).
+export function dropRemovedCampaigns(state: SchedulerState): SchedulerState {
+  let next = state;
+  for (const platform of PLATFORMS) {
+    const records = state.removedCampaigns?.[platform];
+    const campaigns = state.campaigns[platform];
+    const kept = withoutRemovedCampaigns(campaigns, records);
+    if (!records || kept === campaigns) continue;
+    const keptIds = new Set(kept.map(({ id }) => id));
+    const dropped = new Map(
+      campaigns.filter(({ id }) => !keptIds.has(id)).map((campaign) => [campaign.id, campaign]),
+    );
+    next = {
+      ...next,
+      campaigns: { ...next.campaigns, [platform]: kept },
+      removedCampaigns: {
+        ...next.removedCampaigns,
+        [platform]: records.map((record) => {
+          const campaign = dropped.get(record.id);
+          if (!campaign) return record;
+          const claimed = new Map(record.claimed.map((reward) => [reward.id, reward]));
+          for (const reward of campaign.rewards) {
+            if (reward.status === "claimed" && (reward.claimKey || reward.claimId))
+              claimed.set(reward.id, claimedRecord(reward));
+          }
+          return { id: record.id, claimed: [...claimed.values()] };
+        }),
+      },
+    };
+  }
+  return next;
+}
+
+// Removes the named campaigns. An id that is not a stored campaign that is over
+// is ignored: the popup may have listed it a moment ago.
+export function removeCampaigns(
+  state: SchedulerState,
+  platform: Platform,
+  ids: readonly string[],
+): SchedulerState {
+  const requested = new Set(ids);
+  const records = state.removedCampaigns?.[platform] ?? [];
+  const recorded = new Set(records.map(({ id }) => id));
+  const over = state.campaigns[platform].filter(
+    (campaign) => requested.has(campaign.id) && isCampaignOver(campaign),
+  );
+  if (over.length === 0) return state;
+  return dropRemovedCampaigns({
+    ...state,
+    removedCampaigns: {
+      ...state.removedCampaigns,
+      [platform]: [
+        ...records,
+        ...over.filter(({ id }) => !recorded.has(id)).map(({ id }) => ({ id, claimed: [] })),
+      ],
+    },
+  });
+}
+
+// The claims an earlier check recorded, for preserveClaimedRewards: those of
+// the stored campaigns and of the removed ones. Twitch can stop reporting a
+// claim, and without the removed ones' a finished campaign would then read as
+// unfinished and come back. A stored campaign's own claims win.
+export function rememberedClaims(state: SchedulerState, platform: Platform): ClaimHistory[] {
+  return [
+    ...(state.removedCampaigns?.[platform] ?? []).map(({ claimed }) => ({
+      rewards: claimed.map((reward) => ({ ...reward, status: "claimed" as const })),
+    })),
+    ...state.campaigns[platform],
+  ];
+}
+
+// The stored records, with anything unreadable left out.
+export function normalizeRemovedCampaigns(value: unknown): SchedulerState["removedCampaigns"] {
+  if (!value || typeof value !== "object") return undefined;
+  const normalized: NonNullable<SchedulerState["removedCampaigns"]> = {};
+  for (const platform of PLATFORMS) {
+    const entries = (value as Partial<Record<Platform, unknown>>)[platform];
+    if (!Array.isArray(entries)) continue;
+    const records = new Map<string, RemovedCampaign>();
+    for (const entry of entries as (Partial<RemovedCampaign> | null)[]) {
+      if (typeof entry?.id !== "string" || !entry.id) continue;
+      const claimed = Array.isArray(entry.claimed) ? entry.claimed : [];
+      records.set(entry.id, {
+        id: entry.id,
+        claimed: claimed.filter((reward) => typeof reward?.id === "string").map(claimedRecord),
+      });
+    }
+    if (records.size > 0) normalized[platform] = [...records.values()];
+  }
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
+}

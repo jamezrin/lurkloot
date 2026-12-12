@@ -1,21 +1,19 @@
 import type React from "react";
 import { useCallback, useState } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { Tabs } from "@base-ui/react/tabs";
-import { ChevronDown, UserRound, UsersRound } from "lucide-react";
+import { Check, ChevronsUpDown, UserRound, UsersRound } from "lucide-react";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
-import { statusColor } from "./automation";
-import type { AutomationPresentation } from "./automationStatus";
 import { PLATFORMS } from "./constants";
 import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { cn } from "./primitives";
+import { Tip } from "./tooltip";
 
 export type AccountStatusTone = "ok" | "muted" | "warning";
 
 /** How an account's sign-in reads: its label key and tone. One mapping for
- * the header's account chip and the host's Accounts page, so the two never
+ * the sidebar's account block and the host's Accounts page, so the two never
  * disagree. Unknown (not read yet) reads as checking. */
 export function accountStatusDisplay(
   status: PlatformAuthStatus | undefined,
@@ -37,97 +35,153 @@ export function accountStatusDisplay(
 
 const TONE_DOT: Record<AccountStatusTone, string> = {
   ok: "bg-emerald-500",
-  muted: "bg-zinc-400 dark:bg-zinc-500",
+  muted: "bg-zinc-500",
   warning: "bg-amber-500",
 };
-const TONE_TEXT: Record<AccountStatusTone, string> = {
-  ok: "text-emerald-700 dark:text-emerald-400",
-  muted: "text-zinc-500 dark:text-zinc-400",
-  warning: "text-amber-700 dark:text-amber-400",
-};
 
-/** The header's account chip for the platform shown: whose account the page
- * is farming with and whether it is signed in. Its menu leads to the host's
- * Accounts page.
+// The platform's own colour names whose account it is, as it does on the
+// platform switch. A dark tile with a softened glyph, so it reads the same on
+// the sidebar, which is always dark, and in the menu, which follows the theme.
+function AccountAvatar({ platform }: { platform: Platform }): React.ReactElement {
+  const { color } = PLATFORMS[platform];
+  return (
+    <span
+      aria-hidden
+      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg"
+      style={{
+        backgroundColor: `color-mix(in srgb, ${color} 24%, #18181b)`,
+        color: `color-mix(in srgb, ${color} 60%, white)`,
+      }}
+    >
+      <UserRound size={16} />
+    </span>
+  );
+}
+
+/** The sidebar's account block, at its foot: whose account the page is
+ * farming with and whether it is signed in. It stands in for the rail entry
+ * of the host's Accounts page, which its menu opens.
  *
- * One account per platform today. The chip is where a second one will be
- * picked: the menu lists the platform's accounts above "Manage accounts", and
- * the page below follows the one chosen, so nothing else has to move. */
-export function AccountChip({
+ * The menu lists every platform's account with its own sign-in, so the one
+ * not shown is a glance away; picking one shows that platform. One account
+ * per platform today; a second would be one more row here. */
+export function AccountSwitcher({
   platform,
-  status,
+  statusOf,
+  collapsed,
+  selected,
+  onPick,
   onManage,
 }: {
   platform: Platform;
-  status: PlatformAuthStatus | undefined;
+  statusOf(platform: Platform): PlatformAuthStatus | undefined;
+  // In a sidebar collapsed to icons, the avatar alone.
+  collapsed: boolean;
+  // The host's Accounts page is open.
+  selected: boolean;
+  onPick(platform: Platform): void;
   onManage(): void;
 }): React.ReactElement {
   const t = useT();
   const [portalRef, container] = usePortalContainer();
-  const [labelKey, tone] = accountStatusDisplay(status);
   const title = t("windowAccountTitle", PLATFORMS[platform].label);
-  const avatar = (
-    <span className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300">
-      <UserRound size={14} aria-hidden />
-      <span
-        aria-hidden
-        className={cn(
-          "absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--surface)]",
-          TONE_DOT[tone],
-        )}
-      />
-    </span>
+  const status = statusOf(platform);
+  const [labelKey, tone] = accountStatusDisplay(status);
+  const label = `${title}: ${t(labelKey)}`;
+  const trigger = (
+    <Menu.Trigger
+      ref={portalRef}
+      data-account-switcher={platform}
+      data-account-status={status ?? "loading"}
+      aria-label={label}
+      aria-current={selected ? "page" : undefined}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-lg p-1.5 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+        collapsed && "justify-center",
+        selected
+          ? "rail-selected relative before:absolute before:inset-y-2 before:-start-2 before:w-[3px] before:rounded-e-full before:bg-white"
+          : "hover:bg-white/[0.05] data-[popup-open]:bg-white/[0.05]",
+      )}
+    >
+      <span className="relative shrink-0">
+        <AccountAvatar platform={platform} />
+        {collapsed ? (
+          <span
+            aria-hidden
+            className={cn(
+              "absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--rail-bg)]",
+              TONE_DOT[tone],
+            )}
+          />
+        ) : null}
+      </span>
+      {collapsed ? null : (
+        <>
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-label font-semibold text-white">{title}</span>
+            <AccountStatus labelKey={labelKey} tone={tone} className="text-zinc-400" />
+          </span>
+          <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-zinc-500" />
+        </>
+      )}
+    </Menu.Trigger>
   );
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger
-        ref={portalRef}
-        data-account-chip={platform}
-        data-account-status={status ?? "loading"}
-        aria-label={`${title}: ${t(labelKey)}`}
-        className="flex items-center gap-2 rounded-lg border border-[var(--surface-edge)] py-1 ps-1 pe-2 text-start outline-none transition-colors hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[popup-open]:bg-zinc-50 dark:hover:bg-white/[0.04] dark:data-[popup-open]:bg-white/[0.04]"
-      >
-        {avatar}
-        <span className="@max-3xl/header:hidden flex min-w-0 flex-col leading-tight">
-          <span className="truncate text-[12px] font-semibold text-zinc-900 dark:text-zinc-50">
-            {title}
-          </span>
-          <span className={cn("truncate text-[11px] font-medium", TONE_TEXT[tone])}>
-            {t(labelKey)}
-          </span>
-        </span>
-        <ChevronDown
-          size={13}
-          aria-hidden
-          className="shrink-0 text-zinc-400 transition-transform [[data-popup-open]>&]:rotate-180"
-        />
-      </Menu.Trigger>
+      {collapsed ? <Tip label={label}>{trigger}</Tip> : trigger}
       <Menu.Portal container={container}>
         <Menu.Positioner
-          align="start"
+          side={collapsed ? "inline-end" : "top"}
+          align={collapsed ? "end" : "start"}
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 outline-none"
+          className={FLOATING_POSITIONER_CLASS}
         >
           <Menu.Popup
-            aria-label={title}
             data-account-menu
-            className={cn(FLOATING_POPUP_CLASS, "w-[16rem]")}
+            className={cn(
+              FLOATING_POPUP_CLASS,
+              "min-w-[max(calc(var(--anchor-width)/var(--window-zoom,1)),14rem)]",
+            )}
           >
-            <div className="flex items-center gap-2.5 px-2 py-2">
-              {avatar}
-              <div className="min-w-0 leading-tight">
-                <div className="truncate text-[12px] font-semibold">{title}</div>
-                <div className={cn("truncate text-[11px] font-medium", TONE_TEXT[tone])}>
-                  {t(labelKey)}
-                </div>
-              </div>
-            </div>
+            <Menu.RadioGroup
+              value={platform}
+              onValueChange={(value) => onPick(value as Platform)}
+              className="flex flex-col gap-0.5"
+            >
+              {(Object.keys(PLATFORMS) as Platform[]).map((id) => {
+                const [rowLabelKey, rowTone] = accountStatusDisplay(statusOf(id));
+                return (
+                  <Menu.RadioItem
+                    key={id}
+                    value={id}
+                    closeOnClick
+                    data-account-option={id}
+                    className={cn(MENU_ROW_CLASS, "gap-2.5 p-1.5")}
+                  >
+                    <AccountAvatar platform={id} />
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <span className="block truncate text-label font-semibold">
+                        {t("windowAccountTitle", PLATFORMS[id].label)}
+                      </span>
+                      <AccountStatus
+                        labelKey={rowLabelKey}
+                        tone={rowTone}
+                        className="text-zinc-500 dark:text-zinc-400"
+                      />
+                    </span>
+                    <Menu.RadioItemIndicator className="shrink-0">
+                      <Check size={14} aria-hidden />
+                    </Menu.RadioItemIndicator>
+                  </Menu.RadioItem>
+                );
+              })}
+            </Menu.RadioGroup>
             <div className="-mx-1 my-1 h-px bg-zinc-200 dark:bg-zinc-800" />
             <Menu.Item
               data-account-manage
               onClick={onManage}
-              className="flex h-8 cursor-default select-none items-center gap-2 rounded-md px-2 text-[12px] font-medium text-zinc-700 outline-none data-[highlighted]:bg-zinc-100 data-[highlighted]:text-zinc-950 dark:text-zinc-200 dark:data-[highlighted]:bg-zinc-800 dark:data-[highlighted]:text-white"
+              className={cn(MENU_ROW_CLASS, "h-8 gap-2 px-2 text-label font-medium")}
             >
               <UsersRound size={14} aria-hidden className="shrink-0 text-zinc-400" />
               {t("windowAccountManage")}
@@ -136,6 +190,27 @@ export function AccountChip({
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
+  );
+}
+
+const MENU_ROW_CLASS =
+  "flex cursor-default items-center rounded-md outline-none select-none data-[highlighted]:bg-zinc-100 dark:data-[highlighted]:bg-zinc-800";
+
+function AccountStatus({
+  labelKey,
+  tone,
+  className,
+}: {
+  labelKey: string;
+  tone: AccountStatusTone;
+  className: string;
+}): React.ReactElement {
+  const t = useT();
+  return (
+    <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-meta", className)}>
+      <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT[tone])} />
+      <span className="truncate">{t(labelKey)}</span>
+    </span>
   );
 }
 
@@ -170,100 +245,17 @@ export function useSidebarCollapsed(
   return [collapsed, toggle];
 }
 
-/** A window frame's header, across the top of the content: the platform
- * switch, the host's account switcher for that platform, then what that
- * platform is farming and its switch.
- *
- * Platform first, then account: everything below the header is one
- * platform's, and in time one account's, so the two choices that scope the
- * page sit together, ahead of what the page shows. */
-export function WindowHeader({
-  platform,
-  presentation,
-  onPlatformChange,
-  account,
-  status,
-  actions,
-}: {
-  platform: Platform;
-  presentation: Record<Platform, AutomationPresentation>;
-  onPlatformChange(platform: Platform): void;
-  account?: React.ReactNode;
-  // The status strip, laid out for the header.
-  status: React.ReactNode;
-  actions?: React.ReactNode;
-}): React.ReactElement {
+/** A window frame's header, across the top of the content: what the platform
+ * shown is farming, next to the app's logo, with that platform's farming switch
+ * at its far end. It is the same in every host: what only one host has, such as
+ * accounts, goes in the sidebar, as does the platform switch. */
+export function WindowHeader({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
-    // Narrow (below 36rem), the status drops to a row of its own under the
-    // platform and account, rather than squeezing its call to action.
     <header
       data-window-header
-      className="@container/header flex min-h-[58px] shrink-0 flex-wrap items-center gap-x-3 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-3 py-1"
+      className="flex min-h-[60px] shrink-0 items-center border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
     >
-      <PlatformSwitch active={platform} presentation={presentation} onChange={onPlatformChange} />
-      {account ? (
-        <div data-window-account className="shrink-0">
-          {account}
-        </div>
-      ) : null}
-      <div
-        aria-hidden
-        className="h-6 w-px shrink-0 bg-[var(--surface-edge)] @max-xl/header:hidden"
-      />
-      <div className="flex min-w-0 flex-1 @max-xl/header:basis-full">{status}</div>
-      {actions ? <div className="flex shrink-0 items-center gap-0.5">{actions}</div> : null}
+      {children}
     </header>
-  );
-}
-
-/** Twitch and Kick side by side, each with its status dot, so the platform
- * not shown still says how it is getting on. Picking one only shows it; its
- * switch is the strip's. */
-function PlatformSwitch({
-  active,
-  presentation,
-  onChange,
-}: {
-  active: Platform;
-  presentation: Record<Platform, AutomationPresentation>;
-  onChange(platform: Platform): void;
-}): React.ReactElement {
-  const t = useT();
-  const platformIds = Object.keys(PLATFORMS) as Platform[];
-  return (
-    <Tabs.Root value={active} onValueChange={(value) => onChange(value as Platform)}>
-      <Tabs.List
-        data-tour="platform-switch"
-        activateOnFocus
-        aria-label={t("navPlatform")}
-        className="flex shrink-0 gap-0.5 rounded-lg border border-[var(--surface-edge)] bg-zinc-100 p-0.5 dark:bg-zinc-900"
-      >
-        {platformIds.map((id) => {
-          const details = PLATFORMS[id];
-          const status = presentation[id];
-          const indicatorColor = statusColor(status, details.color);
-          return (
-            <Tabs.Tab
-              key={id}
-              value={id}
-              aria-label={details.label}
-              data-platform-status={id}
-              data-state={status.state}
-              className="flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[active]:bg-[var(--surface)] data-[active]:text-zinc-900 data-[active]:shadow-sm dark:hover:text-zinc-100 dark:data-[active]:bg-zinc-800 dark:data-[active]:text-zinc-50"
-            >
-              <span
-                aria-hidden
-                className="h-[7px] w-[7px] shrink-0 rounded-full"
-                style={{
-                  backgroundColor: indicatorColor ?? details.color,
-                  opacity: indicatorColor ? 1 : 0.35,
-                }}
-              />
-              <span className="@max-lg/header:hidden">{details.label}</span>
-            </Tabs.Tab>
-          );
-        })}
-      </Tabs.List>
-    </Tabs.Root>
   );
 }

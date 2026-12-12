@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  PRIORITY_MODES,
   booleanOr,
   clampInteger,
   clampNumber,
@@ -33,24 +34,44 @@ import {
 import {
   SETTINGS_EXPORT_KIND,
   settingsWithEnvelopeVersion,
+  withoutUnexportedSettings,
+  type ExportedSettings,
   type SettingsExportEnvelope,
 } from "@lurkloot/shared/settingsExport";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+  normalizeNotificationSettings,
+  parseNotificationSettings,
+  type NotificationSettings,
+} from "@lurkloot/shared/notificationChannels";
 import { normalizePlatformWatchSourcePriority } from "@lurkloot/shared/watchSources";
-import type {
-  CompatibilitySettings,
-  EngineSettings,
-  KickPlatformSettings,
-  Platform,
-  PlatformSettingsByPlatform,
-  PriorityMode,
-  TwitchPlatformSettings,
+import {
+  DEFAULT_WATCH_PAUSE_SCHEDULE,
+  isValidTimeZone,
+  normalizeWatchPauseSchedule,
+  parseWatchPauseTime,
+  type WatchPauseSchedule,
+} from "@lurkloot/shared/watchPauseSchedule";
+import {
+  PLATFORMS,
+  type CompatibilitySettings,
+  type EngineSettings,
+  type KickPlatformSettings,
+  type Platform,
+  type PlatformSettingsByPlatform,
+  type PriorityMode,
+  type TwitchPlatformSettings,
 } from "@lurkloot/shared/models";
 
 // The CLI's own settings surface — intentionally decoupled from the extension's
 // ExtensionSettings. It only exposes settings that actually do something in the
 // headless, tabless watch path (direct HTTP heartbeats / Kick WebSocket; no
 // browser, no tabs). Anything that only matters with a real browser running is
-// rejected (see EXTENSION_ONLY_KEYS) so the config never carries inert knobs.
+// rejected (see EXTENSION_ONLY_KEYS). Every key it accepts must have an effect,
+// or be a known gap that warns at runtime and links its issue: the guard test
+// (tests/inertSettings.test.ts) fails for an accepted key with neither.
 // Per-platform settings reuse the extension's split platform types; the
 // top-level schema is deliberately not shared.
 export interface CliSettings {
@@ -77,12 +98,18 @@ export interface CliSettings {
   // as log lines (see runtime/run.ts createNotification).
   notifyRewardEarned: boolean;
   notifyNoDropsLeft: boolean;
+  // The daily watch pause window (#1162), run by the shared engine.
+  watchPauseSchedule: WatchPauseSchedule;
+  // The notification channels the alerts above are also posted to (#1214),
+  // such as `discord.webhookUrl` ("" for none). Credentials for the channels:
+  // never exported or imported, and their secret fields are masked wherever
+  // the CLI prints settings. A field's environment variable, such as
+  // LURKLOOT_DISCORD_WEBHOOK_URL, overrides it (notificationEnv.ts).
+  notifications: NotificationSettings;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;
+  twitchExtensions: EngineSettings["twitchExtensions"];
 }
-
-const PRIORITY_MODES: PriorityMode[] = ["ending_soonest", "lowest_availability"];
-const PLATFORMS: Platform[] = ["twitch", "kick"];
 
 // Defaults are derived from the shared DEFAULT_SETTINGS so there is a single
 // source of truth for values shared with the extension.
@@ -101,6 +128,8 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   criticalFailurePromptEnabled: DEFAULT_SETTINGS.criticalFailurePromptEnabled,
   notifyRewardEarned: DEFAULT_SETTINGS.notifyRewardEarned,
   notifyNoDropsLeft: DEFAULT_SETTINGS.notifyNoDropsLeft,
+  watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
+  notifications: structuredClone(DEFAULT_NOTIFICATION_SETTINGS),
   // Both platforms on by default. The extension ships them off so a fresh
   // install sits idle until the user opts in; the CLI has no such moment — it is
   // started deliberately, and running it with everything disabled would do
@@ -109,6 +138,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
     twitch: { ...DEFAULT_SETTINGS.platform.twitch, enabled: true },
     kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: true },
   },
+  twitchExtensions: structuredClone(DEFAULT_SETTINGS.twitchExtensions),
   compatibility: {
     twitch: { ...DEFAULT_SETTINGS.compatibility.twitch },
     kick: { ...DEFAULT_SETTINGS.compatibility.kick },
@@ -133,8 +163,11 @@ const CLI_SETTING_KEYS = new Set<string>([
   "enabledLogLevels",
   "notifyRewardEarned",
   "notifyNoDropsLeft",
+  "watchPauseSchedule",
+  "notifications",
   "platform",
   "compatibility",
+  "twitchExtensions",
 ]);
 
 const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
@@ -184,6 +217,34 @@ const CLI_COMPATIBILITY_KEYS: Record<Platform, Set<string>> = {
   kick: new Set(["profile", "claimLinkHandling"]),
 };
 
+// Every settings path the CLI accepts, dotted (`platform.kick.alwaysEnterChat`).
+// The `platform`, `compatibility`, `twitchExtensions` and `notifications`
+// containers are expanded into their keys.
+export function cliAcceptedSettingPaths(): string[] {
+  const paths = [...CLI_SETTING_KEYS].filter(
+    (key) =>
+      key !== "platform"
+      && key !== "compatibility"
+      && key !== "twitchExtensions"
+      && key !== "notifications",
+  );
+  for (const platform of PLATFORMS) {
+    for (const key of CLI_PLATFORM_KEYS[platform]) paths.push(`platform.${platform}.${key}`);
+    for (const key of CLI_COMPATIBILITY_KEYS[platform]) {
+      paths.push(`compatibility.${platform}.${key}`);
+    }
+  }
+  for (const [provider, settings] of Object.entries(DEFAULT_CLI_SETTINGS.twitchExtensions)) {
+    for (const key of Object.keys(settings)) paths.push(`twitchExtensions.${provider}.${key}`);
+  }
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    for (const field of NOTIFICATION_CHANNELS[id].fields) {
+      paths.push(`notifications.${id}.${field.key}`);
+    }
+  }
+  return paths;
+}
+
 // Settings that exist in the extension but are inert in the CLI's tabless path.
 // Called out by name so a config copy-pasted from the extension gets an
 // actionable error instead of a silently-ignored knob. `running` is deliberately
@@ -191,7 +252,6 @@ const CLI_COMPATIBILITY_KEYS: Record<Platform, Set<string>> = {
 // strips it (with a diagnostic) before this scan ever sees it. So is
 // `tablessMode`, which the CLI accepts and ignores (see withoutTablessMode).
 const EXTENSION_ONLY_KEYS = new Set<string>([
-  "twitchExtensions",
   "muteFarmingTabs",
   "keepFarmingVideosUnmuted",
   "pauseOnManualWatch",
@@ -246,7 +306,7 @@ function describeOffender(key: string, diagnostics: CliSettingsDiagnostic[]): st
 // A value the CLI accepted but had to cut down to fit an engine limit. Unlike a
 // migration diagnostic, its message names what was dropped, so the user can
 // fix the config file that still lists it.
-export interface CliSettingsLimitDiagnostic {
+interface CliSettingsLimitDiagnostic {
   code: "limit_exceeded";
   path: string;
   message: string;
@@ -300,7 +360,7 @@ export function parseCliSettings(raw: unknown): CliSettings {
   return parseCliSettingsWithDiagnostics(raw).settings;
 }
 
-export type CliSettingsExportPayload = SettingsExportEnvelope<CliSettings>;
+export type CliSettingsExportPayload = SettingsExportEnvelope<ExportedSettings<CliSettings>>;
 
 // Uses the same envelope (`kind`/`schemaVersion`) the extension's export does,
 // so a file can be recognized by either host — but the settings block itself
@@ -314,7 +374,7 @@ export function buildCliSettingsExportPayload(settings: CliSettings): CliSetting
     kind: SETTINGS_EXPORT_KIND,
     schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
-    settings: parseCliSettingsWithDiagnostics(settings).settings,
+    settings: withoutUnexportedSettings(parseCliSettingsWithDiagnostics(settings).settings),
   };
 }
 
@@ -333,7 +393,36 @@ export function parseCliSettingsImportPayload(raw: unknown): CliSettingsParseRes
   ) {
     throw new Error('Not a lurkloot settings file: missing "settings"');
   }
-  return parseCliSettingsWithDiagnostics(settingsWithEnvelopeVersion(envelope));
+  // A file's own webhook is ignored, valid or not: `config import` keeps the
+  // local one (see withLocalUnexportedSettings).
+  return parseCliSettingsWithDiagnostics(
+    settingsWithEnvelopeVersion({
+      ...envelope,
+      settings: withoutUnexportedSettings(envelope.settings as CliSettings),
+    }),
+  );
+}
+
+// Imported settings with the settings an import never carries taken from the
+// config they replace.
+export function withLocalUnexportedSettings(
+  imported: CliSettings,
+  local: CliSettings,
+): CliSettings {
+  return { ...imported, notifications: local.notifications };
+}
+
+// The settings as `validate-config` prints them: every secret field of a
+// notification channel that is set is masked.
+export function redactCliSettingsForDisplay(settings: CliSettings): CliSettings {
+  const notifications = structuredClone(settings.notifications);
+  for (const id of NOTIFICATION_CHANNEL_IDS) {
+    const config = notifications[id] as unknown as Record<string, unknown>;
+    for (const field of NOTIFICATION_CHANNELS[id].fields) {
+      if (field.kind === "secret" && config[field.key]) config[field.key] = "[redacted]";
+    }
+  }
+  return { ...settings, notifications };
 }
 
 // A kind the platform does not support is accepted on purpose: the v8 migration
@@ -346,7 +435,7 @@ function rewardFilterOffenders(platform: string, raw: unknown): CliSettingsOffen
   }
   const offenders: CliSettingsOffender[] = [];
   const filter = raw as Record<string, unknown>;
-  const kindLists = ["kinds", "pinnedKinds", "favouriteKinds"];
+  const kindLists = ["kinds", "pinnedKinds", "favouriteKinds", "kindOrder"];
   for (const key of Object.keys(filter)) {
     if (!kindLists.includes(key) && key !== "subscriptions")
       offenders.push({ path: `${path}.${key}`, message: `unknown setting "${key}" under ${path}` });
@@ -370,6 +459,71 @@ function rewardFilterOffenders(platform: string, raw: unknown): CliSettingsOffen
       message: `"${path}.subscriptions" must be one of: ${SUBSCRIPTION_REWARD_MODES.join(", ")}`,
     });
   }
+  return offenders;
+}
+
+// Strict, unlike the engine's normalization, which switches a schedule it
+// cannot read off: a CLI that silently ignored a typo would farm through the
+// hours the user meant to pause.
+function watchPauseScheduleOffenders(raw: unknown): CliSettingsOffender[] {
+  const path = "watchPauseSchedule";
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return [{ path, message: `"${path}" must be a JSON object` }];
+  }
+  const offenders: CliSettingsOffender[] = [];
+  const block = raw as Record<string, unknown>;
+  for (const key of Object.keys(block)) {
+    if (!Object.hasOwn(DEFAULT_WATCH_PAUSE_SCHEDULE, key))
+      offenders.push({ path: `${path}.${key}`, message: `unknown setting "${path}.${key}"` });
+  }
+  if (Object.hasOwn(block, "enabled") && typeof block.enabled !== "boolean")
+    offenders.push({ path: `${path}.enabled`, message: `"${path}.enabled" must be a boolean` });
+  const times: Partial<Record<"start" | "end", number>> = {};
+  for (const key of ["start", "end"] as const) {
+    if (!Object.hasOwn(block, key)) {
+      times[key] = parseWatchPauseTime(DEFAULT_WATCH_PAUSE_SCHEDULE[key]);
+      continue;
+    }
+    times[key] = parseWatchPauseTime(block[key]);
+    if (times[key] === undefined)
+      offenders.push({
+        path: `${path}.${key}`,
+        message: `"${path}.${key}" must be a 24-hour time such as "01:30"`,
+      });
+  }
+  if (times.start !== undefined && times.start === times.end)
+    offenders.push({
+      path: `${path}.end`,
+      message: `"${path}.start" and "${path}.end" must differ`,
+    });
+  if (Object.hasOwn(block, "timeZone") && !isValidTimeZone(block.timeZone))
+    offenders.push({
+      path: `${path}.timeZone`,
+      message: `"${path}.timeZone" must be an IANA time zone such as "Europe/Madrid" or "UTC"`,
+    });
+  return offenders;
+}
+
+function twitchExtensionOffenders(raw: unknown): CliSettingsOffender[] {
+  const defaults = DEFAULT_CLI_SETTINGS.twitchExtensions;
+  const offenders: CliSettingsOffender[] = [];
+  const check = (value: unknown, fields: object, path: string, providerBlock = false) => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      offenders.push({ path, message: `"${path}" must be a JSON object` });
+      return;
+    }
+    for (const [key, entry] of Object.entries(value)) {
+      const child = `${path}.${key}`;
+      if (!Object.hasOwn(fields, key)) {
+        offenders.push({ path: child, message: `unknown setting "${child}"` });
+      } else if (providerBlock) {
+        check(entry, defaults[key as keyof typeof defaults], child);
+      } else if (typeof entry !== "boolean") {
+        offenders.push({ path: child, message: `"${child}" must be a boolean` });
+      }
+    }
+  };
+  check(raw, defaults, "twitchExtensions", true);
   return offenders;
 }
 
@@ -484,6 +638,20 @@ function parseMigratedCliSettings(
     }
   }
 
+  if (value.twitchExtensions !== undefined)
+    offenders.push(...twitchExtensionOffenders(value.twitchExtensions));
+  if (value.watchPauseSchedule !== undefined)
+    offenders.push(...watchPauseScheduleOffenders(value.watchPauseSchedule));
+  // Strict for the same reason: a typo would silently send nothing. The
+  // channel's messages never quote the value, which is a credential.
+  const notifications = parseNotificationSettings(value.notifications);
+  if (!notifications.ok) {
+    for (const issue of notifications.issues) {
+      const path = issue.path ? `notifications.${issue.path}` : "notifications";
+      offenders.push({ path, message: `"${path}" ${issue.message}` });
+    }
+  }
+
   if (offenders.length > 0) throw new CliSettingsValidationError(offenders);
 
   const v = value as Partial<EngineSettings>;
@@ -538,8 +706,17 @@ function parseMigratedCliSettings(
     ),
     notifyRewardEarned: booleanOr(v.notifyRewardEarned, DEFAULT_CLI_SETTINGS.notifyRewardEarned),
     notifyNoDropsLeft: booleanOr(v.notifyNoDropsLeft, DEFAULT_CLI_SETTINGS.notifyNoDropsLeft),
+    watchPauseSchedule: normalizeWatchPauseSchedule(v.watchPauseSchedule),
+    notifications: normalizeNotificationSettings(v.notifications),
     platform: normalizePlatform(v.platform, v.idleWatchlistFallbackOnly, diagnostics),
     compatibility: normalizeCompatibility(v.compatibility),
+    twitchExtensions: {
+      nopixel: { ...DEFAULT_CLI_SETTINGS.twitchExtensions.nopixel, ...v.twitchExtensions?.nopixel },
+      fortnite: {
+        ...DEFAULT_CLI_SETTINGS.twitchExtensions.fortnite,
+        ...v.twitchExtensions?.fortnite,
+      },
+    },
   };
 }
 

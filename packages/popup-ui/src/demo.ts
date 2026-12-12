@@ -4,6 +4,7 @@ import type {
   CategorySearchResult,
   DiagnosticsExport,
   PlaybackControl,
+  RewardLaneSelection,
   RuntimeMessage,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
@@ -22,6 +23,12 @@ import {
   mergeSettings,
 } from "@lurkloot/shared/settings";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
+import {
+  localDayKey,
+  shiftDayKey,
+  WATCH_STREAK_HISTORY_DAYS,
+  type WatchStreakHistory,
+} from "@lurkloot/shared/watchStreakHistory";
 import type { PopupAdapter } from "./types";
 import { openHttpsLink } from "./links";
 
@@ -37,6 +44,7 @@ function handleDemoMessage(
   | ActivityPage
   | ActivitySessionsPage
   | DiagnosticsExport
+  | RewardLaneSelection
   | undefined {
   switch (message.type) {
     case "getSnapshot":
@@ -83,6 +91,24 @@ function handleDemoMessage(
           },
         }),
       };
+    case "selectRewardLane":
+      return { selected: true };
+    case "removeCompletedCampaigns": {
+      const snapshot = demoSnapshot(scenario);
+      const { platform, campaignIds } = message;
+      return {
+        ...snapshot,
+        state: {
+          ...snapshot.state,
+          campaigns: {
+            ...snapshot.state.campaigns,
+            [platform]: snapshot.state.campaigns[platform].filter(
+              (campaign) => !campaignIds.includes(campaign.id),
+            ),
+          },
+        },
+      };
+    }
     case "claimReward":
     case "playbackTelemetry":
     case "clearActivity":
@@ -151,7 +177,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         excludedChannels: ["spoilerboss"],
         strictCampaignAvailability: false,
         channelPointsPushClaim: true,
-        watchlistStreakChannels: [],
+        watchlistStreakChannels: ["rivalspilot", "lootforge"],
         ...DEFAULT_WATCH_STREAK_TUNING,
         categoryMode: "include",
         rewardFilter: defaultRewardFilter("twitch"),
@@ -207,9 +233,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         {
           id: "tw-marathon-badge",
           name: "Founder Badge",
-          benefits: [
-            { id: "tw-marathon-badge-benefit", name: "Founder Badge", distributionType: "BADGE" },
-          ],
+          benefits: [{ id: "tw-marathon-badge-benefit", name: "Founder Badge", type: "badge" }],
           requiredMinutes: 30,
           watchedMinutes: 30,
           status: "claimed",
@@ -239,9 +263,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         {
           id: "tw-marathon-emote",
           name: "Runner Emote",
-          benefits: [
-            { id: "tw-marathon-emote-benefit", name: "Runner Emote", distributionType: "EMOTE" },
-          ],
+          benefits: [{ id: "tw-marathon-emote-benefit", name: "Runner Emote", type: "emote" }],
           requiredMinutes: 240,
           watchedMinutes: 0,
           status: "locked",
@@ -323,9 +345,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         {
           id: "tw-pixel-parade-watch-badge",
           name: "Parade Badge",
-          benefits: [
-            { id: "tw-pixel-parade-badge", name: "Parade Badge", distributionType: "BADGE" },
-          ],
+          benefits: [{ id: "tw-pixel-parade-badge", name: "Parade Badge", type: "badge" }],
           requiredMinutes: 120,
           watchedMinutes: 35,
           status: "in_progress",
@@ -337,7 +357,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
             {
               id: "tw-pixel-parade-spray",
               name: "Confetti Spray",
-              distributionType: "DIRECT_ENTITLEMENT",
+              type: "item",
             },
           ],
           requiredMinutes: 60,
@@ -352,12 +372,12 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
             {
               id: "tw-pixel-parade-float",
               name: "Float Skin",
-              distributionType: "DIRECT_ENTITLEMENT",
+              type: "item",
             },
             {
               id: "tw-pixel-parade-supporter-badge",
               name: "Supporter Badge",
-              distributionType: "BADGE",
+              type: "badge",
             },
           ],
           requiredMinutes: 30,
@@ -528,8 +548,30 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
             level: 34,
             progressXp: 5120,
             xpToNextLevel: 3080,
-            streakDays: 12,
+            streak: {
+              length: 12,
+              days: [
+                { number: 8, status: "claimed" },
+                { number: 9, status: "claimed" },
+                { number: 10, status: "recharged" },
+                { number: 11, status: "claimed" },
+                { number: 12, status: "claimed" },
+                { number: 13, status: "pending" },
+                { number: 14, status: "future" },
+              ],
+              recharges: 1,
+              broken: false,
+            },
+            dailyReward: { progressMinutes: 41, thresholdMinutes: 60, claimed: false },
           },
+        },
+      },
+      watchStreaks: {
+        twitch: {
+          attempts: [],
+          observerAvailable: true,
+          rows: { rivalspilot: "watching", lootforge: "credited" },
+          history: demoWatchStreakHistory(now),
         },
       },
       lastTickAt: new Date(now - 45_000).toISOString(),
@@ -537,9 +579,33 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
   };
 }
 
+// Twelve weeks of streak history for the demo's maintained channels, the same
+// on every load: each streams most days, and one missed a day last week.
+function demoWatchStreakHistory(now: number): WatchStreakHistory {
+  const today = localDayKey(now);
+  const history: WatchStreakHistory = {};
+  const channels: Array<[string, number, number]> = [
+    ["rivalspilot", 0.8, 7],
+    ["lootforge", 0.65, 3],
+    ["nightrunlive", 0.35, 11],
+  ];
+  for (const [channel, rate, seed] of channels) {
+    const days: WatchStreakHistory[string] = {};
+    let value = seed;
+    for (let offset = 1; offset < WATCH_STREAK_HISTORY_DAYS; offset += 1) {
+      value = (value * 9301 + 49297) % 233280;
+      if (value / 233280 < rate) days[shiftDayKey(today, -offset)] = "credited";
+    }
+    history[channel] = days;
+  }
+  history.lootforge![shiftDayKey(today, -9)] = "missed";
+  history.lootforge![today] = "credited";
+  return history;
+}
+
 // The tour reads the same data as the default demo, plus what its steps point at:
 // the Queue shows every tier (pin, favourite, then the unlinked campaign farmed
-// last), the Extensions step shows both providers, and Tips stay out of the way.
+// last), the Extensions step shows the providers (a retired one is hidden), and Tips stay out of the way.
 function tourSnapshot(base: RuntimeSnapshot): RuntimeSnapshot {
   const now = Date.now();
   const updatedAt = new Date(now - 30_000).toISOString();

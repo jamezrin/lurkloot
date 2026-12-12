@@ -1,11 +1,12 @@
 import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus } from "@lurkloot/shared/models";
+import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import type { ControlPlaneClient } from "./api";
 
 // The sign-in routes of `lurkloot serve` (#978), typed as the server answers
 // them (packages/cli/src/runtime/controlPlaneAuth.ts). The answers carry no
 // token, cookie or account id; nothing here stores one either.
 
-export type CredentialSource = "stored" | "environment" | "none";
+type CredentialSource = "stored" | "environment" | "none";
 
 export interface PlatformAuthView {
   auth: {
@@ -17,13 +18,7 @@ export interface PlatformAuthView {
   deviceLogin: DeviceLogin | null;
 }
 
-export type DeviceLoginStatus =
-  | "starting"
-  | "pending"
-  | "approved"
-  | "expired"
-  | "failed"
-  | "cancelled";
+type DeviceLoginStatus = "starting" | "pending" | "approved" | "expired" | "failed" | "cancelled";
 
 export interface DeviceLogin {
   platform: Platform;
@@ -45,6 +40,9 @@ export interface SessionView {
   id: string;
   version: string;
   platforms: Record<Platform, { enabled: boolean }>;
+  // Per notification channel, the fields serve's environment sets (such as
+  // LURKLOOT_DISCORD_WEBHOOK_URL): read-only here. Older serves leave it out.
+  notificationChannels?: Partial<Record<NotificationChannelId, { environmentFields: string[] }>>;
 }
 
 export function isDeviceLoginFinished(login: DeviceLogin | null | undefined): boolean {

@@ -12,8 +12,11 @@ import {
   rewardMatchesFilter,
   toggleRewardGroup,
   toggleRewardKind,
+  moveKindInOrder,
+  rewardKindRows,
+  withKindOrder,
 } from "@lurkloot/shared/rewardFilter";
-import { mergeEngineSettings } from "@lurkloot/shared/settings";
+import { applySettingsPatch, mergeEngineSettings, mergeSettings } from "@lurkloot/shared/settings";
 
 function reward(patch: Partial<DropReward> = {}): DropReward {
   return {
@@ -38,24 +41,20 @@ describe("reward filter", () => {
   it("reads kinds from every benefit", () => {
     expect(
       rewardKinds({
-        benefits: [{ distributionType: "DIRECT_ENTITLEMENT" }, { distributionType: "BADGE" }],
+        benefits: [{ type: "item" }, { type: "badge" }],
       }),
     ).toEqual(["item", "badge"]);
   });
 
   it("counts untyped and unknown benefits as items", () => {
     expect(rewardKinds({ benefits: [{}] })).toEqual(["item"]);
-    expect(rewardKinds({ benefits: [{ distributionType: "UNKNOWN" }] })).toEqual(["item"]);
+    expect(rewardKinds({ benefits: [{ type: "unknown" }] })).toEqual(["item"]);
     expect(rewardKinds({})).toEqual(["item"]);
-  });
-
-  it("falls back to the legacy first-benefit type", () => {
-    expect(rewardKinds({ benefitType: "EMOTE" })).toEqual(["emote"]);
   });
 
   it("matches a mixed reward on any of its kinds", () => {
     const mixed = reward({
-      benefits: [{ distributionType: "DIRECT_ENTITLEMENT" }, { distributionType: "BADGE" }],
+      benefits: [{ type: "item" }, { type: "badge" }],
     });
     expect(rewardMatchesFilter(mixed, filter({ kinds: ["badge"] }))).toBe(true);
   });
@@ -84,7 +83,7 @@ describe("reward filter", () => {
     ).toBe("kind");
     expect(
       campaignFilterMiss(
-        campaign([reward({ requiredSubs: 1, benefits: [{ distributionType: "BADGE" }] })]),
+        campaign([reward({ requiredSubs: 1, benefits: [{ type: "badge" }] })]),
         filter({ kinds: ["badge"], subscriptions: "skip" }),
       ),
     ).toBe("subscription");
@@ -189,7 +188,7 @@ describe("reward kinds per Queue group", () => {
     ]);
     expect(campaignRewardFilter(campaign("plain"), settings).kinds).toEqual(["badge"]);
     // An item reward is farmed for the starred game, not for the rest.
-    const item = reward({ benefits: [{ id: "b", distributionType: "DIRECT_ENTITLEMENT" }] });
+    const item = reward({ benefits: [{ id: "b", type: "item" }] });
     const starred = campaignRewardFilter(campaign("starred", "starred"), settings);
     expect(rewardMatchesFilter(item, { ...starred, subscriptions: "include" })).toBe(true);
     expect(
@@ -267,5 +266,68 @@ describe("toggling a reward group or kind", () => {
     expect(
       toggleRewardGroup(of(["item"], ["item"], ["item"]), "kick", "other")?.subscriptions,
     ).toBe("skip");
+  });
+});
+
+describe("reward type order (#1189)", () => {
+  it("is off unless a list is stored, and off on a platform with one kind", () => {
+    expect(normalizeRewardFilter({ kinds: ["item"] }, "twitch").kindOrder).toBeUndefined();
+    expect(normalizeRewardFilter({ kindOrder: "badge" }, "twitch").kindOrder).toBeUndefined();
+    expect(normalizeRewardFilter({ kindOrder: ["item"] }, "kick").kindOrder).toBeUndefined();
+  });
+
+  it("keeps the stored order, drops what the platform lacks and appends what is missing", () => {
+    expect(
+      normalizeRewardFilter({ kindOrder: ["item", "junk", "item", "emote"] }, "twitch").kindOrder,
+    ).toEqual(["item", "emote", "badge"]);
+    expect(normalizeRewardFilter({ kindOrder: [] }, "twitch").kindOrder).toEqual([
+      "badge",
+      "emote",
+      "item",
+    ]);
+  });
+
+  it("turns on from the default order and off again", () => {
+    const on = withKindOrder(defaultRewardFilter("twitch"), "twitch", true);
+    expect(on.kindOrder).toEqual(["badge", "emote", "item"]);
+    expect("kindOrder" in withKindOrder(on, "twitch", false)).toBe(false);
+    expect("kindOrder" in withKindOrder(defaultRewardFilter("kick"), "kick", true)).toBe(false);
+  });
+
+  it("is forgotten when a saved filter leaves it out, as turning it off and Reset do", () => {
+    const on = applySettingsPatch(mergeSettings(undefined), {
+      platform: {
+        twitch: { rewardFilter: withKindOrder(defaultRewardFilter("twitch"), "twitch", true) },
+      },
+    } as never);
+    expect(on.platform.twitch.rewardFilter.kindOrder).toEqual(["badge", "emote", "item"]);
+    const off = applySettingsPatch(on, {
+      platform: { twitch: { rewardFilter: defaultRewardFilter("twitch") } },
+    } as never);
+    expect(off.platform.twitch.rewardFilter.kindOrder).toBeUndefined();
+  });
+
+  it("moves a kind one place, and not past either end", () => {
+    const on = withKindOrder(defaultRewardFilter("twitch"), "twitch", true);
+    expect(moveKindInOrder(on, "item", -1).kindOrder).toEqual(["badge", "item", "emote"]);
+    expect(moveKindInOrder(on, "badge", -1)).toBe(on);
+    expect(moveKindInOrder(on, "item", 1)).toBe(on);
+    const off = defaultRewardFilter("twitch");
+    expect(moveKindInOrder(off, "item", -1)).toBe(off);
+  });
+
+  it("lists the grid's rows badges first, or in the order set", () => {
+    expect(rewardKindRows(defaultRewardFilter("twitch"), "twitch")).toEqual([
+      "badge",
+      "emote",
+      "item",
+    ]);
+    expect(rewardKindRows(defaultRewardFilter("kick"), "kick")).toEqual(["item"]);
+    const itemsFirst = { ...defaultRewardFilter("twitch"), kindOrder: ["item", "badge", "emote"] };
+    expect(rewardKindRows(itemsFirst as RewardFilter, "twitch")).toEqual([
+      "item",
+      "badge",
+      "emote",
+    ]);
   });
 });

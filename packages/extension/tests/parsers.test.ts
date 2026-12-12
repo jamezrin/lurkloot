@@ -882,8 +882,8 @@ describe("Twitch parsers", () => {
 
     expect(campaigns[0].eligibility).toBe("eligible");
     expect(campaigns[0].rewards).toMatchObject([
-      { benefitType: "BADGE", isWatchBased: true },
-      { benefitType: "EMOTE", isWatchBased: true },
+      { benefits: [{ type: "badge" }], isWatchBased: true },
+      { benefits: [{ type: "emote" }], isWatchBased: true },
     ]);
   });
 
@@ -927,20 +927,19 @@ describe("Twitch parsers", () => {
       name: "Float Skin",
       imageUrl: "https://static-cdn.jtvnw.net/skin.png",
       benefitIds: ["skin", "badge", "mystery"],
-      benefitType: "DIRECT_ENTITLEMENT",
       requirement: "subscription",
       benefits: [
         {
           id: "skin",
           name: "Float Skin",
           imageUrl: "https://static-cdn.jtvnw.net/skin.png",
-          distributionType: "DIRECT_ENTITLEMENT",
+          type: "item",
         },
         {
           id: "badge",
           name: "Supporter Badge",
           imageUrl: "https://static-cdn.jtvnw.net/badge.png",
-          distributionType: "BADGE",
+          type: "badge",
         },
         { id: "mystery", name: "Mystery" },
       ],

@@ -1,4 +1,4 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
@@ -10,6 +10,11 @@ import {
   STORAGE_PREFIX,
 } from "../src/adapter";
 import { App } from "../src/App";
+import {
+  DESKTOP_UPDATE_EVENT,
+  DESKTOP_UPDATE_PROPERTY,
+  INSTALL_UPDATE_FRAGMENT,
+} from "../src/desktopHost";
 import { loadAppCatalogs } from "../src/i18n";
 import { createTokenPromptBridge } from "../src/tokenPrompt";
 import { resetFixture } from "../fixture/controlPlane";
@@ -51,20 +56,21 @@ function adapterFor(client = fixtureClient(), onError = vi.fn()) {
 }
 
 describe("HTTP popup adapter", () => {
-  it("declares the CLI host's capabilities", () => {
+  it("declares the CLI host's capabilities", async () => {
     const { adapter } = adapterFor();
     expect(adapter.hostCapabilities).toBe(CLI_HOST_CAPABILITIES);
     expect(CLI_HOST_CAPABILITIES).toEqual({
       tabs: false,
-      twitchExtensions: false,
+      twitchExtensions: true,
       credentialExport: false,
       extensionPreferences: false,
       language: true,
-      activityHistory: false,
+      activityHistory: true,
+      notificationChannels: true,
     });
     // Nothing that only the extension can do.
     expect(adapter.exportCredentials).toBeUndefined();
-    expect(adapter.requestTwitchExtensionPermission).toBeUndefined();
+    await expect(adapter.requestTwitchExtensionPermission?.("nopixel")).resolves.toBe(true);
     expect(adapter.resetExtension).toBeUndefined();
     expect(adapter.getPendingOnboarding).toBeUndefined();
     expect(adapter.reviewStore).toBeNull();
@@ -164,11 +170,12 @@ describe("app over the control plane", () => {
   it("shows no extension-only control anywhere", async () => {
     const { container } = await mountApp();
 
-    // The rail: no Twitch Extension providers; Accounts is there.
-    expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
-    expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
+    // The rail includes Twitch Extension providers and Accounts.
+    expect(container.querySelector('[data-rail-group="navExtensions"]')).not.toBeNull();
+    expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
+    // Fortnite is retired: its extension is gone from Twitch.
     expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
-    expect(container.querySelector('button[data-host-view="accounts"]')).not.toBeNull();
+    expect(container.querySelector("[data-account-switcher]")).not.toBeNull();
     // No tips, rate or star nudges, update notice or onboarding tour.
     expect(container.textContent).not.toContain(text("rateNudgeTitle"));
 
@@ -194,12 +201,123 @@ describe("app over the control plane", () => {
       expect(settings, key).not.toContain(text(key));
     }
     expect(container.querySelector('[id="settings-section-general.farmingTabs"]')).toBeNull();
-    expect(container.querySelector('[id="settings-section-twitch.extensions"]')).toBeNull();
+    expect(container.querySelector('[id="settings-section-twitch.extensions"]')).not.toBeNull();
     // The language is the app's own, so its picker stays.
     expect(settings).toContain(text("settingsLanguageTitle"));
 
+    // The CLI keeps an activity history (#1088), so Activity is the log, with
+    // no diagnostics stream: the CLI keeps diagnostics in its log only.
     await click(container.querySelector('button[data-view="activity"]'));
-    expect(container.querySelector("[data-activity-summary]")).not.toBeNull();
+    expect(container.querySelector("[data-activity-summary]")).toBeNull();
+    expect(container.querySelector("[data-activity-view-tab]")).toBeNull();
+    expect(container.textContent).not.toContain(text("exportAllDiagnostics"));
+  });
+
+  it("pages and clears the CLI's activity history over HTTP", async () => {
+    const { container, client } = await mountApp();
+    const sent = () =>
+      client.calls.map((call) => (call.body as { type?: string } | undefined)?.type);
+
+    await click(container.querySelector('button[data-view="activity"]'));
+    await vi.waitFor(() => {
+      expect(sent()).toContain("getActivity");
+      expect(sent()).toContain("getActivitySessions");
+    });
+    // The history's sessions and rows, drawn by the popup's own Activity log.
+    const sessions = () => container.querySelectorAll("[data-activity-session]");
+    await vi.waitFor(() => expect(sessions().length).toBeGreaterThan(0));
+    // The open session's point tally, from getActivitySessions.
+    expect([...sessions()].map((session) => session.textContent).join(" ")).toContain(
+      "RivalsPilot",
+    );
+    const clear = () =>
+      [...container.querySelectorAll("button")].find((button) =>
+        [text("clearActivityHistory"), text("confirmClearActivityHistory")].includes(
+          button.textContent ?? "",
+        ),
+      );
+    await click(clear());
+    await click(clear());
+    await vi.waitFor(() => expect(sent()).toContain("clearActivity"));
+    await vi.waitFor(() => expect(sessions()).toHaveLength(0));
+  });
+
+  it("enables NoPixelV from its provider view through the control plane", async () => {
+    const { container, client } = await mountApp();
+    await click(container.querySelector('button[data-view="nopixel"]'));
+    const toggle = () => container.querySelector('[role="switch"][aria-label="NoPixelV"]');
+    await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("false"));
+    await click(toggle());
+    await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("true"));
+    expect(client.calls).toContainEqual({
+      method: "POST",
+      path: "/v1/session/messages",
+      body: { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true },
+    });
+  });
+
+  it("saves a Discord webhook and sends a test message through the control plane", async () => {
+    const webhook = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
+    const { container, client } = await mountApp();
+    await click(container.querySelector('button[data-view="settings"]'));
+    const input = () =>
+      container.querySelector('[data-notification-field="webhookUrl"]') as HTMLInputElement | null;
+    await vi.waitFor(() => expect(input()).not.toBeNull());
+    expect(input()!.disabled).toBe(false);
+    await act(async () => {
+      const field = input()!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        field,
+        webhook,
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    await vi.waitFor(() =>
+      expect(client.calls).toContainEqual({
+        method: "POST",
+        path: "/v1/session/messages",
+        body: {
+          type: "saveSettings",
+          settingsPatch: { notifications: { discord: { webhookUrl: webhook } } },
+        },
+      }),
+    );
+    const test = () =>
+      container.querySelector("[data-notification-test]") as HTMLButtonElement | null;
+    await vi.waitFor(() => expect(test()?.disabled).toBe(false));
+    await click(test());
+    await vi.waitFor(() =>
+      expect(container.querySelector("[data-notification-status]")?.textContent).toBe(
+        text("notificationChannelTestSent"),
+      ),
+    );
+  });
+
+  it("keeps a Discord webhook set by serve's environment read-only", async () => {
+    const client = fixtureClient();
+    const request = client.request;
+    client.request = (async (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
+      const answer = await request(method, path, body);
+      return method === "GET" && path === "/v1/session"
+        ? {
+            ...(answer as object),
+            notificationChannels: { discord: { environmentFields: ["webhookUrl"] } },
+          }
+        : answer;
+    }) as typeof client.request;
+    const { container } = await mountApp(client);
+    await click(container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-notification-field="webhookUrl"]')).not.toBeNull(),
+    );
+    const input = container.querySelector(
+      '[data-notification-field="webhookUrl"]',
+    ) as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    expect(container.querySelector("[data-notification-status]")?.textContent).toBe(
+      text("notificationChannelEnvironmentNote").replace("$1", "LURKLOOT_DISCORD_WEBHOOK_URL"),
+    );
   });
 
   it("polls the snapshot over HTTP at the popup's five-second cadence", async () => {
@@ -230,5 +348,62 @@ describe("app over the control plane", () => {
     );
     await click(container.querySelector('[data-auth-action="kick"]'));
     await vi.waitFor(() => expect(container.querySelector("[data-accounts]")).not.toBeNull());
+  });
+});
+
+describe("desktop app updates (#1028)", () => {
+  function report(detail: unknown) {
+    act(() => {
+      window.dispatchEvent(new CustomEvent(DESKTOP_UPDATE_EVENT, { detail }));
+    });
+  }
+
+  it("shows nothing until the desktop app reports an update", async () => {
+    const { container } = await mountApp();
+    expect(container.querySelector("[data-desktop-update]")).toBeNull();
+    // A malformed report is ignored.
+    report({ status: "ready" });
+    report({ status: "elsewhere", version: "2.1.0" });
+    expect(container.querySelector("[data-desktop-update]")).toBeNull();
+  });
+
+  it("offers the install, and asks the desktop app for it only when clicked", async () => {
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    const { container } = await mountApp();
+    report({ status: "ready", version: "2.1.0" });
+    const bar = container.querySelector('[data-desktop-update="ready"]');
+    expect(bar?.textContent).toContain(text("appDesktopUpdateReady").replace("$1", "2.1.0"));
+    expect(open).not.toHaveBeenCalled();
+    await click(container.querySelector("[data-desktop-update-install]"));
+    expect(open).toHaveBeenCalledWith(
+      `https://lurkloot.jamezrin.com/guide/headless/desktop#${INSTALL_UPDATE_FRAGMENT}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  });
+
+  it("shows an update the desktop app reported before the app mounted", async () => {
+    Reflect.set(window, DESKTOP_UPDATE_PROPERTY, { status: "ready", version: "2.1.0" });
+    try {
+      const { container } = await mountApp();
+      expect(container.querySelector('[data-desktop-update="ready"]')).not.toBeNull();
+    } finally {
+      Reflect.deleteProperty(window, DESKTOP_UPDATE_PROPERTY);
+    }
+  });
+
+  it("shows the install's progress and a failure that can be tried again", async () => {
+    const { container } = await mountApp();
+    report({ status: "installing", version: "2.1.0" });
+    expect(container.querySelector('[data-desktop-update="installing"]')?.textContent).toContain(
+      text("appDesktopUpdateInstalling").replace("$1", "2.1.0"),
+    );
+    expect(container.querySelector("[data-desktop-update-install]")).toBeNull();
+    report({ status: "failed", version: "2.1.0" });
+    expect(container.querySelector('[data-desktop-update="failed"]')?.textContent).toContain(
+      text("appDesktopUpdateFailed").replace("$1", "2.1.0"),
+    );
+    expect(container.querySelector("[data-desktop-update-install]")).not.toBeNull();
   });
 });

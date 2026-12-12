@@ -6,7 +6,7 @@
     "message": "Lurkloot - فارم دراپ‌های Twitch و Kick"
   },
   "extensionDescription": {
-    "message": "دراپ‌های Twitch و Kick را با نشست عادی مرورگر و تب‌های بی‌صدا فارم کنید؛ حالت کم‌مصرف هم اختیاری است."
+    "message": "دراپ‌های Twitch و Kick را خودکار فارم کنید. استریم انتخاب می‌کند، پیشرفت را دنبال می‌کند و جایزه‌ها را می‌گیرد."
   },
   "toolbarTitleOff": {
     "message": "فارم خاموش است"
@@ -149,6 +149,9 @@
   "queueSkippedByFilter": {
     "message": "$1 با فیلتر پاداش شما سازگار نیست"
   },
+  "queueSkippedGuide": {
+    "message": "چرا یک کمپین رد می‌شود؟"
+  },
   "queueActionRequired": {
     "message": "نیازمند اقدام"
   },
@@ -200,6 +203,15 @@
   "completedEmptyExpired": {
     "message": "کمپین‌هایی که پیش از تکمیل تمام شوند، اینجا نمایش داده می‌شوند."
   },
+  "completedRemove": {
+    "message": "حذف دائمی"
+  },
+  "completedRemoveAll": {
+    "message": "حذف همه"
+  },
+  "completedRemoveAllConfirm": {
+    "message": "همه برای همیشه حذف شوند؟"
+  },
   "settingsTitle": {
     "message": "تنظیمات"
   },
@@ -208,15 +220,6 @@
   },
   "settingsSearchNoResults": {
     "message": "تنظیمی با «$1» پیدا نشد."
-  },
-  "settingsPlatformSettings": {
-    "message": "تنظیمات $1"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "نمایش تنظیمات پیشرفته"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "رفتن به بخش"
   },
   "settingsSectionAdvancedActions": {
     "message": "کارهای پیشرفته"
@@ -227,9 +230,6 @@
   "activityTitle": {
     "message": "فعالیت"
   },
-  "activeStatus": {
-    "message": "فعال"
-  },
   "pausedStatus": {
     "message": "مکث‌شده"
   },
@@ -239,17 +239,14 @@
   "openInventory": {
     "message": "بازکردن موجودی"
   },
-  "openActivity": {
-    "message": "بازکردن فعالیت‌ها"
+  "openGuide": {
+    "message": "راهنمای کاربر"
   },
-  "closeActivity": {
-    "message": "بستن فعالیت‌ها"
+  "openInTab": {
+    "message": "بازکردن در برگه"
   },
   "openSettings": {
     "message": "بازکردن تنظیمات"
-  },
-  "closeSettings": {
-    "message": "بستن تنظیمات"
   },
   "back": {
     "message": "بازگشت"
@@ -257,8 +254,8 @@
   "loading": {
     "message": "در حال بارگذاری"
   },
-  "dropsTab": {
-    "message": "دراپ‌ها"
+  "windowLoading": {
+    "message": "در حال بارگذاری دراپ‌های شما…"
   },
   "watchlistTab": {
     "message": "فهرست تماشا"
@@ -414,7 +411,7 @@
     "message": "افزونه‌های Twitch"
   },
   "tourExtensionsBody": {
-    "message": "بعضی بازی‌ها از راه افزونه‌های Twitch پاداش می‌دهند؛ مثل NoPixel و Fortnite. هرکدام را روشن کنید تا آن‌ها هم فارم شوند."
+    "message": "بعضی بازی‌ها از راه افزونه‌های Twitch پاداش می‌دهند؛ مثل NoPixel. هرکدام را روشن کنید تا آن‌ها هم فارم شوند."
   },
   "tourKickProgressTitle": {
     "message": "سطح Kick شما"
@@ -458,9 +455,6 @@
   "campaignSearchNoResults": {
     "message": "کمپینی با «$1» پیدا نشد."
   },
-  "closeSearch": {
-    "message": "بستن جست‌وجو"
-  },
   "search": {
     "message": "جست‌وجو"
   },
@@ -502,9 +496,6 @@
   },
   "notLinked": {
     "message": "پیوند داده نشده"
-  },
-  "subscriptionCampaigns": {
-    "message": "کمپین‌های اشتراکی"
   },
   "subscriptionRequired": {
     "message": "نیازمند اشتراک"
@@ -584,9 +575,6 @@
   "finished": {
     "message": "تمام‌شده"
   },
-  "completedCampaigns": {
-    "message": "کمپین‌های تکمیل‌شده"
-  },
   "upcomingPill": {
     "message": "به‌زودی"
   },
@@ -656,9 +644,6 @@
   "viewerCount": {
     "message": "$1 بیننده"
   },
-  "settingsGeneralTitle": {
-    "message": "تنظیمات عمومی"
-  },
   "settingsGeneralDescription": {
     "message": "زبان، راه‌اندازی و رفتار پنجرهٔ افزونه."
   },
@@ -676,9 +661,6 @@
   },
   "autoStartDescription": {
     "message": "به‌محض بارگذاری افزونه، فارم را شروع کند."
-  },
-  "notificationsTitle": {
-    "message": "اعلان‌ها"
   },
   "notificationsDescription": {
     "message": "هشدار برای آماده‌شدن پاداش‌ها یا پایان کمپین‌ها."
@@ -698,8 +680,35 @@
   "noDropsLeftDescription": {
     "message": "وقتی همهٔ کمپین‌های فعال تمام شدند، اعلان بده."
   },
-  "dropsSettingsTitle": {
-    "message": "دراپ‌ها"
+  "notificationChannelDiscordTitle": {
+    "message": "وب‌هوک Discord"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "هشدارهای بالا را همچنین به یک کانال Discord ارسال کنید. نشانی وب‌هوک کانال را از تنظیمات Integrations آن بچسبانید، یا این بخش را خالی بگذارید. هرکس این نشانی را داشته باشد می‌تواند در آن کانال پیام بفرستد."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "این نشانی وب‌هوک Discord نیست. آن را از تنظیمات Integrations کانال کپی کنید؛ با https://discord.com/api/webhooks/ شروع می‌شود."
+  },
+  "notificationChannelTestButton": {
+    "message": "ارسال آزمایشی"
+  },
+  "notificationChannelTestSent": {
+    "message": "پیام آزمایشی ارسال شد. کانال را بررسی کنید."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord دیگر این وب‌هوک را نمی‌پذیرد. ممکن است حذف شده باشد؛ نشانی جدید را بچسبانید."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 ارسال پیام‌ها را محدود کرده است. بعداً دوباره امتحان کنید."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "اتصال به $1 برقرار نشد. اتصال را بررسی کنید و دوباره امتحان کنید."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 پیام آزمایشی را نپذیرفت."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "با متغیر $1 در محلی که Lurkloot اجرا می‌شود تنظیم شده است. برای تغییر، همان‌جا آن را عوض کنید."
   },
   "dropsSettingsDescription": {
     "message": "دریافت، واجد شرایط بودن، اولویت‌ها و نمایش کمپین‌ها."
@@ -725,23 +734,11 @@
   "lowAvailabilityFirst": {
     "message": "اول آن‌هایی با کانال کمتر"
   },
-  "watchlistSettingsTitle": {
-    "message": "فهرست تماشا"
-  },
-  "watchlistSettingsDescription": {
-    "message": "کانال‌های جایگزین برای زمان‌هایی که دراپ واجد شرایطی نیست."
-  },
   "preferKnownChannelsTitle": {
     "message": "ترجیح کانال‌های دنبال‌شده و فهرست تماشا"
   },
   "preferKnownChannelsDescription": {
     "message": "اگر دراپ در چند کانال باشد، کانالی را که دنبال می‌کنید یا در فهرست تماشا است به کانال ناآشنا ترجیح می‌دهد."
-  },
-  "platformSettingsTitle": {
-    "message": "تنظیمات پلتفرم"
-  },
-  "farmingTabsTitle": {
-    "message": "تب‌های فارم"
   },
   "farmingTabsDescription": {
     "message": "تنظیمات فارم با تبِ ویدیو. وقتی حالت کم‌مصرف بدون تب روشن باشد، تنظیمات ویژهٔ تب غیرفعال می‌شوند."
@@ -814,9 +811,6 @@
   },
   "tabAndWindow": {
     "message": "تب و پنجره"
-  },
-  "advancedTitle": {
-    "message": "پیشرفته"
   },
   "advancedDescription": {
     "message": "فقط اگر می‌دانید چه می‌کنید این گزینه‌ها را تغییر دهید؛ آن‌ها رفتار زمان‌بند و ثبت گزارش در سطح پایین را کنترل می‌کنند."
@@ -959,17 +953,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "فعلاً هیچ پاداشی در این کمپین قابل فارم نیست."
   },
-  "automationSectionTitle": {
-    "message": "خودکارسازی"
-  },
-  "farmOnPlatform": {
-    "message": "دراپ‌ها را فارم کن و کانال‌های فهرست تماشا را در $1 تماشا کن."
-  },
   "enabled": {
     "message": "فعال"
-  },
-  "watchlistEditHint": {
-    "message": "پس از انتخاب $1، آن را از تبِ فهرست تماشا ویرایش کنید."
   },
   "autoClaimChannelPointsTitle": {
     "message": "دریافت خودکار امتیاز کانال"
@@ -1064,9 +1049,6 @@
   "includeCategoriesInstruction": {
     "message": "در $1 فقط این دسته‌بندی‌ها فارم می‌شوند."
   },
-  "categoriesToFarm": {
-    "message": "دسته‌بندی‌های قابل فارم"
-  },
   "noCategoriesSelected": {
     "message": "دسته‌بندی‌ای انتخاب نشده است — در $1 چیزی فارم نمی‌شود. دسته‌بندی‌ها را در پایین اضافه کنید."
   },
@@ -1084,15 +1066,6 @@
   },
   "noCategoriesFound": {
     "message": "دسته‌بندی‌ای پیدا نشد."
-  },
-  "alreadyAdded": {
-    "message": "از قبل اضافه شده است."
-  },
-  "activityLogLevelsTitle": {
-    "message": "سطح‌های گزارش فعالیت"
-  },
-  "activityLogLevelsDescription": {
-    "message": "مشخص کن کدام سطح‌ها در گزارش فعالیت ثبت شوند. خطاها همیشه نگه داشته می‌شوند."
   },
   "rewardFilterTitle": {
     "message": "پاداش‌های قابل فارم"
@@ -1138,6 +1111,24 @@
   },
   "rewardKindEmote": {
     "message": "شکلک‌ها"
+  },
+  "rewardKindOrderTitle": {
+    "message": "مرتب‌سازی بر اساس نوع پاداش"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "برای فارم کردن برخی از انواع پاداش به ترتیبی که انتخاب می‌کنید، اول آن را روشن کنید."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "کمپین‌هایی که نوعشان در این فهرست بالاتر است، پیش از «سپس بر اساس» می‌آیند. کمپین‌های سنجاق‌شده و ترتیب بازی‌های محبوب شما همچنان اول می‌آیند."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 را بالاتر ببر"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 را پایین‌تر ببر"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 اکنون شماره $2 است."
   },
   "subscriptionRewardsTitle": {
     "message": "پاداش‌های اشتراکی"
@@ -1243,6 +1234,24 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 دراپ واجد شرایطی برای فارم ندارد."
+  },
+  "notificationTestTitle": {
+    "message": "پیام آزمایشی Lurkloot"
+  },
+  "notificationTestMessage": {
+    "message": "اعلان‌های پاداش و «دراپی نمانده» در این کانال ارسال خواهند شد."
+  },
+  "notificationCampaignEnds": {
+    "message": "پایان کمپین $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "کمپین $1 پایان‌یافت"
+  },
+  "notificationCodeReady": {
+    "message": "کد آماده استفاده است"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "کد $1 را در موجودی drops خود در $2 پیدا کنید."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
@@ -1421,11 +1430,8 @@
   "cliExportTitle": {
     "message": "CLI بدون رابط گرافیکی"
   },
-  "cliExportDescription": {
-    "message": "با CLI مربوط به Lurkloot، فارم دراپ را روی سرور یا در Docker و با نشست واردشدهٔ این مرورگر اجرا کنید."
-  },
   "cliExportHint": {
-    "message": "نشست‌های Twitch و Kick شما را صادر می‌کند تا دستور «login --import» در CLI از آن‌ها استفاده کند. فایل را خصوصی نگه دارید؛ هرکس آن را داشته باشد می‌تواند از نشست‌هایتان استفاده کند."
+    "message": "نشست‌های Twitch و Kick شما را صادر می‌کند تا دستور «auth import» در CLI از آن‌ها استفاده کند. فایل را خصوصی نگه دارید؛ هرکس آن را داشته باشد می‌تواند از نشست‌هایتان استفاده کند."
   },
   "cliExportConfirm": {
     "message": "این کار نشست‌های Twitch و Kick شما را در فایلی دانلود می‌کند. هرکس این فایل را داشته باشد می‌تواند از طرف شما در آن سایت‌ها اقدام کند. ادامه می‌دهید؟"
@@ -1476,7 +1482,7 @@
     "message": "بازنشانی Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "این کار فارم را متوقف می‌کند، تب‌های بازشده توسط Lurkloot را می‌بندد و همهٔ داده‌های Lurkloot را برای همیشه پاک می‌کند. نشست Twitch و Kick باقی می‌ماند."
+    "message": "این کار فارم را متوقف می‌کند، تب‌های بازشده توسط Lurkloot را می‌بندد و همهٔ داده‌های Lurkloot را برای همیشه پاک می‌کند. کمپین‌هایی که از «تکمیل‌شده» حذف کرده‌اید، حذف‌شده باقی می‌مانند. نشست Twitch و Kick باقی می‌ماند."
   },
   "factoryResetCancel": {
     "message": "لغو"
@@ -1537,9 +1543,6 @@
   },
   "activitySessionOutside": {
     "message": "خارج از نشست"
-  },
-  "activitySessionEarlier": {
-    "message": "قبلی‌ها"
   },
   "activitySessionEmpty": {
     "message": "هنوز چیزی به دست نیامده. پاداش‌ها و امتیازها همین‌جا نمایش داده می‌شوند، همان‌طور که می‌رسند."
@@ -2147,9 +2150,6 @@
   "campaignRewardsProgress": {
     "message": "$1 از $2 جایزه"
   },
-  "campaignTimeLeft": {
-    "message": "$1 باقی مانده"
-  },
   "campaignFactStarts": {
     "message": "شروع"
   },
@@ -2239,6 +2239,9 @@
   },
   "rankReasonAvailability": {
     "message": "کانال‌هایش از موارد پایین‌تر کمتر است"
+  },
+  "rankReasonRewardOrder": {
+    "message": "نوع پاداش: $1"
   },
   "queueEditFavourites": {
     "message": "ویرایش"
@@ -2333,6 +2336,66 @@
   "watchStreakUnavailable": {
     "message": "تداوم در دسترس نیست"
   },
+  "watchlistTabChannels": {
+    "message": "کانال‌ها"
+  },
+  "watchlistTabStreaks": {
+    "message": "تداوم‌ها"
+  },
+  "watchStreaksNone": {
+    "message": "هنوز هیچ کانالی تداوم تماشا ندارد. یکی را از پایین انتخاب کنید."
+  },
+  "watchStreaksNoChannels": {
+    "message": "تداوم‌ها روی کانال‌های فهرست تماشا ثبت می‌شوند. ابتدا یک کانال اضافه کنید."
+  },
+  "watchStreaksAddChannels": {
+    "message": "افزودن کانال‌ها"
+  },
+  "watchStreaksAvailableTitle": {
+    "message": "حفظ تداوم تماشا در"
+  },
+  "watchStreakHistoryTitle": {
+    "message": "رشته‌های تماشا"
+  },
+  "watchStreakHistoryWindow": {
+    "message": "۱۲ هفتهٔ اخیر"
+  },
+  "watchStreakHistoryTotal": {
+    "message": "تأییدشده"
+  },
+  "watchStreakHistoryDayRun": {
+    "message": "روز پشت‌سرهم"
+  },
+  "watchStreakHistoryBestRun": {
+    "message": "بهترین رشته"
+  },
+  "watchStreakHistoryChannels": {
+    "message": "کانال‌ها · $1 روز"
+  },
+  "watchStreakHistoryDayTip": {
+    "message": "$1: $2 تأییدشده"
+  },
+  "watchStreakHistoryCellCredited": {
+    "message": "$1: رشته تأیید شد"
+  },
+  "watchStreakHistoryCellMissed": {
+    "message": "$1: تأیید نشد"
+  },
+  "watchStreakHistoryCellNone": {
+    "message": "$1: چیزی برای حفظ نیست"
+  },
+  "watchStreakHistoryRunTip": {
+    "message": "$1 تأییدشده پشت‌سرهم"
+  },
+  "watchStreakHistoryAtRisk": {
+    "message": "آخرین رشته تأیید نشده. قبل از آن $1 تأییدشده پشت‌سرهم"
+  },
+  "watchStreakHistoryNote": {
+    "message": "آنچه Lurkloot تأیید کرده، نه شمارش رشته‌های خود Twitch."
+  },
+  "watchStreakHistoryEmpty": {
+    "message": "با حفظ رشته‌هایت توسط Lurkloot پر می‌شود."
+  },
   "gamesModeAllDescription": {
     "message": "همه بازی‌هایی که دراپ زنده دارند فارم می‌شوند، به‌جز موارد مسدودشده."
   },
@@ -2366,9 +2429,6 @@
   "gamesNoMoreResults": {
     "message": "بازی دیگری پیدا نشد."
   },
-  "navBeta": {
-    "message": "بتا"
-  },
   "navExtensions": {
     "message": "اکستنشن‌ها"
   },
@@ -2385,7 +2445,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1 روز پیاپی تماشا"
+    "message": "تداوم $1 روزه"
+  },
+  "kickStreakTitle": {
+    "message": "تداوم روزانه"
+  },
+  "kickStreakRecharges": {
+    "message": "شارژ مجدد: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "پاداش امروز دریافت شده، پس امروز در تداوم شما حساب می‌شود."
+  },
+  "kickStreakTodayReady": {
+    "message": "پاداش امروز آماده است. اگر دریافت خودکار روشن باشد، Lurkloot آن را دریافت می‌کند."
+  },
+  "kickStreakTodayProgress": {
+    "message": "امروز: $1 از $2 دقیقه تماشا برای پاداش روزانه‌ای که تداوم شما را حفظ می‌کند."
+  },
+  "kickStreakHint": {
+    "message": "وقتی پاداش روزانه را دریافت کنید، Kick تداوم شما را حفظ می‌کند."
+  },
+  "kickStreakBroken": {
+    "message": "تداوم شما قطع شد. پاداش امروز را دریافت کنید تا تداوم جدیدی شروع شود."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "تداوم شما در شرف قطع شدن است. از یک شارژ مجدد در Kick برای بازگرداندن روزهای از دست‌رفته ($1) استفاده کنید."
   },
   "rewardRepeatProgress": {
     "message": "روز $1 از $2"
@@ -2407,6 +2491,9 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "یک خط فقط نشانی را تکامل می‌دهد که از قبل دارید. بدون آن نشان، تماشا هیچ‌چیزی نمی‌دهد."
+  },
+  "rewardLaneSelectFailed": {
+    "message": "انتخاب آن خط ممکن نشد."
   },
   "activityNoHistoryTitle": {
     "message": "اینجا تاریخچه فعالیتی نیست"
@@ -2504,6 +2591,24 @@
   "appTwitchBrowserLoginFallbackBody": {
     "message": "twitch.tv ممکن است آن بخش را تقریباً بلافاصله از نوار نشانی حذف کند. پیش از ورود، DevTools مرورگر را روی برگهٔ Network باز کنید و Preserve log را روشن کنید. سپس وارد شوید، با access_token فیلتر کنید و مقدار location را در تغییرمسیر id.twitch.tv کپی کنید. به‌جای نشانی کامل، همان را اینجا بچسبانید."
   },
+  "appTwitchSignInWindowStep": {
+    "message": "در پنجرهٔ بازشده به Twitch وارد شوید. پس از پایان، خودبه‌خود بسته می‌شود."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "ورود به Twitch"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "در انتظار تکمیل ورود شما…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "پنجرهٔ ورود پیش از تکمیل ورود بسته شد."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "پنجرهٔ ورود در این سیستم نتوانست پاسخ Twitch را بخواند. به‌جای آن از مراحل زیر استفاده کنید."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "به‌جایش نشانی را بچسبانید"
+  },
   "appTwitchDeviceLoginTitle": {
     "message": "با کد وارد شوید"
   },
@@ -2600,6 +2705,18 @@
   "appDismiss": {
     "message": "بستن"
   },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 آماده نصب است."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "راه‌اندازی مجدد برای به‌روزرسانی"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "در حال نصب Lurkloot $1. پس از پایان، دوباره راه‌اندازی می‌شود."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Lurkloot $1 دانلود نشد. بعداً دوباره تلاش کنید."
+  },
   "appTokenTitle": {
     "message": "توکن دسترسی"
   },
@@ -2614,5 +2731,50 @@
   },
   "appTokenSubmit": {
     "message": "ادامه"
+  },
+  "watchPauseTitle": {
+    "message": "توقف روزانه تماشا"
+  },
+  "watchPauseDescription": {
+    "message": "هر روز در همین ساعات، تماشا در Twitch و Kick متوقف می‌شود. پاداش‌ها همچنان دریافت می‌شوند و فارم پس از پایان توقف، خودکار از سر گرفته می‌شود."
+  },
+  "watchPauseStartLabel": {
+    "message": "از"
+  },
+  "watchPauseEndLabel": {
+    "message": "تا"
+  },
+  "watchPauseTimeZoneLabel": {
+    "message": "منطقه زمانی"
+  },
+  "watchPauseOvernightHint": {
+    "message": "روز بعد تمام می‌شود."
+  },
+  "watchPauseInvalidTime": {
+    "message": "زمانی مانند 01:30 وارد کنید."
+  },
+  "watchPauseSameTime": {
+    "message": "زمان شروع و پایان باید متفاوت باشند."
+  },
+  "watchPauseInvalidTimeZone": {
+    "message": "منطقه زمانی‌ای مانند Europe/Madrid یا UTC وارد کنید."
+  },
+  "watchPauseActiveNow": {
+    "message": "هم‌اکنون متوقف است؛ در $1 از سر گرفته می‌شود."
+  },
+  "watchPauseNextStart": {
+    "message": "توقف بعدی در $1."
+  },
+  "automationPausedSchedule": {
+    "message": "توقف روزانه"
+  },
+  "scheduledPauseResumeDetail": {
+    "message": "فارم در $1 از سر گرفته می‌شود."
+  },
+  "scheduledPauseDetail": {
+    "message": "فارم پس از پایان توقف روزانه از سر گرفته می‌شود."
+  },
+  "activityReasonScheduledPause": {
+    "message": "توقف روزانه تماشا"
   }
 }

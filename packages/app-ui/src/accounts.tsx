@@ -4,29 +4,35 @@ import { encode } from "uqr";
 import { ExternalLink, KeyRound, LogOut, MonitorSmartphone, X } from "lucide-react";
 import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/popup-ui";
 import type { Platform } from "@lurkloot/shared/models";
-import { isControlPlaneError } from "./api";
+import { ControlPlaneError, isControlPlaneError } from "./api";
 import {
   isDeviceLoginFinished,
   type AuthApi,
   type DeviceLogin,
   type PlatformAuthView,
 } from "./auth";
+import {
+  hasTwitchSignInWindow,
+  onTwitchSignIn,
+  SIGN_IN_WINDOW_FRAGMENT,
+  type TwitchSignInResult,
+} from "./desktopHost";
 import type { Translate } from "./i18n";
 
 // How often the Accounts view re-reads the masked status, and a device login
 // while it waits for approval.
-export const ACCOUNTS_POLL_MS = 5000;
+const ACCOUNTS_POLL_MS = 5000;
 export const DEVICE_LOGIN_POLL_MS = 2000;
 
 const PLATFORM_LABEL: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
 
 const CARD = "rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)] p-4";
 const PRIMARY_BUTTON =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-label leading-4 font-semibold text-[var(--ink-contrast)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40";
 const SECONDARY_BUTTON =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 outline-none hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-label leading-4 font-semibold text-zinc-800 outline-none hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
 const INPUT =
-  "min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs text-zinc-900 outline-none placeholder:font-sans placeholder:text-zinc-400 focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100";
+  "min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-label leading-4 text-zinc-900 outline-none placeholder:font-sans placeholder:text-zinc-400 focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100";
 
 /** Describes a failed sign-in request by its typed code, never by echoing
  * anything the user pasted. `platform` is the one the request was for, so an
@@ -87,11 +93,11 @@ export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
 
   return (
     <section data-accounts className="space-y-3">
-      <p className="max-w-[72ch] text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+      <p className="max-w-[72ch] text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
         {t("appAccountsIntro")}
       </p>
       {loadError ? (
-        <p role="alert" className="text-[12px] text-amber-700 dark:text-amber-400">
+        <p role="alert" className="text-label text-amber-700 dark:text-amber-400">
           {loadError}
         </p>
       ) : null}
@@ -123,7 +129,7 @@ function AccountHeader({
         <span
           data-account-status={auth?.status ?? "loading"}
           className={cn(
-            "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+            "rounded-full px-2 py-0.5 text-body font-semibold",
             tone === "ok" && "bg-[var(--ink)] text-[var(--ink-contrast)]",
             tone === "muted" && "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
             tone === "warning"
@@ -133,7 +139,7 @@ function AccountHeader({
           {t(labelKey)}
         </span>
         {source && source !== "none" ? (
-          <span className="ms-auto text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="ms-auto text-body text-zinc-500 dark:text-zinc-400">
             {t(source === "environment" ? "appAccountSourceEnvironment" : "appAccountSourceStored")}
           </span>
         ) : null}
@@ -148,7 +154,7 @@ function EnvironmentNote(): React.ReactElement {
   return (
     <p
       data-environment-override
-      className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+      className="rounded-lg bg-amber-50 px-3 py-2 text-label leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
     >
       {t("appAccountEnvironmentNote")}
     </p>
@@ -162,7 +168,7 @@ function NoticeLine({ notice }: { notice?: Notice }): React.ReactElement | null 
       role={notice.tone === "error" ? "alert" : "status"}
       data-account-notice={notice.tone}
       className={cn(
-        "text-[12px]",
+        "text-label",
         notice.tone === "error"
           ? "text-amber-700 dark:text-amber-400"
           : "text-zinc-700 dark:text-zinc-200",
@@ -242,15 +248,15 @@ function Method({
       <div className="flex items-start gap-2">
         <Icon size={15} className="mt-0.5 shrink-0 text-zinc-500" />
         <div className="min-w-0 space-y-0.5">
-          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-900 dark:text-zinc-50">
+          <h3 className="flex items-center gap-1.5 text-title font-semibold text-zinc-900 dark:text-zinc-50">
             {title}
             {badge ? (
-              <span className="rounded-full border border-zinc-300 px-1.5 text-[10px] font-semibold text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+              <span className="rounded-full border border-zinc-300 px-1.5 text-meta font-semibold text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
                 {badge}
               </span>
             ) : null}
           </h3>
-          <p className="text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+          <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
             {description}
           </p>
         </div>
@@ -324,27 +330,73 @@ function KickAccount({
 
 /** Twitch's browser sign-in: open the link, sign in, paste back the address
  * Twitch ended on. The pasted address holds the token, so it leaves the input
- * as soon as it is sent, whatever the answer, and is never stored or shown. */
-export function BrowserLogin({
-  api,
-  onChanged,
-}: {
-  api: AuthApi;
-  onChanged(): void;
-}): React.ReactElement {
+ * as soon as it is sent, whatever the answer, and is never stored or shown.
+ *
+ * In the desktop app (#1026) the same link opens in a sign-in window of the
+ * app's own, which reads the redirect and finishes the sign-in itself: there
+ * is nothing to paste unless that window cannot read Twitch's answer. */
+function BrowserLogin({ api, onChanged }: { api: AuthApi; onChanged(): void }): React.ReactElement {
   const t = useT();
   const { adapter } = usePopupRuntime();
   const inputRef = useRef<HTMLInputElement>(null);
+  const signInWindow = useMemo(() => hasTwitchSignInWindow(), []);
+  const [pasteFlow, setPasteFlow] = useState(!signInWindow);
+  const [waiting, setWaiting] = useState(false);
   const [hasAddress, setHasAddress] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
   const [environmentOverride, setEnvironmentOverride] = useState(false);
 
-  const openLink = async () => {
+  const signedIn = useCallback(
+    (login: string | undefined, override: boolean) => {
+      setEnvironmentOverride(override);
+      setNotice({
+        tone: "ok",
+        text: login ? t("appTwitchBrowserLoginDoneAs", login) : t("appTwitchBrowserLoginDone"),
+      });
+      onChanged();
+    },
+    [onChanged, t],
+  );
+
+  useEffect(() => {
+    if (!signInWindow) return undefined;
+    return onTwitchSignIn((result: TwitchSignInResult) => {
+      setWaiting(false);
+      if (result.status === "signedIn") {
+        signedIn(result.login, result.environmentOverride);
+      } else if (result.status === "cancelled") {
+        setNotice({ tone: "error", text: t("appTwitchSignInWindowCancelled") });
+      } else if (
+        result.error.code === "redirect_unreadable"
+        || result.error.code === "redirect_unverified"
+      ) {
+        // The window could not read Twitch's answer, or got one that was not
+        // for this sign-in: paste the address instead.
+        setPasteFlow(true);
+        setNotice({ tone: "error", text: t("appTwitchSignInWindowUnreadable") });
+      } else {
+        const { status, code, message } = result.error;
+        setNotice({
+          tone: "error",
+          text: describeAuthError(new ControlPlaneError(status ?? 0, code, message), t, "twitch"),
+        });
+      }
+    });
+  }, [signInWindow, signedIn, t]);
+
+  // The desktop app opens its sign-in window for the link marked with
+  // SIGN_IN_WINDOW_FRAGMENT; the unmarked link of the paste steps goes to the
+  // system browser, where the address can be copied.
+  const openLink = async (inWindow: boolean) => {
     setNotice(undefined);
     try {
       const link = await api.browserLoginLink();
-      openHttpsLink(link.authorizeUrl, adapter.openLink);
+      openHttpsLink(
+        inWindow ? `${link.authorizeUrl}#${SIGN_IN_WINDOW_FRAGMENT}` : link.authorizeUrl,
+        adapter.openLink,
+      );
+      if (inWindow) setWaiting(true);
     } catch (error) {
       setNotice({ tone: "error", text: describeAuthError(error, t, "twitch") });
     }
@@ -364,14 +416,7 @@ export function BrowserLogin({
     setNotice(undefined);
     try {
       const result = await api.completeBrowserLogin(address);
-      setEnvironmentOverride(result.environmentOverride);
-      setNotice({
-        tone: "ok",
-        text: result.login
-          ? t("appTwitchBrowserLoginDoneAs", result.login)
-          : t("appTwitchBrowserLoginDone"),
-      });
-      onChanged();
+      signedIn(result.login, result.environmentOverride);
     } catch (error) {
       setNotice({ tone: "error", text: describeAuthError(error, t, "twitch") });
     } finally {
@@ -386,60 +431,106 @@ export function BrowserLogin({
       badge={t("appRecommended")}
       description={t("appTwitchBrowserLoginDescription")}
     >
-      <ol className="list-decimal space-y-2 ps-4 text-[12px] leading-relaxed text-zinc-600 marker:text-zinc-400 dark:text-zinc-300">
-        <li>
-          <span>{t("appTwitchBrowserLoginStepOpen")}</span>{" "}
-          <button
-            type="button"
-            data-browser-login-open
-            onClick={() => void openLink()}
-            className={cn(SECONDARY_BUTTON, "ms-1 py-1")}
-          >
-            <ExternalLink size={12} aria-hidden />
-            {t("appTwitchBrowserLoginOpen")}
-          </button>
-        </li>
-        <li>{t("appTwitchBrowserLoginStepCopy", "https://www.twitch.tv/#access_token=…")}</li>
-        <li>
-          <form onSubmit={(event) => void submit(event)} className="mt-1 flex gap-2">
-            <input
-              ref={inputRef}
-              data-browser-login-address
-              // Masked: the address carries the Twitch token.
-              type="password"
-              name="twitch-redirect"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              aria-label={t("appTwitchBrowserLoginAddressLabel")}
-              placeholder={t("appTwitchBrowserLoginAddressLabel")}
-              onChange={(event) => setHasAddress(Boolean(event.target.value.trim()))}
-              className={INPUT}
-            />
+      {signInWindow ? (
+        <div data-sign-in-window className="space-y-2 text-label leading-relaxed">
+          <p className="text-zinc-600 dark:text-zinc-300">{t("appTwitchSignInWindowStep")}</p>
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              type="submit"
-              data-browser-login-submit
-              disabled={busy || !hasAddress}
+              type="button"
+              data-sign-in-window-open
+              // Not disabled while waiting: asking again brings the open
+              // sign-in window forward, and if a web view never opened one
+              // there is still a way to try again.
+              onClick={() => void openLink(true)}
               className={PRIMARY_BUTTON}
             >
-              {t("appTwitchBrowserLoginSubmit")}
+              <KeyRound size={12} aria-hidden />
+              {t("appTwitchSignInWindowOpen")}
             </button>
-          </form>
-        </li>
-      </ol>
+            {pasteFlow ? null : (
+              <button
+                type="button"
+                data-browser-login-paste
+                onClick={() => setPasteFlow(true)}
+                className="text-label font-medium text-zinc-500 underline-offset-2 hover:underline dark:text-zinc-400"
+              >
+                {t("appTwitchSignInWindowPasteInstead")}
+              </button>
+            )}
+          </div>
+          {waiting ? (
+            <p
+              data-sign-in-window-waiting
+              role="status"
+              className="text-zinc-500 dark:text-zinc-400"
+            >
+              {t("appTwitchSignInWindowWaiting")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {pasteFlow ? pasteSteps() : null}
       <NoticeLine notice={notice} />
       {environmentOverride ? <EnvironmentNote /> : null}
-      <details className="group rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-[12px] dark:border-zinc-700">
-        <summary className="cursor-pointer font-semibold text-zinc-700 marker:text-zinc-400 dark:text-zinc-200">
-          {t("appTwitchBrowserLoginFallbackTitle")}
-        </summary>
-        <p className="mt-1.5 leading-relaxed text-zinc-500 dark:text-zinc-400">
-          {t("appTwitchBrowserLoginFallbackBody")}
-        </p>
-      </details>
     </Method>
   );
+
+  function pasteSteps(): React.ReactElement {
+    return (
+      <>
+        <ol className="list-decimal space-y-2 ps-4 text-label leading-relaxed text-zinc-600 marker:text-zinc-400 dark:text-zinc-300">
+          <li>
+            <span>{t("appTwitchBrowserLoginStepOpen")}</span>{" "}
+            <button
+              type="button"
+              data-browser-login-open
+              onClick={() => void openLink(false)}
+              className={cn(SECONDARY_BUTTON, "ms-1 py-1")}
+            >
+              <ExternalLink size={12} aria-hidden />
+              {t("appTwitchBrowserLoginOpen")}
+            </button>
+          </li>
+          <li>{t("appTwitchBrowserLoginStepCopy", "https://www.twitch.tv/#access_token=…")}</li>
+          <li>
+            <form onSubmit={(event) => void submit(event)} className="mt-1 flex gap-2">
+              <input
+                ref={inputRef}
+                data-browser-login-address
+                // Masked: the address carries the Twitch token.
+                type="password"
+                name="twitch-redirect"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-label={t("appTwitchBrowserLoginAddressLabel")}
+                placeholder={t("appTwitchBrowserLoginAddressLabel")}
+                onChange={(event) => setHasAddress(Boolean(event.target.value.trim()))}
+                className={INPUT}
+              />
+              <button
+                type="submit"
+                data-browser-login-submit
+                disabled={busy || !hasAddress}
+                className={PRIMARY_BUTTON}
+              >
+                {t("appTwitchBrowserLoginSubmit")}
+              </button>
+            </form>
+          </li>
+        </ol>
+        <details className="group rounded-lg border border-dashed border-zinc-200 px-3 py-2 text-label dark:border-zinc-700">
+          <summary className="cursor-pointer font-semibold text-zinc-700 marker:text-zinc-400 dark:text-zinc-200">
+            {t("appTwitchBrowserLoginFallbackTitle")}
+          </summary>
+          <p className="mt-1.5 leading-relaxed text-zinc-500 dark:text-zinc-400">
+            {t("appTwitchBrowserLoginFallbackBody")}
+          </p>
+        </details>
+      </>
+    );
+  }
 }
 
 /** Whether this screen has a touch input, where a link meant for a phone app
@@ -572,9 +663,7 @@ export function DeviceLoginFlow({
         <div className="space-y-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
           <div className="flex flex-wrap items-center gap-3">
             <div>
-              <div className="text-[10.5px] font-medium text-zinc-500">
-                {t("appDeviceLoginCode")}
-              </div>
+              <div className="text-meta font-medium text-zinc-500">{t("appDeviceLoginCode")}</div>
               <div
                 data-device-login-code
                 className="font-mono text-[20px] font-semibold tracking-[0.12em] text-zinc-900 dark:text-zinc-50"
@@ -609,7 +698,7 @@ export function DeviceLoginFlow({
           {phoneOnly ? (
             <div className="flex flex-wrap items-center gap-3">
               <QrCode value={login.verificationUrl} label={t("appDeviceLoginQrLabel")} />
-              <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+              <p className="min-w-0 flex-1 text-label leading-relaxed text-zinc-600 dark:text-zinc-300">
                 {t("appKickDeviceLoginScan")}
               </p>
             </div>
@@ -619,12 +708,12 @@ export function DeviceLoginFlow({
               href={login.verificationUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="block truncate font-mono text-[11px] text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400"
+              className="block truncate font-mono text-body text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400"
             >
               {login.verificationUrl}
             </a>
           ) : null}
-          <p role="status" className="text-[12px] text-zinc-500 dark:text-zinc-400">
+          <p role="status" className="text-label text-zinc-500 dark:text-zinc-400">
             {t("appDeviceLoginWaiting")}
           </p>
         </div>

@@ -1,9 +1,9 @@
 import React from "react";
 import { move } from "@dnd-kit/helpers";
 import type { DragDropProvider } from "@dnd-kit/react";
-import { motion } from "motion/react";
+import { motion, PresenceContext } from "motion/react";
 import { Switch } from "@base-ui/react/switch";
-import { ChevronRight, GripVertical, Search, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, GripVertical, Plus, Search, X, type LucideIcon } from "lucide-react";
 import { Tip, ZoomTip } from "./tooltip";
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
@@ -69,7 +69,7 @@ export function SearchBox({
         aria-label={placeholder}
         placeholder={placeholder}
         className={cn(
-          "w-full rounded-xl border border-zinc-200 bg-white pl-8 pr-3 text-xs font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100",
+          "w-full rounded-xl border border-zinc-200 bg-white pl-8 pr-3 text-label leading-4 font-medium text-zinc-900 outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100",
           compact ? "py-1" : "py-2",
         )}
       />
@@ -188,7 +188,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-meta font-semibold leading-none whitespace-nowrap",
         tones[tone],
       )}
     >
@@ -292,8 +292,8 @@ export function RankInput({
   const skipBlur = React.useRef(false);
   const textClass =
     size === "rail"
-      ? "flex w-4 items-center justify-center text-center text-[10px] font-bold tabular leading-none"
-      : "w-4 text-center text-[11px] font-bold tabular";
+      ? "flex w-4 items-center justify-center text-center text-meta font-bold tabular leading-none"
+      : "w-4 text-center text-body font-bold tabular";
   const color: React.CSSProperties = { color: "var(--ink-text)" };
 
   React.useEffect(() => {
@@ -409,7 +409,7 @@ export function SectionHeader({
         // In a destination of its own the section cannot fold away, so the
         // toggle would be a control that does nothing.
         {...(collapsible ? {} : { disabled: true, tabIndex: -1, "aria-hidden": true })}
-        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-1 text-[11px] font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-400 dark:hover:text-zinc-100"
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 py-1 text-body font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-400 dark:hover:text-zinc-100"
       >
         {collapsible ? (
           <motion.span
@@ -429,6 +429,13 @@ export function SectionHeader({
   );
 }
 
+/** How far left a ProgressBar's full-width fill sits, in percent of its own
+ * width: the part not done yet. Any progress shows at least a sliver (4%). */
+export function progressFillOffset(value: number): number {
+  const shown = Math.min(100, Math.max(value, value > 0 ? 4 : 0));
+  return shown - 100;
+}
+
 export function ProgressBar({
   value,
   size = "md",
@@ -439,6 +446,10 @@ export function ProgressBar({
   glow?: boolean;
 }) {
   const edge = size === "edge";
+  // Fills in when it appears, except where Motion would not animate either: a
+  // bar already there when its AnimatePresence first rendered with
+  // initial={false}, such as an open card's bars when the popup opens.
+  const fillsIn = React.useContext(PresenceContext)?.initial !== false;
   return (
     <div
       className={cn(
@@ -447,12 +458,15 @@ export function ProgressBar({
         size === "sm" ? "h-1" : size === "md" ? "h-1.5" : "",
       )}
     >
-      <motion.div
-        className={cn("h-full", !edge && "rounded-full")}
-        initial={{ width: 0 }}
-        animate={{ width: `${Math.max(value, value > 0 ? 4 : 0)}%` }}
-        transition={{ duration: 0.5 }}
+      <div
+        data-progress-fill=""
+        className={cn(
+          "lurk-progress h-full w-full",
+          fillsIn && "lurk-progress-in",
+          !edge && "rounded-full",
+        )}
         style={{
+          transform: `translateX(${progressFillOffset(value)}%)`,
           backgroundColor: "var(--accent)",
           boxShadow: glow && value > 0 ? "0 0 10px -1px var(--accent-glow)" : undefined,
         }}
@@ -461,31 +475,54 @@ export function ProgressBar({
   );
 }
 
-export function MetaStat({
-  icon: Icon,
-  label,
-  value,
+export function EmptyPanel({
+  fill = false,
+  children,
 }: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
+  // Centers the message in all the height its container has, with no box of
+  // its own: the card around it is the box.
+  fill?: boolean;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg bg-zinc-50 px-2 py-1.5 dark:bg-zinc-800/60">
-      <div className="mb-0.5 flex items-center gap-1 text-[9px] font-semibold uppercase text-zinc-400 dark:text-zinc-500">
-        <Icon size={11} /> {label}
-      </div>
-      <div className="truncate text-xs font-semibold tabular text-zinc-800 dark:text-zinc-100">
-        {value}
-      </div>
+    <div
+      data-empty-panel={fill ? "fill" : ""}
+      className={cn(
+        "grid place-items-center p-4 text-center text-sm font-semibold text-zinc-400",
+        fill
+          ? "min-h-full"
+          : "min-h-24 rounded-2xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900",
+      )}
+    >
+      {children}
     </div>
   );
 }
 
-export function EmptyPanel({ children }: { children: React.ReactNode }) {
+/** What an empty list asks for: why it is empty, and the button that starts
+ * filling it. */
+export function EmptyPanelAction({
+  message,
+  label,
+  onClick,
+  attributes,
+}: {
+  message: string;
+  label: string;
+  onClick(): void;
+  attributes?: Readonly<Record<`data-${string}`, string>>;
+}) {
   return (
-    <div className="grid min-h-24 place-items-center rounded-2xl border border-dashed border-zinc-300 bg-white p-4 text-center text-sm font-semibold text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900">
-      {children}
+    <div className="flex flex-col items-center gap-3">
+      <p className="max-w-xs text-balance">{message}</p>
+      <button
+        {...attributes}
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-label leading-4 font-semibold text-[var(--ink-contrast)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+      >
+        <Plus size={13} aria-hidden /> {label}
+      </button>
     </div>
   );
 }
@@ -546,7 +583,7 @@ export function CompactRow({
       )}
       <span
         className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center text-[11px] font-bold",
+          "flex h-8 w-8 shrink-0 items-center justify-center text-body font-bold",
           avatarImageUrl ? "overflow-hidden rounded-lg" : "rounded-full",
         )}
         style={avatarStyle}
@@ -559,17 +596,17 @@ export function CompactRow({
             href={titleHref}
             target="_blank"
             rel="noreferrer"
-            className="truncate text-[13px] font-medium leading-tight text-zinc-900 outline-none hover:text-[var(--accent-text)] hover:underline focus-visible:text-[var(--accent-text)] dark:text-zinc-100"
+            className="truncate text-title font-medium leading-tight text-zinc-900 outline-none hover:text-[var(--accent-text)] hover:underline focus-visible:text-[var(--accent-text)] dark:text-zinc-100"
           >
             {title}
           </a>
         ) : (
-          <span className="truncate text-[13px] font-medium leading-tight text-zinc-900 dark:text-zinc-100">
+          <span className="truncate text-title font-medium leading-tight text-zinc-900 dark:text-zinc-100">
             {title}
           </span>
         )}
         {subtitle ? (
-          <span className="truncate text-[11px] leading-tight text-zinc-500 dark:text-zinc-400">
+          <span className="truncate text-body leading-tight text-zinc-500 dark:text-zinc-400">
             {subtitle}
           </span>
         ) : null}
@@ -592,11 +629,13 @@ export function scrollIntoPanel(
   const panel = element?.closest<HTMLElement>("[data-scroll-panel]");
   if (!element || !panel) return;
   // Honour scroll-margin-top, so a target below a sticky header lands under it.
-  const margin = Number.parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
-  const top =
-    element.getBoundingClientRect().top
-    - panel.getBoundingClientRect().top
-    + (panel.scrollTop || 0)
-    - margin;
+  const style = getComputedStyle(element);
+  const margin = Number.parseFloat(style.scrollMarginTop) || 0;
+  // Rects are lengths on screen; the scroll offset is in the panel's own, which
+  // a zoomed window frame (window.css) makes larger. Read from window.css's own
+  // property: WebKit, which the desktop app runs on, has no currentCSSZoom.
+  const zoom = Number.parseFloat(style.getPropertyValue?.("--window-zoom")) || 1;
+  const distance = element.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+  const top = distance / zoom + (panel.scrollTop || 0) - margin;
   panel.scrollTo?.({ top: Math.max(0, top), behavior });
 }

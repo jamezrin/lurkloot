@@ -1,29 +1,36 @@
-import type {
-  AdFocusMode,
-  CategoryMode,
-  CategorySelection,
-  CompatibilitySettings,
-  EngineSettings,
-  ExtensionSettings,
-  GithubStarNudgeStatus,
-  KickPlatformSettings,
-  LanguageOverride,
-  Platform,
-  PriorityMode,
-  RateNudgeStatus,
-  SupportedLocale,
-  TwitchPlatformSettings,
+import {
+  PLATFORMS,
+  type AdFocusMode,
+  type CategoryMode,
+  type CategorySelection,
+  type CompatibilitySettings,
+  type EngineSettings,
+  type ExtensionSettings,
+  type GithubStarNudgeStatus,
+  type KickPlatformSettings,
+  type LanguageOverride,
+  type Platform,
+  type PriorityMode,
+  type RateNudgeStatus,
+  type SupportedLocale,
+  type TwitchPlatformSettings,
 } from "./models";
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
+import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  normalizeNotificationSettings,
+  overlayNotificationSettings,
+  type NotificationSettingsPatch,
+} from "./notificationChannels";
 import {
   DEFAULT_WATCH_SOURCE_PRIORITY,
   normalizePlatformWatchSourcePriority,
 } from "./watchSources";
 
-const FARMING_PLATFORMS: Platform[] = ["twitch", "kick"];
 const AD_FOCUS_MODES: AdFocusMode[] = ["none", "tab", "window"];
-const PRIORITY_MODES: PriorityMode[] = ["ending_soonest", "lowest_availability"];
+export const PRIORITY_MODES: readonly PriorityMode[] = ["ending_soonest", "lowest_availability"];
 
 const RATE_NUDGE_STATUSES: RateNudgeStatus[] = ["pending", "rated", "dismissed"];
 const GITHUB_STAR_NUDGE_STATUSES: GithubStarNudgeStatus[] = ["pending", "starred", "dismissed"];
@@ -51,7 +58,7 @@ export const SUPPORTED_LOCALES: SupportedLocale[] = [
 const LANGUAGE_OVERRIDES: LanguageOverride[] = ["browser", ...SUPPORTED_LOCALES];
 
 export type SettingsPatch = Partial<
-  Omit<ExtensionSettings, "platform" | "compatibility" | "twitchExtensions">
+  Omit<ExtensionSettings, "platform" | "compatibility" | "twitchExtensions" | "notifications">
 > & {
   twitchExtensions?: {
     nopixel?: Partial<ExtensionSettings["twitchExtensions"]["nopixel"]>;
@@ -65,6 +72,7 @@ export type SettingsPatch = Partial<
     twitch?: Partial<CompatibilitySettings["twitch"]>;
     kick?: Partial<CompatibilitySettings["kick"]>;
   };
+  notifications?: NotificationSettingsPatch;
 };
 
 // How watch-streak attempts are run (#897), tunable in Advanced settings. The
@@ -175,6 +183,10 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       claimLinkHandling: "auto",
     },
   },
+  twitchExtensions: {
+    nopixel: { enabled: false, autoOpenPacks: false },
+    fortnite: { enabled: false, allowTakeovers: false },
+  },
   offlineRetryLimit: 3,
   tablessFallbackFailureLimit: 5,
   pollIntervalMinutes: 1,
@@ -186,15 +198,13 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   skipUnfinishableRewards: true,
   deadlineSafetyMarginMinutes: 5,
   criticalFailurePromptEnabled: true,
+  watchPauseSchedule: { ...DEFAULT_WATCH_PAUSE_SCHEDULE },
+  notifications: structuredClone(DEFAULT_NOTIFICATION_SETTINGS),
 };
 
 // The extension's full defaults: the engine contract plus the host-only knobs.
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   ...DEFAULT_ENGINE_SETTINGS,
-  twitchExtensions: {
-    nopixel: { enabled: false, autoOpenPacks: false },
-    fortnite: { enabled: false, allowTakeovers: false },
-  },
   kickPageContextRecoverySuccesses: 3,
   muteFarmingTabs: true,
   keepFarmingVideosUnmuted: true,
@@ -384,18 +394,6 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
       60,
       DEFAULT_ENGINE_SETTINGS.deadlineSafetyMarginMinutes,
     ),
-    criticalFailurePromptEnabled: booleanOr(
-      value?.criticalFailurePromptEnabled,
-      DEFAULT_ENGINE_SETTINGS.criticalFailurePromptEnabled,
-    ),
-  };
-}
-
-// Normalizes the extension's full settings: the engine contract plus the
-// host-only fields the engine never reads.
-export function mergeSettings(value: Partial<ExtensionSettings> | undefined): ExtensionSettings {
-  return {
-    ...mergeEngineSettings(value),
     twitchExtensions: {
       nopixel: {
         enabled: booleanOr(value?.twitchExtensions?.nopixel?.enabled, false),
@@ -406,6 +404,20 @@ export function mergeSettings(value: Partial<ExtensionSettings> | undefined): Ex
         allowTakeovers: booleanOr(value?.twitchExtensions?.fortnite?.allowTakeovers, false),
       },
     },
+    criticalFailurePromptEnabled: booleanOr(
+      value?.criticalFailurePromptEnabled,
+      DEFAULT_ENGINE_SETTINGS.criticalFailurePromptEnabled,
+    ),
+    watchPauseSchedule: normalizeWatchPauseSchedule(value?.watchPauseSchedule),
+    notifications: normalizeNotificationSettings(value?.notifications),
+  };
+}
+
+// Normalizes the extension's full settings: the engine contract plus the
+// host-only fields the engine never reads.
+export function mergeSettings(value: Partial<ExtensionSettings> | undefined): ExtensionSettings {
+  return {
+    ...mergeEngineSettings(value),
     kickPageContextRecoverySuccesses: clampInteger(
       value?.kickPageContextRecoverySuccesses,
       1,
@@ -446,13 +458,11 @@ function normalizeLanguageOverride(value: LanguageOverride | undefined): Languag
 }
 
 // Layers a patch over settings without normalizing anything: each nested
-// block (platform, compatibility, twitchExtensions) is merged one level deep, and
-// every other key replaces the current value as given. Hosts normalize or
-// validate the result their own way: the extension through applySettingsPatch
-// below, the CLI against its config schema, which rejects what this keeps
-// (an extension-only key, a wrong type) instead of dropping it.
-// twitchExtensions is layered only when either side has it, so engine-only
-// settings stay free of the extension block unless the patch adds one.
+// block (platform, compatibility, twitchExtensions, notifications) is merged
+// one level deep, and every other key replaces the current value as given.
+// Hosts normalize or validate the result their own way: the extension through
+// applySettingsPatch below, the CLI against its config schema, which rejects
+// what this keeps (an extension-only key, a wrong type) instead of dropping it.
 export function overlaySettingsPatch<S extends EngineSettings>(
   current: S,
   patch: SettingsPatch,
@@ -471,6 +481,12 @@ export function overlaySettingsPatch<S extends EngineSettings>(
         ...patch.platform?.kick,
       },
     },
+    twitchExtensions: {
+      ...current.twitchExtensions,
+      ...patch.twitchExtensions,
+      nopixel: { ...current.twitchExtensions.nopixel, ...patch.twitchExtensions?.nopixel },
+      fortnite: { ...current.twitchExtensions.fortnite, ...patch.twitchExtensions?.fortnite },
+    },
     compatibility: {
       twitch: {
         ...current.compatibility.twitch,
@@ -481,14 +497,9 @@ export function overlaySettingsPatch<S extends EngineSettings>(
         ...patch.compatibility?.kick,
       },
     },
+    // Per channel; an unknown channel or field is kept for validation to reject.
+    notifications: overlayNotificationSettings(current.notifications, patch.notifications),
   };
-  const currentExtensions = (current as Partial<ExtensionSettings>).twitchExtensions;
-  if (currentExtensions || patch.twitchExtensions) {
-    merged.twitchExtensions = {
-      nopixel: { ...currentExtensions?.nopixel, ...patch.twitchExtensions?.nopixel },
-      fortnite: { ...currentExtensions?.fortnite, ...patch.twitchExtensions?.fortnite },
-    };
-  }
   return merged;
 }
 
@@ -683,5 +694,5 @@ export function autoClaimChallengesFor(settings: EngineSettings, platform: Platf
 // former stored `running` master switch: a single source of truth cannot drift
 // out of step with the per-platform flags the way two of them could.
 export function isFarmingActive(settings: EngineSettings): boolean {
-  return FARMING_PLATFORMS.some((platform) => settings.platform[platform].enabled);
+  return PLATFORMS.some((platform) => settings.platform[platform].enabled);
 }

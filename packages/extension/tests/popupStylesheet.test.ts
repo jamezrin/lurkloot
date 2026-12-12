@@ -84,7 +84,7 @@ describe("popup stylesheet", () => {
   });
 });
 
-describe("toggle layout", () => {
+describe("rendered popup styles", () => {
   let browser: Browser | undefined;
   let page: Page;
   let css: string;
@@ -97,6 +97,21 @@ describe("toggle layout", () => {
   });
 
   afterAll(async () => browser?.close());
+
+  it("keeps its own typeface over the stylesheet Chrome gives extension pages", async () => {
+    // Chrome adds this unlayered rule to every extension page. It beat the
+    // base layer, so the extension read in the system font and the app UI,
+    // which is no extension page, in Geist.
+    await page.setContent("<p>text</p>");
+    await page.addStyleTag({ content: css });
+    await page.addStyleTag({ content: "body { font-family: Arial, sans-serif; font-size: 75%; }" });
+    const text = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector("p")!);
+      return { family: style.fontFamily, size: style.fontSize };
+    });
+    expect(text.family).toMatch(/^"?Geist Variable/);
+    expect(text.size).toBe("16px");
+  });
 
   it.each([
     { direction: "ltr", parentDirection: "ltr", size: "sm", distance: 13 },

@@ -9,11 +9,18 @@
 import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { ExtensionSettings, Platform } from "@lurkloot/shared/models";
+import {
+  isNotificationChannelId,
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+} from "@lurkloot/shared/notificationChannels";
 import { applySettingsPatch } from "@lurkloot/shared/settings";
 
 type Answer = { status: number; body: unknown };
 
 const demo = createDemoPopupAdapter({ version: "2.0.0-fixture" });
+// The tour's activity and sessions, so the Activity view has rows to show.
+const activityDemo = createDemoPopupAdapter({ version: "2.0.0-fixture", scenario: "tour" });
 const SUPPORTED = new Set([
   "getSnapshot",
   "setPlatformEnabled",
@@ -21,20 +28,23 @@ const SUPPORTED = new Set([
   "saveSettings",
   "updateIdleWatchlist",
   "claimReward",
+  "removeCompletedCampaigns",
   "selectRewardLane",
   "searchCategories",
   "tickNow",
   "dismissCriticalFailure",
+  "setTwitchExtensionEnabled",
+  "getActivity",
+  "getActivitySessions",
+  "clearActivity",
+  "testNotificationChannel",
 ]);
 // A few of the settings the CLI config cannot hold, so a refusal can be seen.
-const EXTENSION_ONLY = [
-  "languageOverride",
-  "muteFarmingTabs",
-  "diagnosticLogging",
-  "twitchExtensions",
-];
+const EXTENSION_ONLY = ["languageOverride", "muteFarmingTabs", "diagnosticLogging"];
 
 let settings: ExtensionSettings | undefined;
+let activityCleared = false;
+let removedCampaignIds: string[] = [];
 const signedIn: Record<Platform, boolean> = { twitch: true, kick: false };
 interface FixtureDeviceLogin {
   platform: Platform;
@@ -50,6 +60,8 @@ const deviceLogins: Partial<Record<Platform, FixtureDeviceLogin>> = {};
 /** Back to the starting state: Twitch signed in, Kick not, demo settings. */
 export function resetFixture(): void {
   settings = undefined;
+  activityCleared = false;
+  removedCampaignIds = [];
   signedIn.twitch = true;
   signedIn.kick = false;
   delete deviceLogins.twitch;
@@ -63,10 +75,17 @@ function error(status: number, code: string, message: string, paths?: string[]):
 async function snapshot(): Promise<RuntimeSnapshot> {
   const base = await demo.send<RuntimeSnapshot>({ type: "getSnapshot" });
   settings ??= base.settings;
+  // The CLI's engine settings have no diagnostic logging setting, and the
+  // Activity view offers a diagnostics stream only when it is on.
+  const { diagnosticLogging: _diagnosticLogging, ...cliSettings } = settings;
   return {
-    settings,
+    settings: cliSettings as ExtensionSettings,
     state: {
       ...base.state,
+      campaigns: {
+        twitch: base.state.campaigns.twitch.filter(({ id }) => !removedCampaignIds.includes(id)),
+        kick: base.state.campaigns.kick.filter(({ id }) => !removedCampaignIds.includes(id)),
+      },
       lastTickAt: new Date(Date.now() - 42_000).toISOString(),
       authHealth: {
         twitch: signedIn.twitch
@@ -101,14 +120,55 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       settings = applySettingsPatch(current.settings, message.settingsPatch);
       return { status: 200, body: { result: await snapshot() } };
     }
+    case "setTwitchExtensionEnabled":
+      settings = applySettingsPatch(current.settings, {
+        twitchExtensions: { [message.provider]: { enabled: message.enabled } },
+      });
+      return { status: 200, body: { result: { enabled: message.enabled } } };
     case "setAutomation":
     case "setPlatformEnabled":
       settings = applySettingsPatch(current.settings, {
         platform: { [message.platform]: { enabled: message.enabled } },
       });
       return { status: 200, body: { result: await snapshot() } };
+    case "removeCompletedCampaigns":
+      removedCampaignIds = [...removedCampaignIds, ...message.campaignIds];
+      return { status: 200, body: { result: await snapshot() } };
     case "searchCategories":
       return { status: 200, body: { result: await demo.send(message) } };
+    case "selectRewardLane":
+      return { status: 200, body: { result: { selected: true } } };
+    // Nothing is sent: the fixture answers as if the channel took the message.
+    case "testNotificationChannel": {
+      const configured =
+        isNotificationChannelId(message.channel)
+        && NOTIFICATION_CHANNELS[message.channel].isConfigured(
+          current.settings.notifications[message.channel],
+        );
+      return {
+        status: 200,
+        body: { result: configured ? { ok: true } : { ok: false, reason: "not_configured" } },
+      };
+    }
+    // The CLI keeps activity only: there is no diagnostic history to page.
+    case "getActivity":
+      return {
+        status: 200,
+        body: {
+          result:
+            activityCleared || message.category !== "activity"
+              ? { events: [] }
+              : await activityDemo.send(message),
+        },
+      };
+    case "getActivitySessions":
+      return {
+        status: 200,
+        body: { result: activityCleared ? { sessions: [] } : await activityDemo.send(message) },
+      };
+    case "clearActivity":
+      activityCleared = true;
+      return { status: 200, body: { result: null } };
     default:
       return { status: 200, body: { result: current } };
   }
@@ -155,6 +215,10 @@ export async function handleFixtureRequest(
           twitch: { enabled: current.settings.platform.twitch.enabled },
           kick: { enabled: current.settings.platform.kick.enabled },
         },
+        // The fixture has no environment: every field is the app's to change.
+        notificationChannels: Object.fromEntries(
+          NOTIFICATION_CHANNEL_IDS.map((id) => [id, { environmentFields: [] }]),
+        ),
       },
     };
   }

@@ -6,7 +6,7 @@
     "message": "Lurkloot - Twitch- & Kick-Drops-Farmer"
   },
   "extensionDescription": {
-    "message": "Farme Twitch- und Kick-Drops über normale Browsersitzungen, sichtbare stummgeschaltete Tabs und optionalen Energiesparmodus."
+    "message": "Farme Twitch- und Kick-Drops automatisch. Es wählt einen Stream, verfolgt den Fortschritt und holt Belohnungen ab."
   },
   "toolbarTitleOff": {
     "message": "Farmen ist aus"
@@ -149,6 +149,9 @@
   "queueSkippedByFilter": {
     "message": "$1 außerhalb deines Belohnungsfilters"
   },
+  "queueSkippedGuide": {
+    "message": "Warum wird eine Kampagne übersprungen?"
+  },
   "queueActionRequired": {
     "message": "Aktion erforderlich"
   },
@@ -200,6 +203,15 @@
   "completedEmptyExpired": {
     "message": "Kampagnen landen hier, wenn sie unvollendet enden."
   },
+  "completedRemove": {
+    "message": "Dauerhaft entfernen"
+  },
+  "completedRemoveAll": {
+    "message": "Alle entfernen"
+  },
+  "completedRemoveAllConfirm": {
+    "message": "Alle dauerhaft entfernen?"
+  },
   "settingsTitle": {
     "message": "Einstellungen"
   },
@@ -208,15 +220,6 @@
   },
   "settingsSearchNoResults": {
     "message": "Keine Einstellungen entsprechen „$1“."
-  },
-  "settingsPlatformSettings": {
-    "message": "$1-Einstellungen"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "Erweiterte Einstellungen anzeigen"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "Zu Abschnitt springen"
   },
   "settingsSectionAdvancedActions": {
     "message": "Erweiterte Aktionen"
@@ -227,9 +230,6 @@
   "activityTitle": {
     "message": "Aktivität"
   },
-  "activeStatus": {
-    "message": "Aktiv"
-  },
   "pausedStatus": {
     "message": "Pausiert"
   },
@@ -239,17 +239,14 @@
   "openInventory": {
     "message": "Inventar öffnen"
   },
-  "openActivity": {
-    "message": "Aktivität öffnen"
+  "openGuide": {
+    "message": "Benutzerhandbuch"
   },
-  "closeActivity": {
-    "message": "Aktivität schließen"
+  "openInTab": {
+    "message": "In Tab öffnen"
   },
   "openSettings": {
     "message": "Einstellungen öffnen"
-  },
-  "closeSettings": {
-    "message": "Einstellungen schließen"
   },
   "back": {
     "message": "Zurück"
@@ -257,8 +254,8 @@
   "loading": {
     "message": "Lädt"
   },
-  "dropsTab": {
-    "message": "Drops"
+  "windowLoading": {
+    "message": "Drops werden geladen…"
   },
   "watchlistTab": {
     "message": "Watchlist"
@@ -414,7 +411,7 @@
     "message": "Twitch-Erweiterungen"
   },
   "tourExtensionsBody": {
-    "message": "Manche Spiele verteilen Belohnungen über Twitch-Erweiterungen, etwa NoPixel und Fortnite. Aktiviere eine davon, um auch diese Belohnungen zu farmen."
+    "message": "Manche Spiele verteilen Belohnungen über Twitch-Erweiterungen, etwa NoPixel. Aktiviere eine davon, um auch diese Belohnungen zu farmen."
   },
   "tourKickProgressTitle": {
     "message": "Dein Kick-Level"
@@ -458,9 +455,6 @@
   "campaignSearchNoResults": {
     "message": "Keine Kampagnen entsprechen „$1“."
   },
-  "closeSearch": {
-    "message": "Suche schließen"
-  },
   "search": {
     "message": "Suchen"
   },
@@ -502,9 +496,6 @@
   },
   "notLinked": {
     "message": "Nicht verknüpft"
-  },
-  "subscriptionCampaigns": {
-    "message": "Abo-Kampagnen"
   },
   "subscriptionRequired": {
     "message": "Abonnement erforderlich"
@@ -584,9 +575,6 @@
   "finished": {
     "message": "Fertig"
   },
-  "completedCampaigns": {
-    "message": "Abgeschlossen"
-  },
   "upcomingPill": {
     "message": "Bevorstehend"
   },
@@ -656,9 +644,6 @@
   "viewerCount": {
     "message": "$1 Zuschauer"
   },
-  "settingsGeneralTitle": {
-    "message": "Allgemeine Einstellungen"
-  },
   "settingsGeneralDescription": {
     "message": "Sprache, Startverhalten und Verhalten des Popups."
   },
@@ -676,9 +661,6 @@
   },
   "autoStartDescription": {
     "message": "Beginnt mit Farming, sobald die Erweiterung geladen ist."
-  },
-  "notificationsTitle": {
-    "message": "Benachrichtigungen"
   },
   "notificationsDescription": {
     "message": "Benachrichtigungen, wenn Belohnungen bereit sind oder Kampagnen enden."
@@ -698,8 +680,35 @@
   "noDropsLeftDescription": {
     "message": "Benachrichtigen, wenn alle aktiven Kampagnen erschöpft sind."
   },
-  "dropsSettingsTitle": {
-    "message": "Drops"
+  "notificationChannelDiscordTitle": {
+    "message": "Discord-Webhook"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "Poste die Benachrichtigungen oben zusätzlich in einen Discord-Kanal. Füge die Webhook-URL aus den Integrationen-Einstellungen des Kanals ein oder lass das Feld leer. Wer die URL kennt, kann in diesen Kanal posten."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "Das ist keine Discord-Webhook-URL. Kopiere sie aus den Integrationen-Einstellungen des Kanals; sie beginnt mit https://discord.com/api/webhooks/."
+  },
+  "notificationChannelTestButton": {
+    "message": "Test senden"
+  },
+  "notificationChannelTestSent": {
+    "message": "Testnachricht gesendet. Prüfe den Kanal."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord akzeptiert diesen Webhook nicht mehr. Er wurde vermutlich gelöscht; füge eine neue URL ein."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1 begrenzt die Nachrichten. Versuche es später erneut."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "Verbindung zu $1 nicht möglich. Prüfe die Verbindung und versuche es erneut."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1 hat die Testnachricht nicht angenommen."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "Festgelegt über $1 dort, wo Lurkloot läuft. Ändere es dort."
   },
   "dropsSettingsDescription": {
     "message": "Beanspruchen, Teilnahme, Prioritäten und Sichtbarkeit von Kampagnen."
@@ -725,23 +734,11 @@
   "lowAvailabilityFirst": {
     "message": "Geringe Verfügbarkeit zuerst"
   },
-  "watchlistSettingsTitle": {
-    "message": "Watchlist"
-  },
-  "watchlistSettingsDescription": {
-    "message": "Gemeinsames Verhalten der Ersatz-Leerlauf-Watchlist."
-  },
   "preferKnownChannelsTitle": {
     "message": "Gefolgte und Watchlist-Kanäle bevorzugen"
   },
   "preferKnownChannelsDescription": {
     "message": "Wenn ein Drop auf mehreren Kanälen verfügbar ist, wird ein Kanal bevorzugt, dem du folgst oder der in deiner Watchlist steht, statt eines unbekannten."
-  },
-  "platformSettingsTitle": {
-    "message": "Plattformeinstellungen"
-  },
-  "farmingTabsTitle": {
-    "message": "Farming-Tabs"
   },
   "farmingTabsDescription": {
     "message": "Steuerung für Video-Tab-Farming. Tab-spezifische Optionen sind im tablosen Energiesparmodus deaktiviert."
@@ -814,9 +811,6 @@
   },
   "tabAndWindow": {
     "message": "Tab + Fenster"
-  },
-  "advancedTitle": {
-    "message": "Erweitert"
   },
   "advancedDescription": {
     "message": "Nur ändern, wenn du weißt, was du tust: steuert Scheduler und Low-Level-Logging."
@@ -959,17 +953,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "Derzeit kann keine Belohnung dieser Kampagne gefarmt werden."
   },
-  "automationSectionTitle": {
-    "message": "Automatisierung"
-  },
-  "farmOnPlatform": {
-    "message": "Farmt Drops und schaut die Watchlist auf $1."
-  },
   "enabled": {
     "message": "Aktiviert"
-  },
-  "watchlistEditHint": {
-    "message": "Nach Auswahl von $1 im Watchlist-Tab bearbeiten."
   },
   "autoClaimChannelPointsTitle": {
     "message": "Kanalpunkte automatisch beanspruchen"
@@ -1064,9 +1049,6 @@
   "includeCategoriesInstruction": {
     "message": "Auf $1 werden nur diese Kategorien gefarmt."
   },
-  "categoriesToFarm": {
-    "message": "Kategorien zum Farmen"
-  },
   "noCategoriesSelected": {
     "message": "Keine Kategorien ausgewählt: Auf $1 wird nichts gefarmt. Kategorien unten hinzufügen."
   },
@@ -1084,15 +1066,6 @@
   },
   "noCategoriesFound": {
     "message": "Keine Kategorien gefunden."
-  },
-  "alreadyAdded": {
-    "message": "Bereits hinzugefügt."
-  },
-  "activityLogLevelsTitle": {
-    "message": "Aktivitätsprotokoll-Stufen"
-  },
-  "activityLogLevelsDescription": {
-    "message": "Wähle, welche Stufen im Aktivitätsprotokoll aufgezeichnet werden. Fehler bleiben immer aktiv."
   },
   "rewardFilterTitle": {
     "message": "Zu farmende Belohnungen"
@@ -1138,6 +1111,24 @@
   },
   "rewardKindEmote": {
     "message": "Emotes"
+  },
+  "rewardKindOrderTitle": {
+    "message": "Nach Belohnungstyp sortieren"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "Aktivieren, um zuerst einige Belohnungstypen in einer selbst gewählten Reihenfolge zu farmen."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "Kampagnen mit einem Typ weiter oben in dieser Liste kommen zuerst, vor Danach nach. Angeheftete Kampagnen und die Reihenfolge deiner Lieblingsspiele kommen weiterhin zuerst."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 nach oben verschieben"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 nach unten verschieben"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1 ist jetzt Nummer $2."
   },
   "subscriptionRewardsTitle": {
     "message": "Abo-Belohnungen"
@@ -1243,6 +1234,24 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1 hat keine geeigneten Drops zum Farmen."
+  },
+  "notificationTestTitle": {
+    "message": "Lurkloot-Testnachricht"
+  },
+  "notificationTestMessage": {
+    "message": "Benachrichtigungen zu Belohnungen und zu fehlenden Drops werden hier gepostet."
+  },
+  "notificationCampaignEnds": {
+    "message": "Endet $1"
+  },
+  "notificationCampaignEnded": {
+    "message": "Beendet $1"
+  },
+  "notificationCodeReady": {
+    "message": "Code bereit zum Einlösen"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "Finde den Code für $1 in deinem Drops-Inventar auf $2."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
@@ -1421,11 +1430,8 @@
   "cliExportTitle": {
     "message": "Headless-CLI"
   },
-  "cliExportDescription": {
-    "message": "Führe das Drop-Farming auf einem Server oder in Docker mit der Lurkloot-CLI aus – mit der angemeldeten Sitzung dieses Browsers."
-  },
   "cliExportHint": {
-    "message": "Exportiert deine Twitch- und Kick-Sitzungstokens, damit „login --import“ der CLI sie wiederverwenden kann. Halte die Datei geheim – wer sie hat, kann deine Sitzungen nutzen."
+    "message": "Exportiert deine Twitch- und Kick-Sitzungstokens, damit „auth import“ der CLI sie wiederverwenden kann. Halte die Datei geheim – wer sie hat, kann deine Sitzungen nutzen."
   },
   "cliExportConfirm": {
     "message": "Dies lädt deine Twitch- und Kick-Sitzungstokens in eine Datei herunter. Wer diese Datei besitzt, kann auf diesen Seiten in deinem Namen handeln. Fortfahren?"
@@ -1476,7 +1482,7 @@
     "message": "Lurkloot zurücksetzen"
   },
   "factoryResetConfirm": {
-    "message": "Dadurch wird das Farming beendet, von Lurkloot geöffnete Tabs werden geschlossen und alle Lurkloot-Daten dauerhaft gelöscht. Twitch und Kick bleiben angemeldet."
+    "message": "Dadurch wird das Farming beendet, von Lurkloot geöffnete Tabs werden geschlossen und alle Lurkloot-Daten dauerhaft gelöscht. Kampagnen, die du aus „Abgeschlossen“ entfernt hast, bleiben entfernt. Twitch und Kick bleiben angemeldet."
   },
   "factoryResetCancel": {
     "message": "Abbrechen"
@@ -1537,9 +1543,6 @@
   },
   "activitySessionOutside": {
     "message": "Außerhalb einer Sitzung"
-  },
-  "activitySessionEarlier": {
-    "message": "Früher"
   },
   "activitySessionEmpty": {
     "message": "Noch nichts erhalten. Belohnungen und Punkte erscheinen hier, sobald sie eintreffen."
@@ -2147,9 +2150,6 @@
   "campaignRewardsProgress": {
     "message": "$1 von $2 Belohnungen"
   },
-  "campaignTimeLeft": {
-    "message": "noch $1"
-  },
   "campaignFactStarts": {
     "message": "Beginnt"
   },
@@ -2239,6 +2239,9 @@
   },
   "rankReasonAvailability": {
     "message": "Weniger Kanäle als die darunter"
+  },
+  "rankReasonRewardOrder": {
+    "message": "Belohnungstyp: $1"
   },
   "queueEditFavourites": {
     "message": "Bearbeiten"
@@ -2333,6 +2336,66 @@
   "watchStreakUnavailable": {
     "message": "Serie nicht verfügbar"
   },
+  "watchlistTabChannels": {
+    "message": "Kanäle"
+  },
+  "watchlistTabStreaks": {
+    "message": "Watch-Streaks"
+  },
+  "watchStreaksNone": {
+    "message": "Noch kein Kanal hat einen Watch-Streak. Wähle unten einen aus."
+  },
+  "watchStreaksNoChannels": {
+    "message": "Watch-Streaks werden für Kanäle der Watchlist geführt. Füge zuerst einen Kanal hinzu."
+  },
+  "watchStreaksAddChannels": {
+    "message": "Kanäle hinzufügen"
+  },
+  "watchStreaksAvailableTitle": {
+    "message": "Watch-Streak aufrechterhalten bei"
+  },
+  "watchStreakHistoryTitle": {
+    "message": "Watch-Streaks"
+  },
+  "watchStreakHistoryWindow": {
+    "message": "letzte 12 Wochen"
+  },
+  "watchStreakHistoryTotal": {
+    "message": "bestätigt"
+  },
+  "watchStreakHistoryDayRun": {
+    "message": "Tage in Folge"
+  },
+  "watchStreakHistoryBestRun": {
+    "message": "beste Serie"
+  },
+  "watchStreakHistoryChannels": {
+    "message": "Kanäle · $1 Tage"
+  },
+  "watchStreakHistoryDayTip": {
+    "message": "$1: $2 bestätigt"
+  },
+  "watchStreakHistoryCellCredited": {
+    "message": "$1: Streak bestätigt"
+  },
+  "watchStreakHistoryCellMissed": {
+    "message": "$1: nicht bestätigt"
+  },
+  "watchStreakHistoryCellNone": {
+    "message": "$1: nichts zu halten"
+  },
+  "watchStreakHistoryRunTip": {
+    "message": "$1 in Folge bestätigt"
+  },
+  "watchStreakHistoryAtRisk": {
+    "message": "Letzter Streak nicht bestätigt. Davor $1 in Folge bestätigt"
+  },
+  "watchStreakHistoryNote": {
+    "message": "Was Lurkloot bestätigt hat, nicht Twitchs eigene Streak-Zählung."
+  },
+  "watchStreakHistoryEmpty": {
+    "message": "Füllt sich, während Lurkloot deine Streaks hält."
+  },
   "gamesModeAllDescription": {
     "message": "Jedes Spiel mit aktiven Drops wird gefarmt, außer blockierte."
   },
@@ -2366,9 +2429,6 @@
   "gamesNoMoreResults": {
     "message": "Keine weiteren Spiele gefunden."
   },
-  "navBeta": {
-    "message": "Beta"
-  },
   "navExtensions": {
     "message": "Erweiterungen"
   },
@@ -2385,7 +2445,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1 Tage Zuschau-Serie"
+    "message": "$1-Tage-Serie"
+  },
+  "kickStreakTitle": {
+    "message": "Tägliche Serie"
+  },
+  "kickStreakRecharges": {
+    "message": "Aufladungen: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "Die heutige Belohnung ist abgeholt, daher zählt heute für deine Serie."
+  },
+  "kickStreakTodayReady": {
+    "message": "Die heutige Belohnung ist bereit. Lurkloot holt sie ab, wenn die automatische Abholung aktiv ist."
+  },
+  "kickStreakTodayProgress": {
+    "message": "Heute: $1 / $2 Min. geschaut für die tägliche Belohnung, die deine Serie hält."
+  },
+  "kickStreakHint": {
+    "message": "Kick hält deine Serie, wenn du die tägliche Belohnung abholst."
+  },
+  "kickStreakBroken": {
+    "message": "Deine Serie ist gerissen. Hol die heutige Belohnung ab, um eine neue zu starten."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "Deine Serie droht zu reißen. Nutze eine Aufladung auf Kick, um die verpassten Tage ($1) wiederherzustellen."
   },
   "rewardRepeatProgress": {
     "message": "Tag $1 von $2"
@@ -2407,6 +2491,9 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "Eine Linie entwickelt nur ein Abzeichen, das du bereits besitzt. Ohne dieses Abzeichen bringt das Zuschauen nichts."
+  },
+  "rewardLaneSelectFailed": {
+    "message": "Diese Linie konnte nicht ausgerüstet werden."
   },
   "activityNoHistoryTitle": {
     "message": "Hier gibt es keinen Aktivitätsverlauf"
@@ -2504,6 +2591,24 @@
   "appTwitchBrowserLoginFallbackBody": {
     "message": "twitch.tv kann ihn fast sofort aus der Adressleiste entfernen. Öffne vor dem Anmelden die Entwicklertools des Browsers, wechsle zum Tab Network und aktiviere Preserve log. Melde dich dann an, filtere nach access_token und kopiere den location-Header der Weiterleitung von id.twitch.tv. Füge diesen stattdessen hier ein."
   },
+  "appTwitchSignInWindowStep": {
+    "message": "Melde dich in dem Fenster, das sich öffnet, bei Twitch an. Es schließt sich von selbst, wenn du fertig bist."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "Bei Twitch anmelden"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "Warten, bis du die Anmeldung abgeschlossen hast…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "Das Anmeldefenster wurde geschlossen, bevor du die Anmeldung abgeschlossen hast."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "Das Anmeldefenster konnte auf diesem System Twitchs Antwort nicht lesen. Verwende stattdessen die Schritte unten."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "Stattdessen die Adresse einfügen"
+  },
   "appTwitchDeviceLoginTitle": {
     "message": "Mit einem Code anmelden"
   },
@@ -2600,6 +2705,18 @@
   "appDismiss": {
     "message": "Schließen"
   },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 ist bereit zur Installation."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "Neustarten zum Aktualisieren"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "Lurkloot $1 wird installiert. Danach startet es neu."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Lurkloot $1 konnte nicht heruntergeladen werden. Versuche es später erneut."
+  },
   "appTokenTitle": {
     "message": "Zugriffstoken"
   },
@@ -2614,5 +2731,50 @@
   },
   "appTokenSubmit": {
     "message": "Weiter"
+  },
+  "watchPauseTitle": {
+    "message": "Tägliche Schau-Pause"
+  },
+  "watchPauseDescription": {
+    "message": "Stoppt das Schauen auf Twitch und Kick jeden Tag zur gleichen Zeit. Belohnungen werden weiterhin abgeholt, und das Farmen wird nach der Pause automatisch fortgesetzt."
+  },
+  "watchPauseStartLabel": {
+    "message": "Von"
+  },
+  "watchPauseEndLabel": {
+    "message": "Bis"
+  },
+  "watchPauseTimeZoneLabel": {
+    "message": "Zeitzone"
+  },
+  "watchPauseOvernightHint": {
+    "message": "Endet am nächsten Tag."
+  },
+  "watchPauseInvalidTime": {
+    "message": "Gib eine Uhrzeit wie 01:30 ein."
+  },
+  "watchPauseSameTime": {
+    "message": "Start- und Endzeit müssen unterschiedlich sein."
+  },
+  "watchPauseInvalidTimeZone": {
+    "message": "Gib eine Zeitzone wie Europe/Madrid oder UTC ein."
+  },
+  "watchPauseActiveNow": {
+    "message": "Jetzt pausiert, Fortsetzung um $1."
+  },
+  "watchPauseNextStart": {
+    "message": "Nächste Pause um $1."
+  },
+  "automationPausedSchedule": {
+    "message": "Tägliche Pause"
+  },
+  "scheduledPauseResumeDetail": {
+    "message": "Das Farmen wird um $1 fortgesetzt."
+  },
+  "scheduledPauseDetail": {
+    "message": "Das Farmen wird nach der täglichen Pause fortgesetzt."
+  },
+  "activityReasonScheduledPause": {
+    "message": "tägliche Schau-Pause"
   }
 }

@@ -1,6 +1,11 @@
 import type { CriticalHealthState } from "./criticalHealth";
+import type { NotificationSettings } from "./notificationChannels";
+import type { WatchPauseSchedule } from "./watchPauseSchedule";
 
-export type Platform = "twitch" | "kick";
+/** Every supported platform, in display order. Derive platform lists from this, never a literal copy. */
+export const PLATFORMS = ["twitch", "kick"] as const;
+
+export type Platform = (typeof PLATFORMS)[number];
 
 export type WatchSourceId = "drops" | "nopixel" | "fortnite" | "watch_streaks" | "watchlist";
 
@@ -18,6 +23,7 @@ export type PlatformAuthReasonCode =
   | "security_policy_blocked"
   | "credential_lookup_failed"
   | "platform_unavailable"
+  | "request_challenged"
   | "network_unavailable";
 
 export type PlatformAuthMessageKey =
@@ -65,14 +71,23 @@ export type RateNudgeStatus = "pending" | "rated" | "dismissed";
 // stars or dismisses it, after which it never shows again.
 export type GithubStarNudgeStatus = "pending" | "starred" | "dismissed";
 
-export type RewardBenefitType = "UNKNOWN" | "BADGE" | "EMOTE" | "DIRECT_ENTITLEMENT" | string;
+// What a reward's benefit is, in LurkLoot's own vocabulary. Each platform's
+// parser maps the types its platform reports onto these, and anything it does
+// not know onto "unknown"; nothing outside a platform module knows a
+// platform's own type names. "item" is something delivered into the game
+// itself; a "code" is redeemed on the game's own site, from the platform's
+// drops inventory; a "pool" hands out one of several entries, and a pool of
+// badges only is a "badge". Kick reports no benefit types.
+export const REWARD_BENEFIT_TYPES = ["badge", "emote", "code", "item", "pool", "unknown"] as const;
+
+export type RewardBenefitType = (typeof REWARD_BENEFIT_TYPES)[number];
 
 export interface RewardBenefit {
   id?: string;
   name?: string;
   imageUrl?: string;
   // Absent when the platform did not say: such a benefit stays unclassified.
-  distributionType?: RewardBenefitType;
+  type?: RewardBenefitType;
 }
 
 export interface DropReward {
@@ -80,12 +95,10 @@ export interface DropReward {
   name: string;
   imageUrl?: string;
   benefitIds?: string[];
-  // The first benefit's distribution type. Kept for campaigns stored before
-  // `benefits` existed; read badges through isBadgeReward, never directly.
-  benefitType?: RewardBenefitType;
-  // Every benefit the reward grants, in the platform's order, with the type the
-  // platform reported. Absent on campaigns stored before it existed and on
-  // platforms that report no benefit types (Kick).
+  // Every benefit the reward grants, in the platform's order, with its type.
+  // Absent on platforms that report no benefit types (Kick). Campaigns stored
+  // in the older platform-shaped form are converted on load
+  // (normalizeStoredCampaigns).
   benefits?: RewardBenefit[];
   requiredMinutes: number;
   requiredSubs?: number;
@@ -160,7 +173,9 @@ export interface DropCampaign {
   // categories (a Twitch reward campaign). Each one is matched on its own.
   categories?: CampaignCategory[];
   // Runs on every channel in its categories, not on channels that advertise it,
-  // so no per-channel availability lookup can confirm it.
+  // so no per-channel availability lookup can confirm it. A Twitch reward
+  // campaign tied to one game is not sitewide: it runs only on the channels
+  // whose drops tray lists it (#1073).
   sitewide?: boolean;
   // Who runs the campaign, shown where a game name would be. Never a category.
   brand?: string;
@@ -259,6 +274,19 @@ export interface WatchSession {
   // this is what rotates off one that never pays out (#400).
   noProgressChecks?: number;
   lastWatchedMinutes?: number;
+  // Channels the no-progress rotation moved this reward's watch away from
+  // (lowercased logins), each held until `until` so a preferred channel that
+  // does not pay out is not handed the watch straight back. The hold expires:
+  // platforms report progress late, so a stall can also mark a channel that
+  // earns. `stalls` counts this reward's stalls on the channel and doubles each
+  // new hold; an entry outlives its hold for that, and goes once the channel
+  // earns. Kept while nothing is farmed, and cleared once a different campaign
+  // or reward is farmed.
+  noProgressChannels?: {
+    campaignId: string;
+    rewardId: string;
+    channels: Array<{ login: string; until: string; stalls: number }>;
+  };
   errorChecks?: number;
   retryAfter?: string;
   status: "idle" | "starting" | "watching" | "paused" | "error";
@@ -301,6 +329,8 @@ export type WatchReasonCode =
   | "no_existing_session"
   | "manual_watch"
   | "manual_tab_close"
+  // Inside the daily watch pause window (#1162).
+  | "scheduled_pause"
   | "automation_disabled"
   | "platform_disabled"
   | "authentication_unhealthy"
@@ -353,12 +383,21 @@ export interface WatchTabOptions {
   closureOrigin?: Exclude<TabClosureOrigin, "user">;
 }
 
+// What stopping a watch tab left behind. `still_open` means a tab the
+// extension manages, which the stop asked the browser to close, is still open
+// after the close failed ("Tabs cannot be edited right now"). Its owner must
+// keep it, so the next stop retries the close and nothing opens a replacement
+// beside it (#1162). Releasing a user's own tab always reads as `stopped`.
+export type WatchTabStopOutcome = "stopped" | "still_open";
+
 export interface ManagedPageContextTab {
   platform: Platform;
   tabId: number;
   originUrl: string;
   origin: string;
   ownedByExtension: true;
+  // A temporary tab that needs cleanup before replacement.
+  cleanupPending?: true;
   lastFallbackAt?: string;
   fallbackHost?: string;
   backgroundSuccesses?: number;
@@ -388,7 +427,8 @@ export interface ManualWatchState {
 
 // The one live strategy that ranks every campaign no pin or favourite game
 // already placed. A strategy is always in effect: which campaigns are farmed at
-// all is the reward filter's per-group choice (#932), not a mode.
+// all is the reward filter's per-group choice (#932), not a mode. Reward type
+// order is the reward filter's kindOrder, applied before the strategy.
 export type PriorityMode = "ending_soonest" | "lowest_availability";
 
 // Per-platform reward filter: which reward kinds a platform farms, and how
@@ -408,6 +448,10 @@ export interface RewardFilter {
   // other lists (it replaced farmPinnedOnly in schema 12).
   pinnedKinds: RewardKind[];
   favouriteKinds: RewardKind[];
+  // Reward type order (#1189): when set, campaigns that are not pinned go
+  // first by the best reward kind they can earn now, in this order, before
+  // the live strategy. Absent means off. It holds every kind the platform has.
+  kindOrder?: RewardKind[];
 }
 export type RewardFilterMiss = "kind" | "subscription";
 
@@ -624,6 +668,7 @@ export interface EngineSettings {
   priorityMode: PriorityMode;
   platform: PlatformSettingsByPlatform;
   compatibility: CompatibilitySettings;
+  twitchExtensions: TwitchExtensionsSettings;
   offlineRetryLimit: number;
   // Consecutive failed tabless heartbeats before falling back to a watch tab.
   tablessFallbackFailureLimit: number;
@@ -640,6 +685,17 @@ export interface EngineSettings {
   // Kill switch for the critical-failure detector and its popup prompt. On by
   // default; thresholds themselves are fixed constants in core.
   criticalFailurePromptEnabled: boolean;
+  // The optional daily window when watching pauses on every platform (#1162).
+  // See watchPauseSchedule.ts for its time-zone and daylight-saving rules.
+  watchPauseSchedule: WatchPauseSchedule;
+  // The notification channels that also receive the reward and no-drops
+  // alerts (#1214), one entry per channel in notificationChannels.ts, such as
+  // `discord.webhookUrl` ("" for off). Only hosts that declare the
+  // notificationChannels capability (the command-line ones) send to them. A
+  // channel's setup is a credential, so the whole block is never exported,
+  // never imported, and its secret fields are masked wherever a host prints
+  // settings.
+  notifications: NotificationSettings;
 }
 
 // The browser extension's full settings schema: the engine contract plus the
@@ -700,7 +756,6 @@ export interface TwitchExtensionsSettings {
 }
 
 export interface ExtensionSettings extends EngineSettings {
-  twitchExtensions: TwitchExtensionsSettings;
   // Number of committed Kick scheduler cycles using direct background fetches
   // required before an extension-owned fallback page is closed.
   kickPageContextRecoverySuccesses: number;
@@ -722,6 +777,16 @@ export interface ExtensionSettings extends EngineSettings {
   // gating it behind a toggle *inside that popup* would only ever reach the
   // people who already open it comfortably.
   showInPagePanel: boolean;
+}
+
+// A reward claim Lurkloot keeps after it deleted the campaign.
+export type ClaimedRewardRecord = Pick<DropReward, "id" | "claimKey" | "claimId">;
+
+// A campaign the user removed from Completed (#1238): its id, and the claims
+// that tell it is finished should the platform stop reporting them.
+export interface RemovedCampaign {
+  id: string;
+  claimed: ClaimedRewardRecord[];
 }
 
 export interface SchedulerState {
@@ -755,8 +820,15 @@ export interface SchedulerState {
   // stamp (independent of challenge claiming) and shown beside the platform's
   // switch. `progress` is the last good read: a failed poll only moves the stamp.
   accountProgress?: Partial<Record<Platform, AccountProgressPoll>>;
+  // Whether each Watchlist channel is live, read on its own job for the
+  // Watchlist's badges. Display only: farming never reads it.
+  watchlistStatus?: Partial<Record<Platform, WatchlistStatusPoll>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
   campaigns: Record<Platform, DropCampaign[]>;
+  // Campaigns the user removed from Completed for good. While one is finished
+  // or expired it is never stored in `campaigns` again. Kept through a reset of
+  // Lurkloot, and never pruned: a pruned one would come back.
+  removedCampaigns?: Partial<Record<Platform, RemovedCampaign[]>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak maintenance attempts (#897). Runtime only: never exported
   // with the settings, pruned on every write.
@@ -770,7 +842,7 @@ export interface SchedulerState {
 // Account progress is whatever a platform itself tracks for the viewer, so each
 // platform gets its own member with its own semantics; nothing outside that
 // platform's adapter and its popup view reads the fields. Kick: the global
-// viewer level earned by watch time, and the daily watch streak.
+// viewer level earned by watch time, and the daily streak.
 export interface KickAccountProgress {
   platform: "kick";
   level: number;
@@ -778,10 +850,73 @@ export interface KickAccountProgress {
   progressXp: number;
   xpToNextLevel: number;
   // Undefined when the streak could not be read; the level still stands.
-  streakDays?: number;
+  streak?: KickStreak;
+  // Today's streak-keeping reward. Undefined when it could not be read.
+  dailyReward?: KickDailyReward;
+}
+
+// One day of Kick's streak window, as Kick reports it: "claimed" and
+// "recharged" days are kept, "pending" is today before its reward is claimed,
+// "future" is still ahead, and "missing" is a day that was lost.
+export type KickStreakDayStatus = "claimed" | "recharged" | "pending" | "future" | "missing";
+
+export interface KickStreakDay {
+  // The day's place in the run (Kick's streak_number).
+  number: number;
+  status: KickStreakDayStatus;
+}
+
+// Kick's daily streak (web.kick.com/api/v1/gamification/streak). A day is kept
+// by claiming the daily reward; a recharge can save a run after missed days.
+export interface KickStreak {
+  // Kick's current_streak: the days in the run, today's only once it is claimed.
+  length: number;
+  // Kick's current window, padded with upcoming days to its full width.
+  days: KickStreakDay[];
+  // Recharges the account holds.
+  recharges: number;
+  // The day before today was missed, so the run ends unless it is recharged.
+  broken: boolean;
+  // Days a recharge would restore, when Kick offers one now.
+  rechargeableDays?: number;
+}
+
+// The daily challenge whose claim keeps the streak, read from Kick's challenge
+// list (contributes_to_streak).
+export interface KickDailyReward {
+  // Watch minutes counted toward it today, and the minutes it needs.
+  progressMinutes: number;
+  thresholdMinutes: number;
+  claimed: boolean;
 }
 
 export type PlatformAccountProgress = KickAccountProgress;
+
+// One Watchlist channel's stream, as the platform reported it.
+export interface WatchlistChannelStatus {
+  live: boolean;
+  displayName?: string;
+  categoryName?: string;
+  viewerCount?: number;
+}
+
+export interface WatchlistChannelStatusEntry {
+  // When the channel was last asked about, answered or not.
+  checkedAt: string;
+  // The last answer. Unset when the channel has not been answered yet, or its
+  // last answer is too old to show: the row then shows no badge rather than a
+  // guess.
+  status?: WatchlistChannelStatus;
+  // When `status` was read.
+  fetchedAt?: string;
+}
+
+export interface WatchlistStatusPoll {
+  // Stamped on every attempt, so a failing read is retried on the next interval.
+  lastCheckedAt: string;
+  // Keyed by lowercase login; only channels still in the Watchlist.
+  channels: Record<string, WatchlistChannelStatusEntry>;
+}
 
 export interface AccountProgressPoll {
   // Stamped on every attempt, so a failing endpoint is retried on the next
@@ -860,4 +995,13 @@ export interface WatchStreakState {
   // Whether this host can observe the streak payout at all, as of the last
   // tick. Undefined until a tick has run.
   observerAvailable?: boolean;
+  // What Lurkloot saw of each maintained channel, per local day, kept for
+  // WATCH_STREAK_HISTORY_DAYS after the attempts themselves are pruned. Keyed
+  // by lowercased login, then YYYY-MM-DD. A record of Lurkloot's own attempts,
+  // not the platform's streak count.
+  history?: Record<string, Record<string, WatchStreakDayOutcome>>;
 }
+
+// One channel's day in the streak history: "credited" when any attempt that
+// day was paid out, "missed" when attempts that day ended without a payout.
+export type WatchStreakDayOutcome = "credited" | "missed";

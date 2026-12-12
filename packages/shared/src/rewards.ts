@@ -164,22 +164,21 @@ export const campaignRequiresSubscription = (campaign: Pick<DropCampaign, "rewar
   campaign.rewards.some(rewardRequiresSubscription);
 
 // Badges (#731). A reward is a badge only when the platform typed one of its
-// benefits BADGE; names and requirements never decide it, and a benefit with no
-// type stays unclassified. A campaign stored before `benefits` existed has only
-// its first benefit's type, which classifies it until the next refresh.
+// benefits a badge; names and requirements never decide it, and a benefit with
+// no type stays unclassified.
 export function rewardBadgeBenefit(
-  reward: Pick<DropReward, "benefits" | "benefitType" | "name" | "imageUrl">,
+  reward: Pick<DropReward, "benefits">,
 ): RewardBenefit | undefined {
-  if (reward.benefits)
-    return reward.benefits.find((benefit) => benefit.distributionType === "BADGE");
-  return reward.benefitType === "BADGE"
-    ? { name: reward.name, imageUrl: reward.imageUrl, distributionType: "BADGE" }
-    : undefined;
+  return reward.benefits?.find((benefit) => benefit.type === "badge");
 }
 
-export const isBadgeReward = (
-  reward: Pick<DropReward, "benefits" | "benefitType" | "name" | "imageUrl">,
-): boolean => rewardBadgeBenefit(reward) !== undefined;
+export const isBadgeReward = (reward: Pick<DropReward, "benefits">): boolean =>
+  rewardBadgeBenefit(reward) !== undefined;
+
+// A reward that hands out a code to redeem on the game's own site, which the
+// platform keeps in the user's drops inventory (#1073).
+export const isCodeReward = (reward: Pick<DropReward, "benefits">): boolean =>
+  reward.benefits?.some((benefit) => benefit.type === "code") ?? false;
 
 // Subscription marks (docs/superpowers/specs/2026-10-03-subscription-marks-design.md).
 // A mark is the user's word that a subscription reward's subscription was made.

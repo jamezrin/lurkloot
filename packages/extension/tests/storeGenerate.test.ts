@@ -1,8 +1,8 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readBundle, stampBundle } from "@lurkloot/store-sync";
+import { readBundle, stampBundle } from "cws-listing-sync";
 
 // The generators drive a real browser against a real build. Everything around
 // that is tested here with a page that only writes the file it was asked for.

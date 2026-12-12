@@ -23,7 +23,7 @@ const FORBIDDEN = /\b(?:import|require)\b[^\n]*["'](wxt(?:\/[^"']*)?|webextensio
 const HISTORY_API =
   /\b(?:ActivityPage|DiagnosticsExport|getActivity|exportDiagnostics|clearActivity|activityStorage)\b/;
 const FULL_RUNTIME_MESSAGE = /\bRuntimeMessage\b/;
-const BROWSER_COOKIE_API = /\b(?:browser|chrome)\.cookies\b/;
+const BROWSER_API = /\b(?:browser|chrome)\s*(?:\?\.|\.|\[)/;
 const EXTENSION_IMPORT =
   /\b(?:import|require)\b[^\n]*["'][^"']*packages\/extension|\b(?:import|require)\b[^\n]*["'][^"']*extension\/src/;
 // Diagnostics are the English-only surface a user pastes into a bug report, and
@@ -62,15 +62,15 @@ describe("@lurkloot/core browser-free boundary", () => {
     ).toEqual([]);
   });
 
-  it("keeps browser cookie access and extension modules outside core", () => {
+  it("keeps WebExtension API access and extension modules outside core", () => {
     const offenders = tsFiles(coreSrc).filter((file) => {
       const source = readFileSync(file, "utf8");
       const code = source.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-      return BROWSER_COOKIE_API.test(code) || EXTENSION_IMPORT.test(code);
+      return BROWSER_API.test(code) || EXTENSION_IMPORT.test(code);
     });
     expect(
       offenders,
-      `core must not access browser cookies or extension modules; offending files:\n${offenders.join("\n")}`,
+      `core must not access WebExtension APIs or extension modules; offending files:\n${offenders.join("\n")}`,
     ).toEqual([]);
   });
 
@@ -94,5 +94,46 @@ describe("@lurkloot/core browser-free boundary", () => {
       .join("\n");
     expect(controller).toContain("CredentialAvailability");
     expect(controller).not.toMatch(/auth-token|session_token|unique_id|cookie\.value/);
+  });
+
+  describe("notification channels (#1214)", () => {
+    const relative = (file: string) => file.slice(coreSrc.length + 1).replaceAll("\\", "/");
+    const source = (path: string) => readFileSync(join(coreSrc, path), "utf8");
+
+    it("reads the notifications port in the delivery owner only", () => {
+      // The only requests the engine makes that are not to a platform: the
+      // owner passes the port's fetch to an adapter, which builds every URL.
+      const users = tsFiles(coreSrc)
+        .filter((file) =>
+          /\b(?:ports\.)?notifications(?:!|\?)?\.fetch\b|\bport(?:!|\?)?\.fetch\b/.test(
+            readFileSync(file, "utf8"),
+          ),
+        )
+        .map(relative)
+        .sort();
+      expect(users).toEqual(["background/notifications.ts"]);
+    });
+
+    it("never reads an error's message under notifications/", () => {
+      // An outcome must not carry a URL or a token, and a fetch error's
+      // message can quote the URL.
+      const files = tsFiles(join(coreSrc, "notifications"));
+      expect(files.length).toBeGreaterThan(0);
+      for (const file of files) {
+        expect(readFileSync(file, "utf8"), relative(file)).not.toMatch(
+          /\b(?:error|err|reason|cause)\??\.message\b/,
+        );
+      }
+    });
+
+    it("keeps every service behind its adapter", () => {
+      for (const path of [
+        "background/notifications.ts",
+        "notifications/types.ts",
+        "background/reporting.ts",
+      ]) {
+        expect(source(path), path).not.toMatch(/discord/i);
+      }
+    });
   });
 });

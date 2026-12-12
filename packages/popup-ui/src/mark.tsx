@@ -4,13 +4,16 @@ import * as React from "react";
  * on the Twitch-purple to Kick-green tile — drawn inline from
  * packages/extension/public/logo-ring.svg. Ids come from useId, so two popups —
  * or the site demo's shadow root beside the page — never resolve each other's
- * gradients. */
+ * gradients. `turning` sends the progress ring round, for a page still loading;
+ * with reduced motion it is the still icon. */
 export function LurklootMark({
   size = 24,
   className,
+  turning = false,
 }: {
   size?: number;
   className?: string;
+  turning?: boolean;
 }): React.ReactElement {
   const id = React.useId().replace(/:/g, "");
   const tile = `${id}-tile`;
@@ -48,6 +51,7 @@ export function LurklootMark({
       <g filter={`url(#${shadow})`}>
         <circle cx="64" cy="64" r="34" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="9" />
         <path
+          className={turning ? "lurk-mark-turning" : undefined}
           d="M64 30 A34 34 0 1 1 36.2 83.9"
           stroke={`url(#${glyph})`}
           strokeWidth="9"

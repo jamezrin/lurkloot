@@ -6,7 +6,7 @@
     "message": "Lurkloot - Twitch & Kick 드롭 파밍"
   },
   "extensionDescription": {
-    "message": "일반 브라우저 세션, 보이는 음소거 탭, 선택적 저자원 모드로 Twitch와 Kick 드롭을 파밍합니다."
+    "message": "Twitch와 Kick의 드롭을 자동으로 파밍합니다. 방송을 골라 진행 상황을 추적하고, 다른 일을 하는 동안 보상을 받습니다."
   },
   "toolbarTitleOff": {
     "message": "파밍 꺼짐"
@@ -149,6 +149,9 @@
   "queueSkippedByFilter": {
     "message": "$1 — 보상 필터 밖"
   },
+  "queueSkippedGuide": {
+    "message": "캠페인을 건너뛰는 이유는?"
+  },
   "queueActionRequired": {
     "message": "조치 필요"
   },
@@ -200,6 +203,15 @@
   "completedEmptyExpired": {
     "message": "끝까지 완료하지 못한 캠페인이 여기에 표시됩니다."
   },
+  "completedRemove": {
+    "message": "영구 삭제"
+  },
+  "completedRemoveAll": {
+    "message": "모두 삭제"
+  },
+  "completedRemoveAllConfirm": {
+    "message": "모두 영구 삭제할까요?"
+  },
   "settingsTitle": {
     "message": "설정"
   },
@@ -208,15 +220,6 @@
   },
   "settingsSearchNoResults": {
     "message": "“$1”과(와) 일치하는 설정이 없습니다."
-  },
-  "settingsPlatformSettings": {
-    "message": "$1 설정"
-  },
-  "settingsShowAdvancedTitle": {
-    "message": "고급 설정 표시"
-  },
-  "settingsSectionJumpNavLabel": {
-    "message": "섹션으로 이동"
   },
   "settingsSectionAdvancedActions": {
     "message": "고급 작업"
@@ -227,9 +230,6 @@
   "activityTitle": {
     "message": "활동"
   },
-  "activeStatus": {
-    "message": "활성"
-  },
   "pausedStatus": {
     "message": "일시 중지됨"
   },
@@ -239,17 +239,14 @@
   "openInventory": {
     "message": "인벤토리 열기"
   },
-  "openActivity": {
-    "message": "활동 열기"
+  "openGuide": {
+    "message": "사용자 가이드"
   },
-  "closeActivity": {
-    "message": "활동 닫기"
+  "openInTab": {
+    "message": "탭에서 열기"
   },
   "openSettings": {
     "message": "설정 열기"
-  },
-  "closeSettings": {
-    "message": "설정 닫기"
   },
   "back": {
     "message": "뒤로"
@@ -257,8 +254,8 @@
   "loading": {
     "message": "로딩 중"
   },
-  "dropsTab": {
-    "message": "Drops"
+  "windowLoading": {
+    "message": "드롭 로딩 중…"
   },
   "watchlistTab": {
     "message": "시청 목록"
@@ -414,7 +411,7 @@
     "message": "Twitch 익스텐션"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel이나 Fortnite처럼 일부 게임은 Twitch 익스텐션을 통해 보상을 줍니다. 각각을 켜면 이런 보상도 파밍할 수 있습니다."
+    "message": "NoPixel처럼 일부 게임은 Twitch 익스텐션을 통해 보상을 줍니다. 각각을 켜면 이런 보상도 파밍할 수 있습니다."
   },
   "tourKickProgressTitle": {
     "message": "Kick 레벨"
@@ -458,9 +455,6 @@
   "campaignSearchNoResults": {
     "message": "“$1”과(와) 일치하는 캠페인이 없습니다."
   },
-  "closeSearch": {
-    "message": "검색 닫기"
-  },
   "search": {
     "message": "검색"
   },
@@ -502,9 +496,6 @@
   },
   "notLinked": {
     "message": "연결되지 않음"
-  },
-  "subscriptionCampaigns": {
-    "message": "구독 캠페인"
   },
   "subscriptionRequired": {
     "message": "구독 필요"
@@ -584,9 +575,6 @@
   "finished": {
     "message": "완료"
   },
-  "completedCampaigns": {
-    "message": "완료됨"
-  },
   "upcomingPill": {
     "message": "예정"
   },
@@ -656,9 +644,6 @@
   "viewerCount": {
     "message": "시청자 $1명"
   },
-  "settingsGeneralTitle": {
-    "message": "일반 설정"
-  },
   "settingsGeneralDescription": {
     "message": "언어, 시작, 팝업 동작."
   },
@@ -676,9 +661,6 @@
   },
   "autoStartDescription": {
     "message": "확장 프로그램이 로드되면 바로 파밍을 시작합니다."
-  },
-  "notificationsTitle": {
-    "message": "알림"
   },
   "notificationsDescription": {
     "message": "보상을 받을 수 있거나 캠페인이 끝날 때 알립니다."
@@ -698,8 +680,35 @@
   "noDropsLeftDescription": {
     "message": "활성 캠페인이 모두 소진되면 알립니다."
   },
-  "dropsSettingsTitle": {
-    "message": "Drops"
+  "notificationChannelDiscordTitle": {
+    "message": "Discord 웹후크"
+  },
+  "notificationChannelDiscordDescription": {
+    "message": "위의 알림을 Discord 채널에도 게시합니다. 채널의 연동 설정에서 웹후크 URL을 붙여넣거나 비워 두세요. URL을 가진 사람은 누구나 이 채널에 메시지를 게시할 수 있습니다."
+  },
+  "notificationChannelDiscordWebhookUrlInvalid": {
+    "message": "Discord 웹후크 URL이 아닙니다. 채널의 연동 설정에서 복사하세요. URL은 https://discord.com/api/webhooks/ 로 시작합니다."
+  },
+  "notificationChannelTestButton": {
+    "message": "테스트 전송"
+  },
+  "notificationChannelTestSent": {
+    "message": "테스트 메시지를 보냈습니다. 채널을 확인하세요."
+  },
+  "notificationChannelDiscordUnauthorized": {
+    "message": "Discord가 이 웹후크를 더 이상 받지 않습니다. 삭제되었을 수 있습니다. 새 URL을 붙여넣으세요."
+  },
+  "notificationChannelTestRateLimited": {
+    "message": "$1: 메시지 전송이 제한되고 있습니다. 나중에 다시 시도하세요."
+  },
+  "notificationChannelTestUnreachable": {
+    "message": "$1에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요."
+  },
+  "notificationChannelTestFailed": {
+    "message": "$1: 테스트 메시지를 받아들이지 않았습니다."
+  },
+  "notificationChannelEnvironmentNote": {
+    "message": "Lurkloot이 실행되는 곳의 $1 환경 변수로 설정됩니다. 변경하려면 그곳에서 수정하세요."
   },
   "dropsSettingsDescription": {
     "message": "수령, 자격, 우선순위, 캠페인 표시."
@@ -725,23 +734,11 @@
   "lowAvailabilityFirst": {
     "message": "채널 적음 우선"
   },
-  "watchlistSettingsTitle": {
-    "message": "시청 목록"
-  },
-  "watchlistSettingsDescription": {
-    "message": "적격 드롭이 없을 때 사용하는 대체 채널."
-  },
   "preferKnownChannelsTitle": {
     "message": "팔로우 및 시청 목록 채널 우선"
   },
   "preferKnownChannelsDescription": {
     "message": "여러 채널에서 드롭이 가능할 때, 모르는 채널보다 팔로우하거나 시청 목록에 있는 채널을 선택합니다."
-  },
-  "platformSettingsTitle": {
-    "message": "플랫폼 설정"
-  },
-  "farmingTabsTitle": {
-    "message": "파밍 탭"
   },
   "farmingTabsDescription": {
     "message": "동영상 탭 파밍 제어. 탭 없는 저자원 모드가 켜져 있으면 탭 관련 제어는 비활성화됩니다."
@@ -814,9 +811,6 @@
   },
   "tabAndWindow": {
     "message": "탭 + 창"
-  },
-  "advancedTitle": {
-    "message": "고급"
   },
   "advancedDescription": {
     "message": "무엇을 하는지 알 때만 변경하세요 — 스케줄러와 로깅의 저수준 동작을 제어합니다."
@@ -959,17 +953,8 @@
   "campaignRejectionNoFarmableReward": {
     "message": "이 캠페인에서 지금 파밍할 수 있는 보상이 없습니다."
   },
-  "automationSectionTitle": {
-    "message": "자동화"
-  },
-  "farmOnPlatform": {
-    "message": "$1에서 드롭을 파밍하고 시청 목록 채널을 시청합니다."
-  },
   "enabled": {
     "message": "켜짐"
-  },
-  "watchlistEditHint": {
-    "message": "$1을(를) 선택한 뒤 시청 목록 탭에서 편집하세요."
   },
   "autoClaimChannelPointsTitle": {
     "message": "채널 포인트 자동 수령"
@@ -1064,9 +1049,6 @@
   "includeCategoriesInstruction": {
     "message": "$1에서는 이 카테고리만 파밍합니다."
   },
-  "categoriesToFarm": {
-    "message": "파밍할 카테고리"
-  },
   "noCategoriesSelected": {
     "message": "선택된 카테고리 없음 — $1에서 파밍할 항목이 없습니다. 아래에서 카테고리를 추가하세요."
   },
@@ -1084,15 +1066,6 @@
   },
   "noCategoriesFound": {
     "message": "카테고리를 찾을 수 없습니다."
-  },
-  "alreadyAdded": {
-    "message": "이미 추가됨."
-  },
-  "activityLogLevelsTitle": {
-    "message": "활동 로그 수준"
-  },
-  "activityLogLevelsDescription": {
-    "message": "활동 로그에 기록할 수준을 선택하세요. 오류는 항상 보관됩니다."
   },
   "rewardFilterTitle": {
     "message": "파밍할 보상"
@@ -1138,6 +1111,24 @@
   },
   "rewardKindEmote": {
     "message": "이모트"
+  },
+  "rewardKindOrderTitle": {
+    "message": "보상 유형별로 정렬"
+  },
+  "rewardKindOrderOffHint": {
+    "message": "켜면 원하는 순서대로 일부 보상 유형을 먼저 파밍합니다."
+  },
+  "rewardKindOrderOnHint": {
+    "message": "이 목록에서 위에 있는 유형의 캠페인이 '그다음 기준'보다 먼저 옵니다. 고정된 캠페인과 즐겨찾는 게임의 순서는 여전히 가장 먼저 옵니다."
+  },
+  "rewardKindOrderMoveUp": {
+    "message": "$1 위로 이동"
+  },
+  "rewardKindOrderMoveDown": {
+    "message": "$1 아래로 이동"
+  },
+  "rewardKindOrderMoved": {
+    "message": "$1은(는) 이제 $2번입니다."
   },
   "subscriptionRewardsTitle": {
     "message": "구독 보상"
@@ -1243,6 +1234,24 @@
   },
   "notificationNoDropsLeftMessage": {
     "message": "$1에 파밍할 적격 드롭이 없습니다."
+  },
+  "notificationTestTitle": {
+    "message": "Lurkloot 테스트 메시지"
+  },
+  "notificationTestMessage": {
+    "message": "보상 및 남은 드롭 없음 알림이 이곳에 게시됩니다."
+  },
+  "notificationCampaignEnds": {
+    "message": "$1 종료"
+  },
+  "notificationCampaignEnded": {
+    "message": "$1 종료됨"
+  },
+  "notificationCodeReady": {
+    "message": "코드를 사용할 준비가 됨"
+  },
+  "notificationCodeReadyMessage": {
+    "message": "$2 드롭스 인벤토리에서 $1 코드를 찾으세요."
   },
   "screenshotHeroEyebrow": {
     "message": "Twitch + Kick"
@@ -1421,11 +1430,8 @@
   "cliExportTitle": {
     "message": "헤드리스 CLI"
   },
-  "cliExportDescription": {
-    "message": "이 브라우저의 로그인 세션으로 Lurkloot CLI를 사용해 서버나 Docker에서 드롭 파밍을 실행합니다."
-  },
   "cliExportHint": {
-    "message": "Twitch와 Kick 세션 토큰을 내보내 CLI의 “login --import”가 재사용할 수 있게 합니다. 파일은 비공개로 보관하세요 — 누구든 세션을 사용할 수 있습니다."
+    "message": "Twitch와 Kick 세션 토큰을 내보내 CLI의 “auth import”가 재사용할 수 있게 합니다. 파일은 비공개로 보관하세요 — 누구든 세션을 사용할 수 있습니다."
   },
   "cliExportConfirm": {
     "message": "Twitch와 Kick 세션 토큰이 파일로 다운로드됩니다. 그 파일을 가진 사람은 해당 사이트에서 여러분처럼 행동할 수 있습니다. 계속할까요?"
@@ -1476,7 +1482,7 @@
     "message": "Lurkloot 초기화"
   },
   "factoryResetConfirm": {
-    "message": "파밍을 중지하고 Lurkloot가 연 탭을 닫으며 모든 Lurkloot 데이터를 영구 삭제합니다. Twitch와 Kick 로그인은 유지됩니다."
+    "message": "파밍을 중지하고 Lurkloot가 연 탭을 닫으며 모든 Lurkloot 데이터를 영구 삭제합니다. “완료됨”에서 삭제한 캠페인은 계속 삭제된 상태로 남습니다. Twitch와 Kick 로그인은 유지됩니다."
   },
   "factoryResetCancel": {
     "message": "취소"
@@ -1537,9 +1543,6 @@
   },
   "activitySessionOutside": {
     "message": "세션 밖"
-  },
-  "activitySessionEarlier": {
-    "message": "이전"
   },
   "activitySessionEmpty": {
     "message": "아직 획득한 것이 없습니다. 보상과 포인트는 획득하는 대로 여기에 표시됩니다."
@@ -2147,9 +2150,6 @@
   "campaignRewardsProgress": {
     "message": "보상 $1/$2"
   },
-  "campaignTimeLeft": {
-    "message": "$1 남음"
-  },
   "campaignFactStarts": {
     "message": "시작"
   },
@@ -2239,6 +2239,9 @@
   },
   "rankReasonAvailability": {
     "message": "아래 항목보다 채널 적음"
+  },
+  "rankReasonRewardOrder": {
+    "message": "보상 유형: $1"
   },
   "queueEditFavourites": {
     "message": "편집"
@@ -2333,6 +2336,66 @@
   "watchStreakUnavailable": {
     "message": "연속 시청 불가"
   },
+  "watchlistTabChannels": {
+    "message": "채널"
+  },
+  "watchlistTabStreaks": {
+    "message": "연속 시청"
+  },
+  "watchStreaksNone": {
+    "message": "아직 연속 시청을 유지하는 채널이 없습니다. 아래에서 선택하세요."
+  },
+  "watchStreaksNoChannels": {
+    "message": "연속 시청은 시청 목록의 채널에서 유지됩니다. 먼저 채널을 추가하세요."
+  },
+  "watchStreaksAddChannels": {
+    "message": "채널 추가"
+  },
+  "watchStreaksAvailableTitle": {
+    "message": "연속 시청 유지할 채널"
+  },
+  "watchStreakHistoryTitle": {
+    "message": "시청 연속 기록"
+  },
+  "watchStreakHistoryWindow": {
+    "message": "최근 12주"
+  },
+  "watchStreakHistoryTotal": {
+    "message": "확인됨"
+  },
+  "watchStreakHistoryDayRun": {
+    "message": "연속 일수"
+  },
+  "watchStreakHistoryBestRun": {
+    "message": "최고 기록"
+  },
+  "watchStreakHistoryChannels": {
+    "message": "채널 · $1일"
+  },
+  "watchStreakHistoryDayTip": {
+    "message": "$1: $2 확인됨"
+  },
+  "watchStreakHistoryCellCredited": {
+    "message": "$1: 연속 기록 확인됨"
+  },
+  "watchStreakHistoryCellMissed": {
+    "message": "$1: 확인되지 않음"
+  },
+  "watchStreakHistoryCellNone": {
+    "message": "$1: 유지할 기록 없음"
+  },
+  "watchStreakHistoryRunTip": {
+    "message": "$1 연속 확인됨"
+  },
+  "watchStreakHistoryAtRisk": {
+    "message": "마지막 연속 기록이 확인되지 않았습니다. 그 전에 $1 연속 확인됨"
+  },
+  "watchStreakHistoryNote": {
+    "message": "Twitch 자체 연속 기록 수가 아니라 Lurkloot이 확인한 기록입니다."
+  },
+  "watchStreakHistoryEmpty": {
+    "message": "Lurkloot이 연속 기록을 유지하면 채워집니다."
+  },
   "gamesModeAllDescription": {
     "message": "라이브 드롭이 있는 모든 게임을 차단된 것 제외하고 파밍합니다."
   },
@@ -2366,9 +2429,6 @@
   "gamesNoMoreResults": {
     "message": "다른 게임을 찾을 수 없습니다."
   },
-  "navBeta": {
-    "message": "Beta"
-  },
   "navExtensions": {
     "message": "확장 프로그램"
   },
@@ -2385,7 +2445,31 @@
     "message": "$1 / $2 XP"
   },
   "kickStreakDays": {
-    "message": "$1일 연속 시청"
+    "message": "$1일 연속"
+  },
+  "kickStreakTitle": {
+    "message": "일일 연속"
+  },
+  "kickStreakRecharges": {
+    "message": "재충전: $1"
+  },
+  "kickStreakTodayKept": {
+    "message": "오늘 보상을 받았으므로 오늘도 연속 기록에 포함됩니다."
+  },
+  "kickStreakTodayReady": {
+    "message": "오늘 보상을 받을 수 있습니다. 자동 받기가 켜져 있으면 Lurkloot가 받습니다."
+  },
+  "kickStreakTodayProgress": {
+    "message": "오늘: 연속 기록을 유지하는 일일 보상까지 $1 / $2분 시청"
+  },
+  "kickStreakHint": {
+    "message": "일일 보상을 받으면 Kick이 연속 기록을 유지합니다."
+  },
+  "kickStreakBroken": {
+    "message": "연속 기록이 끊겼습니다. 오늘 보상을 받아 새로 시작하세요."
+  },
+  "kickStreakBrokenRecharge": {
+    "message": "연속 기록이 곧 끊깁니다. Kick에서 재충전을 사용해 빠진 날($1)을 복구하세요."
   },
   "rewardRepeatProgress": {
     "message": "$2일 중 $1일차"
@@ -2407,6 +2491,9 @@
   },
   "rewardLanesOwnedOnly": {
     "message": "진화 라인은 이미 보유한 배지만 진화시킬 수 있습니다. 해당 배지가 없으면 시청해도 아무것도 얻을 수 없습니다."
+  },
+  "rewardLaneSelectFailed": {
+    "message": "해당 라인을 장착하지 못했습니다."
   },
   "activityNoHistoryTitle": {
     "message": "여기에는 활동 기록이 없습니다"
@@ -2504,6 +2591,24 @@
   "appTwitchBrowserLoginFallbackBody": {
     "message": "twitch.tv는 거의 즉시 주소 표시줄에서 그 부분을 제거할 수 있습니다. 로그인하기 전에 브라우저 개발자 도구를 열고 Network 탭으로 이동한 뒤 Preserve log를 켜세요. 그다음 로그인하고 access_token으로 필터링한 뒤 id.twitch.tv 리디렉션의 location 헤더를 복사하세요. 대신 그것을 여기에 붙여넣으세요."
   },
+  "appTwitchSignInWindowStep": {
+    "message": "열리는 창에서 Twitch에 로그인하세요. 완료되면 창이 자동으로 닫힙니다."
+  },
+  "appTwitchSignInWindowOpen": {
+    "message": "Twitch 로그인"
+  },
+  "appTwitchSignInWindowWaiting": {
+    "message": "로그인을 마칠 때까지 기다리는 중…"
+  },
+  "appTwitchSignInWindowCancelled": {
+    "message": "로그인을 마치기 전에 로그인 창이 닫혔습니다."
+  },
+  "appTwitchSignInWindowUnreadable": {
+    "message": "이 시스템에서 로그인 창이 Twitch의 응답을 읽을 수 없었습니다. 대신 아래 단계를 사용하세요."
+  },
+  "appTwitchSignInWindowPasteInstead": {
+    "message": "대신 주소 붙여넣기"
+  },
   "appTwitchDeviceLoginTitle": {
     "message": "코드로 로그인"
   },
@@ -2600,6 +2705,18 @@
   "appDismiss": {
     "message": "닫기"
   },
+  "appDesktopUpdateReady": {
+    "message": "Lurkloot $1 설치할 준비가 되었습니다."
+  },
+  "appDesktopUpdateRestart": {
+    "message": "재시작하여 업데이트"
+  },
+  "appDesktopUpdateInstalling": {
+    "message": "Lurkloot $1을(를) 설치하는 중입니다. 완료되면 다시 시작됩니다."
+  },
+  "appDesktopUpdateFailed": {
+    "message": "Lurkloot $1을(를) 다운로드할 수 없습니다. 나중에 다시 시도하세요."
+  },
   "appTokenTitle": {
     "message": "액세스 토큰"
   },
@@ -2614,5 +2731,50 @@
   },
   "appTokenSubmit": {
     "message": "계속"
+  },
+  "watchPauseTitle": {
+    "message": "일일 시청 일시 중지"
+  },
+  "watchPauseDescription": {
+    "message": "매일 같은 시간에 Twitch와 Kick 시청을 멈춥니다. 보상은 계속 수령하며, 일시 중지가 끝나면 파밍이 자동으로 재개됩니다."
+  },
+  "watchPauseStartLabel": {
+    "message": "시작"
+  },
+  "watchPauseEndLabel": {
+    "message": "종료"
+  },
+  "watchPauseTimeZoneLabel": {
+    "message": "시간대"
+  },
+  "watchPauseOvernightHint": {
+    "message": "다음 날 종료됩니다."
+  },
+  "watchPauseInvalidTime": {
+    "message": "01:30과 같은 시간을 입력하세요."
+  },
+  "watchPauseSameTime": {
+    "message": "시작 시간과 종료 시간은 달라야 합니다."
+  },
+  "watchPauseInvalidTimeZone": {
+    "message": "Europe/Madrid 또는 UTC 같은 시간대를 입력하세요."
+  },
+  "watchPauseActiveNow": {
+    "message": "지금 일시 중지 중이며, $1에 재개됩니다."
+  },
+  "watchPauseNextStart": {
+    "message": "다음 일시 중지는 $1입니다."
+  },
+  "automationPausedSchedule": {
+    "message": "일일 일시 중지"
+  },
+  "scheduledPauseResumeDetail": {
+    "message": "$1에 파밍이 재개됩니다."
+  },
+  "scheduledPauseDetail": {
+    "message": "일일 일시 중지가 끝나면 파밍이 재개됩니다."
+  },
+  "activityReasonScheduledPause": {
+    "message": "일일 시청 일시 중지"
   }
 }

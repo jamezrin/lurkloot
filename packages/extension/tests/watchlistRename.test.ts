@@ -21,7 +21,7 @@ const OLD_PLATFORM = {
   },
 };
 
-function expectCarriedOver(settings: ReturnType<typeof mergeSettings>) {
+function expectCarriedOver(settings: Pick<ReturnType<typeof mergeSettings>, "platform">) {
   expect(settings.platform.twitch.watchlistChannels).toEqual(["alpha", "beta"]);
   expect(settings.platform.twitch.watchlistStreakChannels).toEqual(["beta"]);
   expect(settings.platform.twitch.watchSourcePriority).toEqual([

@@ -10,12 +10,13 @@ import { openHttpsLink } from "./links";
 import { ImageWithFallback, Pill } from "./primitives";
 import {
   buildActivityTimeline,
-  formatActivityEvent,
+  formatActivityEventSegments,
   groupTimelineByDay,
   type TimelineBlock,
 } from "./activity.logic";
 import { buildRewardView, type RewardView } from "./activityRewards";
 import type { TFunction } from "./types";
+import { dateTimeFormat, numberFormat, relativeTimeFormat } from "./intlFormat";
 
 const RARITY_BORDER: Record<string, string> = {
   common: "border-zinc-400",
@@ -36,33 +37,47 @@ const RARITY_TEXT: Record<string, string> = {
 };
 
 // A compact one-line activity row: status entries and the diagnostics view.
-export function CompactActivityRow({
+// Memoised, like the other rows: the stream keeps an unchanged row's object
+// across polls, so a poll only renders the rows that are new or changed.
+export const CompactActivityRow = React.memo(function CompactActivityRow({
   event,
   ...props
 }: { event: ActivityHistoryRecord } & React.HTMLAttributes<HTMLLIElement>): React.ReactElement {
   const t = useT();
   return (
-    <li className="flex items-start gap-2 px-2.5 py-1.5 text-[11px] leading-snug" {...props}>
+    <li className="flex items-start gap-2 px-2.5 py-1.5 text-body leading-snug" {...props}>
       <span
         className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
         style={{ backgroundColor: EVENT_LEVEL_COLOR[event.level] }}
       />
-      <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+      <span className="shrink-0 font-mono text-meta text-zinc-400">
         {formatEventTime(event.at)}
       </span>
       <span className="min-w-0 break-words text-zinc-600 dark:text-zinc-300">
-        {formatActivityEvent(event, t)}
+        {formatActivityEventSegments(event, t).map((segment, index) =>
+          segment.emphasis ? (
+            <b
+              key={index}
+              data-activity-name
+              className="font-semibold text-zinc-800 dark:text-zinc-100"
+            >
+              {segment.text}
+            </b>
+          ) : (
+            <React.Fragment key={index}>{segment.text}</React.Fragment>
+          ),
+        )}
       </span>
     </li>
   );
-}
+});
 
 function formatClock(at: string): string {
-  return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return dateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
 }
 
 function formatDay(at: string): string {
-  return new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+  return dateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(at));
 }
 
 function pointsTotal(summary: FarmingSessionSummary): number {
@@ -75,7 +90,7 @@ function rewardTotal(summary: FarmingSessionSummary, rows: number): number {
 }
 
 function formatNumber(value: number): string {
-  return value.toLocaleString();
+  return numberFormat(undefined).format(value);
 }
 
 const REASON_KEYS: Record<string, string> = {
@@ -109,13 +124,17 @@ function Totals({ summary, rewards }: { summary: FarmingSessionSummary; rewards:
   return (
     <div className="mb-1.5 flex gap-1.5">
       {shown.map(([value, key]) => (
-        <div key={key} className="flex-1 rounded-lg bg-zinc-100/80 px-2 py-1 dark:bg-zinc-800/70">
-          <div className="text-[13px] font-bold tabular-nums text-zinc-800 dark:text-zinc-100">
+        // Capped, so on a wide page a lone total is a tile, not a bar.
+        <div
+          key={key}
+          className="min-w-0 max-w-[14rem] flex-1 basis-0 rounded-lg bg-zinc-100/80 px-2 py-1 dark:bg-zinc-800/70"
+        >
+          <div className="text-title font-bold tabular-nums text-zinc-800 dark:text-zinc-100">
             <bdi dir="ltr">
               {key === "activityTotalPoints" ? `+${formatNumber(value)}` : formatNumber(value)}
             </bdi>
           </div>
-          <div className="text-[9.5px] text-zinc-500 dark:text-zinc-400">{t(key)}</div>
+          <div className="text-micro text-zinc-500 dark:text-zinc-400">{t(key)}</div>
         </div>
       ))}
     </div>
@@ -124,7 +143,7 @@ function Totals({ summary, rewards }: { summary: FarmingSessionSummary; rewards:
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-1 mt-2 text-[9.5px] font-semibold uppercase tracking-wide text-zinc-400">
+    <p className="mb-1 mt-2 text-micro font-semibold uppercase tracking-wide text-zinc-400">
       {children}
     </p>
   );
@@ -185,7 +204,7 @@ function RewardArt({ view }: { view: RewardView }) {
   );
 }
 
-function RewardRow({ event }: { event: ActivityHistoryRecord }) {
+const RewardRow = React.memo(function RewardRow({ event }: { event: ActivityHistoryRecord }) {
   const t = useT();
   const runtime = React.useContext(PopupRuntimeContext);
   const view = buildRewardView(event, t);
@@ -193,7 +212,7 @@ function RewardRow({ event }: { event: ActivityHistoryRecord }) {
   return (
     <li
       data-activity-reward-layout={view.layout}
-      className="flex items-center gap-2 py-1 text-[11px] leading-snug"
+      className="flex items-center gap-2 py-1 text-body leading-snug"
     >
       <RewardArt view={view} />
       <div className="min-w-0 flex-1">
@@ -201,12 +220,20 @@ function RewardRow({ event }: { event: ActivityHistoryRecord }) {
           <p className="min-w-0 truncate font-semibold text-zinc-700 dark:text-zinc-200">
             {view.title}
           </p>
-          <time className="ms-auto shrink-0 font-mono text-[10px] text-zinc-400">
+          <time className="ms-auto shrink-0 font-mono text-meta text-zinc-400">
             {formatClock(event.at)}
           </time>
         </div>
-        {view.subtitle ? (
-          <p className="truncate text-zinc-500 dark:text-zinc-400">{view.subtitle}</p>
+        {view.subtitleLead || view.subtitle ? (
+          <p className="truncate text-zinc-500 dark:text-zinc-400">
+            {view.subtitleLead ? (
+              <b data-activity-name className="font-semibold text-zinc-700 dark:text-zinc-200">
+                {view.subtitleLead}
+              </b>
+            ) : null}
+            {view.subtitleLead && view.subtitle ? " · " : null}
+            {view.subtitle}
+          </p>
         ) : null}
         {view.chips.length > 0 ? (
           <div className="mt-0.5 flex flex-wrap gap-1">
@@ -237,9 +264,9 @@ function RewardRow({ event }: { event: ActivityHistoryRecord }) {
       ) : null}
     </li>
   );
-}
+});
 
-function PointsRow({ tally }: { tally: TallyEntry }) {
+const PointsRow = React.memo(function PointsRow({ tally }: { tally: TallyEntry }) {
   const t = useT();
   const name =
     tally.subject.name ?? tally.subject.login ?? t("activityChannelId", tally.subject.id);
@@ -247,7 +274,7 @@ function PointsRow({ tally }: { tally: TallyEntry }) {
   return (
     <li
       data-activity-points-channel={tally.subject.id}
-      className="flex items-center gap-2 border-t border-zinc-200/70 py-1.5 text-[11px] first:border-t-0 dark:border-zinc-800"
+      className="flex items-center gap-2 border-t border-zinc-200/70 py-1.5 text-body first:border-t-0 @3xl:nth-2:border-t-0 dark:border-zinc-800"
     >
       <div className="h-[22px] w-[22px] shrink-0 overflow-hidden rounded-full bg-[var(--accent-softer)]">
         <ImageWithFallback
@@ -255,8 +282,8 @@ function PointsRow({ tally }: { tally: TallyEntry }) {
           alt=""
           fit="cover"
           fallback={
-            <span className="flex h-full w-full items-center justify-center text-[10px] font-bold text-[var(--accent-text)]">
-              {name.charAt(0).toLocaleUpperCase()}
+            <span className="flex h-full w-full items-center justify-center text-meta font-bold text-[var(--accent-text)]">
+              {name.slice(0, 2).toLocaleUpperCase()}
             </span>
           }
         />
@@ -278,7 +305,7 @@ function PointsRow({ tally }: { tally: TallyEntry }) {
       </span>
     </li>
   );
-}
+});
 
 function StatusSection({ rows }: { rows: ActivityHistoryRecord[] }) {
   const t = useT();
@@ -291,7 +318,7 @@ function StatusSection({ rows }: { rows: ActivityHistoryRecord[] }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-wide text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+        className="flex items-center gap-1 text-micro font-semibold uppercase tracking-wide text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
       >
         <Chevron size={11} className="rtl:-scale-x-100" aria-hidden="true" />
         {t("activitySectionStatus", String(rows.length))}
@@ -317,10 +344,7 @@ function BlockBody({ block, summary }: { block: TimelineBlock; summary?: Farming
     <>
       {summary && !empty ? <Totals summary={summary} rewards={block.rewards.length} /> : null}
       {empty ? (
-        <p
-          data-activity-session-empty
-          className="py-1 text-[11px] text-zinc-500 dark:text-zinc-400"
-        >
+        <p data-activity-session-empty className="py-1 text-body text-zinc-500 dark:text-zinc-400">
           {t("activitySessionEmpty")}
         </p>
       ) : null}
@@ -328,7 +352,9 @@ function BlockBody({ block, summary }: { block: TimelineBlock; summary?: Farming
         <>
           {/* Labelled only beside a session's points; elsewhere rewards are all there is. */}
           {summary ? <SectionLabel>{t("activitySectionRewards")}</SectionLabel> : null}
-          <ul className="space-y-0.5">
+          {/* Wide (a window frame's page), rows go two to a line, so a
+            name and its amount stay close instead of a page width apart. */}
+          <ul className="@3xl:grid @3xl:grid-cols-2 @3xl:gap-x-6 space-y-0.5 @3xl:space-y-0">
             {block.rewards.map((event) => (
               <RewardRow key={event.id} event={event} />
             ))}
@@ -338,7 +364,7 @@ function BlockBody({ block, summary }: { block: TimelineBlock; summary?: Farming
       {tallies.length > 0 ? (
         <>
           <SectionLabel>{t("activitySectionPoints")}</SectionLabel>
-          <ul>
+          <ul className="@3xl:grid @3xl:grid-cols-2 @3xl:gap-x-6">
             {tallies.map((tally) => (
               <PointsRow key={`${tally.kind}:${tally.subject.id}`} tally={tally} />
             ))}
@@ -375,10 +401,10 @@ function SessionBlock({ block }: { block: Extract<TimelineBlock, { type: "sessio
         className="flex w-full items-center gap-1.5 text-start"
       >
         <Chevron size={12} className="shrink-0 text-zinc-400 rtl:-scale-x-100" aria-hidden="true" />
-        <span className="text-[11.5px] font-semibold text-zinc-700 dark:text-zinc-200">
+        <span className="text-body font-semibold text-zinc-700 dark:text-zinc-200">
           {block.open ? t("activitySessionCurrent") : sessionTimes(summary)}
         </span>
-        <span className="ms-auto shrink-0 text-[10px] text-zinc-500 dark:text-zinc-400">
+        <span className="ms-auto shrink-0 text-meta text-zinc-500 dark:text-zinc-400">
           {block.open ? (
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
               ● {t("activitySessionLive", formatClock(summary.startedAt))}
@@ -430,7 +456,7 @@ function OutsideBlock({ block }: { block: Extract<TimelineBlock, { type: "outsid
   const t = useT();
   return (
     <li data-activity-block="outside" className={BLOCK_CARD}>
-      <p className="text-[11.5px] font-semibold text-zinc-600 dark:text-zinc-300">
+      <p className="text-body font-semibold text-zinc-600 dark:text-zinc-300">
         {t("activitySessionOutside")}
       </p>
       <div className="mt-1">
@@ -458,10 +484,10 @@ function dayLabel(day: string, locale: string): string {
   today.setHours(12, 0, 0, 0);
   const daysAgo = Math.round((today.getTime() - date.getTime()) / 86_400_000);
   if (daysAgo === 0 || daysAgo === 1) {
-    const label = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
+    const label = relativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
     return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
   }
-  return date.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
+  return dateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(date);
 }
 
 // The Activity view: day sections, newest first, each holding that day's
@@ -482,7 +508,7 @@ export function ActivitySessionTimeline({
     <div className="space-y-3">
       {days.map(({ day, blocks }) => (
         <section key={day} data-activity-day={day}>
-          <h3 className="mb-1 px-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+          <h3 className="mb-1 px-0.5 text-meta font-semibold uppercase tracking-wide text-zinc-400">
             {dayLabel(day, locale)}
           </h3>
           <ul className="space-y-1.5">

@@ -61,10 +61,11 @@ was too decorative.
 | `--ink` | `#0a0a0a` | `#fafafa` |
 | `--ink-contrast` | `#ffffff` | `#0a0a0a` |
 | `--surface` / `--surface-edge` | `#ffffff` / `#e4e4e7` | `#111111` / `#262626` |
-| `--rail-bg` / `--rail-selected` | `#0a0a0a` / `#1f1f1f` | `#000000` / `#1c1c1c` |
+| `--rail-bg` / `--rail-selected` | `#0a0a0a` / `#1f1f1f` | `#0f0f10` / `#232326` |
 
-Neutrals are Tailwind's plain zinc. **The rail is black in both themes**, and
-the mark sits at its top: the extension icon itself, ring and play glyph on
+Neutrals are Tailwind's plain zinc. **The rail is black in both themes**: in the
+dark theme a near-black a shade above the page, with a visible edge, since pure
+black against the near-black page left it no boundary. The mark sits at its top: the extension icon itself, ring and play glyph on
 the Twitch-purple to Kick-green tile (`packages/popup-ui/src/mark.tsx`). It is
 the one place the popup chrome keeps the platform blend.
 

@@ -12,6 +12,7 @@ export { CriticalFailurePanel } from "./criticalFailure";
 export { createDemoPopupAdapter } from "./demo";
 export { openHttpsLink } from "./links";
 export { COMBINED_DROPS_MEDIA_QUERY } from "./combinedDrops";
+export { WindowLoading } from "./windowLoading";
 export { accountStatusDisplay, SIDEBAR_STORAGE_KEY } from "./windowShell";
 export {
   advanceActivityRequestScope,
@@ -28,6 +29,7 @@ export {
   createActivityStream,
   createDiagnosticsExportRequest,
   formatActivityEvent,
+  formatActivityEventSegments,
   isActivityRequestCurrent,
   isDiagnosticsExportCurrent,
   isLatestActivityMutation,
@@ -37,6 +39,7 @@ export type {
   ActivityCard,
   ActivityCardIcon,
   ActivityCardTone,
+  ActivityTextSegment,
   DiagnosticsExportRequest,
 } from "./activity.logic";
 export type {
@@ -55,7 +58,8 @@ export {
 export { variantShowsPopup } from "./types";
 export { SCREENSHOT_VARIANTS } from "./constants";
 
-export { StoreArtwork, StorePromo, type StoreStory } from "./storeArtwork";
+// StoreArtwork and StorePromo are imported from "@lurkloot/popup-ui/storeArtwork",
+// on demand: only the store listing capture draws them.
 export { buildActivityTimeline, groupTimelineByDay, type TimelineBlock } from "./activity.logic";
 export {
   buildRewardView,

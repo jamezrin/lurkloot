@@ -16,6 +16,7 @@ import type {
   SchedulerState,
   WatchSession,
   WatchTabOptions,
+  WatchTabStopOutcome,
 } from "@lurkloot/shared/models";
 import type { DiagnosticEvent, EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
@@ -86,7 +87,7 @@ export const channel = (
   ...patch,
 });
 
-export class FakeDiscoverySignalController implements DiscoverySignalController {
+class FakeDiscoverySignalController implements DiscoverySignalController {
   readonly platform: Platform;
   targetKey: string | undefined;
   starts: DiscoverySignalTarget[] = [];
@@ -129,7 +130,7 @@ export class FakeDiscoverySignalController implements DiscoverySignalController 
   }
 }
 
-export class FakeChannelPointsPushController {
+class FakeChannelPointsPushController {
   claimsSubscribed = false;
   starts = 0;
   stops = 0;
@@ -271,10 +272,7 @@ export function notFarming<T extends ExtensionSettings>(settings: T): T {
   return withPlatformsEnabled(settings, false);
 }
 
-export function withPlatformsEnabled<T extends ExtensionSettings>(
-  settings: T,
-  enabled: boolean,
-): T {
+function withPlatformsEnabled<T extends ExtensionSettings>(settings: T, enabled: boolean): T {
   return {
     ...settings,
     platform: {
@@ -285,7 +283,7 @@ export function withPlatformsEnabled<T extends ExtensionSettings>(
   };
 }
 
-export function adapter(platform: Platform): PlatformAdapter {
+function adapter(platform: Platform): PlatformAdapter {
   return {
     platform,
     checkAuthHealth: vi.fn(async () => ({ status: "healthy" as const })),
@@ -298,7 +296,7 @@ export function adapter(platform: Platform): PlatformAdapter {
 
 // The host's watch tabs, one pair of mocks per platform (#598). The flat
 // openWatchTab/stopWatchTab mocks the controller calls dispatch to these.
-export function watchTabMocks(platform: Platform) {
+function watchTabMocks(platform: Platform) {
   return {
     open: vi.fn(
       async (
@@ -310,7 +308,12 @@ export function watchTabMocks(platform: Platform) {
         managedByExtension: true,
       }),
     ),
-    stop: vi.fn(async (_session: WatchSession, _options?: Partial<WatchTabOptions>) => undefined),
+    stop: vi.fn(
+      async (
+        _session: WatchSession,
+        _options?: Partial<WatchTabOptions>,
+      ): Promise<WatchTabStopOutcome | void> => undefined,
+    ),
   };
 }
 
@@ -400,6 +403,8 @@ export function harness(
     tabRegistry?: TabRegistry;
     // Overrides what the mocks imply, e.g. a CLI-like host without chat presence.
     capabilities?: Partial<HostCapabilities>;
+    // A notifications port, as the command-line hosts pass (#1214).
+    notificationFetch?: (url: string, init: RequestInit) => Promise<Response>;
   } = {},
 ) {
   let currentSettings = settings;
@@ -451,7 +456,9 @@ export function harness(
     cancelTwitchIntegrityAcquisition: vi.fn(
       overrides.cancelTwitchIntegrityAcquisition ?? (() => undefined),
     ),
-    createNotification: vi.fn(async () => undefined),
+    createNotification: vi.fn(
+      async (_notification: { title: string; message: string }) => undefined,
+    ),
     openWatchTab: vi.fn(
       (
         channel: ChannelCandidate,
@@ -545,6 +552,9 @@ export function harness(
       : {}),
     ...(overrides.saveTwitchIntegrity
       ? { saveTwitchIntegrity: vi.fn(overrides.saveTwitchIntegrity) }
+      : {}),
+    ...(overrides.notificationFetch
+      ? { notificationFetch: vi.fn(overrides.notificationFetch) }
       : {}),
   };
 

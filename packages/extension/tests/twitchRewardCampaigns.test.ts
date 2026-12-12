@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import {
-  farmableRewardCampaignIds,
+  farmableRewardCampaigns,
   parseTwitchRewardCampaign,
   rewardGroupState,
   type TwitchDropsCampaign,
   type TwitchRewardGroup,
   type TwitchRewardGroupSelf,
 } from "@lurkloot/core/twitch/rewardCampaigns";
-import { twitchStreamCategoryMatches } from "@lurkloot/core/twitch/parser";
+import { twitchBenefitType, twitchStreamCategoryMatches } from "@lurkloot/core/twitch/parser";
 import { preserveClaimedRewards } from "@lurkloot/core/scheduler";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import {
@@ -17,6 +17,7 @@ import {
   categoryListIndex,
   isCampaignCategoryBlocked,
 } from "@lurkloot/shared/categories";
+import { rankCampaigns } from "@lurkloot/shared/ranking";
 import { isBadgeReward } from "@lurkloot/shared/rewards";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import type { DropCampaign, ExtensionSettings } from "@lurkloot/shared/models";
@@ -77,6 +78,49 @@ function nightOut(groups: TwitchRewardGroup[] = [watchGroup("g1")]): TwitchDrops
   };
 }
 
+// A reward campaign tied to one game (#1073). The listing fields follow a HAR
+// of Twitch's drops page (2026-12-08), which names the game. The dropsCampaign
+// structure below is assumed, not captured: a code reward whose group names no
+// categories of its own, so the listing's game stands in.
+const FALLOUT_76 = {
+  id: "506246",
+  slug: "fallout-76",
+  displayName: "Fallout 76",
+  // The inline listing query gets the URL template, not a sized URL.
+  boxArtURL: "https://static-cdn.jtvnw.net/ttv-boxart/506246-{width}x{height}.jpg",
+};
+
+function worldPets(): TwitchDropsCampaign {
+  return {
+    id: "world-pets",
+    name: "Fallout 76: World Pets",
+    status: "ACTIVE",
+    imageURL: "https://static-cdn.jtvnw.net/twitch-quests-assets/CAMPAIGN/world-pets.png",
+    startAt: "2026-12-01T17:00:00Z",
+    endAt: "2026-12-28T16:59:59.999Z",
+    rewardGroups: [
+      watchGroup("wp1", {
+        name: "World Pets Watch Drops 1",
+        progressCriteria: {
+          requirementType: "WATCH",
+          requirements: { minutesWatched: 60 },
+          repeatableConfig: null,
+          channels: [],
+          categories: [],
+        },
+        rewards: [{ id: "wp1-reward", name: "World Pets Watch Drops 1", distributionType: "CODE" }],
+      }),
+    ],
+  };
+}
+
+const WORLD_PETS_GAME = {
+  id: FALLOUT_76.id,
+  name: FALLOUT_76.displayName,
+  slug: FALLOUT_76.slug,
+  boxArtUrl: "https://static-cdn.jtvnw.net/ttv-boxart/506246-144x192.jpg",
+};
+
 function inProgress(minutes: number, patch: Partial<TwitchRewardGroupSelf> = {}) {
   return {
     status: "IN_PROGRESS",
@@ -115,18 +159,64 @@ function settings(patch: Partial<ExtensionSettings["platform"]["twitch"]> = {}) 
 }
 
 describe("twitch reward campaign parsing (#904)", () => {
-  it("lists only sitewide campaigns earned by watching", () => {
+  it("lists campaigns earned by watching, sitewide or tied to a game (#1073)", () => {
     expect(
-      farmableRewardCampaignIds([
+      farmableRewardCampaigns([
         { id: "first-partners", isSitewide: true, unlockRequirements: { minuteWatchedGoal: 20 } },
         {
           id: "apple-tv",
           isSitewide: true,
           unlockRequirements: { subsGoal: 1, minuteWatchedGoal: 0 },
         },
-        { id: "channel-only", isSitewide: false, unlockRequirements: { minuteWatchedGoal: 20 } },
+        {
+          id: "world-pets",
+          isSitewide: false,
+          game: FALLOUT_76,
+          unlockRequirements: { subsGoal: 0, minuteWatchedGoal: 60 },
+        },
+        {
+          id: "world-pets-sub",
+          isSitewide: false,
+          game: FALLOUT_76,
+          unlockRequirements: { subsGoal: 1, minuteWatchedGoal: 0 },
+        },
       ]),
-    ).toEqual(["first-partners"]);
+    ).toEqual([
+      { id: "first-partners", sitewide: true },
+      { id: "world-pets", sitewide: false, game: WORLD_PETS_GAME },
+    ]);
+  });
+
+  it("farms a game's reward campaign in that game's category (#1073)", () => {
+    const dec10 = Date.parse("2026-12-10T12:00:00Z");
+    const atDec10 = parseTwitchRewardCampaign({
+      campaign: worldPets(),
+      progress: new Map([["wp1", inProgress(12, { currentWindow: null })]]),
+      equippedLanes: new Map(),
+      game: WORLD_PETS_GAME,
+      userId: USER,
+      now: dec10,
+    });
+    expect(atDec10).toMatchObject({
+      id: "world-pets",
+      sitewide: true,
+      gameName: "Fallout 76",
+      gameImageUrl: WORLD_PETS_GAME.boxArtUrl,
+      categories: [{ id: "506246", name: "Fallout 76" }],
+    });
+    expect(atDec10?.status).toBe("active");
+    expect(atDec10?.rewards[0]).toMatchObject({
+      requirement: "watch",
+      requiredMinutes: 60,
+      watchedMinutes: 12,
+      benefits: [{ type: "code" }],
+      claimId: `${USER}#world-pets#wp1`,
+    });
+    expect(evaluateCampaignFarming(atDec10!, settings(), { now: dec10 })).toEqual({
+      farmable: true,
+    });
+    expect(twitchStreamCategoryMatches("506246", atDec10!)).toBe(true);
+    expect(twitchStreamCategoryMatches(POKEMON_GO.id, atDec10!)).toBe(false);
   });
 
   it("farms a group as a watch reward in any of its categories", () => {
@@ -333,6 +423,25 @@ describe("twitch reward campaign parsing (#904)", () => {
   });
 });
 
+describe("twitch benefit types", () => {
+  it("maps Twitch's distribution types onto LurkLoot's vocabulary, unknown ones to unknown", () => {
+    expect(["BADGE", "EMOTE", "CODE", "DIRECT_ENTITLEMENT", "POOL"].map(twitchBenefitType)).toEqual(
+      ["badge", "emote", "code", "item", "pool"],
+    );
+    expect(twitchBenefitType("SOMETHING_NEW")).toBe("unknown");
+    expect(twitchBenefitType(undefined)).toBeUndefined();
+    expect(twitchBenefitType("")).toBeUndefined();
+  });
+
+  it("parses a reward-campaign benefit of an unknown type as unknown", () => {
+    const group = watchGroup("u1", {
+      rewards: [{ id: "u1-reward", name: "Mystery", distributionType: "SOMETHING_NEW" }],
+    });
+    const reward = parse(nightOut([group]), { u1: inProgress(1) }).rewards[0]!;
+    expect(reward.benefits?.[0]?.type).toBe("unknown");
+  });
+});
+
 describe("multi-category campaigns (#904)", () => {
   const campaign = parse(nightOut(), { g1: inProgress(0) });
   const pokemon = { id: "490655", name: "Pokémon GO" };
@@ -422,6 +531,7 @@ describe("twitch adapter reward campaigns (#904)", () => {
       campaigns?: TwitchDropsCampaign[];
       trackSelections?: () => unknown;
       directory?: (slug: string) => unknown;
+      streamInfo?: (variables: Record<string, unknown>) => unknown;
     } = {},
   ) {
     const operations: string[] = [];
@@ -497,6 +607,9 @@ describe("twitch adapter reward campaigns (#904)", () => {
           return { data: { claimDropRewards: { status: options.claimStatus ?? null } } };
         case "VideoPlayerStreamInfoOverlayChannel":
           return { data: { user: null } };
+        case "StreamInfo":
+          if (!options.streamInfo) throw new Error("Unexpected operation StreamInfo");
+          return options.streamInfo((body.variables ?? {}) as Record<string, unknown>);
         case "SetRewardTrackSelection":
           return { data: { setTrackSelection: { error: options.laneError ?? null } } };
         default:
@@ -535,6 +648,339 @@ describe("twitch adapter reward campaigns (#904)", () => {
     expect(operations).not.toContain("RewardCampaignsAvailable");
     expect(operations).not.toContain("RewardCampaignDetails");
     expect(operations).not.toContain("RewardCampaignProgress");
+  });
+
+  it("discovers a game's reward campaign and probes that game's directory (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const slugs: string[] = [];
+    const { fetcher, operations, variables } = rewardFetcher({
+      campaigns: [worldPets()],
+      listing: () => ({
+        data: {
+          rewardCampaignsAvailableToUser: [
+            {
+              id: "world-pets",
+              isSitewide: false,
+              game: FALLOUT_76,
+              unlockRequirements: { minuteWatchedGoal: 60, subsGoal: 0 },
+            },
+            {
+              id: "world-pets-sub",
+              isSitewide: false,
+              game: FALLOUT_76,
+              unlockRequirements: { minuteWatchedGoal: 0, subsGoal: 1 },
+            },
+          ],
+        },
+      }),
+      directory: (slug) => {
+        slugs.push(slug);
+        return directory("vault-dweller", "888");
+      },
+      progress: () => ({
+        data: {
+          channelDropCampaignsProgress: [
+            {
+              id: "world-pets",
+              rewardGroups: [{ id: "wp1", self: inProgress(25, { currentWindow: null }) }],
+            },
+          ],
+        },
+      }),
+    });
+    const campaigns = await twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    }).refreshCampaigns();
+
+    expect(campaigns.map((item) => item.id)).toContain("world-pets");
+    expect(campaigns.map((item) => item.id)).not.toContain("world-pets-sub");
+    const campaign = campaigns.find((item) => item.id === "world-pets");
+    expect(campaign).toMatchObject({
+      gameName: "Fallout 76",
+      categories: [{ id: "506246", name: "Fallout 76" }],
+      eligibility: "eligible",
+    });
+    expect(campaign?.rewards[0]).toMatchObject({ watchedMinutes: 25, requirement: "watch" });
+    // The listing named the slug, so none is resolved, and the probe channel
+    // came from the game's own directory.
+    expect(operations).not.toContain("GameSlugs");
+    expect(slugs).toEqual(["fallout-76"]);
+    expect(variables[operations.indexOf("RewardCampaignProgress")]).toEqual({ channelID: "888" });
+  });
+
+  // Fallout 76's directory, top stream first. Only the second one runs World
+  // Pets (the top one runs a different Fallout 76 drop), as a live log showed
+  // on 2026-12-08: the top stream's drops tray did not list the campaign.
+  const FALLOUT_STREAMS = [
+    { login: "top-streamer", id: "top-id" },
+    { login: "participant", id: "participant-id" },
+  ];
+
+  function worldPetsFetcher(
+    options: {
+      failParticipantTray?: () => boolean;
+      streams?: Array<{ login: string; id: string }>;
+      participantId?: string;
+      // Another campaign due on every sweep, whose categories no tray lists.
+      crowded?: boolean;
+    } = {},
+  ) {
+    const streams = options.streams ?? FALLOUT_STREAMS;
+    const participantId = options.participantId ?? "participant-id";
+    const crowded = {
+      ...nightOut([
+        watchGroup("cr1", {
+          progressCriteria: {
+            ...watchGroup("cr1").progressCriteria,
+            categories: ["c1", "c2", "c3", "c4"].map((id) => ({ id, displayName: id })),
+          },
+        }),
+      ]),
+      id: "crowded",
+    };
+    return rewardFetcher({
+      campaigns: options.crowded ? [worldPets(), crowded] : [worldPets()],
+      // Every Fallout stream is live in Fallout 76.
+      streamInfo: (variables) => {
+        const login = String(variables.channel);
+        const stream = streams.find((item) => item.login === login);
+        return {
+          data: {
+            user: stream
+              ? {
+                  id: stream.id,
+                  displayName: login,
+                  stream: {
+                    id: `${login}-broadcast`,
+                    game: { id: FALLOUT_76.id, name: FALLOUT_76.displayName },
+                    viewersCount: 100,
+                  },
+                }
+              : null,
+          },
+        };
+      },
+      listing: () => ({
+        data: {
+          rewardCampaignsAvailableToUser: [
+            {
+              id: "world-pets",
+              isSitewide: false,
+              game: FALLOUT_76,
+              unlockRequirements: { minuteWatchedGoal: 60, subsGoal: 0 },
+            },
+            ...(options.crowded
+              ? [
+                  {
+                    id: "crowded",
+                    isSitewide: true,
+                    unlockRequirements: { minuteWatchedGoal: 20, subsGoal: 0 },
+                  },
+                ]
+              : []),
+          ],
+        },
+      }),
+      directory: (slug) => ({
+        data: {
+          game: {
+            streams: {
+              edges: (slug === FALLOUT_76.slug
+                ? streams
+                : [{ login: `in-${slug}`, id: `in-${slug}` }]
+              ).map(({ login, id }) => ({
+                node: {
+                  id: `${login}-broadcast`,
+                  viewersCount: 100,
+                  broadcaster: { id, login, displayName: login },
+                },
+              })),
+            },
+          },
+        },
+      }),
+      progress: (channelID) => {
+        if (channelID === participantId && options.failParticipantTray?.())
+          throw new Error("tray unavailable");
+        return {
+          data: {
+            channelDropCampaignsProgress:
+              channelID === participantId
+                ? [
+                    {
+                      id: "world-pets",
+                      rewardGroups: [{ id: "wp1", self: inProgress(25, { currentWindow: null }) }],
+                    },
+                  ]
+                : [],
+          },
+        };
+      },
+    });
+  }
+
+  function falloutCandidate({ login, id }: { login: string; id: string }) {
+    return {
+      platform: "twitch" as const,
+      username: login,
+      url: `https://www.twitch.tv/${login}`,
+      channelId: id,
+      broadcastId: `${login}-broadcast`,
+      categoryId: FALLOUT_76.id,
+      live: true,
+      isAclMatch: false,
+    };
+  }
+
+  it("reads a game campaign's progress from a channel that runs it, past one that does not (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const { fetcher, operations, variables } = worldPetsFetcher();
+    const campaigns = await twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    }).refreshCampaigns();
+
+    const campaign = campaigns.find((item) => item.id === "world-pets");
+    expect(campaign).toMatchObject({ sitewide: false, eligibility: "eligible" });
+    expect(campaign?.rewards[0]).toMatchObject({ requirement: "watch", watchedMinutes: 25 });
+    const trays = operations
+      .map((op, index) => (op === "RewardCampaignProgress" ? variables[index] : undefined))
+      .filter(Boolean);
+    expect(trays).toEqual([{ channelID: "top-id" }, { channelID: "participant-id" }]);
+  });
+
+  it("selects only a channel whose drops tray lists the game campaign (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const { fetcher, operations } = worldPetsFetcher();
+    const adapter = twitchAdapter(fetcher, undefined, {
+      discoveryState: new TwitchDiscoveryState(),
+    });
+    const campaign = (await adapter.refreshCampaigns()).find((item) => item.id === "world-pets")!;
+
+    operations.length = 0;
+    const selection = await adapter.selectCandidateChannel?.(
+      FALLOUT_STREAMS.map(falloutCandidate),
+      campaign,
+    );
+    expect(selection?.channel?.username).toBe("participant");
+    // Both trays were read during discovery, so selection asks Twitch nothing,
+    // and never asks AvailableDrops, which does not list reward campaigns.
+    expect(operations).not.toContain("RewardCampaignProgress");
+    expect(operations).not.toContain("DropsHighlightService_AvailableDrops");
+
+    // A watched channel whose tray stops listing the campaign is let go.
+    const check = await adapter.checkChannel?.(falloutCandidate(FALLOUT_STREAMS[0]!), { campaign });
+    expect(check?.campaignMatches).toBe(false);
+  });
+
+  it("finds a participating channel far down the game's directory (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.parse("2026-12-10T12:00:00Z");
+    const streams = Array.from({ length: 10 }, (_, index) => ({
+      login: `fallout-${index + 1}`,
+      id: `fallout-${index + 1}-id`,
+    }));
+    const { fetcher, operations, variables } = worldPetsFetcher({
+      streams,
+      participantId: "fallout-8-id",
+      crowded: true,
+    });
+    const discoveryState = new TwitchDiscoveryState();
+    let foundAt: number | undefined;
+    for (let minute = 0; minute <= 30 && foundAt === undefined; minute += 1) {
+      vi.setSystemTime(start + minute * 60_000);
+      const campaign = (
+        await twitchAdapter(fetcher, undefined, { discoveryState }).refreshCampaigns()
+      ).find((item) => item.id === "world-pets");
+      if (campaign?.rewards[0]?.requirement === "watch") foundAt = minute;
+    }
+    expect(foundAt).toBeDefined();
+    expect(foundAt).toBeLessThanOrEqual(30);
+    // No Fallout channel's tray is read twice on the way down to the eighth.
+    const falloutReads = operations.flatMap((op, index) =>
+      op === "RewardCampaignProgress"
+      && String((variables[index] as { channelID?: string }).channelID).startsWith("fallout-")
+        ? [(variables[index] as { channelID: string }).channelID]
+        : [],
+    );
+    expect(falloutReads).toEqual(streams.slice(0, 8).map((stream) => stream.id));
+  });
+
+  it("never settles on a channel that does not run the game campaign over hours of ticks (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const start = Date.parse("2026-12-10T12:00:00Z");
+    // The participant's tray fails now and then, as a real request can.
+    let tick = 0;
+    const { fetcher, operations } = worldPetsFetcher({ failParticipantTray: () => tick % 7 === 3 });
+    const discoveryState = new TwitchDiscoveryState();
+    const chosen = new Set<string>();
+    let watched: ReturnType<typeof falloutCandidate> | undefined;
+    for (tick = 0; tick < 180; tick += 1) {
+      vi.setSystemTime(start + tick * 60_000);
+      const adapter = twitchAdapter(fetcher, undefined, { discoveryState });
+      // While farming, the watched channel's tray is read on every refresh,
+      // and the watch is re-checked, as the scheduler does.
+      const session = watched
+        ? {
+            platform: "twitch" as const,
+            status: "watching" as const,
+            offlineChecks: 0,
+            campaignId: "world-pets",
+            channel: watched,
+          }
+        : undefined;
+      const campaign = (await adapter.refreshCampaigns(session)).find(
+        (item) => item.id === "world-pets",
+      );
+      if (!campaign || campaign.eligibility !== "eligible") {
+        watched = undefined;
+        continue;
+      }
+      if (watched) {
+        const check = await adapter.checkChannel?.(watched, { campaign });
+        if (check?.campaignMatches === false) watched = undefined;
+      }
+      if (!watched) {
+        const selection = await adapter.selectCandidateChannel?.(
+          FALLOUT_STREAMS.map(falloutCandidate),
+          campaign,
+        );
+        const pick = FALLOUT_STREAMS.find(
+          (stream) => stream.login === selection?.channel?.username,
+        );
+        if (pick) watched = falloutCandidate(pick);
+      }
+      if (watched) chosen.add(watched.username);
+    }
+    expect([...chosen]).toEqual(["participant"]);
+    // Reads: the watched channel's tray once a refresh while farming, a second
+    // try on a refresh whose read failed, and the top stream again once its
+    // absence expires (hourly). The re-check of the watch reuses the refresh's
+    // read. Nothing else.
+    const failedTicks = Array.from({ length: 180 }, (_, index) => index).filter(
+      (index) => index % 7 === 3,
+    ).length;
+    const trayReads = operations.filter((op) => op === "RewardCampaignProgress").length;
+    expect(trayReads).toBeLessThanOrEqual(180 + failedTicks + 180 / 60 + 4);
+  });
+
+  it("claims a game campaign's group with the tray's success statuses (#1073)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-10T12:00:00Z"));
+    const { fetcher } = worldPetsFetcher();
+    const discoveryState = new TwitchDiscoveryState();
+    const campaign = (
+      await twitchAdapter(fetcher, undefined, { discoveryState }).refreshCampaigns()
+    ).find((item) => item.id === "world-pets")!;
+    const claim = rewardFetcher({ claimStatus: "LIMITED" });
+    await expect(
+      twitchAdapter(claim.fetcher, undefined, { discoveryState }).claimReward(
+        campaign,
+        campaign.rewards[0]!,
+      ),
+    ).resolves.toBe(true);
   });
 
   it("reads the farmed campaign's progress from the watched channel on every refresh", async () => {
@@ -795,7 +1241,7 @@ describe("twitch adapter reward campaigns (#904)", () => {
     expect(reads).toBe(3);
   });
 
-  it("probes a campaign the probe limit skipped on the next refresh", async () => {
+  it("shares the probe limit, so a campaign with many categories cannot starve another", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     const crowded = {
@@ -841,8 +1287,9 @@ describe("twitch adapter reward campaigns (#904)", () => {
       }).refreshCampaigns();
       return campaigns.find((item) => item.id === "quiet")?.rewards[0];
     };
-    expect((await quietReward(0))?.requirement).toBe("action");
-    expect(await quietReward(1)).toMatchObject({ requirement: "watch", watchedMinutes: 3 });
+    // Each due campaign gets half of the four probes, so the quiet one is read
+    // on the first refresh although the crowded one is listed first.
+    expect(await quietReward(0)).toMatchObject({ requirement: "watch", watchedMinutes: 3 });
   });
 
   it("keeps a read in flight for the old account out of the new account's cache", async () => {
@@ -906,5 +1353,39 @@ describe("twitch adapter reward campaigns (#904)", () => {
     // Backed off from 30 seconds up to the listing window.
     expect(count("RewardTrackSelections")).toBeLessThanOrEqual((hours * 60) / 5 + 6);
     expect(count("GameSlugs")).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("twitch reward campaign ranking (#1118)", () => {
+  // A drop campaign that ends a day before the reward campaign, standing in for
+  // the 55 campaigns that kept GTA VI's daily badge from ever being watched.
+  const sooner: DropCampaign = {
+    id: "sooner",
+    platform: "twitch",
+    name: "Badge drop",
+    status: "active",
+    endsAt: "2026-11-22T22:59:59.999Z",
+    rewards: [],
+  };
+
+  it("watches a daily group while its window is open, and gives way once today's grant is in", () => {
+    const open = parse(nightOut(), { g1: inProgress(0, { grantCount: 1, currentWindow: null }) });
+    expect(rankCampaigns([sooner, open], settings(), NOW).map(({ id }) => id)).toEqual([
+      "night-out",
+      "sooner",
+    ]);
+
+    const granted = parse(nightOut(), {
+      g1: inProgress(0, { grantCount: 2, nextEligibleAt: "2026-11-01T00:00:00Z" }),
+    });
+    expect(rankCampaigns([granted, sooner], settings(), NOW).map(({ id }) => id)).toEqual([
+      "sooner",
+      "night-out",
+    ]);
+    expect(
+      rankCampaigns([sooner, granted], settings(), Date.parse("2026-11-01T00:00:01Z")).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["night-out", "sooner"]);
   });
 });

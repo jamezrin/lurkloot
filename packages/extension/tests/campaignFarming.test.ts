@@ -174,7 +174,7 @@ describe("evaluateCampaignFarming", () => {
     const badgeReward = {
       ...campaign().rewards[0],
       id: "badge",
-      benefits: [{ id: "b", distributionType: "BADGE" }],
+      benefits: [{ id: "b", type: "badge" as const }],
     };
 
     // Resetting the filter also ends farming only pins, so nothing follows.
@@ -357,7 +357,11 @@ describe("rewardFilter", () => {
   const filtered = (filter: Partial<RewardFilter>): ExtensionSettings =>
     settings({}, { rewardFilter: { ...defaultRewardFilter("twitch"), ...filter } });
   const watch = campaign().rewards[0]!;
-  const badge = { ...watch, id: "badge", benefits: [{ id: "b", distributionType: "BADGE" }] };
+  const badge = {
+    ...watch,
+    id: "badge",
+    benefits: [{ id: "b", type: "badge" as const }],
+  };
   const subscription = {
     ...watch,
     id: "sub",

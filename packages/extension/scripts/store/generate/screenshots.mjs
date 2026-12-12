@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { GLOBAL, sectionId } from "@lurkloot/store-sync";
+import { GLOBAL, sectionId } from "cws-listing-sync";
 import { DEFAULT_LOCALE, PATHS, SCREENSHOT_SIZE, SCREENSHOTS } from "../lurkloot.mjs";
 import { STORY_READINESS, withPopup } from "./popup.mjs";
 import {

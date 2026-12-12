@@ -6,6 +6,7 @@ import {
   campaignHasWatchRewards,
   campaignRequiresSubscription,
   isBadgeReward,
+  isCodeReward,
   rewardBadgeBenefit,
   rewardRequirementType,
   subscriptionMarkKey,
@@ -47,10 +48,9 @@ describe("badge rewards (#731)", () => {
     const mixed = reward({
       name: "Float Skin",
       benefits: [
-        { id: "skin", name: "Float Skin", distributionType: "DIRECT_ENTITLEMENT" },
-        { id: "badge", name: "Supporter Badge", imageUrl: "badge.png", distributionType: "BADGE" },
+        { id: "skin", name: "Float Skin", type: "item" },
+        { id: "badge", name: "Supporter Badge", imageUrl: "badge.png", type: "badge" },
       ],
-      benefitType: "DIRECT_ENTITLEMENT",
     });
 
     expect(isBadgeReward(mixed)).toBe(true);
@@ -58,31 +58,22 @@ describe("badge rewards (#731)", () => {
       id: "badge",
       name: "Supporter Badge",
       imageUrl: "badge.png",
-      distributionType: "BADGE",
+      type: "badge",
     });
   });
 
   it("never guesses a badge from names, subscriptions or missing types", () => {
     expect(isBadgeReward(reward({ name: "Founder Badge", requiredSubs: 1 }))).toBe(false);
     expect(isBadgeReward(reward({ benefits: [{ id: "x", name: "Sub Badge" }] }))).toBe(false);
-    expect(isBadgeReward(reward({ benefits: [{ id: "x", distributionType: "UNKNOWN" }] }))).toBe(
-      false,
-    );
+    expect(isBadgeReward(reward({ benefits: [{ id: "x", type: "unknown" }] }))).toBe(false);
     expect(isBadgeReward(reward({ benefits: [] }))).toBe(false);
   });
 
-  it("reads a stored campaign's first benefit type until it is refreshed", () => {
-    expect(isBadgeReward(reward({ benefitType: "BADGE", name: "Old Badge" }))).toBe(true);
-    expect(rewardBadgeBenefit(reward({ benefitType: "BADGE", name: "Old Badge" }))?.name).toBe(
-      "Old Badge",
-    );
-    expect(isBadgeReward(reward({ benefitType: "DIRECT_ENTITLEMENT" }))).toBe(false);
-    // Once refreshed, the typed benefits answer, not the first-benefit field.
-    expect(
-      isBadgeReward(
-        reward({ benefitType: "BADGE", benefits: [{ distributionType: "DIRECT_ENTITLEMENT" }] }),
-      ),
-    ).toBe(false);
+  it("recognizes a code reward by its benefit type alone (#1073)", () => {
+    expect(isCodeReward(reward({ benefits: [{ type: "code" }] }))).toBe(true);
+    expect(isCodeReward(reward({ benefits: [{ type: "item" }, { type: "code" }] }))).toBe(true);
+    expect(isCodeReward(reward({ name: "Redeem code", benefits: [{ type: "item" }] }))).toBe(false);
+    expect(isCodeReward(reward({}))).toBe(false);
   });
 
   it("keeps a marked reward's subscription requirement for the campaign type", () => {

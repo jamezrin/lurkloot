@@ -5,8 +5,8 @@ import { ViewToolbar } from "./viewToolbar";
 import { CampaignCard } from "./drops";
 import { fallbackGame } from "./viewModels";
 import type { CampaignView, GameItem } from "./types";
-import { EmptyPanel } from "./primitives";
-import { Segmented } from "./controls";
+import { EmptyPanel, cn } from "./primitives";
+import { Segmented, TEXT_ACTION_CLASS } from "./controls";
 
 type CompletedTab = "finished" | "expired";
 
@@ -15,19 +15,24 @@ type CompletedTab = "finished" | "expired";
  * Each row carries exactly one terminal state (#569): no progress, no rank, no
  * drag handle, no "Later" pill and no farming-rejection warning — a finished
  * campaign is not waiting for anything, so nothing here may suggest it is.
- * Rewards still expand, which is the reason to come back to this view at all. */
+ * Rewards still expand, which is the reason to come back to this view at all.
+ *
+ * Rows can be removed for good (#1238), one at a time or a whole tab at once.
+ * There is no way back, so removing a tab asks for a second click. */
 export function CompletedPanel({
   campaigns,
   gameMap,
   focus,
   refreshing,
   onRefreshCampaign,
+  onRemove,
 }: {
   campaigns: CampaignView[];
   gameMap: Record<string, GameItem>;
   focus?: { id: string; seq: number } | null;
   refreshing: boolean;
   onRefreshCampaign(id: string): void | Promise<void>;
+  onRemove?(ids: string[]): void | Promise<void>;
 }): React.ReactElement {
   const t = useT();
   const [tab, setTab] = useState<CompletedTab>("finished");
@@ -42,6 +47,13 @@ export function CompletedPanel({
     [campaigns],
   );
   const rows = tab === "finished" ? finished : expired;
+  // The rows the first click asked to remove. Any other set of rows (another
+  // tab or platform, a campaign that just ended) asks again, so the second
+  // click only ever removes what the first one showed.
+  const [armedRows, setArmedRows] = useState<string>();
+  const rowIds = rows.map((campaign) => campaign.id);
+  const rowsKey = JSON.stringify(rowIds);
+  const removeAllArmed = armedRows === rowsKey;
 
   // A focus request can name a campaign in either list (the status strip links
   // to a campaign that may have finished since), so follow it to its tab.
@@ -71,6 +83,23 @@ export function CompletedPanel({
           }))}
           onChange={(value: CompletedTab) => setTab(value)}
         />
+        {onRemove && rows.length > 0 ? (
+          <button
+            type="button"
+            data-completed-remove-all
+            onClick={() => {
+              if (!removeAllArmed) {
+                setArmedRows(rowsKey);
+                return;
+              }
+              setArmedRows(undefined);
+              void onRemove(rowIds);
+            }}
+            className={cn(TEXT_ACTION_CLASS, removeAllArmed && "text-red-600! dark:text-red-300!")}
+          >
+            {t(removeAllArmed ? "completedRemoveAllConfirm" : "completedRemoveAll")}
+          </button>
+        ) : null}
       </ViewToolbar>
 
       {rows.length === 0 ? (
@@ -84,7 +113,6 @@ export function CompletedPanel({
               <CampaignCard
                 campaign={campaign}
                 index={index}
-                farmingIndex={-1}
                 anyFarming={false}
                 game={gameMap[campaign.gameId] ?? fallbackGame(campaign, index, t)}
                 expanded={Boolean(expandedIds[campaign.id])}
@@ -96,6 +124,7 @@ export function CompletedPanel({
                   }))
                 }
                 onRefreshCampaign={onRefreshCampaign}
+                onRemove={onRemove ? () => void onRemove([campaign.id]) : undefined}
                 terminal
               />
             </div>

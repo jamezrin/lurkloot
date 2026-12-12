@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Download, RotateCcw, Terminal, Upload } from "lucide-react";
 import type {
   CategorySelection,
@@ -11,13 +11,19 @@ import { PLATFORMS } from "./constants";
 import { SettingsGroup, SettingsSearchBox, SettingsSection } from "./settingsControls";
 import { buildSettingsRegistry, type SettingsChangeOptions } from "./settingsRegistry";
 import { filterSettingsTree } from "./settingsSearch";
-import { useT } from "./context";
+import { usePopupRuntime, useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
 import { cn, scrollIntoPanel } from "./primitives";
 import { AboutSection } from "./about";
 import { TwitchExtensionSettings, twitchExtensionSearchText } from "./twitchExtensions";
 import type { GameItem, PopupCompatibilityRegistry, PopupCompatibilityResolution } from "./types";
 import { useHostCapabilities } from "./hostCapabilities";
+import { budgetTaker, useMountBudget } from "./mountBudget";
+
+// Settings rows the view mounts before its first paint: about a screenful,
+// the general groups and the top of the first platform. The rest, about a
+// thousand nodes in all, follows as a transition (useMountBudget).
+export const FIRST_PAINT_SETTINGS = 10;
 
 export function SettingsView({
   suggestions,
@@ -66,13 +72,18 @@ export function SettingsView({
 }) {
   const t = useT();
   const hostCapabilities = useHostCapabilities();
+  const hostManagedNotificationFields = usePopupRuntime().adapter.hostManagedNotificationFields;
   // A host without the capability gets no handler, so every check below
   // treats the action as absent.
   const exportCredentials = hostCapabilities.credentialExport ? onExportCredentials : undefined;
   const extensionEnabledChange = hostCapabilities.twitchExtensions
     ? onExtensionEnabledChange
     : undefined;
-  const [query, setQuery] = useState("");
+  const [searchInput, setQuery] = useState("");
+  // The box answers every keystroke at once; the filtered list follows as
+  // deferred work, since swapping between the full list and the results
+  // remounts every card and used to hold the keystroke up until it was done.
+  const query = useDeferredValue(searchInput);
   const [exportArmed, setExportArmed] = useState(false);
   const [exportingSettings, setExportingSettings] = useState(false);
   const [exportSettingsFailed, setExportSettingsFailed] = useState(false);
@@ -164,6 +175,7 @@ export function SettingsView({
         onOpenGames,
         showSubscriptionChoice,
         hostCapabilities,
+        ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
       }),
     [
       t,
@@ -176,6 +188,7 @@ export function SettingsView({
       onOpenGames,
       showSubscriptionChoice,
       hostCapabilities,
+      hostManagedNotificationFields,
     ],
   );
   const visible = useMemo(
@@ -183,6 +196,15 @@ export function SettingsView({
     [sections, t, query],
   );
   const searching = query.trim().length > 0;
+  // A group asked for from elsewhere must be on the page to scroll to, and a
+  // search shows every match.
+  const mountBudget = useMountBudget(
+    searching ? "search" : "browse",
+    searching || Boolean(focusGroupId),
+    FIRST_PAINT_SETTINGS,
+  );
+  const allMounted = mountBudget === Number.POSITIVE_INFINITY;
+  const withinBudget = budgetTaker(mountBudget);
   const hasActions = Boolean(onExportSettings || onImportSettings || exportCredentials || onReset);
   // Only the actions a host offers can match a search, so a query for one it
   // lacks does not open an Actions section with nothing in it. Every action
@@ -210,6 +232,24 @@ export function SettingsView({
   const platformSections = (Object.keys(PLATFORMS) as Platform[])
     .map((id) => visible.find((section) => section.id === id))
     .filter((section): section is NonNullable<typeof section> => Boolean(section));
+  // While the rest mounts, the general groups and platform sections keep the
+  // rows the budget leaves them, in page order, and one left with none is not
+  // drawn at all.
+  const budgetedGroup = <Group extends { entries: readonly unknown[] }>(group: Group) => {
+    const entries = withinBudget(group.entries);
+    return entries.length === 0 && group.entries.length > 0 ? [] : [{ ...group, entries }];
+  };
+  const browseGeneralGroups = (generalSection?.groups ?? [])
+    .filter((group) => group.id !== "general.advanced")
+    .flatMap(budgetedGroup);
+  const browsePlatformSections = platformSections.flatMap((section) => {
+    const rows = withinBudget(section.rows);
+    const groups = section.groups.flatMap(budgetedGroup);
+    const empty = rows.length + groups.length === 0;
+    return empty && section.rows.length + section.groups.length > 0
+      ? []
+      : [{ ...section, rows, groups }];
+  });
 
   const extensionSettings =
     showExtensions && extensionEnabledChange ? (
@@ -239,7 +279,7 @@ export function SettingsView({
     return (
       <>
         {includeDescription && group.description ? (
-          <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+          <p className="text-body leading-snug text-zinc-500 dark:text-zinc-400">
             {group.description}
           </p>
         ) : null}
@@ -256,12 +296,12 @@ export function SettingsView({
     <div ref={rootRef} className="space-y-3">
       <ViewToolbar>
         <div className="ms-auto w-full max-w-[16rem]">
-          <SettingsSearchBox compact value={query} onChange={setQuery} />
+          <SettingsSearchBox compact value={searchInput} onChange={setQuery} />
         </div>
       </ViewToolbar>
 
       {visible.length === 0 && !showActions && !showExtensions ? (
-        <p className="px-1 py-6 text-center text-xs text-zinc-400 dark:text-zinc-500">
+        <p className="px-1 py-6 text-center text-label leading-4 text-zinc-400 dark:text-zinc-500">
           {t("settingsSearchNoResults", query.trim())}
         </p>
       ) : searching ? (
@@ -300,20 +340,18 @@ export function SettingsView({
         </div>
       ) : (
         <div className="space-y-4">
-          {generalSection?.groups.map((group) =>
-            group.id !== "general.advanced" ? (
-              <SettingsSection
-                key={group.id}
-                id={group.id}
-                title={t(group.titleKey)}
-                description={group.description}
-              >
-                {renderGroupContent(group, false)}
-              </SettingsSection>
-            ) : null,
-          )}
+          {browseGeneralGroups.map((group) => (
+            <SettingsSection
+              key={group.id}
+              id={group.id}
+              title={t(group.titleKey)}
+              description={group.description}
+            >
+              {renderGroupContent(group, false)}
+            </SettingsSection>
+          ))}
 
-          {platformSections.map((section) => (
+          {browsePlatformSections.map((section) => (
             <React.Fragment key={section.id}>
               <SettingsSection
                 id={section.id}
@@ -341,11 +379,11 @@ export function SettingsView({
                   </SettingsGroup>
                 ))}
               </SettingsSection>
-              {section.id === "twitch" ? extensionSettings : null}
+              {section.id === "twitch" && allMounted ? extensionSettings : null}
             </React.Fragment>
           ))}
 
-          {generalSection?.groups.find((group) => group.id === "general.advanced") ? (
+          {allMounted && generalSection?.groups.find((group) => group.id === "general.advanced") ? (
             <SettingsSection
               id="general.advanced"
               title={t("settingsGroupAdvanced")}
@@ -364,7 +402,7 @@ export function SettingsView({
 
       {searching && !visible.some((section) => section.id === "twitch") ? extensionSettings : null}
 
-      {showActions ? (
+      {showActions && allMounted ? (
         <SettingsSection
           id="actions"
           title={t("settingsSectionAdvancedActions")}
@@ -497,7 +535,7 @@ export function SettingsView({
         </SettingsSection>
       ) : null}
 
-      {version && !searching ? <AboutSection version={version} /> : null}
+      {version && !searching && allMounted ? <AboutSection version={version} /> : null}
     </div>
   );
 }
@@ -528,7 +566,7 @@ function ActionRow({
       <div className="min-w-0">
         <div
           className={cn(
-            "text-[12.5px] font-semibold",
+            "text-label font-semibold",
             danger ? "text-red-600 dark:text-red-400" : "text-zinc-800 dark:text-zinc-100",
           )}
         >
@@ -536,7 +574,7 @@ function ActionRow({
         </div>
         <div
           className={cn(
-            "mt-0.5 max-w-[46ch] text-[11px] leading-snug",
+            "mt-0.5 max-w-[60ch] text-body leading-snug",
             tone === "warning"
               ? "text-amber-700 dark:text-amber-300"
               : "text-zinc-500 dark:text-zinc-400",
@@ -545,7 +583,7 @@ function ActionRow({
           {hint}
         </div>
         {error ? (
-          <p role="alert" className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+          <p role="alert" className="mt-1 text-body font-medium text-red-600 dark:text-red-400">
             {error}
           </p>
         ) : null}
@@ -578,7 +616,7 @@ function ActionButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 disabled:opacity-50",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-body font-semibold outline-none transition-colors focus-visible:ring-2 disabled:opacity-50",
         primary
           && danger
           && "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-400 dark:bg-red-700 dark:hover:bg-red-600",

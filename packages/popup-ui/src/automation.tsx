@@ -61,12 +61,14 @@ export function AutomationStatusLine({
   // flaps between stays on the fixed single line.
   const roomy =
     Boolean(action) || presentation.state === "blocked" || presentation.state === "unavailable";
-  const detail = presentation.detailKey ? t(presentation.detailKey) : undefined;
+  const detail = presentation.detailKey
+    ? t(presentation.detailKey, presentation.detailArgs)
+    : undefined;
 
   return (
     <div
       data-automation-state={presentation.state}
-      className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400"
+      className="mt-1.5 text-body text-zinc-500 dark:text-zinc-400"
     >
       <div className={cn("flex gap-1.5", roomy ? "items-start" : "h-5 items-center")}>
         <span
@@ -213,7 +215,7 @@ export function AutomationStatusLine({
           type="button"
           data-auth-action={platform}
           onClick={() => (signIn ? signIn(platform) : runtime.adapter.openLink(action.url))}
-          className="mt-1 w-fit rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+          className="mt-1 w-fit rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-body font-semibold text-[var(--accent-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
         >
           {t(action.labelKey)}
         </button>
@@ -223,7 +225,7 @@ export function AutomationStatusLine({
           type="button"
           data-resume-action={platform}
           onClick={() => onResume?.()}
-          className="mt-1 flex w-fit items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
+          className="mt-1 flex w-fit items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-body font-semibold text-[var(--accent-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]"
         >
           <Play size={10} strokeWidth={2.6} />
           {t(action.labelKey)}

@@ -1,6 +1,7 @@
 import React from "react";
 import {
   ArrowUpRight,
+  BookOpen,
   PanelLeftClose,
   PanelLeftOpen,
   Clock3,
@@ -8,12 +9,14 @@ import {
   Eye,
   Gift,
   ListChecks,
+  Maximize2,
   Package,
   Settings as SettingsIcon,
   Sparkles,
   Trophy,
 } from "lucide-react";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
+import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 import type { AutomationPresentation } from "./automationStatus";
 import { PLATFORMS } from "./constants";
 import { useT } from "./context";
@@ -37,17 +40,6 @@ export type PopupView =
   | "fortnite"
   | "activity"
   | "settings";
-
-export const POPUP_VIEWS: PopupView[] = [
-  "queue",
-  "completed",
-  "games",
-  "watchlist",
-  "nopixel",
-  "fortnite",
-  "activity",
-  "settings",
-];
 
 interface NavItem {
   view: PopupView;
@@ -73,16 +65,20 @@ const COMBINED_DROPS_ITEMS: NavItem[] = [
 // name and a badge each. They have a group of their own; the other watch
 // sources follow in another. Each group lists its entries in the user's watch
 // order.
-const EXTENSION_ITEMS: NavItem[] = [
-  { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
-  { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
-];
+const EXTENSION_ITEMS: NavItem[] = (
+  [
+    { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
+    { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
+  ] satisfies NavItem[]
+).filter((item) => !isTwitchExtensionProviderRetired(item.view));
+// Every provider view, retired ones included, for the capability fallback.
+const ALL_EXTENSION_VIEWS: ReadonlySet<PopupView> = new Set(["nopixel", "fortnite"]);
 const OTHER_ITEMS: NavItem[] = [{ view: "watchlist", labelKey: "navWatchlist", icon: Eye }];
 const SOURCE_ITEMS: NavItem[] = [...EXTENSION_ITEMS, ...OTHER_ITEMS];
 
 // The view that shows each watch source. Drops is the whole Drops group, so its
 // live mark goes on the Queue.
-export const WATCH_SOURCE_VIEWS: Record<WatchSourceId, PopupView> = {
+const WATCH_SOURCE_VIEWS: Record<WatchSourceId, PopupView> = {
   drops: "queue",
   nopixel: "nopixel",
   fortnite: "fortnite",
@@ -113,6 +109,12 @@ const RAIL_FLEX: Record<RailMode, string> = {
   collapsed: "hidden",
 };
 
+const PLATFORM_COLUMNS: Record<RailMode, string> = {
+  auto: "@[560px]:grid-cols-2 grid-cols-1",
+  expanded: "grid-cols-2",
+  collapsed: "grid-cols-1",
+};
+
 /** A window frame's sidebar state: collapsed to icons or showing labels, and
  * the toggle between them. Without it the rail is the popup's. */
 export interface RailSidebar {
@@ -141,9 +143,8 @@ export function viewForHost(
   view: PopupView,
   capabilities: Readonly<PopupHostCapabilities>,
 ): PopupView {
-  return !capabilities.twitchExtensions && EXTENSION_ITEMS.some((item) => item.view === view)
-    ? "queue"
-    : view;
+  if (isTwitchExtensionProviderRetired(view)) return "queue";
+  return !capabilities.twitchExtensions && ALL_EXTENSION_VIEWS.has(view) ? "queue" : view;
 }
 
 export function viewForPlatform(view: PopupView, platform: Platform): PopupView {
@@ -159,9 +160,8 @@ export function viewForPlatform(view: PopupView, platform: Platform): PopupView 
  * below ~560px (the site's demo frame on a phone) collapses the rail to icons,
  * so the same tree serves both without a second layout.
  *
- * As a window frame's sidebar (`sidebar`), the platform switch lives in the
- * window's header instead, and the user collapses the rail to icons or
- * expands it to labels with the toggle at its foot. */
+ * As a window frame's sidebar (`sidebar`), the user collapses the rail to icons
+ * or expands it to labels with the toggle at its foot. */
 export function WorkspaceRail({
   view,
   platform,
@@ -173,12 +173,15 @@ export function WorkspaceRail({
   onViewChange,
   onPlatformChange,
   onOpenInventory,
+  onOpenGuide,
   onOpenChangelog,
+  onOpenInTab,
   hostViews = [],
   hostView,
   onHostViewChange,
   combineDropViews = false,
   sidebar,
+  account,
 }: {
   view: PopupView;
   platform: Platform;
@@ -192,8 +195,11 @@ export function WorkspaceRail({
   onViewChange(view: PopupView): void;
   onPlatformChange(platform: Platform): void;
   onOpenInventory(): void;
+  onOpenGuide(): void;
   // The release notes for this version, where the host can link to them.
   onOpenChangelog?(): void;
+  // Moves the whole popup to a browser tab, where the host has one to move to.
+  onOpenInTab?(): void;
   // The host's own destinations, and the one open, if any. While one is open
   // no built-in entry reads as current.
   hostViews?: readonly PopupHostView[];
@@ -204,6 +210,8 @@ export function WorkspaceRail({
   combineDropViews?: boolean;
   // Set in a window frame: the rail is its collapsible sidebar.
   sidebar?: RailSidebar;
+  // The sidebar's account block, kept in view at its foot.
+  account?: React.ReactNode;
 }): React.ReactElement {
   const t = useT();
   const hostCapabilities = useHostCapabilities();
@@ -216,6 +224,32 @@ export function WorkspaceRail({
       .filter((source) => source !== "watch_streaks")
       .map((source) => items.find((item) => item.view === WATCH_SOURCE_VIEWS[source]))
       .filter((item): item is NavItem => Boolean(item));
+  const othersGroup = (
+    <NavGroup
+      labelKey="navGroupOthers"
+      showHeading={!sidebar}
+      items={inWatchOrder(OTHER_ITEMS)}
+      view={currentView}
+      platform={platform}
+      counts={counts}
+      liveView={liveView}
+      onViewChange={onViewChange}
+    />
+  );
+  const railLinks = (
+    <div className="flex flex-col gap-0.5">
+      {/* The platform's own inventory page: a way out of the popup rather than
+        a destination in it, so it sits with the other bottom entries and
+        carries an external-link mark instead of ever reading as current. */}
+      <RailLink
+        id="inventory"
+        label={t("openInventory")}
+        icon={Package}
+        onClick={onOpenInventory}
+      />
+      <RailLink id="guide" label={t("openGuide")} icon={BookOpen} onClick={onOpenGuide} />
+    </div>
+  );
   return (
     <RailModeContext.Provider value={mode}>
       <nav
@@ -227,15 +261,18 @@ export function WorkspaceRail({
           "rail flex shrink-0 flex-col gap-3 border-e border-[var(--rail-edge)] px-2 text-zinc-400",
           mode === "auto" && "@[560px]:w-[176px] w-[60px] py-3",
           // The sidebar's brand row is as tall as the window's header beside it.
-          mode === "expanded" && "nice-scroll w-[220px] overflow-y-auto pb-3",
-          mode === "collapsed" && "nice-scroll w-[60px] overflow-y-auto pb-3",
+          mode === "expanded" && "nice-scroll w-[220px] overflow-y-auto",
+          mode === "collapsed" && "nice-scroll w-[60px] overflow-y-auto",
         )}
       >
         <div
           className={cn(
-            "flex items-center gap-2 px-1",
-            sidebar ? "-mx-2 h-[58px] shrink-0 border-b border-[var(--rail-edge)] px-3" : "pt-0.5",
-            mode === "collapsed" && "justify-center px-0",
+            "flex items-center gap-2",
+            // cn() does not merge classes, so each padding is set in one branch.
+            sidebar ? "-mx-2 h-[60px] shrink-0 border-b border-[var(--rail-edge)]" : "px-1 pt-0.5",
+            sidebar && (mode === "collapsed" ? "justify-center px-0" : "px-3"),
+            // Collapsed to icons, the rail has no room beside the mark.
+            onOpenInTab && "@max-[560px]:flex-col",
           )}
         >
           <LurklootMark size={26} className="shrink-0" />
@@ -247,11 +284,26 @@ export function WorkspaceRail({
           >
             Lurkloot
           </span>
+          {/* It acts on the whole popup, so it sits with the app's name rather
+            than in a view's title row or among the destinations. */}
+          {onOpenInTab ? (
+            <Tip label={t("openInTab")}>
+              <button
+                type="button"
+                data-rail-open-in-tab
+                aria-label={t("openInTab")}
+                onClick={onOpenInTab}
+                className="@[560px]:ms-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                <Maximize2 size={14} />
+              </button>
+            </Tip>
+          ) : null}
         </div>
 
-        {sidebar ? null : (
-          <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
-        )}
+        {/* Above the entries, because it decides what they hold: their counts,
+          and which of them exist at all. */}
+        <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
 
         <NavGroup
           // Combined, the Queue is the whole drops page: one entry, named for
@@ -264,6 +316,10 @@ export function WorkspaceRail({
           liveView={liveView}
           onViewChange={onViewChange}
         />
+        {/* The sidebar has room to spare and one page per entry, so the
+          Watchlist sits with Drops as a page of its own, under no heading:
+          a heading over a single entry only added noise. */}
+        {sidebar ? othersGroup : null}
         <NavGroup
           labelKey="navExtensions"
           tourId="rail-extensions"
@@ -274,24 +330,11 @@ export function WorkspaceRail({
           liveView={liveView}
           onViewChange={onViewChange}
         />
-        <NavGroup
-          labelKey="navGroupOthers"
-          items={inWatchOrder(OTHER_ITEMS)}
-          view={currentView}
-          platform={platform}
-          counts={counts}
-          liveView={liveView}
-          onViewChange={onViewChange}
-        />
+        {sidebar ? null : othersGroup}
 
         <div className="flex-1" />
 
-        <div className="flex flex-col gap-0.5">
-          {/* The platform's own inventory page: a way out of the popup rather than
-            a destination in it, so it sits with the other bottom entries and
-            carries an external-link mark instead of ever reading as current. */}
-          <RailLink label={t("openInventory")} icon={Package} onClick={onOpenInventory} />
-        </div>
+        {sidebar ? null : railLinks}
         <NavGroup
           items={FOOTER_ITEMS}
           view={currentView}
@@ -313,33 +356,46 @@ export function WorkspaceRail({
             ))}
           </div>
         ) : null}
+        {/* In the sidebar the ways out (inventory, guide) close the list,
+          under the app's own pages and apart from them. */}
+        {sidebar ? (
+          <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-3">{railLinks}</div>
+        ) : null}
         {onOpenChangelog ? (
           <button
             type="button"
             data-rail-link="changelog"
             onClick={onOpenChangelog}
             className={cn(
-              "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-[11px] font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
+              "rail-selected items-center gap-1.5 rounded-lg px-2 py-1.5 text-start text-body font-semibold text-zinc-100 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white/40",
               RAIL_FLEX[mode],
             )}
           >
             <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
             {t("railWhatsNew")}
-            <span className="ms-auto font-mono text-[10px] font-medium text-zinc-400">
+            <span className="ms-auto font-mono text-meta font-medium text-zinc-400">
               v{version}
             </span>
           </button>
         ) : (
           <div
-            className={cn(
-              "px-2 font-mono text-[10px] leading-tight text-zinc-500",
-              RAIL_BLOCK[mode],
-            )}
+            className={cn("px-2 font-mono text-meta leading-tight text-zinc-500", RAIL_BLOCK[mode])}
           >
             v{version}
           </div>
         )}
-        {sidebar ? <SidebarToggle sidebar={sidebar} /> : null}
+        {sidebar ? (
+          // Stays in view while the entries above scroll in a short window.
+          // The divider sits on this row: on a button itself, the button's
+          // rounded corners bent its ends.
+          <div
+            data-sidebar-foot
+            className="rail sticky bottom-0 z-10 -mx-2 flex flex-col gap-1 border-t border-[var(--rail-edge)] px-2 py-2"
+          >
+            {account}
+            <SidebarToggle sidebar={sidebar} />
+          </div>
+        ) : null}
       </nav>
     </RailModeContext.Provider>
   );
@@ -358,7 +414,7 @@ function SidebarToggle({ sidebar }: { sidebar: RailSidebar }): React.ReactElemen
       aria-controls="window-sidebar"
       onClick={sidebar.onToggleCollapsed}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg border-t border-[var(--rail-edge)] px-2 pt-2.5 pb-1 text-start text-[12px] font-medium text-zinc-500 outline-none transition-colors hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-label font-medium text-zinc-400 outline-none transition-colors hover:bg-white/[0.04] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
         sidebar.collapsed && "justify-center",
       )}
     >
@@ -370,10 +426,12 @@ function SidebarToggle({ sidebar }: { sidebar: RailSidebar }): React.ReactElemen
 }
 
 function RailLink({
+  id,
   label,
   icon: Icon,
   onClick,
 }: {
+  id: string;
   label: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   onClick(): void;
@@ -383,10 +441,10 @@ function RailLink({
     <button
       type="button"
       aria-label={label}
-      data-rail-link="inventory"
+      data-rail-link={id}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-start text-[12px] font-medium text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-start text-label font-medium text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
         mode === "collapsed" && "justify-center",
       )}
     >
@@ -400,6 +458,7 @@ function RailLink({
 
 function NavGroup({
   labelKey,
+  showHeading = true,
   tourId,
   items,
   view,
@@ -409,6 +468,9 @@ function NavGroup({
   onViewChange,
 }: {
   labelKey?: string;
+  // Whether the group draws its label as a heading; it keeps it as a hook
+  // either way.
+  showHeading?: boolean;
   // The onboarding tour's anchor for the group.
   tourId?: string;
   liveView?: PopupView;
@@ -426,10 +488,10 @@ function NavGroup({
   if (visible.length === 0) return null;
   return (
     <div data-rail-group={labelKey} data-tour={tourId} className="flex flex-col gap-0.5">
-      {labelKey ? (
+      {labelKey && showHeading ? (
         <div
           className={cn(
-            "px-2 pb-1 text-[10.5px] font-medium tracking-[0.01em] text-zinc-500",
+            "px-2 pb-1 text-meta font-medium tracking-[0.01em] text-zinc-500",
             RAIL_BLOCK[mode],
           )}
         >
@@ -472,6 +534,17 @@ function NavButton({
   const t = useT();
   const mode = React.useContext(RailModeContext);
   const collapsed = mode === "collapsed";
+  const expanded = mode === "expanded";
+  const liveDot = (placement: string) => (
+    <Tip label={t("navWatchingNow")}>
+      <span
+        data-rail-live
+        role="img"
+        aria-label={t("navWatchingNow")}
+        className={cn("h-1.5 w-1.5 rounded-full bg-white ring-2 ring-[var(--rail-bg)]", placement)}
+      />
+    </Tip>
+  );
   const button = (
     <button
       type="button"
@@ -480,41 +553,37 @@ function NavButton({
       {...attributes}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-start text-[12px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-start text-label outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+        // Selected reads apart from hovered: a lit bar at the start edge and
+        // bolder text on the selected fill, where hover only tints.
         selected
-          ? "rail-selected border-transparent text-white"
-          : "border-transparent text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100",
+          ? "rail-selected relative border-transparent font-semibold text-white before:absolute before:inset-y-1.5 before:-start-2 before:w-[3px] before:rounded-e-full before:bg-white"
+          : "border-transparent font-medium text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100",
         collapsed && "justify-center",
       )}
     >
       <span className="relative shrink-0">
         <Icon size={14} />
-        {live ? (
-          <Tip label={t("navWatchingNow")}>
-            <span
-              data-rail-live
-              role="img"
-              aria-label={t("navWatchingNow")}
-              className="absolute -end-1 -top-1 h-1.5 w-1.5 rounded-full bg-white ring-2 ring-[var(--rail-bg)]"
-            />
-          </Tip>
-        ) : null}
+        {live && !expanded ? liveDot("absolute -end-1 -top-1") : null}
         {/* Collapsed to an icon, the count rides on it as a badge. */}
         {collapsed && count ? (
           <span
             aria-hidden
             data-rail-count-badge
-            className="tabular absolute -bottom-1.5 -end-2.5 min-w-[15px] rounded-full bg-zinc-700 px-1 text-center font-mono text-[9px] leading-[13px] font-semibold text-zinc-100 ring-2 ring-[var(--rail-bg)]"
+            className="tabular absolute -bottom-1.5 -end-2.5 min-w-[15px] rounded-full bg-zinc-700 px-1 text-center font-mono text-micro leading-[13px] font-semibold text-zinc-100 ring-2 ring-[var(--rail-bg)]"
           >
             {count}
           </span>
         ) : null}
       </span>
       <span className={cn("truncate", RAIL_INLINE[mode])}>{label}</span>
+      {/* With room for labels, the dot follows the label instead of sitting
+        on the icon's corner, where it covered part of the glyph. */}
+      {live && expanded ? liveDot("shrink-0") : null}
       {count === undefined ? null : (
         <span
           className={cn(
-            "ms-auto font-mono text-[10.5px] tabular",
+            "ms-auto font-mono text-meta tabular",
             RAIL_INLINE[mode],
             selected ? "text-zinc-300" : "text-zinc-600",
           )}
@@ -542,6 +611,7 @@ function PlatformRail({
   onChange(platform: Platform): void;
 }): React.ReactElement {
   const t = useT();
+  const mode = React.useContext(RailModeContext);
   const platformIds = Object.keys(PLATFORMS) as Platform[];
   return (
     // Base UI Tabs: arrow keys move between the platforms and select as they
@@ -551,20 +621,23 @@ function PlatformRail({
         data-tour="platform-switch"
         activateOnFocus
         aria-label={t("navPlatform")}
-        className="@[560px]:grid-cols-2 grid grid-cols-1 gap-0.5 rounded-lg border border-[var(--rail-edge)] p-0.5"
+        className={cn(
+          "grid gap-0.5 rounded-lg border border-[var(--rail-edge)] p-0.5",
+          PLATFORM_COLUMNS[mode],
+        )}
       >
         {platformIds.map((id) => {
           const details = PLATFORMS[id];
           const status = presentation[id];
           const indicatorColor = statusColor(status, details.color);
-          return (
+          const tab = (
             <Tabs.Tab
               key={id}
               value={id}
               aria-label={details.label}
               data-platform-status={id}
               data-state={status.state}
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-[7px] px-1.5 py-1 text-[12px] font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-200 focus-visible:ring-2 focus-visible:ring-white/40 data-[active]:bg-[var(--rail-selected)] data-[active]:text-white"
+              className="flex min-w-0 items-center justify-center gap-1.5 rounded-[7px] px-1.5 py-1 text-label font-semibold text-zinc-500 outline-none transition-colors hover:text-zinc-200 focus-visible:ring-2 focus-visible:ring-white/40 data-[active]:bg-[var(--rail-selected)] data-[active]:text-white"
             >
               <span
                 aria-hidden
@@ -574,8 +647,16 @@ function PlatformRail({
                   opacity: indicatorColor ? 1 : 0.35,
                 }}
               />
-              <span className="@[560px]:inline hidden truncate">{details.label}</span>
+              <span className={cn("truncate", RAIL_INLINE[mode])}>{details.label}</span>
             </Tabs.Tab>
+          );
+          // Collapsed, only the dots are left to tell the platforms apart.
+          return mode === "collapsed" ? (
+            <Tip key={id} label={details.label}>
+              {tab}
+            </Tip>
+          ) : (
+            tab
           );
         })}
       </Tabs.List>

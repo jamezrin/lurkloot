@@ -3,10 +3,9 @@ import { Clock3, Eye, Gift, MessageSquare, Pause, Power, Sparkles } from "lucide
 import type { ChatPresenceStatus, Platform } from "@lurkloot/shared/models";
 import { AutomationStatusLine, LINK_CLASS } from "./automation";
 import type { AutomationPresentation } from "./automationStatus";
-import { PLATFORMS } from "./constants";
 import { useT } from "./context";
 import { formatMinutes, formatViewers } from "./format";
-import { ImageWithFallback, Toggle, cn } from "./primitives";
+import { ImageWithFallback, cn } from "./primitives";
 import type { CampaignView, FarmingChannelView } from "./types";
 import { campaignStats } from "./viewModels";
 import { Tip } from "./tooltip";
@@ -31,10 +30,8 @@ export function StatusStrip({
   onResume,
   accountProgress,
   enabled,
-  pending,
-  onToggle,
   inHeader = false,
-  beforeToggle,
+  runSwitch,
 }: {
   platform: Platform;
   presentation: AutomationPresentation;
@@ -49,16 +46,12 @@ export function StatusStrip({
   // The platform's own account progress (Kick: level and streak), if any.
   accountProgress?: React.ReactNode;
   enabled: boolean;
-  pending: boolean;
-  onToggle(value: boolean): void | Promise<void>;
   // In a window frame's header: the strip takes the room the header leaves
   // it, without a bar of its own.
   inHeader?: boolean;
-  // In the header, controls between the status and the switch.
-  beforeToggle?: React.ReactNode;
+  // The platform's farming switch, at the strip's end.
+  runSwitch?: React.ReactNode;
 }): React.ReactElement {
-  const t = useT();
-  const label = PLATFORMS[platform].label;
   const watching = presentation.state === "running" && farmingChannel ? farmingChannel : undefined;
 
   return (
@@ -66,7 +59,7 @@ export function StatusStrip({
       data-tour="status-strip"
       className={
         inHeader
-          ? "relative flex min-w-0 flex-1 items-center gap-2.5 py-2"
+          ? "relative flex min-w-0 flex-1 items-center gap-2.5"
           : "relative flex min-h-[58px] shrink-0 items-center gap-2.5 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-3.5 py-2"
       }
     >
@@ -97,23 +90,7 @@ export function StatusStrip({
         )}
       </div>
       {accountProgress}
-      {beforeToggle}
-      {inHeader ? (
-        // The switch names itself to assistive tech; the words are for the eye.
-        <span
-          aria-hidden
-          className="@max-4xl/header:hidden shrink-0 text-[12px] font-semibold text-zinc-700 dark:text-zinc-200"
-        >
-          {t("automationTitle", label)}
-        </span>
-      ) : null}
-      <Toggle
-        size="sm"
-        checked={enabled}
-        disabled={pending}
-        onChange={onToggle}
-        label={t("automationTitle", label)}
-      />
+      {runSwitch}
     </div>
   );
 }
@@ -143,7 +120,7 @@ function StripLead({
             <div
               className={cn("flex h-full w-full items-end bg-gradient-to-br p-1", campaign.tint)}
             >
-              <span className="text-[10px] font-black leading-none text-white drop-shadow">
+              <span className="text-meta font-black leading-none text-white drop-shadow">
                 {campaign.thumbnail}
               </span>
             </div>
@@ -197,7 +174,7 @@ function WatchingLines({
 
   return (
     <div data-automation-state="running" className="min-w-0">
-      <div className="flex min-w-0 items-center gap-1 text-[12.5px] font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
+      <div className="flex min-w-0 items-center gap-1 text-label font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
         {campaign && onCampaignClick ? (
           <Tip label={`${t("farmingLabel")} ${title}`}>
             <button
@@ -212,7 +189,7 @@ function WatchingLines({
           <span className="min-w-0 truncate">{title}</span>
         )}
       </div>
-      <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+      <div className="mt-0.5 flex min-w-0 items-center gap-1 text-body text-zinc-500 dark:text-zinc-400">
         <span className="shrink-0">{t("watchingLabel")}</span>
         {channel.url ? (
           <a

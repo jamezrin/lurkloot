@@ -1,11 +1,19 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UserRound, X } from "lucide-react";
-import { openHttpsLink, Popup, type PopupAdapter, type PopupWindowFrame } from "@lurkloot/popup-ui";
+import {
+  openHttpsLink,
+  Popup,
+  type PopupAdapter,
+  type PopupWindowFrame,
+  WindowLoading,
+} from "@lurkloot/popup-ui";
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
 import type { LanguageOverride } from "@lurkloot/shared/models";
+import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import { AccountsView } from "./accounts";
+import { type DesktopUpdate, INSTALL_UPDATE_LINK, onDesktopUpdate } from "./desktopHost";
 import { createHttpPopupAdapter } from "./adapter";
 import type { ControlPlaneClient } from "./api";
 import { createAuthApi } from "./auth";
@@ -13,7 +21,14 @@ import { describeMessageError, isConnectionFailure } from "./errors";
 import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
 
-type Phase = { kind: "connecting" } | { kind: "unreachable" } | { kind: "ready"; version: string };
+type Phase =
+  | { kind: "connecting" }
+  | { kind: "unreachable" }
+  | {
+      kind: "ready";
+      version: string;
+      hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
+    };
 
 // How long a request error stays up unless dismissed.
 const NOTICE_MS = 8000;
@@ -42,6 +57,7 @@ export function App({
   const [tokenRequest, setTokenRequest] = useState<TokenRequest | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
   const [notice, setNotice] = useState<{ id: number; text: string } | undefined>();
+  const [update, setUpdate] = useState<DesktopUpdate | undefined>();
   const noticeId = useRef(0);
   const { t } = catalogs;
   const tRef = useRef(t);
@@ -49,6 +65,8 @@ export function App({
   const api = useMemo(() => createAuthApi(client), [client]);
 
   useEffect(() => subscribeTokenRequests(setTokenRequest), [subscribeTokenRequests]);
+  // The desktop app says when an update is ready (#1028); nothing else does.
+  useEffect(() => onDesktopUpdate(setUpdate), []);
 
   // Whether serve answers at all, and its version, before the popup frame
   // mounts: the frame's first snapshot load has nowhere to show a failure.
@@ -56,7 +74,17 @@ export function App({
     setPhase({ kind: "connecting" });
     try {
       const session = await api.session();
-      setPhase({ kind: "ready", version: session.version });
+      setPhase({
+        kind: "ready",
+        version: session.version,
+        // Fixed for the life of the serve process, like the variable itself.
+        hostManagedNotificationFields: Object.fromEntries(
+          Object.entries(session.notificationChannels ?? {}).map(([id, channel]) => [
+            id,
+            channel?.environmentFields ?? [],
+          ]),
+        ),
+      });
     } catch {
       // Any failure here, a refused Host or Origin included, leaves the app
       // on the retry screen: the frame would only wait on a snapshot forever.
@@ -93,6 +121,8 @@ export function App({
   }, [catalogs.locale, catalogs.dir]);
 
   const version = phase.kind === "ready" ? phase.version : undefined;
+  const hostManagedNotificationFields =
+    phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
   const adapter = useMemo<PopupAdapter | undefined>(
     () =>
       version === undefined
@@ -119,6 +149,7 @@ export function App({
                 }
               },
             }),
+            ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
             compatibilityRegistry: COMPATIBILITY_REGISTRY,
             // The CLI host, signed in the recommended way: Twitch's browser
             // sign-in, which is the Android client. The control plane does
@@ -126,7 +157,15 @@ export function App({
             resolveCompatibility: (settings) =>
               resolveCompatibility(settings, { host: "cli", twitchIdentity: "android" }),
           },
-    [client, initialCatalogs.browserMessage, onLanguageChange, storage, uiLanguage, version],
+    [
+      client,
+      hostManagedNotificationFields,
+      initialCatalogs.browserMessage,
+      onLanguageChange,
+      storage,
+      uiLanguage,
+      version,
+    ],
   );
 
   const windowFrame = useMemo<PopupWindowFrame>(
@@ -158,17 +197,18 @@ export function App({
         <div
           role="status"
           data-connection-lost
-          className="fixed inset-x-0 top-0 z-50 mx-auto w-fit rounded-b-lg bg-amber-500 px-3 py-1.5 text-[12px] font-semibold text-black"
+          className="fixed inset-x-0 top-0 z-50 mx-auto w-fit rounded-b-lg bg-amber-500 px-3 py-1.5 text-label font-semibold text-black"
         >
           {t("appConnectionLost")}
         </div>
       ) : null}
+      {update ? <UpdateBar update={update} t={t} /> : null}
       {notice ? (
         <div
           key={notice.id}
           role="alert"
           data-app-notice
-          className="fixed bottom-4 end-4 z-50 flex max-w-[28rem] items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-[12px] text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+          className="fixed bottom-4 end-4 z-50 flex max-w-[28rem] items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
           <button
@@ -186,6 +226,41 @@ export function App({
   );
 }
 
+/** The desktop app's "Update ready": installs only when clicked. */
+function UpdateBar({
+  update,
+  t,
+}: {
+  update: DesktopUpdate;
+  t: AppCatalogs["t"];
+}): React.ReactElement {
+  const text =
+    update.status === "installing"
+      ? t("appDesktopUpdateInstalling", update.version)
+      : update.status === "failed"
+        ? t("appDesktopUpdateFailed", update.version)
+        : t("appDesktopUpdateReady", update.version);
+  return (
+    <div
+      role="status"
+      data-desktop-update={update.status}
+      className="fixed bottom-4 start-4 z-50 flex max-w-[28rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+    >
+      <span className="min-w-0 flex-1 leading-relaxed">{text}</span>
+      {update.status === "installing" ? null : (
+        <button
+          type="button"
+          data-desktop-update-install
+          onClick={() => window.open(INSTALL_UPDATE_LINK, "_blank", "noopener,noreferrer")}
+          className="shrink-0 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
+        >
+          {t("appDesktopUpdateRestart")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function BootScreen({
   phase,
   t,
@@ -195,27 +270,24 @@ function BootScreen({
   t: AppCatalogs["t"];
   onRetry(): void;
 }): React.ReactElement {
+  // The frame shows the same page while its first snapshot loads, so opening
+  // the app is one placeholder whose line changes, not two.
+  if (phase.kind !== "unreachable") return <WindowLoading>{t("appConnecting")}</WindowLoading>;
   return (
     <main className="grid h-full place-items-center p-6 text-center">
-      {phase.kind === "unreachable" ? (
-        <div data-boot="unreachable" className="max-w-sm space-y-3">
-          <h1 className="font-display text-lg font-bold text-zinc-900 dark:text-zinc-50">
-            {t("appUnreachableTitle")}
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("appUnreachableBody")}</p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
-          >
-            {t("appRetry")}
-          </button>
-        </div>
-      ) : (
-        <p data-boot="connecting" className="text-sm font-semibold text-zinc-500">
-          {t("appConnecting")}
-        </p>
-      )}
+      <div data-boot="unreachable" className="max-w-sm space-y-3">
+        <h1 className="font-display text-lg font-bold text-zinc-900 dark:text-zinc-50">
+          {t("appUnreachableTitle")}
+        </h1>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("appUnreachableBody")}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
+        >
+          {t("appRetry")}
+        </button>
+      </div>
     </main>
   );
 }
@@ -259,11 +331,11 @@ function TokenDialog({
         <h2 id="token-dialog-title" className="font-display text-base font-bold">
           {t("appTokenTitle")}
         </h2>
-        <p className="text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+        <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
           {t("appTokenBody")}
         </p>
         {request.reason === "rejected" ? (
-          <p role="alert" className="text-[12px] text-amber-700 dark:text-amber-400">
+          <p role="alert" className="text-label text-amber-700 dark:text-amber-400">
             {t("appTokenRejected")}
           </p>
         ) : null}

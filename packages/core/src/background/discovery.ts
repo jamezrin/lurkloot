@@ -1,7 +1,12 @@
-import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import {
+  PLATFORMS,
+  type EngineSettings,
+  type Platform,
+  type SchedulerState,
+} from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { CategorySearchResult, CoreRuntimeMessage } from "@lurkloot/shared/messages";
-import type { PlatformAdapter } from "../platforms/adapter";
+import { channelCandidateForLogin, type PlatformAdapter } from "../platforms/adapter";
 import {
   campaignSearchBackoffApplies,
   isPlaybackTelemetryHealthy,
@@ -15,7 +20,7 @@ import {
   type DiscoverySnapshot,
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
-import { PLATFORMS } from "./constants";
+import { rememberedClaims } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type {
@@ -134,15 +139,7 @@ export function createDiscovery<S extends EngineSettings>(
                   .map((username) => username.trim().toLowerCase())
                   .filter(Boolean),
                 watchStreakChannelsFor(settings, platform),
-              ).map((username) => ({
-                platform,
-                username,
-                displayName: username,
-                url:
-                  platform === "twitch"
-                    ? `https://www.twitch.tv/${username}`
-                    : `https://kick.com/${username}`,
-              })),
+              ).map((username) => channelCandidateForLogin(platform, username)),
               (campaign, campaigns) => {
                 const backoff = state.campaignSearchBackoffs?.[platform];
                 if (
@@ -170,7 +167,7 @@ export function createDiscovery<S extends EngineSettings>(
               (campaigns) =>
                 reconcileRefreshedCampaigns(
                   campaigns,
-                  state.campaigns[platform],
+                  rememberedClaims(state, platform),
                   settings.platform[platform].subscribedRewardMarks ?? [],
                 ),
             );
@@ -220,7 +217,7 @@ export function createDiscovery<S extends EngineSettings>(
   }
 
   async function refreshDiscovery(
-    platforms: Platform[] = PLATFORMS,
+    platforms: readonly Platform[] = PLATFORMS,
     bypassBackoff = false,
     tickAdapters?: Partial<Record<Platform, TickAdapterHandle<S>>>,
   ): Promise<void> {
@@ -348,7 +345,7 @@ export function createDiscovery<S extends EngineSettings>(
     const result = await select({
       snapshot: input.snapshot,
       previous: input.state.sessions[input.platform],
-      previousCampaigns: input.state.campaigns[input.platform],
+      previousCampaigns: rememberedClaims(input.state, input.platform),
       settings: input.settings,
       signal: input.signal,
       previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],
@@ -556,22 +553,25 @@ export function createDiscovery<S extends EngineSettings>(
     });
   }
 
-  // The popup's lane picker (#904). The platform answers for the lane; the
-  // next refresh, which the router runs right after, shows what it took.
+  // The popup's lane picker (#904). The platform answers for the lane, and the
+  // answer is returned; the refresh that shows what it took is the router's,
+  // after this resolves.
   async function selectRewardLane(
     message: Extract<CoreRuntimeMessage, { type: "selectRewardLane" }>,
-  ): Promise<void> {
-    await withEventCollector(async (emit, events) => {
+  ): Promise<boolean> {
+    return withEventCollector(async (emit, events) => {
       const [settings, state] = await readSettingsAndState();
       const campaign = state.campaigns[message.platform].find(
         (item) => item.id === message.campaignId,
       );
       let adapter: PlatformAdapter | undefined;
+      let selected = false;
       try {
         if (!campaign) throw new Error("the campaign is no longer listed");
         adapter = createAdapters(settings, emit)[message.platform];
         if (!adapter.selectRewardLane) throw new Error("this platform has no lanes");
         await adapter.selectRewardLane(campaign, message.track, message.lane);
+        selected = true;
         emit({
           category: "diagnostic",
           level: "info",
@@ -589,6 +589,7 @@ export function createDiscovery<S extends EngineSettings>(
         adapter?.flushRouteDiagnostics?.(emit);
       }
       await reportBestEffort(events);
+      return selected;
     });
   }
 

@@ -7,11 +7,12 @@ import type {
   DropReward,
   PlatformAuthHealth,
   WatchSession,
+  WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { LogLevel } from "@lurkloot/shared/logging";
-import { authHealthFromError, SafeFetchError } from "../../core/fetchError";
+import { authHealthFromError, isSafeFetchError, SafeFetchError } from "../../core/fetchError";
 import type { TwitchIntegrityRequest } from "../../core/tabRegistry";
 import type { TwitchIntegrity } from "../../core/twitchIntegrity";
 import {
@@ -20,7 +21,7 @@ import {
   type TablessWatchController,
   type WatchContext,
 } from "../../core/tablessWatch";
-import { StaleWhileRevalidateCache } from "../../core/staleCache";
+import { FollowedChannelsCache, followedChannelFailureCause } from "../followedChannels";
 import type { WebSocketFactory } from "../../core/webSocket";
 import type { ChatPresenceClient } from "../../core/chatPresence";
 import { TwitchChatPresenceClient } from "./chatPresence";
@@ -29,9 +30,13 @@ import {
   ignoreEvent,
   type AdapterOperationOptions,
   type CandidateChannelSelection,
+  type CandidateSelectionOptions,
   type ChannelPointsClaimOptions,
+  type KnownChannelChecks,
   type PageFetcher,
   type PlatformAdapter,
+  channelCandidateForLogin,
+  watchlistStatusFromCheck,
 } from "../adapter";
 import { TwitchChannelPointsPushController, type TwitchPlaybackNotice } from "./channelPointsPush";
 import {
@@ -39,6 +44,7 @@ import {
   mergeTwitchCampaignProgress,
   parseTwitchCampaigns,
   twitchCandidatesFromCampaign,
+  twitchBoxArtUrl,
   twitchStreamCategoryMatches,
   twitchSubscriptionRewardEvidence,
   withCampaignStatus,
@@ -55,7 +61,8 @@ import type {
 } from "./heartbeat/types";
 import { createTwitchInventory } from "./inventory/factory";
 import {
-  farmableRewardCampaignIds,
+  type FarmableRewardCampaign,
+  farmableRewardCampaigns,
   isTwitchRewardGroupClaimAccepted,
   KNOWN_REWARD_GROUP_STATUSES,
   LISTING_FRESH_MS,
@@ -84,7 +91,7 @@ export type { TwitchInventoryCapability } from "./inventory/types";
 
 // Inline query: the viewer's own user id, needed for the minute-watched event.
 const CURRENT_USER_QUERY = "query CurrentUser { currentUser { id } }";
-const CURRENT_USER_LOGIN_QUERY = "query CurrentUserLogin { currentUser { id login } }";
+export const CURRENT_USER_LOGIN_QUERY = "query CurrentUserLogin { currentUser { id login } }";
 // Not yet checked against Twitch's live schema; a drift shows up as a GQL error
 // and the channel is shown by its id (CLAUDE.md, "Manually Reproducing Platform
 // GQL Requests").
@@ -94,7 +101,7 @@ const CHANNEL_IDENTITIES_MAX = 100;
 
 // Twitch's web Client-ID — the default identity. It is the one Twitch gates
 // behind Client-Integrity (Kasada); non-web client ids (Android/TV) are not.
-const TWITCH_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
+export const TWITCH_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
 // Deliberately wider than the default 1-minute poll cadence (plus the time
 // discovery consumes before selection even starts) so two selections roughly
 // 60s apart reuse the same entry instead of always missing at the boundary.
@@ -109,9 +116,6 @@ const PROGRESS_CONFIRMED_AVAILABILITY_TTL_MS = 5 * 60_000;
 // second recency structure, and re-fetching an evicted-but-still-hot channel
 // costs one extra request, not a correctness problem.
 const CHANNEL_CAMPAIGN_CACHE_MAX_ENTRIES = 128;
-// The follow list only breaks ties between eligible channels, so a stale minute
-// costs nothing while a fresh read on every tick would be a wasted request.
-const FOLLOWED_CHANNELS_CACHE_TTL_MS = 5 * 60_000;
 // How long a stream-down push vouches for an offline check (#759). A tick
 // follows the push within a minute; anything older is from another session.
 const STREAM_DOWN_HINT_TTL_MS = 10 * 60_000;
@@ -119,13 +123,18 @@ const STREAM_DOWN_HINT_TTL_MS = 10 * 60_000;
 // campaign's claims back (#964). Linking happens on another site, so the claim
 // is retried after this window rather than on every tick.
 const UNLINKED_CLAIM_RETRY_MS = 15 * 60_000;
-// Followed channels that are live right now. Bounded generously: the preference
-// only matters for channels that also show up in a campaign's directory page.
+// Cap both the live-follow lookup and the combined Watchlist/follow probe pool.
 const FOLLOWED_CHANNELS_LIMIT = 100;
 const DISCOVERY_DETAIL_PRUNE_LIMIT = 32;
 // Directory reads per refresh to find a live channel whose drops tray reports a
 // reward campaign's progress (#904).
 const REWARD_PROGRESS_PROBE_LIMIT = 4;
+// How many of a game's Drops-enabled streams are read when looking for the
+// channels a reward campaign runs on (#1073).
+const PARTICIPATION_DIRECTORY_LIMIT = 30;
+// Drops trays read per channel selection for a reward campaign that runs only
+// on participating channels; the rest wait for the next selection (#1073).
+const PARTICIPATION_TRAY_CHECK_LIMIT = 4;
 // Channel search for a campaign that earns in several categories (#904).
 const MULTI_CATEGORY_CANDIDATE_TARGET = 12;
 const MULTI_CATEGORY_DIRECTORY_LIMIT = 4;
@@ -186,11 +195,19 @@ export interface TwitchAdapterOptions {
   // at all (non-web client ids).
   currentIntegrity?: () => TwitchIntegrity | undefined;
   // Factory for the Hermes channel-points WebSocket. The extension injects
-  // the browser WebSocket; headless runtimes omit it so live-event claiming
-  // stays off without a socket.
+  // its socket host's; the CLI injects a Node socket.
+  // Without it there is no push controller: claims poll, watch streaks read as
+  // unavailable and no stream-down push arrives.
   webSocketFactory?: WebSocketFactory;
-  // Factory for the IRC chat presence socket alone, for a host that joins chat
-  // without Hermes (the CLI). Defaults to webSocketFactory.
+  // The CLI pins the push connection to one credential revision and opts into
+  // longer recovery probes while that connection is unavailable.
+  channelPointsPush?: {
+    revision: symbol;
+    getAuthToken: () => Promise<string | undefined>;
+    extendedReconnectBackoff?: boolean;
+  };
+  // Factory for the IRC chat presence socket alone, for hosts that use
+  // separate factories for IRC and Hermes. Defaults to webSocketFactory.
   chatWebSocketFactory?: WebSocketFactory;
   // Reads the Twitch OAuth token: the auth-token cookie in the extension, the
   // stored credential on the CLI. Injected so core stays browser-free
@@ -418,6 +435,7 @@ class TwitchGqlFailure extends Error {
   constructor(
     readonly kind: TwitchGqlFailureKind,
     message: string,
+    readonly status?: number,
   ) {
     super(message);
     this.name = "TwitchGqlFailure";
@@ -519,13 +537,6 @@ interface TwitchSearchCategoriesData {
   };
 }
 
-// Box art URLs come back with `{width}x{height}` placeholders; size them for the
-// small picker avatar.
-function twitchBoxArtUrl(boxArtURL: string | undefined): string | undefined {
-  if (!boxArtURL) return undefined;
-  return boxArtURL.replace("{width}", "144").replace("{height}", "192");
-}
-
 interface TwitchDirectoryData {
   game?: {
     streams?: {
@@ -605,6 +616,11 @@ type TwitchAvailabilityCandidate = {
   channelLogin: string;
   broadcastId: string;
 };
+
+interface TwitchKnownChannelProbe {
+  rateLimited: boolean;
+  attemptedAvailability: Set<string>;
+}
 
 interface TwitchFollowedLiveData {
   currentUser?: {
@@ -716,7 +732,7 @@ export class TwitchDiscoveryState {
   // unlike the other caches on this class: it is already a small, fully
   // self-contained value object. Not readonly only so setAuthenticatedUser can
   // swap it wholesale — see there for why replacing beats clearing in place.
-  followedChannels = new StaleWhileRevalidateCache<string[]>(FOLLOWED_CHANNELS_CACHE_TTL_MS);
+  followedChannels = new FollowedChannelsCache("twitch", "Twitch");
   // Reward campaigns (#904): replaced whole on an account switch, like the
   // follow list, so a read in flight for the old account cannot write into it.
   rewardCampaigns = new TwitchRewardCampaignCache();
@@ -772,9 +788,7 @@ export class TwitchDiscoveryState {
       // pending fetch write the old user's logins back into the live cache
       // moments later. The orphaned instance still settles, but into an object
       // nothing reads any more.
-      this.followedChannels = new StaleWhileRevalidateCache<string[]>(
-        FOLLOWED_CHANNELS_CACHE_TTL_MS,
-      );
+      this.followedChannels = new FollowedChannelsCache("twitch", "Twitch");
       this.rewardCampaigns = new TwitchRewardCampaignCache();
     }
     // Bumped on any identity value change, including the initial transition
@@ -1161,7 +1175,8 @@ export function createTwitchGqlTransport(
         signal?.throwIfAborted();
         if (authHealthFromError(error)) throw error;
         const message = error instanceof Error ? error.message : `${operationName} request failed`;
-        throw stamp(new TwitchGqlFailure("network", message));
+        const status = isSafeFetchError(error) ? error.failure.status : undefined;
+        throw stamp(new TwitchGqlFailure("network", message, status));
       }
       const pageError = twitchPageFetchError(raw);
       if (pageError?.kind === "credentials") {
@@ -1254,7 +1269,9 @@ export function createTwitchGqlTransport(
 
 export class TwitchAdapter implements PlatformAdapter {
   platform = "twitch" as const;
+  readonly knownChannelLimit = FOLLOWED_CHANNELS_LIMIT;
   readonly compatibility?: ResolvedCompatibility["twitch"];
+  readonly channelPointsPushRevision?: symbol;
   readonly createChannelPointsPushController?: () => TwitchChannelPointsPushController;
   readonly createChatPresenceClient?: () => ChatPresenceClient;
 
@@ -1340,12 +1357,15 @@ export class TwitchAdapter implements PlatformAdapter {
     const createWebSocket = options.webSocketFactory;
     const createChatWebSocket = options.chatWebSocketFactory ?? createWebSocket;
     const getAuthToken = options.getAuthToken;
-    if (createWebSocket && getAuthToken) {
+    const pushAuthToken = options.channelPointsPush?.getAuthToken ?? getAuthToken;
+    if (createWebSocket && pushAuthToken) {
+      this.channelPointsPushRevision = options.channelPointsPush?.revision;
       const discoveryState = this.discoveryState;
       this.createChannelPointsPushController = () =>
         new TwitchChannelPointsPushController({
           createWebSocket,
-          getAuthToken,
+          getAuthToken: pushAuthToken,
+          extendedReconnectBackoff: options.channelPointsPush?.extendedReconnectBackoff,
           resolveUserId: () => this.resolveViewerUserId(),
           clientId: this.options.clientId,
           observePlayback: (notice) => discoveryState.recordPlaybackNotice(notice),
@@ -1408,22 +1428,32 @@ export class TwitchAdapter implements PlatformAdapter {
     const cache = this.discoveryState.rewardCampaigns;
     const userId = this.discoveryState.currentUserId();
     if (!userId) return [];
-    let ids = cache.freshListing();
-    if (!ids) {
+    let listed = cache.freshListing();
+    if (!listed) {
       // A listing that failed recently keeps the last campaigns until it is
       // due again.
       if (cache.attemptedRecently("listing", LISTING_FRESH_MS)) return cache.retainedCampaigns();
       cache.recordAttempt("listing");
-      ids = await this.listRewardCampaigns(cache, signal);
-      if (!ids) return cache.retainedCampaigns();
+      listed = await this.listRewardCampaigns(cache, signal);
+      if (!listed) return cache.retainedCampaigns();
     }
-    if (ids.length === 0) {
+    if (listed.length === 0) {
       cache.retain([]);
       return [];
     }
 
+    // What the listing says of each campaign: whether it is sitewide, and the
+    // game it belongs to.
+    const listings = new Map<string, FarmableRewardCampaign>();
+    for (const entry of listed) {
+      listings.set(entry.id, entry);
+      if (!entry.game) continue;
+      // The listing names the game's directory slug, which saves resolving it.
+      if (entry.game.slug && !cache.slug(entry.game.id))
+        cache.rememberSlug(entry.game.id, entry.game.slug);
+    }
     const structures: TwitchDropsCampaign[] = [];
-    for (const id of ids) {
+    for (const { id } of listed) {
       signal?.throwIfAborted();
       const structure = await this.rewardCampaignStructure(cache, id, signal);
       if (structure) structures.push(structure);
@@ -1436,6 +1466,7 @@ export class TwitchAdapter implements PlatformAdapter {
     const progress = await this.rewardCampaignProgress(
       cache,
       structures,
+      listings,
       farmedCampaignId,
       watchedChannelId,
       signal,
@@ -1455,17 +1486,26 @@ export class TwitchAdapter implements PlatformAdapter {
       }
     }
     const campaigns = structures
-      .map((campaign) => parseTwitchRewardCampaign({ campaign, progress, equippedLanes, userId }))
+      .map((campaign) =>
+        parseTwitchRewardCampaign({
+          campaign,
+          progress,
+          equippedLanes,
+          game: campaign.id ? listings.get(campaign.id)?.game : undefined,
+          sitewide: campaign.id ? listings.get(campaign.id)?.sitewide : undefined,
+          userId,
+        }),
+      )
       .filter((campaign): campaign is DropCampaign => Boolean(campaign));
     cache.retain(campaigns);
     return campaigns;
   }
 
-  // The farmable reward campaign ids, or undefined when the listing failed.
+  // The farmable reward campaigns, or undefined when the listing failed.
   private async listRewardCampaigns(
     cache: TwitchRewardCampaignCache,
     signal?: AbortSignal,
-  ): Promise<string[] | undefined> {
+  ): Promise<FarmableRewardCampaign[] | undefined> {
     try {
       const response = await this.gqlWithIntegrityRetry<{
         rewardCampaignsAvailableToUser?: TwitchRewardCampaignListing[] | null;
@@ -1478,9 +1518,11 @@ export class TwitchAdapter implements PlatformAdapter {
         this.emit,
         signal,
       );
-      const ids = farmableRewardCampaignIds(response.data?.rewardCampaignsAvailableToUser ?? []);
-      cache.rememberListing(ids);
-      return ids;
+      const campaigns = farmableRewardCampaigns(
+        response.data?.rewardCampaignsAvailableToUser ?? [],
+      );
+      cache.rememberListing(campaigns);
+      return campaigns;
     } catch (error) {
       signal?.throwIfAborted();
       diagnostic(
@@ -1600,20 +1642,28 @@ export class TwitchAdapter implements PlatformAdapter {
     );
     const campaigns = response.data?.channelDropCampaignsProgress ?? [];
     const progress = rewardGroupProgress(campaigns);
+    const listed = listedCampaignIds(campaigns);
     cache.rememberProgress(progress);
-    return { progress, listed: listedCampaignIds(campaigns) };
+    cache.rememberTray(channelId, listed);
+    return { progress, listed };
   }
 
   // Progress for every reward group. Twitch reports it only in a channel's
   // drops tray, so it is read from the watched channel for the farmed campaign
-  // and from a live channel in each other campaign's categories. A campaign is
-  // probed at most once per freshness window, whether or not its probe found
-  // it, so a campaign no tray lists costs nothing between windows. A group
-  // nobody answered for keeps its last known progress, or none, which leaves it
-  // unfarmed (parseTwitchRewardCampaign).
+  // and from live channels in each other campaign's categories. A sitewide
+  // campaign is listed by any channel's tray, so one per category is read. One
+  // that is not runs only on participating channels (#1073): channels already
+  // known to list it are read first, then the game's Drops-enabled directory,
+  // skipping channels whose recent tray did not list it. A campaign is probed
+  // at most once per freshness window, whether or not its probe found it, and
+  // each campaign due gets a fair share of the probe limit, so a campaign no
+  // tray lists costs nothing between windows and cannot starve another. A
+  // group nobody answered for keeps its last known progress, or none, which
+  // leaves it unfarmed (parseTwitchRewardCampaign).
   private async rewardCampaignProgress(
     cache: TwitchRewardCampaignCache,
     campaigns: readonly TwitchDropsCampaign[],
+    listings: ReadonlyMap<string, FarmableRewardCampaign>,
     farmedCampaignId: string | undefined,
     watchedChannelId: string | undefined,
     signal?: AbortSignal,
@@ -1641,21 +1691,58 @@ export class TwitchAdapter implements PlatformAdapter {
     if (farmed && watchedChannelId) await read(watchedChannelId);
 
     let probes = 0;
-    for (const campaign of campaigns) {
-      if (!campaign.id || listed.has(campaign.id)) continue;
-      const attempt = `probe:${campaign.id}`;
-      if (cache.attemptedRecently(attempt, PROGRESS_FRESH_MS)) continue;
-      // Recorded only once a probe actually runs for it: a campaign the probe
-      // limit skipped this refresh goes first on the next one, rather than
-      // being starved by a campaign that uses up the limit every time.
-      let probed = false;
-      for (const category of rewardCampaignCategories(campaign)) {
-        if (probes >= REWARD_PROGRESS_PROBE_LIMIT || listed.has(campaign.id)) break;
-        if (!probed) cache.recordAttempt(attempt);
-        probed = true;
+    const probed: string[] = [];
+    const due = campaigns.filter(
+      (campaign): campaign is TwitchDropsCampaign & { id: string } =>
+        Boolean(campaign.id)
+        && !listed.has(campaign.id as string)
+        && !cache.attemptedRecently(`probe:${campaign.id}`, PROGRESS_FRESH_MS),
+    );
+    const share = Math.max(1, Math.ceil(REWARD_PROGRESS_PROBE_LIMIT / Math.max(due.length, 1)));
+    for (const campaign of due) {
+      const id = campaign.id;
+      const listing = listings.get(id);
+      let used = 0;
+      const canProbe = () =>
+        probes < REWARD_PROGRESS_PROBE_LIMIT && used < share && !listed.has(id);
+      const probe = async (channelId: string): Promise<void> => {
+        // Recorded only once a probe actually runs for it: a campaign the probe
+        // limit skipped this refresh goes first on the next one.
+        if (used === 0) cache.recordAttempt(`probe:${id}`);
+        used += 1;
         probes += 1;
-        const channelId = await this.liveChannelInCategory(cache, category, signal);
-        if (channelId) await read(channelId);
+        await read(channelId);
+        probed.push(`${channelId}${listed.has(id) ? ` (lists ${id})` : ""}`);
+      };
+      const categories = rewardCampaignCategories(campaign, listing?.game);
+      if (listing?.sitewide === false) {
+        const tried = new Set<string>();
+        for (const channelId of cache.participants(id)) {
+          if (!canProbe()) break;
+          tried.add(channelId);
+          await probe(channelId);
+        }
+        for (const category of categories) {
+          if (!canProbe()) break;
+          const channels = await this.liveChannelsInCategory(
+            cache,
+            category,
+            PARTICIPATION_DIRECTORY_LIMIT,
+            signal,
+          );
+          for (const channelId of channels) {
+            if (!canProbe()) break;
+            if (tried.has(channelId) || cache.participates(channelId, id) === false) continue;
+            tried.add(channelId);
+            await probe(channelId);
+          }
+        }
+        continue;
+      }
+      for (const category of categories) {
+        if (!canProbe()) break;
+        const [channelId] = await this.liveChannelsInCategory(cache, category, 1, signal);
+        if (channelId) await probe(channelId);
       }
     }
     for (const campaign of campaigns) {
@@ -1665,7 +1752,7 @@ export class TwitchAdapter implements PlatformAdapter {
     diagnostic(
       this.emit,
       "debug",
-      `Twitch reward campaign progress: ${campaigns.filter((campaign) => campaign.id && listed.has(campaign.id)).length}/${campaigns.length} campaigns listed by a drops tray this refresh (${probes} probe channels${farmed && watchedChannelId ? ", watched channel read" : ""})`,
+      `Twitch reward campaign progress: ${campaigns.filter((campaign) => campaign.id && listed.has(campaign.id)).length}/${campaigns.length} campaigns listed by a drops tray this refresh (${probes} probe channels${probed.length > 0 ? `: ${probed.join(", ")}` : ""}${farmed && watchedChannelId ? ", watched channel read" : ""})`,
       "twitch",
     );
     return progress;
@@ -1685,20 +1772,22 @@ export class TwitchAdapter implements PlatformAdapter {
     return resolved ?? twitchSlugFromName(category.name);
   }
 
-  private async liveChannelInCategory(
+  // The broadcaster ids of the category's top Drops-enabled live streams.
+  private async liveChannelsInCategory(
     cache: TwitchRewardCampaignCache,
     category: { id: string; name: string },
+    limit: number,
     signal?: AbortSignal,
-  ): Promise<string | undefined> {
+  ): Promise<string[]> {
     try {
       const directory = await this.fetchGameDirectory(
         await this.categorySlug(cache, category, signal),
-        1,
+        limit,
         signal,
       );
       return (directory.data?.game?.streams?.edges ?? [])
         .map((edge) => edge.node?.broadcaster?.id)
-        .find((id): id is string => Boolean(id));
+        .filter((id): id is string => Boolean(id));
     } catch (error) {
       signal?.throwIfAborted();
       diagnostic(
@@ -1707,7 +1796,7 @@ export class TwitchAdapter implements PlatformAdapter {
         `Twitch live-channel directory for ${category.name} failed: ${errorMessage(error)}`,
         "twitch",
       );
-      return undefined;
+      return [];
     }
   }
 
@@ -2545,20 +2634,25 @@ export class TwitchAdapter implements PlatformAdapter {
   // TwitchAdapter fresh every scheduler tick, so a per-instance cache would
   // never survive to the next tick and this would hit the network every time —
   // exactly the tick latency this cache exists to avoid. A cached value (even a
-  // stale one) is served immediately and refreshed in the background, never
-  // blocking the caller; only the very first call ever (nothing cached yet)
-  // blocks once, so the first campaign decision after startup can still prefer
-  // a followed channel instead of being stuck on a stranger for the rest of the
-  // session (shouldKeepWatching never switches mid-session for the same
-  // campaign).
-  async listFollowedChannels({ signal }: AdapterOperationOptions = {}): Promise<string[]> {
+  // stale one) is served immediately to standalone callers. Snapshot discovery
+  // waits for stale refreshes so lookup warnings reach its event collector.
+  async listFollowedChannels({
+    signal,
+    requireComplete,
+  }: AdapterOperationOptions = {}): Promise<string[]> {
     const cache = this.discoveryState.followedChannels;
     const cached = cache.get();
     if (cached) {
-      if (cache.isStale()) void cache.refreshOnce(() => this.fetchFollowedChannels());
+      if (cache.isStale()) {
+        const refresh = cache.refreshOnce(() => this.fetchFollowedChannels(cache));
+        if (requireComplete) {
+          await refresh;
+          signal?.throwIfAborted();
+        }
+      }
       return cached;
     }
-    await cache.refreshOnce(() => this.fetchFollowedChannels(signal));
+    await cache.refreshOnce(() => this.fetchFollowedChannels(cache, signal));
     return cache.get() ?? [];
   }
 
@@ -2568,7 +2662,10 @@ export class TwitchAdapter implements PlatformAdapter {
   // an empty list instead — the tick that owns `signal` still notices its own
   // cancellation through the scheduler's other throwIfAborted() checks moments
   // later.
-  private async fetchFollowedChannels(signal?: AbortSignal): Promise<string[]> {
+  private async fetchFollowedChannels(
+    cache: FollowedChannelsCache,
+    signal?: AbortSignal,
+  ): Promise<string[]> {
     try {
       // A single plain attempt, not gqlWithIntegrityRetry: an integrity
       // rejection there forces a token refresh (and potentially a page context)
@@ -2588,24 +2685,104 @@ export class TwitchAdapter implements PlatformAdapter {
       // A GQL errors body (the shape schema drift arrives in) is raised by the
       // transport, so it lands in the catch below rather than passing for a
       // signed-out account with no live follows.
-      return (response.data?.currentUser?.followedLiveUsers?.edges ?? [])
+      const logins = (response.data?.currentUser?.followedLiveUsers?.edges ?? [])
         .map((edge) => edge.node?.login?.toLowerCase())
         .filter((login): login is string => Boolean(login));
+      cache.recordSuccess();
+      return logins;
     } catch (error) {
-      diagnostic(
-        this.emit,
-        "debug",
-        `Twitch followed-channel lookup failed (${errorMessage(error)}); channel preference falls back to viewer count`,
-        "twitch",
-      );
+      if (!signal?.aborted && cache === this.discoveryState.followedChannels) {
+        cache.reportFailure(
+          this.emit,
+          error instanceof TwitchGqlFailure && error.kind === "network" && (error.status ?? 0) < 500
+            ? "network"
+            : followedChannelFailureCause(error),
+        );
+      }
       return [];
     }
+  }
+
+  // Anonymous StreamInfo batches, the same probe discovery uses for known
+  // channels: a failed entry or a rate limit leaves channels unanswered rather
+  // than falling back to one request per channel.
+  async fetchWatchlistStatus(
+    logins: readonly string[],
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<Record<string, WatchlistChannelStatus>> {
+    const probe: TwitchKnownChannelProbe = { rateLimited: false, attemptedAvailability: new Set() };
+    const streams = await this.batchStreamInfoChecks(
+      logins.map((login) => channelCandidateForLogin("twitch", login)),
+      undefined,
+      signal,
+      probe,
+    );
+    return Object.fromEntries(
+      streams.checks.map((check) => [
+        check.candidate.username.toLowerCase(),
+        watchlistStatusFromCheck(check),
+      ]),
+    );
+  }
+
+  async prepareKnownChannelChecks(
+    candidates: ChannelCandidate[],
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<KnownChannelChecks> {
+    const probe: TwitchKnownChannelProbe = { rateLimited: false, attemptedAvailability: new Set() };
+    const streams = await this.batchStreamInfoChecks(candidates, undefined, signal, probe);
+    return {
+      streams: {
+        checked: streams.checked,
+        observations: streams.checks,
+        metrics: {
+          cacheHits: 0,
+          cacheMisses: 0,
+          batchRequests: streams.batchRequests,
+          singleFallbacks: 0,
+        },
+      },
+      checkCampaign: async (campaign, checks) => {
+        signal?.throwIfAborted();
+        const matching = checks.filter(
+          (check) =>
+            check.live && twitchStreamCategoryMatches(check.candidate.categoryId, campaign),
+        );
+        // Sitewide campaigns earn by category and never appear in AvailableDrops.
+        // A reward campaign that is not goes on to its drops-tray check, through
+        // batchCampaignAvailability (#1073).
+        if (campaign.sitewide) return { checked: matching.length, observations: matching };
+
+        const identified = matching.flatMap((check) => {
+          const { channelId, broadcastId, username } = check.candidate;
+          return channelId && broadcastId
+            ? [{ check, channelId, broadcastId, channelLogin: username }]
+            : [];
+        });
+        const availability = await this.batchCampaignAvailability(
+          identified,
+          campaign.id,
+          signal,
+          probe,
+        );
+        // An outside channel has no Drops-enabled directory evidence. Only a
+        // positive availability match can admit it into an ordinary campaign.
+        const observations = identified.flatMap(({ check, channelId }) =>
+          availability.matches.get(channelId) === true ? [{ ...check, campaignMatches: true }] : [],
+        );
+        return {
+          checked: observations.length,
+          observations,
+          metrics: availability,
+        };
+      },
+    };
   }
 
   async selectCandidateChannel(
     candidates: ChannelCandidate[],
     campaign?: DropCampaign,
-    { signal }: AdapterOperationOptions = {},
+    { signal, precheckedStreams }: CandidateSelectionOptions = {},
   ): Promise<CandidateChannelSelection> {
     if (candidates.length === 0) return { checked: 0 };
     const startedAt = Date.now();
@@ -2618,6 +2795,15 @@ export class TwitchAdapter implements PlatformAdapter {
     let trustedDirectoryCandidates = 0;
     for (let index = 0; index < candidates.length; index += 1) {
       const candidate = candidates[index];
+      const prechecked = precheckedStreams?.get(candidate.username.toLowerCase());
+      if (prechecked) {
+        checks[index] = {
+          ...prechecked,
+          categoryMatches: twitchStreamCategoryMatches(prechecked.candidate.categoryId, campaign),
+          candidate: { ...candidate, ...prechecked.candidate },
+        };
+        continue;
+      }
       // A listing that says live is trusted, unless a stream-down push says the
       // stream since ended (#759): then the stream is checked.
       if (
@@ -2685,7 +2871,7 @@ export class TwitchAdapter implements PlatformAdapter {
       const mode = this.options.strictCampaignAvailability
         ? "strict campaign availability"
         : "trusted discovery sources";
-      const streamInfoBatches = Math.ceil(streamCandidates.length / GQL_BATCH_OPERATION_LIMIT);
+      const streamInfoBatches = streamCheckResult.batchRequests;
       const summary = [
         `${streamCandidates.length} candidates batch-checked`,
         `${checked} candidates evaluated`,
@@ -2753,9 +2939,7 @@ export class TwitchAdapter implements PlatformAdapter {
         metrics: {
           cacheHits: availabilityResult.cacheHits,
           cacheMisses: availabilityResult.cacheMisses,
-          batchRequests:
-            Math.ceil(streamCandidates.length / GQL_BATCH_OPERATION_LIMIT)
-            + availabilityResult.batchRequests,
+          batchRequests: streamCheckResult.batchRequests + availabilityResult.batchRequests,
           singleFallbacks:
             streamCheckResult.singleFallbacks
             + availabilityResult.singleFallbacks
@@ -2774,9 +2958,7 @@ export class TwitchAdapter implements PlatformAdapter {
       metrics: {
         cacheHits: availabilityResult.cacheHits,
         cacheMisses: availabilityResult.cacheMisses,
-        batchRequests:
-          Math.ceil(streamCandidates.length / GQL_BATCH_OPERATION_LIMIT)
-          + availabilityResult.batchRequests,
+        batchRequests: streamCheckResult.batchRequests + availabilityResult.batchRequests,
         singleFallbacks:
           streamCheckResult.singleFallbacks + availabilityResult.singleFallbacks + winnerFallbacks,
       },
@@ -2787,6 +2969,7 @@ export class TwitchAdapter implements PlatformAdapter {
     candidates: readonly TwitchAvailabilityCandidate[],
     campaignId: string,
     signal?: AbortSignal,
+    probe?: TwitchKnownChannelProbe,
   ): Promise<{
     matches: Map<string, boolean | undefined>;
     batchRequests: number;
@@ -2797,6 +2980,24 @@ export class TwitchAdapter implements PlatformAdapter {
     broadcastInvalidations: number;
     progressOverrides: number;
   }> {
+    if (this.needsParticipation(campaignId)) {
+      const { matches, reads } = await this.rewardCampaignParticipation(
+        candidates.map((candidate) => candidate.channelId),
+        campaignId,
+        false,
+        signal,
+      );
+      return {
+        matches,
+        batchRequests: reads,
+        singleFallbacks: 0,
+        cacheHits: 0,
+        cacheMisses: 0,
+        cacheExpirations: 0,
+        broadcastInvalidations: 0,
+        progressOverrides: 0,
+      };
+    }
     const matches = new Map<string, boolean | undefined>();
     const uncached: TwitchAvailabilityCandidate[] = [];
     let cacheHits = 0;
@@ -2821,12 +3022,16 @@ export class TwitchAdapter implements PlatformAdapter {
         matches.set(candidate.channelId, lookup.campaignIds.has(campaignId));
         continue;
       }
+      if (probe) {
+        if (probe.rateLimited || probe.attemptedAvailability.has(candidate.channelId)) continue;
+        probe.attemptedAvailability.add(candidate.channelId);
+      }
       if (lookup.status === "expired") cacheExpirations += 1;
       else if (lookup.status === "broadcast_changed") broadcastInvalidations += 1;
       else cacheMisses += 1;
       uncached.push(candidate);
     }
-    if (uncached.length === 1) {
+    if (!probe && uncached.length === 1) {
       const candidate = uncached[0];
       // checkCampaignAvailability does not get to classify this lookup itself:
       // the loop above already read this entry, so a second read here would
@@ -2867,28 +3072,33 @@ export class TwitchAdapter implements PlatformAdapter {
     }>(chunks.length);
     let nextChunk = 0;
     await Promise.all(
-      Array.from({ length: Math.min(GQL_BATCH_CONCURRENCY, chunks.length) }, async () => {
-        for (;;) {
-          const chunkIndex = nextChunk;
-          nextChunk += 1;
-          const chunk = chunks[chunkIndex];
-          if (!chunk) return;
-          signal?.throwIfAborted();
-          results[chunkIndex] = await this.batchCampaignAvailabilityChunk(
-            chunk,
-            campaignId,
-            signal,
-          );
-        }
-      }),
+      Array.from(
+        { length: Math.min(probe ? 1 : GQL_BATCH_CONCURRENCY, chunks.length) },
+        async () => {
+          while (!probe?.rateLimited) {
+            const chunkIndex = nextChunk;
+            nextChunk += 1;
+            const chunk = chunks[chunkIndex];
+            if (!chunk) return;
+            signal?.throwIfAborted();
+            results[chunkIndex] = await this.batchCampaignAvailabilityChunk(
+              chunk,
+              campaignId,
+              signal,
+              probe,
+            );
+          }
+        },
+      ),
     );
-    for (const result of results) {
+    const completed = results.filter((result) => result);
+    for (const result of completed) {
       for (const [channelId, match] of result.matches) matches.set(channelId, match);
     }
     return {
       matches,
-      batchRequests: chunks.length,
-      singleFallbacks: results.reduce((total, result) => total + result.singleFallbacks, 0),
+      batchRequests: completed.length,
+      singleFallbacks: completed.reduce((total, result) => total + result.singleFallbacks, 0),
       cacheHits,
       cacheMisses,
       cacheExpirations,
@@ -2901,6 +3111,7 @@ export class TwitchAdapter implements PlatformAdapter {
     candidates: readonly TwitchAvailabilityCandidate[],
     campaignId: string,
     signal?: AbortSignal,
+    probe?: TwitchKnownChannelProbe,
   ): Promise<{
     matches: Map<string, boolean | undefined>;
     singleFallbacks: number;
@@ -2963,6 +3174,10 @@ export class TwitchAdapter implements PlatformAdapter {
       );
     } catch (error) {
       signal?.throwIfAborted();
+      if (probe) {
+        if (isSafeFetchError(error) && error.failure.status === 429) probe.rateLimited = true;
+        return { matches, singleFallbacks: 0 };
+      }
       if (authHealthFromError(error)) throw error;
       const message = errorMessage(error);
       for (const [index, candidate] of candidates.entries()) {
@@ -2982,7 +3197,12 @@ export class TwitchAdapter implements PlatformAdapter {
       }
       return { matches, singleFallbacks: candidates.length };
     }
-    if (twitchPageFetchError(raw)) {
+    const transportFailure = twitchPageFetchError(raw);
+    if (transportFailure) {
+      if (probe) {
+        if (transportFailure.status === 429) probe.rateLimited = true;
+        return { matches, singleFallbacks: 0 };
+      }
       for (const [index, candidate] of candidates.entries()) {
         diagnostic(
           this.emit,
@@ -3017,6 +3237,7 @@ export class TwitchAdapter implements PlatformAdapter {
       );
       const campaignIds = parseAvailableDropCampaigns(response, candidate.channelId);
       if (!campaignIds) {
+        if (probe) continue;
         singleFallbacks += 1;
         await fallback(candidate);
         continue;
@@ -3036,8 +3257,13 @@ export class TwitchAdapter implements PlatformAdapter {
     candidates: readonly ChannelCandidate[],
     campaign: DropCampaign | undefined,
     signal?: AbortSignal,
-  ): Promise<{ checks: ChannelCheck[]; singleFallbacks: number }> {
-    if (candidates.length === 0) return { checks: [], singleFallbacks: 0 };
+    probe?: TwitchKnownChannelProbe,
+  ): Promise<{
+    checks: ChannelCheck[];
+    singleFallbacks: number;
+    checked: number;
+    batchRequests: number;
+  }> {
     const chunks = Array.from(
       { length: Math.ceil(candidates.length / GQL_BATCH_OPERATION_LIMIT) },
       (_, index) =>
@@ -3048,21 +3274,29 @@ export class TwitchAdapter implements PlatformAdapter {
     );
     const results = new Array<{ checks: ChannelCheck[]; singleFallbacks: number }>(chunks.length);
     let nextChunk = 0;
+    let checked = 0;
     await Promise.all(
-      Array.from({ length: Math.min(GQL_BATCH_CONCURRENCY, chunks.length) }, async () => {
-        for (;;) {
-          const chunkIndex = nextChunk;
-          nextChunk += 1;
-          const chunk = chunks[chunkIndex];
-          if (!chunk) return;
-          signal?.throwIfAborted();
-          results[chunkIndex] = await this.batchStreamInfoChunk(chunk, campaign, signal);
-        }
-      }),
+      Array.from(
+        { length: Math.min(probe ? 1 : GQL_BATCH_CONCURRENCY, chunks.length) },
+        async () => {
+          while (!probe?.rateLimited) {
+            const chunkIndex = nextChunk;
+            nextChunk += 1;
+            const chunk = chunks[chunkIndex];
+            if (!chunk) return;
+            signal?.throwIfAborted();
+            checked += chunk.length;
+            results[chunkIndex] = await this.batchStreamInfoChunk(chunk, campaign, signal, probe);
+          }
+        },
+      ),
     );
+    const completed = results.filter((result) => result);
     return {
-      checks: results.flatMap((result) => result.checks),
-      singleFallbacks: results.reduce((total, result) => total + result.singleFallbacks, 0),
+      checks: completed.flatMap((result) => result.checks),
+      singleFallbacks: completed.reduce((total, result) => total + result.singleFallbacks, 0),
+      checked,
+      batchRequests: completed.length,
     };
   }
 
@@ -3070,6 +3304,7 @@ export class TwitchAdapter implements PlatformAdapter {
     candidates: readonly ChannelCandidate[],
     campaign: DropCampaign | undefined,
     signal?: AbortSignal,
+    probe?: TwitchKnownChannelProbe,
   ): Promise<{ checks: ChannelCheck[]; singleFallbacks: number }> {
     let raw: unknown;
     try {
@@ -3096,13 +3331,21 @@ export class TwitchAdapter implements PlatformAdapter {
         },
         this.emit,
       );
-    } catch {
+    } catch (error) {
       signal?.throwIfAborted();
+      if (probe) {
+        if (isSafeFetchError(error) && error.failure.status === 429) probe.rateLimited = true;
+        return { checks: [], singleFallbacks: 0 };
+      }
       const checks: ChannelCheck[] = [];
       for (const candidate of candidates) {
         checks.push(await this.checkChannel(candidate, { campaign, signal }));
       }
       return { checks, singleFallbacks: candidates.length };
+    }
+    if (probe && twitchPageFetchError(raw)?.status === 429) {
+      probe.rateLimited = true;
+      return { checks: [], singleFallbacks: 0 };
     }
     const responses = Array.isArray(raw) ? raw : candidates.length === 1 ? [raw] : [];
     const checks: ChannelCheck[] = [];
@@ -3110,11 +3353,13 @@ export class TwitchAdapter implements PlatformAdapter {
     for (const [index, candidate] of candidates.entries()) {
       const response = normalizeTwitchGqlResponse<TwitchStreamInfoData>(responses[index]);
       if (!response?.data?.user || response.errors?.length || response.error) {
+        if (probe) continue;
         singleFallbacks += 1;
         checks.push(await this.checkChannel(candidate, { campaign, signal }));
         continue;
       }
       const stream = response.data.user.stream;
+      if (probe && stream === undefined) continue;
       const categoryId = stream?.game?.id;
       checks.push({
         live: Boolean(stream),
@@ -3242,9 +3487,70 @@ export class TwitchAdapter implements PlatformAdapter {
   }
 
   // A sitewide campaign is never among the campaigns a channel advertises, so
-  // the per-channel lookup could only ever reject it.
+  // the per-channel lookup could only ever reject it. A reward campaign that
+  // runs only on participating channels is always checked, whatever the
+  // setting: a channel that does not run it earns nothing (#1073).
   private strictAvailabilityFor(campaign: DropCampaign): boolean {
+    if (this.needsParticipation(campaign.id)) return true;
     return Boolean(this.options.strictCampaignAvailability) && !campaign.sitewide;
+  }
+
+  private needsParticipation(campaignId: string): boolean {
+    return this.discoveryState.rewardCampaigns.needsParticipation(campaignId);
+  }
+
+  // A reward group is claimed through the drops tray, whose statuses decide
+  // success (#904), whether or not the campaign is sitewide.
+  private isRewardCampaign(campaign: DropCampaign): boolean {
+    return (
+      Boolean(campaign.sitewide)
+      || this.discoveryState.rewardCampaigns.isRewardCampaign(campaign.id)
+    );
+  }
+
+  // Whether each channel runs a reward campaign that needs participating
+  // channels (#1073). AvailableDrops never lists reward campaigns, so the
+  // channel's drops tray is the check: a recent read answers at once, and at
+  // most PARTICIPATION_TRAY_CHECK_LIMIT channels are read per call. A channel
+  // left unread counts as not running it, so a selection never settles on an
+  // unconfirmed channel; the next selection reads the next ones, as the ones
+  // read are remembered. A failed read answers `onFailure`.
+  private async rewardCampaignParticipation(
+    channelIds: readonly string[],
+    campaignId: string,
+    onFailure: false | undefined,
+    signal?: AbortSignal,
+  ): Promise<{ matches: Map<string, boolean | undefined>; reads: number }> {
+    const cache = this.discoveryState.rewardCampaigns;
+    const matches = new Map<string, boolean | undefined>();
+    let reads = 0;
+    for (const channelId of channelIds) {
+      if (matches.has(channelId)) continue;
+      const known = cache.participates(channelId, campaignId);
+      if (known !== undefined) {
+        matches.set(channelId, known);
+        continue;
+      }
+      if (reads >= PARTICIPATION_TRAY_CHECK_LIMIT) {
+        matches.set(channelId, false);
+        continue;
+      }
+      reads += 1;
+      try {
+        const { listed } = await this.channelCampaignProgress(cache, channelId, signal);
+        matches.set(channelId, listed.has(campaignId));
+      } catch (error) {
+        signal?.throwIfAborted();
+        diagnostic(
+          this.emit,
+          "warn",
+          `Twitch drops tray for channel ${channelId} failed; cannot confirm it runs reward campaign ${campaignId}: ${errorMessage(error)}`,
+          "twitch",
+        );
+        matches.set(channelId, onFailure);
+      }
+    }
+    return { matches, reads };
   }
 
   private async checkCampaignAvailability(
@@ -3255,6 +3561,16 @@ export class TwitchAdapter implements PlatformAdapter {
     signal?: AbortSignal,
     metrics?: { checks: number; cacheHits: number },
   ): Promise<boolean | undefined> {
+    if (this.needsParticipation(campaignId)) {
+      // A failed read leaves the watch alone (#400) rather than ending it.
+      const { matches } = await this.rewardCampaignParticipation(
+        [channelId],
+        campaignId,
+        undefined,
+        signal,
+      );
+      return matches.get(channelId);
+    }
     if (this.discoveryState.hasProgressConfirmedAvailability(channelId, campaignId)) return true;
     const lookup = this.discoveryState.cachedChannelAvailability(
       channelId,
@@ -3570,14 +3886,14 @@ export class TwitchAdapter implements PlatformAdapter {
     const payload = result.data?.claimDropRewards;
     const status = payload?.status;
     if (status === "ELIGIBLE_FOR_ALL" || status === "DROP_INSTANCE_ALREADY_CLAIMED") {
-      if (campaign.sitewide || !twitchClaimGrantedNothing(payload)) return true;
+      if (this.isRewardCampaign(campaign) || !twitchClaimGrantedNothing(payload)) return true;
       this.reportUnlinkedClaimRefusal(campaign, reward);
       return false;
     }
     // A reward-campaign group is claimed through the drops tray, which also
     // counts a limited grant or an answer without a status as success (#904).
     if (
-      campaign.sitewide
+      this.isRewardCampaign(campaign)
       && result.data?.claimDropRewards
       && isTwitchRewardGroupClaimAccepted(status)
     )
@@ -4249,13 +4565,19 @@ function isTwitchGqlResponse<T>(value: TwitchGqlResponse<T> | null): value is Tw
 // because executeScript discards rejection messages. Pull the diagnostic out.
 function twitchPageFetchError(
   value: unknown,
-): { message: string; kind: TwitchGqlFailureKind } | undefined {
+): { message: string; kind: TwitchGqlFailureKind; status?: number } | undefined {
   if (value != null && typeof value === "object" && !Array.isArray(value)) {
-    const envelope = value as { __twitchGqlError?: unknown; __twitchGqlFailureKind?: unknown };
+    const envelope = value as {
+      __twitchGqlError?: unknown;
+      __twitchGqlFailureKind?: unknown;
+      __twitchGqlStatus?: unknown;
+    };
     if (typeof envelope.__twitchGqlError === "string") {
       const kind = envelope.__twitchGqlFailureKind;
       return {
         message: envelope.__twitchGqlError,
+        status:
+          typeof envelope.__twitchGqlStatus === "number" ? envelope.__twitchGqlStatus : undefined,
         kind: kind === "credentials" || kind === "platform" ? kind : "network",
       };
     }

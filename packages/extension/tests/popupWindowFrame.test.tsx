@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +23,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   extensionPreferences: false,
   language: true,
   activityHistory: false,
+  notificationChannels: false,
 };
 
 let root: Root | undefined;
@@ -67,6 +67,7 @@ async function mount(options: {
   windowFrame?: PopupWindowFrame;
   signedOutTwitch?: boolean;
   excludeFirstTwitchCampaign?: boolean;
+  openInTab?: () => void;
 }): Promise<{
   container: HTMLElement;
   sent: RuntimeMessage[];
@@ -90,6 +91,7 @@ async function mount(options: {
       return result as T;
     },
     ...(options.hostCapabilities ? { hostCapabilities: options.hostCapabilities } : {}),
+    ...(options.openInTab ? { openInTab: options.openInTab } : {}),
   };
   const container = document.getElementById("app")!;
   await act(async () => {
@@ -101,6 +103,19 @@ async function mount(options: {
     await Promise.resolve();
   });
   return { container, sent, openLink };
+}
+
+// A second Popup in the same document, beside the one mount() drew.
+async function mountAnother(options: { windowFrame?: PopupWindowFrame }): Promise<Root> {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const adapter: PopupAdapter = { ...createDemoPopupAdapter(), getMessage: (key) => `[${key}]` };
+  const another = createRoot(container);
+  await act(async () => {
+    another.render(<Popup adapter={adapter} windowFrame={options.windowFrame} />);
+    await Promise.resolve();
+  });
+  return another;
 }
 
 const ACCOUNTS: PopupWindowFrame = {
@@ -128,7 +143,7 @@ describe("popup frame", () => {
     const { container } = await mount({});
     const main = container.querySelector("main")!;
     expect(main.getAttribute("class")).toBe(POPUP_FRAME_CLASS);
-    expect(main.hasAttribute("data-frame")).toBe(false);
+    expect(main.getAttribute("data-frame")).toBe("popup");
     expect(container.querySelector('[data-rail-group="host"]')).toBeNull();
   });
 
@@ -170,6 +185,125 @@ describe("popup frame", () => {
     const { container, openLink } = await mount({ signedOutTwitch: true });
     await click(container.querySelector('[data-auth-action="twitch"]'));
     expect(openLink).toHaveBeenCalledWith("https://www.twitch.tv/login");
+  });
+
+  // The extension's app tab (#1237): a window frame with no sign-in view.
+  it("opens the platform's sign-in page from a window frame without a sign-in view", async () => {
+    const { container, openLink } = await mount({
+      windowFrame: { combineDropViews: true },
+      signedOutTwitch: true,
+    });
+    await click(container.querySelector('[data-auth-action="twitch"]'));
+    expect(openLink).toHaveBeenCalledWith("https://www.twitch.tv/login");
+  });
+});
+
+describe("before the first snapshot", () => {
+  async function mountLoading(
+    windowFrame?: PopupWindowFrame,
+    overrides?: Partial<PopupAdapter>,
+  ): Promise<HTMLElement> {
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const adapter: PopupAdapter = {
+      ...createDemoPopupAdapter(),
+      getMessage: (key) => `[${key}]`,
+      send: () => new Promise<never>(() => undefined),
+      ...overrides,
+    };
+    const container = document.getElementById("app")!;
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<Popup adapter={adapter} windowFrame={windowFrame} />);
+      await Promise.resolve();
+    });
+    return container.querySelector("main")!;
+  }
+
+  const unanswered = { getPendingOnboarding: () => new Promise<never>(() => undefined) };
+
+  it.each([
+    ["the frame", undefined],
+    ["the tour host", unanswered],
+  ])("fills a window with the mark and a message from %s", async (_, overrides) => {
+    const main = await mountLoading({}, overrides);
+    expect(main.hasAttribute("data-window-loading")).toBe(true);
+    // window.css sizes main[data-frame="window"], the frame and this alike.
+    expect(main.dataset.frame).toBe("window");
+    expect(main.className).toContain("h-dvh");
+    expect(main.className).not.toMatch(/720px|600px/);
+    expect(main.querySelector("svg .lurk-mark-turning")).not.toBeNull();
+    expect(main.textContent).toBe("[windowLoading]");
+  });
+
+  it.each([
+    ["the frame", undefined],
+    ["the tour host", unanswered],
+  ])("keeps the toolbar popup at its own size from %s", async (_, overrides) => {
+    const main = await mountLoading(undefined, overrides);
+    expect(main.hasAttribute("data-window-loading")).toBe(false);
+    expect(main.className).toContain("h-[600px] w-[720px]");
+  });
+});
+
+describe("window frame type scale", () => {
+  it("marks the root element while a window frame is drawn, and clears it after", async () => {
+    // styles.css retunes the --fs-* type steps on :root[data-frame="window"],
+    // so menus portalled to the body follow the frame.
+    await mount({ windowFrame: {} });
+    expect(document.documentElement.dataset.frame).toBe("window");
+    act(() => root?.unmount());
+    root = undefined;
+    expect(document.documentElement.dataset.frame).toBeUndefined();
+  });
+
+  it("leaves the root element alone in the extension popup", async () => {
+    await mount({});
+    expect(document.documentElement.dataset.frame).toBeUndefined();
+  });
+
+  it("keeps the mark until the last window frame in the document goes", async () => {
+    await mount({ windowFrame: {} });
+    const second = await mountAnother({ windowFrame: {} });
+    act(() => second.unmount());
+    expect(document.documentElement.dataset.frame).toBe("window");
+    act(() => root?.unmount());
+    root = undefined;
+    expect(document.documentElement.dataset.frame).toBeUndefined();
+  });
+
+  it("marks a compact popup beside a window frame with the popup's own scale", async () => {
+    await mount({ windowFrame: {} });
+    const compact = await mountAnother({});
+    const frames = [...document.querySelectorAll("main")].map((main) => main.dataset.frame);
+    expect(frames).toEqual(["window", "popup"]);
+    act(() => compact.unmount());
+  });
+});
+
+describe("open in tab", () => {
+  const OPEN_IN_TAB = '[aria-label="[openInTab]"]';
+
+  it("offers the host's app tab beside the popup's name in the rail", async () => {
+    const openInTab = vi.fn();
+    const { container } = await mount({ openInTab });
+    const button = container.querySelector(OPEN_IN_TAB);
+    expect(button?.closest("nav")?.getAttribute("data-tour")).toBe("rail");
+    await click(button);
+    expect(openInTab).toHaveBeenCalledOnce();
+  });
+
+  it("is left out for a host without an app tab", async () => {
+    const { container } = await mount({});
+    expect(container.querySelector(OPEN_IN_TAB)).toBeNull();
+  });
+
+  it("is left out of a window frame, which is already the tab", async () => {
+    const { container } = await mount({
+      windowFrame: { combineDropViews: true },
+      openInTab: vi.fn(),
+    });
+    expect(container.querySelector(OPEN_IN_TAB)).toBeNull();
   });
 });
 
@@ -228,6 +362,30 @@ describe("combined drops page", () => {
 
   const railHas = (container: HTMLElement, view: string) =>
     container.querySelector(`button[data-view="${view}"]`) !== null;
+
+  it("shows the Watchlist's channels and streaks together only while the window is wide", async () => {
+    const resize = stubViewport(true);
+    const { container } = await mount({ windowFrame: { combineDropViews: true } });
+    await click(container.querySelector('button[data-view="watchlist"]'));
+    const panel = container.querySelector("#popup-platform-panel")!;
+    expect(container.querySelector("[data-watchlist-page]")).not.toBeNull();
+    expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
+    // The cards scroll, not the page.
+    expect(panel.hasAttribute("data-scroll-panel")).toBe(false);
+
+    await resize(false);
+    expect(container.querySelector("[data-watchlist-page]")).toBeNull();
+    expect(container.querySelectorAll("[data-watchlist-tab]")).toHaveLength(2);
+    expect(panel.hasAttribute("data-scroll-panel")).toBe(true);
+  });
+
+  it("keeps the Watchlist's tabs in the popup whatever the viewport", async () => {
+    stubViewport(true);
+    const { container } = await mount({});
+    await click(container.querySelector('button[data-view="watchlist"]'));
+    expect(container.querySelector("[data-watchlist-page]")).toBeNull();
+    expect(container.querySelectorAll("[data-watchlist-tab]")).toHaveLength(2);
+  });
 
   it("keeps Completed and Games as rail entries of their own without the flag", async () => {
     stubViewport(true);
@@ -397,48 +555,128 @@ describe("window shell", () => {
     expect(container.querySelector('nav [data-tour="platform-switch"]')).not.toBeNull();
     expect(container.querySelector("[data-window-header]")).toBeNull();
     expect(container.querySelector("[data-sidebar-toggle]")).toBeNull();
-    expect(container.querySelector("[data-account-chip]")).toBeNull();
+    expect(container.querySelector("[data-account-switcher]")).toBeNull();
     expect(container.querySelector('nav [data-tour="status-strip"]')).toBeNull();
   });
 
-  it("puts the platform switch, account and status in one header in a window", async () => {
+  it.each([
+    ["the popup", undefined],
+    ["a window", SHELL],
+  ] as const)("offers Refresh only with what it refreshes, in %s", async (_, windowFrame) => {
+    stubWide(true);
+    const { container } = await mount({ windowFrame });
+    const refreshes = () => container.querySelectorAll('[aria-label="[refreshSchedule]"]').length;
+    const open = (view: string) => click(container.querySelector(`button[data-view="${view}"]`));
+    expect(refreshes()).toBe(1);
+    await open("activity");
+    expect(refreshes()).toBe(1);
+    for (const view of ["watchlist", "settings"]) {
+      await open(view);
+      expect(refreshes(), view).toBe(0);
+    }
+  });
+
+  it("keeps the farming switch at the end of the popup's strip", async () => {
+    const { container } = await mount({});
+    const run = container.querySelector('[data-tour="status-strip"] > [data-run-switch]')!;
+    expect(run.getAttribute("role")).toBe("switch");
+    expect(run.getAttribute("aria-label")).toBe("[automationTitle]");
+  });
+
+  it("puts the status and the farming switch in the header of a window", async () => {
     stubWide(true);
     const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
     const header = container.querySelector("[data-window-header]")!;
-    expect(header.querySelector('[data-tour="platform-switch"]')).not.toBeNull();
-    expect(header.querySelector('[data-tour="status-strip"]')).not.toBeNull();
-    expect(header.querySelector('[aria-label="[refreshSchedule]"]')).not.toBeNull();
-    expect(container.querySelector('nav [data-tour="platform-switch"]')).toBeNull();
-    // The refresh is the header's alone.
+    // What is being farmed leads; the farming switch closes the row.
+    expect(
+      header.querySelector(
+        '[data-tour="status-strip"] > :not([data-run-switch]) ~ [data-run-switch]',
+      ),
+    ).not.toBeNull();
+    expect(container.querySelectorAll("[data-run-switch]")).toHaveLength(1);
+    // The refresh is the page's, beside its title.
+    expect(header.querySelector('[aria-label="[refreshSchedule]"]')).toBeNull();
     expect(container.querySelectorAll('[aria-label="[refreshSchedule]"]')).toHaveLength(1);
-
-    const chip = header.querySelector('[data-account-chip="twitch"]')!;
-    expect(chip.getAttribute("data-account-status")).toBe("healthy");
-    expect(chip.textContent).toContain("[appAccountSignedIn]");
   });
 
-  it("opens the host's accounts view from the account chip's menu", async () => {
+  it.each([
+    ["with a host accounts view", SHELL],
+    ["without one", ACCOUNTS],
+  ] as const)(
+    "puts the platform switch above the entries of the sidebar, %s",
+    async (_, windowFrame) => {
+      stubWide(true);
+      const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame });
+      const switches = container.querySelectorAll('[data-tour="platform-switch"]');
+      expect(switches).toHaveLength(1);
+      const firstEntry = container.querySelector("nav button[data-view]")!;
+      expect(container.querySelector("nav")!.contains(switches[0]!)).toBe(true);
+      expect(
+        switches[0]!.compareDocumentPosition(firstEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      await click(switches[0]!.querySelector('[data-platform-status="kick"]'));
+      expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+    },
+  );
+
+  it("names the platforms with tooltips in a collapsed sidebar", async () => {
+    stubWide(false);
+    const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
+    const tabs = [...container.querySelectorAll("nav [data-platform-status]")];
+    expect(tabs.map((tab) => tab.getAttribute("data-tooltip"))).toEqual(["Twitch", "Kick"]);
+    await click(tabs[1]!);
+    expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("puts the account block at the foot of the sidebar, in place of the Accounts entry", async () => {
     stubWide(true);
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,
       windowFrame: SHELL,
       signedOutTwitch: true,
     });
-    const chip = container.querySelector('[data-account-chip="twitch"]')!;
-    expect(chip.getAttribute("data-account-status")).toBe("missing_credentials");
-    await click(chip);
+    const account = container.querySelector(
+      'nav [data-sidebar-foot] [data-account-switcher="twitch"]',
+    )!;
+    expect(account.getAttribute("data-account-status")).toBe("missing_credentials");
+    expect(account.textContent).toContain("[appAccountSignedOut]");
+    expect(container.querySelector("[data-window-header] [data-account-switcher]")).toBeNull();
+    expect(container.querySelector('button[data-host-view="accounts"]')).toBeNull();
+
+    await click(account);
     await click(document.querySelector("[data-account-manage]"));
     expect(container.querySelector("[data-accounts-body]")).not.toBeNull();
+    expect(account.getAttribute("aria-current")).toBe("page");
   });
 
-  it("leaves the account chip out without a host accounts view", async () => {
+  it("lists each platform's account, and shows the platform of the one picked", async () => {
+    stubWide(true);
+    const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
+    await click(container.querySelector("[data-account-switcher]"));
+    expect(
+      [...document.querySelectorAll("[data-account-option]")].map((row) => [
+        row.getAttribute("data-account-option"),
+        row.getAttribute("aria-checked"),
+      ]),
+    ).toEqual([
+      ["twitch", "true"],
+      ["kick", "false"],
+    ]);
+    await click(document.querySelector('[data-account-option="kick"]'));
+    expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+    expect(container.querySelector('[data-account-switcher="kick"]')).not.toBeNull();
+  });
+
+  it("leaves the account block out without a host accounts view", async () => {
     stubWide(true);
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,
       windowFrame: ACCOUNTS,
     });
     expect(container.querySelector("[data-window-header]")).not.toBeNull();
-    expect(container.querySelector("[data-account-chip]")).toBeNull();
+    expect(container.querySelector("[data-account-switcher]")).toBeNull();
   });
 
   it("expands the sidebar in a wide window and collapses it in a narrow one", async () => {

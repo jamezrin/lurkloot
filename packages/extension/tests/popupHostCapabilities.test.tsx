@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +14,13 @@ import type { WatchSourceId } from "@lurkloot/shared/models";
 import { HostCapabilitiesContext } from "../../popup-ui/src/hostCapabilities";
 import { WatchSourcePriority } from "../../popup-ui/src/watchSourcePriority";
 
+// These tests drive Fortnite as a second provider, so it is un-retired here.
+// twitchExtensionRetirement.test.ts covers the retirement itself.
+vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@lurkloot/shared/watchSources")>()),
+  isTwitchExtensionProviderRetired: () => false,
+}));
+
 // What a UI over the headless CLI supports: no tabs, no Twitch Extension
 // providers, no credential export, none of the extension's own preferences and
 // no activity history, but its own language. Declared here, not in popup-ui,
@@ -26,6 +32,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   extensionPreferences: false,
   language: true,
   activityHistory: false,
+  notificationChannels: true,
 };
 
 // Settings that depend on a capability, by message key. Labels render as
@@ -100,6 +107,7 @@ describe("popup host capabilities", () => {
       extensionPreferences: true,
       language: true,
       activityHistory: true,
+      notificationChannels: false,
     });
   });
 
@@ -126,6 +134,9 @@ describe("popup host capabilities", () => {
       "fortnite",
       "watchlist",
     ]);
+    // The extensions send to no notification channel, so their settings are CLI-only.
+    expect(text).not.toContain("[notificationChannelDiscordTitle]");
+    expect(container.querySelector("[data-notification-channel]")).toBeNull();
   });
 
   it("leaves out tab, mute, tabless, Twitch Extension and credential controls for a CLI host", async () => {
@@ -148,6 +159,7 @@ describe("popup host capabilities", () => {
     expect(text).toContain("[autoClaimTitle]");
     expect(text).toContain("[schedulerIntervalTitle]");
     expect(text).toContain("[alwaysEnterChatTitle]");
+    expect(text).toContain("[notificationChannelDiscordTitle]");
   });
 
   it("guards the language picker with its own capability", async () => {
