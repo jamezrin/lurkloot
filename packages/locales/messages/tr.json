@@ -1404,7 +1404,7 @@
     "message": "Aynı motor. Konteynerde."
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "Otomatik alma aktif"

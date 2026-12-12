@@ -1,7 +1,7 @@
 {
   "name": "@lurkloot/site",
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "private": true,
   "description": "Marketing landing page for the Lurkloot browser extension.",
   "scripts": {

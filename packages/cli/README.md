@@ -53,7 +53,8 @@ An archive unpacks to one folder:
   `discover` and `auth kick device-login` on the `cycletls` transport stop with
   an error naming it; other transports never start it.
 - `app/`: the app `lurkloot serve` serves at `/`.
-- `LICENSE` and `NOTICE`. The NOTICE lists the third-party software in the
+- `LICENSE` (Lurkloot's own, GPL-3.0-or-later), `LICENSES/Apache-2.0.txt` (for impit and for
+  parts of Lurkloot contributed under that license) and `NOTICE`. The NOTICE lists the third-party software in the
   archive, with its licenses.
 
 First run, on Linux or macOS:

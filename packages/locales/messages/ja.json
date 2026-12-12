@@ -1404,7 +1404,7 @@
     "message": "同じエンジン。コンテナ内。"
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "自動受け取りの準備完了"

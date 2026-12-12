@@ -241,7 +241,7 @@ describe("store screenshot cameras", () => {
     expect(container.textContent).not.toContain("CLI · Docker");
     expect(container.textContent).toContain("GitHub");
     expect(container.textContent).toContain("Open source");
-    expect(container.textContent).toContain("Apache-2.0");
+    expect(container.textContent).toContain("GPL-3.0");
     expect(container.textContent).not.toContain("LIVE_POPUP");
     expect(container.querySelector('[data-layout="updated"] svg')).not.toBeNull();
     expect(container.querySelector("[data-updated-board]")).not.toBeNull();

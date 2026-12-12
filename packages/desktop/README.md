@@ -125,7 +125,7 @@ They are unsigned; macOS builds are ad-hoc signed. The version is the root `pack
 `tauri.conf.json` points at it, and `scripts/release.mjs prepare` writes it into `Cargo.toml`.
 
 `src-tauri/sidecar/` holds the whole executable folder (`lurkloot`, `app/`, `impit/`,
-`cycletls/`, `LICENSE`, `NOTICE`), which ships as the app's `sidecar/` resource. Git ignores
+`cycletls/`, `LICENSE`, `LICENSES/`, `NOTICE`), which ships as the app's `sidecar/` resource. Git ignores
 everything there except its README. A missing sidecar shows up as a start failure in the window
 and in `serve.log`.
 
