@@ -363,15 +363,21 @@ export function createTickAdmission<S extends EngineSettings>(
     transitionIsCurrent: () => boolean = () => true,
   ): Promise<void> {
     await withStateLock(async () => {
-      const state = await ports.storage.loadState();
+      const [settings, state] = await Promise.all([
+        ports.storage.loadSettings(),
+        ports.storage.loadState(),
+      ]);
       if (!transitionIsCurrent()) return;
       let changed = false;
       const sessions = { ...state.sessions };
       for (const platform of platforms) {
+        if (!settings.platform[platform].enabled) continue;
         const session = state.sessions[platform];
         // An already-watching platform is not "starting" — leave its live status
-        // (and its channel) alone so a toggle elsewhere never blanks it.
-        if (session.status === "watching") continue;
+        // (and its channel) alone so a toggle elsewhere never blanks it. A
+        // platform held by a manual-close pause stays paused until the user
+        // clears that pause explicitly.
+        if (session.status === "watching" || state.manualClosePause?.[platform]) continue;
         sessions[platform] = {
           ...session,
           status: "starting",

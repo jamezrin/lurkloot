@@ -61,10 +61,10 @@ export function deriveToolbarView(
       ? "off"
       : has((value) => PROBLEMS.has(value))
         ? "problem"
-        : has((value) => value === "paused")
-          ? "paused"
-          : has((value) => value === "watching")
-            ? "watching"
+        : has((value) => value === "watching")
+          ? "watching"
+          : has((value) => value === "paused")
+            ? "paused"
             : "idle";
   return { status, platforms };
 }
