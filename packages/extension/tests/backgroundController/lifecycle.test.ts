@@ -212,6 +212,68 @@ describe("background controller", () => {
     );
   });
 
+  it("marks enabled platforms starting while the startup resume tick runs", async () => {
+    const env = harness(farming({ ...DEFAULT_SETTINGS, autoStartDropFarming: true }));
+    env.state.sessions.twitch = {
+      platform: "twitch",
+      status: "watching",
+      channel: channel("twitch"),
+      offlineChecks: 0,
+      tabId: 44,
+      tabManagedByExtension: true,
+    };
+    const discovery = deferred<ReturnType<typeof campaign>[]>();
+    vi.mocked(env.twitch.refreshCampaigns).mockReturnValueOnce(discovery.promise);
+
+    const startup = env.controller.handleStartup();
+    await vi.waitFor(() => expect(env.twitch.refreshCampaigns).toHaveBeenCalledOnce());
+
+    expect(env.state.sessions.twitch.status).toBe("starting");
+
+    discovery.resolve([campaign("twitch")]);
+    await startup;
+    expect(env.state.sessions.twitch.status).toBe("watching");
+  });
+
+  it("keeps a manual-close pause intact while startup resumes other enabled platforms", async () => {
+    const env = harness(farming({ ...DEFAULT_SETTINGS, autoStartDropFarming: true }));
+    env.state.sessions.twitch = {
+      platform: "twitch",
+      status: "watching",
+      channel: channel("twitch"),
+      offlineChecks: 0,
+    };
+    env.state.sessions.kick = {
+      platform: "kick",
+      status: "paused",
+      offlineChecks: 0,
+      message: "Farming tab closed",
+      reasonCode: "manual_tab_close",
+    };
+    env.state.manualClosePause = {
+      kick: { platform: "kick", closedAt: "2026-10-25T00:00:00Z" },
+    };
+    const discovery = deferred<ReturnType<typeof campaign>[]>();
+    vi.mocked(env.twitch.refreshCampaigns).mockReturnValueOnce(discovery.promise);
+
+    const startup = env.controller.handleStartup();
+    await vi.waitFor(() => expect(env.twitch.refreshCampaigns).toHaveBeenCalledOnce());
+
+    expect(env.state.sessions.twitch.status).toBe("starting");
+    expect(env.state.sessions.kick).toMatchObject({
+      status: "paused",
+      reasonCode: "manual_tab_close",
+    });
+
+    discovery.resolve([campaign("twitch")]);
+    await startup;
+    expect(env.state.sessions.twitch.status).toBe("watching");
+    expect(env.state.sessions.kick).toMatchObject({
+      status: "paused",
+      reasonCode: "manual_tab_close",
+    });
+  });
+
   it("pauses stale restart sessions and disables running when auto-start is disabled", async () => {
     const env = harness(farming({ ...DEFAULT_SETTINGS, autoStartDropFarming: false }));
     env.state.sessions.twitch = {

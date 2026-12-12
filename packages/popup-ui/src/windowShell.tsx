@@ -248,7 +248,7 @@ export function useSidebarCollapsed(
 /** A window frame's header, across the top of the content: what the platform
  * shown is farming, next to the app's logo, with that platform's farming switch
  * at its far end. It is the same in every host: what only one host has, such as
- * accounts, goes in the sidebar, as does the platform switch. */
+ * accounts, goes in the sidebar, as does picking the platform. */
 export function WindowHeader({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
     <header

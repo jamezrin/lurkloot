@@ -58,7 +58,11 @@ export function useHostCapabilities(): Readonly<PopupHostCapabilities> {
   return React.useContext(HostCapabilitiesContext);
 }
 
-const TWITCH_EXTENSION_SOURCES: ReadonlySet<WatchSourceId> = new Set(["nopixel", "fortnite"]);
+const TWITCH_EXTENSION_SOURCES: ReadonlySet<WatchSourceId> = new Set([
+  "nopixel",
+  "fortnite",
+  "alienware",
+]);
 
 /** Whether a watch source is shown to this host. Hidden sources keep their
  * place in the saved order; only the display leaves them out. A retired

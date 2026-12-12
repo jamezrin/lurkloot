@@ -444,6 +444,7 @@
 
 /* Keep named third-party extension providers out of listing artwork. */
 [data-store-artwork] button[data-view="nopixel"],
-[data-store-artwork] button[data-view="fortnite"] {
+[data-store-artwork] button[data-view="fortnite"],
+[data-store-artwork] button[data-view="alienware"] {
   display: none !important;
 }

@@ -599,30 +599,40 @@ describe("window shell", () => {
     expect(container.querySelectorAll('[aria-label="[refreshSchedule]"]')).toHaveLength(1);
   });
 
-  it.each([
-    ["with a host accounts view", SHELL],
-    ["without one", ACCOUNTS],
-  ] as const)(
-    "puts the platform switch above the entries of the sidebar, %s",
-    async (_, windowFrame) => {
-      stubWide(true);
-      const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame });
-      const switches = container.querySelectorAll('[data-tour="platform-switch"]');
-      expect(switches).toHaveLength(1);
-      const firstEntry = container.querySelector("nav button[data-view]")!;
-      expect(container.querySelector("nav")!.contains(switches[0]!)).toBe(true);
-      expect(
-        switches[0]!.compareDocumentPosition(firstEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+  it("puts the platform switch above the entries of a sidebar with no account block", async () => {
+    stubWide(true);
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: ACCOUNTS,
+    });
+    const switches = container.querySelectorAll('[data-tour="platform-switch"]');
+    expect(switches).toHaveLength(1);
+    const firstEntry = container.querySelector("nav button[data-view]")!;
+    expect(container.querySelector("nav")!.contains(switches[0]!)).toBe(true);
+    expect(
+      switches[0]!.compareDocumentPosition(firstEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
 
-      await click(switches[0]!.querySelector('[data-platform-status="kick"]'));
-      expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+    await click(switches[0]!.querySelector('[data-platform-status="kick"]'));
+    expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+  });
+
+  it.each([true, false])(
+    "leaves picking the platform to the account block where there is one (wide: %s)",
+    async (wide) => {
+      stubWide(wide);
+      const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
+      expect(container.querySelector('[data-tour="platform-switch"]')).toBeNull();
+      expect(container.querySelectorAll("[data-account-switcher]")).toHaveLength(1);
     },
   );
 
   it("names the platforms with tooltips in a collapsed sidebar", async () => {
     stubWide(false);
-    const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: ACCOUNTS,
+    });
     const tabs = [...container.querySelectorAll("nav [data-platform-status]")];
     expect(tabs.map((tab) => tab.getAttribute("data-tooltip"))).toEqual(["Twitch", "Kick"]);
     await click(tabs[1]!);

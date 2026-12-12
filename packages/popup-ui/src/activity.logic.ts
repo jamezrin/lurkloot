@@ -11,7 +11,7 @@ import type { ActivityPage } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import type { CriticalFailureReason } from "@lurkloot/shared/criticalHealth";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
-import { isRewardEvent, rewardTitle } from "./activityRewards";
+import { isRewardEvent, PROVIDER_LABELS, rewardTitle } from "./activityRewards";
 import { structuralShareById } from "./structuralShare";
 import type { TFunction } from "./types";
 
@@ -310,7 +310,7 @@ function formatCurrentActivity(
           sprite_captured: "activityExtensionSpriteCaptured",
           takeover_started: "activityExtensionTakeoverStarted",
         }[event.data.action],
-        [name(event.data.provider === "nopixel" ? "NoPixelV" : "Fortnite"), event.data.channel],
+        [name(PROVIDER_LABELS[event.data.provider]), event.data.channel],
       );
     case "farming_started":
       return t("activityFarmingStarted", [event.data.rewardName, name(event.data.campaignName)]);

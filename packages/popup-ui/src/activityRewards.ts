@@ -29,9 +29,10 @@ export interface RewardView {
   linkLabel?: string;
 }
 
-const PROVIDER_LABELS: Record<TwitchExtensionProviderId, string> = {
+export const PROVIDER_LABELS: Record<TwitchExtensionProviderId, string> = {
   nopixel: "NoPixelV",
   fortnite: "Fortnite",
+  alienware: "Alienware Arena",
 };
 
 const EDITION_KEYS: Record<string, string> = {

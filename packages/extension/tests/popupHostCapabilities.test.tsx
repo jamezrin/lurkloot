@@ -127,11 +127,13 @@ describe("popup host capabilities", () => {
     expect(container.querySelector('[id="settings-section-twitch.extensions"]')).not.toBeNull();
     expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
     expect(container.querySelector('button[data-view="fortnite"]')).not.toBeNull();
+    expect(container.querySelector('button[data-view="alienware"]')).not.toBeNull();
     expect(shownSources(container)).toEqual([
       "watch_streaks",
       "drops",
       "nopixel",
       "fortnite",
+      "alienware",
       "watchlist",
     ]);
     // The extensions send to no notification channel, so their settings are CLI-only.
@@ -224,6 +226,7 @@ describe("watch order with hidden sources", () => {
       "drops",
       "nopixel",
       "fortnite",
+      "alienware",
       "watchlist",
     ]);
 
@@ -237,6 +240,7 @@ describe("watch order with hidden sources", () => {
       "watchlist",
       "nopixel",
       "fortnite",
+      "alienware",
       "drops",
     ]);
   });

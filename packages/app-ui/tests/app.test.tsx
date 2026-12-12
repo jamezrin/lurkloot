@@ -342,7 +342,8 @@ describe("app over the control plane", () => {
   it("opens Accounts from the status line's Sign in action", async () => {
     const { container } = await mountApp();
     // The fixture leaves Kick signed out.
-    await click(container.querySelector('[role="tab"][aria-label="Kick"]'));
+    await click(container.querySelector("[data-account-switcher]"));
+    await click(document.querySelector('[data-account-option="kick"]'));
     await vi.waitFor(() =>
       expect(container.querySelector('[data-auth-action="kick"]')).not.toBeNull(),
     );

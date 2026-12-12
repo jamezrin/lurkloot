@@ -10,7 +10,7 @@ import { isRecord } from "./records";
 // See docs/architecture.md ("Settings Migrations") before adding one.
 
 // Incremented for every semantic settings-shape migration.
-export const CURRENT_SETTINGS_SCHEMA_VERSION = 12;
+export const CURRENT_SETTINGS_SCHEMA_VERSION = 13;
 
 // Reserved metadata stored alongside the settings properties. It is stripped
 // before any runtime EngineSettings/ExtensionSettings/CliSettings value is
@@ -86,6 +86,7 @@ const MIGRATIONS: SettingsMigration[] = [
   { to: 10, migrate: migrateToV10 },
   { to: 11, migrate: migrateToV11 },
   { to: 12, migrate: migrateToV12 },
+  { to: 13, migrate: migrateToV13 },
 ];
 
 // Migration 1 consolidates every legacy shape that predates the registry: the
@@ -584,6 +585,26 @@ function migrateToV12(raw: Record<string, unknown>, diagnose: Diagnose): Record<
     filter.favouriteKinds = [];
     filter.kinds = [];
   }
+  return raw;
+}
+
+// A Twitch watch order saved before the Alienware Arena provider existed would
+// get it appended last, behind the Watchlist, which nearly always has a live
+// channel, so the provider would never run. It takes the place the default
+// order gives it instead: right after the other Twitch Extension providers. An
+// order that names neither keeps the usual rule, the new source goes last.
+// Normalization drops anything else that is wrong with the list, as before.
+function migrateToV13(raw: Record<string, unknown>, _diagnose: Diagnose): Record<string, unknown> {
+  const block = platformBlock(raw, "twitch");
+  const priority = block?.watchSourcePriority;
+  if (!block || !Array.isArray(priority) || priority.includes("alienware")) return raw;
+  const after = Math.max(priority.lastIndexOf("fortnite"), priority.lastIndexOf("nopixel"));
+  if (after < 0) return raw;
+  block.watchSourcePriority = [
+    ...priority.slice(0, after + 1),
+    "alienware",
+    ...priority.slice(after + 1),
+  ];
   return raw;
 }
 

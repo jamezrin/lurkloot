@@ -2018,6 +2018,9 @@
   "extensionFortniteHint": {
     "message": "Sbírejte sprity a získávejte odměny fází."
   },
+  "extensionAlienwareHint": {
+    "message": "Získávejte body Alienware Arena (ARP) od jejich streamerů až do denního limitu. Váš účet Twitch musí být propojen s Arena."
+  },
   "extensionIdentityRequired": {
     "message": "Propojte účet extension"
   },
@@ -2054,6 +2057,9 @@
   "extensionCaptureProgress": {
     "message": "Sbírka: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "Dnes: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Povolit Fortnite takeovers"
   },
@@ -2080,6 +2086,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "Doba sledování dokončena"
+  },
+  "extensionDailyCapComplete": {
+    "message": "Denní limit dosažen"
   },
   "extensionUnopenedPacks": {
     "message": "Neotevřené balíčky: $1"
@@ -2128,6 +2137,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "Série sledování"
@@ -2185,6 +2197,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "Nic není blokované. Symbolem ⊘ u hry ji vyloučíte z farmení v obou režimech."

@@ -7,6 +7,7 @@ import {
   Clock3,
   Gamepad2,
   Eye,
+  Coins,
   Gift,
   Heart,
   ListChecks,
@@ -39,6 +40,7 @@ export type PopupView =
   | "watchlist"
   | "nopixel"
   | "fortnite"
+  | "alienware"
   | "activity"
   | "settings";
 
@@ -70,10 +72,11 @@ const EXTENSION_ITEMS: NavItem[] = (
   [
     { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
     { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
+    { view: "alienware", labelKey: "navAlienware", icon: Coins, platform: "twitch" },
   ] satisfies NavItem[]
 ).filter((item) => !isTwitchExtensionProviderRetired(item.view));
 // Every provider view, retired ones included, for the capability fallback.
-const ALL_EXTENSION_VIEWS: ReadonlySet<PopupView> = new Set(["nopixel", "fortnite"]);
+const ALL_EXTENSION_VIEWS: ReadonlySet<PopupView> = new Set(["nopixel", "fortnite", "alienware"]);
 const OTHER_ITEMS: NavItem[] = [{ view: "watchlist", labelKey: "navWatchlist", icon: Eye }];
 const SOURCE_ITEMS: NavItem[] = [...EXTENSION_ITEMS, ...OTHER_ITEMS];
 
@@ -83,6 +86,7 @@ const WATCH_SOURCE_VIEWS: Record<WatchSourceId, PopupView> = {
   drops: "queue",
   nopixel: "nopixel",
   fortnite: "fortnite",
+  alienware: "alienware",
   // Watch streaks are rows of the watchlist, so they share its view.
   watch_streaks: "watchlist",
   watchlist: "watchlist",
@@ -213,7 +217,8 @@ export function WorkspaceRail({
   combineDropViews?: boolean;
   // Set in a window frame: the rail is its collapsible sidebar.
   sidebar?: RailSidebar;
-  // The sidebar's account block, kept in view at its foot.
+  // The sidebar's account block, kept in view at its foot. It picks the
+  // platform too, so it replaces the platform switch.
   account?: React.ReactNode;
 }): React.ReactElement {
   const t = useT();
@@ -315,8 +320,16 @@ export function WorkspaceRail({
           </div>
 
           {/* Above the entries, because it decides what they hold: their counts,
-          and which of them exist at all. */}
-          <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
+          and which of them exist at all. With an account block the sidebar has
+          none: picking an account picks its platform, and two switches for the
+          same thing read as two different choices. */}
+          {account ? null : (
+            <PlatformRail
+              active={platform}
+              presentation={presentation}
+              onChange={onPlatformChange}
+            />
+          )}
 
           <NavGroup
             // Combined, the Queue is the whole drops page: one entry, named for

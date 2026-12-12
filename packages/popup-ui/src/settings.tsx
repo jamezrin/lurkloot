@@ -8,6 +8,10 @@ import type {
 } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { PLATFORMS } from "./constants";
+import {
+  CollapsedSettingsSectionsProvider,
+  useCollapsedSettingsSections,
+} from "./collapsedSettingsSections";
 import { SettingsGroup, SettingsSearchBox, SettingsSection } from "./settingsControls";
 import { buildSettingsRegistry, type SettingsChangeOptions } from "./settingsRegistry";
 import { filterSettingsTree } from "./settingsSearch";
@@ -104,8 +108,12 @@ export function SettingsView({
   }, [exportConfirmationResetKey]);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const collapsedSections = useCollapsedSettingsSections(focusGroupId);
+  const sectionsReady = collapsedSections.ready;
   useEffect(() => {
-    if (!focusGroupId) return;
+    // Folding the stored sections moves everything below them, so the scroll
+    // waits until they have folded.
+    if (!focusGroupId || !sectionsReady) return;
     // General groups render as whole sections, platform groups as groups
     // inside their platform's section; either anchor finds the target.
     scrollIntoPanel(
@@ -113,7 +121,7 @@ export function SettingsView({
         `[id="settings-group-${focusGroupId}"], [id="settings-section-${focusGroupId}"]`,
       ),
     );
-  }, [focusGroupId]);
+  }, [focusGroupId, sectionsReady]);
 
   // Export needs no arm/confirm step (it only reads, never mutates), but it
   // still needs a busy/failure state like import and reset: a slow or failed
@@ -292,7 +300,7 @@ export function SettingsView({
     );
   }
 
-  return (
+  const page = (
     <div ref={rootRef} className="space-y-3">
       <ViewToolbar>
         <div className="ms-auto w-full max-w-[16rem]">
@@ -537,6 +545,12 @@ export function SettingsView({
 
       {version && !searching && allMounted ? <AboutSection version={version} /> : null}
     </div>
+  );
+
+  return (
+    <CollapsedSettingsSectionsProvider value={collapsedSections}>
+      {page}
+    </CollapsedSettingsSectionsProvider>
   );
 }
 

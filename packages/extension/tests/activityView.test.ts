@@ -341,6 +341,13 @@ describe("activity view model", () => {
       { text: "Fortnite", emphasis: true },
       { text: " takeover on ninja" },
     ]);
+    // Every provider is named, not only the first two.
+    expect(
+      formatActivityEventSegments(
+        { ...takeover, data: { ...takeover.data, provider: "alienware" } } as ActivityHistoryRecord,
+        t,
+      )[0],
+    ).toEqual({ text: "Alienware Arena", emphasis: true });
     expect(formatActivityEventSegments(event("plain"), (key) => key)).toEqual([
       { text: "activityInterruption" },
     ]);
