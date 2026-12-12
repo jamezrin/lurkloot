@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -54,7 +55,7 @@ it("persists both choices locally, follows OS changes and cleans up the document
       Array.from(groups[1]!.querySelectorAll("[data-art]"), (node) =>
         node.getAttribute("data-art"),
       ),
-    ).toEqual(["sunset", "blocks", "industrial"]);
+    ).toEqual(themes.flatMap((theme) => (theme.decoration ? [theme.decoration] : [])));
     await click("Catppuccin Latte");
     await click("Vice City");
     expect(doc.dataset.theme).toBe("latte");
@@ -64,6 +65,12 @@ it("persists both choices locally, follows OS changes and cleans up the document
     });
     expect(doc.dataset.theme).toBe("vice-city");
     expect(doc.dataset.decoration).toBe("sunset");
+    for (const theme of themes.filter((theme) => theme.decoration?.startsWith("scene-"))) {
+      await click(theme.name);
+      expect(doc.dataset.theme).toBe(theme.id);
+      expect(doc.dataset.decoration).toBe(theme.decoration);
+    }
+    await click("Vice City");
     await click("themeAlwaysLight");
     await render("second");
     expect(doc.dataset.theme).toBe("latte");
@@ -79,4 +86,19 @@ it("persists both choices locally, follows OS changes and cleans up the document
   }
   expect(doc.dataset.theme).toBeUndefined();
   expect(doc.style.getPropertyValue("--theme-accent")).toBe("");
+});
+
+it("bundles a distinct scene for each new immersive theme and its picker sample", () => {
+  const base = "../popup-ui/src/themes/";
+  const css = readFileSync(base + "collection.css", "utf8");
+  const collection = themes.filter((theme) => theme.decoration?.startsWith("scene-"));
+  expect(collection).toHaveLength(14);
+  for (const { id, decoration } of collection) {
+    expect(decoration).toBe(`scene-${id}`);
+    expect(css).toContain(`[data-decoration="${decoration}"]`);
+    expect(css).toContain(`[data-art="${decoration}"]`);
+    expect(css).toContain(`url("./scenes/${id}.svg")`);
+    const svg = readFileSync(`${base}scenes/${id}.svg`, "utf8");
+    expect(svg).not.toMatch(/<script|(?:href|src)="(?!#)/i);
+  }
 });

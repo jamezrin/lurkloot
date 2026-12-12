@@ -8,7 +8,24 @@ export interface Theme {
   text: string;
   accent: string;
   rail: string;
-  decoration?: "sunset" | "blocks" | "industrial";
+  decoration?:
+    | "sunset"
+    | "blocks"
+    | "industrial"
+    | "scene-radiant"
+    | "scene-azeroth"
+    | "scene-vault"
+    | "scene-panzer"
+    | "scene-night-city"
+    | "scene-lands-between"
+    | "scene-sanctuary"
+    | "scene-extraction"
+    | "scene-the-rift"
+    | "scene-deep-space"
+    | "scene-gielinor"
+    | "scene-storm-drop"
+    | "scene-defuse"
+    | "scene-pocket-league";
 }
 
 export const themes: readonly Theme[] = [
@@ -164,6 +181,160 @@ export const themes: readonly Theme[] = [
     "accent": "#ff7961",
     "rail": "#141312",
     "decoration": "industrial",
+  },
+  {
+    "id": "radiant",
+    "name": "Radiant",
+    "scheme": "dark",
+    "background": "#0d1823",
+    "surface": "#182b39",
+    "text": "#fff8ec",
+    "accent": "#ff6875",
+    "rail": "#0b1722",
+    "decoration": "scene-radiant",
+  },
+  {
+    "id": "azeroth",
+    "name": "Azeroth",
+    "scheme": "dark",
+    "background": "#191410",
+    "surface": "#30241a",
+    "text": "#fff2ca",
+    "accent": "#ffc65a",
+    "rail": "#181310",
+    "decoration": "scene-azeroth",
+  },
+  {
+    "id": "vault",
+    "name": "Vault",
+    "scheme": "dark",
+    "background": "#06140c",
+    "surface": "#0c2517",
+    "text": "#d0ffcb",
+    "accent": "#7fff88",
+    "rail": "#06160d",
+    "decoration": "scene-vault",
+  },
+  {
+    "id": "panzer",
+    "name": "Panzer",
+    "scheme": "dark",
+    "background": "#1a1e19",
+    "surface": "#30362b",
+    "text": "#f0efdc",
+    "accent": "#ffc46a",
+    "rail": "#151b17",
+    "decoration": "scene-panzer",
+  },
+  {
+    "id": "night-city",
+    "name": "Night City",
+    "scheme": "dark",
+    "background": "#090e1e",
+    "surface": "#141b30",
+    "text": "#f5f6ff",
+    "accent": "#fcee0a",
+    "rail": "#070d1d",
+    "decoration": "scene-night-city",
+  },
+  {
+    "id": "lands-between",
+    "name": "The Lands Between",
+    "scheme": "dark",
+    "background": "#121915",
+    "surface": "#222a23",
+    "text": "#ece5ce",
+    "accent": "#e9ce8d",
+    "rail": "#101812",
+    "decoration": "scene-lands-between",
+  },
+  {
+    "id": "sanctuary",
+    "name": "Sanctuary",
+    "scheme": "dark",
+    "background": "#170e12",
+    "surface": "#2d1a21",
+    "text": "#f5e3d3",
+    "accent": "#ff8875",
+    "rail": "#10090d",
+    "decoration": "scene-sanctuary",
+  },
+  {
+    "id": "extraction",
+    "name": "Extraction",
+    "scheme": "dark",
+    "background": "#121513",
+    "surface": "#222823",
+    "text": "#e5e9d8",
+    "accent": "#d6c397",
+    "rail": "#111613",
+    "decoration": "scene-extraction",
+  },
+  {
+    "id": "the-rift",
+    "name": "The Rift",
+    "scheme": "dark",
+    "background": "#071723",
+    "surface": "#0b2836",
+    "text": "#f4ecd7",
+    "accent": "#e6c17d",
+    "rail": "#071623",
+    "decoration": "scene-the-rift",
+  },
+  {
+    "id": "deep-space",
+    "name": "Deep Space",
+    "scheme": "dark",
+    "background": "#0d1821",
+    "surface": "#1b3040",
+    "text": "#e5f8ff",
+    "accent": "#9feafa",
+    "rail": "#0a1622",
+    "decoration": "scene-deep-space",
+  },
+  {
+    "id": "gielinor",
+    "name": "Gielinor",
+    "scheme": "dark",
+    "background": "#241e18",
+    "surface": "#41372a",
+    "text": "#fff2cf",
+    "accent": "#ffda46",
+    "rail": "#211a14",
+    "decoration": "scene-gielinor",
+  },
+  {
+    "id": "storm-drop",
+    "name": "Storm Drop",
+    "scheme": "dark",
+    "background": "#151b56",
+    "surface": "#293e93",
+    "text": "#ffffff",
+    "accent": "#ffea51",
+    "rail": "#152067",
+    "decoration": "scene-storm-drop",
+  },
+  {
+    "id": "defuse",
+    "name": "Defuse",
+    "scheme": "dark",
+    "background": "#121b28",
+    "surface": "#233348",
+    "text": "#f5f6f7",
+    "accent": "#ffad39",
+    "rail": "#111c2c",
+    "decoration": "scene-defuse",
+  },
+  {
+    "id": "pocket-league",
+    "name": "Pocket League",
+    "scheme": "dark",
+    "background": "#172340",
+    "surface": "#283c60",
+    "text": "#f3faff",
+    "accent": "#ffde56",
+    "rail": "#152442",
+    "decoration": "scene-pocket-league",
   },
 ];
 

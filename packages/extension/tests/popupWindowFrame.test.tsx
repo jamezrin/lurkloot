@@ -412,6 +412,9 @@ describe("combined drops page", () => {
       hostCapabilities: CLI_CAPABILITIES,
       windowFrame: COMBINED,
     });
+    expect(
+      container.querySelector('nav button[data-view="queue"] + button[data-view="watchlist"]'),
+    ).not.toBeNull();
     expect(railHas(container, "queue")).toBe(true);
     expect(railHas(container, "completed")).toBe(false);
     expect(railHas(container, "games")).toBe(false);
