@@ -16,6 +16,7 @@ function styleLicenses(): Plugin {
       const fromPopup = createRequire(require.resolve("@lurkloot/popup-ui/fonts.css"));
       const packages = [
         "@fontsource-variable/archivo",
+        "@fontsource/pixelify-sans",
         "@fontsource-variable/geist",
         "@fontsource-variable/geist-mono",
         "tailwindcss",

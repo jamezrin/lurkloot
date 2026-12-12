@@ -5,20 +5,7 @@
    Import this from a document, not from a shadow root: @font-face rules inside
    a shadow tree are ignored, so the site demo declares the same families in
    its own global stylesheet. */
-@import "@fontsource-variable/archivo";
+@import "@fontsource-variable/archivo/standard.css";
+@import "@fontsource/pixelify-sans/700.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
-
-/* Archivo's width axis, for the Kick level number only: the default import
-   above carries weight alone. Digits only, under its own name, so headings keep
-   the smaller weight-only file and this one loads just when a level shows. */
-@font-face {
-  font-family: "Archivo Condensed Digits";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  src: url("@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2")
-    format("woff2-variations");
-  unicode-range: U+0030-0039;
-}

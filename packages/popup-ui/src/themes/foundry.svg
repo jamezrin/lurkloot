@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="320" viewBox="0 0 220 320">
+  <defs>
+    <linearGradient id="fold"><stop stop-color="#171a19"/><stop offset=".17" stop-color="#373732"/><stop offset=".32" stop-color="#4a4840"/><stop offset=".74" stop-color="#373733"/><stop offset=".8" stop-color="#22231f"/><stop offset="1" stop-color="#171a19"/></linearGradient>
+    <linearGradient id="oxide" x2="0" y2="1"><stop stop-color="#b8542e"/><stop offset="1" stop-color="#692c16" stop-opacity="0"/></linearGradient>
+    <pattern id="sheet" width="22" height="320" patternUnits="userSpaceOnUse"><path fill="url(#fold)" d="M0 0h22v320H0z"/></pattern>
+    <pattern id="bolts" width="44" height="16" patternUnits="userSpaceOnUse"><circle cx="10" cy="9" r="4" fill="#141414"/><circle cx="10" cy="8" r="3" fill="#686052"/><path stroke="#242523" d="M8 9l4-2"/></pattern>
+    <filter id="grain"><feTurbulence baseFrequency=".48" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+  </defs>
+  <path fill="url(#sheet)" d="M0 0h220v320H0z"/>
+  <path fill="url(#oxide)" d="M0 88h220v66l-16-29-5 72-8-89-17 33-5-17-9 17-4 69-4-91-6 8-2-19-24 34-9-33-4 47-6-36-16-9-4 105-7-88-9 20-9-39-18 17-6-16-6 73-3-28-14 40Z"/>
+  <path fill="#161715" stroke="#57544b" d="M-1 78h222v18H-1z"/><path fill="url(#bolts)" d="M0 80h220v16H0z"/>
+  <path fill="#524739" stroke="#151614" stroke-width="3" d="M139 206l89-8v90l-81 4z"/>
+  <path stroke="#aa6742" d="M141 208l79-7m-74 87 74-4"/>
+  <path fill="#181815" d="M147 214h6v6h-6zm5 63h6v6h-6z"/>
+  <path fill="#bbb19a" opacity=".57" d="M165 225h5v38h-5zm9 0h10v5h-10zm0 33h10v5h-10zm14-33h5v38h-5zm11 0h5v38h-5zm8 0h16v5h-16zm0 15h13v5h-13zm0 18h16v5h-16z"/>
+  <path filter="url(#grain)" opacity=".22" d="M0 0h220v320H0z"/>
+</svg>

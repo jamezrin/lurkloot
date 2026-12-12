@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "ظاهر"
   },
+  "themeClassic": {
+    "message": "کلاسیک"
+  },
+  "themeImmersive": {
+    "message": "فراگیر"
+  },
   "themeSystem": {
     "message": "پیروی از سیستم"
   },

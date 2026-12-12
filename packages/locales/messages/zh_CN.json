@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "外观"
   },
+  "themeClassic": {
+    "message": "经典"
+  },
+  "themeImmersive": {
+    "message": "沉浸式"
+  },
   "themeSystem": {
     "message": "跟随系统"
   },

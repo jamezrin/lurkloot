@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "Erscheinungsbild"
   },
+  "themeClassic": {
+    "message": "Klassisch"
+  },
+  "themeImmersive": {
+    "message": "Immersiv"
+  },
   "themeSystem": {
     "message": "Systemeinstellung folgen"
   },

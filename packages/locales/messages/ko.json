@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "모양"
   },
+  "themeClassic": {
+    "message": "클래식"
+  },
+  "themeImmersive": {
+    "message": "몰입형"
+  },
   "themeSystem": {
     "message": "시스템 설정 따르기"
   },

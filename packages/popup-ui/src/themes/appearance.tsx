@@ -121,36 +121,55 @@ export function ThemePicker() {
                 {selected.name}
               </span>
             </summary>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(125px,1fr))] gap-1.5 p-2 pt-0">
-              {options.map((theme) => (
-                <button
-                  type="button"
-                  key={theme.id}
-                  aria-pressed={theme === selected}
-                  className="flex flex-col items-start gap-1.5 rounded-lg border border-transparent p-2 text-start hover:bg-[var(--accent-soft)] aria-pressed:border-[var(--accent)]"
-                  onClick={() => change({ ...preferences, [scheme]: theme.id })}
-                >
-                  <span
-                    className="flex h-10 w-full overflow-hidden rounded border border-zinc-500/30"
-                    style={{ background: theme.background }}
-                  >
-                    <span
-                      className="w-1/5 rail-preview"
-                      data-art={theme.decoration}
-                      style={{ backgroundColor: theme.rail }}
-                    />
-                    <span
-                      className="m-1.5 flex flex-1 flex-col justify-center gap-1 rounded px-2"
-                      style={{ background: theme.surface }}
-                    >
-                      <span className="h-1 w-2/3 rounded" style={{ background: theme.text }} />
-                      <span className="h-1 w-1/2 rounded" style={{ background: theme.accent }} />
-                    </span>
-                  </span>
-                  {theme.name}
-                </button>
-              ))}
-            </div>
+            {[false, true].map((immersive) => {
+              const group = options.filter((theme) => Boolean(theme.decoration) === immersive);
+              if (!group.length) return null;
+              return (
+                <section key={String(immersive)}>
+                  {scheme === "dark" && (
+                    <h4 className="px-3 py-1 text-meta font-semibold text-zinc-600 dark:text-zinc-300">
+                      {immersive ? t("themeImmersive") : t("themeClassic")}
+                    </h4>
+                  )}
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(125px,1fr))] gap-1.5 p-2 pt-0">
+                    {group.map((theme) => (
+                      <button
+                        type="button"
+                        key={theme.id}
+                        aria-pressed={theme === selected}
+                        className="flex flex-col items-start gap-1.5 rounded-lg border border-transparent p-2 text-start hover:bg-[var(--accent-soft)] aria-pressed:border-[var(--accent)]"
+                        onClick={() => change({ ...preferences, [scheme]: theme.id })}
+                      >
+                        <span
+                          data-art={theme.decoration}
+                          className="flex h-12 w-full overflow-hidden rounded border border-zinc-500/30"
+                          style={{ background: theme.background }}
+                        >
+                          <span
+                            className="w-1/4 rail-preview"
+                            style={{ backgroundColor: theme.rail }}
+                          />
+                          <span
+                            className="sample-panel m-1.5 flex flex-1 flex-col justify-center gap-1 rounded px-2"
+                            style={{ background: theme.surface }}
+                          >
+                            <span
+                              className="h-1 w-2/3 rounded"
+                              style={{ background: theme.text }}
+                            />
+                            <span
+                              className="sample-fill h-1 w-1/2 rounded"
+                              style={{ backgroundColor: theme.accent }}
+                            />
+                          </span>
+                        </span>
+                        {theme.name}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </details>
         );
       })}

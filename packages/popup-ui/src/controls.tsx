@@ -134,6 +134,7 @@ export function RunSwitch({
   return (
     <Tip label={`${label}: ${t(running ? "automationRunning" : "pausedStatus")}`}>
       <Switch.Root
+        data-ui="switch"
         data-run-switch
         checked={running}
         onCheckedChange={(value) => void onChange(value)}

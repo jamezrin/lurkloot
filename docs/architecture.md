@@ -2170,7 +2170,16 @@ supplies colors and decoration names. Stored values never become CSS.
 The provider marks the document root so portalled menus inherit the theme.
 Site and store previews omit the provider and follow the system scheme.
 
-[Theme picker in the window frame](assets/theme-picker.webp)
+Immersive themes use bundled SVG scenes and fonts. The document's
+`data-decoration` scopes styles to the selected theme. Picker samples use
+`data-art` to preview each scene independently. The three progress components
+share `data-ui="progress-track"` and `data-ui="progress-fill"` while each
+retains its own timing, marker positions and accessibility semantics.
+The navigation owns the scene. Its links scroll above a separate footer
+so the background stays continuous behind the sidebar toggle.
+
+[Theme picker](assets/theme-picker.webp) · [Vice City](assets/vice-city.webp) ·
+[Overworld](assets/overworld.webp) · [Wasteland](assets/wasteland.webp)
 
 ### Window frame and the app UI (#979)
 

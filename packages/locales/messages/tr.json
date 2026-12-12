@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "Görünüm"
   },
+  "themeClassic": {
+    "message": "Klasik"
+  },
+  "themeImmersive": {
+    "message": "Sürükleyici"
+  },
   "themeSystem": {
     "message": "Sistemi takip et"
   },

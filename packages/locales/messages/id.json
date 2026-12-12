@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "Tampilan"
   },
+  "themeClassic": {
+    "message": "Klasik"
+  },
+  "themeImmersive": {
+    "message": "Imersif"
+  },
   "themeSystem": {
     "message": "Ikuti sistem"
   },

@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "Vzhled"
   },
+  "themeClassic": {
+    "message": "Klasické"
+  },
+  "themeImmersive": {
+    "message": "Pohlcující"
+  },
   "themeSystem": {
     "message": "Podle systému"
   },
