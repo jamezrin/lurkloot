@@ -74,6 +74,22 @@ describe("@lurkloot/core browser-free boundary", () => {
     ).toEqual([]);
   });
 
+  // The streak lane serves any adapter with a WatchStreakSource (#1272). What a
+  // platform does differently belongs in its source.
+  it("names no platform in the streak lane", () => {
+    const lane = readFileSync(join(coreSrc, "background/watchStreakLane.ts"), "utf8");
+    expect(lane).not.toMatch(/twitch|kick/i);
+  });
+
+  it("writes the streak list only from the streak lane", () => {
+    const users = tsFiles(coreSrc)
+      .filter((file) => readFileSync(file, "utf8").includes("watchStreakLists"))
+      .map((file) => file.slice(coreSrc.length + 1))
+      .sort();
+    // platformState.ts only classifies the key for merging.
+    expect(users).toEqual(["background/platformState.ts", "background/watchStreakLane.ts"]);
+  });
+
   it("never imports a message catalog, so diagnostics cannot become localized", () => {
     const offenders = tsFiles(coreSrc).filter((file) =>
       CATALOG_IMPORT.test(readFileSync(file, "utf8")),

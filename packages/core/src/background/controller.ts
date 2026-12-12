@@ -18,6 +18,7 @@ import { createHeartbeatCoordinator } from "./heartbeat";
 import { createFarmingSessions } from "./farmingSessions";
 import { createAccountProgress } from "./accountProgress";
 import { createWatchlistStatus } from "./watchlistStatus";
+import { createWatchStreakLane } from "./watchStreakLane";
 import { createKickRuntime } from "./kickRuntime";
 import { createLifecycle } from "./lifecycle";
 import { bindManagedPageContexts } from "./managedPageContexts";
@@ -50,6 +51,7 @@ export {
   KICK_CHALLENGES_ALARM_NAME,
   ACCOUNT_PROGRESS_ALARM_NAME,
   WATCHLIST_STATUS_ALARM_NAME,
+  WATCH_STREAK_ALARM_NAME,
   TWITCH_INTEGRITY_ALARM_NAME,
   WATCH_PAUSE_ALARM_NAME,
   TWITCH_INTEGRITY_REFRESH_LEAD_MS,
@@ -154,6 +156,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createWatchPause(ports, { lifecycleSlice }, calls),
     ...createNotifications(ports, { lifecycleSlice }, calls),
     ...createWatchlistStatus(ports, { lifecycleSlice }, calls),
+    ...createWatchStreakLane(ports, { lifecycleSlice }, calls),
     ...createFarmingSessions(ports, calls),
     ...createAuthHealth(ports, tabRegistry, calls),
     ...createManualWatch(ports, { tabRegistry, lifecycleSlice }, calls),

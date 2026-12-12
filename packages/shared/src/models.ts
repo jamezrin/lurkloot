@@ -842,6 +842,9 @@ export interface SchedulerState {
   // Watch-streak maintenance attempts (#897). Runtime only: never exported
   // with the settings, pruned on every write.
   watchStreaks?: Partial<Record<Platform, WatchStreakState>>;
+  // The platform's own list of the account's watch streaks, read and written
+  // only by the streak lane (#1272).
+  watchStreakLists?: Partial<Record<Platform, WatchStreakList>>;
   lastTickAt?: string;
   // ISO timestamp recorded once by the background on install; drives the
   // time-based rate/review nudge. Undefined means "unknown" (pre-feature state).
@@ -918,6 +921,39 @@ export interface WatchlistChannelStatusEntry {
   status?: WatchlistChannelStatus;
   // When `status` was read.
   fetchedAt?: string;
+}
+
+// One of the account's watch streaks, as the platform itself reports it (#1272).
+export interface WatchStreakStream {
+  broadcastId: string;
+  startedAt?: string;
+  gameId?: string;
+  gameName?: string;
+}
+
+export interface WatchStreakEntry {
+  channelId: string;
+  // Lowercase.
+  login: string;
+  displayName?: string;
+  imageUrl?: string;
+  count: number;
+  // When the platform last counted a stream toward it.
+  countedAt?: string;
+  // The platform says it still needs a watch. Says nothing about being live.
+  due: boolean;
+  // Present while the channel is live.
+  stream?: WatchStreakStream;
+}
+
+export interface WatchStreakList {
+  // The account the entries belong to. Entries never cross accounts.
+  accountId: string;
+  // Stamped on every attempt, so a failing read is retried on the next interval.
+  checkedAt: string;
+  // When `entries` was read. Unset until a read has worked.
+  fetchedAt?: string;
+  entries: WatchStreakEntry[];
 }
 
 export interface WatchlistStatusPoll {

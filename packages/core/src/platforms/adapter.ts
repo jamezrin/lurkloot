@@ -11,6 +11,7 @@ import type {
   PlatformAccountProgress,
   PlatformAuthHealth,
   WatchSession,
+  WatchStreakEntry,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
@@ -139,6 +140,16 @@ export interface ClaimedChallenge {
   consolation?: { watchTimeMinutes?: number; badgeImageUrl?: string };
 }
 
+// The platform's watch streaks for the signed-in account (#1272). It reports
+// what the platform says; the streak lane decides what to do about it.
+export interface WatchStreakSource {
+  // Every streak the account has, and the account they belong to. Rejects when
+  // the platform gave no list, and never opens a tab to get one.
+  read(
+    options?: AdapterOperationOptions,
+  ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
+}
+
 export interface PlatformAdapter {
   platform: Platform;
   // Call after a logical operation drains. Independent from consume-once
@@ -226,6 +237,8 @@ export interface PlatformAdapter {
     logins: readonly string[],
     options?: AdapterOperationOptions,
   ): Promise<Record<string, WatchlistChannelStatus>>;
+  // Present when the platform keeps watch streaks Lurkloot can read.
+  readonly watchStreaks?: WatchStreakSource;
   // Live search of the platform's categories/games, powering the "Farm only these
   // categories" picker in Settings. Returns id + name (+ box art) matches.
   searchCategories?(query: string): Promise<CategorySelection[]>;
