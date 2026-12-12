@@ -108,12 +108,13 @@ export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
 function AccountHeader({
   platform,
   view,
+  status,
 }: {
   platform: Platform;
   view?: PlatformAuthView;
+  status?: PlatformAuthStatus;
 }): React.ReactElement {
   const t = useT();
-  const status = view && shownStatus(view);
   const [labelKey, tone] = accountStatusDisplay(status);
   const source = view?.auth.credential.source;
   return (
@@ -264,17 +265,39 @@ function Method({
 
 /** The status a card names. The engine only probes a platform that is on, so
  * for one that is off its last answer can predate a sign-in or sign-out made
- * here: whether a sign-in is saved decides then. */
-function shownStatus({ auth }: PlatformAuthView): PlatformAuthStatus {
+ * here: what is saved decides then. `replaced` is the check whose rejected
+ * sign-in this page has since replaced; its verdict no longer counts. */
+function shownStatus({ auth }: PlatformAuthView, replaced: ReplacedCheck): PlatformAuthStatus {
+  if (auth.credential.status === "unavailable") return "unavailable";
   if (auth.credential.source === "none") return "missing_credentials";
-  return auth.status === "missing_credentials" ? "healthy" : auth.status;
+  const outdated =
+    auth.status === "missing_credentials"
+    || (auth.status === "invalid_credentials"
+      && replaced !== undefined
+      && replaced.checkedAt === auth.checkedAt);
+  return outdated ? "healthy" : auth.status;
 }
 
-/** Whether a sign-in is held and not known to be refused: the card then shows
- * it instead of the ways to sign in. A check that could not run (no network)
- * keeps the sign-in, so it counts too. */
-function isSignedIn(view: PlatformAuthView): boolean {
-  return view.auth.credential.source !== "none" && view.auth.status !== "invalid_credentials";
+type ReplacedCheck = { checkedAt?: string } | undefined;
+
+/** A platform's status and whether its card shows the sign-in it holds instead
+ * of the ways to sign in. A check that could not run (no network) keeps the
+ * sign-in; one the platform refused needs a new one. `onSignedIn` is for a
+ * sign-in completed here. */
+function useAccount(view: PlatformAuthView | undefined, onChanged: () => void) {
+  const [replaced, setReplaced] = useState<ReplacedCheck>();
+  const latest = useRef(view);
+  latest.current = view;
+  const onSignedIn = useCallback(() => {
+    // Compared by the check's own time, not this page's clock: the next check,
+    // whatever it says, is about the new sign-in.
+    setReplaced({ checkedAt: latest.current?.auth.checkedAt });
+    onChanged();
+  }, [onChanged]);
+  const status = view && shownStatus(view, replaced);
+  const signedIn =
+    view && view.auth.credential.source !== "none" && status !== "invalid_credentials";
+  return { status, signedIn, onSignedIn };
 }
 
 /** What a card shows in place of the ways to sign in. */
@@ -303,13 +326,13 @@ function TwitchAccount({
   const t = useT();
   // Who signed in on this page: serve says so only in the sign-in's answer.
   const [login, setLogin] = useState<string | undefined>();
-  const signedIn = view ? isSignedIn(view) : undefined;
+  const { status, signedIn, onSignedIn } = useAccount(view, onChanged);
   useEffect(() => {
     if (signedIn === false) setLogin(undefined);
   }, [signedIn]);
   return (
     <article data-account="twitch" className={cn(CARD, "space-y-3")}>
-      <AccountHeader platform="twitch" view={view} />
+      <AccountHeader platform="twitch" view={view} status={status} />
       {signedIn ? (
         <SignedIn
           text={login ? t("appTwitchBrowserLoginDoneAs", login) : t("appTwitchBrowserLoginDone")}
@@ -317,7 +340,7 @@ function TwitchAccount({
       ) : null}
       {signedIn === false ? (
         <>
-          <BrowserLogin api={api} onSignedIn={setLogin} onChanged={onChanged} />
+          <BrowserLogin api={api} onLogin={setLogin} onSignedIn={onSignedIn} />
           <Method
             icon={MonitorSmartphone}
             title={t("appTwitchDeviceLoginTitle")}
@@ -327,7 +350,7 @@ function TwitchAccount({
               api={api}
               platform="twitch"
               initial={view?.deviceLogin}
-              onChanged={onChanged}
+              onChanged={onSignedIn}
             />
           </Method>
         </>
@@ -347,11 +370,12 @@ function KickAccount({
   onChanged(): void;
 }): React.ReactElement {
   const t = useT();
+  const { status, signedIn, onSignedIn } = useAccount(view, onChanged);
   return (
     <article data-account="kick" className={cn(CARD, "space-y-3")}>
-      <AccountHeader platform="kick" view={view} />
-      {view && isSignedIn(view) ? <SignedIn text={t("appDeviceLoginApproved")} /> : null}
-      {view && !isSignedIn(view) ? (
+      <AccountHeader platform="kick" view={view} status={status} />
+      {signedIn ? <SignedIn text={t("appDeviceLoginApproved")} /> : null}
+      {signedIn === false ? (
         <Method
           icon={MonitorSmartphone}
           title={t("appKickDeviceLoginTitle")}
@@ -360,8 +384,8 @@ function KickAccount({
           <DeviceLoginFlow
             api={api}
             platform="kick"
-            initial={view.deviceLogin}
-            onChanged={onChanged}
+            initial={view?.deviceLogin}
+            onChanged={onSignedIn}
             phoneOnly
           />
         </Method>
@@ -380,12 +404,13 @@ function KickAccount({
  * is nothing to paste unless that window cannot read Twitch's answer. */
 function BrowserLogin({
   api,
+  onLogin,
   onSignedIn,
-  onChanged,
 }: {
   api: AuthApi;
-  onSignedIn(login: string | undefined): void;
-  onChanged(): void;
+  // The name serve gave for the account, if any.
+  onLogin(login: string | undefined): void;
+  onSignedIn(): void;
 }): React.ReactElement {
   const t = useT();
   const { adapter } = usePopupRuntime();
@@ -401,14 +426,14 @@ function BrowserLogin({
   const signedIn = useCallback(
     (login: string | undefined, override: boolean) => {
       setEnvironmentOverride(override);
-      onSignedIn(login);
+      onLogin(login);
       setNotice({
         tone: "ok",
         text: login ? t("appTwitchBrowserLoginDoneAs", login) : t("appTwitchBrowserLoginDone"),
       });
-      onChanged();
+      onSignedIn();
     },
-    [onChanged, onSignedIn, t],
+    [onLogin, onSignedIn, t],
   );
 
   useEffect(() => {

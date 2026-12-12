@@ -79,10 +79,14 @@ async function mountAccounts() {
 }
 
 /** The view over a serve whose accounts both answer with `auth`. */
-async function mountStatus(auth: PlatformAuthHealthView) {
+async function mountStatus(auth: PlatformAuthHealthView, answers: Partial<AuthApi> = {}) {
   const api = {
+    ...answers,
     status: async () => ({
-      platforms: { twitch: { auth, deviceLogin: null }, kick: { auth, deviceLogin: null } },
+      platforms: {
+        twitch: { auth: { ...auth }, deviceLogin: null },
+        kick: { auth: { ...auth }, deviceLogin: null },
+      },
     }),
   } as unknown as AuthApi;
   document.body.innerHTML = '<div id="root"></div>';
@@ -214,6 +218,60 @@ describe("Accounts", () => {
       expect(Boolean(card.querySelector("[data-account-signed-in]"))).toBe(source === "stored");
     },
   );
+
+  it("says it cannot check when the saved sign-ins cannot be read", async () => {
+    const { container } = await mountStatus({
+      status: "healthy",
+      credential: { present: false, source: "none", status: "unavailable" },
+    });
+    expect(
+      container
+        .querySelector('[data-account="kick"] [data-account-status]')
+        ?.getAttribute("data-account-status"),
+    ).toBe("unavailable");
+  });
+
+  // A platform that is off is not checked again after a new sign-in.
+  it("drops an old rejection once a new sign-in replaces it, but not a later one", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const auth: PlatformAuthHealthView = {
+      status: "invalid_credentials",
+      checkedAt: "2026-12-12T10:00:00.000Z",
+      credential: { present: true, source: "stored", status: "checking" },
+    };
+    const { container } = await mountStatus(auth, {
+      completeBrowserLogin: async () => ({
+        platform: "twitch",
+        environmentOverride: false,
+        login: "viewer",
+      }),
+    });
+    const twitch = container.querySelector('[data-account="twitch"]')!;
+    const signedIn = () => twitch.querySelector("[data-account-signed-in]");
+    expect(signedIn()).toBeNull();
+
+    await act(async () =>
+      type(
+        twitch.querySelector<HTMLInputElement>("[data-browser-login-address]")!,
+        "https://www.twitch.tv/#access_token=abc123def456",
+      ),
+    );
+    await act(async () =>
+      twitch.querySelector<HTMLButtonElement>("[data-browser-login-submit]")!.click(),
+    );
+    await vi.waitFor(() => expect(signedIn()).not.toBeNull());
+    expect(twitch.querySelector("[data-account-status]")?.textContent).toBe("appAccountSignedIn");
+    // Kick's own rejection stands.
+    expect(container.querySelector('[data-device-login="kick"]')).not.toBeNull();
+
+    // The new sign-in is checked, and refused too.
+    auth.checkedAt = "2026-12-12T10:05:00.000Z";
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    await vi.waitFor(() => expect(signedIn()).toBeNull());
+    expect(twitch.querySelector("[data-browser-login-address]")).not.toBeNull();
+  });
 
   it("shows the Kick code, polls while it is pending and stops once it ends", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
