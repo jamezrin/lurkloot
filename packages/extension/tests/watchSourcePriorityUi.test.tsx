@@ -88,19 +88,47 @@ function mount(platform: Platform, saveDelay?: Promise<void>) {
 describe("watch-source priority controls", () => {
   it("reorders disabled providers and resets Twitch with a platform-specific scheduler tick", () => {
     const view = mount("twitch");
-    expect(view.order()).toEqual(["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"]);
+    expect(view.order()).toEqual([
+      "watch_streaks",
+      "drops",
+      "nopixel",
+      "fortnite",
+      "alienware",
+      "watchlist",
+    ]);
     expect(view.document.querySelector("ol")).toBeTruthy();
     view.click("Move NoPixelV up");
-    expect(view.order()).toEqual(["watch_streaks", "nopixel", "drops", "fortnite", "watchlist"]);
+    expect(view.order()).toEqual([
+      "watch_streaks",
+      "nopixel",
+      "drops",
+      "fortnite",
+      "alienware",
+      "watchlist",
+    ]);
     expect(view.saved.at(-1)).toMatchObject({
       patch: { platform: { twitch: { watchSourcePriority: view.order() } } },
       options: { tickAfterSave: true, tickAfterSavePlatforms: ["twitch"] },
     });
     view.click("Move NoPixelV down");
-    expect(view.order()).toEqual(["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"]);
+    expect(view.order()).toEqual([
+      "watch_streaks",
+      "drops",
+      "nopixel",
+      "fortnite",
+      "alienware",
+      "watchlist",
+    ]);
     view.click("Move Watchlist up");
     view.click("Reset priority");
-    expect(view.order()).toEqual(["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"]);
+    expect(view.order()).toEqual([
+      "watch_streaks",
+      "drops",
+      "nopixel",
+      "fortnite",
+      "alienware",
+      "watchlist",
+    ]);
     expect(
       view.document
         .querySelectorAll("li")[0]

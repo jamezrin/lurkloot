@@ -688,11 +688,13 @@ it("round-trips Twitch Extension settings through the config and its engine mapp
   const twitchExtensions = {
     nopixel: { enabled: true, autoOpenPacks: true },
     fortnite: { enabled: true, allowTakeovers: true },
+    alienware: { enabled: true },
   };
   const template = parseJsonc(defaultConfigJsonc());
   expect(template.settings.twitchExtensions).toEqual({
     nopixel: { enabled: false, autoOpenPacks: false },
     fortnite: { enabled: false, allowTakeovers: false },
+    alienware: { enabled: false },
   });
   const config = parseConfig({ settings: { twitchExtensions } }, CONFIG_PATH);
   expect(config.settings.twitchExtensions).toEqual(twitchExtensions);

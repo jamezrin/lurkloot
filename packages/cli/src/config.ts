@@ -117,6 +117,11 @@ export function defaultConfigJsonc(): string {
       "fortnite": {
         "enabled": ${json(defaults.twitchExtensions.fortnite.enabled)},
         "allowTakeovers": ${json(defaults.twitchExtensions.fortnite.allowTakeovers)}
+      },
+      // Alienware Arena points for watching its streamers. Needs your Twitch
+      // account linked to Arena and shared with its tracker extension.
+      "alienware": {
+        "enabled": ${json(defaults.twitchExtensions.alienware.enabled)}
       }
     },
 
@@ -139,8 +144,8 @@ export function defaultConfigJsonc(): string {
     "platform": {
       "twitch": {
         "enabled": ${json(twitch.enabled)},
-        // First eligible source wins. NoPixelV and Fortnite also need enabling
-        // under "twitchExtensions" above.
+        // First eligible source wins. NoPixelV and Alienware Arena also need
+        // enabling under "twitchExtensions" above.
         "watchSourcePriority": ${json(twitch.watchSourcePriority)},
         "watchlistChannels": ${json(twitch.watchlistChannels)},
         // Watchlist channels whose watch streak to maintain. The payout is

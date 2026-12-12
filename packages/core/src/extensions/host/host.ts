@@ -1,4 +1,4 @@
-import { discoverTwitchExtensionChannels } from "../discovery";
+import { discoverTwitchExtensionChannels, type TwitchExtensionFetch } from "../discovery";
 import { pausedForManualWatch } from "../../core/manualWatch";
 import { pausedBySchedule } from "../../core/watchPause";
 import {
@@ -137,6 +137,9 @@ function reportLine(
 
 export interface TwitchExtensionHostOptions {
   source: SessionSource;
+  // Reads a provider's own channel page during discovery
+  // (`discoveryDirectoryUrl`). Without it only Twitch sources are used.
+  fetch?: TwitchExtensionFetch;
   permissions: ProviderPermissionPort;
   drivers: Partial<Record<TwitchExtensionProviderId, TwitchExtensionDriverFactory>>;
   loadSettings(): Promise<EngineSettings>;
@@ -175,10 +178,18 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
   const identityRequiredUntil = new Map<TwitchExtensionProviderId, number>();
   const identityBlocked = (id: TwitchExtensionProviderId, now: number) =>
     (identityRequiredUntil.get(id) ?? 0) > now;
+  const nextUtcMidnight = (now: number) => (Math.floor(now / 86_400_000) + 1) * 86_400_000;
   const completionDeadline = (id: TwitchExtensionProviderId, now: number, delay: number) =>
-    id === "nopixel"
-      ? Math.min(now + delay, (Math.floor(now / 86_400_000) + 1) * 86_400_000)
-      : now + delay;
+    id === "nopixel" ? Math.min(now + delay, nextUtcMidnight(now)) : now + delay;
+  // How long a completion report holds. A daily cap (`dailyCompletion`) that
+  // the lane just watched being reached holds until the next UTC midnight,
+  // rather than being reprobed every half hour all day. Arena does not say
+  // when its day resets, so a cap seen at first look (after midnight, or after
+  // a restart) is reprobed as usual: a later reset costs at most half an hour.
+  const completionHold = (id: TwitchExtensionProviderId, now: number, reachedNow: boolean) =>
+    reachedNow && twitchExtensionProviders.find((provider) => provider.id === id)?.dailyCompletion
+      ? Math.max(nextUtcMidnight(now), now + 30 * 60_000)
+      : completionDeadline(id, now, 30 * 60_000);
   let lastCompletedNoPixelChannel: string | undefined;
   const summaries: Partial<Record<TwitchExtensionProviderId, TwitchExtensionSummary>> = {};
   let channel: { username: string; displayName?: string } | undefined;
@@ -316,8 +327,10 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
       if (id === "nopixel" && report.status === "complete" && channel)
         lastCompletedNoPixelChannel = channel.username;
       if (report.status === "complete") {
-        const now = options.source.now();
-        knownComplete.set(id, completionDeadline(id, now, 30 * 60_000));
+        knownComplete.set(
+          id,
+          completionHold(id, options.source.now(), previous?.status === "farming"),
+        );
       } else if (report.status === "farming") knownComplete.delete(id);
       else if (
         (report.status === "error" || report.status === "unavailable")
@@ -521,6 +534,7 @@ export function createTwitchExtensionHost(options: TwitchExtensionHostOptions) {
         shared.promise = discoverTwitchExtensionChannels({
           provider,
           query: options.source.query,
+          fetch: options.fetch,
           excludedChannels: settings.platform.twitch.excludedChannels ?? [],
           signal: abort.signal,
         })
