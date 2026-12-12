@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "احصد الحملة فقط على القنوات التي تعرضها تويتش لها. غالبًا ما تغفل تويتش حملات قابلة للحصد، لذا قد تبقى بعض الدروبس دون حصد."
   },
-  "watchStreakBudgetTitle": {
-    "message": "ميزانية سلسلة المشاهدة"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "المدة التي يُشاهد فيها صف السلسلة قبل أن ينتقل LurkLoot إذا لم تؤكد Twitch السلسلة."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "تأخير إعادة محاولة سلسلة المشاهدة"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "المدة التي ينتظرها صف السلسلة قبل إعادة المحاولة بعد تعذّر تشغيل الفيديو."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "محاولات سلسلة المشاهدة"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "عدد مرات محاولة صف السلسلة عند تعذّر تشغيل الفيديو، قبل عرضه بعبارة «تعذّرت المشاهدة»."
-  },
-  "roundsSuffix": {
-    "message": "محاولات"
-  },
   "autoClaimChallengesTitle": {
     "message": "استلام التحديات اليومية تلقائيًا"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "سلاسل المشاهدة"
-  },
   "gamesStarHint": {
     "message": "★ ترفع اللعبة فوق الاستراتيجية"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "تُشاهَد أول قناة تبث مباشرة"
   },
-  "watchlistStreakHint": {
-    "message": "تُشاهد صفوف السلاسل في موضع سلاسل المشاهدة ضمن ترتيب المشاهدة، كل صف حتى يؤكد Twitch السلسلة أو تمر $1 دقيقة."
-  },
   "watchlistStreakToggle": {
-    "message": "الحفاظ على سلسلة المشاهدة في $1"
+    "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"
   },
-  "watchStreakPending": {
-    "message": "السلسلة معلّقة"
+  "watchStreakDefaultTitle": {
+    "message": "الحفاظ على السلاسل"
   },
-  "watchStreakWatching": {
-    "message": "الحفاظ على السلسلة"
+  "watchStreakDefaultPicked": {
+    "message": "القنوات التي أختارها"
   },
-  "watchStreakCredited": {
-    "message": "تم تأكيد السلسلة"
+  "watchStreakDefaultWatchlist": {
+    "message": "قنوات قائمة المشاهدة"
+  },
+  "watchStreakDefaultAll": {
+    "message": "كل القنوات"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "الشعلات التي تكون مفعّلة منذ البداية. القناة التي تبدّلها بنفسك تبقى كما ضبطتها."
+  },
+  "watchStreakKeeping": {
+    "message": "تُحفظ الآن"
+  },
+  "watchStreakDue": {
+    "message": "في الانتظار"
+  },
+  "watchStreakCounted": {
+    "message": "محسوب"
+  },
+  "watchStreakOffline": {
+    "message": "غير متصل"
+  },
+  "watchStreakNew": {
+    "message": "لا توجد سلسلة بعد"
+  },
+  "watchStreaksUnavailable": {
+    "message": "تعذّرت قراءة قائمة سلاسل Twitch الآن، لذلك السلاسل متوقفة مؤقتًا."
+  },
+  "watchStreaksHint": {
+    "message": "تُحفظ السلاسل في الخلفية، ويستمر فارم Drops."
+  },
+  "watchStreaksEmpty": {
+    "message": "لا توجد سلاسل بعد. أضف قناةً لبدء سلسلة."
   },
   "watchStreakNotConfirmed": {
     "message": "لم تُؤكَّد"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "تعذّرت المشاهدة"
-  },
-  "watchStreakUnavailable": {
-    "message": "السلسلة غير متاحة"
   },
   "watchlistTabChannels": {
     "message": "القنوات"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "السلاسل"
   },
-  "watchStreaksNone": {
-    "message": "لا توجد قناة تحافظ على سلسلة بعد. اختر واحدة أدناه."
-  },
-  "watchStreaksNoChannels": {
-    "message": "تُحفظ السلاسل على قنوات قائمة المشاهدة. أضف قناة أولاً."
-  },
   "watchStreaksAddChannels": {
     "message": "إضافة قنوات"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "الحفاظ على سلسلة في"
   },
   "watchStreakCount": {
     "message": "سلسلة Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "آخر سلسلة غير مؤكدة. قبلها $1 مؤكدة متتالية"
   },
   "watchStreakHistoryNote": {
-    "message": "الرقم بجانب اسم القناة هو سلسلتك على Twitch. والباقي هو ما أكدته Lurkloot."
+    "message": "يعرض هذا التقويم ما أكّدته Lurkloot. الأعداد أعلاه هي أعداد Twitch نفسها."
   },
   "watchStreakHistoryEmpty": {
     "message": "تظهر البيانات بعد أن تحافظ Lurkloot على سلاسلك."

@@ -321,8 +321,8 @@ describe("popup workspace shell", () => {
     go(container, "fortnite");
 
     const place = container.querySelector("[data-watch-source-place='fortnite']");
-    expect(place?.textContent).toContain("4 of 6");
-    expect(place?.textContent).toContain("Watch streaks, Drops, NoPixelV");
+    expect(place?.textContent).toContain("3 of 5");
+    expect(place?.textContent).toContain("Drops, NoPixelV");
 
     act(() => place!.querySelector<HTMLButtonElement>("button")!.click());
     expect(currentView(container)).toBe("settings");
@@ -353,7 +353,7 @@ describe("workspace rail sources", () => {
           view="queue"
           platform="twitch"
           counts={{}}
-          sourceOrder={["drops", "nopixel", "fortnite", "watch_streaks", "watchlist"]}
+          sourceOrder={["drops", "nopixel", "fortnite", "watchlist"]}
           presentation={{ twitch: idle, kick: idle }}
           version="0.0.0"
           onViewChange={() => undefined}
@@ -382,7 +382,7 @@ describe("workspace rail sources", () => {
 
   it("groups the Twitch extensions apart from the other sources, each in watch order", () => {
     const container = mountRail({
-      sourceOrder: ["watch_streaks", "watchlist", "drops", "fortnite", "nopixel"],
+      sourceOrder: ["watchlist", "drops", "fortnite", "nopixel"],
     });
     expect(group(container, "navExtensions")).toEqual(["fortnite", "nopixel"]);
     expect(group(container, "navGroupOthers")).toEqual(["watchlist"]);

@@ -33,7 +33,7 @@ Usually not. Most of the time Lurkloot watches without opening a stream, so ther
 
 ## When there are no drops
 
-If nothing is left to earn, Lurkloot can watch channels from your **Watchlist** instead, so you keep collecting channel points on Twitch, and daily rewards and your daily streak on Kick. Add channels in the **Watchlist** view.
+If nothing is left to earn, Lurkloot can watch channels from your **Watchlist** instead, so you keep collecting channel points on Twitch, and daily rewards and your daily streak on Kick. Add channels in the **Watchlist** view. On Twitch, it also lists your [watch streaks](/guide/farming/watch-streaks), which Lurkloot can keep in the background while it farms drops.
 
 ## See what happened
 

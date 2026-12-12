@@ -148,10 +148,13 @@ export function defaultConfigJsonc(): string {
         // enabling under "twitchExtensions" above.
         "watchSourcePriority": ${json(twitch.watchSourcePriority)},
         "watchlistChannels": ${json(twitch.watchlistChannels)},
-        // Watchlist channels whose watch streak to maintain. The payout is
-        // seen over Twitch's push connection (Hermes) for any sign-in.
-        // If push stays unavailable, these are ordinary Watchlist rows.
-        "watchlistStreakChannels": ${json(twitch.watchlistStreakChannels ?? [])},
+        // Keeps Twitch watch streaks in the background while Drops go on.
+        // "picked" keeps only "watchStreakChannels", "watchlist" every Watchlist
+        // channel and "all" every streak on the account. The two lists win over
+        // it: one turns a channel on, the other turns it off.
+        "watchStreakDefault": ${json(twitch.watchStreakDefault)},
+        "watchStreakChannels": ${json(twitch.watchStreakChannels)},
+        "watchStreakIgnoredChannels": ${json(twitch.watchStreakIgnoredChannels)},
         "excludedChannels": ${json(twitch.excludedChannels)},
         // "all" farms every category, "include" farms only the categories
         // listed below. Neither mode ranks.

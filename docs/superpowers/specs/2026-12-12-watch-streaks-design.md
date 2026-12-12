@@ -184,6 +184,20 @@ Done on 2026-12-12. 1 to 4 passed; for 5, no streak had a date. The results are 
 If 1 or 2 fails, stop and revisit this design. If 4 fails, tab mode does not run streaks while a tab
 plays.
 
+## Changed while building
+
+- One attempt is stored per account and channel, the latest. Its outcome goes into the day history.
+- An attempt stays in place when its stream ends or its flame goes off, and only stops being due. A
+  stream that flickers out of the list therefore never gets fresh tries.
+- "Not confirmed" is written 10 minutes after the last event, so the last round can still count.
+- A streak that counts long after Lurkloot's last event was watched by someone else. The attempt ends
+  without an outcome.
+- The user's own watching takes a slot whether or not **Pause on manual watch** is on. With it on,
+  streaks stop anyway.
+- A streak part way through a round goes before a longer one that has not started.
+- The minute-watched heartbeats from before the HLS one are the watch itself, so they do not give way.
+- Push payouts are optional. Without them the list confirms.
+
 ## Delivery
 
 1. **Checks.** Run the list above and add the results to the spike doc.

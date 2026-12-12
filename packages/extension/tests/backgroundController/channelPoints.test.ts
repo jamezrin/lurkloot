@@ -864,7 +864,7 @@ describe("background controller", () => {
       ): ExtensionSettings {
         return pushSettings({
           watchlistChannels: ["twitch-creator"],
-          watchlistStreakChannels: ["twitch-creator"],
+          watchStreakChannels: ["twitch-creator"],
           ...patch,
         });
       }
@@ -910,9 +910,9 @@ describe("background controller", () => {
         },
       );
 
-      it("does not follow streaks without a maintained row", async () => {
+      it("does not follow streaks when no channel's streak is kept", async () => {
         const { env } = await observingStreaks(
-          streakSettings({ watchlistStreakChannels: [], channelPointsPushClaim: false }),
+          streakSettings({ watchStreakChannels: [], channelPointsPushClaim: false }),
         );
         expect(env.channelPointsPushController.onWatchStreakEarned).toBeUndefined();
       });
@@ -933,9 +933,9 @@ describe("background controller", () => {
                 broadcastId: "b1",
                 username: "twitch-creator",
                 outcome: "pending",
-                watchedMs: 60_000,
-                unhealthyChecks: 0,
-                failedRounds: 0,
+                startCount: 3,
+                sent: 4,
+                lastSentAt: now,
                 startedAt: now,
                 updatedAt: now,
               },

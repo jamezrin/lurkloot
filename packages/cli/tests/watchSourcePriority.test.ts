@@ -17,7 +17,6 @@ describe("CLI watch-source priority", () => {
       },
     });
     expect(settings.platform.twitch.watchSourcePriority).toEqual([
-      "watch_streaks",
       "fortnite",
       "nopixel",
       "alienware",
@@ -36,7 +35,7 @@ describe("CLI watch-source priority", () => {
   it("migrates legacy Watchlist-first intent and lets explicit priority win", () => {
     expect(
       parseCliSettings({ idleWatchlistFallbackOnly: false }).platform.twitch.watchSourcePriority,
-    ).toEqual(["watch_streaks", "watchlist", "drops", "nopixel", "fortnite", "alienware"]);
+    ).toEqual(["watchlist", "drops", "nopixel", "fortnite", "alienware"]);
     expect(
       parseCliSettings({
         idleWatchlistFallbackOnly: false,
@@ -49,7 +48,6 @@ describe("CLI watch-source priority", () => {
     const template = defaultConfigJsonc();
     const config = parseConfig(parse(template), "/tmp/watch-source-config.jsonc");
     expect(config.settings.platform.twitch.watchSourcePriority).toEqual([
-      "watch_streaks",
       "drops",
       "nopixel",
       "fortnite",
@@ -58,6 +56,18 @@ describe("CLI watch-source priority", () => {
     ]);
     expect(config.settings.platform.kick.watchSourcePriority).toEqual(["drops", "watchlist"]);
     expect(template).not.toContain('"idleWatchlistFallbackOnly"');
+  });
+
+  it("generates the watch streak settings in the config template", () => {
+    const { settings } = parse(defaultConfigJsonc()) as {
+      settings: { platform: Record<string, Record<string, unknown>> };
+    };
+    expect(settings.platform.twitch).toMatchObject({
+      watchStreakDefault: "picked",
+      watchStreakChannels: [],
+      watchStreakIgnoredChannels: [],
+    });
+    expect(settings.platform.kick).not.toHaveProperty("watchStreakDefault");
   });
 
   it("loads a config written with the Watchlist names and warns about each", () => {
@@ -77,9 +87,8 @@ describe("CLI watch-source priority", () => {
       "/tmp/old-watchlist-config.jsonc",
     );
     expect(config.settings.platform.twitch.watchlistChannels).toEqual(["alpha", "beta"]);
-    expect(config.settings.platform.twitch.watchlistStreakChannels).toEqual(["beta"]);
+    expect(config.settings.platform.twitch.watchStreakChannels).toEqual(["beta"]);
     expect(config.settings.platform.twitch.watchSourcePriority).toEqual([
-      "watch_streaks",
       "watchlist",
       "drops",
       "nopixel",
@@ -91,36 +100,56 @@ describe("CLI watch-source priority", () => {
     expect(config.warnings).toContain(
       "settings.platform.twitch.idleWatchlistChannels is deprecated; use settings.platform.twitch.watchlistChannels",
     );
-    expect(config.warnings).toContain(
-      "settings.platform.twitch.idleWatchlistStreakChannels is deprecated; use settings.platform.twitch.watchlistStreakChannels",
+    expect(config.warnings).toContainEqual(
+      expect.stringContaining("idleWatchlistStreakChannels is deprecated"),
     );
   });
 
-  it("accepts and clamps the watch-streak tuning, and exports it", () => {
+  it("accepts the watch streak settings, and exports them", () => {
+    const chosen = {
+      watchStreakDefault: "all",
+      watchStreakChannels: ["alpha"],
+      watchStreakIgnoredChannels: ["beta"],
+    };
     const config = parseConfig(
-      {
-        settings: {
-          platform: {
-            twitch: {
-              watchStreakBudgetMinutes: 20,
-              watchStreakRetryCooldownMinutes: 1,
-              watchStreakMaxRounds: 9,
-            },
-          },
-        },
-      },
-      "/tmp/streak-tuning-config.jsonc",
+      { settings: { platform: { twitch: chosen } } },
+      "/tmp/streak-config.jsonc",
     );
     expect(config.warnings).toEqual([]);
-    expect(config.settings.platform.twitch).toMatchObject({
-      watchStreakBudgetMinutes: 20,
-      watchStreakRetryCooldownMinutes: 10,
-      watchStreakMaxRounds: 5,
-    });
+    expect(config.settings.platform.twitch).toMatchObject(chosen);
     expect(
       parseCliSettingsImportPayload(
         JSON.parse(JSON.stringify(buildCliSettingsExportPayload(config.settings))),
       ).settings.platform.twitch,
-    ).toMatchObject({ watchStreakBudgetMinutes: 20, watchStreakMaxRounds: 5 });
+    ).toMatchObject(chosen);
+  });
+
+  it("refuses an unknown default instead of keeping nothing", () => {
+    expect(() =>
+      parseConfig(
+        { settings: { platform: { twitch: { watchStreakDefault: "everything" } } } },
+        "/tmp/streak-config.jsonc",
+      ),
+    ).toThrow(/watchStreakDefault" must be one of: picked, watchlist, all/);
+  });
+
+  it("drops the old streak tuning with a warning", () => {
+    const config = parseConfig(
+      {
+        settings: {
+          schemaVersion: 13,
+          platform: {
+            twitch: {
+              watchlistChannels: ["alpha"],
+              watchlistStreakChannels: ["alpha", "gone"],
+              watchStreakBudgetMinutes: 20,
+            },
+          },
+        },
+      },
+      "/tmp/old-streak-config.jsonc",
+    );
+    expect(config.settings.platform.twitch.watchStreakChannels).toEqual(["alpha"]);
+    expect(config.warnings).toContainEqual(expect.stringContaining("watchStreakBudgetMinutes"));
   });
 });

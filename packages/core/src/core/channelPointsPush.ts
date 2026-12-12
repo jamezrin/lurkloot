@@ -71,9 +71,8 @@ export interface ChannelPointsPushOwners {
 export interface ChannelPointsPushController {
   // Whether claim notices are being delivered right now.
   readonly claimsSubscribed: boolean;
-  // False while the connection stays down, so streak notices cannot be relied
-  // on.
-  readonly watchStreaksAvailable: boolean;
+  // False while the connection stays down.
+  readonly pointsAvailable: boolean;
   // Starts the connection, or updates what a running one follows.
   start(owners: ChannelPointsPushOwners): Promise<void>;
   drainEvents(): DiagnosticEvent[];

@@ -290,7 +290,7 @@ function controllerFor(transport: TransportHandle, config = SETTINGS) {
   return { controller, events, state: () => state };
 }
 
-// A maintained watch streak wants the channel-points topic whatever the claim
+// A kept watch streak wants the channel-points topic whatever the claim
 // settings say, so the push starts once the tick commits healthy auth.
 const SETTINGS: CliSettings = {
   ...DEFAULT_CLI_SETTINGS,
@@ -299,7 +299,7 @@ const SETTINGS: CliSettings = {
       ...DEFAULT_CLI_SETTINGS.platform.twitch,
       enabled: true,
       watchlistChannels: ["ordinary", "streaker"],
-      watchlistStreakChannels: ["streaker"],
+      watchStreakChannels: ["streaker"],
     },
     kick: { ...DEFAULT_CLI_SETTINGS.platform.kick, enabled: false },
   },
@@ -451,7 +451,7 @@ describe("runLoop and the Twitch Hermes socket", () => {
         [
           { mode: "defaults", settings: DEFAULT_CLI_SETTINGS },
           { mode: "claiming disabled", settings: CLAIMING_DISABLED },
-          { mode: "streak rows", settings: SETTINGS },
+          { mode: "kept streaks", settings: SETTINGS },
         ].map((config) => ({ ...signIn, ...config, failure })),
       ),
     ),
@@ -459,9 +459,8 @@ describe("runLoop and the Twitch Hermes socket", () => {
     "handles hours of $failure refusals for $name with $mode",
     async ({ creds, failure, mode, settings }) => {
       vi.useFakeTimers();
-      const maintainsStreaks = mode === "streak rows";
+      const keepsStreaks = mode === "kept streaks";
       let refused = true;
-      let live = !maintainsStreaks;
       let playbackConfirmations = 0;
       const sockets: FakeHermesSocket[] = [];
       const { transport, pointClaims } = hermesTransport(
@@ -487,8 +486,8 @@ describe("runLoop and the Twitch Hermes socket", () => {
           }, 0);
           return socket;
         },
-        () => live,
-        maintainsStreaks ? undefined : CAMPAIGN,
+        () => true,
+        CAMPAIGN,
       );
       const { controller, events, state } = controllerFor(transport, settings);
       const streaks = () => state().watchStreaks?.twitch;
@@ -498,16 +497,10 @@ describe("runLoop and the Twitch Hermes socket", () => {
         for (let minute = 0; minute < 180; minute += 1) {
           await vi.advanceTimersByTimeAsync(60_000);
           await controller.tick(["twitch"]);
-          if (maintainsStreaks && minute === 0) {
-            expect(streaks()?.observerAvailable).toBe(false);
-            live = true;
-          }
-          if (maintainsStreaks) expect(streaks()?.attempts).toEqual([]);
         }
         expect(sockets.length).toBeGreaterThanOrEqual(3);
         expect(sockets.length).toBeLessThanOrEqual(13);
         if (failure === "points subscription") expect(playbackConfirmations).toBeGreaterThan(0);
-        if (maintainsStreaks) expect(streaks()?.observerAvailable).toBe(false);
         expect(state().sessions.twitch.channel?.username).toBe("ordinary");
         expect(state().authHealth.twitch).toEqual(HEALTHY);
         const claimsBeforePoll = pointClaims.length;
@@ -524,13 +517,11 @@ describe("runLoop and the Twitch Hermes socket", () => {
         );
         expect(unavailable).toEqual([
           expect.objectContaining({
-            level: maintainsStreaks ? "warn" : "debug",
-            message: maintainsStreaks
-              ? expect.stringContaining("Watch streaks are paused")
-              : expect.not.stringMatching(/streak/i),
+            level: "debug",
+            message: expect.not.stringMatching(/streak/i),
           }),
         ]);
-        if (!maintainsStreaks) return;
+        if (!keepsStreaks) return;
 
         refused = false;
         const attemptsBeforeRecovery = sockets.length;
@@ -544,13 +535,28 @@ describe("runLoop and the Twitch Hermes socket", () => {
         expect(sockets).toHaveLength(attemptsBeforeRecovery + 1);
         const recovered = sockets.at(-1)!;
         recovered.respondToSubscription("video-playback-by-id.");
-        await controller.tick(["twitch"]);
-        expect(streaks()?.observerAvailable).toBe(false);
         recovered.respondToSubscription("community-points-user-v1.");
         await controller.tick(["twitch"]);
-        expect(streaks()?.observerAvailable).toBe(true);
-        expect(streaks()?.attempts).toHaveLength(1);
-        expect(state().sessions.twitch.channel?.username).toBe("streaker");
+        // An attempt the streak lane has running.
+        const at = new Date().toISOString();
+        state().watchStreaks = {
+          twitch: {
+            attempts: [
+              {
+                accountId: "123",
+                channelId: "22",
+                broadcastId: "b1",
+                username: "streaker",
+                outcome: "pending",
+                startCount: 3,
+                sent: 4,
+                lastSentAt: at,
+                startedAt: at,
+                updatedAt: at,
+              },
+            ],
+          },
+        };
         recovered.payWatchStreak("22", "123");
         await controller.settleBackgroundWork();
         expect(streaks()?.attempts).toEqual([

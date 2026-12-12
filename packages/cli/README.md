@@ -161,7 +161,7 @@ within the same allow-list priority.
 
 `watchSourcePriority` selects the first eligible watch source independently for
 each platform. Twitch defaults to
-`["watch_streaks", "drops", "nopixel", "fortnite", "alienware", "watchlist"]`;
+`["drops", "nopixel", "fortnite", "alienware", "watchlist"]`;
 Kick defaults to `["drops", "watchlist"]`. Reorder the array to prefer a
 source, including while already watching. Unknown, duplicate and wrong-platform
 entries are discarded; missing sources append in their default order. Idle
@@ -253,10 +253,26 @@ lacks the feature. Once logged, it stays quiet for the rest of that run.
 | `platform.kick.alwaysEnterChat` on `http` | The HTTP transport cannot reach Kick realtime through the WAF | [#1099](https://github.com/jamezrin/lurkloot/issues/1099) |
 
 All Twitch sign-ins attempt push. If the connection stays unavailable, the
-CLI polls for channel-point claims and treats streak channels as ordinary
-Watchlist rows. See [Twitch push (Hermes)](#twitch-push-hermes) for retry
+CLI polls for channel-point claims, and watch streaks are confirmed from
+Twitch's streak list instead. See [Twitch push (Hermes)](#twitch-push-hermes) for retry
 behavior and how to verify live acceptance. `tests/inertSettings.test.ts`
 checks adapter support per transport and Twitch sign-in.
+
+### Watch streaks
+
+While Twitch farming runs, the CLI also keeps watch streaks in the background, without
+interrupting Drops. Three settings under `settings.platform.twitch` choose them:
+
+| Setting | Values |
+|---|---|
+| `watchStreakDefault` | `"picked"` (default): only `watchStreakChannels`. `"watchlist"`: every Watchlist channel. `"all"`: every streak the account has, and every Watchlist channel |
+| `watchStreakChannels` | Channels to keep a streak on, whatever the default |
+| `watchStreakIgnoredChannels` | Channels to leave alone, whatever the default |
+
+Reading the account's streak list was verified live with all three Twitch sign-ins. Sending the
+watch events that keep a streak was verified with a browser session only, not yet with a CLI
+sign-in. `lurkloot run --once` does not keep streaks. Configs that still use `watchlistStreakChannels`
+or the `watchStreak*` tuning load with a warning.
 
 ## Twitch Extensions
 
@@ -406,9 +422,8 @@ the CLI can do the following.
 
 - claims channel-point bonuses as Twitch announces them
   (`channelPointsPushClaim`), with the one-minute claim job as the fallback;
-- sees watch-streak payouts, so `watchlistStreakChannels` rows are maintained
-  the way the extension maintains them, tuned by `watchStreakBudgetMinutes`,
-  `watchStreakRetryCooldownMinutes` and `watchStreakMaxRounds`;
+- sees watch-streak payouts, which confirm a streak before the next read of
+  Twitch's streak list does;
 - hears when the watched stream ends, checks it 60 s later and switches
   channel without waiting for the next discovery;
 - while NoPixelV holds the watch slot, follows its Twitch Extension broadcast
@@ -417,12 +432,11 @@ the CLI can do the following.
 
 After three consecutive connection, authentication, or points-topic failures,
 the CLI logs at debug level with default settings. It warns once per observer
-when maintained watch-streak rows or an explicitly enabled non-default
-push-claim setting depend on the connection. It suspends streak priority and
-accrual and retries after 5, 10, 20, and then 30 minutes between attempts.
+when an explicitly enabled non-default push-claim setting depends on the
+connection. It retries after 5, 10, 20, and then 30 minutes between attempts.
 The one-minute job claims channel-point bonuses when automatic claiming is
 enabled and push claiming is inactive. Periodic stream checks and provider
-refreshes continue. A confirmed points subscription restores streak tracking.
+refreshes continue, and so do watch streaks.
 Updating the Twitch login replaces the old connection on the next
 reconciliation. Chat presence (`alwaysEnterChat`) uses a separate connection
 for every sign-in.

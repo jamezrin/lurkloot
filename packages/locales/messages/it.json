@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farma una campagna solo sui canali per cui Twitch la elenca. Twitch spesso omette campagne farmabili, quindi alcuni drop potrebbero non essere farmati."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Budget della serie di visualizzazioni"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Per quanto tempo una riga di serie viene guardata prima che LurkLoot passi oltre, se Twitch non ha confermato la serie."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Ritardo di nuovo tentativo della serie di visualizzazioni"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Quanto attende una riga di serie prima di riprovare, dopo che il suo video non è stato riprodotto."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Tentativi della serie di visualizzazioni"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Quante volte si tenta una riga di serie quando il suo video non viene riprodotto, prima di mostrarla come Visione non riuscita."
-  },
-  "roundsSuffix": {
-    "message": "tentativi"
-  },
   "autoClaimChallengesTitle": {
     "message": "Riscatto automatico delle sfide giornaliere"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Serie di visione"
-  },
   "gamesStarHint": {
     "message": "★ mette un gioco sopra la strategia"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "si guarda il primo canale in diretta"
   },
-  "watchlistStreakHint": {
-    "message": "Le righe delle serie vengono viste nella posizione Serie di visione nell’ordine di visione, ciascuna finché Twitch non conferma la serie o non passano $1 minuti."
-  },
   "watchlistStreakToggle": {
-    "message": "Mantieni la serie di visualizzazioni su $1"
+    "message": "Mantieni attiva la serie di visione su $1"
   },
-  "watchStreakPending": {
-    "message": "Serie in attesa"
+  "watchStreakDefaultTitle": {
+    "message": "Mantieni le serie"
   },
-  "watchStreakWatching": {
-    "message": "Serie in corso"
+  "watchStreakDefaultPicked": {
+    "message": "Canali che scelgo io"
   },
-  "watchStreakCredited": {
-    "message": "Serie confermata"
+  "watchStreakDefaultWatchlist": {
+    "message": "Canali della Lista di visione"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Tutti i canali"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Quali fiamme sono attive all'inizio. Un canale che attivi o disattivi tu resta come l'hai impostato."
+  },
+  "watchStreakKeeping": {
+    "message": "In corso"
+  },
+  "watchStreakDue": {
+    "message": "Da contare"
+  },
+  "watchStreakCounted": {
+    "message": "Conteggiata"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Nessuna serie ancora"
+  },
+  "watchStreaksUnavailable": {
+    "message": "L'elenco delle serie di Twitch non può essere letto al momento, quindi le serie sono in pausa."
+  },
+  "watchStreaksHint": {
+    "message": "Le serie restano attive in background. I tuoi Drops continuano il farming."
+  },
+  "watchStreaksEmpty": {
+    "message": "Non hai ancora nessuna serie. Aggiungi un canale per iniziarne una."
   },
   "watchStreakNotConfirmed": {
     "message": "Non confermata"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Visione non riuscita"
-  },
-  "watchStreakUnavailable": {
-    "message": "Serie non disponibile"
   },
   "watchlistTabChannels": {
     "message": "Canali"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "Serie"
   },
-  "watchStreaksNone": {
-    "message": "Nessun canale mantiene ancora una serie. Sceglierne uno qui sotto."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Le serie vengono mantenute sui canali della Lista di visione. Aggiungi prima un canale."
-  },
   "watchStreaksAddChannels": {
     "message": "Aggiungi canali"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "Mantieni la serie su"
   },
   "watchStreakCount": {
     "message": "Serie Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "Ultima serie non confermata. Prima, $1 confermati di fila"
   },
   "watchStreakHistoryNote": {
-    "message": "Il numero accanto al nome di un canale è la tua serie su Twitch. Il resto è ciò che Lurkloot ha confermato."
+    "message": "Questo calendario mostra ciò che Lurkloot ha confermato. I conteggi qui sopra sono quelli di Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Si riempie man mano che Lurkloot mantiene le tue serie."

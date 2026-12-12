@@ -58,10 +58,8 @@ const KNOWN_GAPS: ReadonlyArray<{
 
 // Values that request adapter features and differ from the defaults.
 const WARNING_SAMPLES = {
-  "platform.twitch.watchlistStreakChannels": ["streamer"],
-  "platform.twitch.watchStreakBudgetMinutes": 20,
-  "platform.twitch.watchStreakRetryCooldownMinutes": 60,
-  "platform.twitch.watchStreakMaxRounds": 4,
+  "platform.twitch.watchStreakDefault": "all",
+  "platform.twitch.watchStreakChannels": ["streamer"],
   "platform.kick.alwaysEnterChat": true,
 };
 
@@ -162,6 +160,7 @@ const BACKING: Record<string, Backing> = {
   "platform.twitch.strictCampaignAvailability": {
     adapterOption: "TwitchAdapterOptions.strictCampaignAvailability",
   },
+  "platform.twitch.watchStreakIgnoredChannels": engine("watch streak choice, over the default"),
   "platform.kick.autoClaimChallenges": { feature: "claimChallenges", platforms: ["kick"] },
   "compatibility.twitch.profile": { adapterOption: "resolveCompatibility" },
   "compatibility.twitch.heartbeatTransport": { adapterOption: "resolveCompatibility" },
@@ -218,9 +217,6 @@ function settingsWithSamples(paths: readonly string[]) {
     const values = settings.platform[platform] as unknown as Record<string, unknown>;
     values[field] = value;
   }
-  settings.platform.twitch.watchlistChannels = [
-    ...WARNING_SAMPLES["platform.twitch.watchlistStreakChannels"],
-  ];
   return settings;
 }
 

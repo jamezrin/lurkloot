@@ -6,13 +6,12 @@ import type {
   LanguageOverride,
   Platform,
   PriorityMode,
+  WatchStreakDefault,
 } from "@lurkloot/shared/models";
 import {
   POLL_INTERVAL_MAX_MINUTES,
   POLL_INTERVAL_MIN_MINUTES,
   type SettingsPatch,
-  WATCH_STREAK_TUNING_BOUNDS,
-  type WatchStreakTuning,
 } from "@lurkloot/shared/settings";
 import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
 import { PLATFORMS } from "./constants";
@@ -37,6 +36,8 @@ import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
 import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriority";
 import { DEFAULT_WATCH_SOURCE_PRIORITY } from "@lurkloot/shared/watchSources";
+import { WATCH_STREAK_DEFAULTS, watchStreakChoiceFor } from "@lurkloot/shared/watchStreaks";
+import { WATCH_STREAK_DEFAULT_KEYS } from "./watchStreakHistory";
 import type {
   SettingsEntryNode,
   SettingsGroupNode,
@@ -114,38 +115,6 @@ export interface SettingsSectionDef extends SettingsSectionNode<SettingsEntryDef
 // `pnpm typecheck` instead of silently writing a dead key that mergeSettings
 // drops at the next save.
 type PlatformPatch = NonNullable<SettingsPatch["platform"]>;
-
-// The watch-streak tuning rows (#897), in Twitch's Advanced group: the
-// budget, the rest after a round that never played, and the round cap.
-const WATCH_STREAK_TUNING_ROWS: readonly {
-  key: keyof WatchStreakTuning;
-  id: string;
-  titleKey: string;
-  descriptionKey: string;
-  suffixKey: string;
-}[] = [
-  {
-    key: "watchStreakBudgetMinutes",
-    id: "watchStreakBudget",
-    titleKey: "watchStreakBudgetTitle",
-    descriptionKey: "watchStreakBudgetDescription",
-    suffixKey: "minutesSuffix",
-  },
-  {
-    key: "watchStreakRetryCooldownMinutes",
-    id: "watchStreakRetryCooldown",
-    titleKey: "watchStreakRetryCooldownTitle",
-    descriptionKey: "watchStreakRetryCooldownDescription",
-    suffixKey: "minutesSuffix",
-  },
-  {
-    key: "watchStreakMaxRounds",
-    id: "watchStreakMaxRounds",
-    titleKey: "watchStreakMaxRoundsTitle",
-    descriptionKey: "watchStreakMaxRoundsDescription",
-    suffixKey: "roundsSuffix",
-  },
-];
 
 export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSectionDef[] {
   const { t, settings, onSettingsChange } = ctx;
@@ -741,6 +710,35 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
       ),
     };
 
+    // The same setting as the one at the top of the Watchlist's Streaks tab.
+    const streakChoice = watchStreakChoiceFor(settings, platform);
+    const streakEntries: SettingsEntryDef[] = streakChoice
+      ? [
+          {
+            id: `${platform}.watchStreakDefault`,
+            titleKey: "watchStreakDefaultTitle",
+            descriptionKey: "watchStreakDefaultDescription",
+            searchKeys: Object.values(WATCH_STREAK_DEFAULT_KEYS),
+            render: () => (
+              <SelectSettingRow<WatchStreakDefault>
+                title={t("watchStreakDefaultTitle")}
+                description={t("watchStreakDefaultDescription")}
+                value={streakChoice.watchStreakDefault}
+                options={WATCH_STREAK_DEFAULTS.map((value) => ({
+                  value,
+                  label: t(WATCH_STREAK_DEFAULT_KEYS[value]),
+                }))}
+                onChange={(watchStreakDefault) =>
+                  void onSettingsChange({
+                    platform: { [platform]: { watchStreakDefault } },
+                  } as SettingsPatch)
+                }
+              />
+            ),
+          },
+        ]
+      : [];
+
     // The same setting as the Queue's reward filter menu, with the unlinked
     // choice, which also decides which of this platform's campaigns are
     // farmed. The kinds grid is always shown: even Kick's one kind is chosen
@@ -924,24 +922,6 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 />
               ),
             },
-            ...WATCH_STREAK_TUNING_ROWS.map(
-              ({ key, id, titleKey, descriptionKey, suffixKey }): SettingsEntryDef => ({
-                id: `twitch.advanced.${id}`,
-                titleKey,
-                descriptionKey,
-                render: () => (
-                  <NumberSettingRow
-                    title={t(titleKey)}
-                    description={t(descriptionKey)}
-                    value={settings.platform.twitch[key]}
-                    min={WATCH_STREAK_TUNING_BOUNDS[key].min}
-                    max={WATCH_STREAK_TUNING_BOUNDS[key].max}
-                    suffix={t(suffixKey)}
-                    onChange={(value) => void platformPatch("twitch", { [key]: value })}
-                  />
-                ),
-              }),
-            ),
           ]
         : [];
 
@@ -979,7 +959,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     return {
       id: platform,
       description: t(platform === "twitch" ? "twitchSectionDescription" : "kickSectionDescription"),
-      rows: [claimEntry, chatEntry],
+      rows: [claimEntry, ...streakEntries, chatEntry],
       groups,
     };
   };

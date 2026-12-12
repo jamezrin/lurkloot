@@ -31,6 +31,7 @@ function fullAdapter(platform: Platform): PlatformAdapter {
     claimChannelPoints: (async () => []) as never,
     claimChallenges: async () => [],
     supportsPostClaimHandoff: true,
+    watchStreaks: {} as never,
   };
 }
 
@@ -60,7 +61,7 @@ describe("adapter-backed settings (#1090)", () => {
 
   it("reports nothing an adapter offers", () => {
     const settings = settingsWith(
-      { alwaysEnterChat: true, watchlistStreakChannels: ["a"], watchStreakMaxRounds: 5 },
+      { alwaysEnterChat: true, watchStreakDefault: "all", watchStreakChannels: ["a"] },
       { alwaysEnterChat: true },
     );
     for (const platform of PLATFORMS) {
@@ -74,10 +75,8 @@ describe("adapter-backed settings (#1090)", () => {
     const settings = settingsWith(
       {
         alwaysEnterChat: true,
-        watchlistStreakChannels: ["a"],
-        watchStreakBudgetMinutes: 20,
-        watchStreakRetryCooldownMinutes: 60,
-        watchStreakMaxRounds: 4,
+        watchStreakDefault: "watchlist",
+        watchStreakChannels: ["a"],
       },
       { alwaysEnterChat: true },
     );
@@ -90,10 +89,8 @@ describe("adapter-backed settings (#1090)", () => {
         message:
           "Twitch on this host cannot join channel chat, so platform.twitch.alwaysEnterChat has no effect",
       },
-      expect.objectContaining({ key: "platform.twitch.watchlistStreakChannels" }),
-      expect.objectContaining({ key: "platform.twitch.watchStreakBudgetMinutes" }),
-      expect.objectContaining({ key: "platform.twitch.watchStreakRetryCooldownMinutes" }),
-      expect.objectContaining({ key: "platform.twitch.watchStreakMaxRounds" }),
+      expect.objectContaining({ key: "platform.twitch.watchStreakDefault" }),
+      expect.objectContaining({ key: "platform.twitch.watchStreakChannels" }),
     ]);
     // Kick settings have no Twitch-only fields, so only its own key applies.
     expect(
