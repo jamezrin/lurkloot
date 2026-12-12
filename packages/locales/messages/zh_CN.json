@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "语言、启动和弹窗行为。"
   },
+  "themeAppearance": {
+    "message": "外观"
+  },
+  "themeSystem": {
+    "message": "跟随系统"
+  },
+  "themeLight": {
+    "message": "浅色主题"
+  },
+  "themeDark": {
+    "message": "深色主题"
+  },
+  "themeMode": {
+    "message": "颜色模式"
+  },
+  "themeAlwaysLight": {
+    "message": "始终浅色"
+  },
+  "themeAlwaysDark": {
+    "message": "始终深色"
+  },
   "settingsGroupAppearance": {
     "message": "外观和行为"
   },

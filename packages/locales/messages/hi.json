@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "भाषा, स्टार्टअप और पॉप-अप व्यवहार।"
   },
+  "themeAppearance": {
+    "message": "रूप-रंग"
+  },
+  "themeSystem": {
+    "message": "सिस्टम का पालन करें"
+  },
+  "themeLight": {
+    "message": "हल्की थीम"
+  },
+  "themeDark": {
+    "message": "गहरी थीम"
+  },
+  "themeMode": {
+    "message": "रंग मोड"
+  },
+  "themeAlwaysLight": {
+    "message": "हमेशा हल्का"
+  },
+  "themeAlwaysDark": {
+    "message": "हमेशा गहरा"
+  },
   "settingsGroupAppearance": {
     "message": "रूप और व्यवहार"
   },

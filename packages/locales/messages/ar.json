@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "اللغة وبدء التشغيل وسلوك النافذة المنبثقة."
   },
+  "themeAppearance": {
+    "message": "المظهر"
+  },
+  "themeSystem": {
+    "message": "اتّباع النظام"
+  },
+  "themeLight": {
+    "message": "السمة الفاتحة"
+  },
+  "themeDark": {
+    "message": "السمة الداكنة"
+  },
+  "themeMode": {
+    "message": "وضع الألوان"
+  },
+  "themeAlwaysLight": {
+    "message": "فاتح دائمًا"
+  },
+  "themeAlwaysDark": {
+    "message": "داكن دائمًا"
+  },
   "settingsGroupAppearance": {
     "message": "المظهر والسلوك"
   },

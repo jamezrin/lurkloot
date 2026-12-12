@@ -2159,6 +2159,17 @@ it out, and moving a row swaps it with its listed neighbour.
 `tests/popupHostCapabilities.test.tsx` guards both the default and a CLI-like
 host.
 
+### Built-in themes
+
+The popup UI owns the theme registry, picker and document styling in `src/themes/`.
+The host adapter stores only `popup:appearance` (mode and one built-in ID per
+scheme). This keeps appearance local to the extension or app and outside engine
+settings, settings backups and the CLI config. Unknown or mismatched IDs fall
+back independently to the corresponding Lurkloot theme. Only the bundled registry
+supplies colors and decoration names. Stored values never become CSS.
+The provider marks the document root so portalled menus inherit the theme.
+Site and store previews omit the provider and follow the system scheme.
+
 ### Window frame and the app UI (#979)
 
 `Popup` takes an optional `windowFrame` (`PopupWindowFrame` in `Popup.tsx`). Without it the frame

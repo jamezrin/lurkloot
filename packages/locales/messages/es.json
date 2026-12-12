@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "Idioma, inicio y comportamiento de la ventana emergente."
   },
+  "themeAppearance": {
+    "message": "Apariencia"
+  },
+  "themeSystem": {
+    "message": "Seguir el sistema"
+  },
+  "themeLight": {
+    "message": "Tema claro"
+  },
+  "themeDark": {
+    "message": "Tema oscuro"
+  },
+  "themeMode": {
+    "message": "Modo de color"
+  },
+  "themeAlwaysLight": {
+    "message": "Siempre claro"
+  },
+  "themeAlwaysDark": {
+    "message": "Siempre oscuro"
+  },
   "settingsGroupAppearance": {
     "message": "Apariencia y comportamiento"
   },

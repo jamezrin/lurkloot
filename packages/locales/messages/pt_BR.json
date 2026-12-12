@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "Idioma, inicialização e comportamento do pop-up."
   },
+  "themeAppearance": {
+    "message": "Aparência"
+  },
+  "themeSystem": {
+    "message": "Seguir o sistema"
+  },
+  "themeLight": {
+    "message": "Tema claro"
+  },
+  "themeDark": {
+    "message": "Tema escuro"
+  },
+  "themeMode": {
+    "message": "Modo de cores"
+  },
+  "themeAlwaysLight": {
+    "message": "Sempre claro"
+  },
+  "themeAlwaysDark": {
+    "message": "Sempre escuro"
+  },
   "settingsGroupAppearance": {
     "message": "Aparência e comportamento"
   },

@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "Language, startup, and popup behavior."
   },
+  "themeAppearance": {
+    "message": "Appearance"
+  },
+  "themeSystem": {
+    "message": "Follow system"
+  },
+  "themeLight": {
+    "message": "Light theme"
+  },
+  "themeDark": {
+    "message": "Dark theme"
+  },
+  "themeMode": {
+    "message": "Color mode"
+  },
+  "themeAlwaysLight": {
+    "message": "Always light"
+  },
+  "themeAlwaysDark": {
+    "message": "Always dark"
+  },
   "settingsGroupAppearance": {
     "message": "Appearance & behavior"
   },

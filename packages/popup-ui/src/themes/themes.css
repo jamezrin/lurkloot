@@ -1,0 +1,72 @@
+:root[data-scheme="dark"] { color-scheme: dark; }
+:root[data-scheme="light"] { color-scheme: light; }
+
+/* Reuse the utility scale so menus, dialogs and host views share the palette. */
+:root[data-theme]:not([data-theme="light"], [data-theme="dark"]) {
+  --surface: var(--theme-surface);
+  --surface-edge: color-mix(in srgb, var(--surface), var(--theme-text) 18%);
+  --rail-bg: var(--theme-rail);
+  --rail-selected: color-mix(in srgb, var(--rail-bg), var(--theme-accent) 24%);
+  --rail-edge: color-mix(in srgb, var(--rail-bg), white 15%);
+  --ink: var(--theme-accent);
+  --ink-text: var(--ink);
+  --ink-contrast: var(--theme-background);
+  --ink-soft: color-mix(in srgb, var(--ink) 14%, transparent);
+  --ink-ring: color-mix(in srgb, var(--ink) 55%, transparent);
+  --accent-softer: color-mix(in srgb, var(--ink) 7%, transparent);
+  --color-zinc-50: var(--pale);
+  --color-zinc-100: var(--light-panel);
+  --color-zinc-200: color-mix(in srgb, var(--pale), var(--deep) 17%);
+  --color-zinc-300: color-mix(in srgb, var(--pale), var(--deep) 27%);
+  --color-zinc-400: color-mix(in srgb, var(--pale), var(--deep) 34%);
+  --color-zinc-500: color-mix(in srgb, var(--theme-text) 77%, var(--surface));
+  --color-zinc-600: color-mix(in srgb, var(--deep), var(--pale) 28%);
+  --color-zinc-700: color-mix(in srgb, var(--deep), var(--pale) 23%);
+  --color-zinc-800: color-mix(in srgb, var(--deep), var(--pale) 15%);
+  --color-zinc-900: var(--dark-panel);
+  --color-zinc-950: var(--deep);
+}
+:root[data-scheme="dark"] {
+  --pale: var(--theme-text);
+  --deep: var(--theme-background);
+  --light-panel: var(--pale);
+  --dark-panel: var(--surface);
+}
+:root[data-scheme="light"] {
+  --pale: var(--theme-background);
+  --deep: var(--theme-text);
+  --light-panel: var(--surface);
+  --dark-panel: var(--deep);
+}
+:root[data-scheme="light"]:not([data-theme="light"]) .bg-white:not(.rail *) {
+  background-color: var(--surface);
+}
+[data-decoration="sunset"] .rail, [data-art="sunset"] {
+  /* A faint, tiled grain breaks up color bands on tall displays. */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='white' opacity='.045' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 165% 57% at 0% 0%, #17647880, transparent),
+    radial-gradient(ellipse 160% 58% at 100% 100%, #a6386780, transparent),
+    linear-gradient(165deg, #192541, #291945 48%, #391938);
+}
+[data-decoration="blocks"] .rail, [data-art="blocks"] {
+  background-image: conic-gradient(from 90deg, #a5df7010 25%, transparent 0 50%, #0002 0 75%, transparent 0),
+    linear-gradient(#396130 0 12px, #284024 12px 24px, transparent 24px);
+  background-size: 24px 24px, 100% 100%;
+}
+[data-decoration="blocks"] {
+  --radius-sm: 0px;
+  --radius-md: 1px;
+  --radius-lg: 2px;
+  --radius-xl: 3px;
+  --font-display: var(--font-mono);
+}
+[data-decoration="industrial"] .rail, [data-art="industrial"] {
+  background-image: repeating-linear-gradient(-45deg, #ff95652b 0 6px, transparent 6px 12px),
+    linear-gradient(120deg, #39352e, #191713 60%);
+  background-size: 100% 8px, cover;
+  background-repeat: no-repeat;
+}
+[data-decoration="industrial"] .surface {
+  box-shadow: inset 0 1px #fff1, inset 0 -2px #0003;
+}

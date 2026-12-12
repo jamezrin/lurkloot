@@ -147,6 +147,7 @@ import { changeTwitchExtensionEnabled, TwitchExtensionView } from "./twitchExten
 import { SettingsView } from "./settings";
 import { TipsBanner } from "./tips";
 import { TooltipScope } from "./tooltip";
+import { ThemeProvider } from "./themes/appearance";
 import { createDemoPopupAdapter } from "./demo";
 import { OnboardingOverlay } from "./onboardingTour";
 import { dismissesForGood, TOUR_STEPS, type TourAction, tourReducer } from "./onboardingTour.logic";
@@ -266,11 +267,22 @@ export function Popup({
   initialState?: PopupInitialState;
   windowFrame?: PopupWindowFrame;
 }): React.ReactElement {
-  if (initialState?.preview || !adapter.getPendingOnboarding) {
-    return <PopupFrame adapter={adapter} initialState={initialState} windowFrame={windowFrame} />;
-  }
+  const frame = (
+    <PopupFrame adapter={adapter} initialState={initialState} windowFrame={windowFrame} />
+  );
+  if (initialState?.preview) return frame;
   return (
-    <OnboardingTourHost adapter={adapter} initialState={initialState} windowFrame={windowFrame} />
+    <ThemeProvider adapter={adapter}>
+      {adapter.getPendingOnboarding ? (
+        <OnboardingTourHost
+          adapter={adapter}
+          initialState={initialState}
+          windowFrame={windowFrame}
+        />
+      ) : (
+        frame
+      )}
+    </ThemeProvider>
   );
 }
 
