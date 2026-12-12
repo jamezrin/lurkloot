@@ -284,11 +284,11 @@ describe("window frame type scale", () => {
 describe("open in tab", () => {
   const OPEN_IN_TAB = '[aria-label="[openInTab]"]';
 
-  it("offers the host's app tab in the popup's title row", async () => {
+  it("offers the host's app tab beside the popup's name in the rail", async () => {
     const openInTab = vi.fn();
     const { container } = await mount({ openInTab });
     const button = container.querySelector(OPEN_IN_TAB);
-    expect(button).not.toBeNull();
+    expect(button?.closest("nav")?.getAttribute("data-tour")).toBe("rail");
     await click(button);
     expect(openInTab).toHaveBeenCalledOnce();
   });

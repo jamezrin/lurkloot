@@ -270,7 +270,7 @@ export interface PopupAdapter {
   dismissPendingOnboarding?(): Promise<void>;
   // Optional: open this UI in a whole browser tab, in the window frame. Only
   // the toolbar popup implements it; the popup frame then shows the action
-  // beside Refresh. A host already in a window has nowhere bigger to go.
+  // beside the Lurkloot name. A host already in a window has nowhere bigger to go.
   openInTab?(): void;
   // Optional: download/persist an exported credential blob for the headless CLI.
   // Only the live extension implements it (the demo omits it, hiding the action).
