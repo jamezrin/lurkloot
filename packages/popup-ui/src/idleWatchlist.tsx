@@ -1,5 +1,5 @@
 import type React from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { arrayMove } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
@@ -8,6 +8,7 @@ import { Segmented } from "./controls";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import { useT } from "./context";
+import { PageCard } from "./pageCard";
 import { formatViewers } from "./format";
 import { channelUrl } from "./viewModels";
 import type { StreamerItem } from "./types";
@@ -47,7 +48,10 @@ type WatchlistTab = "channels" | "streaks";
  * open, with where the list falls in the watch order right under it, so
  * nothing about the list waits at the bottom of a long page. Where the
  * platform maintains streaks, a second tab shows them: what Lurkloot kept,
- * and which Watchlist channels keep one. */
+ * and which Watchlist channels keep one.
+ *
+ * `sideBySide` (a wide window frame) shows both at once instead, as two cards
+ * that fill the page and scroll on their own, with no tab switch. */
 export function IdleWatchlistPanel({
   platform,
   streamers,
@@ -55,10 +59,13 @@ export function IdleWatchlistPanel({
   onChangeOrder,
   onChange,
   streaks,
+  sideBySide = false,
 }: {
   platform: Platform;
   streamers: StreamerItem[];
   streaks?: IdleWatchlistStreaks;
+  // Shows the channels and the streaks together. Ignored without streaks.
+  sideBySide?: boolean;
   // The platform's watch-source priority, which decides when the list is used.
   watchOrder?: readonly WatchSourceId[];
   onChangeOrder?(): void;
@@ -69,6 +76,7 @@ export function IdleWatchlistPanel({
   const [notice, setNotice] = useState<string | undefined>();
   const full = streamers.length >= IDLE_WATCHLIST_LIMIT;
   const [tab, setTab] = useState<WatchlistTab>("channels");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   function endDrag(event: SortableDragEndEvent): void {
     const next = reorderFromDragEnd(streamers, event);
@@ -92,6 +100,151 @@ export function IdleWatchlistPanel({
     setNotice(undefined);
   }
 
+  const count = `${streamers.length}/${IDLE_WATCHLIST_LIMIT}`;
+  const channelsContent = (
+    <>
+      <form
+        className="space-y-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          addChannel();
+        }}
+      >
+        <div className="flex gap-2">
+          <input
+            ref={inputRef}
+            data-watchlist-input
+            value={value}
+            disabled={full}
+            aria-label={t("addChannel")}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setNotice(undefined);
+            }}
+            placeholder={t(
+              full ? "watchlistFull" : "watchlistAddPlaceholder",
+              String(IDLE_WATCHLIST_LIMIT),
+            )}
+            className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-label leading-4 font-medium text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[var(--accent-ring)] disabled:cursor-not-allowed disabled:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:disabled:bg-zinc-900/50"
+          />
+          <button
+            type="submit"
+            data-watchlist-add
+            disabled={full || !value.trim()}
+            // Until there is a name to add, an outlined button rather than a
+            // faded black slab, which read as broken rather than waiting.
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-label leading-4 font-semibold text-[var(--ink-contrast)] disabled:cursor-default disabled:border-zinc-200 disabled:bg-transparent disabled:text-zinc-400 dark:disabled:border-zinc-700 dark:disabled:text-zinc-500"
+          >
+            <Plus size={13} aria-hidden /> {t("add")}
+          </button>
+        </div>
+        {notice ? (
+          <p
+            role="status"
+            data-watchlist-notice
+            className="px-1 text-body text-amber-600 dark:text-amber-400"
+          >
+            {notice}
+          </p>
+        ) : null}
+      </form>
+
+      {watchOrder && onChangeOrder ? (
+        <WatchSourcePlace
+          source="watchlist"
+          order={watchOrder}
+          onChangeOrder={onChangeOrder}
+          named={Boolean(streaks && streaks.enabled.size > 0)}
+        />
+      ) : null}
+
+      {streamers.length === 0 ? (
+        <EmptyPanel>{t("noWatchlist")}</EmptyPanel>
+      ) : (
+        <div data-tour="watchlist" className="space-y-1.5">
+          <div className="flex items-center gap-2 pt-1">
+            <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">
+              {t("watchlistOrderTitle")}
+            </span>
+            <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
+              {t("watchlistOrderHint")}
+            </span>
+            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+          </div>
+          <DragDropProvider onDragEnd={endDrag}>
+            <div className="space-y-1.5">
+              {streamers.map((streamer, index) => (
+                <SortableIdleWatchlist
+                  key={streamer.id}
+                  streamer={streamer}
+                  index={index}
+                  count={streamers.length}
+                  platform={platform}
+                  streak={
+                    streaks
+                      ? {
+                          enabled: streaks.enabled.has(streamer.id.toLowerCase()),
+                          onToggle: (enabled) =>
+                            streaks.onToggle(streamer.id.toLowerCase(), enabled),
+                        }
+                      : undefined
+                  }
+                  onRemove={() =>
+                    void onChange(streamers.filter((entry) => entry.id !== streamer.id))
+                  }
+                  onMove={(toIndex) => void onChange(arrayMove(streamers, index, toIndex))}
+                />
+              ))}
+            </div>
+          </DragDropProvider>
+        </div>
+      )}
+    </>
+  );
+  const streaksContent = streaks ? (
+    <WatchStreaksTab
+      streaks={streaks}
+      channels={streamers.map((streamer) => streamer.id.toLowerCase())}
+      watchOrder={watchOrder}
+      onChangeOrder={onChangeOrder}
+      onShowChannels={() => {
+        // Side by side the add field is already in view.
+        if (sideBySide) inputRef.current?.focus();
+        else setTab("channels");
+      }}
+    />
+  ) : null;
+
+  if (streaks && sideBySide) {
+    return (
+      <div
+        id="idle-watchlist"
+        data-watchlist-page
+        className="grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] items-start gap-4"
+      >
+        <PageCard
+          headingId="watchlist-section-channels"
+          labelKey="watchlistTabChannels"
+          count={<span data-watchlist-count>{count}</span>}
+          attributes={{ "data-watchlist-section": "channels" }}
+          className="max-h-full"
+        >
+          <div className="space-y-2">{channelsContent}</div>
+        </PageCard>
+        <PageCard
+          headingId="watchlist-section-streaks"
+          labelKey="watchlistTabStreaks"
+          count={streaks.enabled.size}
+          attributes={{ "data-watchlist-section": "streaks" }}
+          className="max-h-full"
+        >
+          {streaksContent}
+        </PageCard>
+      </div>
+    );
+  }
+
+  const showStreaks = Boolean(streaks) && tab === "streaks";
   return (
     <section id="idle-watchlist" className="space-y-2">
       <ViewToolbar>
@@ -107,123 +260,16 @@ export function IdleWatchlistPanel({
             onChange={setTab}
           />
         ) : null}
-        {streaks && tab === "streaks" ? null : (
+        {showStreaks ? null : (
           <span
             data-watchlist-count
             className="font-mono text-body text-zinc-400 tabular dark:text-zinc-500"
           >
-            {streamers.length}/{IDLE_WATCHLIST_LIMIT}
+            {count}
           </span>
         )}
       </ViewToolbar>
-
-      {streaks && tab === "streaks" ? (
-        <WatchStreaksTab
-          streaks={streaks}
-          channels={streamers.map((streamer) => streamer.id.toLowerCase())}
-          watchOrder={watchOrder}
-          onChangeOrder={onChangeOrder}
-          onShowChannels={() => setTab("channels")}
-        />
-      ) : (
-        <>
-          <form
-            className="space-y-1"
-            onSubmit={(event) => {
-              event.preventDefault();
-              addChannel();
-            }}
-          >
-            <div className="flex gap-2">
-              <input
-                data-watchlist-input
-                value={value}
-                disabled={full}
-                aria-label={t("addChannel")}
-                onChange={(event) => {
-                  setValue(event.target.value);
-                  setNotice(undefined);
-                }}
-                placeholder={t(
-                  full ? "watchlistFull" : "watchlistAddPlaceholder",
-                  String(IDLE_WATCHLIST_LIMIT),
-                )}
-                className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-label leading-4 font-medium text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-[var(--accent-ring)] disabled:cursor-not-allowed disabled:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:disabled:bg-zinc-900/50"
-              />
-              <button
-                type="submit"
-                data-watchlist-add
-                disabled={full || !value.trim()}
-                // Until there is a name to add, an outlined button rather than a
-                // faded black slab, which read as broken rather than waiting.
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-label leading-4 font-semibold text-[var(--ink-contrast)] disabled:cursor-default disabled:border-zinc-200 disabled:bg-transparent disabled:text-zinc-400 dark:disabled:border-zinc-700 dark:disabled:text-zinc-500"
-              >
-                <Plus size={13} aria-hidden /> {t("add")}
-              </button>
-            </div>
-            {notice ? (
-              <p
-                role="status"
-                data-watchlist-notice
-                className="px-1 text-body text-amber-600 dark:text-amber-400"
-              >
-                {notice}
-              </p>
-            ) : null}
-          </form>
-
-          {watchOrder && onChangeOrder ? (
-            <WatchSourcePlace
-              source="watchlist"
-              order={watchOrder}
-              onChangeOrder={onChangeOrder}
-              named={Boolean(streaks && streaks.enabled.size > 0)}
-            />
-          ) : null}
-
-          {streamers.length === 0 ? (
-            <EmptyPanel>{t("noWatchlist")}</EmptyPanel>
-          ) : (
-            <div data-tour="watchlist" className="space-y-1.5">
-              <div className="flex items-center gap-2 pt-1">
-                <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">
-                  {t("watchlistOrderTitle")}
-                </span>
-                <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
-                  {t("watchlistOrderHint")}
-                </span>
-                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-              </div>
-              <DragDropProvider onDragEnd={endDrag}>
-                <div className="space-y-1.5">
-                  {streamers.map((streamer, index) => (
-                    <SortableIdleWatchlist
-                      key={streamer.id}
-                      streamer={streamer}
-                      index={index}
-                      count={streamers.length}
-                      platform={platform}
-                      streak={
-                        streaks
-                          ? {
-                              enabled: streaks.enabled.has(streamer.id.toLowerCase()),
-                              onToggle: (enabled) =>
-                                streaks.onToggle(streamer.id.toLowerCase(), enabled),
-                            }
-                          : undefined
-                      }
-                      onRemove={() =>
-                        void onChange(streamers.filter((entry) => entry.id !== streamer.id))
-                      }
-                      onMove={(toIndex) => void onChange(arrayMove(streamers, index, toIndex))}
-                    />
-                  ))}
-                </div>
-              </DragDropProvider>
-            </div>
-          )}
-        </>
-      )}
+      {showStreaks ? streaksContent : channelsContent}
     </section>
   );
 }

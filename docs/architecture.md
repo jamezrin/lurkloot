@@ -2222,6 +2222,12 @@ counting requests so asking again while on the page focuses it again. Each card 
 header's toolbar slot (`ViewToolbarSlotContext`), so their controls sit in their card rather than
 the page's title row. `tests/popupWindowFrame.test.tsx` covers both frames.
 
+From the same viewport a window frame also shows Twitch's Watchlist whole: `IdleWatchlistPanel` with
+`sideBySide` draws its Channels and Streaks as two cards, each scrolling on its own, instead of
+behind the tab switch that the popup and narrower windows keep. Kick keeps no streaks, so its
+Watchlist stays one column. Both combined pages draw their cards with `PageCard` (`pageCard.tsx`)
+and share the 120rem cap.
+
 The extension hosts the window frame too, in its app tab (#1237): `entrypoints/app/` builds to the
 unlisted page `app.html`, which is neither in the manifest nor web-accessible. It mounts `Popup` on
 `createExtensionPageAdapter` (`src/core/extensionPageAdapter.ts`), the adapter the toolbar popup is

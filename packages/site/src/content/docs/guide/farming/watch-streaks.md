@@ -18,6 +18,8 @@ Twitch rewards you for watching a channel's streams regularly, with a watch stre
 
 You can also press the flame next to a channel on the **Channels** tab. Press it again, on either tab, to stop keeping that channel's streak.
 
+In a wide browser tab (the popup's **Open in tab**), **Channels** and **Streaks** sit side by side instead of behind tabs.
+
 ## How it works
 
 - **Watch streaks** is its own source in [Watch-source priority](/guide/choosing/watch-source-priority), first by default, ahead of Drops. When a streak channel goes live, Lurkloot watches it before anything else.

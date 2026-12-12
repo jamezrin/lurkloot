@@ -315,6 +315,30 @@ describe("combined drops page", () => {
   const railHas = (container: HTMLElement, view: string) =>
     container.querySelector(`button[data-view="${view}"]`) !== null;
 
+  it("shows the Watchlist's channels and streaks together only while the window is wide", async () => {
+    const resize = stubViewport(true);
+    const { container } = await mount({ windowFrame: { combineDropViews: true } });
+    await click(container.querySelector('button[data-view="watchlist"]'));
+    const panel = container.querySelector("#popup-platform-panel")!;
+    expect(container.querySelector("[data-watchlist-page]")).not.toBeNull();
+    expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
+    // The cards scroll, not the page.
+    expect(panel.hasAttribute("data-scroll-panel")).toBe(false);
+
+    await resize(false);
+    expect(container.querySelector("[data-watchlist-page]")).toBeNull();
+    expect(container.querySelectorAll("[data-watchlist-tab]")).toHaveLength(2);
+    expect(panel.hasAttribute("data-scroll-panel")).toBe(true);
+  });
+
+  it("keeps the Watchlist's tabs in the popup whatever the viewport", async () => {
+    stubViewport(true);
+    const { container } = await mount({});
+    await click(container.querySelector('button[data-view="watchlist"]'));
+    expect(container.querySelector("[data-watchlist-page]")).toBeNull();
+    expect(container.querySelectorAll("[data-watchlist-tab]")).toHaveLength(2);
+  });
+
   it("keeps Completed and Games as rail entries of their own without the flag", async () => {
     stubViewport(true);
     const { container } = await mount({});

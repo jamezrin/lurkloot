@@ -117,6 +117,7 @@ describe("watchlist watch-streak controls (#897)", () => {
     streaks: Parameters<typeof IdleWatchlistPanel>[0]["streaks"],
     platform: "twitch" | "kick" = "twitch",
     watchOrder?: WatchSourceId[],
+    { sideBySide = false, streamers = [streamer("alpha"), streamer("beta")] } = {},
   ) {
     document.body.innerHTML = "<div id=app></div>";
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -127,7 +128,8 @@ describe("watchlist watch-streak controls (#897)", () => {
         <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
           <IdleWatchlistPanel
             platform={platform}
-            streamers={[streamer("alpha"), streamer("beta")]}
+            streamers={streamers}
+            sideBySide={sideBySide}
             onChange={vi.fn()}
             streaks={streaks}
             watchOrder={watchOrder}
@@ -245,6 +247,44 @@ describe("watchlist watch-streak controls (#897)", () => {
     expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
     expect(container.querySelector("[data-watchlist-streak-toggle]")).toBeNull();
     expect(container.querySelector("[data-watchlist-streak-hint]")).toBeNull();
+  });
+
+  it("shows the channels and the streaks together, with no tabs, side by side", () => {
+    const container = mountStreaks(
+      { enabled: new Set(["beta"]), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      "twitch",
+      undefined,
+      { sideBySide: true },
+    );
+    expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
+    const channels = container.querySelector('[data-watchlist-section="channels"]')!;
+    const streaks = container.querySelector('[data-watchlist-section="streaks"]')!;
+    expect(channels.querySelector("[data-watchlist-input]")).not.toBeNull();
+    expect(channels.querySelector("[data-watchlist-count]")?.textContent).toBe(
+      `2/${IDLE_WATCHLIST_LIMIT}`,
+    );
+    expect(streaks.querySelector('[data-watch-streak-channel="beta"]')).not.toBeNull();
+    // Each card scrolls on its own.
+    expect(container.querySelectorAll("[data-scroll-panel]")).toHaveLength(2);
+  });
+
+  it("sends Add channels to the field beside it when side by side", () => {
+    const container = mountStreaks(
+      { enabled: new Set(), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      "twitch",
+      undefined,
+      { sideBySide: true, streamers: [] },
+    );
+    act(() =>
+      container.querySelector<HTMLButtonElement>("[data-watch-streaks-show-channels]")!.click(),
+    );
+    expect(document.activeElement).toBe(container.querySelector("[data-watchlist-input]"));
+  });
+
+  it("keeps one column without streak support, however wide", () => {
+    const container = mountStreaks(undefined, "kick", undefined, { sideBySide: true });
+    expect(container.querySelector("[data-watchlist-section]")).toBeNull();
+    expect(container.querySelector("[data-watchlist-input]")).not.toBeNull();
   });
 
   it("shows the Watch streaks place on the Streaks tab once a row keeps a streak", () => {

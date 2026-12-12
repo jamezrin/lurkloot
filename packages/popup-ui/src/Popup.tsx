@@ -246,9 +246,10 @@ const WINDOW_FRAME_CLASS =
 // wide screen gets a margin instead of rows stretched edge to edge. Every
 // page's column starts at the same edge, next to the sidebar, so the title
 // stays put when the page changes: centring columns of different widths made
-// it jump sideways. The combined drops page is wider by its two side cards.
+// it jump sideways. The combined pages (Drops, and the Watchlist's channels
+// beside its streaks) are wider: they hold more than one card across.
 const WINDOW_CONTENT_CLASS = "w-full max-w-[64rem]";
-const WINDOW_DROPS_CONTENT_CLASS = "w-full max-w-[120rem]";
+const WINDOW_COMBINED_CONTENT_CLASS = "w-full max-w-[120rem]";
 type CombinedDropSection = "games" | "completed";
 const isCombinedDropSection = (view: PopupView): view is CombinedDropSection =>
   view === "games" || view === "completed";
@@ -1635,7 +1636,18 @@ export function PopupFrame({
     watchlist: settings.platform[platform].watchlistChannels.length,
   };
   const combinedDropsPage = combineDropViews && view === "queue" && !hostView;
-  const windowContentClass = combinedDropsPage ? WINDOW_DROPS_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
+  // A wide window shows the Watchlist's channels and streaks side by side
+  // instead of behind its tab switch. Only Twitch keeps streaks, so Kick's
+  // list stays one column.
+  const combinedWatchlistPage =
+    Boolean(windowFrame)
+    && wideViewport
+    && view === "watchlist"
+    && platform === "twitch"
+    && !hostView;
+  // Both fill the window and scroll each card on its own.
+  const combinedPage = combinedDropsPage || combinedWatchlistPage;
+  const windowContentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
   // Games and Completed are views of their own in the popup, and the
   // combined drops page's sidebar in a window frame.
   const gamesPanel = (
@@ -2006,21 +2018,19 @@ export function PopupFrame({
                         <ViewToolbarSlotContext.Provider value={toolbarSlot}>
                           <div
                             id="popup-platform-panel"
-                            data-scroll-panel={combinedDropsPage ? undefined : ""}
+                            data-scroll-panel={combinedPage ? undefined : ""}
                             className={cn(
                               "nice-scroll @container min-h-0 flex-1 text-zinc-700 dark:text-zinc-300",
-                              // The combined drops page fills the window and
-                              // scrolls each of its columns on its own.
-                              combinedDropsPage
-                                ? "flex flex-col overflow-hidden"
-                                : "overflow-y-auto",
+                              // A combined page fills the window and scrolls
+                              // each of its cards on its own.
+                              combinedPage ? "flex flex-col overflow-hidden" : "overflow-y-auto",
                             )}
                           >
                             <div
                               className={cn(
                                 "space-y-2 pt-2",
                                 windowFrame ? cn("px-4 pb-4", windowContentClass) : "px-3 pb-3",
-                                combinedDropsPage && "flex min-h-0 flex-1 flex-col",
+                                combinedPage && "flex min-h-0 flex-1 flex-col",
                               )}
                             >
                               {/* The view itself is swapped outright rather than cross-faded: the
@@ -2029,9 +2039,7 @@ export function PopupFrame({
                 own enter/exit, which is where motion earns its place. */}
                               <div
                                 className={cn(
-                                  combinedDropsPage
-                                    ? "flex min-h-0 flex-1 flex-col gap-3"
-                                    : "space-y-3",
+                                  combinedPage ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3",
                                 )}
                               >
                                 <AnimatePresence initial={false}>
@@ -2147,6 +2155,7 @@ export function PopupFrame({
                                     key={platform}
                                     platform={platform}
                                     streamers={screenshotWatchlist}
+                                    sideBySide={combinedWatchlistPage}
                                     watchOrder={settings.platform[platform].watchSourcePriority}
                                     onChangeOrder={() =>
                                       changeView("settings", `${platform}.watchSourcePriority`)

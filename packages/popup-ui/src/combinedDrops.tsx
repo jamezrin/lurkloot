@@ -1,9 +1,7 @@
 import type React from "react";
 import { useState, useSyncExternalStore } from "react";
 import { NotInQueueSlotContext } from "./queue";
-import { useT } from "./context";
-import { cn } from "./primitives";
-import { ViewToolbarSlotContext } from "./viewToolbar";
+import { PageCard } from "./pageCard";
 
 // The viewport from which a window frame combines the drops views. Narrower,
 // the window gets the popup's own layout: Queue, Completed and Games as
@@ -22,7 +20,8 @@ function combinedDropsQueryMatches(): boolean {
   return typeof matchMedia === "function" && matchMedia(COMBINED_DROPS_MEDIA_QUERY).matches;
 }
 
-/** Whether the viewport is wide enough for the combined drops page. */
+/** Whether the viewport is wide enough for a window frame's combined pages:
+ * the drops page here, and the Watchlist's channels beside its streaks. */
 export function useCombinedDropsViewport(): boolean {
   return useSyncExternalStore(
     subscribeToCombinedDropsQuery,
@@ -117,66 +116,27 @@ export function CombinedDropsPage({
 
 function DropsCard({
   section,
-  labelKey,
-  count,
-  toolbar = false,
   fitContent = false,
-  footer,
-  children,
+  ...card
 }: {
   section: "queue" | "games" | "completed";
   labelKey: string;
   count?: number;
-  // The card's header holds its view's toolbar.
   toolbar?: boolean;
   // Stacked, the card is only as tall as its content.
   fitContent?: boolean;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }): React.ReactElement {
-  const t = useT();
-  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
-  const headingId = `drops-section-${section}`;
   return (
-    <section
-      data-drops-section={section}
-      aria-labelledby={headingId}
-      tabIndex={-1}
-      className={cn(
-        "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--surface-edge)] bg-[var(--surface)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
-        // Grows from nothing and stops at its content's height, so a short
-        // list leaves its space to the card under it; side by side, every
-        // card is the page's height.
-        fitContent && "@[92rem]:max-h-none max-h-fit flex-1 basis-0",
-      )}
-    >
-      <header className="flex min-h-[46px] shrink-0 items-center gap-2 border-b border-[var(--surface-edge)] px-3.5 py-2">
-        <h2
-          id={headingId}
-          className="font-display flex shrink-0 items-baseline gap-2 text-title font-bold text-zinc-900 dark:text-zinc-50"
-        >
-          {t(labelKey)}
-          {count !== undefined ? (
-            <span className="tabular font-mono text-meta font-medium text-zinc-400">{count}</span>
-          ) : null}
-        </h2>
-        {toolbar ? (
-          <div
-            ref={setToolbarSlot}
-            data-view-toolbar
-            className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5"
-          />
-        ) : null}
-      </header>
-      <div
-        data-scroll-panel
-        className="nice-scroll @container min-h-0 flex-1 overflow-y-auto p-2.5"
-      >
-        <ViewToolbarSlotContext.Provider value={toolbarSlot}>
-          {children}
-        </ViewToolbarSlotContext.Provider>
-      </div>
-      {footer}
-    </section>
+    <PageCard
+      {...card}
+      headingId={`drops-section-${section}`}
+      attributes={{ "data-drops-section": section }}
+      // Grows from nothing and stops at its content's height, so a short
+      // list leaves its space to the card under it; side by side, every
+      // card is the page's height.
+      className={fitContent ? "@[92rem]:max-h-none max-h-fit flex-1 basis-0" : undefined}
+    />
   );
 }
