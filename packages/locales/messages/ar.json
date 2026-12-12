@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "دليل المستخدم"
   },
+  "supportViaKofi": {
+    "message": "ادعم عبر Ko-fi"
+  },
+  "kofiNudgeTitle": {
+    "message": "هل وفّر لك Lurkloot وقتًا؟"
+  },
+  "kofiNudgeBody": {
+    "message": "إذا أردت شراء قهوة لي، فسيساعدني ذلك في إصلاح الأخطاء ومواكبة تغييرات Twitch وKick."
+  },
   "openInTab": {
     "message": "فتح في علامة تبويب"
   },

@@ -766,6 +766,7 @@ export interface ExtensionSettings extends EngineSettings {
   languageOverride: LanguageOverride;
   rateNudgeStatus: RateNudgeStatus;
   githubStarNudgeStatus: GithubStarNudgeStatus;
+  kofiNudgeDismissed: boolean;
   showTips: boolean;
   // Extension-only persistence policy. Normal farming activity is always
   // recorded; this opt-in adds lower-level technical diagnostics.

@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "Uživatelská příručka"
   },
+  "supportViaKofi": {
+    "message": "Podpořit přes Ko-fi"
+  },
+  "kofiNudgeTitle": {
+    "message": "Ušetřil vám Lurkloot čas?"
+  },
+  "kofiNudgeBody": {
+    "message": "Pokud mi chcete koupit kávu, pomůže mi to opravovat chyby a držet krok se změnami na Twitchi a Kicku."
+  },
   "openInTab": {
     "message": "Otevřít na kartě"
   },

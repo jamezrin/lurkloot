@@ -45,6 +45,7 @@ function mountRail(
           onPlatformChange={onPlatformChange}
           onOpenInventory={() => undefined}
           onOpenGuide={() => undefined}
+          onOpenKofi={() => undefined}
         />
       </I18nContext.Provider>,
     );

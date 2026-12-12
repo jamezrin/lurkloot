@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "Przewodnik użytkownika"
   },
+  "supportViaKofi": {
+    "message": "Wesprzyj przez Ko-fi"
+  },
+  "kofiNudgeTitle": {
+    "message": "Czy Lurkloot oszczędził Ci czas?"
+  },
+  "kofiNudgeBody": {
+    "message": "Jeśli chcesz postawić mi kawę, pomoże mi to naprawiać błędy i nadążać za zmianami na Twitchu i Kicku."
+  },
   "openInTab": {
     "message": "Otwórz na karcie"
   },
