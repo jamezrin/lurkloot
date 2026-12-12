@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Kampanye masuk ke sini jika berakhir sebelum selesai."
   },
-  "completedHide": {
-    "message": "Sembunyikan dari Selesai"
+  "completedRemove": {
+    "message": "Hapus permanen"
   },
-  "completedUnhide": {
-    "message": "Tampilkan di Selesai"
+  "completedRemoveAll": {
+    "message": "Hapus semua"
   },
-  "completedHideAll": {
-    "message": "Sembunyikan semua"
-  },
-  "completedHidden": {
-    "message": "Tersembunyi"
-  },
-  "completedUnhideAll": {
-    "message": "Tampilkan semua"
+  "completedRemoveAllConfirm": {
+    "message": "Hapus semua secara permanen?"
   },
   "settingsTitle": {
     "message": "Pengaturan"
@@ -1485,7 +1479,7 @@
     "message": "Setel ulang Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "Ini menghentikan farming, menutup tab yang dibuka Lurkloot, dan menghapus permanen semua data Lurkloot. Twitch dan Kick tetap login."
+    "message": "Ini menghentikan farming, menutup tab yang dibuka Lurkloot, dan menghapus permanen semua data Lurkloot. Kampanye yang Anda hapus dari “Selesai” tetap dihapus. Twitch dan Kick tetap login."
   },
   "factoryResetCancel": {
     "message": "Batal"

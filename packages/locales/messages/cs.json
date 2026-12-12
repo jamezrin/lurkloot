@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Kampaně se sem přesunou, když skončí nedokončené."
   },
-  "completedHide": {
-    "message": "Skrýt z Dokončených"
+  "completedRemove": {
+    "message": "Odebrat trvale"
   },
-  "completedUnhide": {
-    "message": "Zobrazit v Dokončených"
+  "completedRemoveAll": {
+    "message": "Odebrat vše"
   },
-  "completedHideAll": {
-    "message": "Skrýt vše"
-  },
-  "completedHidden": {
-    "message": "Skryté"
-  },
-  "completedUnhideAll": {
-    "message": "Zobrazit vše"
+  "completedRemoveAllConfirm": {
+    "message": "Odebrat vše trvale?"
   },
   "settingsTitle": {
     "message": "Nastavení"
@@ -1485,7 +1479,7 @@
     "message": "Resetovat Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "Zastaví farmení, zavře záložky otevřené Lurklootem a trvale smaže všechna data Lurkloot. Twitch a Kick zůstanou přihlášené."
+    "message": "Zastaví farmení, zavře záložky otevřené Lurklootem a trvale smaže všechna data Lurkloot. Kampaně, které jste odebrali z „Dokončené“, zůstanou odebrané. Twitch a Kick zůstanou přihlášené."
   },
   "factoryResetCancel": {
     "message": "Zrušit"

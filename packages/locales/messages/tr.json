@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Kampanyalar tamamlanmadan biterse buraya gelir."
   },
-  "completedHide": {
-    "message": "Tamamlananlardan gizle"
+  "completedRemove": {
+    "message": "Kalıcı olarak kaldır"
   },
-  "completedUnhide": {
-    "message": "Tamamlananlarda göster"
+  "completedRemoveAll": {
+    "message": "Tümünü kaldır"
   },
-  "completedHideAll": {
-    "message": "Tümünü gizle"
-  },
-  "completedHidden": {
-    "message": "Gizlenenler"
-  },
-  "completedUnhideAll": {
-    "message": "Tümünü göster"
+  "completedRemoveAllConfirm": {
+    "message": "Tümü kalıcı olarak kaldırılsın mı?"
   },
   "settingsTitle": {
     "message": "Ayarlar"
@@ -1485,7 +1479,7 @@
     "message": "Sıfırla"
   },
   "factoryResetConfirm": {
-    "message": "Tüm Lurkloot verileri silinecek ve açık sekmeler kapatılacak. Hesabınızdan çıkış yapılmaz. Onaylıyor musunuz?"
+    "message": "Tüm Lurkloot verileri silinecek ve açık sekmeler kapatılacak. “Tamamlanan” listesinden kaldırdığınız kampanyalar kaldırılmış kalır. Hesabınızdan çıkış yapılmaz. Onaylıyor musunuz?"
   },
   "factoryResetCancel": {
     "message": "İptal"

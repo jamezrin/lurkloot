@@ -185,7 +185,6 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "favouriteCategories",
     "blockedCategories",
     "subscribedRewardMarks",
-    "hiddenCompletedCampaignIds",
     "autoClaimChannelPoints",
     "strictCampaignAvailability",
     "channelPointsPushClaim",
@@ -209,7 +208,6 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "favouriteCategories",
     "blockedCategories",
     "subscribedRewardMarks",
-    "hiddenCompletedCampaignIds",
     "autoClaimChallenges",
     "alwaysEnterChat",
   ]),
@@ -766,7 +764,6 @@ function normalizePlatform(
         favouriteCategories: normalizeCategorySelections(ps.favouriteCategories),
         blockedCategories: normalizeCategorySelections(ps.blockedCategories),
         subscribedRewardMarks: normalizeSubscriptionMarks(ps.subscribedRewardMarks),
-        hiddenCompletedCampaignIds: normalizeIdList(ps.hiddenCompletedCampaignIds),
         alwaysEnterChat: booleanOr(ps.alwaysEnterChat, false),
       },
     };

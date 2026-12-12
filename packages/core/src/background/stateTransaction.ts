@@ -13,6 +13,7 @@ import {
   currentManagedPageContextTabsRevision,
   type TabRegistry,
 } from "../core/tabRegistry";
+import { dropRemovedCampaigns } from "../core/removedCampaigns";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "../core/heartbeatCadence";
 import { mergePlatformState, schedulerStateEquivalent } from "./platformState";
 
@@ -410,7 +411,8 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
       if (isStale(guard)) return { status: "stale" };
       const latest = await ports.loadState();
       if (isStale(guard)) return { status: "stale" };
-      const next = mutate(latest);
+      const changed = mutate(latest);
+      const next = changed && dropRemovedCampaigns(changed);
       if (
         next === undefined
         || (!options.writeEquivalent && schedulerStateEquivalent(latest, next))
@@ -503,7 +505,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
           }
           return { status: "stale" };
         }
-        const merged = mergePlatformState(latest, mergeSource, platform);
+        const merged = dropRemovedCampaigns(mergePlatformState(latest, mergeSource, platform));
         // A tick that decided nothing still restamps lastTickAt, so an
         // unguarded write churns storage every poll interval forever. The
         // disabled platform is the clearest case: its tick reaches the

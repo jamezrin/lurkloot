@@ -20,6 +20,7 @@ import {
   type DiscoverySnapshot,
   type DiscoverySnapshotState,
 } from "../core/discoverySnapshot";
+import { rememberedClaims } from "../core/removedCampaigns";
 import { type ControllerSlices, type DiscoverySlice, lateBound } from "./context";
 import type { BackgroundHostPorts } from "./hostPorts";
 import type {
@@ -166,7 +167,7 @@ export function createDiscovery<S extends EngineSettings>(
               (campaigns) =>
                 reconcileRefreshedCampaigns(
                   campaigns,
-                  state.campaigns[platform],
+                  rememberedClaims(state, platform),
                   settings.platform[platform].subscribedRewardMarks ?? [],
                 ),
             );
@@ -344,7 +345,7 @@ export function createDiscovery<S extends EngineSettings>(
     const result = await select({
       snapshot: input.snapshot,
       previous: input.state.sessions[input.platform],
-      previousCampaigns: input.state.campaigns[input.platform],
+      previousCampaigns: rememberedClaims(input.state, input.platform),
       settings: input.settings,
       signal: input.signal,
       previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],
