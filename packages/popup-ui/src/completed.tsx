@@ -1,7 +1,5 @@
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence } from "motion/react";
-import { ChevronRight, EyeOff } from "lucide-react";
 import { useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
 import { CampaignCard } from "./drops";
@@ -12,10 +10,6 @@ import { Segmented, TEXT_ACTION_CLASS } from "./controls";
 
 type CompletedTab = "finished" | "expired";
 
-function isTerminalSection(section: CampaignView["section"]): boolean {
-  return section === "completed" || section === "expired";
-}
-
 /** Campaigns that are over, kept out of the queue and out of the ranking.
  *
  * Each row carries exactly one terminal state (#569): no progress, no rank, no
@@ -23,62 +17,43 @@ function isTerminalSection(section: CampaignView["section"]): boolean {
  * campaign is not waiting for anything, so nothing here may suggest it is.
  * Rewards still expand, which is the reason to come back to this view at all.
  *
- * Finished and Expired rows can be hidden (#1238). Hiding only changes this
- * list: the platform's own record is untouched, and the hidden rows stay one
- * click away in a group of their own on that tab. */
+ * Rows can be removed for good (#1238), one at a time or a whole tab at once.
+ * There is no way back, so removing a tab asks for a second click. */
 export function CompletedPanel({
   campaigns,
   gameMap,
   focus,
   refreshing,
   onRefreshCampaign,
-  onSetHidden,
+  onRemove,
 }: {
   campaigns: CampaignView[];
   gameMap: Record<string, GameItem>;
   focus?: { id: string; seq: number } | null;
   refreshing: boolean;
   onRefreshCampaign(id: string): void | Promise<void>;
-  onSetHidden?(ids: string[], hidden: boolean): void | Promise<void>;
+  onRemove?(ids: string[]): void | Promise<void>;
 }): React.ReactElement {
   const t = useT();
   const [tab, setTab] = useState<CompletedTab>("finished");
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
-  const [showHidden, setShowHidden] = useState(false);
-  // A host that cannot save the choice cannot show hidden rows again either,
-  // so it lists them all.
-  const canHide = Boolean(onSetHidden);
 
   const finished = useMemo(
-    () =>
-      campaigns.filter(
-        (campaign) => campaign.section === "completed" && !(canHide && campaign.hidden),
-      ),
-    [campaigns, canHide],
+    () => campaigns.filter((campaign) => campaign.section === "completed"),
+    [campaigns],
   );
   const expired = useMemo(
-    () =>
-      campaigns.filter(
-        (campaign) => campaign.section === "expired" && !(canHide && campaign.hidden),
-      ),
-    [campaigns, canHide],
-  );
-  const hiddenFinished = useMemo(
-    () =>
-      canHide
-        ? campaigns.filter((campaign) => campaign.section === "completed" && campaign.hidden)
-        : [],
-    [campaigns, canHide],
-  );
-  const hiddenExpired = useMemo(
-    () =>
-      canHide
-        ? campaigns.filter((campaign) => campaign.section === "expired" && campaign.hidden)
-        : [],
-    [campaigns, canHide],
+    () => campaigns.filter((campaign) => campaign.section === "expired"),
+    [campaigns],
   );
   const rows = tab === "finished" ? finished : expired;
-  const hidden = tab === "finished" ? hiddenFinished : hiddenExpired;
+  // The rows the first click asked to remove. Any other set of rows (another
+  // tab or platform, a campaign that just ended) asks again, so the second
+  // click only ever removes what the first one showed.
+  const [armedRows, setArmedRows] = useState<string>();
+  const rowIds = rows.map((campaign) => campaign.id);
+  const rowsKey = JSON.stringify(rowIds);
+  const removeAllArmed = armedRows === rowsKey;
 
   // A focus request can name a campaign in either list (the status strip links
   // to a campaign that may have finished since), so follow it to its tab.
@@ -86,41 +61,8 @@ export function CompletedPanel({
     if (!focus) return;
     if (expired.some((campaign) => campaign.id === focus.id)) setTab("expired");
     else if (finished.some((campaign) => campaign.id === focus.id)) setTab("finished");
-    else if (hiddenExpired.some((campaign) => campaign.id === focus.id)) {
-      setTab("expired");
-      setShowHidden(true);
-    } else if (hiddenFinished.some((campaign) => campaign.id === focus.id)) {
-      setTab("finished");
-      setShowHidden(true);
-    }
     setExpandedIds((current) => ({ ...current, [focus.id]: true }));
   }, [focus?.id, focus?.seq]);
-
-  const card = (campaign: CampaignView, index: number) => (
-    <div key={campaign.id} data-campaign-id={campaign.id}>
-      <CampaignCard
-        campaign={campaign}
-        index={index}
-        anyFarming={false}
-        game={gameMap[campaign.gameId] ?? fallbackGame(campaign, index, t)}
-        expanded={Boolean(expandedIds[campaign.id])}
-        refreshing={refreshing}
-        onToggle={() =>
-          setExpandedIds((current) => ({
-            ...current,
-            [campaign.id]: !current[campaign.id],
-          }))
-        }
-        onRefreshCampaign={onRefreshCampaign}
-        onToggleHidden={
-          onSetHidden && isTerminalSection(campaign.section)
-            ? () => void onSetHidden([campaign.id], !campaign.hidden)
-            : undefined
-        }
-        terminal
-      />
-    </div>
-  );
 
   return (
     <section data-tour="completed-list" className="space-y-1.5">
@@ -141,19 +83,21 @@ export function CompletedPanel({
           }))}
           onChange={(value: CompletedTab) => setTab(value)}
         />
-        {canHide && rows.length > 0 ? (
+        {onRemove && rows.length > 0 ? (
           <button
             type="button"
-            data-completed-hide-all
-            onClick={() =>
-              void onSetHidden!(
-                rows.map((campaign) => campaign.id),
-                true,
-              )
-            }
-            className={TEXT_ACTION_CLASS}
+            data-completed-remove-all
+            onClick={() => {
+              if (!removeAllArmed) {
+                setArmedRows(rowsKey);
+                return;
+              }
+              setArmedRows(undefined);
+              void onRemove(rowIds);
+            }}
+            className={cn(TEXT_ACTION_CLASS, removeAllArmed && "text-red-600! dark:text-red-300!")}
           >
-            {t("completedHideAll")}
+            {t(removeAllArmed ? "completedRemoveAllConfirm" : "completedRemoveAll")}
           </button>
         ) : null}
       </ViewToolbar>
@@ -164,55 +108,29 @@ export function CompletedPanel({
         </EmptyPanel>
       ) : (
         <div data-queue-group={tab} className="space-y-1">
-          {rows.map(card)}
+          {rows.map((campaign, index) => (
+            <div key={campaign.id} data-campaign-id={campaign.id}>
+              <CampaignCard
+                campaign={campaign}
+                index={index}
+                anyFarming={false}
+                game={gameMap[campaign.gameId] ?? fallbackGame(campaign, index, t)}
+                expanded={Boolean(expandedIds[campaign.id])}
+                refreshing={refreshing}
+                onToggle={() =>
+                  setExpandedIds((current) => ({
+                    ...current,
+                    [campaign.id]: !current[campaign.id],
+                  }))
+                }
+                onRefreshCampaign={onRefreshCampaign}
+                onRemove={onRemove ? () => void onRemove([campaign.id]) : undefined}
+                terminal
+              />
+            </div>
+          ))}
         </div>
       )}
-
-      {canHide && hidden.length > 0 ? (
-        <div data-queue-group="hidden" className="space-y-1">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              data-completed-hidden-toggle
-              aria-expanded={showHidden}
-              onClick={() => setShowHidden((current) => !current)}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed border-zinc-200 px-2.5 py-1.5 text-start text-body text-zinc-500 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400"
-            >
-              <EyeOff size={12} className="shrink-0" />
-              <span className="font-semibold text-zinc-700 dark:text-zinc-200">
-                {t("completedHidden")}
-              </span>
-              <span className="ms-auto font-mono text-meta tabular">{hidden.length}</span>
-              <ChevronRight
-                size={12}
-                className={cn("shrink-0 transition-transform", showHidden && "rotate-90")}
-              />
-            </button>
-            {showHidden ? (
-              <button
-                type="button"
-                data-completed-unhide-all
-                onClick={() =>
-                  void onSetHidden!(
-                    hidden.map((campaign) => campaign.id),
-                    false,
-                  )
-                }
-                className={TEXT_ACTION_CLASS}
-              >
-                {t("completedUnhideAll")}
-              </button>
-            ) : null}
-          </div>
-          <AnimatePresence initial={false}>
-            {showHidden ? (
-              <div key="hidden-rows" className="lurk-reveal space-y-1">
-                {hidden.map(card)}
-              </div>
-            ) : null}
-          </AnimatePresence>
-        </div>
-      ) : null}
     </section>
   );
 }

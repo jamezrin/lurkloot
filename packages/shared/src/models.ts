@@ -579,10 +579,6 @@ export interface PlatformSettings {
   // subscribed. Lurkloot then treats that reward's subscription as detected
   // (docs/superpowers/specs/2026-10-03-subscription-marks-design.md).
   subscribedRewardMarks?: string[];
-  // Finished campaigns the user hid from Completed (#1238). Display only: the
-  // engine never reads it, and an id stops hiding its campaign once that
-  // campaign is no longer finished.
-  hiddenCompletedCampaignIds?: string[];
   // Join the chat of every channel watched tablessly on this platform, so the
   // account appears in its chatter list. Off by default. Providers that need
   // chat presence (NoPixelV) join it regardless.
@@ -783,6 +779,16 @@ export interface ExtensionSettings extends EngineSettings {
   showInPagePanel: boolean;
 }
 
+// A reward claim Lurkloot keeps after it deleted the campaign.
+export type ClaimedRewardRecord = Pick<DropReward, "id" | "claimKey" | "claimId">;
+
+// A campaign the user removed from Completed (#1238): its id, and the claims
+// that tell it is finished should the platform stop reporting them.
+export interface RemovedCampaign {
+  id: string;
+  claimed: ClaimedRewardRecord[];
+}
+
 export interface SchedulerState {
   // Host transient summaries are attached to snapshots, not restored as an
   // active provider session. Provider credentials never belong in this state.
@@ -819,6 +825,10 @@ export interface SchedulerState {
   watchlistStatus?: Partial<Record<Platform, WatchlistStatusPoll>>;
   campaignSearchBackoffs?: Partial<Record<Platform, CampaignSearchBackoff>>;
   campaigns: Record<Platform, DropCampaign[]>;
+  // Campaigns the user removed from Completed for good. While one is finished
+  // or expired it is never stored in `campaigns` again. Kept through a reset of
+  // Lurkloot, and never pruned: a pruned one would come back.
+  removedCampaigns?: Partial<Record<Platform, RemovedCampaign[]>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak maintenance attempts (#897). Runtime only: never exported
   // with the settings, pruned on every write.

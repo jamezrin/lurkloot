@@ -245,10 +245,17 @@ export async function resetStorage(): Promise<void> {
       // drop it, and let the next loads read the defaults from storage.
       forgetCachedDocuments();
       legacyEventsMayRemain = false;
+      // A campaign removed from Completed stays removed through a reset too
+      // (#1238): the platform still lists it, so forgetting the removal would
+      // bring it back on the next check.
+      const { [STATE_KEY]: previous } = await browser.storage.local.get(STATE_KEY);
+      const { removedCampaigns } = mergeSchedulerState(
+        previous as Partial<SchedulerState> | undefined,
+      );
       await browser.storage.local.clear();
       await browser.storage.local.set({
         [SETTINGS_KEY]: withSchemaVersion(DEFAULT_SETTINGS),
-        [STATE_KEY]: DEFAULT_STATE,
+        [STATE_KEY]: removedCampaigns ? { ...DEFAULT_STATE, removedCampaigns } : DEFAULT_STATE,
         [PENDING_ONBOARDING_KEY]: "new",
         [ONBOARDING_OFFERED_KEY]: true,
       });

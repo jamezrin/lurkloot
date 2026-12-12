@@ -28,6 +28,7 @@ const SUPPORTED = new Set([
   "saveSettings",
   "updateIdleWatchlist",
   "claimReward",
+  "removeCompletedCampaigns",
   "selectRewardLane",
   "searchCategories",
   "tickNow",
@@ -43,6 +44,7 @@ const EXTENSION_ONLY = ["languageOverride", "muteFarmingTabs", "diagnosticLoggin
 
 let settings: ExtensionSettings | undefined;
 let activityCleared = false;
+let removedCampaignIds: string[] = [];
 const signedIn: Record<Platform, boolean> = { twitch: true, kick: false };
 interface FixtureDeviceLogin {
   platform: Platform;
@@ -59,6 +61,7 @@ const deviceLogins: Partial<Record<Platform, FixtureDeviceLogin>> = {};
 export function resetFixture(): void {
   settings = undefined;
   activityCleared = false;
+  removedCampaignIds = [];
   signedIn.twitch = true;
   signedIn.kick = false;
   delete deviceLogins.twitch;
@@ -79,6 +82,10 @@ async function snapshot(): Promise<RuntimeSnapshot> {
     settings: cliSettings as ExtensionSettings,
     state: {
       ...base.state,
+      campaigns: {
+        twitch: base.state.campaigns.twitch.filter(({ id }) => !removedCampaignIds.includes(id)),
+        kick: base.state.campaigns.kick.filter(({ id }) => !removedCampaignIds.includes(id)),
+      },
       lastTickAt: new Date(Date.now() - 42_000).toISOString(),
       authHealth: {
         twitch: signedIn.twitch
@@ -123,6 +130,9 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       settings = applySettingsPatch(current.settings, {
         platform: { [message.platform]: { enabled: message.enabled } },
       });
+      return { status: 200, body: { result: await snapshot() } };
+    case "removeCompletedCampaigns":
+      removedCampaignIds = [...removedCampaignIds, ...message.campaignIds];
       return { status: 200, body: { result: await snapshot() } };
     case "searchCategories":
       return { status: 200, body: { result: await demo.send(message) } };

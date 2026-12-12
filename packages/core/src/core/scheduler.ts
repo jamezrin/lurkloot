@@ -71,6 +71,7 @@ import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "./fetchError";
 import { UnusableWatchTabError } from "./watchTabError";
 import { applyPlatformAuthHealth } from "./authHealth";
+import { rememberedClaims, withoutRemovedCampaigns, type ClaimHistory } from "./removedCampaigns";
 import type { CriticalHealthObservation } from "./criticalHealth";
 import {
   holdManagedTabBreaker,
@@ -1304,7 +1305,7 @@ async function* selectWatchSources(
 export interface SnapshotSelectionInput {
   snapshot: DiscoverySnapshot;
   previous: WatchSession;
-  previousCampaigns: DropCampaign[];
+  previousCampaigns: readonly ClaimHistory[];
   settings: EngineSettings;
   signal?: AbortSignal;
   previousBackoff?: CampaignSearchBackoff;
@@ -2081,7 +2082,7 @@ export async function* decidePlatformTick(
       committedDiscovery.discarded === true && !committedDiscovery.complete;
     let campaigns = reconcileRefreshedCampaigns(
       committedDiscovery.campaigns,
-      state.campaigns[platform],
+      rememberedClaims(state, platform),
       settings.platform[platform].subscribedRewardMarks ?? [],
     );
     const discoveryFailed = !committedDiscovery.complete;
@@ -2120,9 +2121,12 @@ export async function* decidePlatformTick(
         preconditionBroke: false,
         watchedMinutes,
       };
+      // Compared as they are stored, or a removed campaign would count as new
+      // on every tick.
       if (
-        campaignDiagnosticFingerprint(campaigns)
-        !== campaignDiagnosticFingerprint(state.campaigns[platform])
+        campaignDiagnosticFingerprint(
+          withoutRemovedCampaigns(campaigns, state.removedCampaigns?.[platform]),
+        ) !== campaignDiagnosticFingerprint(state.campaigns[platform])
       ) {
         emitDiagnostic(
           emit,
@@ -2906,16 +2910,16 @@ export { claimReadyRewards, type ClaimReadyRewardEvent } from "./rewardClaims";
 
 export function preserveClaimedRewards(
   campaigns: DropCampaign[],
-  previousCampaigns: readonly DropCampaign[],
+  previousCampaigns: readonly ClaimHistory[],
 ): DropCampaign[] {
   // A claim id lasts only while the platform keeps reporting it, and Twitch can
   // stop reporting a subscription reward's, so the claim key is matched first.
   // State saved before claim keys existed still matches by claim id. A claim
   // with a key is recorded under the key alone: a repeating reward keeps its
   // claim id from one grant to the next, and only the key tells them apart.
-  const keysOf = (reward: DropReward): string[] =>
+  const keysOf = (reward: ClaimHistory["rewards"][number]): string[] =>
     [reward.claimKey, reward.claimId].filter((key): key is string => Boolean(key));
-  const previouslyClaimed = new Map<string, DropReward>();
+  const previouslyClaimed = new Map<string, ClaimHistory["rewards"][number]>();
   for (const campaign of previousCampaigns) {
     for (const reward of campaign.rewards) {
       if (reward.status !== "claimed") continue;
@@ -2948,7 +2952,7 @@ export function preserveClaimedRewards(
 // (docs/superpowers/specs/2026-10-03-subscription-marks-design.md).
 export function reconcileRefreshedCampaigns(
   campaigns: DropCampaign[],
-  previousCampaigns: readonly DropCampaign[],
+  previousCampaigns: readonly ClaimHistory[],
   marks: readonly string[],
 ): DropCampaign[] {
   return preserveClaimedRewards(campaigns, previousCampaigns).map((campaign) =>

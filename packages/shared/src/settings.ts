@@ -147,7 +147,6 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       favouriteCategories: [],
       blockedCategories: [],
       subscribedRewardMarks: [],
-      hiddenCompletedCampaignIds: [],
       autoClaimChannelPoints: true,
       strictCampaignAvailability: false,
       channelPointsPushClaim: true,
@@ -169,7 +168,6 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       favouriteCategories: [],
       blockedCategories: [],
       subscribedRewardMarks: [],
-      hiddenCompletedCampaignIds: [],
       autoClaimChallenges: true,
       alwaysEnterChat: false,
     },
@@ -292,7 +290,6 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         favouriteCategories: normalizeCategorySelections(platform?.twitch?.favouriteCategories),
         blockedCategories: normalizeCategorySelections(platform?.twitch?.blockedCategories),
         subscribedRewardMarks: normalizeSubscriptionMarks(platform?.twitch?.subscribedRewardMarks),
-        hiddenCompletedCampaignIds: normalizeIdList(platform?.twitch?.hiddenCompletedCampaignIds),
         alwaysEnterChat: booleanOr(platform?.twitch?.alwaysEnterChat, false),
         autoClaimChannelPoints: booleanOr(
           platform?.twitch?.autoClaimChannelPoints,
@@ -336,7 +333,6 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         favouriteCategories: normalizeCategorySelections(platform?.kick?.favouriteCategories),
         blockedCategories: normalizeCategorySelections(platform?.kick?.blockedCategories),
         subscribedRewardMarks: normalizeSubscriptionMarks(platform?.kick?.subscribedRewardMarks),
-        hiddenCompletedCampaignIds: normalizeIdList(platform?.kick?.hiddenCompletedCampaignIds),
         alwaysEnterChat: booleanOr(platform?.kick?.alwaysEnterChat, false),
         autoClaimChallenges: booleanOr(
           platform?.kick?.autoClaimChallenges,

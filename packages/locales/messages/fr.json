@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Les campagnes arrivent ici quand elles se terminent inachevées."
   },
-  "completedHide": {
-    "message": "Masquer de Terminées"
+  "completedRemove": {
+    "message": "Supprimer définitivement"
   },
-  "completedUnhide": {
-    "message": "Afficher dans Terminées"
+  "completedRemoveAll": {
+    "message": "Tout supprimer"
   },
-  "completedHideAll": {
-    "message": "Tout masquer"
-  },
-  "completedHidden": {
-    "message": "Masquées"
-  },
-  "completedUnhideAll": {
-    "message": "Tout afficher"
+  "completedRemoveAllConfirm": {
+    "message": "Tout supprimer définitivement ?"
   },
   "settingsTitle": {
     "message": "Paramètres"
@@ -1485,7 +1479,7 @@
     "message": "Réinitialiser Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "Cela arrête le farming, ferme les onglets ouverts par Lurkloot et efface définitivement toutes ses données. Twitch et Kick restent connectés."
+    "message": "Cela arrête le farming, ferme les onglets ouverts par Lurkloot et efface définitivement toutes ses données. Les campagnes que vous avez supprimées de « Terminées » restent supprimées. Twitch et Kick restent connectés."
   },
   "factoryResetCancel": {
     "message": "Annuler"

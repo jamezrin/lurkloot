@@ -34,6 +34,7 @@ export function createMessageHandler<S extends EngineSettings>(
     | "dismissCriticalFailure"
     | "getPlaybackControl"
     | "recordPlaybackTelemetry"
+    | "removeCompletedCampaigns"
     | "resumeFarmingAfterManualClose"
     | "saveSettingsFromMessage"
     | "searchCategories"
@@ -51,6 +52,7 @@ export function createMessageHandler<S extends EngineSettings>(
     dismissCriticalFailure,
     getPlaybackControl,
     recordPlaybackTelemetry,
+    removeCompletedCampaigns,
     resumeFarmingAfterManualClose,
     saveSettingsFromMessage,
     searchCategories,
@@ -79,6 +81,7 @@ export function createMessageHandler<S extends EngineSettings>(
     updateIdleWatchlist: (message) => updateIdleWatchlist(message),
     // Claims, discovery and the tick coordinator.
     claimReward: (message) => claimRewardNow(message),
+    removeCompletedCampaigns: (message) => removeCompletedCampaigns(message),
     searchCategories: (message) => searchCategories(message),
     // Answers once the platform has, so the popup is not held for a refresh
     // (#904). The refresh starts only after the lane changed, so it reads the

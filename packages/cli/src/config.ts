@@ -186,9 +186,6 @@ export function defaultConfigJsonc(): string {
         // Lurkloot treats their subscription as made, like the popup's
         // "Mark as subscribed".
         "subscribedRewardMarks": ${json(twitch.subscribedRewardMarks ?? [])},
-        // Finished campaign IDs hidden from the app's Completed list. Display
-        // only: farming never reads it.
-        "hiddenCompletedCampaignIds": ${json(twitch.hiddenCompletedCampaignIds ?? [])},
         // Join each watched channel's chat while farming. It never sends a
         // message. If Twitch rejects the chat login, it logs once and stops.
         "alwaysEnterChat": ${json(twitch.alwaysEnterChat ?? false)},
@@ -230,8 +227,6 @@ export function defaultConfigJsonc(): string {
         // Lurkloot treats their subscription as made, like the popup's
         // "Mark as subscribed".
         "subscribedRewardMarks": ${json(kick.subscribedRewardMarks ?? [])},
-        // Like Twitch's hiddenCompletedCampaignIds, for Kick campaigns.
-        "hiddenCompletedCampaignIds": ${json(kick.hiddenCompletedCampaignIds ?? [])},
         // Join each watched channel's chat (impersonate, impit and cycletls transports).
         "alwaysEnterChat": ${json(kick.alwaysEnterChat ?? false)},
         // Claim Kick's daily gamification challenges automatically.
