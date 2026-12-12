@@ -113,6 +113,52 @@ describe("rendered popup styles", () => {
     expect(text.size).toBe("16px");
   });
 
+  // The site draws the popup in a shadow root, where the tokens come from
+  // :host. A shadow host matches no compound such as :host:not([data-scheme]),
+  // so a dark selector written for the document root left the site with light
+  // tokens under dark utilities: a white header with white text.
+  it.each([
+    { system: "dark", scheme: undefined, root: "dark", host: "dark" },
+    { system: "light", scheme: undefined, root: "light", host: "light" },
+    { system: "dark", scheme: "light", root: "light", host: "dark" },
+    { system: "light", scheme: "dark", root: "dark", host: "light" },
+  ] as const)(
+    "gives the document and a shadow root their tokens with a $system system and scheme $scheme",
+    async ({ system, scheme, root, host }) => {
+      const tokens = {
+        light: { surface: "#fff", ink: "#0a0a0a", accent: "#0a0a0a" },
+        dark: { surface: "#111", ink: "#fafafa", accent: "#fafafa" },
+      };
+      await page.emulateMedia({ colorScheme: system });
+      try {
+        await page.setContent("<div id='host'></div>");
+        await page.addStyleTag({ content: css });
+        const read = await page.evaluate(
+          ({ css, scheme }) => {
+            if (scheme) document.documentElement.dataset.scheme = scheme;
+            const host = document.querySelector("#host")!;
+            const style = document.createElement("style");
+            style.textContent = css;
+            host.attachShadow({ mode: "open" }).append(style);
+            const tokensOf = (element: Element) => {
+              const computed = getComputedStyle(element);
+              return {
+                surface: computed.getPropertyValue("--surface"),
+                ink: computed.getPropertyValue("--ink"),
+                accent: computed.getPropertyValue("--accent"),
+              };
+            };
+            return { root: tokensOf(document.documentElement), host: tokensOf(host) };
+          },
+          { css, scheme },
+        );
+        expect(read).toEqual({ root: tokens[root], host: tokens[host] });
+      } finally {
+        await page.emulateMedia({ colorScheme: null });
+      }
+    },
+  );
+
   it.each([
     { direction: "ltr", parentDirection: "ltr", size: "sm", distance: 13 },
     { direction: "ltr", parentDirection: "ltr", size: "md", distance: 16 },
