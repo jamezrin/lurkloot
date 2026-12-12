@@ -2,8 +2,8 @@ import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { Ban, ChevronDown, Minus, Plus } from "lucide-react";
 import { NumberField } from "@base-ui/react/number-field";
-import { COLLAPSED_SETTINGS_SECTIONS_KEY } from "./constants";
-import { usePopupRuntime, useT } from "./context";
+import { useCollapsedSettingsSectionState } from "./collapsedSettingsSections";
+import { useT } from "./context";
 import { SearchBox, Toggle, cn } from "./primitives";
 import { Dropdown } from "./dropdown";
 import { Tip } from "./tooltip";
@@ -31,37 +31,10 @@ export function SettingsSection({
   collapsible?: boolean;
   children: React.ReactNode;
 }) {
-  const { adapter, preview } = usePopupRuntime();
-  const [collapsed, setCollapsed] = useState(false);
+  const { isCollapsed, setCollapsed } = useCollapsedSettingsSectionState();
+  const collapsed = isCollapsed(id);
   const sectionRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (preview || !collapsible) return;
-    let mounted = true;
-    void adapter.getStorage(COLLAPSED_SETTINGS_SECTIONS_KEY).then((stored) => {
-      if (!mounted) return;
-      const map = stored[COLLAPSED_SETTINGS_SECTIONS_KEY] as
-        | Record<string, boolean | undefined>
-        | undefined;
-      setCollapsed(map?.[id] === true);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [adapter, preview, id, collapsible]);
-
-  function toggleCollapsed(): void {
-    const nextCollapsed = !collapsed;
-    setCollapsed(nextCollapsed);
-    if (preview) return;
-    void adapter.getStorage(COLLAPSED_SETTINGS_SECTIONS_KEY).then((stored) => {
-      const map =
-        (stored[COLLAPSED_SETTINGS_SECTIONS_KEY] as Record<string, boolean> | undefined) ?? {};
-      const next = { ...map, [id]: nextCollapsed };
-      void adapter.setStorage({ [COLLAPSED_SETTINGS_SECTIONS_KEY]: next });
-    });
-  }
 
   const expanded = !collapsible || forceExpanded || !collapsed;
 
@@ -125,7 +98,7 @@ export function SettingsSection({
           <button
             type="button"
             aria-expanded={expanded}
-            onClick={toggleCollapsed}
+            onClick={() => setCollapsed(id, !collapsed)}
             className={cn(
               "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 rounded-lg py-1.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
               !expanded && "@[520px]:grid-cols-[8.5rem_minmax(0,1fr)_auto] @[520px]:gap-x-5",
