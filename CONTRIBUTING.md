@@ -214,14 +214,15 @@ above.
 
 ## Reference implementations and licensing
 
-Lurkloot is licensed under the [Apache License 2.0](LICENSE), and your contributions are covered by
-the same license.
+Lurkloot is licensed under the [GNU General Public License](LICENSE), version 3 or any later version
+(`GPL-3.0-or-later`), and your contributions are covered by the same license. Code contributed
+before the move from the Apache License 2.0 keeps [that license's](LICENSES/Apache-2.0.txt) terms.
 
 The optional, untracked `references/` directory is used locally for snapshots of similar open-source
 drop-farming projects. Use them as inspiration for platform behavior and edge cases, but adapt ideas
-to this codebase — do not copy code unless its license is compatible and its obligations, including
+to this codebase — do not copy code unless its license is compatible with the GPL-3.0 and its obligations, including
 copyright, attribution, and `NOTICE` requirements, are satisfied. Record significant changes to
-Apache-2.0 files as that license requires.
+third-party Apache-2.0 files as that license requires.
 
 ## Where to look next
 

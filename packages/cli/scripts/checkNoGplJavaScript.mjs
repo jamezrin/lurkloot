@@ -1,7 +1,9 @@
-// Fails when GPL JavaScript would run inside the CLI's process (#1031): a
-// GPL-licensed npm package anywhere under a shipped node_modules, or GPL
+// Fails when third-party GPL JavaScript would run inside the CLI's process
+// (#1031): a GPL-licensed npm package anywhere under a shipped node_modules, or GPL
 // package code esbuild put into a bundle (per its metafile). CycleTLS's Go
-// binary is a separate program and is fine; its npm wrapper is not.
+// binary is a separate program and is fine; its npm wrapper is not. Lurkloot's own
+// packages are GPL-3.0-or-later and pass: pnpm deploy puts them in the image's
+// node_modules.
 //
 //   node scripts/checkNoGplJavaScript.mjs [--node-modules <dir>]... [--metafile <file>]...
 //
@@ -28,7 +30,13 @@ export function isGplLicense(license) {
   return GPL.test(text);
 }
 
-/** Lists every package under a node_modules tree whose license is the GPL. */
+/** Tells whether a package is third-party GPL code, or the cycletls wrapper whatever it says. */
+function isThirdPartyGpl(pkg) {
+  if (pkg.name?.startsWith("@lurkloot/")) return false;
+  return isGplLicense(pkg.license ?? pkg.licenses) || pkg.name === "cycletls";
+}
+
+/** Lists every third-party package under a node_modules tree whose license is the GPL. */
 export function gplPackagesIn(nodeModules) {
   const found = [];
   // pnpm links packages into its store, so links are followed; each real
@@ -56,7 +64,7 @@ export function gplPackagesIn(nodeModules) {
       if (existsSync(manifest)) {
         try {
           const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-          if (isGplLicense(pkg.license ?? pkg.licenses) || pkg.name === "cycletls") {
+          if (isThirdPartyGpl(pkg)) {
             found.push(`${pkg.name}@${pkg.version} (${path})`);
           }
         } catch {
@@ -70,7 +78,7 @@ export function gplPackagesIn(nodeModules) {
   return found.sort();
 }
 
-/** Lists the npm packages a bundle's metafile says are GPL code in it. */
+/** Lists the npm packages a bundle's metafile says are third-party GPL code in it. */
 export function gplInputsIn(metafile, { root, read = (path) => readFileSync(path, "utf8") }) {
   const dirs = new Set();
   for (const input of Object.keys(metafile.inputs ?? {})) {
@@ -81,7 +89,7 @@ export function gplInputsIn(metafile, { root, read = (path) => readFileSync(path
   for (const dir of dirs) {
     try {
       const pkg = JSON.parse(read(join(root, dir, "package.json")));
-      if (isGplLicense(pkg.license ?? pkg.licenses) || pkg.name === "cycletls") {
+      if (isThirdPartyGpl(pkg)) {
         found.push(`${pkg.name}@${pkg.version} (${dir})`);
       }
     } catch {
@@ -113,8 +121,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   if (offenders.length > 0) {
-    process.stderr.write(`GPL JavaScript would run inside the CLI:\n  ${offenders.join("\n  ")}\n`);
+    process.stderr.write(
+      `Third-party GPL JavaScript would run inside the CLI:\n  ${offenders.join("\n  ")}\n`,
+    );
     process.exit(1);
   }
-  process.stdout.write("No GPL JavaScript in the CLI's runtime\n");
+  process.stdout.write("No third-party GPL JavaScript in the CLI's runtime\n");
 }

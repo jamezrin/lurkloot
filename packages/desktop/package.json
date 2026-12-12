@@ -1,7 +1,7 @@
 {
   "name": "@lurkloot/desktop",
   "description": "Desktop app: a Tauri shell that runs the bundled lurkloot serve and shows its app UI.",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "private": true,
   "scripts": {

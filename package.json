@@ -2,7 +2,7 @@
   "name": "lurkloot",
   "version": "2.0.0",
   "description": "Cross-browser Twitch and Kick drops farming WebExtension using visible muted tabs.",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "private": true,
   "packageManager": "pnpm@12.28.0",
