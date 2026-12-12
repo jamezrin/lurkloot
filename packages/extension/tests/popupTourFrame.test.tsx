@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoPopupAdapter, Popup } from "@lurkloot/popup-ui";
 import { PopupFrame, type PopupTourFrame } from "../../popup-ui/src/Popup";
 import { TOUR_STEPS } from "../../popup-ui/src/onboardingTour.logic";
+import { ThemeProvider } from "../../popup-ui/src/themes/appearance";
 import type { PopupAdapter } from "../../popup-ui/src/types";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
 
@@ -55,6 +56,16 @@ function tourFrame(step: (typeof TOUR_STEPS)[number]): PopupTourFrame {
   };
 }
 
+// The theme step points at the theme picker, which needs the provider Popup
+// mounts around the frame.
+function frame(adapter: PopupAdapter, tour: PopupTourFrame | undefined) {
+  return (
+    <ThemeProvider adapter={adapter}>
+      <PopupFrame adapter={adapter} initialState={{ preview: true }} tour={tour} />
+    </ThemeProvider>
+  );
+}
+
 async function mountFrame(
   adapter: PopupAdapter,
   tour: PopupTourFrame | undefined,
@@ -62,7 +73,7 @@ async function mountFrame(
   const container = stubDom();
   await act(async () => {
     root = createRoot(container);
-    root.render(<PopupFrame adapter={adapter} initialState={{ preview: true }} tour={tour} />);
+    root.render(frame(adapter, tour));
   });
   await waitForCatalog();
   await settle();
@@ -71,7 +82,7 @@ async function mountFrame(
 
 async function rerenderFrame(adapter: PopupAdapter, tour: PopupTourFrame): Promise<void> {
   await act(async () => {
-    root?.render(<PopupFrame adapter={adapter} initialState={{ preview: true }} tour={tour} />);
+    root?.render(frame(adapter, tour));
   });
   await settle();
 }

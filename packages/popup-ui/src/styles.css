@@ -141,25 +141,40 @@
   --platform-kick-text: #2f9e12;
 }
 
-:root, :host {
+/* The dark tokens, listed once for the two selectors below. */
+@utility dark-tokens {
+  --ink: #fafafa;
+  --ink-text: #fafafa;
+  --ink-contrast: #0a0a0a;
+  --ink-soft: rgb(255 255 255 / 0.08);
+  --ink-ring: rgb(255 255 255 / 0.4);
+  --accent-softer: rgb(255 255 255 / 0.04);
+  --surface: #111111;
+  --surface-edge: #262626;
+  /* A shade above the page, with a visible edge: pure black against the
+     near-black page left the rail with no boundary. */
+  --rail-bg: #0f0f10;
+  --rail-edge: #232326;
+  --rail-selected: #232326;
+  --platform-twitch-text: #c4a7ff;
+  --platform-kick-text: #7bfd49;
+}
+
+:root {
   @variant dark {
-    --ink: #fafafa;
-    --ink-text: #fafafa;
-    --ink-contrast: #0a0a0a;
-    --ink-soft: rgb(255 255 255 / 0.08);
-    --ink-ring: rgb(255 255 255 / 0.4);
-    --accent-softer: rgb(255 255 255 / 0.04);
-    --surface: #111111;
-    --surface-edge: #262626;
-    /* A shade above the page, with a visible edge: pure black against the
-       near-black page left the rail with no boundary. */
-    --rail-bg: #0f0f10;
-    --rail-edge: #232326;
-    --rail-selected: #232326;
-    --platform-twitch-text: #c4a7ff;
-    --platform-kick-text: #7bfd49;
+    @apply dark-tokens;
   }
 }
+
+/* A shadow host takes the media query alone. It matches no compound such as
+   :host:not(...), which is what the dark variant would make of it, and the
+   previews drawn in a shadow root only follow the OS. */
+@media (prefers-color-scheme: dark) {
+  :host {
+    @apply dark-tokens;
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light dark;

@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "Die Aktivität listet jede Abholung, jeden Kanalwechsel und jede abgeschlossene Kampagne auf, damit du siehst, was passiert ist, während du weg warst."
   },
+  "tourThemesTitle": {
+    "message": "Gestalte es nach deinem Geschmack"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot bringt Designs mit. Öffne Helles Design oder Dunkles Design, um einen Look zu wählen, der dir gefällt, von schlichten Farbpaletten bis zu immersiven Designs mit eigener Grafik."
+  },
   "tourSettingsTitle": {
     "message": "Nützliche Einstellungen"
   },

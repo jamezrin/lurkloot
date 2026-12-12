@@ -87,9 +87,11 @@ afterEach(async () => {
   plane = undefined;
 });
 
-async function start(options: { token?: string; appRoot?: string | undefined } = {}) {
+async function start(
+  options: { host?: string; token?: string; appRoot?: string | undefined } = {},
+) {
   plane = await startControlPlane({
-    host: "127.0.0.1",
+    host: options.host ?? "127.0.0.1",
     port: 0,
     ...(options.token ? { token: options.token } : {}),
     ...("appRoot" in options
@@ -242,6 +244,14 @@ describe("serve's app UI", () => {
     expect(
       (await send(port, "/v1/session", { headers: { authorization: `Bearer ${TOKEN}` } })).status,
     ).toBe(200);
+  });
+
+  it("says why instead of serving the page when no token could let the client in", async () => {
+    const port = await start({ host: "0.0.0.0" });
+    expect((await send(port, "/")).text).toBe(INDEX);
+    const reply = await send(port, "/", { headers: { host: "nas.local" } });
+    expect(reply.status).toBe(403);
+    expect(reply.text).toContain("Open the server by its IP address");
   });
 
   it("refuses a foreign Host for the page too (DNS rebinding)", async () => {

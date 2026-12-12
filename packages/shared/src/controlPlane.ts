@@ -9,6 +9,7 @@ import type { NotificationChannelId } from "./notificationChannels";
 // account id. `POST /v1/session/messages` takes a RuntimeMessage (messages.ts).
 
 export type ControlPlaneErrorCode =
+  | "forbidden_client"
   | "forbidden_host"
   | "forbidden_origin"
   | "unauthorized"
