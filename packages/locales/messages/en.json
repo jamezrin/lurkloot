@@ -608,6 +608,12 @@
   "watchToGo": {
     "message": "$1 to watch"
   },
+  "estimatedCompletion": {
+    "message": "Est. completion $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "When the watch time left runs out if watching goes on without a break. It updates each time the watch time left changes."
+  },
   "left": {
     "message": "Left"
   },

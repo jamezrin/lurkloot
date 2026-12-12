@@ -608,6 +608,12 @@
   "watchToGo": {
     "message": "あと $1 視聴"
   },
+  "estimatedCompletion": {
+    "message": "完了予定 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "このまま休まず視聴を続けた場合に、残りの視聴時間がなくなる時刻です。残りの視聴時間が変わるたびに更新されます。"
+  },
   "left": {
     "message": "残り"
   },

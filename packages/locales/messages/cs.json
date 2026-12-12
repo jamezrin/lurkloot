@@ -608,6 +608,12 @@
   "watchToGo": {
     "message": "Zbývá sledovat $1"
   },
+  "estimatedCompletion": {
+    "message": "Odhad. dokončení $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Kdy se vyčerpá zbývající čas sledování, pokud se bude sledovat bez přestávky. Aktualizuje se při každé změně zbývajícího času sledování."
+  },
   "left": {
     "message": "Zbývá"
   },

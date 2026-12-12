@@ -608,6 +608,12 @@
   "watchToGo": {
     "message": "$1 देखना बाकी"
   },
+  "estimatedCompletion": {
+    "message": "अनुमानित पूर्ण $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "अगर बिना रुके देखना जारी रहे तो शेष देखने का समय कब खत्म हो जाएगा। शेष देखने का समय बदलने पर हर बार अपडेट होता है।"
+  },
   "left": {
     "message": "बाकी"
   },

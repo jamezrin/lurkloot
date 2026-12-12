@@ -18,6 +18,7 @@ import { I18nContext } from "../../ui/src/context";
 import { QueuePanel } from "../../ui/src/queue";
 import { CompletedPanel } from "../../ui/src/completed";
 import { campaignViewFromCampaign, showsSubscriptionChoice } from "../../ui/src/viewModels";
+import { formatClockTime, formatDateTime } from "../../ui/src/format";
 import type { CampaignView, TFunction } from "../../ui/src/types";
 
 const t: TFunction = (key, substitutions) => {
@@ -98,7 +99,26 @@ function queue(
   settings: ExtensionSettings,
   overrides: Partial<React.ComponentProps<typeof QueuePanel>> = {},
 ) {
-  return mount(
+  return mount(queuePanel(campaigns, settings, overrides));
+}
+
+// Renders the queue again into the mounted root, so the cards keep their state.
+function rerenderQueue(campaigns: CampaignView[], settings: ExtensionSettings): void {
+  act(() => {
+    root!.render(
+      <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+        {queuePanel(campaigns, settings)}
+      </I18nContext.Provider>,
+    );
+  });
+}
+
+function queuePanel(
+  campaigns: CampaignView[],
+  settings: ExtensionSettings,
+  overrides: Partial<React.ComponentProps<typeof QueuePanel>> = {},
+): React.ReactElement {
+  return (
     <QueuePanel
       campaigns={campaigns}
       gameMap={{}}
@@ -119,7 +139,7 @@ function queue(
       onOpenGames={() => undefined}
       onOpenSettings={() => undefined}
       {...overrides}
-    />,
+    />
   );
 }
 
@@ -1223,6 +1243,80 @@ describe("campaign boundaries", () => {
     ]);
   });
 
+  describe("estimated completion", () => {
+    const estimate = (row: Element) => row.querySelector("[data-campaign-estimated-completion]");
+    // The campaign being farmed: 20 of 30 minutes watched, two days to go.
+    function farming(watchedMinutes = 10, endsAt = at(2 * 24 * 60)): CampaignView[] {
+      const settings = mergeSettings(undefined);
+      const running = campaign("running", { startsAt: at(-3 * 60), endsAt });
+      running.rewards[0] = { ...running.rewards[0]!, watchedMinutes, status: "in_progress" };
+      return views([running], settings).map((view) => ({
+        ...view,
+        farmingChannel: { name: "streamer" },
+      }));
+    }
+
+    it("shows when the campaign being farmed should be done: now plus the watch time left", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const { container } = queue(farming(), settings);
+      const done = Date.parse("2026-10-16T12:20:00Z");
+
+      const fact = estimate(card(container, "running"));
+      expect(fact?.textContent).toBe(`estimatedCompletion:${formatClockTime(done, "en")}`);
+      expect(fact?.getAttribute("data-tooltip")?.split("\n")).toEqual([
+        formatDateTime(new Date(done).toISOString(), "en"),
+        "estimatedCompletionHint",
+      ]);
+    });
+
+    it("stays put while the watch time left does, and moves once it changes", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const { container } = queue(farming(), settings);
+      const label = () => estimate(card(container, "running"))?.textContent;
+      const first = label();
+
+      // Five minutes on, the platform has credited nothing: still 20 minutes
+      // to watch, and the estimate has not moved with the clock.
+      vi.setSystemTime(new Date("2026-10-16T12:05:00Z"));
+      rerenderQueue(farming(), settings);
+      expect(label()).toBe(first);
+
+      // The credit catches up to 25 minutes: 5 left from 12:05.
+      rerenderQueue(farming(25), settings);
+      expect(label()).toBe(
+        `estimatedCompletion:${formatClockTime(Date.parse("2026-10-16T12:10:00Z"), "en")}`,
+      );
+    });
+
+    it("is left out for a campaign that is not being farmed", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const idle = farming().map(({ farmingChannel: _channel, ...view }) => view);
+      const { container } = queue(idle, settings);
+
+      expect(card(container, "running").querySelector("[data-campaign-watch-left]")).not.toBeNull();
+      expect(estimate(card(container, "running"))).toBeNull();
+    });
+
+    it("is left out when the watching cannot fit before the end", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      // Shown in the queue whatever the skip setting would do with it.
+      const tight = farming(10, at(10)).map((view) => ({ ...view, section: "queue" as const }));
+      const { container } = queue(tight, settings);
+
+      expect(card(container, "running").querySelector("[data-campaign-watch-left]")).not.toBeNull();
+
+      expect(estimate(card(container, "running"))).toBeNull();
+    });
+  });
+
   it("warns in the card when the watching left cannot fit before the end", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
@@ -1237,5 +1331,33 @@ describe("campaign boundaries", () => {
       "watchTimeNeeded:30m",
       "insufficientTimeRemaining",
     ]);
+  });
+});
+
+describe("formatClockTime", () => {
+  // Local times, as the popup shows them.
+  const now = new Date(2026, 9, 16, 12, 0).getTime();
+  const later = (days: number, hours: number) => new Date(2026, 9, 16 + days, hours, 30).getTime();
+
+  it("gives the time alone today", () => {
+    expect(formatClockTime(later(0, 16), "en", now)).toBe(
+      new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(later(0, 16)),
+    );
+  });
+
+  it("adds the weekday later this week", () => {
+    expect(formatClockTime(later(1, 9), "en", now)).toBe(
+      new Intl.DateTimeFormat("en", {
+        hour: "numeric",
+        minute: "2-digit",
+        weekday: "short",
+      }).format(later(1, 9)),
+    );
+  });
+
+  it("gives the date from six days on", () => {
+    expect(formatClockTime(later(7, 9), "en", now)).toBe(
+      formatDateTime(new Date(later(7, 9)).toISOString(), "en"),
+    );
   });
 });

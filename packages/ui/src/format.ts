@@ -70,6 +70,8 @@ const DATE_TIME: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
 };
 const DATE_TIME_WITH_YEAR: Intl.DateTimeFormatOptions = { ...DATE_TIME, year: "numeric" };
+const CLOCK_TIME: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+const WEEKDAY_CLOCK_TIME: Intl.DateTimeFormatOptions = { ...CLOCK_TIME, weekday: "short" };
 
 // A campaign boundary as a reader wants it: weekday, date and time, in the
 // popup's own language rather than the browser's.
@@ -88,5 +90,24 @@ export function formatDateTime(value: string, locale: string): string {
     ).format(date);
   } catch {
     return new Date(time).toLocaleString();
+  }
+}
+
+// A moment that is coming soon, as short as it can be read: the time alone
+// today, with the weekday this week, as formatDateTime beyond that.
+export function formatClockTime(at: number, locale: string, now: number = Date.now()): string {
+  if (Number.isNaN(at)) return "";
+  const date = new Date(at);
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const days = (date.getTime() - midnight.getTime()) / 86_400_000;
+  if (days >= 6) return formatDateTime(date.toISOString(), locale);
+  try {
+    return dateTimeFormat(
+      locale.replace(/_/g, "-"),
+      days >= 0 && days < 1 ? CLOCK_TIME : WEEKDAY_CLOCK_TIME,
+    ).format(date);
+  } catch {
+    return date.toLocaleTimeString();
   }
 }

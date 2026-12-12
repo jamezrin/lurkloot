@@ -608,6 +608,12 @@
   "watchToGo": {
     "message": "$1 izlenecek"
   },
+  "estimatedCompletion": {
+    "message": "Tah. tamamlanma $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Kesintisiz izlemeye devam edilirse kalan izleme süresinin tükeneceği an. Kalan izleme süresi her değiştiğinde güncellenir."
+  },
   "left": {
     "message": "kaldı"
   },

@@ -608,6 +608,12 @@
   "watchToGo": {
     "message": "noch $1 zu schauen"
   },
+  "estimatedCompletion": {
+    "message": "Vrs. Abschluss $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Wann die verbleibende Sehzeit abgelaufen ist, wenn ohne Pause weitergeschaut wird. Wird bei jeder Änderung der verbleibenden Sehzeit aktualisiert."
+  },
   "left": {
     "message": "Übrig"
   },
