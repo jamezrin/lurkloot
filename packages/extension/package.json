@@ -27,7 +27,7 @@
   "dependencies": {
     "@lurkloot/core": "workspace:*",
     "@lurkloot/locales": "workspace:*",
-    "@lurkloot/popup-ui": "workspace:*",
+    "@lurkloot/ui": "workspace:*",
     "@lurkloot/shared": "workspace:*",
     "@wxt-dev/module-react": "^1.2.2",
     "motion": "^14.0.0",

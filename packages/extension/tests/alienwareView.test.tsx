@@ -4,12 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applySettingsPatch, mergeSettings } from "@lurkloot/shared/settings";
 import type { TwitchExtensionSummary } from "@lurkloot/shared/models";
-import { I18nContext } from "../../popup-ui/src/context";
-import {
-  TwitchExtensionView,
-  twitchExtensionProviderEntry,
-} from "../../popup-ui/src/twitchExtensions";
-import type { TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { TwitchExtensionView, twitchExtensionProviderEntry } from "../../ui/src/twitchExtensions";
+import type { TFunction } from "../../ui/src/types";
 
 const t: TFunction = (key, substitutions) =>
   substitutions === undefined ? key : `${key}(${[substitutions].flat().join(",")})`;

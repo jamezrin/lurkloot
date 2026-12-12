@@ -1,4 +1,4 @@
-import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/popup-ui";
+import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/ui";
 import type { MessageAnswer } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";

@@ -2,7 +2,7 @@ import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { CircleCheck, ExternalLink, KeyRound, LogOut, MonitorSmartphone, X } from "lucide-react";
-import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/popup-ui";
+import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/ui";
 import type { DeviceLoginView, PlatformAuthView } from "@lurkloot/shared/controlPlane";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
 import { ControlPlaneError, isControlPlaneError } from "./api";

@@ -7,9 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CategorySelection, ExtensionSettings } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext } from "../../popup-ui/src/context";
-import { GamesPanel } from "../../popup-ui/src/games";
-import type { GameItem, TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { GamesPanel } from "../../ui/src/games";
+import type { GameItem, TFunction } from "../../ui/src/types";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;

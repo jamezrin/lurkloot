@@ -189,7 +189,7 @@ candidate and the prepared release branch can publish as long as the trusted ass
 CLI archives. If it expects any, missing archives still fail publication.
 
 The same workflow runs on pull requests that touch `packages/cli`, `packages/core`,
-`packages/shared`, `packages/locales`, `packages/app-ui`, `packages/popup-ui`, the lockfile, the
+`packages/shared`, `packages/locales`, `packages/app-ui`, `packages/ui`, the lockfile, the
 asset list or the workflow itself, so a change that breaks one target shows up before release.
 
 ### Desktop installers

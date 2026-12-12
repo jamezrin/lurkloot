@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { campaignRejectionMessage } from "../../popup-ui/src/drops";
-import type { TFunction } from "../../popup-ui/src/types";
-import { campaignViewFromCampaign } from "../../popup-ui/src/viewModels";
+import { campaignRejectionMessage } from "../../ui/src/drops";
+import type { TFunction } from "../../ui/src/types";
+import { campaignViewFromCampaign } from "../../ui/src/viewModels";
 
 const idleSession: WatchSession = { platform: "twitch", offlineChecks: 0, status: "idle" };
 

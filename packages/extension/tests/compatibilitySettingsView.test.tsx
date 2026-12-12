@@ -10,8 +10,8 @@ import {
   DEFAULT_SETTINGS,
   type SettingsPatch,
 } from "@lurkloot/shared/settings";
-import { I18nContext } from "../../popup-ui/src/context";
-import { PlatformCompatibilitySettings } from "../../popup-ui/src/compatibilitySettings";
+import { I18nContext } from "../../ui/src/context";
+import { PlatformCompatibilitySettings } from "../../ui/src/compatibilitySettings";
 import type { Platform } from "@lurkloot/shared/models";
 
 const labels: Record<string, string> = {

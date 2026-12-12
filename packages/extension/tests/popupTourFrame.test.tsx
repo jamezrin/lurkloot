@@ -2,11 +2,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDemoPopupAdapter, Popup } from "@lurkloot/popup-ui";
-import { PopupFrame, type PopupTourFrame } from "../../popup-ui/src/Popup";
-import { TOUR_STEPS } from "../../popup-ui/src/onboardingTour.logic";
-import { ThemeProvider } from "../../popup-ui/src/themes/appearance";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { createDemoPopupAdapter, Popup } from "@lurkloot/ui";
+import { PopupFrame, type PopupTourFrame } from "../../ui/src/Popup";
+import { TOUR_STEPS } from "../../ui/src/onboardingTour.logic";
+import { ThemeProvider } from "../../ui/src/themes/appearance";
+import type { PopupAdapter } from "../../ui/src/types";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
 
 vi.mock("@lurkloot/locales", async (importOriginal) =>

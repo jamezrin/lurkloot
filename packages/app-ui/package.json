@@ -15,7 +15,7 @@
   "dependencies": {
     "@lurkloot/core": "workspace:*",
     "@lurkloot/locales": "workspace:*",
-    "@lurkloot/popup-ui": "workspace:*",
+    "@lurkloot/ui": "workspace:*",
     "@lurkloot/shared": "workspace:*",
     "lucide-react": "^1.0.0",
     "react": "^19.2.7",

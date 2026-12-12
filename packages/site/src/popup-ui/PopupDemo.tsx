@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 // The browser ignores @font-face in the demo's shadow root, so the page loads
 // the fonts its themes use.
-import "@lurkloot/popup-ui/themeFonts.css";
+import "@lurkloot/ui/themeFonts.css";
 import { FRAMELESS_CSS, mountPopup } from "./mountPopup";
 
 export default function PopupDemo({ frameless = false }: { frameless?: boolean }) {

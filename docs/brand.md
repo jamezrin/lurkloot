@@ -24,7 +24,7 @@ colour, a fill or a gradient.
 | `--accent-*`, `--brand-*` | Aliases of ink, so components don't need to know. |
 | `--platform-twitch` / `--platform-kick` | Naming a platform. |
 
-`packages/popup-ui/src/styles.css` defines these tokens for the popup and the
+`packages/ui/src/styles.css` defines these tokens for the popup and the
 site's live demo. The marketing site itself is monochrome and keeps its own
 `--sg-*` tokens in `packages/site/src/styles/signal.css`; it borrows only the
 platform colours, for small Twitch and Kick markers.
@@ -66,7 +66,7 @@ was too decorative.
 Neutrals are Tailwind's plain zinc. **The rail is black in both themes**: in the
 dark theme a near-black a shade above the page, with a visible edge, since pure
 black against the near-black page left it no boundary. The mark sits at its top: the extension icon itself, ring and play glyph on
-the Twitch-purple to Kick-green tile (`packages/popup-ui/src/mark.tsx`). It is
+the Twitch-purple to Kick-green tile (`packages/ui/src/mark.tsx`). It is
 the one place the popup chrome keeps the platform blend.
 
 **Shape.** Cards are 10px, controls 6–8px (`rounded-md`/`rounded-lg`); round
@@ -84,7 +84,7 @@ Still to do under #566:
 The popup uses the prototype's pairing: `--font-display` (Archivo) for names and
 headings, `--font-sans` (Geist) for everything else, `--font-mono` (Geist Mono)
 for numbers that line up — ranks, counts, timestamps. All three are bundled
-through `@lurkloot/popup-ui/fonts.css`, which the extension's popup and in-page
+through `@lurkloot/ui/fonts.css`, which the extension's popup and in-page
 panel import; before that, the extension named Geist but never shipped it and
 fell back to the system font. The site demo declares the same families in the
 site's global stylesheet, because `@font-face` inside its shadow root is

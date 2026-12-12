@@ -14,11 +14,11 @@ import type {
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import { mergeSettings } from "@lurkloot/shared/settings";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
-import { I18nContext } from "../../popup-ui/src/context";
-import { QueuePanel } from "../../popup-ui/src/queue";
-import { CompletedPanel } from "../../popup-ui/src/completed";
-import { campaignViewFromCampaign, showsSubscriptionChoice } from "../../popup-ui/src/viewModels";
-import type { CampaignView, TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { QueuePanel } from "../../ui/src/queue";
+import { CompletedPanel } from "../../ui/src/completed";
+import { campaignViewFromCampaign, showsSubscriptionChoice } from "../../ui/src/viewModels";
+import type { CampaignView, TFunction } from "../../ui/src/types";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;

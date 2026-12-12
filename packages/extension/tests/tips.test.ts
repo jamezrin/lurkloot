@@ -2,14 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { I18nContext } from "../../popup-ui/src/context";
+import { I18nContext } from "../../ui/src/context";
 import {
   createTipRotator,
   nextTipIndex,
   randomTipIndex,
   TIP_ROTATION_MS,
   TipsBanner,
-} from "../../popup-ui/src/tips";
+} from "../../ui/src/tips";
 
 describe("tip rotation", () => {
   it("chooses a bounded random starting tip", () => {
@@ -115,7 +115,7 @@ describe("TipsBanner", () => {
 
   it("is gated by the popup preference and deterministic in previews", () => {
     const popupSource = readFileSync(
-      resolve(import.meta.dirname, "../../popup-ui/src/Popup.tsx"),
+      resolve(import.meta.dirname, "../../ui/src/Popup.tsx"),
       "utf8",
     );
     expect(popupSource).toMatch(
@@ -125,7 +125,7 @@ describe("TipsBanner", () => {
 
   it("has a Hide tips control in General settings", () => {
     const settingsSource = readFileSync(
-      resolve(import.meta.dirname, "../../popup-ui/src/settingsRegistry.tsx"),
+      resolve(import.meta.dirname, "../../ui/src/settingsRegistry.tsx"),
       "utf8",
     );
     expect(settingsSource).toContain('title={t("hideTipsTitle")}');

@@ -25,13 +25,12 @@ function files(dir: string, extensions: RegExp): string[] {
   });
 }
 
-const FORBIDDEN_PACKAGE =
-  /^(?:@lurkloot\/(?:core|shared|cli|popup-ui|app-ui|locales)|cycletls)(?:\/|$)/;
+const FORBIDDEN_PACKAGE = /^(?:@lurkloot\/(?:core|shared|cli|ui|app-ui|locales)|cycletls)(?:\/|$)/;
 // import/export … from, import(), require() and plain `import "x"`.
 const SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)["']([^"']+)["']/gm;
 // A relative path out of packages/desktop into another package's sources.
-const OTHER_PACKAGE_SOURCE = /(?:^|\/)(?:core|shared|cli|popup-ui|app-ui|locales)\/src(?:\/|$)/;
+const OTHER_PACKAGE_SOURCE = /(?:^|\/)(?:core|shared|cli|ui|app-ui|locales)\/src(?:\/|$)/;
 
 describe("@lurkloot/desktop packaging-only boundary", () => {
   it("exists where this guard looks", () => {

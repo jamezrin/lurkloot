@@ -21,9 +21,9 @@ import {
 } from "../src/desktopHost";
 import { resetFixture } from "../fixture/controlPlane";
 import { fixtureClient } from "./helpers";
-import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter } from "@lurkloot/ui";
 // Not exported from the package root: the frame provides it to host views.
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 
 // Keys, with their substitutions, so the assertions do not depend on the copy.
 const i18n = {

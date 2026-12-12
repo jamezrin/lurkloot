@@ -6,7 +6,7 @@ import type { MessageCatalog } from "@lurkloot/shared/i18n";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import en from "@lurkloot/locales/messages/en.json";
-import { needsFallbackCatalog } from "../../popup-ui/src/translator";
+import { needsFallbackCatalog } from "../../ui/src/translator";
 
 // The English catalog resolves only when a test releases it, so its arrival is
 // a render of its own however fast the machine loads it.
@@ -32,8 +32,8 @@ vi.mock("@lurkloot/locales", async (importOriginal) => {
   return { ...actual, loadCatalog };
 });
 
-const { createDemoPopupAdapter, Popup } = await import("@lurkloot/popup-ui");
-type PopupAdapter = import("@lurkloot/popup-ui").PopupAdapter;
+const { createDemoPopupAdapter, Popup } = await import("@lurkloot/ui");
+type PopupAdapter = import("@lurkloot/ui").PopupAdapter;
 
 const english = en as MessageCatalog;
 

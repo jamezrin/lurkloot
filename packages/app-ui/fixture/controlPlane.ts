@@ -6,7 +6,7 @@
 //
 // Set LURKLOOT_FIXTURE_TOKEN to make it require `Authorization: Bearer`, as a
 // non-loopback serve does, to try the access token prompt.
-import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter } from "@lurkloot/ui";
 import type {
   BrowserLoginAnswer,
   BrowserLoginLink,

@@ -90,7 +90,7 @@
       }
     },
     {
-      "includes": ["packages/popup-ui/src/storeArtworkCopy.ts"],
+      "includes": ["packages/ui/src/storeArtworkCopy.ts"],
       "formatter": {
         "enabled": false
       }

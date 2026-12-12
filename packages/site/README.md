@@ -15,7 +15,7 @@ pnpm --filter @lurkloot/site preview   # serve the production build
 
 ## The real popup on the homepage (shared with the extension)
 
-The homepage imports the shared popup React package (`@lurkloot/popup-ui`) and
+The homepage imports the shared popup React package (`@lurkloot/ui`) and
 renders it inside a **Shadow DOM** (`src/popup-ui/mountPopup.tsx`): once as the
 interactive demo under the hero (`PopupDemo.tsx`), and as read-only views of the
 queue, games and watchlist in the farming-order section
@@ -23,7 +23,7 @@ queue, games and watchlist in the farming-order section
 adapter, so the site has no WXT or extension runtime dependency.
 
 Style isolation comes from the Shadow DOM plus the popup package stylesheet
-(`@lurkloot/popup-ui/styles.css?inline`), compiled by Astro's Vite
+(`@lurkloot/ui/styles.css?inline`), compiled by Astro's Vite
 Tailwind plugin. No generated popup CSS sync step is required.
 
 ## Regenerating the social card
