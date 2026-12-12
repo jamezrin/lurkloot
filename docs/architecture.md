@@ -2170,6 +2170,8 @@ supplies colors and decoration names. Stored values never become CSS.
 The provider marks the document root so portalled menus inherit the theme.
 Site and store previews omit the provider and follow the system scheme.
 
+[Theme picker in the window frame](assets/theme-picker.webp)
+
 ### Window frame and the app UI (#979)
 
 `Popup` takes an optional `windowFrame` (`PopupWindowFrame` in `Popup.tsx`). Without it the frame
