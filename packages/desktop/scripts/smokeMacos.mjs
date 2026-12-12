@@ -16,7 +16,9 @@ import { parseArgs } from "node:util";
 
 const { values } = parseArgs({ options: { dmg: { type: "string" }, out: { type: "string" } } });
 if (process.platform !== "darwin" || process.env.CI !== "true") {
-  throw new Error("smokeMacos.mjs replaces the installed app and deletes its data; it only runs on a macOS CI runner");
+  throw new Error(
+    "smokeMacos.mjs replaces the installed app and deletes its data; it only runs on a macOS CI runner",
+  );
 }
 if (!values.dmg || !values.out) throw new Error("--dmg and --out are required");
 
@@ -28,7 +30,8 @@ const LAUNCH_AGENT = join(homedir(), "Library/LaunchAgents", `${ID}.plist`);
 const out = values.out;
 mkdirSync(out, { recursive: true });
 
-const run = (command, ...args) => execFileSync(command, args, { encoding: "utf8", timeout: 60_000 });
+const run = (command, ...args) =>
+  execFileSync(command, args, { encoding: "utf8", timeout: 60_000 });
 const jxa = (script) => run("osascript", "-l", "JavaScript", "-e", script).trim();
 const appleScript = (script) => run("osascript", "-e", script).trim();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -149,7 +152,10 @@ rmSync(DATA, { recursive: true, force: true });
 rmSync(LAUNCH_AGENT, { force: true });
 // The cycletls transport starts its helper at once, so quitting has one to leave behind.
 mkdirSync(DATA, { recursive: true });
-writeFileSync(join(DATA, "config.json"), `${JSON.stringify({ transport: "cycletls", settings: {} })}\n`);
+writeFileSync(
+  join(DATA, "config.json"),
+  `${JSON.stringify({ transport: "cycletls", settings: {} })}\n`,
+);
 
 await step("installs from the .dmg", () => {
   const mount = join(tmpdir(), "lurkloot-dmg");
@@ -199,7 +205,8 @@ await step("Launch at startup adds the login item", async () => {
 await step("Quit in the tray stops everything", async () => {
   await clickTray("Quit");
   await stopped();
-  if (!/lurkloot serve exited \(exit status: 0\)/.test(log())) throw new Error("serve did not exit with status 0");
+  if (!/lurkloot serve exited \(exit status: 0\)/.test(log()))
+    throw new Error("serve did not exit with status 0");
 });
 
 await step("the login item starts it in the tray with no window", async () => {
