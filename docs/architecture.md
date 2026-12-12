@@ -2515,17 +2515,14 @@ never shipped in the extension and never run in CI, because it needs a person si
   **bundle** directory (`artifacts/store/`, ignored by git). `store:generate` builds once and runs
   every generator in one process. They are the only code that knows the listing languages
   (`lurkloot.mjs`) or what a screenshot shows.
-- **`@lurkloot/store-sync`** (`packages/store-sync/`) is generic: it reads a bundle and drives the
+- **[`cws-listing-sync`](https://github.com/jamezrin/cws-listing-sync)** is generic: it reads a bundle and drives the
   Developer Dashboard to match it, then reads the dashboard back. It knows nothing about Lurkloot.
 
 The bundle layout is the contract between them
-([packages/store-sync/README.md](../packages/store-sync/README.md)). The rules that keep it a contract:
+([cws-listing-sync README](https://github.com/jamezrin/cws-listing-sync#the-bundle)). The rules that keep it a contract:
 
-- **The sync side stays liftable.** `store-sync` imports only itself, `node:` and `playwright`, names
-  no product and depends on no workspace package. The generators use only its public entry points
-  (`@lurkloot/store-sync`, `@lurkloot/store-sync/cli`), never its files. `storeSyncBoundary.test.ts`
-  and `storeGenerateBoundary.test.ts` enforce both directions, and the second also pins the exact
-  public API.
+- **Generators use the published API.** `storeGenerateBoundary.test.ts` pins the library
+  API and allows imports only through `cws-listing-sync` and `cws-listing-sync/cli`.
 - **A wrapper supplies options, not behaviour.** `scripts/store/cli.mjs` gives `store-sync` the bundle
   directory, the command to rerun, the version the checkout is at and the Chrome profile name. The
   one Lurkloot-specific guard, that `store-descriptions/` still matches the bundle's copies, is a
@@ -2541,7 +2538,7 @@ The bundle layout is the contract between them
 - **Artwork is tied to the build it shows.** Each section is stamped with the version read from the
   built `manifest.json`, never from tags. A sync refuses artwork from another version than the
   checkout's, from different versions in one run, or from a dirty tree.
-- **Locators are tested against the real page.** `packages/store-sync/tests/fixtures/cws-dashboard/`
+- **Locators are tested against the real page.** The standalone repository
   holds sanitized snapshots and `storeSyncContract.test.ts` runs every locator against them, not only
   against hand-built pages.
 

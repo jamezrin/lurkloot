@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { GLOBAL, PROMO_TILES, sectionId } from "@lurkloot/store-sync";
+import { GLOBAL, PROMO_TILES, sectionId } from "cws-listing-sync";
 import { DEFAULT_LOCALE, PATHS } from "../lurkloot.mjs";
 import { withPopup } from "./popup.mjs";
 import { installSection, resetStaging, stagingPath, stampGenerated } from "./sections.mjs";
