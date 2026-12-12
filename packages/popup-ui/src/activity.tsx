@@ -23,6 +23,7 @@ export function ActivityLog({
   diagnosticEvents,
   platform,
   lastTickAt,
+  refresh,
   diagnosticLogging,
   showDiagnostics,
   hasMore,
@@ -46,6 +47,8 @@ export function ActivityLog({
   diagnosticEvents: ActivityHistoryRecord[];
   platform: Platform;
   lastTickAt?: string;
+  // The button that runs a check now, beside when the last one ran.
+  refresh?: React.ReactNode;
   diagnosticLogging: boolean;
   showDiagnostics: boolean;
   hasMore: boolean;
@@ -174,8 +177,9 @@ export function ActivityLog({
             </span>
           ) : null}
         </span>
-        <span className="text-meta font-medium text-zinc-400">
+        <span className="flex items-center gap-0.5 text-meta font-medium text-zinc-400">
           {lastTickAt ? t("lastCheck", formatEventTime(lastTickAt)) : t("noChecksYet")}
+          {refresh}
         </span>
       </div>
       {/* The log's own actions sit in the page's title row, beside the

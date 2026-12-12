@@ -2162,9 +2162,13 @@ opens (`SignInActionContext`), instead of the platform's sign-in page, which onl
 browser session.
 
 The window frame has a shell of its own around the same views (`windowShell.tsx`). A header
-(`WindowHeader`) runs across the content: the platform switch, then the host's account chip, then
-the status strip (`StatusStrip` with `inHeader`), the refresh and the platform's switch. Platform
-comes before account because together they scope everything below. The rail becomes a sidebar
+(`WindowHeader`) runs across the content: the platform switch with that platform's farming switch
+beside it, then the host's account chip, then the status strip (`StatusStrip` with `inHeader`).
+Platform comes before account because together they scope everything below. The farming switch is
+`RunSwitch` (`controls.tsx`), play and pause in the same track as the platform switch; the popup,
+whose platform switch is in the rail, keeps it at the end of the strip. In both frames Refresh sits
+with what it refreshes, beside the title of the drops views and beside Activity's last check, and
+the other views have none. The rail becomes a sidebar
 (`WorkspaceRail`'s `sidebar`) without the platform switch, which the user collapses to icons or
 expands to labels. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail

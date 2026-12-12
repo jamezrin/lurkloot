@@ -133,6 +133,7 @@ import { CompletedPanel } from "./completed";
 import { setCompletedHidden } from "./completed.logic";
 import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
+import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
 import { AccountProgressSlot } from "./accountProgress";
 import { StatusStrip } from "./statusStrip";
@@ -1855,8 +1856,20 @@ export function PopupFrame({
       onClick={() => void refreshNow()}
       disabled={refreshing}
     >
-      <RotateCcw size={16} className={cn(refreshing && "animate-spin")} />
+      <RotateCcw size={14} className={cn(refreshing && "animate-spin")} />
     </IconButton>
+  );
+  // Refreshing looks for campaigns and runs a check, so the button sits with
+  // those: beside the title of a drops view, and beside Activity's last check.
+  const refreshInTitle =
+    !hostView && (view === "queue" || view === "games" || view === "completed");
+  const runSwitch = (
+    <RunSwitch
+      running={automation[platform]}
+      pending={automationPending[platform]}
+      label={t("automationTitle", PLATFORMS[platform].label)}
+      onChange={(value) => setAutomation(platform, value)}
+    />
   );
   const renderStatusStrip = (inHeader: boolean): React.ReactElement => (
     <StatusStrip
@@ -1880,9 +1893,7 @@ export function PopupFrame({
       onCampaignClick={session.supplementalWatch ? undefined : onFarmingTitleClick}
       onResume={resumeAfterManualClose}
       enabled={automation[platform]}
-      pending={automationPending[platform]}
-      onToggle={(value) => setAutomation(platform, value)}
-      beforeToggle={inHeader ? refreshButton : undefined}
+      runSwitch={inHeader ? undefined : runSwitch}
     />
   );
   return (
@@ -1957,6 +1968,7 @@ export function PopupFrame({
                               ) : undefined
                             }
                             status={renderStatusStrip(true)}
+                            runSwitch={runSwitch}
                           />
                         ) : (
                           renderStatusStrip(false)
@@ -1990,6 +2002,9 @@ export function PopupFrame({
                           >
                             {viewTitle}
                           </h1>
+                          {refreshInTitle ? (
+                            <div className="-ms-1.5 shrink-0">{refreshButton}</div>
+                          ) : null}
                           <div
                             ref={setToolbarSlot}
                             data-view-toolbar
@@ -1998,17 +2013,11 @@ export function PopupFrame({
                               windowFrame ? "flex-[1_1_auto]" : "flex-1",
                             )}
                           />
-                          {/* A window frame's refresh sits in its header. */}
-                          {windowFrame ? null : (
-                            <div className="flex shrink-0 items-center gap-0.5">
-                              {adapter.openInTab ? (
-                                <IconButton label={t("openInTab")} onClick={adapter.openInTab}>
-                                  <Maximize2 size={15} />
-                                </IconButton>
-                              ) : null}
-                              {refreshButton}
-                            </div>
-                          )}
+                          {!windowFrame && adapter.openInTab ? (
+                            <IconButton label={t("openInTab")} onClick={adapter.openInTab}>
+                              <Maximize2 size={15} />
+                            </IconButton>
+                          ) : null}
                         </div>
 
                         <ViewToolbarSlotContext.Provider value={toolbarSlot}>
@@ -2108,6 +2117,7 @@ export function PopupFrame({
                                 ) : view === "activity" && !activityHistory ? (
                                   <ActivityHostSummary
                                     lastTickAt={snapshot.state.lastTickAt}
+                                    refresh={refreshButton}
                                     presentation={automationPresentationByPlatform}
                                     sessions={snapshot.state.sessions}
                                   />
@@ -2118,6 +2128,7 @@ export function PopupFrame({
                                     diagnosticEvents={diagnosticStream.events}
                                     platform={platform}
                                     lastTickAt={snapshot.state.lastTickAt}
+                                    refresh={refreshButton}
                                     diagnosticLogging={diagnosticLogging}
                                     showDiagnostics={showDiagnostics}
                                     hasMore={Boolean(

@@ -236,11 +236,11 @@ describe("window frame type scale", () => {
 describe("open in tab", () => {
   const OPEN_IN_TAB = '[aria-label="[openInTab]"]';
 
-  it("offers the host's app tab beside Refresh in the popup", async () => {
+  it("offers the host's app tab in the popup's title row", async () => {
     const openInTab = vi.fn();
     const { container } = await mount({ openInTab });
     const button = container.querySelector(OPEN_IN_TAB);
-    expect(button?.parentElement?.querySelector('[aria-label="[refreshSchedule]"]')).not.toBeNull();
+    expect(button).not.toBeNull();
     await click(button);
     expect(openInTab).toHaveBeenCalledOnce();
   });
@@ -511,15 +511,45 @@ describe("window shell", () => {
     expect(container.querySelector('nav [data-tour="status-strip"]')).toBeNull();
   });
 
+  it.each([
+    ["the popup", undefined],
+    ["a window", SHELL],
+  ] as const)("offers Refresh only with what it refreshes, in %s", async (_, windowFrame) => {
+    stubWide(true);
+    const { container } = await mount({ windowFrame });
+    const refreshes = () => container.querySelectorAll('[aria-label="[refreshSchedule]"]').length;
+    const open = (view: string) => click(container.querySelector(`button[data-view="${view}"]`));
+    expect(refreshes()).toBe(1);
+    await open("activity");
+    expect(refreshes()).toBe(1);
+    for (const view of ["watchlist", "settings"]) {
+      await open(view);
+      expect(refreshes(), view).toBe(0);
+    }
+  });
+
+  it("keeps the farming switch at the end of the popup's strip", async () => {
+    const { container } = await mount({});
+    const run = container.querySelector('[data-tour="status-strip"] > [data-run-switch]')!;
+    expect(run.getAttribute("role")).toBe("switch");
+    expect(run.getAttribute("aria-label")).toBe("[automationTitle]");
+  });
+
   it("puts the platform switch, account and status in one header in a window", async () => {
     stubWide(true);
     const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
     const header = container.querySelector("[data-window-header]")!;
     expect(header.querySelector('[data-tour="platform-switch"]')).not.toBeNull();
     expect(header.querySelector('[data-tour="status-strip"]')).not.toBeNull();
-    expect(header.querySelector('[aria-label="[refreshSchedule]"]')).not.toBeNull();
+    // The farming switch sits with the platform it runs, not in the strip.
+    const run = header.querySelector("[data-run-switch]")!;
+    expect(run.parentElement?.querySelector('[data-tour="platform-switch"]')).not.toBeNull();
+    expect(run.parentElement).not.toBe(header);
+    expect(header.querySelector('[data-tour="status-strip"] [data-run-switch]')).toBeNull();
+    expect(container.querySelectorAll("[data-run-switch]")).toHaveLength(1);
     expect(container.querySelector('nav [data-tour="platform-switch"]')).toBeNull();
-    // The refresh is the header's alone.
+    // The refresh is the page's, beside its title.
+    expect(header.querySelector('[aria-label="[refreshSchedule]"]')).toBeNull();
     expect(container.querySelectorAll('[aria-label="[refreshSchedule]"]')).toHaveLength(1);
 
     const chip = header.querySelector('[data-account-chip="twitch"]')!;

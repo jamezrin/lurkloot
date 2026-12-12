@@ -172,8 +172,8 @@ export function useSidebarCollapsed(
 }
 
 /** A window frame's header, across the top of the content: the platform
- * switch, the host's account switcher for that platform, then what that
- * platform is farming and its switch.
+ * switch with that platform's farming switch beside it, the host's account
+ * switcher, then what the platform is farming.
  *
  * Platform first, then account: everything below the header is one
  * platform's, and in time one account's, so the two choices that scope the
@@ -184,7 +184,7 @@ export function WindowHeader({
   onPlatformChange,
   account,
   status,
-  actions,
+  runSwitch,
 }: {
   platform: Platform;
   presentation: Record<Platform, AutomationPresentation>;
@@ -192,7 +192,9 @@ export function WindowHeader({
   account?: React.ReactNode;
   // The status strip, laid out for the header.
   status: React.ReactNode;
-  actions?: React.ReactNode;
+  // Starts and stops the platform shown. Right beside the platform switch,
+  // in the same track, so it needs no words to say which platform it runs.
+  runSwitch: React.ReactNode;
 }): React.ReactElement {
   return (
     // Narrow (below 36rem), the status drops to a row of its own under the
@@ -201,7 +203,10 @@ export function WindowHeader({
       data-window-header
       className="@container/header flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-3 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
     >
-      <PlatformSwitch active={platform} presentation={presentation} onChange={onPlatformChange} />
+      <div className="flex shrink-0 items-center gap-1.5">
+        <PlatformSwitch active={platform} presentation={presentation} onChange={onPlatformChange} />
+        {runSwitch}
+      </div>
       {account ? (
         <div data-window-account className="shrink-0">
           {account}
@@ -212,14 +217,13 @@ export function WindowHeader({
         className="h-6 w-px shrink-0 bg-[var(--surface-edge)] @max-xl/header:hidden"
       />
       <div className="flex min-w-0 flex-1 @max-xl/header:basis-full">{status}</div>
-      {actions ? <div className="flex shrink-0 items-center gap-0.5">{actions}</div> : null}
     </header>
   );
 }
 
 /** Twitch and Kick side by side, each with its status dot, so the platform
- * not shown still says how it is getting on. Picking one only shows it; its
- * switch is the strip's. */
+ * not shown still says how it is getting on. Picking one only shows it; the
+ * RunSwitch beside it starts and stops it. */
 function PlatformSwitch({
   active,
   presentation,
@@ -263,6 +267,10 @@ function PlatformSwitch({
                   opacity: indicatorColor ? 1 : 0.35,
                 }}
               />
+              {/* Holds the label's height when only the dot is left. */}
+              <span aria-hidden className="-ms-1.5">
+                {"\u200b"}
+              </span>
               <span className="@max-lg/header:hidden">{details.label}</span>
             </Tabs.Tab>
           );

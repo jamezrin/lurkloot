@@ -17,7 +17,7 @@ Click the Lurkloot icon in the toolbar. The first time, a short tour offers to s
 
 ## 3. Switch on a platform
 
-Pick **Twitch** or **Kick** in the popup's sidebar, then turn on the switch in the status strip. That strip always shows what is being farmed right now and on which channel.
+Pick **Twitch** or **Kick** in the popup's sidebar, then press play on the switch in the status strip. That strip always shows what is being farmed right now and on which channel.
 
 Each platform has its own switch, so you can farm one or both. Each also has its own queue, games and watchlist.
 

@@ -13,10 +13,13 @@ import { formatRelative } from "./format";
  * itself carries: the last check and what each platform is doing. */
 export function ActivityHostSummary({
   lastTickAt,
+  refresh,
   presentation,
   sessions,
 }: {
   lastTickAt?: string;
+  // The button that runs a check now, beside when the last one ran.
+  refresh?: React.ReactNode;
   presentation: Record<Platform, AutomationPresentation>;
   sessions: Record<Platform, WatchSession>;
 }): React.ReactElement {
@@ -44,6 +47,7 @@ export function ActivityHostSummary({
           >
             {lastCheck || t("activityNoCheckYet")}
           </dd>
+          {refresh ? <dd className="-my-1 -me-1.5 -ms-2">{refresh}</dd> : null}
         </div>
         {(Object.keys(PLATFORMS) as Platform[]).map((platform) => {
           const status = presentation[platform];

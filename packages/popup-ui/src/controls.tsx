@@ -1,9 +1,12 @@
 import type React from "react";
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import { Toggle as BaseToggle } from "@base-ui/react/toggle";
+import { Switch } from "@base-ui/react/switch";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { Check } from "lucide-react";
+import { Check, Pause, Play } from "lucide-react";
+import { useT } from "./context";
 import { cn } from "./primitives";
+import { Tip } from "./tooltip";
 
 /** The one look of every single-choice switch: a tinted track, and the chosen
  * option filled with ink. Segmented, the Settings choices, the Activity tabs
@@ -107,5 +110,62 @@ export function Checkbox({
         <Check size={10} strokeWidth={3} />
       </BaseCheckbox.Indicator>
     </BaseCheckbox.Root>
+  );
+}
+
+/** Starts and stops farming on one platform: play and pause in the same track
+ * as the Twitch/Kick switch it sits with. One switch, not two buttons, so a
+ * click anywhere flips it. Only running fills with ink, so a stopped platform
+ * reads as off at a glance rather than as the other choice. */
+export function RunSwitch({
+  running,
+  pending,
+  label,
+  onChange,
+}: {
+  running: boolean;
+  pending: boolean;
+  label: string;
+  onChange(value: boolean): void | Promise<void>;
+}): React.ReactElement {
+  const t = useT();
+  const cell = "flex items-center rounded-md px-2 py-1 transition-colors";
+  const idle = "text-zinc-400 dark:text-zinc-500";
+  return (
+    <Tip label={`${label}: ${t(running ? "automationRunning" : "pausedStatus")}`}>
+      <Switch.Root
+        data-run-switch
+        checked={running}
+        onCheckedChange={(value) => void onChange(value)}
+        disabled={pending}
+        aria-label={label}
+        nativeButton
+        render={<button type="button" />}
+        className={cn(
+          "flex shrink-0 gap-0.5 text-label outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-70",
+          SEGMENT_TRACK_CLASS,
+        )}
+      >
+        {/* The zero-width space gives an icon cell a text cell's height, so
+          the track is exactly as tall as the platform switch's. */}
+        <span
+          aria-hidden
+          className={cn(cell, running ? "bg-[var(--ink)] text-[var(--ink-contrast)]" : idle)}
+        >
+          {"\u200b"}
+          <Play size={12} fill="currentColor" />
+        </span>
+        <span
+          aria-hidden
+          className={cn(
+            cell,
+            running ? idle : "bg-zinc-300 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100",
+          )}
+        >
+          {"\u200b"}
+          <Pause size={12} fill="currentColor" />
+        </span>
+      </Switch.Root>
+    </Tip>
   );
 }

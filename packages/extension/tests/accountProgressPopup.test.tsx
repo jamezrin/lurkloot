@@ -86,8 +86,6 @@ function strip(accountProgress: React.ReactNode): HTMLElement {
       farmingChannel={{ name: "prod", url: "https://kick.com/prod" } as never}
       accountProgress={accountProgress}
       enabled
-      pending={false}
-      onToggle={() => undefined}
     />,
   );
 }
