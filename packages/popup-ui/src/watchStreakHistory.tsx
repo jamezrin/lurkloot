@@ -14,7 +14,7 @@ import {
   type WatchStreakHistory,
 } from "@lurkloot/shared/watchStreakHistory";
 import { I18nContext, useT } from "./context";
-import { cn, EmptyPanel, Pill } from "./primitives";
+import { cn, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
 import { WatchSourcePlace } from "./watchSourcePriority";
 
@@ -47,6 +47,7 @@ export function WatchStreaksTab({
   watchOrder,
   onChangeOrder,
   onShowChannels,
+  fill = false,
   now,
 }: {
   streaks: IdleWatchlistStreaks;
@@ -55,11 +56,24 @@ export function WatchStreaksTab({
   watchOrder?: readonly WatchSourceId[];
   onChangeOrder?(): void;
   onShowChannels(): void;
+  // Without channels, the prompt to add one takes the whole card.
+  fill?: boolean;
   now?: number;
 }): React.ReactElement {
   const t = useT();
   const maintained = channels.filter((channel) => streaks.enabled.has(channel));
   const available = channels.filter((channel) => !streaks.enabled.has(channel));
+  const noChannels = (
+    <EmptyPanel fill={fill}>
+      <EmptyPanelAction
+        message={t("watchStreaksNoChannels")}
+        label={t("watchStreaksAddChannels")}
+        onClick={onShowChannels}
+        attributes={{ "data-watch-streaks-show-channels": "" }}
+      />
+    </EmptyPanel>
+  );
+  if (fill && channels.length === 0) return noChannels;
   return (
     <div data-watch-streaks-tab className="space-y-2">
       {watchOrder && onChangeOrder && maintained.length > 0 ? (
@@ -84,17 +98,7 @@ export function WatchStreaksTab({
       ) : null}
 
       {channels.length === 0 ? (
-        <EmptyPanel>
-          <span className="block">{t("watchStreaksNoChannels")}</span>
-          <button
-            type="button"
-            data-watch-streaks-show-channels
-            onClick={onShowChannels}
-            className="mt-2 inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-3 py-1 text-label leading-4 font-semibold text-[var(--ink-contrast)]"
-          >
-            <Plus size={13} aria-hidden /> {t("watchStreaksAddChannels")}
-          </button>
-        </EmptyPanel>
+        noChannels
       ) : available.length > 0 ? (
         <div data-watch-streaks-available className="space-y-1.5 pt-1">
           <div className="flex items-center gap-2">

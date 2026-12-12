@@ -3,7 +3,7 @@ import { move } from "@dnd-kit/helpers";
 import type { DragDropProvider } from "@dnd-kit/react";
 import { motion, PresenceContext } from "motion/react";
 import { Switch } from "@base-ui/react/switch";
-import { ChevronRight, GripVertical, Search, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, GripVertical, Plus, Search, X, type LucideIcon } from "lucide-react";
 import { Tip, ZoomTip } from "./tooltip";
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
@@ -475,10 +475,54 @@ export function ProgressBar({
   );
 }
 
-export function EmptyPanel({ children }: { children: React.ReactNode }) {
+export function EmptyPanel({
+  fill = false,
+  children,
+}: {
+  // Centers the message in all the height its container has, with no box of
+  // its own: the card around it is the box.
+  fill?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="grid min-h-24 place-items-center rounded-2xl border border-dashed border-zinc-300 bg-white p-4 text-center text-sm font-semibold text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900">
+    <div
+      data-empty-panel={fill ? "fill" : ""}
+      className={cn(
+        "grid place-items-center p-4 text-center text-sm font-semibold text-zinc-400",
+        fill
+          ? "min-h-full"
+          : "min-h-24 rounded-2xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900",
+      )}
+    >
       {children}
+    </div>
+  );
+}
+
+/** What an empty list asks for: why it is empty, and the button that starts
+ * filling it. */
+export function EmptyPanelAction({
+  message,
+  label,
+  onClick,
+  attributes,
+}: {
+  message: string;
+  label: string;
+  onClick(): void;
+  attributes?: Readonly<Record<`data-${string}`, string>>;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <p className="max-w-xs text-balance">{message}</p>
+      <button
+        {...attributes}
+        type="button"
+        onClick={onClick}
+        className="inline-flex items-center gap-1 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-label leading-4 font-semibold text-[var(--ink-contrast)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+      >
+        <Plus size={13} aria-hidden /> {label}
+      </button>
     </div>
   );
 }
