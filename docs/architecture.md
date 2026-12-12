@@ -342,6 +342,15 @@ and never take the commit lock or call `saveState` themselves.
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
+- **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
+  as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
+  refresh stores freshly parsed campaigns without it, so both commit paths run
+  `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they replace: a reward keeps
+  its time while it stays obtained (matched by campaign and reward id), a newly obtained one gets the
+  commit's time, and one no longer obtained loses it. The Completed list's Finished tab orders by
+  `campaignCompletedAt`, the latest time among the rewards that finish a campaign: all of them, or
+  with `completedByRewardFilter` the ones its Rewards to farm cover. Expired orders by end time
+  (`completedTabOrder` in `viewModels.ts`). Both are newest first.
 - **Things that already happened (#599):** a claim or a tab change is recorded even after its
   operation was superseded. A watch decision commits only while its selection is current and nothing
   it depended on changed; see "Scheduler tick effects".

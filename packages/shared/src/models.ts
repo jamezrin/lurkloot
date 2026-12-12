@@ -121,6 +121,11 @@ export interface DropReward {
   // reward as subscribed, never by a platform parser. The reward's status stays
   // the platform's report.
   subscriptionMarked?: boolean;
+  // When Lurkloot first stored this reward as obtained (claimed, or marked as
+  // subscribed), not the platform's claim time. Set by stampObtainedRewards on
+  // every state commit, never by a platform parser, and cleared when the reward
+  // is no longer obtained. The Completed list orders by it (campaignCompletedAt).
+  obtainedAt?: string;
   isCurrentReward?: boolean;
   claimGuidance?: ClaimGuidance;
   // A reward earned again in each window (a Twitch reward-campaign group earned

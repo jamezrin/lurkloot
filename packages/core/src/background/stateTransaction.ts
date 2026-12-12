@@ -14,6 +14,7 @@ import {
   type TabRegistry,
 } from "../core/tabRegistry";
 import { dropRemovedCampaigns } from "../core/removedCampaigns";
+import { stampObtainedRewards } from "../core/obtainedRewards";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "../core/heartbeatCadence";
 import { mergePlatformState, schedulerStateEquivalent } from "./platformState";
 
@@ -420,7 +421,8 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
       const latest = await ports.loadState();
       if (isStale(guard)) return { status: "stale" };
       const changed = mutate(latest);
-      const next = changed && dropRemovedCampaigns(changed);
+      // Both commit paths also carry forward when each reward was obtained.
+      const next = changed && dropRemovedCampaigns(stampObtainedRewards(latest, changed));
       if (
         next === undefined
         || (!options.writeEquivalent && schedulerStateEquivalent(latest, next))
@@ -513,7 +515,9 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
           }
           return { status: "stale" };
         }
-        const merged = dropRemovedCampaigns(mergePlatformState(latest, mergeSource, platform));
+        const merged = dropRemovedCampaigns(
+          stampObtainedRewards(latest, mergePlatformState(latest, mergeSource, platform)),
+        );
         // A tick that decided nothing still restamps lastTickAt, so an
         // unguarded write churns storage every poll interval forever. The
         // disabled platform is the clearest case: its tick reaches the

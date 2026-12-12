@@ -73,6 +73,29 @@ export function isCampaignFinishedForDisplay(
   return settings.completedByRewardFilter && areFarmedRewardsObtained(campaign, settings);
 }
 
+// When Lurkloot saw the campaign finished as the Completed list shows it: the
+// latest obtainedAt among the rewards that finish it. Those are all of its
+// rewards, or with completedByRewardFilter the ones its Rewards to farm choices
+// cover. Undefined when it is not finished that way, or when one of them has no
+// time yet: obtained since the engine last stored the campaigns (a subscription
+// mark the popup shows at once), so it finished just now.
+export function campaignCompletedAt(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+): string | undefined {
+  const rewards = isCampaignFinished(campaign)
+    ? campaign.rewards.filter(isRewardObtained)
+    : settings.completedByRewardFilter && areFarmedRewardsObtained(campaign, settings)
+      ? rewardsInFarmingScope(campaign, farmingRewardFilter(campaign, settings))
+      : [];
+  let latest: string | undefined;
+  for (const { obtainedAt } of rewards) {
+    if (!obtainedAt || Number.isNaN(Date.parse(obtainedAt))) return undefined;
+    if (!latest || Date.parse(obtainedAt) > Date.parse(latest)) latest = obtainedAt;
+  }
+  return latest;
+}
+
 // Whether the campaign is upcoming — not yet started, nothing earnable now. The
 // engine treats both status "upcoming" and eligibility "upcoming" as such, so
 // the display categorisation matches. Non-farmable, so filtering it cannot hide
