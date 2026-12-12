@@ -2196,7 +2196,16 @@ so the background stays continuous behind the sidebar toggle.
 
 ### Window frame and the app UI (#979)
 
-`Popup` takes an optional `windowFrame` (`PopupWindowFrame` in `Popup.tsx`). Without it the frame
+`Popup.tsx` holds the runtime and the views, and draws them in one of two frames that take the same
+`FrameProps` (`frame.tsx`): `CompactFrame` (`compactFrame.tsx`) for the toolbar popup, the in-page
+panel, the site demo and the tour, and `WindowFrame` (`windowFrame.tsx`) for the extension's app tab
+and the serve app. Sizes, the header, the sidebar, the account block and Open in tab belong to the
+frame that has them; `Popup.tsx` only picks the frame, and reads from `useWindowFrameLayout` whether
+the drops and Watchlist views are combined. What one host alone has stays out of `popup-ui`:
+Accounts, serve sign-in and the HTTP adapter in `app-ui`, extension messaging, browser sign-in and
+tabs in `extension`. `tests/windowFrameHosts.test.ts` guards this.
+
+`Popup` takes an optional `windowFrame` (`PopupWindowFrame` in `windowFrame.tsx`). Without it the frame
 is the popup's fixed 720x600 one, its class kept in `POPUP_FRAME_CLASS`, which
 `tests/popupWindowFrame.test.tsx` holds the extension popup to. With it the same frame fills the
 window (`data-frame="window"`), and the host can add destinations of its own (`PopupHostView`:
@@ -2238,7 +2247,7 @@ on one row, so their borders meet in one line; a call to action that wraps makes
 The window frame reads one type size up from the popup. Components size text with five named
 steps, `text-micro`, `text-meta`, `text-body`, `text-label` and `text-title`, which resolve
 through `--fs-*` in `styles.css`. The popup's values are its compact sizes. While it draws the
-window frame, `PopupFrame` marks the root element `data-frame="window"`, and `:root[data-frame="window"]`
+window frame, `useWindowFrameLayout` marks the root element `data-frame="window"`, and `:root[data-frame="window"]`
 takes the window's larger values, so menus and tooltips portalled to the body follow too (an
 attribute, not `:root:has()`, so the toolbar popup pays for no DOM-watching root selector). The
 mark is counted, so it stays while any window frame in the document is drawn. Each frame's own

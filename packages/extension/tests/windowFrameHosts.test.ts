@@ -99,4 +99,57 @@ describe("the window frame's hosts", () => {
   });
 });
 
+// Popup.tsx is the runtime and the views; each frame arranges them in its own
+// file, and what only one host has stays in that host (#1233).
+describe("the frames' boundary", () => {
+  const popupUi = (name: string) => read(`popup-ui/src/${name}`);
+  const importsOf = (source: string) =>
+    [...source.matchAll(/\bfrom "([^"]+)"|\bimport\("([^"]+)"\)/g)].map(
+      (match) => (match[1] ?? match[2])!,
+    );
+
+  it("leaves the rail, the status strip and the window's shell to the frames", () => {
+    expect(popupUi("Popup.tsx")).not.toMatch(
+      /<(WorkspaceRail|StatusStrip|WindowHeader|AccountSwitcher|main)\b|_FRAME_CLASS|data-frame/,
+    );
+  });
+
+  it("keeps each frame apart from the other and from the runtime", () => {
+    const forbidden = {
+      "frame.tsx": ["./Popup", "./compactFrame", "./windowFrame", "./windowShell"],
+      "compactFrame.tsx": ["./Popup", "./windowFrame", "./windowShell", "./windowLoading"],
+      "windowFrame.tsx": ["./Popup", "./compactFrame"],
+    };
+    for (const [name, modules] of Object.entries(forbidden)) {
+      const imports = importsOf(popupUi(name));
+      expect(imports.length, name).toBeGreaterThan(0);
+      expect(
+        imports.filter((path) => modules.includes(path)),
+        name,
+      ).toEqual([]);
+    }
+  });
+
+  it("knows nothing of the hosts in popup-ui", () => {
+    const hostImports = readdirSync(join(PACKAGES, "popup-ui/src"), {
+      recursive: true,
+      encoding: "utf8",
+    })
+      .filter((name) => /\.tsx?$/.test(name))
+      .flatMap((name) => importsOf(popupUi(name)).map((path) => `${name}: ${path}`))
+      .filter((entry) => /@lurkloot\/(app-ui|extension|cli|core)\b|wxt|\.\.\/\.\.\//.test(entry));
+    expect(hostImports).toEqual([]);
+    const requests = readdirSync(join(PACKAGES, "popup-ui/src"))
+      .filter((name) => /\.tsx?$/.test(name))
+      .filter((name) => /["'`]\/v1\//.test(popupUi(name)));
+    expect(requests).toEqual([]);
+  });
+
+  it("draws both window hosts through Popup's windowFrame", () => {
+    for (const path of ["extension/entrypoints/app/main.tsx", "app-ui/src/App.tsx"]) {
+      expect(read(path), path).toMatch(/<Popup\b[\s\S]*?windowFrame=/);
+    }
+  });
+});
+
 const localStorageStub = { getItem: () => null, setItem: () => undefined };

@@ -1,14 +1,6 @@
 import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type React from "react";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
@@ -57,13 +49,7 @@ import {
 } from "./context";
 import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
 import { createTranslator, needsFallbackCatalog } from "./translator";
-import {
-  WorkspaceRail,
-  viewForHost,
-  viewForPlatform,
-  type PopupHostView,
-  type PopupView,
-} from "./shell";
+import { viewForHost, viewForPlatform, type PopupView } from "./shell";
 import { DEFAULT_HOST_CAPABILITIES, HostCapabilitiesContext } from "./hostCapabilities";
 import { GamesPanel } from "./games";
 import {
@@ -139,18 +125,17 @@ import { openHttpsLink } from "./links";
 import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
 import { AccountProgressSlot } from "./accountProgress";
-import { StatusStrip } from "./statusStrip";
-import { ViewToolbarSlotContext } from "./viewToolbar";
-import { CombinedDropsPage, useCombinedDropsViewport } from "./combinedDrops";
+import { CombinedDropsPage } from "./combinedDrops";
+import { CompactFrame, PopupLoadingShell } from "./compactFrame";
+import type { FrameProps } from "./frame";
 import { WindowLoading } from "./windowLoading";
-import { AccountSwitcher, WindowHeader, useSidebarCollapsed } from "./windowShell";
+import { type PopupWindowFrame, useWindowFrameLayout, WindowFrame } from "./windowFrame";
 import { automationPresentation, type AutomationPresentation } from "./automationStatus";
 import { watchPauseWindowAt } from "@lurkloot/shared/watchPauseSchedule";
 import { formatWatchPauseInstant } from "./watchPauseSettings";
 import { changeTwitchExtensionEnabled, TwitchExtensionView } from "./twitchExtensions";
 import { SettingsView } from "./settings";
 import { TipsBanner } from "./tips";
-import { TooltipScope } from "./tooltip";
 import { ThemeProvider } from "./themes/appearance";
 import { createDemoPopupAdapter } from "./demo";
 import { OnboardingOverlay } from "./onboardingTour";
@@ -158,25 +143,6 @@ import { dismissesForGood, TOUR_STEPS, type TourAction, tourReducer } from "./on
 
 export function screenshotVariant(id: string | null | undefined): ScreenshotVariant {
   return SCREENSHOT_VARIANTS[id ?? "drops"] ?? SCREENSHOT_VARIANTS.drops;
-}
-
-// While the tour runs the frame underneath only shows: its overlay, the one
-// thing left interactive, sits above it. Without a tour there is no wrapper,
-// so the frame's DOM (which the store artwork styles as `main > nav`) is as it
-// always was.
-function InertDuringTour({
-  touring,
-  children,
-}: {
-  touring: boolean;
-  children: React.ReactNode;
-}): React.ReactElement {
-  if (!touring) return <>{children}</>;
-  return (
-    <div inert className="contents">
-      {children}
-    </div>
-  );
 }
 
 function withoutKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
@@ -199,62 +165,6 @@ export interface PopupTourFrame {
   overlay: React.ReactNode;
 }
 
-/** A full-window frame instead of the popup's fixed 720x600 one, for a host
- * that runs in a whole browser tab (the CLI app, the extension's app tab). The
- * same views render in it; the host can add destinations of its own to the
- * rail. */
-export interface PopupWindowFrame {
-  // The host's own destinations, after Activity and Settings in the rail.
-  hostViews?: readonly PopupHostView[];
-  // The host view the status line's Sign in action opens. Without it the
-  // action opens the platform's sign-in page, as in the extension.
-  signInView?: string;
-  // On a wide viewport (COMBINED_DROPS_MEDIA_QUERY), Completed and Games
-  // join the Queue on one drops page, beside the queue instead of behind
-  // their own rail entries. Asking for either view then opens the Queue at
-  // that section. A narrower window keeps the popup's three views.
-  combineDropViews?: boolean;
-  // Where the window remembers whether its sidebar is collapsed.
-  storage?: Pick<Storage, "getItem" | "setItem">;
-  // The host view that manages accounts. With it the foot of the sidebar
-  // carries an account block for the platform shown, whose menu lists the
-  // accounts and opens that view, in place of the view's own rail entry.
-  accountsView?: string;
-}
-
-// The popup's own frame. Kept as one constant so a test can hold the
-// extension popup to it byte for byte.
-// overflow-clip, not hidden: a hidden box can still be scrolled by script,
-// and nothing may move the frame itself.
-// contain-strict: the frame's size never depends on what is inside it, so
-// a change inside never makes the extension popup re-lay-out and
-// re-measure the whole document to resize its window.
-// How many window frames are drawn in each document: the root's mark is
-// removed only when the last one goes.
-const windowFrameCounts = new WeakMap<HTMLElement, number>();
-
-function markWindowFrame(root: HTMLElement): () => void {
-  windowFrameCounts.set(root, (windowFrameCounts.get(root) ?? 0) + 1);
-  root.dataset.frame = "window";
-  return () => {
-    const left = (windowFrameCounts.get(root) ?? 1) - 1;
-    windowFrameCounts.set(root, left);
-    if (left === 0) delete root.dataset.frame;
-  };
-}
-
-export const POPUP_FRAME_CLASS =
-  "group/frame @container relative flex h-[600px] w-[720px] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
-const WINDOW_FRAME_CLASS =
-  "group/frame @container relative flex h-dvh w-full overflow-clip [contain:strict] bg-zinc-50 dark:bg-zinc-950";
-// In the window frame, a view's title row and body share one column, so a
-// wide screen gets a margin instead of rows stretched edge to edge. Every
-// page's column starts at the same edge, next to the sidebar, so the title
-// stays put when the page changes: centring columns of different widths made
-// it jump sideways. The combined pages (Drops, and the Watchlist's channels
-// beside its streaks) are wider: they hold more than one card across.
-const WINDOW_CONTENT_CLASS = "w-full max-w-[64rem]";
-const WINDOW_COMBINED_CONTENT_CLASS = "w-full max-w-[120rem]";
 type CombinedDropSection = "games" | "completed";
 const isCombinedDropSection = (view: PopupView): view is CombinedDropSection =>
   view === "games" || view === "completed";
@@ -377,10 +287,12 @@ function OnboardingTourHost({
   // The loading shell, not the real frame: the real frame would flash the
   // user's data before a tour, and rendering nothing sizes the popup to zero.
   if (phase.kind === "loading")
-    return windowFrame ? (
-      <WindowLoading dir="ltr">{adapter.getMessage("windowLoading")}</WindowLoading>
-    ) : (
-      <PopupLoadingShell dir="ltr">{adapter.getMessage("loading")}</PopupLoadingShell>
+    return (
+      <FrameLoading
+        windowed={Boolean(windowFrame)}
+        dir="ltr"
+        getMessage={(key) => adapter.getMessage(key)}
+      />
     );
   if (phase.kind === "hidden") {
     return (
@@ -410,27 +322,26 @@ function OnboardingTourHost({
   );
 }
 
-// The popup's size and surface before there is anything to show: the frame's
-// own loading state, and the tour host's while it asks whether a tour is due.
-// A window frame fills its page instead: WindowLoading.
-function PopupLoadingShell({
+// What a frame shows before there is anything to put in it.
+function FrameLoading({
+  windowed,
   dir,
-  children,
+  getMessage,
 }: {
+  windowed: boolean;
   dir: "ltr" | "rtl";
-  children?: React.ReactNode;
+  getMessage(key: string): string;
 }): React.ReactElement {
-  return (
-    <main
-      dir={dir}
-      className="grid h-[600px] w-[720px] max-w-full place-items-center border border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400"
-      data-platform="twitch"
-    >
-      {children}
-    </main>
+  return windowed ? (
+    <WindowLoading dir={dir}>{getMessage("windowLoading")}</WindowLoading>
+  ) : (
+    <PopupLoadingShell dir={dir}>{getMessage("loading")}</PopupLoadingShell>
   );
 }
 
+/** The popup's runtime and its views, whichever frame they are drawn in. The
+ * frame itself is CompactFrame or WindowFrame: what differs between the two
+ * belongs there, not here. */
 export function PopupFrame({
   adapter,
   initialState,
@@ -484,20 +395,9 @@ export function PopupFrame({
     if (initialVariant.view === "settings") return "settings";
     return initialVariant.view === "watchlist" ? "watchlist" : "queue";
   });
+  const { wide: wideWindow, combineDropViews } = useWindowFrameLayout(windowFrame);
   // A view the host cannot show (a Twitch Extension's, without that
   // capability) resolves to the Queue wherever it came from.
-  const wideViewport = useCombinedDropsViewport();
-  const combineDropViews = Boolean(windowFrame?.combineDropViews) && wideViewport;
-  const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed(windowFrame?.storage, wideViewport);
-  // The window frame's type steps are set on the root element (styles.css),
-  // so menus and tooltips portalled to the body read them too. Before paint,
-  // so the first frame is not drawn at the popup's sizes. Counted, so the
-  // mark stays while any window frame in the document is still drawn.
-  const inWindowFrame = Boolean(windowFrame);
-  useLayoutEffect(() => {
-    if (!inWindowFrame || typeof document === "undefined") return;
-    return markWindowFrame(document.documentElement);
-  }, [inWindowFrame]);
   const viewTheHostShows = viewForHost(requestedView, hostCapabilities);
   const view: PopupView =
     combineDropViews && isCombinedDropSection(viewTheHostShows) ? "queue" : viewTheHostShows;
@@ -570,7 +470,6 @@ export function PopupFrame({
   // Settings (the watch-source chip) so opening Settings from the rail starts
   // at the top as usual.
   const [settingsFocus, setSettingsFocus] = useState<string | undefined>(undefined);
-  const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   const settingsRef = useRef<ExtensionSettings | null>(null);
   // The settings storage last confirmed, and the edits still on their way to
   // it. The popup shows the first with the second replayed on top, so a save
@@ -1399,11 +1298,7 @@ export function PopupFrame({
     return (
       <PopupRuntimeContext.Provider value={runtimeValue}>
         <I18nContext.Provider value={i18nValue}>
-          {windowFrame ? (
-            <WindowLoading dir={dir}>{t("windowLoading")}</WindowLoading>
-          ) : (
-            <PopupLoadingShell dir={dir}>{t("loading")}</PopupLoadingShell>
-          )}
+          <FrameLoading windowed={Boolean(windowFrame)} dir={dir} getMessage={t} />
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>
     );
@@ -1686,11 +1581,7 @@ export function PopupFrame({
   // A wide window lays the Watchlist out as cards, the channels beside the
   // streaks instead of behind their tab switch, on either platform: Kick keeps
   // no streaks, but its Channels card must not move or resize on a switch.
-  const combinedWatchlistPage =
-    Boolean(windowFrame) && wideViewport && view === "watchlist" && !hostView;
-  // Both fill the window and scroll each card on its own.
-  const combinedPage = combinedDropsPage || combinedWatchlistPage;
-  const windowContentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
+  const combinedWatchlistPage = wideWindow && view === "watchlist" && !hostView;
   // Games and Completed are views of their own in the popup, and the
   // combined drops page's sidebar in a window frame.
   const gamesPanel = (
@@ -1902,31 +1793,285 @@ export function PopupFrame({
       onChange={(value) => setAutomation(platform, value)}
     />
   );
-  const renderStatusStrip = (inHeader: boolean): React.ReactElement => (
-    <StatusStrip
-      inHeader={inHeader}
-      platform={platform}
-      presentation={presentation}
-      campaign={activeCampaign}
-      farmingChannel={farmingChannel}
-      supplementalName={
-        session.supplementalWatch
-          ? t(session.supplementalWatch.id === "nopixel" ? "navNoPixel" : "navFortnite")
-          : undefined
-      }
-      chatPresence={snapshot.state.chatPresence?.[platform]}
-      accountProgress={
+  const frame: FrameProps = {
+    dir,
+    platform,
+    viewId: hostView ? hostView.id : view,
+    rail: {
+      view,
+      platform,
+      counts: railCounts,
+      sourceOrder,
+      liveSource,
+      presentation: automationPresentationByPlatform,
+      version: adapter.version,
+      onViewChange: changeView,
+      onPlatformChange: selectPlatform,
+      onOpenInventory: () => openHttpsLink(PLATFORM_INVENTORY_URLS[platform], adapter.openLink),
+      onOpenGuide: () => openHttpsLink(GUIDE_URL, adapter.openLink),
+      onOpenKofi: () => openHttpsLink(KOFI_URL, adapter.openLink),
+      onOpenChangelog: adapter.changelogUrl
+        ? () => openHttpsLink(adapter.changelogUrl!(adapter.version), adapter.openLink)
+        : undefined,
+    },
+    status: {
+      platform,
+      presentation,
+      campaign: activeCampaign,
+      farmingChannel,
+      supplementalName: session.supplementalWatch
+        ? t(session.supplementalWatch.id === "nopixel" ? "navNoPixel" : "navFortnite")
+        : undefined,
+      chatPresence: snapshot.state.chatPresence?.[platform],
+      accountProgress: (
         <AccountProgressSlot
           poll={snapshot.state.accountProgress?.[platform]}
           signedIn={snapshot.state.authHealth[platform].status === "healthy"}
         />
-      }
-      onCampaignClick={session.supplementalWatch ? undefined : onFarmingTitleClick}
-      onResume={resumeAfterManualClose}
-      enabled={automation[platform]}
-      runSwitch={runSwitch}
-    />
-  );
+      ),
+      onCampaignClick: session.supplementalWatch ? undefined : onFarmingTitleClick,
+      onResume: resumeAfterManualClose,
+      enabled: automation[platform],
+      runSwitch,
+    },
+    title: viewTitle,
+    titleAction: refreshInTitle ? refreshButton : null,
+    // While the tour runs the frame only shows, under the tour's overlay.
+    inert: touring,
+    overlay: tour?.overlay,
+    // The view itself is swapped outright rather than cross-faded: the rail
+    // makes navigation frequent, and an exit animation would hold the outgoing
+    // panel on screen every time. Notices keep their own enter/exit, which is
+    // where motion earns its place.
+    children: (
+      <>
+        <AnimatePresence initial={false}>
+          {noticeSlot === "update" && updateNotice ? (
+            <UpdateNotice
+              key="update-notice"
+              version={updateNotice.version}
+              href={updateNotice.href}
+              onDismiss={dismissUpdateNotice}
+            />
+          ) : null}
+          {noticeSlot === "rate" && reviewStore ? (
+            <RateNudge
+              key="rate-nudge"
+              store={reviewStore}
+              onRate={() => answerNudge({ rateNudgeStatus: "rated" })}
+              onDismiss={() => answerNudge({ rateNudgeStatus: "dismissed" })}
+            />
+          ) : null}
+          {noticeSlot === "github-star" ? (
+            <GithubStarNudge
+              key="github-star-nudge"
+              onStar={() => answerNudge({ githubStarNudgeStatus: "starred" })}
+              onDismiss={() => answerNudge({ githubStarNudgeStatus: "dismissed" })}
+            />
+          ) : null}
+          {noticeSlot === "kofi" ? (
+            <KofiNudge
+              key="kofi-nudge"
+              onDismiss={() => answerNudge({ kofiNudgeDismissed: true })}
+            />
+          ) : null}
+        </AnimatePresence>
+        {hostView ? (
+          <div data-host-view-panel={hostView.id}>{hostView.render()}</div>
+        ) : view === "settings" ? (
+          <SettingsView
+            suggestions={dropCategorySuggestions}
+            onSearchCategories={searchCategories}
+            settings={settings}
+            onSettingsChange={updateSettings}
+            onExtensionEnabledChange={
+              adapter.requestTwitchExtensionPermission ? setExtensionEnabled : undefined
+            }
+            onExportCredentials={exportCredentials}
+            onExportSettings={exportSettings}
+            onImportSettings={importSettings}
+            onReset={resetExtension}
+            exportConfirmationResetKey={settingsOpenGeneration}
+            compatibilityRegistry={adapter.compatibilityRegistry}
+            compatibilityResolution={compatibilityResolution}
+            onOpenGames={(gamesPlatform) => {
+              if (gamesPlatform !== platform) selectPlatform(gamesPlatform);
+              changeView("games");
+            }}
+            version={adapter.version}
+            focusGroupId={
+              preview && variantShowsPopup(initialVariant) && initialVariant.view === "settings"
+                ? "general.drops"
+                : settingsFocus
+            }
+            showSubscriptionChoice={subscriptionChoice}
+          />
+        ) : view === "activity" && !activityHistory ? (
+          <ActivityHostSummary
+            lastTickAt={snapshot.state.lastTickAt}
+            refresh={refreshButton}
+            presentation={automationPresentationByPlatform}
+            sessions={snapshot.state.sessions}
+          />
+        ) : view === "activity" ? (
+          <ActivityLog
+            activityEvents={activityStream.events}
+            sessions={activitySessions}
+            diagnosticEvents={diagnosticStream.events}
+            platform={platform}
+            lastTickAt={snapshot.state.lastTickAt}
+            refresh={refreshButton}
+            diagnosticLogging={diagnosticLogging}
+            showDiagnostics={showDiagnostics}
+            hasMore={Boolean(
+              showDiagnostics ? diagnosticStream.nextCursor : activityStream.nextCursor,
+            )}
+            clearArmed={clearActivityArmed}
+            clearFailed={clearActivityFailed}
+            loadingMore={loadingMoreActivity}
+            clearing={clearingActivity}
+            version={adapter.version}
+            locale={locale}
+            searchQuery={diagnosticSearchQuery}
+            onSearchQueryChange={setDiagnosticSearchQuery}
+            searchingDiagnostics={Boolean(trimmedDiagnosticSearchQuery)}
+            onShowDiagnosticsChange={handleShowDiagnosticsChange}
+            onLoadMore={loadMoreActivity}
+            onClear={clearActivityHistory}
+            writeClipboard={adapter.writeClipboard}
+            onExportAll={adapter.downloadFile ? exportDiagnosticsLog : undefined}
+          />
+        ) : view === "games" ? (
+          gamesPanel
+        ) : view === "watchlist" ? (
+          // Keyed by platform so a half-typed channel cannot survive a
+          // platform switch and land in the other platform's list.
+          <IdleWatchlistPanel
+            key={platform}
+            platform={platform}
+            streamers={screenshotWatchlist}
+            cards={combinedWatchlistPage}
+            watchOrder={settings.platform[platform].watchSourcePriority}
+            onChangeOrder={() => changeView("settings", `${platform}.watchSourcePriority`)}
+            streaks={
+              platform === "twitch"
+                ? {
+                    enabled: new Set(settings.platform.twitch.watchlistStreakChannels),
+                    statuses: snapshot.state.watchStreaks?.twitch?.rows ?? {},
+                    budgetMinutes: settings.platform.twitch.watchStreakBudgetMinutes,
+                    history: snapshot.state.watchStreaks?.twitch?.history,
+                    onToggle: (username, enabled) => {
+                      const current = settings.platform.twitch.watchlistStreakChannels;
+                      void updateSettings(
+                        {
+                          platform: {
+                            twitch: {
+                              watchlistStreakChannels: enabled
+                                ? [...current, username]
+                                : current.filter((entry) => entry !== username),
+                            },
+                          },
+                        },
+                        {
+                          tickAfterSave: true,
+                          tickAfterSavePlatforms: ["twitch"],
+                        },
+                      );
+                    },
+                  }
+                : undefined
+            }
+            onChange={(ordered) =>
+              updateSettings(
+                {
+                  platform: {
+                    [platform]: {
+                      watchlistChannels: ordered.map((streamer) => streamer.id),
+                    },
+                  },
+                },
+                { tickAfterSave: true, tickAfterSavePlatforms: [platform] },
+              )
+            }
+          />
+        ) : view === "nopixel" || view === "fortnite" ? (
+          <TwitchExtensionView
+            providerId={view}
+            settings={settings}
+            summary={snapshot.state.twitchExtensions?.[view]}
+            chatPresence={snapshot.state.chatPresence?.twitch}
+            active={
+              snapshot.state.sessions.twitch.status === "watching"
+              && snapshot.state.sessions.twitch.watchMode === "tabless"
+              && snapshot.state.sessions.twitch.supplementalWatch?.id === view
+            }
+            pending={extensionPending}
+            onEnabledChange={(enabled) => changeExtensionEnabled(view, enabled)}
+            onOptionChange={(enabled) =>
+              void updateSettings(
+                view === "nopixel"
+                  ? {
+                      twitchExtensions: {
+                        nopixel: { autoOpenPacks: enabled },
+                      },
+                    }
+                  : {
+                      twitchExtensions: {
+                        fortnite: { allowTakeovers: enabled },
+                      },
+                    },
+                { tickAfterSave: true, tickAfterSavePlatforms: ["twitch"] },
+              )
+            }
+            onSetup={() =>
+              adapter.openLink("https://help.twitch.tv/s/article/how-to-configure-extensions")
+            }
+            onChangeOrder={() => changeView("settings", "twitch.watchSourcePriority")}
+          />
+        ) : criticalFailureReason ? (
+          // A flagged platform loses its lists entirely: every drops
+          // view would be lying about what is being farmed.
+          <CriticalFailurePanel
+            platform={platform}
+            reason={criticalFailureReason}
+            buildReport={() =>
+              buildFailureReport({
+                platform,
+                version: adapter.version,
+                userAgent: typeof navigator === "undefined" ? "unknown" : navigator.userAgent,
+                locale,
+                at: new Date().toISOString(),
+                settings,
+                state: snapshot.state,
+                events: reportEvents.length > 0 ? reportEvents : activityStream.events,
+              })
+            }
+            onDismiss={() => {
+              void adapter
+                .send({ type: "dismissCriticalFailure", platform })
+                .then(() => refreshNow())
+                .catch(() => undefined);
+            }}
+            openLink={adapter.openLink}
+            writeClipboard={adapter.writeClipboard ?? (async () => false)}
+          />
+        ) : view === "completed" ? (
+          completedPanel
+        ) : combinedDropsPage ? (
+          <CombinedDropsPage
+            queue={queueContent}
+            games={gamesPanel}
+            completed={completedPanel}
+            queueCount={railCounts.queue}
+            gamesCount={railCounts.games}
+            completedCount={railCounts.completed}
+          />
+        ) : (
+          queueContent
+        )}
+      </>
+    ),
+  };
   return (
     <PopupRuntimeContext.Provider value={runtimeValue}>
       <HostCapabilitiesContext.Provider value={hostCapabilities}>
@@ -1934,420 +2079,20 @@ export function PopupFrame({
           <SubscriptionMarkContext.Provider value={toggleSubscriptionMark}>
             <RewardLaneContext.Provider value={rewardLanePicker}>
               <SignInActionContext.Provider value={signInAction}>
-                <main
-                  dir={dir}
-                  data-platform={platform}
-                  data-view={hostView ? hostView.id : view}
-                  // The frame's own mark resets the type steps for a popup in
-                  // a document a window frame marked, and names the group
-                  // window-only styles below it match.
-                  data-frame={windowFrame ? "window" : "popup"}
-                  className={windowFrame ? WINDOW_FRAME_CLASS : POPUP_FRAME_CLASS}
-                >
-                  <InertDuringTour touring={touring}>
-                    <TooltipScope>
-                      <WorkspaceRail
-                        view={view}
-                        platform={platform}
-                        counts={railCounts}
-                        sourceOrder={sourceOrder}
-                        liveSource={liveSource}
-                        presentation={automationPresentationByPlatform}
-                        version={adapter.version}
-                        onViewChange={changeView}
-                        onPlatformChange={selectPlatform}
-                        onOpenInventory={() =>
-                          openHttpsLink(PLATFORM_INVENTORY_URLS[platform], adapter.openLink)
-                        }
-                        onOpenGuide={() => openHttpsLink(GUIDE_URL, adapter.openLink)}
-                        onOpenKofi={() => openHttpsLink(KOFI_URL, adapter.openLink)}
-                        onOpenChangelog={
-                          adapter.changelogUrl
-                            ? () =>
-                                openHttpsLink(
-                                  adapter.changelogUrl!(adapter.version),
-                                  adapter.openLink,
-                                )
-                            : undefined
-                        }
-                        // A window frame is already the tab.
-                        onOpenInTab={windowFrame ? undefined : adapter.openInTab}
-                        // The account block opens the accounts view, so it
-                        // needs no entry of its own.
-                        hostViews={hostViews?.filter(
-                          (entry) => entry.id !== windowFrame?.accountsView,
-                        )}
-                        account={
-                          windowFrame?.accountsView ? (
-                            <AccountSwitcher
-                              platform={platform}
-                              statusOf={(id) => snapshot.state.authHealth[id]?.status}
-                              collapsed={sidebarCollapsed}
-                              selected={hostView?.id === windowFrame.accountsView}
-                              onPick={selectPlatform}
-                              onManage={() => openHostView(windowFrame.accountsView!)}
-                            />
-                          ) : undefined
-                        }
-                        hostView={hostView?.id}
-                        onHostViewChange={openHostView}
-                        combineDropViews={combineDropViews}
-                        sidebar={
-                          windowFrame
-                            ? { collapsed: sidebarCollapsed, onToggleCollapsed: toggleSidebar }
-                            : undefined
-                        }
-                      />
-
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        {/* The status strip sits above every view, so what is being farmed is
-            never more than a glance away — including from Settings, where the
-            old header hid it entirely. */}
-                        {windowFrame ? (
-                          <WindowHeader>{renderStatusStrip(true)}</WindowHeader>
-                        ) : (
-                          renderStatusStrip(false)
-                        )}
-
-                        {/* The view's title and its own controls share one row: a view hands
-            them to ViewToolbar, which moves them into the slot here. */}
-                        <div
-                          className={cn(
-                            "flex shrink-0 items-center",
-                            // Every page's title row is one height, whatever
-                            // controls it carries, so the content below
-                            // starts at the same line on every page.
-                            // A window frame's row has nothing after the
-                            // controls, so when they do not fit beside the
-                            // title they wrap onto a row of their own rather
-                            // than being clipped.
-                            windowFrame
-                              ? cn(
-                                  "min-h-[52px] flex-wrap gap-x-3 gap-y-2 px-4 pt-3",
-                                  windowContentClass,
-                                )
-                              : "gap-2 px-3 pt-2.5",
-                          )}
-                        >
-                          <h1
-                            className={cn(
-                              "font-display shrink-0 truncate font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50",
-                              windowFrame ? "text-[19px]" : "text-[15px]",
-                            )}
-                          >
-                            {viewTitle}
-                          </h1>
-                          {refreshInTitle ? (
-                            <div className="-ms-1.5 shrink-0">{refreshButton}</div>
-                          ) : null}
-                          <div
-                            ref={setToolbarSlot}
-                            data-view-toolbar
-                            className={cn(
-                              "flex min-w-0 flex-wrap items-center gap-1.5",
-                              windowFrame ? "flex-[1_1_auto]" : "flex-1",
-                            )}
-                          />
-                        </div>
-
-                        <ViewToolbarSlotContext.Provider value={toolbarSlot}>
-                          <div
-                            id="popup-platform-panel"
-                            data-scroll-panel={combinedPage ? undefined : ""}
-                            className={cn(
-                              "nice-scroll @container min-h-0 flex-1 text-zinc-700 dark:text-zinc-300",
-                              // A combined page fills the window and scrolls
-                              // each of its cards on its own.
-                              combinedPage ? "flex flex-col overflow-hidden" : "overflow-y-auto",
-                            )}
-                          >
-                            <div
-                              className={cn(
-                                "space-y-2 pt-2",
-                                windowFrame ? cn("px-4 pb-4", windowContentClass) : "px-3 pb-3",
-                                combinedPage && "flex min-h-0 flex-1 flex-col",
-                              )}
-                            >
-                              {/* The view itself is swapped outright rather than cross-faded: the
-                rail makes navigation frequent, and an exit animation would hold
-                the outgoing panel on screen every time. Notices below keep their
-                own enter/exit, which is where motion earns its place. */}
-                              <div
-                                className={cn(
-                                  combinedPage ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-3",
-                                )}
-                              >
-                                <AnimatePresence initial={false}>
-                                  {noticeSlot === "update" && updateNotice ? (
-                                    <UpdateNotice
-                                      key="update-notice"
-                                      version={updateNotice.version}
-                                      href={updateNotice.href}
-                                      onDismiss={dismissUpdateNotice}
-                                    />
-                                  ) : null}
-                                  {noticeSlot === "rate" && reviewStore ? (
-                                    <RateNudge
-                                      key="rate-nudge"
-                                      store={reviewStore}
-                                      onRate={() => answerNudge({ rateNudgeStatus: "rated" })}
-                                      onDismiss={() =>
-                                        answerNudge({ rateNudgeStatus: "dismissed" })
-                                      }
-                                    />
-                                  ) : null}
-                                  {noticeSlot === "github-star" ? (
-                                    <GithubStarNudge
-                                      key="github-star-nudge"
-                                      onStar={() =>
-                                        answerNudge({ githubStarNudgeStatus: "starred" })
-                                      }
-                                      onDismiss={() =>
-                                        answerNudge({ githubStarNudgeStatus: "dismissed" })
-                                      }
-                                    />
-                                  ) : null}
-                                  {noticeSlot === "kofi" ? (
-                                    <KofiNudge
-                                      key="kofi-nudge"
-                                      onDismiss={() => answerNudge({ kofiNudgeDismissed: true })}
-                                    />
-                                  ) : null}
-                                </AnimatePresence>
-                                {hostView ? (
-                                  <div data-host-view-panel={hostView.id}>{hostView.render()}</div>
-                                ) : view === "settings" ? (
-                                  <SettingsView
-                                    suggestions={dropCategorySuggestions}
-                                    onSearchCategories={searchCategories}
-                                    settings={settings}
-                                    onSettingsChange={updateSettings}
-                                    onExtensionEnabledChange={
-                                      adapter.requestTwitchExtensionPermission
-                                        ? setExtensionEnabled
-                                        : undefined
-                                    }
-                                    onExportCredentials={exportCredentials}
-                                    onExportSettings={exportSettings}
-                                    onImportSettings={importSettings}
-                                    onReset={resetExtension}
-                                    exportConfirmationResetKey={settingsOpenGeneration}
-                                    compatibilityRegistry={adapter.compatibilityRegistry}
-                                    compatibilityResolution={compatibilityResolution}
-                                    onOpenGames={(gamesPlatform) => {
-                                      if (gamesPlatform !== platform) selectPlatform(gamesPlatform);
-                                      changeView("games");
-                                    }}
-                                    version={adapter.version}
-                                    focusGroupId={
-                                      preview
-                                      && variantShowsPopup(initialVariant)
-                                      && initialVariant.view === "settings"
-                                        ? "general.drops"
-                                        : settingsFocus
-                                    }
-                                    showSubscriptionChoice={subscriptionChoice}
-                                  />
-                                ) : view === "activity" && !activityHistory ? (
-                                  <ActivityHostSummary
-                                    lastTickAt={snapshot.state.lastTickAt}
-                                    refresh={refreshButton}
-                                    presentation={automationPresentationByPlatform}
-                                    sessions={snapshot.state.sessions}
-                                  />
-                                ) : view === "activity" ? (
-                                  <ActivityLog
-                                    activityEvents={activityStream.events}
-                                    sessions={activitySessions}
-                                    diagnosticEvents={diagnosticStream.events}
-                                    platform={platform}
-                                    lastTickAt={snapshot.state.lastTickAt}
-                                    refresh={refreshButton}
-                                    diagnosticLogging={diagnosticLogging}
-                                    showDiagnostics={showDiagnostics}
-                                    hasMore={Boolean(
-                                      showDiagnostics
-                                        ? diagnosticStream.nextCursor
-                                        : activityStream.nextCursor,
-                                    )}
-                                    clearArmed={clearActivityArmed}
-                                    clearFailed={clearActivityFailed}
-                                    loadingMore={loadingMoreActivity}
-                                    clearing={clearingActivity}
-                                    version={adapter.version}
-                                    locale={locale}
-                                    searchQuery={diagnosticSearchQuery}
-                                    onSearchQueryChange={setDiagnosticSearchQuery}
-                                    searchingDiagnostics={Boolean(trimmedDiagnosticSearchQuery)}
-                                    onShowDiagnosticsChange={handleShowDiagnosticsChange}
-                                    onLoadMore={loadMoreActivity}
-                                    onClear={clearActivityHistory}
-                                    writeClipboard={adapter.writeClipboard}
-                                    onExportAll={
-                                      adapter.downloadFile ? exportDiagnosticsLog : undefined
-                                    }
-                                  />
-                                ) : view === "games" ? (
-                                  gamesPanel
-                                ) : view === "watchlist" ? (
-                                  // Keyed by platform so a half-typed channel cannot survive a
-                                  // platform switch and land in the other platform's list.
-                                  <IdleWatchlistPanel
-                                    key={platform}
-                                    platform={platform}
-                                    streamers={screenshotWatchlist}
-                                    cards={combinedWatchlistPage}
-                                    watchOrder={settings.platform[platform].watchSourcePriority}
-                                    onChangeOrder={() =>
-                                      changeView("settings", `${platform}.watchSourcePriority`)
-                                    }
-                                    streaks={
-                                      platform === "twitch"
-                                        ? {
-                                            enabled: new Set(
-                                              settings.platform.twitch.watchlistStreakChannels,
-                                            ),
-                                            statuses:
-                                              snapshot.state.watchStreaks?.twitch?.rows ?? {},
-                                            budgetMinutes:
-                                              settings.platform.twitch.watchStreakBudgetMinutes,
-                                            history: snapshot.state.watchStreaks?.twitch?.history,
-                                            onToggle: (username, enabled) => {
-                                              const current =
-                                                settings.platform.twitch.watchlistStreakChannels;
-                                              void updateSettings(
-                                                {
-                                                  platform: {
-                                                    twitch: {
-                                                      watchlistStreakChannels: enabled
-                                                        ? [...current, username]
-                                                        : current.filter(
-                                                            (entry) => entry !== username,
-                                                          ),
-                                                    },
-                                                  },
-                                                },
-                                                {
-                                                  tickAfterSave: true,
-                                                  tickAfterSavePlatforms: ["twitch"],
-                                                },
-                                              );
-                                            },
-                                          }
-                                        : undefined
-                                    }
-                                    onChange={(ordered) =>
-                                      updateSettings(
-                                        {
-                                          platform: {
-                                            [platform]: {
-                                              watchlistChannels: ordered.map(
-                                                (streamer) => streamer.id,
-                                              ),
-                                            },
-                                          },
-                                        },
-                                        { tickAfterSave: true, tickAfterSavePlatforms: [platform] },
-                                      )
-                                    }
-                                  />
-                                ) : view === "nopixel" || view === "fortnite" ? (
-                                  <TwitchExtensionView
-                                    providerId={view}
-                                    settings={settings}
-                                    summary={snapshot.state.twitchExtensions?.[view]}
-                                    chatPresence={snapshot.state.chatPresence?.twitch}
-                                    active={
-                                      snapshot.state.sessions.twitch.status === "watching"
-                                      && snapshot.state.sessions.twitch.watchMode === "tabless"
-                                      && snapshot.state.sessions.twitch.supplementalWatch?.id
-                                        === view
-                                    }
-                                    pending={extensionPending}
-                                    onEnabledChange={(enabled) =>
-                                      changeExtensionEnabled(view, enabled)
-                                    }
-                                    onOptionChange={(enabled) =>
-                                      void updateSettings(
-                                        view === "nopixel"
-                                          ? {
-                                              twitchExtensions: {
-                                                nopixel: { autoOpenPacks: enabled },
-                                              },
-                                            }
-                                          : {
-                                              twitchExtensions: {
-                                                fortnite: { allowTakeovers: enabled },
-                                              },
-                                            },
-                                        { tickAfterSave: true, tickAfterSavePlatforms: ["twitch"] },
-                                      )
-                                    }
-                                    onSetup={() =>
-                                      adapter.openLink(
-                                        "https://help.twitch.tv/s/article/how-to-configure-extensions",
-                                      )
-                                    }
-                                    onChangeOrder={() =>
-                                      changeView("settings", "twitch.watchSourcePriority")
-                                    }
-                                  />
-                                ) : criticalFailureReason ? (
-                                  // A flagged platform loses its lists entirely: every drops
-                                  // view would be lying about what is being farmed.
-                                  <CriticalFailurePanel
-                                    platform={platform}
-                                    reason={criticalFailureReason}
-                                    buildReport={() =>
-                                      buildFailureReport({
-                                        platform,
-                                        version: adapter.version,
-                                        userAgent:
-                                          typeof navigator === "undefined"
-                                            ? "unknown"
-                                            : navigator.userAgent,
-                                        locale,
-                                        at: new Date().toISOString(),
-                                        settings,
-                                        state: snapshot.state,
-                                        events:
-                                          reportEvents.length > 0
-                                            ? reportEvents
-                                            : activityStream.events,
-                                      })
-                                    }
-                                    onDismiss={() => {
-                                      void adapter
-                                        .send({ type: "dismissCriticalFailure", platform })
-                                        .then(() => refreshNow())
-                                        .catch(() => undefined);
-                                    }}
-                                    openLink={adapter.openLink}
-                                    writeClipboard={adapter.writeClipboard ?? (async () => false)}
-                                  />
-                                ) : view === "completed" ? (
-                                  completedPanel
-                                ) : combinedDropsPage ? (
-                                  <CombinedDropsPage
-                                    queue={queueContent}
-                                    games={gamesPanel}
-                                    completed={completedPanel}
-                                    queueCount={railCounts.queue}
-                                    gamesCount={railCounts.games}
-                                    completedCount={railCounts.completed}
-                                  />
-                                ) : (
-                                  queueContent
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </ViewToolbarSlotContext.Provider>
-                      </div>
-                    </TooltipScope>
-                  </InertDuringTour>
-                  {tour?.overlay}
-                </main>
+                {windowFrame ? (
+                  <WindowFrame
+                    {...frame}
+                    windowFrame={windowFrame}
+                    wide={wideWindow}
+                    combineDropViews={combineDropViews}
+                    combinedPage={combinedDropsPage || combinedWatchlistPage}
+                    hostView={hostView?.id}
+                    onHostViewChange={openHostView}
+                    accountStatusOf={(id) => snapshot.state.authHealth[id]?.status}
+                  />
+                ) : (
+                  <CompactFrame {...frame} onOpenInTab={adapter.openInTab} />
+                )}
               </SignInActionContext.Provider>
             </RewardLaneContext.Provider>
           </SubscriptionMarkContext.Provider>
