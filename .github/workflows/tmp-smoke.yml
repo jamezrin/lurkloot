@@ -1,0 +1,27 @@
+name: TMP macOS smoke iteration
+on:
+  push:
+    branches: [test/desktop-smoke-checks]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-arm64, runner: macos-latest }
+          - { target: macos-x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          until gh run download 48999624866 -n desktop-installers-${{ matrix.target }} -D assets; do sleep 20; done
+          node packages/desktop/scripts/smokeMacos.mjs --dmg assets/*.dmg --out smoke
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "smoke-${{ matrix.target }}", path: smoke }
