@@ -1036,9 +1036,14 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   goes through one path: hide the window, close serve's stdin, wait up to 20 s for it to save
   and exit, then kill its process tree and exit. serve runs in its own process group on Linux
   and macOS and in a job object on Windows (taskkill's tree kill when the job cannot be set up),
-  so a kill takes its cycletls helper with it. When the shell crashes, the OS closes serve's
+  so a kill takes its cycletls helper with it. On macOS, Cmd+Q, the Dock's Quit and logging out
+  end the app without asking first, so the shell stops serve in Tauri's last `Exit` event and
+  waits there. When the shell crashes, the OS closes serve's
   stdin pipe and serve saves and exits on its own; the job has no kill-on-close limit, so that
   holds on Windows too. Every exit's status goes to `serve.log`.
+- **macOS smoke test.** No maintainer has a Mac, so `scripts/smokeMacos.mjs` installs the built
+  `.dmg` on a macOS runner and drives the window, tray, login item and quitting
+  (`build-desktop-installers.yml`, not in the candidate build).
 - **Tests.** `cargo test` in `packages/desktop/src-tauri` covers the ready-line parser, the
   navigation rules, the token script, the sign-in redirect matcher and its `state` check, the shell
   settings file and the startup-launch rules, the

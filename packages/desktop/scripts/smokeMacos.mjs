@@ -95,14 +95,37 @@ function screenshot(name) {
 
 const tray = `tell application "System Events" to tell (first process whose bundle identifier is "${ID}")`;
 async function clickTray(item) {
-  // The click that opens a menu blocks until the menu closes, so it runs on its own.
-  appleScript(`${tray}
-    ignoring application responses
-      perform action "AXShowMenu" of menu bar item 1 of menu bar 2
-    end ignoring
-  end tell`);
+  // The icon has no menu until it is clicked, so it takes a real right-click where it sits.
+  const [x, y, width, height] = appleScript(`${tray}
+    set {x, y} to position of menu bar item 1 of menu bar 2
+    set {w, h} to size of menu bar item 1 of menu bar 2
+    return (x as text) & " " & y & " " & w & " " & h
+  end tell`)
+    .split(" ")
+    .map(Number);
+  jxa(`
+    ObjC.import("CoreGraphics");
+    const at = $.CGPointMake(${x + width / 2}, ${y + height / 2});
+    for (const type of [$.kCGEventRightMouseDown, $.kCGEventRightMouseUp]) {
+      $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent($(), type, at, $.kCGMouseButtonRight));
+      delay(0.1);
+    }
+  `);
   await sleep(1500);
-  appleScript(`${tray} to click menu item "${item}" of menu 1 of menu bar item 1 of menu bar 2`);
+  screenshot(`tray-${item.toLowerCase().replaceAll(" ", "-")}`);
+  try {
+    appleScript(`with timeout of 10 seconds
+      ${tray} to click menu item "${item}" of menu 1 of menu bar item 1 of menu bar 2
+    end timeout`);
+  } catch (error) {
+    // Typing an item's name selects it in an open menu.
+    console.log(`  (choosing "${item}" with the keyboard: ${error.message.split("\n").at(-2)})`);
+    appleScript(`tell application "System Events"
+      keystroke "${item}"
+      delay 0.5
+      key code 36
+    end tell`);
+  }
 }
 
 async function started({ hidden = false } = {}) {
