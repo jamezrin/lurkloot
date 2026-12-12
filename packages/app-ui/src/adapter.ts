@@ -1,4 +1,5 @@
 import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/popup-ui";
+import type { MessageAnswer } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
@@ -78,7 +79,11 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
 
   const post = async <T>(message: RuntimeMessage): Promise<T> => {
     try {
-      const answer = await client.request<{ result: T }>("POST", "/v1/session/messages", message);
+      const answer = await client.request<MessageAnswer<T>>(
+        "POST",
+        "/v1/session/messages",
+        message,
+      );
       options.onSuccess?.(message);
       return withLanguage(answer.result);
     } catch (error) {
