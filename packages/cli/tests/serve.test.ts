@@ -18,11 +18,15 @@ import {
   type ControlPlaneMessage,
   isLoopbackHost,
   resolveServeBinding,
+  SERVE_INSECURE_ENV,
   SERVE_TOKEN_ENV,
+  SERVE_TRUSTED_NETWORKS_ENV,
   ServeConfigError,
   startControlPlane,
   SUPPORTED_MESSAGE_TYPES,
+  tokenlessRefusal,
 } from "../src/runtime/controlPlane";
+import { parseTrustedNetworks } from "../src/runtime/trustedNetworks";
 import { serveLoop, startControllerControlPlane } from "../src/runtime/serve";
 import { describeCredentialHealth } from "../src/authStore";
 import { loadConfig } from "../src/config";
@@ -126,6 +130,8 @@ async function start(
   options: {
     token?: string;
     host?: string;
+    trusted?: string;
+    insecure?: true;
     settingsWritable?: boolean;
     activityHistory?: ActivityHistoryRepository;
   } = {},
@@ -140,6 +146,8 @@ async function start(
         host: options.host ?? "127.0.0.1",
         port: 0,
         ...(options.token ? { token: options.token } : {}),
+        ...(options.trusted ? { trustedNetworks: parseTrustedNetworks(options.trusted) } : {}),
+        ...(options.insecure ? { insecure: true } : {}),
       },
       logger: quiet,
       settingsWritable: options.settingsWritable ?? false,
@@ -189,6 +197,58 @@ describe("serve binding", () => {
       /at least 16/,
     );
     expect(() => resolveServeBinding({ port: 70000, env: {} })).toThrow(/--port/);
+  });
+
+  it("binds a non-loopback host with trusted networks and no token", () => {
+    const binding = resolveServeBinding({
+      host: "0.0.0.0",
+      env: { [SERVE_TRUSTED_NETWORKS_ENV]: "192.168.1.0/24, fd00::/8" },
+    });
+    expect(binding.token).toBeUndefined();
+    expect(binding.trustedNetworks?.ranges).toEqual(["192.168.1.0/24", "fd00::/8"]);
+  });
+
+  it("treats an empty list of trusted networks as none", () => {
+    const env = { [SERVE_TRUSTED_NETWORKS_ENV]: " , " };
+    expect(resolveServeBinding({ env })).toEqual({ host: "127.0.0.1", port: 8420 });
+    expect(() => resolveServeBinding({ host: "0.0.0.0", env })).toThrow(/without an access token/);
+  });
+
+  it.each([
+    "nas.local",
+    "192.168.1.0/33",
+    "192.168.1.0/",
+    "192.168.1.0/24/8",
+    "192.168.1",
+    "fe80::1%eth0",
+    "0.0.0.0/0",
+    "::/0",
+    "::ffff:192.168.1.0/120",
+    "0:0:0:0:0:FFFF:c0a8:0101",
+    "192.168.1.0/24,oops",
+  ])("refuses to start with trusted networks %s, even with a token", (value) => {
+    const env = { [SERVE_TOKEN_ENV]: TOKEN, [SERVE_TRUSTED_NETWORKS_ENV]: value };
+    expect(() => resolveServeBinding({ env })).toThrow(ServeConfigError);
+    expect(() => resolveServeBinding({ env })).toThrow(SERVE_TRUSTED_NETWORKS_ENV);
+  });
+
+  it("binds a non-loopback host with the insecure switch, over a token", () => {
+    const networks = { [SERVE_TRUSTED_NETWORKS_ENV]: "10.0.0.0/8" };
+    for (const env of [{}, { [SERVE_TOKEN_ENV]: TOKEN }, networks])
+      for (const value of ["1", "true", " TRUE "])
+        expect(
+          resolveServeBinding({ host: "0.0.0.0", env: { ...env, [SERVE_INSECURE_ENV]: value } }),
+        ).toEqual({ host: "0.0.0.0", port: 8420, insecure: true });
+  });
+
+  it("leaves the check on for an off value, and refuses any other", () => {
+    for (const value of ["", "0", "false"])
+      expect(() =>
+        resolveServeBinding({ host: "0.0.0.0", env: { [SERVE_INSECURE_ENV]: value } }),
+      ).toThrow(/without an access token/);
+    expect(() => resolveServeBinding({ env: { [SERVE_INSECURE_ENV]: "yes please" } })).toThrow(
+      SERVE_INSECURE_ENV,
+    );
   });
 
   it("recognises loopback names only", () => {
@@ -562,6 +622,127 @@ describe("control plane access", () => {
     });
     await plane.close();
     await expect(send(plane.port)).rejects.toThrow();
+  });
+});
+
+describe("trusted networks", () => {
+  const networks = parseTrustedNetworks("192.168.1.0/24 10.0.0.5 fd00::/8 fe80::/10");
+  const refusal = (remoteAddress: string | undefined, headers: Record<string, string> = {}) =>
+    tokenlessRefusal(
+      { remoteAddress, headers: { host: "192.168.1.10:8420", ...headers } },
+      networks.includes,
+    )?.code;
+
+  it("matches the peer's address", () => {
+    for (const address of [
+      "192.168.1.1",
+      "192.168.1.255",
+      "::ffff:192.168.1.20",
+      "10.0.0.5",
+      "fd12::1",
+      "fe80::1%eth0",
+    ])
+      expect(refusal(address), address).toBeUndefined();
+    for (const address of [
+      "192.168.2.1",
+      "10.0.0.6",
+      "::ffff:8.8.8.8",
+      "2001:db8::1",
+      "",
+      undefined,
+    ])
+      expect(refusal(address), address).toBe("forbidden_client");
+  });
+
+  it("reads a range written with host bits, and keeps the families apart", () => {
+    expect(parseTrustedNetworks("192.168.1.50/24").includes("192.168.1.7")).toBe(true);
+    expect(parseTrustedNetworks("::/1").includes("8.8.8.8")).toBe(false);
+    expect(parseTrustedNetworks("::/1").includes("::ffff:8.8.8.8")).toBe(false);
+  });
+
+  it.each([
+    "forwarded",
+    "via",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
+    "cf-connecting-ip",
+    "true-client-ip",
+  ])("does not trust a proxied request (%s)", (header) => {
+    expect(refusal("192.168.1.1", { [header]: "192.168.1.20" })).toBe("forbidden_client");
+  });
+
+  it("trusts only a Host no page can rebind", () => {
+    for (const host of ["192.168.1.10", "[fd00::1]:8420", "localhost:8420"])
+      expect(refusal("192.168.1.1", { host }), host).toBeUndefined();
+    for (const host of ["evil.example:8420", "nas.local", "192.168.1.10.nip.io", ""])
+      expect(refusal("192.168.1.1", { host }), host).toBe("forbidden_host");
+  });
+
+  it("lets a trusted device in without the token, and others in with it", async () => {
+    const trusted = await start({ host: "0.0.0.0", token: TOKEN, trusted: "127.0.0.0/8" });
+    expect((await postMessage(trusted.port, { type: "tickNow" })).status).toBe(200);
+    const host = "nas.local";
+    const named = await send(trusted.port, { headers: { host } });
+    expect(named.status).toBe(401);
+    expect(
+      (await send(trusted.port, { headers: { host, authorization: `Bearer ${TOKEN}` } })).status,
+    ).toBe(200);
+
+    const other = await start({ host: "0.0.0.0", token: TOKEN, trusted: "10.0.0.0/8" });
+    expect((await postMessage(other.port, { type: "tickNow" })).status).toBe(401);
+    expect(other.handleMessage).not.toHaveBeenCalled();
+  });
+
+  it("answers 403, not a token prompt, when there is no token", async () => {
+    const { port, handleMessage } = await start({ host: "0.0.0.0", trusted: "10.0.0.0/8" });
+    // This machine, as on a loopback bind.
+    expect((await send(port)).status).toBe(200);
+    const rebound = await postMessage(
+      port,
+      { type: "tickNow" },
+      { host: "evil.example", origin: "http://evil.example" },
+    );
+    expect(rebound.status).toBe(403);
+    expect(errorCode(rebound)).toBe("forbidden_host");
+    const proxied = await postMessage(port, { type: "tickNow" }, { "x-forwarded-for": "10.0.0.1" });
+    expect(proxied.status).toBe(403);
+    expect(errorCode(proxied)).toBe("forbidden_client");
+    expect(handleMessage).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a cross-origin request from a trusted device", async () => {
+    const { port } = await start({ host: "0.0.0.0", trusted: "127.0.0.0/8" });
+    const reply = await postMessage(port, { type: "tickNow" }, { origin: "https://evil.example" });
+    expect(errorCode(reply)).toBe("forbidden_origin");
+  });
+
+  it("takes nothing away from a loopback bind with no token", async () => {
+    const { port } = await start({ trusted: "10.0.0.0/8" });
+    expect((await send(port, { headers: { "x-forwarded-for": "10.0.0.1" } })).status).toBe(200);
+  });
+});
+
+describe("insecure switch", () => {
+  it("lets anyone in, by name or through a proxy, but no other site's page", async () => {
+    const { port } = await start({ host: "0.0.0.0", insecure: true });
+    const host = "nas.local";
+    const headers = { host, origin: "http://nas.local", "x-forwarded-for": "8.8.8.8" };
+    expect((await postMessage(port, { type: "tickNow" }, headers)).status).toBe(200);
+    const foreign = await postMessage(
+      port,
+      { type: "tickNow" },
+      { host, origin: "https://evil.example" },
+    );
+    expect(errorCode(foreign)).toBe("forbidden_origin");
+  });
+
+  it("keeps the Host check of a loopback bind", async () => {
+    const { port } = await start({ insecure: true });
+    expect(errorCode(await send(port, { headers: { host: "evil.example" } }))).toBe(
+      "forbidden_host",
+    );
   });
 });
 
