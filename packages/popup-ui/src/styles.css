@@ -105,7 +105,7 @@
  * dots on the rail's Twitch/Kick switch and per-row platform badges
  * (--platform-*). --accent-* are kept as aliases of ink so components need not
  * know. docs/brand.md records the rule. */
-:root, :host {
+:root, :host, [data-theme-root] {
   --ink: #0a0a0a;
   --ink-text: #0a0a0a;
   --ink-contrast: #ffffff;
@@ -161,15 +161,16 @@
   --platform-kick-text: #7bfd49;
 }
 
-:root {
+:root, [data-theme-root] {
   @variant dark {
     @apply dark-tokens;
   }
 }
 
 /* A shadow host takes the media query alone. It matches no compound such as
-   :host:not(...), which is what the dark variant would make of it, and the
-   previews drawn in a shadow root only follow the OS. */
+   :host:not(...), which is what the dark variant would make of it. Previews
+   drawn in a shadow root only follow the OS; one that can be themed carries its
+   theme on a data-theme-root element inside, which overrides these. */
 @media (prefers-color-scheme: dark) {
   :host {
     @apply dark-tokens;

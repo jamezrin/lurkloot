@@ -2204,18 +2204,25 @@ settings, settings backups and the CLI config. Unknown or mismatched IDs fall
 back independently to the corresponding Lurkloot theme. Only the bundled registry
 supplies colors and decoration names. Stored values never become CSS.
 The provider marks the document root so portalled menus inherit the theme.
-Site and store previews omit the provider and follow the system scheme.
-The site's previews sit in a shadow root, where the `dark` variant cannot match
-`:host`, so `styles.css` gives `:host` its dark tokens from the media query alone.
+Store previews and the site's read-only excerpts omit the provider and follow the
+system scheme. The site's previews sit in a shadow root, where the `dark` variant
+cannot match `:host`, so `styles.css` gives `:host` its dark tokens from the media
+query alone.
 
-Immersive themes use bundled SVG scenes and fonts. The document's
+The site's interactive demo does offer themes. It passes `Popup` a `themeRoot`: an
+element inside the shadow root, marked `data-theme-root`, that carries the theme
+in place of the document. The page keeps its own `data-theme`, which the guide
+relies on. `usePortalContainer` puts menus under that element so they match, and
+the page loads `themeFonts.css` because `@font-face` is ignored in a shadow root.
+
+Immersive themes use bundled SVG scenes and fonts. The theme root's
 `data-decoration` scopes styles to the selected theme. Picker samples use
 `data-art` to preview each scene independently. The three progress components
 share `data-ui="progress-track"` and `data-ui="progress-fill"` while each
 retains its own timing, marker positions and accessibility semantics.
 For decorations named `scene-<id>`, `collection.css` binds the same local
 `scenes/<id>.svg`, frame edges and progress fill to the preview and active
-theme. Theme-specific selectors stay within the popup document. New artwork
+theme. Theme-specific selectors stay within the popup. New artwork
 must be self-contained, with no external references.
 The navigation owns the scene. Its links scroll above a separate footer
 so the background stays continuous behind the sidebar toggle.
