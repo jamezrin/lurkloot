@@ -218,8 +218,7 @@ export interface PopupWindowFrame {
   storage?: Pick<Storage, "getItem" | "setItem">;
   // The host view that manages accounts. With it the foot of the sidebar
   // carries an account block for the platform shown, whose menu lists the
-  // accounts and opens that view, in place of the view's own rail entry and
-  // of the platform switch.
+  // accounts and opens that view, in place of the view's own rail entry.
   accountsView?: string;
 }
 
