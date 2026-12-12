@@ -3,7 +3,6 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
-  Flame,
   Gift,
   ListChecks,
   RotateCcw,
@@ -23,7 +22,6 @@ export const WATCH_SOURCE_NAME_KEYS: Record<WatchSourceId, string> = {
   nopixel: "watchSourceNoPixel",
   fortnite: "watchSourceFortnite",
   alienware: "watchSourceAlienware",
-  watch_streaks: "watchSourceWatchStreaks",
   watchlist: "watchSourceWatchlist",
 };
 
@@ -36,7 +34,6 @@ const WATCH_SOURCE_ICONS: Record<
   nopixel: Gift,
   fortnite: Sparkles,
   alienware: Coins,
-  watch_streaks: Flame,
   watchlist: Eye,
 };
 

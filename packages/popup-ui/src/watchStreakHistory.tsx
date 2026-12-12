@@ -1,11 +1,10 @@
 import React from "react";
-import { AlertTriangle, Flame, Plus } from "lucide-react";
+import { AlertTriangle, Flame } from "lucide-react";
 import type {
   PlatformAuthHealth,
-  WatchSourceId,
   WatchStreakDayOutcome,
+  WatchStreakDefault,
   WatchStreakList,
-  WatchStreakRowStatus,
 } from "@lurkloot/shared/models";
 import {
   channelStreakRun,
@@ -15,160 +14,192 @@ import {
   summarizeWatchStreakHistory,
   type WatchStreakHistory,
 } from "@lurkloot/shared/watchStreakHistory";
+import {
+  WATCH_STREAK_DEFAULTS,
+  type WatchStreakChoice,
+  type WatchStreakRow,
+  type WatchStreakRowStatus,
+} from "@lurkloot/shared/watchStreaks";
 import { I18nContext, useT } from "./context";
-import { cn, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
+import { Segmented } from "./controls";
+import { cn, CompactRow, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
-import { WatchSourcePlace } from "./watchSourcePriority";
 
-// The Watchlist's Streaks tab (#897): twelve weeks of payouts as a heatmap
-// beside the day runs, then each maintained channel's last two weeks and its
-// run, and the Watchlist channels that could keep one. Only the count beside a
-// channel's name is the platform's own (#1272). Everything else is what Lurkloot
-// itself saw, so the copy never calls those numbers the platform's count.
+// The Watchlist's Streaks tab: which streaks are kept by default, the account's
+// own streaks with a flame each (#1272), then twelve weeks of what Lurkloot saw
+// as a heatmap (#897). The counts in the rows are the platform's. The history is
+// Lurkloot's own record, so its copy never calls those numbers the platform's.
 
 const HEATMAP_WEEKS = 12;
 const STRIP_DAYS = 14;
 
-/** Watch-streak maintenance on the Watchlist (#897). Only offered where the
- * platform maintains streaks (Twitch). */
+export const WATCH_STREAK_DEFAULT_KEYS: Readonly<Record<WatchStreakDefault, string>> = {
+  picked: "watchStreakDefaultPicked",
+  watchlist: "watchStreakDefaultWatchlist",
+  all: "watchStreakDefaultAll",
+};
+
+/** Watch streaks on the Watchlist. Only offered where the platform's settings
+ * have them. */
 export interface IdleWatchlistStreaks {
-  // Rows the user opted in, lowercased.
-  enabled: ReadonlySet<string>;
-  // The last tick's status per opted-in row.
-  statuses: Readonly<Record<string, WatchStreakRowStatus>>;
-  // The watch budget an attempt gets (Advanced settings), for the hint.
-  budgetMinutes: number;
-  // What Lurkloot saw of each maintained channel, per day.
+  // What the user chose, read the same way the engine reads it.
+  choice: WatchStreakChoice;
+  // Undefined while the platform's list cannot be read.
+  rows?: readonly WatchStreakRow[];
+  // What Lurkloot saw of each channel, per day.
   history?: WatchStreakHistory;
-  // The platform's own streak count per channel it lists, keyed by lowercase
-  // login (watchStreakCounts).
-  counts: Readonly<Record<string, number>>;
-  onToggle(username: string, enabled: boolean): void;
+  onToggle(login: string, kept: boolean): void;
+  onDefaultChange(value: WatchStreakDefault): void;
 }
 
-/** The platform's streak counts by login. Empty when the list is another
- * account's or the viewer is signed out. A probe that could not tell who is
- * signed in keeps the last list. */
-export function watchStreakCounts(
+/** The list when it is the signed-in account's. A probe that could not tell who
+ * is signed in keeps the last one. */
+export function signedInStreakList(
   list: WatchStreakList | undefined,
   auth: PlatformAuthHealth,
-): Record<string, number> {
-  if (!list || auth.status === "missing_credentials" || auth.status === "invalid_credentials")
-    return {};
-  if (auth.accountId !== undefined && auth.accountId !== list.accountId) return {};
-  return Object.fromEntries(list.entries.map(({ login, count }) => [login, count]));
+): WatchStreakList | undefined {
+  if (auth.status === "missing_credentials" || auth.status === "invalid_credentials")
+    return undefined;
+  return auth.accountId === undefined || auth.accountId === list?.accountId ? list : undefined;
+}
+
+/** The "Keep streaks on" setting, the same one as in Settings. */
+export function WatchStreakDefaultField({
+  streaks,
+}: {
+  streaks: IdleWatchlistStreaks;
+}): React.ReactElement {
+  const t = useT();
+  return (
+    <div data-watch-streak-default className="space-y-1 px-1 pb-1">
+      <div className="text-body font-semibold text-zinc-700 dark:text-zinc-200">
+        {t("watchStreakDefaultTitle")}
+      </div>
+      <Segmented<WatchStreakDefault>
+        label={t("watchStreakDefaultTitle")}
+        value={streaks.choice.watchStreakDefault}
+        itemAttribute="data-watch-streak-default-option"
+        options={WATCH_STREAK_DEFAULTS.map((value) => ({
+          value,
+          label: t(WATCH_STREAK_DEFAULT_KEYS[value]),
+        }))}
+        onChange={streaks.onDefaultChange}
+      />
+      <p className="text-meta text-zinc-400 dark:text-zinc-500">
+        {t("watchStreakDefaultDescription")}
+      </p>
+    </div>
+  );
 }
 
 export function WatchStreaksTab({
   streaks,
-  channels,
-  watchOrder,
-  onChangeOrder,
+  setting = true,
   onShowChannels,
   fill = false,
-  now,
+  now = Date.now(),
 }: {
   streaks: IdleWatchlistStreaks;
-  // Every Watchlist channel, lowercased, in Watchlist order.
-  channels: readonly string[];
-  watchOrder?: readonly WatchSourceId[];
-  onChangeOrder?(): void;
+  // Whether the setting is drawn here rather than by the caller.
+  setting?: boolean;
   onShowChannels(): void;
-  // Without channels, the prompt to add one takes the whole card.
+  // Without rows, the prompt to add a channel takes the whole card.
   fill?: boolean;
   now?: number;
 }): React.ReactElement {
   const t = useT();
-  const maintained = channels.filter((channel) => streaks.enabled.has(channel));
-  const available = channels.filter((channel) => !streaks.enabled.has(channel));
-  const noChannels = (
+  const { rows, history, onToggle } = streaks;
+  const empty = rows?.length === 0;
+  const prompt = (
     <EmptyPanel fill={fill}>
       <EmptyPanelAction
-        message={t("watchStreaksNoChannels")}
+        message={t("watchStreaksEmpty")}
         label={t("watchStreaksAddChannels")}
         onClick={onShowChannels}
         attributes={{ "data-watch-streaks-show-channels": "" }}
       />
     </EmptyPanel>
   );
-  if (fill && channels.length === 0) return noChannels;
+  if (fill && empty && !hasAnyDay(history)) return prompt;
   return (
     <div data-watch-streaks-tab className="space-y-2">
-      {watchOrder && onChangeOrder && maintained.length > 0 ? (
-        <WatchSourcePlace
-          source="watch_streaks"
-          order={watchOrder}
-          onChangeOrder={onChangeOrder}
-          named
-        />
-      ) : null}
-
-      {maintained.length > 0 ? (
-        <WatchStreakHistoryCard
-          history={streaks.history}
-          channels={maintained}
-          statuses={streaks.statuses}
-          counts={streaks.counts}
-          onToggle={streaks.onToggle}
-          now={now}
-        />
-      ) : channels.length > 0 ? (
-        <EmptyPanel>{t("watchStreaksNone")}</EmptyPanel>
-      ) : null}
-
-      {channels.length === 0 ? (
-        noChannels
-      ) : available.length > 0 ? (
-        <div data-watch-streaks-available className="space-y-1.5 pt-1">
-          <div className="flex items-center gap-2">
-            <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">
-              {t("watchStreaksAvailableTitle")}
-            </span>
-            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {available.map((channel) => (
-              <button
-                key={channel}
-                type="button"
-                data-watch-streaks-add={channel}
-                aria-label={t("watchlistStreakToggle", channel)}
-                onClick={() => streaks.onToggle(channel, true)}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--surface-edge)] bg-white px-2.5 py-1 text-body font-medium text-zinc-700 transition-colors outline-none hover:border-orange-500/50 hover:text-orange-600 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:bg-zinc-900 dark:text-zinc-200 dark:hover:text-orange-400"
-              >
-                <Plus size={11} aria-hidden />
-                {channel}
-              </button>
+      {setting ? <WatchStreakDefaultField streaks={streaks} /> : null}
+      {rows === undefined ? (
+        <EmptyPanel>
+          <span data-watch-streaks-unavailable>{t("watchStreaksUnavailable")}</span>
+        </EmptyPanel>
+      ) : empty ? (
+        prompt
+      ) : (
+        <>
+          <ul
+            data-watch-streak-rows
+            // A long list scrolls by itself, so the setting above it and the
+            // history under it stay close.
+            className="nice-scroll max-h-[22rem] space-y-1.5 overflow-y-auto"
+          >
+            {rows.map((row) => (
+              <StreakRow key={row.login} row={row} onToggle={onToggle} />
             ))}
-          </div>
-        </div>
+          </ul>
+          <p
+            data-watch-streaks-hint
+            className="flex items-start gap-1 px-1 text-meta text-zinc-400 dark:text-zinc-500"
+          >
+            <Flame size={10} aria-hidden className="mt-px shrink-0 text-orange-500" />
+            {t("watchStreaksHint")}
+          </p>
+        </>
+      )}
+      {hasAnyDay(history) || rows?.some(({ kept }) => kept) ? (
+        <WatchStreakHistoryCard history={history} now={now} />
       ) : null}
-
-      <p
-        data-watchlist-streak-hint
-        className="flex items-start gap-1 px-1 text-meta text-zinc-400 dark:text-zinc-500"
-      >
-        <Flame size={10} aria-hidden className="mt-px shrink-0 text-orange-500" />
-        {t("watchlistStreakHint", String(streaks.budgetMinutes))}
-      </p>
     </div>
+  );
+}
+
+function StreakRow({
+  row: { login, displayName, imageUrl, count, kept, status },
+  onToggle,
+}: {
+  row: WatchStreakRow;
+  onToggle: IdleWatchlistStreaks["onToggle"];
+}): React.ReactElement {
+  const t = useT();
+  const { locale } = React.useContext(I18nContext);
+  const name = displayName ?? login;
+  return (
+    <li data-watch-streak-row={login}>
+      <CompactRow
+        avatar={name.slice(0, 2).toUpperCase()}
+        avatarImageUrl={imageUrl}
+        avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
+        title={name}
+        subtitle={
+          count > 0
+            ? t("watchStreakCount", new Intl.NumberFormat(locale.replace(/_/g, "-")).format(count))
+            : t("watchStreakNew")
+        }
+        trailing={
+          <span className="flex shrink-0 items-center gap-1.5">
+            <WatchStreakStatus status={status} />
+            <WatchStreakToggle
+              name={name}
+              enabled={kept}
+              onToggle={(enabled) => onToggle(login, enabled)}
+            />
+          </span>
+        }
+      />
+    </li>
   );
 }
 
 export function WatchStreakHistoryCard({
   history,
-  channels,
-  statuses,
-  counts,
-  onToggle,
   now = Date.now(),
 }: {
   history: WatchStreakHistory | undefined;
-  // Maintained channels, lowercased, in Watchlist order.
-  channels: readonly string[];
-  statuses: Readonly<Record<string, WatchStreakRowStatus>>;
-  counts: Readonly<Record<string, number>>;
-  onToggle?(username: string, enabled: boolean): void;
   now?: number;
 }): React.ReactElement {
   const t = useT();
@@ -182,6 +213,16 @@ export function WatchStreakHistoryCard({
     day: "numeric",
     month: "short",
   });
+  // The channels the strips have something to show for, the last one seen first.
+  const firstDay = shiftDayKey(today, 1 - STRIP_DAYS);
+  const channels = Object.entries(history ?? {})
+    .map(([channel, days]) => ({ channel, last: Object.keys(days).sort().at(-1) ?? "" }))
+    .filter(({ last }) => last >= firstDay)
+    .sort(
+      (left, right) =>
+        right.last.localeCompare(left.last) || left.channel.localeCompare(right.channel),
+    )
+    .map(({ channel }) => channel);
   const formatDay = (key: string) => dayFormat.format(dayKeyToDate(key));
 
   return (
@@ -242,12 +283,9 @@ export function WatchStreakHistoryCard({
                 key={channel}
                 channel={channel}
                 days={history?.[channel]}
-                status={statuses[channel]}
-                count={counts[channel]}
                 today={today}
                 formatDay={formatDay}
                 formatNumber={(value) => number.format(value)}
-                onToggle={onToggle ? (enabled) => onToggle(channel, enabled) : undefined}
               />
             ))}
           </ul>
@@ -290,12 +328,11 @@ function Stat({
 }
 
 const WATCH_STREAK_STATUS = {
-  pending: { key: "watchStreakPending", tone: "outline" },
-  watching: { key: "watchStreakWatching", tone: "accent" },
-  credited: { key: "watchStreakCredited", tone: "live" },
+  keeping: { key: "watchStreakKeeping", tone: "accent" },
+  due: { key: "watchStreakDue", tone: "outline" },
+  counted: { key: "watchStreakCounted", tone: "live" },
+  offline: { key: "watchStreakOffline", tone: "muted" },
   not_confirmed: { key: "watchStreakNotConfirmed", tone: "warning" },
-  playback_failed: { key: "watchStreakPlaybackFailed", tone: "warning" },
-  unavailable: { key: "watchStreakUnavailable", tone: "muted" },
 } as const satisfies Record<
   WatchStreakRowStatus,
   { key: string; tone: "outline" | "accent" | "live" | "warning" | "muted" }
@@ -305,13 +342,13 @@ function WatchStreakStatus({ status }: { status: WatchStreakRowStatus }): React.
   const t = useT();
   const { key, tone } = WATCH_STREAK_STATUS[status];
   return (
-    <span data-watchlist-streak-status={status} className="flex">
+    <span data-watch-streak-status={status} className="flex">
       <Pill tone={tone}>{t(key)}</Pill>
     </span>
   );
 }
 
-/** The flame switch that opts a Watchlist channel in or out of streaks. */
+/** The flame switch that keeps a channel's streak or leaves it. */
 export function WatchStreakToggle({
   name,
   enabled,
@@ -434,85 +471,49 @@ const CELL_KEY = {
 function ChannelStrip({
   channel,
   days,
-  status,
-  count,
   today,
   formatDay,
   formatNumber,
-  onToggle,
 }: {
   channel: string;
   days: Readonly<Record<string, WatchStreakDayOutcome>> | undefined;
-  status: WatchStreakRowStatus | undefined;
-  // The platform's own streak count, when it lists this channel.
-  count: number | undefined;
   today: string;
   formatDay(key: string): string;
   formatNumber(value: number): string;
-  onToggle?(enabled: boolean): void;
 }): React.ReactElement {
   const t = useT();
   const { run, atRisk } = channelStreakRun(days);
   const strip = Array.from({ length: STRIP_DAYS }, (_, index) =>
     shiftDayKey(today, index - (STRIP_DAYS - 1)),
   );
-  const watching = status === "watching";
   return (
     <li data-watch-streak-channel={channel} className="flex items-center gap-2 py-1.5">
-      <span className="flex w-28 shrink-0 flex-col items-start gap-0.5">
-        <span className="flex max-w-full items-center gap-1">
-          <span
-            className={cn(
-              "truncate text-body font-medium",
-              atRisk ? "text-rose-600 dark:text-rose-400" : "text-zinc-700 dark:text-zinc-200",
-            )}
-          >
-            {channel}
-          </span>
-          {count === undefined ? null : (
-            // Violet, so it is not taken for the orange run, which is Lurkloot's.
-            <Tip label={t("watchStreakCount", formatNumber(count))}>
-              <span
-                data-watch-streak-count
-                role="img"
-                aria-label={t("watchStreakCount", formatNumber(count))}
-                className="shrink-0 rounded bg-violet-500/12 px-1 text-meta font-semibold text-violet-600 tabular dark:text-violet-400"
-              >
-                {formatNumber(count)}
-              </span>
-            </Tip>
-          )}
-        </span>
-        <WatchStreakStatus status={status ?? "pending"} />
+      <span
+        className={cn(
+          "w-28 shrink-0 truncate text-body font-medium",
+          atRisk ? "text-rose-600 dark:text-rose-400" : "text-zinc-700 dark:text-zinc-200",
+        )}
+      >
+        {channel}
       </span>
       <span className="flex min-w-0 flex-1 gap-[2px]">
         {strip.map((key) => {
           const outcome = days?.[key];
-          const live = key === today && !outcome && watching;
           return (
             <Tip
               key={key}
-              label={t(
-                outcome
-                  ? CELL_KEY[outcome]
-                  : live
-                    ? "watchStreakWatching"
-                    : "watchStreakHistoryCellNone",
-                formatDay(key),
-              )}
+              label={t(outcome ? CELL_KEY[outcome] : "watchStreakHistoryCellNone", formatDay(key))}
             >
               <span
                 data-day={key}
-                data-outcome={outcome ?? (live ? "watching" : "none")}
+                data-outcome={outcome ?? "none"}
                 className={cn(
                   "h-3 min-w-0 flex-1 rounded-[3px]",
                   outcome === "credited"
                     ? "bg-orange-500"
                     : outcome === "missed"
                       ? "bg-rose-500/60"
-                      : live
-                        ? "bg-[repeating-linear-gradient(135deg,rgb(249_115_22/0.55)_0_3px,rgb(249_115_22/0.2)_3px_6px)]"
-                        : "bg-zinc-100 dark:bg-zinc-800",
+                      : "bg-zinc-100 dark:bg-zinc-800",
                   key === today && "ring-1 ring-orange-500/70",
                 )}
               />
@@ -539,7 +540,6 @@ function ChannelStrip({
           {formatNumber(run)}
         </span>
       </Tip>
-      {onToggle ? <WatchStreakToggle name={channel} enabled onToggle={onToggle} /> : null}
     </li>
   );
 }

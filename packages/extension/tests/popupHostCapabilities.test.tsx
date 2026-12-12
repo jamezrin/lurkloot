@@ -129,7 +129,6 @@ describe("popup host capabilities", () => {
     expect(container.querySelector('button[data-view="fortnite"]')).not.toBeNull();
     expect(container.querySelector('button[data-view="alienware"]')).not.toBeNull();
     expect(shownSources(container)).toEqual([
-      "watch_streaks",
       "drops",
       "nopixel",
       "fortnite",
@@ -154,7 +153,7 @@ describe("popup host capabilities", () => {
     expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
     expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
     expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
-    expect(shownSources(container)).toEqual(["watch_streaks", "drops", "watchlist"]);
+    expect(shownSources(container)).toEqual(["drops", "watchlist"]);
 
     // What the CLI does support is still there, the language among it.
     expect(text).toContain("[settingsLanguageTitle]");
@@ -222,7 +221,6 @@ describe("watch order with hidden sources", () => {
 
   it("keeps hidden sources in place when a listed one moves past them", () => {
     const { container, onChange } = mountOrder([
-      "watch_streaks",
       "drops",
       "nopixel",
       "fortnite",
@@ -230,13 +228,12 @@ describe("watch order with hidden sources", () => {
       "watchlist",
     ]);
 
-    expect(shownSources(container)).toEqual(["watch_streaks", "drops", "watchlist"]);
+    expect(shownSources(container)).toEqual(["drops", "watchlist"]);
     // The last listed row cannot move down, though hidden rows follow none.
     expect(moveButton(container, "watchlist", 1).disabled).toBe(true);
 
     act(() => moveButton(container, "watchlist", 0).click());
     expect(onChange).toHaveBeenCalledWith([
-      "watch_streaks",
       "watchlist",
       "nopixel",
       "fortnite",
