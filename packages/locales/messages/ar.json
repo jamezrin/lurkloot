@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "المظهر"
   },
+  "themeClassic": {
+    "message": "كلاسيكية"
+  },
+  "themeImmersive": {
+    "message": "غامرة"
+  },
   "themeSystem": {
     "message": "اتّباع النظام"
   },

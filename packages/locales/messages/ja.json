@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "外観"
   },
+  "themeClassic": {
+    "message": "クラシック"
+  },
+  "themeImmersive": {
+    "message": "イマーシブ"
+  },
   "themeSystem": {
     "message": "システムに従う"
   },

@@ -630,6 +630,18 @@ describe("window shell", () => {
     expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
   });
 
+  it("exposes the same card and progress styling hooks in both frames", async () => {
+    for (const windowFrame of [undefined, SHELL]) {
+      const { container } = await mount({ windowFrame });
+      expect(container.querySelector('[data-ui="header"]')).not.toBeNull();
+      const campaign = container.querySelector('[data-ui="campaign"]')!;
+      expect(campaign.querySelector('[data-ui="progress-track"]')).not.toBeNull();
+      expect(campaign.querySelector('[data-ui="progress-fill"]')).not.toBeNull();
+      act(() => root?.unmount());
+      root = undefined;
+    }
+  });
+
   it("keeps the toggle outside the scrolling links on one continuous rail background", async () => {
     const { container } = await mount({ windowFrame: SHELL });
     const rail = container.querySelector("#window-sidebar")!;

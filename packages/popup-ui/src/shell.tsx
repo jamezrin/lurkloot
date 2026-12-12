@@ -562,6 +562,7 @@ function NavButton({
     <button
       type="button"
       aria-label={label}
+      data-ui="nav-item"
       aria-current={selected ? "page" : undefined}
       {...attributes}
       onClick={onClick}

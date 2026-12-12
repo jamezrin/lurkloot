@@ -313,6 +313,8 @@ export function CampaignCard({
 
   return (
     <article
+      data-ui="campaign"
+      data-emphasized={emphasized || undefined}
       className={cn(
         "overflow-hidden rounded-[10px] border bg-white transition-shadow dark:bg-zinc-900",
         emphasized ? "border-[var(--ink)]" : "border-zinc-200 dark:border-zinc-800",
@@ -359,6 +361,7 @@ export function CampaignCard({
               it still toggles the row, like the rest of the row's content. */}
           <div
             onClick={onToggle}
+            data-ui="thumbnail"
             className="pointer-events-auto relative flex h-9 w-9 shrink-0 items-end overflow-hidden rounded-lg shadow-inner"
           >
             <ImageWithFallback
@@ -392,7 +395,10 @@ export function CampaignCard({
                   className="shrink-0 fill-current text-amber-500 dark:text-amber-400"
                 />
               ) : null}
-              <span className="min-w-0 truncate text-title font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
+              <span
+                data-ui="campaign-title"
+                className="min-w-0 truncate text-title font-semibold leading-tight text-zinc-900 dark:text-zinc-50"
+              >
                 {campaign.title}
               </span>
               {flags.map((flag) => (
@@ -920,7 +926,10 @@ function CampaignProgress({
         className="pointer-events-auto mt-1 flex items-center gap-2"
       >
         <div className="relative h-[11px] min-w-0 flex-1">
-          <span className="absolute inset-x-0 top-[3px] h-[5px] rounded-full bg-zinc-200 dark:bg-zinc-800" />
+          <span
+            data-ui="progress-track"
+            className="absolute inset-x-0 top-[3px] h-[5px] rounded-full bg-zinc-200 dark:bg-zinc-800"
+          />
           {/* What the campaign ends before the viewing can reach. */}
           {reachable !== undefined ? (
             <span
@@ -930,6 +939,8 @@ function CampaignProgress({
             />
           ) : null}
           <span
+            data-ui="progress-fill"
+            data-started={timeline.progress > 0 || undefined}
             className="absolute start-0 top-[3px] h-[5px] rounded-full bg-[var(--ink)]"
             style={{ width: `${timeline.progress * 100}%` }}
           />
@@ -1560,6 +1571,7 @@ function RewardTile({
     ) : null;
   return (
     <div
+      data-ui="reward"
       data-reward-missed={lost || undefined}
       data-reward-badge={reward.badge ? "" : undefined}
       className={cn(
@@ -1570,6 +1582,7 @@ function RewardTile({
       )}
     >
       <div
+        data-ui="reward-slot"
         className={cn(
           "relative mb-2 flex h-[68px] items-center justify-center overflow-hidden rounded-lg bg-zinc-50 dark:bg-zinc-800/40",
           lost && "opacity-50 grayscale",
@@ -1595,7 +1608,10 @@ function RewardTile({
           }
         />
         {done && (
-          <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white">
+          <span
+            data-ui="earned"
+            className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white"
+          >
             <Check size={11} strokeWidth={3} />
           </span>
         )}

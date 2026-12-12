@@ -48,6 +48,13 @@ it("persists both choices locally, follows OS changes and cleans up the document
   const doc = document.documentElement;
   try {
     await render("first");
+    const groups = container.querySelectorAll("details:last-of-type section");
+    expect(groups[0]?.querySelector("[data-art]")).toBeNull();
+    expect(
+      Array.from(groups[1]!.querySelectorAll("[data-art]"), (node) =>
+        node.getAttribute("data-art"),
+      ),
+    ).toEqual(["sunset", "blocks", "industrial"]);
     await click("Catppuccin Latte");
     await click("Vice City");
     expect(doc.dataset.theme).toBe("latte");

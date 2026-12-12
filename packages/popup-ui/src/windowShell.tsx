@@ -249,6 +249,7 @@ export function useSidebarCollapsed(
 export function WindowHeader({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
     <header
+      data-ui="header"
       data-window-header
       className="flex min-h-[60px] shrink-0 items-center border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
     >

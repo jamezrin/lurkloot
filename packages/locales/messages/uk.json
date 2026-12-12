@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "Вигляд"
   },
+  "themeClassic": {
+    "message": "Класичні"
+  },
+  "themeImmersive": {
+    "message": "Імерсивні"
+  },
   "themeSystem": {
     "message": "Слідувати системі"
   },

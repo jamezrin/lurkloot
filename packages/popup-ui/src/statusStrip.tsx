@@ -56,6 +56,7 @@ export function StatusStrip({
 
   return (
     <div
+      data-ui={inHeader ? undefined : "header"}
       data-tour="status-strip"
       className={
         inHeader
@@ -242,8 +243,12 @@ function WatchingLines({
         ) : null}
       </div>
       {rewardProgress != null ? (
-        <div className="mt-1 h-[3px] max-w-[260px] overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+        <div
+          data-ui="progress-track"
+          className="mt-1 h-[3px] max-w-[260px] overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+        >
           <div
+            data-ui="progress-fill"
             className="h-full rounded-full bg-[var(--accent)]"
             style={{ width: `${Math.min(100, rewardProgress)}%` }}
           />

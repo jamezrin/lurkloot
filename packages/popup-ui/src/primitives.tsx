@@ -141,6 +141,7 @@ export function Toggle({
   const small = size === "sm";
   return (
     <Switch.Root
+      data-ui="switch"
       checked={checked}
       onCheckedChange={(value) => void onChange(value)}
       disabled={disabled}
@@ -452,6 +453,7 @@ export function ProgressBar({
   const fillsIn = React.useContext(PresenceContext)?.initial !== false;
   return (
     <div
+      data-ui="progress-track"
       className={cn(
         "w-full overflow-hidden bg-zinc-200/70 dark:bg-zinc-700/60",
         edge ? "h-[2px]" : "rounded-full",
@@ -460,6 +462,7 @@ export function ProgressBar({
     >
       <div
         data-progress-fill=""
+        data-ui="progress-fill"
         className={cn(
           "lurk-progress h-full w-full",
           fillsIn && "lurk-progress-in",

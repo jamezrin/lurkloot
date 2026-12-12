@@ -650,6 +650,12 @@
   "themeAppearance": {
     "message": "रूप-रंग"
   },
+  "themeClassic": {
+    "message": "क्लासिक"
+  },
+  "themeImmersive": {
+    "message": "इमर्सिव"
+  },
   "themeSystem": {
     "message": "सिस्टम का पालन करें"
   },

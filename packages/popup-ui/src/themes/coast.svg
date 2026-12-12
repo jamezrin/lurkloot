@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="600" viewBox="0 0 220 600" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#085467"/><stop offset=".29" stop-color="#448e9e"/>
+      <stop offset=".48" stop-color="#e08588"/><stop offset=".62" stop-color="#ffac71"/>
+      <stop offset=".62" stop-color="#297c83"/><stop offset=".85" stop-color="#0b394a"/><stop offset="1" stop-color="#08222d"/>
+    </linearGradient>
+    <radialGradient id="haze"><stop stop-color="#ffdb8d"/><stop offset="1" stop-color="#ff9474" stop-opacity="0"/></radialGradient>
+    <pattern id="floors" width="6" height="7" patternUnits="userSpaceOnUse"><path fill="#ffc187" opacity=".55" d="M1 1h3v2H1z"/></pattern>
+    <path id="frond" d="M0 0Q35-29 66 8Q55 3 48 3l-5-6 2 6-7-2-4-7 1 7-5-1-5-6 2 6-10-1-4-3 1 4Z"/>
+    <g id="crown" fill="#062832">
+      <use href="#frond" transform="rotate(-45)"/><use href="#frond" transform="rotate(-9)"/>
+      <use href="#frond" transform="rotate(32) scale(.93)"/><use href="#frond" transform="rotate(64) scale(.8)"/>
+      <use href="#frond" transform="scale(-1 1) rotate(-23)"/><use href="#frond" transform="scale(-1 1) rotate(28)"/>
+      <use href="#frond" transform="scale(-1 1) rotate(61) scale(.74)"/>
+    </g>
+    <path id="towers" d="M0 370v-65h17v24h13v-48h18v6h6v45h8v-19h16v33h12v-67h5v-8h14v8h5v74h13v-31h9v-9h12v44h9v-14h14v-41h6v-8h20v48h5v-73h18v101Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h220v600H0z"/>
+  <circle cx="149" cy="292" r="115" fill="url(#haze)"/>
+  <circle cx="149" cy="292" r="24" fill="#ffe5aa"/>
+  <path fill="#ffd7b1" opacity=".48" d="M0 241l72 3 26 6-98-3zm113 19 107-8v4zm16 44 91-6v8z"/>
+  <path fill="#915778" d="M0 364v-28h29v-29h29v-39h12v45h14v-12h13v37h21v-13h12v-20h10v45h20v-24h25v-51h12v43h23v46Z"/>
+  <use href="#towers" fill="#234457"/><use href="#towers" fill="url(#floors)"/>
+  <path stroke="#102f42" stroke-width="5" d="M0 363h220M0 371h220"/>
+  <path fill="#ffb182" opacity=".85" d="M97 375h102l-63 3 41 2-60 2 38 3-32 2 49 1-32 4 18 2-35 2 32 2-9 5-12-2 8-3-54-4 30-4-18-6 20-2Z"/>
+  <path stroke="#65c6bd" opacity=".55" d="M0 382h60m5 7h30m70 9h55m-85 13h35m-136 4h73m-16 9h32m53 7h44m-150 9h25m-74-37h45"/>
+  <path fill="#062832" d="M4 492Q46 331 35 218Q55 333 21 492Zm216-40q-39-95-26-219-6 120 26 180Z"/>
+  <use href="#crown" transform="translate(36 221) scale(1.38)"/><use href="#crown" transform="translate(194 235) scale(.84)"/>
+  <path fill="#072632" d="M0 406l16 16 24-7 8 15 26-9 10 14 29-8 12 11 29-1 16-17 22 5 28-23v198H0Z"/>
+  <path fill="#184f50" d="M0 464l61 20-41-32 68 23-61-48 18 26-45-21zm220-39-49 42 17-26-56 43 88-25Z"/>
+</svg>
