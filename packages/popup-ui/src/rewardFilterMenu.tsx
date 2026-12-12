@@ -317,7 +317,7 @@ function RewardKindsGrid({
                 </th>
               );
             })}
-            {ordering ? <td className="w-4" /> : null}
+            {canOrder ? <td className="w-4" /> : null}
           </tr>
         </thead>
         <tbody>
@@ -400,10 +400,12 @@ function RewardKindsGrid({
                     </td>
                   );
                 })}
-                {ordering ? (
+                {canOrder ? (
+                  // The column keeps its size while ordering is off, so the
+                  // grid does not shift when the arrows come and go.
                   <td className="align-middle">
-                    <div className="flex flex-col items-center" data-reward-kind-order={kind}>
-                      {(["up", "down"] as const).map((direction) => {
+                    <div className="flex h-7 flex-col items-center" data-reward-kind-order={kind}>
+                      {(ordering ? (["up", "down"] as const) : []).map((direction) => {
                         const index = available.indexOf(kind);
                         const label = t(
                           direction === "up" ? "rewardKindOrderMoveUp" : "rewardKindOrderMoveDown",
@@ -458,9 +460,24 @@ function RewardKindsGrid({
               onChange={(value) => onChange(withKindOrder(filter, platform, value))}
             />
           </div>
-          <p className={HINT_CLASS}>
-            {t(ordering ? "rewardKindOrderOnHint" : "rewardKindOrderOffHint")}
-          </p>
+          {/* Both hints share one cell, so the menu keeps the taller one's
+              height whichever is showing. */}
+          <div className="grid">
+            {([true, false] as const).map((on) => (
+              <p
+                key={String(on)}
+                aria-hidden={on !== ordering || undefined}
+                data-reward-kind-order-hint={on ? "on" : "off"}
+                className={cn(
+                  HINT_CLASS,
+                  "col-start-1 row-start-1",
+                  on !== ordering && "invisible",
+                )}
+              >
+                {t(on ? "rewardKindOrderOnHint" : "rewardKindOrderOffHint")}
+              </p>
+            ))}
+          </div>
           <span aria-live="polite" className="sr-only" data-reward-kind-order-status="">
             {announcement}
           </span>
@@ -659,23 +676,24 @@ export function RewardFilterMenu({
             )}
           >
             {fields}
-            {narrowed ? (
-              <div className="flex justify-end border-t border-zinc-200 pt-1.5 dark:border-zinc-800">
-                <button
-                  type="button"
-                  data-reward-filter-reset=""
-                  // Reset clears everything the button names: the unlinked
-                  // mode too.
-                  onClick={() => {
-                    onChange(defaultRewardFilter(platform));
-                    if (unlinkedChanged) onUnlinkedCampaignsChange(DEFAULT_UNLINKED_CAMPAIGN_MODE);
-                  }}
-                  className="shrink-0 rounded-md px-1 py-1 text-start text-body font-semibold text-zinc-800 underline decoration-zinc-300 underline-offset-2 outline-none hover:bg-[var(--ink-soft)] hover:decoration-current focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-100 dark:decoration-zinc-600"
-                >
-                  {t("rewardFilterReset")}
-                </button>
-              </div>
-            ) : null}
+            {/* Always there, so the menu does not change height with the first
+                change made in it. */}
+            <div className="flex justify-end border-t border-zinc-200 pt-1.5 dark:border-zinc-800">
+              <button
+                type="button"
+                data-reward-filter-reset=""
+                disabled={!narrowed}
+                // Reset clears everything the button names: the unlinked
+                // mode too.
+                onClick={() => {
+                  onChange(defaultRewardFilter(platform));
+                  if (unlinkedChanged) onUnlinkedCampaignsChange(DEFAULT_UNLINKED_CAMPAIGN_MODE);
+                }}
+                className="shrink-0 rounded-md px-1 py-1 text-start text-body font-semibold text-zinc-800 underline decoration-zinc-300 underline-offset-2 outline-none enabled:hover:bg-[var(--ink-soft)] enabled:hover:decoration-current disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-100 dark:decoration-zinc-600"
+              >
+                {t("rewardFilterReset")}
+              </button>
+            </div>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
