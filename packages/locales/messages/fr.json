@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "L'Activité liste chaque réclamation, changement de chaîne et campagne terminée, pour voir ce qui s'est passé pendant votre absence."
   },
+  "tourThemesTitle": {
+    "message": "Faites-en le vôtre"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot propose des thèmes. Ouvrez « Thème clair » ou « Thème sombre » pour choisir l'apparence qui vous plaît, des palettes de couleurs sobres aux thèmes immersifs avec leurs propres illustrations."
+  },
   "tourSettingsTitle": {
     "message": "Paramètres utiles"
   },

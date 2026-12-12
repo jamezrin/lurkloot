@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "A Atividade lista cada resgate, troca de canal e campanha concluída, para você ver o que aconteceu enquanto estava fora."
   },
+  "tourThemesTitle": {
+    "message": "Deixe do seu jeito"
+  },
+  "tourThemesBody": {
+    "message": "O Lurkloot tem temas. Abra o \"Tema claro\" ou o \"Tema escuro\" para escolher um visual de que você goste, de paletas de cores simples a temas imersivos com artes próprias."
+  },
   "tourSettingsTitle": {
     "message": "Configurações úteis"
   },

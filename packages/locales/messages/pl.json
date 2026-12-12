@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "Aktywność zawiera listę wszystkich odebranych nagród, zmian kanałów i zakończonych kampanii, dzięki czemu widzisz, co działo się, gdy Cię nie było."
   },
+  "tourThemesTitle": {
+    "message": "Dostosuj to do siebie"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot ma motywy. Otwórz „Jasny motyw” lub „Ciemny motyw”, aby wybrać wygląd, który ci się podoba: od prostych palet kolorów po immersyjne motywy z własną grafiką."
+  },
   "tourSettingsTitle": {
     "message": "Przydatne ustawienia"
   },

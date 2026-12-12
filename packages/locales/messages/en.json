@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "Activity lists every claim, channel switch and finished campaign, so you can see what happened while you were away."
   },
+  "tourThemesTitle": {
+    "message": "Make it yours"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot comes with themes. Open Light theme or Dark theme to pick a look you like, from simple color palettes to immersive ones with their own artwork."
+  },
   "tourSettingsTitle": {
     "message": "Useful settings"
   },

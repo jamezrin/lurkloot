@@ -91,7 +91,7 @@ export function ThemePicker() {
     dark: t("themeAlwaysDark"),
   };
   return (
-    <div className="space-y-2 py-2 text-body text-zinc-900 dark:text-zinc-100">
+    <div data-tour="themes" className="space-y-2 py-2 text-body text-zinc-900 dark:text-zinc-100">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-label font-semibold">{t("themeMode")}</span>
         <div className="flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800">

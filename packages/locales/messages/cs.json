@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "Aktivita vypisuje každé vyzvednutí, přepnutí kanálu i dokončenou kampaň, abyste viděli, co se dělo, když jste byli pryč."
   },
+  "tourThemesTitle": {
+    "message": "Udělejte si to po svém"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot nabízí motivy. Otevřete Světlý motiv nebo Tmavý motiv a vyberte si vzhled, který se vám líbí, od jednoduchých barevných palet po pohlcující motivy s vlastní grafikou."
+  },
   "tourSettingsTitle": {
     "message": "Užitečná nastavení"
   },

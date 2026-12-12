@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "Aktivitas mencatat setiap klaim, pergantian saluran, dan kampanye yang selesai, supaya Anda bisa melihat apa yang terjadi saat Anda pergi."
   },
+  "tourThemesTitle": {
+    "message": "Jadikan milik Anda"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot memiliki tema. Buka \"Tema terang\" atau \"Tema gelap\" untuk memilih tampilan yang Anda suka, dari palet warna sederhana hingga tema imersif dengan ilustrasinya sendiri."
+  },
   "tourSettingsTitle": {
     "message": "Pengaturan yang berguna"
   },
