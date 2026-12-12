@@ -7,13 +7,7 @@ export const PLATFORMS = ["twitch", "kick"] as const;
 
 export type Platform = (typeof PLATFORMS)[number];
 
-export type WatchSourceId =
-  | "drops"
-  | "nopixel"
-  | "fortnite"
-  | "alienware"
-  | "watch_streaks"
-  | "watchlist";
+export type WatchSourceId = "drops" | "nopixel" | "fortnite" | "alienware" | "watchlist";
 
 export type PlatformAuthStatus =
   | "checking"
@@ -593,6 +587,10 @@ export interface PlatformSettings {
 
 // Per-platform settings carry the claim toggles that only make sense on that
 // platform, so the type never advertises a knob the platform ignores.
+// "picked": only channels the user turned on. "watchlist": every Watchlist
+// channel too. "all": every streak the platform lists.
+export type WatchStreakDefault = "picked" | "watchlist" | "all";
+
 export interface TwitchPlatformSettings extends PlatformSettings {
   autoClaimChannelPoints: boolean;
   // Advanced: require DropsHighlightService_AvailableDrops to list a campaign
@@ -603,18 +601,12 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // notification. On by default. Off restores the one-minute ChannelPointsContext
   // alarm as the only dedicated claim trigger. See #529.
   channelPointsPushClaim: boolean;
-  // Watchlist channels whose watch streak Lurkloot maintains (#897).
-  // Always a subset of watchlistChannels, in no meaningful order: the
-  // watchlist's own order decides. Empty by default.
-  watchlistStreakChannels: string[];
-  // Advanced: healthy watch time a streak attempt gets before it ends as not
-  // confirmed, in minutes. A safety budget, not Twitch's own threshold.
-  watchStreakBudgetMinutes: number;
-  // Advanced: how long an attempt rests after a round that never played.
-  watchStreakRetryCooldownMinutes: number;
-  // Advanced: rounds of failed playback before an attempt ends as couldn't
-  // watch. Each round can open a watch tab, so it is bounded.
-  watchStreakMaxRounds: number;
+  // Which channels' watch streaks are kept unless the user switched one by hand
+  // (#1272, packages/shared/src/watchStreaks.ts).
+  watchStreakDefault: WatchStreakDefault;
+  // Lowercase logins turned on, and off, by hand. A login is in at most one.
+  watchStreakChannels: string[];
+  watchStreakIgnoredChannels: string[];
 }
 
 export interface KickPlatformSettings extends PlatformSettings {
@@ -839,8 +831,8 @@ export interface SchedulerState {
   // Lurkloot, and never pruned: a pruned one would come back.
   removedCampaigns?: Partial<Record<Platform, RemovedCampaign[]>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
-  // Watch-streak maintenance attempts (#897). Runtime only: never exported
-  // with the settings, pruned on every write.
+  // Watch-streak attempts and their day history (#1272), read and written only
+  // by the streak lane. Runtime only: never exported with the settings.
   watchStreaks?: Partial<Record<Platform, WatchStreakState>>;
   // The platform's own list of the account's watch streaks, read and written
   // only by the streak lane (#1272).
@@ -988,62 +980,39 @@ export interface WatchDecision {
   reasonCode: WatchReasonCode;
 }
 
-// Watch-streak maintenance (#897, packages/core/src/core/watchStreaks.ts). One
-// attempt per signed-in account, channel and broadcast. A terminal outcome
-// stays terminal for that broadcast; a new broadcast gets a new attempt.
-// "credited": the platform reported the streak payout for this broadcast.
-// "not_confirmed": the watch budget ran out without that report.
-// "playback_failed": every round ran out of healthy checks before the budget
-// was watched (#942), so the streak was never really attempted.
-// None claims anything about the user's streak count.
-export type WatchStreakOutcome = "pending" | "credited" | "not_confirmed" | "playback_failed";
+// One try at keeping a channel's watch streak (#1272,
+// packages/core/src/core/watchStreaks.ts). Only the latest one per account and
+// channel is stored.
+// "credited": the platform counted the stream.
+// "not_confirmed": every round of watch events ran out without that.
+export type WatchStreakOutcome = "pending" | "credited" | "not_confirmed";
 
 export interface WatchStreakAttempt {
   accountId: string;
   channelId: string;
   broadcastId: string;
-  // Lowercased login, for display only. Identity is the ids above.
+  // Lowercased login. Identity is the ids above.
   username: string;
   outcome: WatchStreakOutcome;
-  // Healthy watching observed by the engine, in milliseconds.
-  watchedMs: number;
-  // Ticks in the current round that found this attempt's channel selected but
-  // not healthy. Reset when the round ends.
-  unhealthyChecks: number;
-  // Rounds that ran out of healthy checks. Never reset, so merges and restarts
-  // keep the bound.
-  failedRounds: number;
-  // When a round ran out of healthy checks: the attempt rests until then.
+  // The platform's count and stamp when the attempt started: a later stamp or a
+  // higher count means it was counted.
+  startCount: number;
+  startCountedAt?: string;
+  // Watch events sent, over every round.
+  sent: number;
+  lastSentAt?: string;
+  // After a round that failed: the attempt rests until then.
   retryAt?: string;
   startedAt: string;
   updatedAt: string;
   completedAt?: string;
 }
 
-// What the popup shows beside a maintained Watchlist row.
-export type WatchStreakRowStatus =
-  | "pending"
-  | "watching"
-  | "credited"
-  | "not_confirmed"
-  | "playback_failed"
-  | "unavailable";
-
 export interface WatchStreakState {
   attempts: WatchStreakAttempt[];
-  // The attempt whose healthy watch was last observed, and when. Elapsed time
-  // is only counted from this stamp, so a suspended worker, a pause or a
-  // switch away never counts.
-  observing?: { key: string; at: string };
-  // Last status of each maintained row, written by the tick for the popup.
-  rows?: Record<string, WatchStreakRowStatus>;
-  // Whether this host can observe the streak payout at all, as of the last
-  // tick. Undefined until a tick has run.
-  observerAvailable?: boolean;
-  // What Lurkloot saw of each maintained channel, per local day, kept for
-  // WATCH_STREAK_HISTORY_DAYS after the attempts themselves are pruned. Keyed
-  // by lowercased login, then YYYY-MM-DD. A record of Lurkloot's own attempts,
-  // not the platform's streak count.
+  // What Lurkloot saw of each kept channel, per local day, kept for
+  // WATCH_STREAK_HISTORY_DAYS. Keyed by lowercased login, then YYYY-MM-DD. A
+  // record of Lurkloot's own attempts, not the platform's streak count.
   history?: Record<string, Record<string, WatchStreakDayOutcome>>;
 }
 

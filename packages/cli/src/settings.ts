@@ -9,14 +9,14 @@ import {
   normalizeCategoryMode,
   normalizeCategorySelections,
   normalizeChannelList,
-  normalizeWatchStreakChannels,
-  normalizeWatchStreakTuning,
+  normalizeWatchStreakSettings,
   normalizeIdList,
   normalizeSubscriptionMarks,
   POLL_INTERVAL_MAX_MINUTES,
   POLL_INTERVAL_MIN_MINUTES,
   IDLE_WATCHLIST_LIMIT,
 } from "@lurkloot/shared/settings";
+import { WATCH_STREAK_DEFAULTS } from "@lurkloot/shared/watchStreaks";
 import {
   normalizeRewardFilter,
   REWARD_KINDS,
@@ -188,10 +188,9 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "autoClaimChannelPoints",
     "strictCampaignAvailability",
     "channelPointsPushClaim",
-    "watchlistStreakChannels",
-    "watchStreakBudgetMinutes",
-    "watchStreakRetryCooldownMinutes",
-    "watchStreakMaxRounds",
+    "watchStreakDefault",
+    "watchStreakChannels",
+    "watchStreakIgnoredChannels",
     "alwaysEnterChat",
   ]),
   kick: new Set([
@@ -577,6 +576,15 @@ function parseMigratedCliSettings(
               message: `"platform.${name}.categoryMode" must be one of: ${CATEGORY_MODES.join(", ")}`,
             });
           }
+          if (
+            Object.hasOwn(block, "watchStreakDefault")
+            && !WATCH_STREAK_DEFAULTS.includes(block.watchStreakDefault as never)
+          ) {
+            offenders.push({
+              path: `platform.${name}.watchStreakDefault`,
+              message: `"platform.${name}.watchStreakDefault" must be one of: ${WATCH_STREAK_DEFAULTS.join(", ")}`,
+            });
+          }
           if (Object.hasOwn(block, "rewardFilter")) {
             offenders.push(...rewardFilterOffenders(name, block.rewardFilter));
           }
@@ -790,11 +798,7 @@ function normalizePlatform(
         twitch.ps.channelPointsPushClaim,
         DEFAULT_CLI_SETTINGS.platform.twitch.channelPointsPushClaim,
       ),
-      watchlistStreakChannels: normalizeWatchStreakChannels(
-        twitch.ps.watchlistStreakChannels,
-        twitch.base.watchlistChannels,
-      ),
-      ...normalizeWatchStreakTuning(twitch.ps),
+      ...normalizeWatchStreakSettings(twitch.ps),
     },
     kick: {
       ...kick.base,

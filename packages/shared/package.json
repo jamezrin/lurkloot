@@ -13,6 +13,7 @@
     "./messages": "./src/messages.ts",
     "./settings": "./src/settings.ts",
     "./watchSources": "./src/watchSources.ts",
+    "./watchStreaks": "./src/watchStreaks.ts",
     "./watchStreakHistory": "./src/watchStreakHistory.ts",
     "./watchPauseSchedule": "./src/watchPauseSchedule.ts",
     "./notificationChannels": "./src/notificationChannels.ts",

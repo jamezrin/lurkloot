@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Фармить кампанию только на каналах, для которых её показывает Twitch. Twitch часто не указывает доступные кампании, поэтому часть дропов может остаться нефармленной."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Лимит времени серии просмотров"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Сколько времени просматривается строка серии, прежде чем LurkLoot перейдёт дальше, если Twitch не подтвердил серию."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Задержка повтора серии просмотров"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Сколько строка серии ждёт перед повторной попыткой, после того как её видео не воспроизвелось."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Попытки серии просмотров"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Сколько раз пробуется строка серии, если её видео не воспроизводится, прежде чем она будет показана как «Не просмотрено»."
-  },
-  "roundsSuffix": {
-    "message": "попыток"
-  },
   "autoClaimChallengesTitle": {
     "message": "Автополучение ежедневных испытаний"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Серии просмотра"
-  },
   "gamesStarHint": {
     "message": "★ ставит игру выше стратегии"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "смотрится первый канал в эфире"
   },
-  "watchlistStreakHint": {
-    "message": "Строки с серией обрабатываются на месте «Серии просмотра» в порядке просмотра, каждая до подтверждения серии Twitch или $1 минут."
-  },
   "watchlistStreakToggle": {
-    "message": "Поддерживать серию просмотров на $1"
+    "message": "Поддерживать серию просмотра на $1"
   },
-  "watchStreakPending": {
-    "message": "Серия ожидается"
+  "watchStreakDefaultTitle": {
+    "message": "Поддерживать серии на каналах"
   },
-  "watchStreakWatching": {
-    "message": "Серия продолжается"
+  "watchStreakDefaultPicked": {
+    "message": "Выбранные каналы"
   },
-  "watchStreakCredited": {
-    "message": "Серия подтверждена"
+  "watchStreakDefaultWatchlist": {
+    "message": "Каналы из списка просмотра"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Все каналы"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Какие огоньки включены сразу. Канал, который вы переключили вручную, остаётся в том состоянии, которое вы задали."
+  },
+  "watchStreakKeeping": {
+    "message": "Поддерживается сейчас"
+  },
+  "watchStreakDue": {
+    "message": "Ожидает"
+  },
+  "watchStreakCounted": {
+    "message": "Засчитано"
+  },
+  "watchStreakOffline": {
+    "message": "Офлайн"
+  },
+  "watchStreakNew": {
+    "message": "Серии пока нет"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Не удаётся прочитать список серий Twitch, поэтому серии сейчас приостановлены."
+  },
+  "watchStreaksHint": {
+    "message": "Серии поддерживаются в фоновом режиме. Фарм Drops продолжается."
+  },
+  "watchStreaksEmpty": {
+    "message": "Серий пока нет. Добавьте канал, чтобы начать серию."
   },
   "watchStreakNotConfirmed": {
     "message": "Не подтверждена"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Не просмотрено"
-  },
-  "watchStreakUnavailable": {
-    "message": "Серия недоступна"
   },
   "watchlistTabChannels": {
     "message": "Каналы"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "Серии"
   },
-  "watchStreaksNone": {
-    "message": "Ни у одного канала пока нет серии. Выберите ниже."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Серии ведутся для каналов из списка просмотра. Сначала добавьте канал."
-  },
   "watchStreaksAddChannels": {
     "message": "Добавить каналы"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "Поддерживать серию на"
   },
   "watchStreakCount": {
     "message": "Серия Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "Последняя серия не подтверждена. До неё подтверждено подряд: $1"
   },
   "watchStreakHistoryNote": {
-    "message": "Число рядом с названием канала — это ваша серия на Twitch. Остальное — то, что подтвердил Lurkloot."
+    "message": "В этом календаре показано то, что Lurkloot подтвердил. Числа выше — это данные самого Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Заполняется по мере того, как Lurkloot поддерживает ваши серии."

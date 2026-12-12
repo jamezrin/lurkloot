@@ -155,14 +155,14 @@ describe("activity diagnostics", () => {
       "Claimed rare daily challenge challenge-7",
     );
     expect(activityDiagnostic(EVENTS.watch_streak_ended).message).toBe(
-      "Twitch reported the watch-streak payout on streamer",
+      "Watch streak on streamer counted",
     );
     expect(
       activityDiagnostic({
         ...EVENTS.watch_streak_ended,
         data: { channel: "streamer", outcome: "not_confirmed" },
       } as ActivityEvent).message,
-    ).toBe("Watch streak on streamer not confirmed within the watch budget; moving on");
+    ).toBe("Watch streak on streamer not confirmed after every try");
     expect(
       activityDiagnostic({
         ...EVENTS.watch_streak_ended,

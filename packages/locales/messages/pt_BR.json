@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farme uma campanha apenas nos canais para os quais a Twitch a lista. A Twitch costuma omitir campanhas farmáveis, o que pode deixar drops sem farmar."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Limite da sequência de visualização"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Quanto tempo uma linha de sequência é assistida antes de o LurkLoot seguir adiante, se a Twitch não tiver confirmado a sequência."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Intervalo para tentar de novo a sequência de visualização"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Quanto tempo uma linha de sequência espera antes de tentar de novo, depois que o vídeo não conseguiu tocar."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Tentativas da sequência de visualização"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Quantas vezes uma linha de sequência é tentada quando o vídeo não toca, antes de ser exibida como Falha ao assistir."
-  },
-  "roundsSuffix": {
-    "message": "tentativas"
-  },
   "autoClaimChallengesTitle": {
     "message": "Resgatar desafios diários automaticamente"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Sequências de visualização"
-  },
   "gamesStarHint": {
     "message": "★ coloca um jogo acima da estratégia"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "o primeiro canal ao vivo é assistido"
   },
-  "watchlistStreakHint": {
-    "message": "As linhas de sequência são assistidas na posição Sequências de visualização na ordem de exibição, cada uma até que a Twitch confirme a sequência ou passem $1 minutos."
-  },
   "watchlistStreakToggle": {
-    "message": "Manter sequência de visualização em $1"
+    "message": "Manter a sequência de visualização ativa em $1"
   },
-  "watchStreakPending": {
-    "message": "Sequência pendente"
+  "watchStreakDefaultTitle": {
+    "message": "Manter sequências ativas em"
   },
-  "watchStreakWatching": {
-    "message": "Mantendo sequência"
+  "watchStreakDefaultPicked": {
+    "message": "Canais que eu escolho"
   },
-  "watchStreakCredited": {
-    "message": "Sequência confirmada"
+  "watchStreakDefaultWatchlist": {
+    "message": "Canais da lista de visualização"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Todos os canais"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Quais chamas começam ligadas. Um canal que você liga ou desliga manualmente mantém o que você definiu."
+  },
+  "watchStreakKeeping": {
+    "message": "Mantendo agora"
+  },
+  "watchStreakDue": {
+    "message": "Pendente"
+  },
+  "watchStreakCounted": {
+    "message": "Contabilizada"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Sem sequência ainda"
+  },
+  "watchStreaksUnavailable": {
+    "message": "A lista de sequências da Twitch não pode ser lida agora, então as sequências estão pausadas."
+  },
+  "watchStreaksHint": {
+    "message": "Suas sequências são mantidas em segundo plano. Seus Drops continuam farmando."
+  },
+  "watchStreaksEmpty": {
+    "message": "Você ainda não tem sequências. Adicione um canal para começar uma."
   },
   "watchStreakNotConfirmed": {
     "message": "Não confirmada"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Falha ao assistir"
-  },
-  "watchStreakUnavailable": {
-    "message": "Sequência indisponível"
   },
   "watchlistTabChannels": {
     "message": "Canais"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "Sequências"
   },
-  "watchStreaksNone": {
-    "message": "Nenhum canal mantém uma sequência ainda. Escolha um abaixo."
-  },
-  "watchStreaksNoChannels": {
-    "message": "As sequências são mantidas nos canais da lista de visualização. Adicione um canal primeiro."
-  },
   "watchStreaksAddChannels": {
     "message": "Adicionar canais"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "Manter sequência em"
   },
   "watchStreakCount": {
     "message": "Sequência Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "Última sequência não confirmada. Antes, $1 confirmadas seguidas"
   },
   "watchStreakHistoryNote": {
-    "message": "O número ao lado do nome de um canal é a sua sequência na Twitch. O restante é o que o Lurkloot confirmou."
+    "message": "Este calendário mostra o que o Lurkloot confirmou. Os números acima são da própria Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Preenche conforme o Lurkloot mantém suas sequências."

@@ -76,8 +76,8 @@ It filters drop exclusions, deduplicates by login, and fills a per-refresh probe
 pool in Watchlist order followed by live follows. The pool is capped at 40
 logins on Kick and 100 on Twitch. The full fetched follow list still ranks
 observed channels. Campaigns with a channel allow list use that list. Disabling
-the preference skips follow lookup and expansion. Idle Watchlist and watch
-streak checks remain available.
+the preference skips follow lookup and expansion. Watchlist checks remain
+available.
 
 Kick's `checkChannels` batch runs ordinary candidates in directory order and
 stops that chain at the first valid match. Known directory candidates receive
@@ -191,7 +191,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `supplementalSources.ts` | the supplemental target effect handler (#591) | none | 1 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
-| `watchStreakLane.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
+| `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels and the channels the user is playing (#1272), `lifecycleSlice` (read) | `reporting`, `stateCommit` | 6 |
 | `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
@@ -660,8 +660,8 @@ but its Kick adapter on the `http` transport has no presence client), so per-pla
 are also checked against the adapter the tick built (#1090).
 `packages/core/src/background/adapterSettings.ts` owns the
 table: `ADAPTER_BACKED_SETTINGS` names each per-platform field whose effect needs an adapter
-feature some host lacks (`alwaysEnterChat` → chat presence; `channelPointsPushClaim`,
-`watchlistStreakChannels` and the `watchStreak*` tuning → the push connection). Every
+feature some host lacks (`alwaysEnterChat` → chat presence; `channelPointsPushClaim` → the push
+connection; `watchStreakDefault` and `watchStreakChannels` → the watch streak source). Every
 candidate must differ from the platform's shared default and still request the feature.
 `adapterOffers` reads the feature from the built adapter (`createChatPresenceClient`,
 `createChannelPointsPushController`, …). `autoClaimChannelPoints` and `autoClaimChallenges`
@@ -1122,7 +1122,7 @@ tested too (#598).
 | No import cycles between engine modules, no Twitch/Kick branches in the facade, no browser-tab code outside the extension (#591) | `engineBoundary.test.ts` |
 | Lock order, nested commits, commit results, hooks and settings effects | `stateTransaction.test.ts`; `backgroundController/stateCommit.test.ts` ("calls after-commit hooks…") |
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
-| Watch streaks: maintained rows first, terminal attempts never reselected by Watch streaks but kept as ordinary Watchlist rows, unhealthy and budget bounds end the opens, a round whose playback keeps failing rests instead of ending and the round cap ends it as `playback_failed` (#942), payouts survive a concurrent tick commit, observing never changes claim delivery or polling (#897) | `watchStreaks.test.ts`; `watchStreakHistory.test.tsx` (day history); `backgroundController/channelPoints.test.ts` ("watch-streak observation"); `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
+| Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
 
 ## Runtime Messages
 
@@ -1474,6 +1474,14 @@ value on to the reward kinds (`finalReplacements` chains spread replacements).
 An older build reads an empty list as every kind, so a downgrade farms more,
 never less.
 
+Migration 14 takes watch streaks out of the watch order (#1272).
+`watchlistStreakChannels` becomes `watchStreakChannels` with the default
+`picked`, keeping only the channels that were still on the Watchlist, so an
+update changes nobody's streaks. `watch_streaks` leaves a stored
+`watchSourcePriority` and the other sources keep their order. The budget, the
+retry delay and the tries tuned a watch that could fail to play; they are
+removed with a diagnostic, because nothing plays now.
+
 ## Scheduler Flow
 
 Each scheduler tick runs enabled platforms independently:
@@ -1481,7 +1489,7 @@ Each scheduler tick runs enabled platforms independently:
 1. Pause and clean up the platform if recent manual watch activity is detected, global automation is disabled, or that platform is disabled.
 2. Inside the [daily watch pause](#daily-watch-pause-1162) window, stop the watch, then skip the platform while it is in exponential backoff after repeated platform errors.
 3. Take the campaigns from the committed discovery snapshot and merge progress. The tick never discovers campaigns itself.
-4. Auto-claim claimable rewards when enabled. Inside the daily watch pause window the tick ends here and starts no watch. Otherwise it accrues the last tick's watch to its watch-streak attempt (see [Watch-streak maintenance](#watch-streak-maintenance-897)).
+4. Auto-claim claimable rewards when enabled. Inside the daily watch pause window the tick ends here and starts no watch. [Watch streaks](#watch-streaks-897-1272) are kept by their own job, outside this flow.
 5. Select the first eligible source in the platform's normalized `watchSourcePriority`, preserving campaign and channel ranking within each source. See [watch-source selection policy](watch-source-priority.md).
 6. Decide whether to keep the current target by checking channel liveness/category and recent playback or heartbeat telemetry.
 7. Use tabless watching when enabled and supported, or open, reuse, retarget, or stop the watch tab through the adapter.
@@ -1622,6 +1630,8 @@ which set their headers directly:
   - Categories: a campaign with `categories` matches a stream in any of them. It is blocked only when every one of them is blocked. The scheduler and the discovery lane pass `campaignForWatching` (the allowed categories only) to every channel lookup and check. The per-channel `AvailableDrops` confirmation is skipped, because a sitewide campaign is never listed there.
   - Claims and lanes: a reward group is claimed with `dropInstanceID = user#campaign#group`, and success follows the drops tray's statuses. Groups on a track's lanes earn only on the equipped lane (`trackSelections`). The popup's lane picker sends `selectRewardLane`, which calls `setTrackSelection`. The background answers `{ selected }` as soon as the platform has, then ticks only that platform in the background with `manual_tick`, which forces its re-selection and bypasses backoff; the refresh starts only after the lane changed. The popup shows the pick from the click until the campaign reports the lane equipped (or, once taken, for at most two minutes), and on `selected: false` or a failed request goes back to the equipped lane and says the pick failed. Like Twitch's own Swap list, the picker offers only lanes with a group the drops tray reports `IN_PROGRESS`, and a campaign with none waits on nothing. An account with no badge to evolve gets no progress on any evolution group, so it is offered no lane. Lane ids are opaque and nothing names the badge a lane evolves, so the picker also says a line needs that badge.
 - Channel points claiming uses live Hermes `claim-available` when the advanced setting is on; `ChannelPointsContext` remains the alarm fallback.
+- Every CLI Twitch sign-in attempts Hermes (#1084, #1101) with its effective Client-ID and OAuth token through the shared Origin-only socket factory. Each CLI adapter carries an opaque in-memory credential revision, stable across builds for the same login. The observer slot revokes old callbacks and drains the previous socket before replacing it on a revision change. The push controller suspends itself after three consecutive upgrade, authentication or points-topic failures and retries after 5, 10, 20 and then every 30 minutes; a confirmed points subscription clears the suspension. The channel-points service owns the diagnostic: debug level by default, and one warning per observer when an active push-claim setting differs from its default. The one-minute claim job takes over while push claiming is inactive, and watch streaks go on without payouts. This signal never writes auth health, and the extension uses its existing retry policy. `runHermes.test.ts` exercises credential reload, three hours of timed refusals, diagnostic levels, claim polling, and payouts after recovery. Live acceptance per sign-in is unverified: while watching a Twitch channel, the debug line `Twitch channel-points push subscribed to community-points-user-v1.<id>` confirms it.
+- The points topic is followed while live-event claiming is on or any watch streak is kept. `claimsSubscribed` is true only when a claim owner's topic is confirmed, so a streak-only subscription never suppresses claim polling.
 - The same Hermes connection follows the watched channel's `video-playback-by-id.<channelId>` topic while LurkLoot watches a Twitch channel, whether or not live-event claiming is on (#759). Only `stream-down` and `stream-up` are read. A `stream-down` schedules a Twitch tick 60 s later, because Twitch's stream query still reports a just-ended stream as live for several seconds. Its offline check then carries `offlineConfirmed`, and the watch ends without waiting for `offlineRetryLimit`. A `stream-up` cancels both the scheduled tick and the confirmation.
 - While a Twitch Extension provider with `broadcastRefreshEvents` is the tabless watch source (NoPixelV), the same connection follows that extension's `channel-ext-v1.<channelId>-<extensionId>-broadcast` topic (#757). It subscribes as an `extension` subscription carrying the provider session's JWT (`supplementalSources.broadcastToken`), because Hermes refuses the topic as plain `pubsub`. Only message event names are read. One of the provider's refresh events (`cards.giveaway.started`, `cards.giveaway.ended`) calls the host's `supplementalSources.refreshNow`, which refreshes the provider's live session on that channel at once. A refused broadcast topic, like a refused playback topic, leaves the connection and the claims topic up.
 - Tabless watching requests Twitch HLS playlist and media-segment headers while the selected stream is live. The watch alarm records health once a minute. Between those checks the watcher polls every 10 seconds with the broadcast and viewer the last check resolved, so the polls add no `StreamInfo` lookups. A failed `PlaybackAccessToken` request is retried after a minute, doubling up to ten minutes while it keeps failing, so neither the polls nor an integrity rejection can loop. Once a minute the watcher also sends a `minute-watched` event through GraphQL `sendSpadeEvents`, as twitch.tv does. That event earns passive channel points, but it does not credit drops; only the segment requests do (`docs/spikes/twitch-watch-crediting.md`). The July 2026 profile and the Spade or GraphQL heartbeat remain selectable and send only their own minute-watched beacon.
@@ -1705,117 +1715,86 @@ Stopping behavior depends on ownership and settings:
 - Extension-managed watch tabs are closed when `autoCloseFinishedDrops` allows it.
 - Reused user tabs are unmuted, unpinned, and left open.
 
-## Watch-streak maintenance (#897)
+## Watch streaks (#897, #1272)
 
-A Twitch Watchlist row can be opted in to **Maintain watch streak**
-(`platform.twitch.watchlistStreakChannels`, always a subset of the watchlist: removing a
-row clears its opt-in, reordering keeps it, Kick has none). It is best effort. The attempts below
-are Lurkloot's own record and never claim to be the user's streak count, which comes only from
-Twitch's list (see [The platform's streak list](#the-platforms-streak-list-1272)).
+Twitch watch streaks are kept in the background, beside whatever is being farmed. They are not a
+watch source: the scheduler knows nothing about them, and a tick never writes their state.
+`background/watchStreakLane.ts` owns the feature. The rules it applies are pure, in
+`core/watchStreaks.ts`, and the credited channels are in `core/watchCreditSlots.ts`. None of the
+three names a platform. Kick's daily streak is kept by claiming a reward, so it is
+[account progress](#account-progress) instead.
 
-- **One attempt per account, channel and broadcast.** `packages/core/src/core/watchStreaks.ts`
-  owns the rules and `SchedulerState.watchStreaks` holds the attempts (runtime state, never
-  exported, pruned to 7 days and 200 attempts). The account is `authHealth.accountId`, which only
-  the auth probe writes, on a healthy check. The channel and broadcast are the checked candidate's
-  `channelId` and `broadcastId`. A row whose identity is unknown reads as unavailable and is
-  watched as an ordinary row. No attempt is ever made under an invented identity.
-- **Accrual is observed healthy watching only.** At the start of each tick that reaches selection,
-  the previous session's watch accrues to its attempt if it is maintained and healthy now. The
-  time counted runs from the attempt's `observing` stamp and is capped per step at the poll
-  interval plus a minute (never under two minutes), so a suspended worker never counts.
-  Any watch of that broadcast counts, including Drops. A tick that exits early (pause, backoff,
-  signed out) drops the stamp, so skipped time never counts.
-- **The attempt opens when its broadcast is chosen.** The tick that picks a maintained,
-  attributable row opens its attempt (`openWatchStreakAttempt`), with nothing counted, before any
-  time accrues. Accrual only starts on the next tick, up to a whole poll interval later, and a
-  payout in between must land on this broadcast's attempt rather than be dropped or credited to
-  an earlier broadcast of the same channel.
-- **Terminal outcomes.** An attempt ends as `not_confirmed` after the watch budget of healthy
-  watching (`watchStreakBudgetMinutes`, default 15), and as `credited` when Twitch reports the payout. A terminal attempt
-  is never reopened for that broadcast, and toggles and reorders do not reset it. A new broadcast
-  gets a new attempt.
-- **Playback that keeps failing is not a spent streak (#942).** A round ends after about 10
-  minutes of unhealthy checks: `ceil(10 / pollIntervalMinutes)`, at least 2. A watch that is still settling (a tab in its
-  playback grace, a tabless watch with no heartbeat yet) does not count. A round that runs out
-  rests the attempt until `retryAt` (`watchStreakRetryCooldownMinutes`, default 30). While it rests, the verdict
-  is `cooling`, the row is an ordinary Watchlist row and its unhealthy checks do not count, so the
-  other sources run. Then the same attempt resumes with the watch time it already has. After
-  `watchStreakMaxRounds` rounds (default 3) it ends as `playback_failed`, shown as "Couldn't watch", never
-  as "Not confirmed". `failedRounds` is never reset; `unhealthyChecks` counts the current round
-  and restarts at zero when it ends. Merges keep the further round with its own checks and the
-  later `retryAt`, so a restart or a concurrent commit cannot restore spent rounds, and a poll
-  interval changed mid-attempt never moves a round already counted. A record stored before
-  `failedRounds` existed is split at ten checks per round. The round cap
-  is what stops a row that never plays from reopening ahead of the other sources.
-- **One plan for every selection path.** `watchStreakPlan` is built once per tick, and the
-  prepared selection builds the same plan from its state (`SnapshotSelectionInput.watchStreaks`).
-  It is passed to every watchlist chooser. Maintained rows are their own watch source,
-  `watch_streaks`, ordered by the user in watch-source priority (default: first, ahead of Drops, and
-  first too in an order saved before it existed). `chooseWatchStreakDecision` tries
-  the rows the plan can attribute (`prioritized`) in the user's order; without an observer or an
-  account id that list is empty, and maintained rows keep their ordinary place. In the
-  Watchlist source a maintained row whose attempt is terminal is an ordinary row again, in the
-  user's order, as is one whose broadcast is unattributable. Only `watch_streaks` lifts a row
-  above the others, and it skips terminal attempts, so a finished row leaves the front on the next
-  tick but is never taken out of rotation: when it is the only live row it keeps being watched.
-  Skipping it in the Watchlist source too (1.20.0) left nothing to watch in that case. See
-  [watch-source priority](watch-source-priority.md). Retention goes through the same chooser. Discovery
-  observes maintained rows first (`orderIdleWatchlist`), and the selection cache key
-  includes the attempts.
-- **Day history.** `WatchStreakState.history` keeps one outcome per maintained channel and local
-  day (`credited` or `missed`) for 84 days, after the 7-day attempts are gone. `pruneWatchStreaks`
-  folds every finished attempt into it, by the local day the attempt started, before pruning, so
-  no day is lost to pruning, and `mergeWatchStreakState` unions both sides. A credited day never
-  turns back into a miss. `playback_failed` counts as a miss. The pure helpers, which the popup
-  also uses to draw the Watchlist's streak card, live in `@lurkloot/shared/watchStreakHistory`.
-  Like the attempts, it is Lurkloot's own record. The platform's count is only in the streak list.
-- **Observation.** The existing Hermes connection follows `community-points-user-v1.<id>`
-  whenever a maintained row exists, whatever the claim settings say. `points-earned` with reason
-  `WATCH_STREAK` becomes a `TwitchWatchStreakNotice`. The channel id must be consistent, and a
-  payload `user_id` must be the topic's own. The channel-points service commits it through
-  `recordWatchStreakCredit` against the latest stored state, re-checking the signed-in account.
-  It then emits `watch_streak_ended` and requests a Twitch tick. The payout names no broadcast,
-  so it only credits the account's latest attempt on that channel, and only if that attempt was
-  observed within the poll interval plus 5 minutes of the payout (never under 10 minutes). `claimsSubscribed` is true only when a claim owner's
-  topic is confirmed, so a streak-only subscription never suppresses claim polling.
-- **Cadence.** Ticks run at `pollIntervalMinutes` (1 to 60), and every rule above that measures
-  time between ticks reads it from `watchStreakPolicy(settings, platform)`: the accrual step, the payout
-  window and the checks per round. At the default one-minute interval these are two minutes,
-  ten minutes and ten checks. A fixed constant there starves accrual and drops payouts at a
-  longer interval; `watchStreaks.test.ts` ("watch-streak cadence") guards it.
-- **Tuning.** The budget, the rest and the round cap are Advanced settings under
-  `platform.twitch` (`WatchStreakTuning`), clamped by one shared `normalizeWatchStreakTuning`
-  that both hosts call: budget 5 to 60 minutes, rest 10 to 240 minutes, rounds 1 to 5. The
-  bounds keep the round cap finite, so a row that never plays still stops reopening, and
-  `watchStreaks.test.ts` drives hours of ticks at both ends of the range. Core reads them through
-  `watchStreakTuningFor(settings, platform)`, so `watchStreaks.ts` names no platform. A change
-  applies on the next tick: a lowered budget ends a running attempt that already has more, a
-  raised one never reopens a terminal attempt, and a lowered round cap is read when the round in
-  progress ends.
-- **Merge.** `watchStreaks` has its own merge kind (`mergeWatchStreakState`). Attempts combine by
-  key and only move forward, so a payout committed while a tick ran survives that tick's commit.
-- **Hermes availability.** Every CLI Twitch sign-in attempts Hermes (#1084, #1101)
-  with its effective Client-ID and OAuth token through the shared Origin-only
-  socket factory. Each CLI adapter carries an opaque in-memory credential revision, stable
-  across builds for the same login. The observer slot revokes old callbacks
-  and drains the previous socket before replacing it on a revision change.
-  The push controller reports itself unavailable after three consecutive
-  upgrade, authentication or points-topic failures and retries after 5, 10, 20
-  and then every 30 minutes. The channel-points service owns the diagnostic.
-  It reports at debug level by default and warns once per observer when streak
-  rows are maintained or an active push-claim setting differs from its default.
-  The one-minute channel-points claim job takes over when push claiming is inactive.
-  A confirmed points subscription clears the suspension.
-  The channel-points service reads availability from the observer
-  for the current revision, and the tick combines it with the adapter's factory
-  when deciding streak priority and accrual. This signal never writes auth
-  health. The extension uses its existing retry policy. `runHermes.test.ts`
-  exercises credential reload, three hours of timed refusals, diagnostic levels,
-  claim polling, and payouts after recovery for CLI sign-ins. Live acceptance
-  per sign-in is unverified. While watching a Twitch channel with the points
-  topic requested, look for the debug line
-  `Twitch channel-points push subscribed to community-points-user-v1.<id>`
-  to confirm the subscription.
+- **Seam.** An adapter with watch streaks has the optional `watchStreaks`, a `WatchStreakSource`.
+  It reads the account's list (`read`), finds live channels that have no streak yet
+  (`findStreams`), sends one watch event (`sendEvent`) and states the platform's `limits`: how many
+  channels it credits at once, and after how many events a streak may already count. The source
+  reports facts. The lane decides what is due, when to retry and what is confirmed.
+- **Twitch's source.** `read` asks `batchGetWatchStreaks` twice, for `ALL` and for `NEEDS_PROGRESS`,
+  which marks an entry `due`, and skips rows it cannot read. `findStreams` uses the anonymous
+  `StreamInfo` batch. `sendEvent` sends the signed-in web player's `minute-watched` through
+  `sendSpadeEvents`. All are plain requests, not `gqlWithIntegrityRetry`: a background request must
+  never open a twitch.tv tab for a new token.
+- **The job.** `lurkloot.watch-streaks` wakes every minute on every host, never inside a tick. A run
+  needs an enabled platform and a healthy sign-in that names its account. It holds no lock during a
+  request, commits under the platform lock, and takes an abort generation before it loads anything,
+  so a run that straddles a shutdown or a host reset writes nothing. `lurkloot run --once` does not
+  run it.
+- **The list.** `state.watchStreakLists` holds one `WatchStreakList` per platform: the account, the
+  attempt stamp `checkedAt`, `fetchedAt` and the entries. It is read every 5 minutes, and every
+  minute while a channel that has sent enough events waits for its confirmation. Kept Watchlist
+  channels without a streak are added to it while they are live, with a count of zero. A failed read
+  keeps the last entries, which are used for 15 minutes after they were fetched. Then streaks stop
+  and the popup says so. Another account's list is dropped, and an answer for another account is
+  discarded.
+- **Which streaks are kept.** `keepsWatchStreak` (`@lurkloot/shared/watchStreaks`) is the one
+  answer for the engine, the popup and the CLI: a click (`watchStreakChannels`,
+  `watchStreakIgnoredChannels`) wins over `watchStreakDefault` (`picked`, `watchlist` or `all`).
+- **What is due.** A kept channel that is live and that the platform marks due, or that has no
+  streak yet. Lurkloot never works this out from broadcast ids, so a stream of 30 hours and a
+  restart within 30 minutes need no rule of their own. A streak part way through a round goes
+  first, then the highest count, then Watchlist order.
+- **Credited channels.** Twitch credits two at a time, and `WatchCreditSlots` is the one record of
+  what was sent. The lane reserves places for its streaks each run. The tabless heartbeat asks
+  `watchCreditGate` before its own points event and skips it when refused; its segment requests,
+  which credit drops, are never held back. A watch tab that is playing takes a place, and so does
+  each channel the user plays themselves (`noteUserWatch`, kept in memory for 90 seconds). A
+  reservation lapses after 150 seconds, so a lane that stops cannot hold the heartbeat's points
+  back. The ledger is in memory and starts from the stored send times, so a restarted worker never
+  sends a channel's minute twice. The older minute-watched heartbeats (`spade`, GraphQL) are the
+  watch itself, so they do not ask.
+- **One attempt.** `state.watchStreaks` stores the latest attempt per account and channel. Each
+  minute adds one event, stored before it is sent, so a worker that dies in between sends too few
+  rather than too many. When the channel is the one being watched, that watch's own minute counts and
+  nothing extra is sent. A round is 15 events, then a 30-minute rest, and after three rounds the
+  attempt ends as `not_confirmed` once 10 minutes pass without a confirmation. New tries need a new
+  broadcast, a newer `achievedAt`, or 24 hours since the first one. A stream that disappears from
+  the list for one read leaves the attempt where it was, so it never gets fresh tries that way.
+- **Confirmation.** A count or `achievedAt` that moved on the list ends the attempt as `credited`,
+  including a first streak of 1, which pays nothing. A `WATCH_STREAK` payout on the Hermes connection
+  only confirms sooner: the channel-points service passes it to `recordWatchStreakPayout`, which
+  checks the account and the attempt against the latest state. An answer of 204 proves nothing. A
+  streak that counts long after Lurkloot's last event was somebody else's watch, so its attempt ends
+  with no outcome.
+- **When it does not run.** The platform is off or signed out, the
+  [daily pause](#daily-watch-pause-1162) applies, farming is paused because the watch tab was
+  closed, or the user is watching and `pauseOnManualWatch` is on.
+- **Failures.** A failed read or event is a debug diagnostic: never an auth status, a platform error
+  or a backoff. A rejected event counts as a try. So a channel that never credits gets at most 45
+  events per broadcast and day, and nothing here opens a tab.
+- **Day history.** `WatchStreakState.history` keeps one outcome per channel and local day (`credited`
+  or `missed`) for 84 days, folded in when an attempt ends. A credited day never turns back into a
+  miss. The helpers the popup draws it with are in `@lurkloot/shared/watchStreakHistory`. It is
+  Lurkloot's own record. The counts in the rows are the platform's.
+- **Popup.** `watchStreakRows` joins the list with the Watchlist and gives each row its status. There
+  are no rows for another account's list, or for one older than 15 minutes.
+- **One writer.** Both state keys merge as `global`, so a tick that started before a run never
+  restores the older copy.
+
+`coreBoundary.test.ts` guards that only the lane writes the state, that the three modules name no
+platform, that the scheduler does not mention streaks, and that no streak request retries integrity.
+`backgroundController/watchStreakLane.test.ts` drives a channel that never credits over days,
+restarts, manual watching and tab mode. Keeping a streak from a CLI sign-in has not been verified
+live; reading the list has, for all three.
 
 ## Tabless Watch
 
@@ -2044,31 +2023,6 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
   `useWatchlistStatusNow` (`popup-ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
   live answer expires (`nextWatchlistStatusExpiry`). Duplicate Watchlist entries are found by login (the row id), never by display name.
-
-## The platform's streak list (#1272)
-
-The Streaks tab shows Twitch's own streak count beside each channel that keeps one.
-
-- **Adapter**: the optional `watchStreaks`, a `WatchStreakSource`. `read()` returns every streak the
-  account has and the account they belong to, and rejects when the platform gave no list. Twitch asks
-  `batchGetWatchStreaks` twice, for `ALL` and for `NEEDS_PROGRESS` (which marks an entry `due`), and
-  `parseTwitchWatchStreaks` skips any row it cannot read. Both are plain authenticated requests, not
-  `gqlWithIntegrityRetry`: a background read must never open a twitch.tv tab for a new token. Kick's
-  adapter has no source; its daily streak is kept by claiming a reward and is account progress.
-- **Model** (`@lurkloot/shared/models`): `state.watchStreakLists` holds one `WatchStreakList` per
-  platform: the account, the attempt stamp `checkedAt`, `fetchedAt` and the entries. It merges as
-  `global`, so a tick that started before a read never restores the older copy.
-- **Job, never the tick** (`background/watchStreakLane.ts`): `lurkloot.watch-streaks` wakes every
-  minute on every host. A platform is read when it is enabled, its auth is healthy and names an
-  account, and its 5-minute stamp is due. A stored list of another account is dropped before the
-  read, and an answer for an account other than the signed-in one is discarded. A failed read keeps
-  the last entries, moves `checkedAt` only, and is a debug diagnostic: never an auth status, a
-  platform error or a backoff. It holds no lock while reading, commits under the platform lock, and
-  has the same abort generation as the Watchlist status job.
-- **One writer.** Only the lane writes the list, and the lane names no platform.
-  `coreBoundary.test.ts` enforces both.
-- **Popup**: `watchStreakCounts` gives the counts by login, and none for another account's list or
-  while signed out. Nothing is farmed from the list yet.
 
 ## Chat Presence
 

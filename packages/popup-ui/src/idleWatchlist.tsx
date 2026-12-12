@@ -7,6 +7,7 @@ import { Eye, Plus } from "lucide-react";
 import { Segmented } from "./controls";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
+import { keepsWatchStreak } from "@lurkloot/shared/watchStreaks";
 import { useT } from "./context";
 import { PageCard } from "./pageCard";
 import { formatViewers } from "./format";
@@ -28,6 +29,7 @@ import { ViewToolbar } from "./viewToolbar";
 import { WatchSourcePlace } from "./watchSourcePriority";
 import {
   type IdleWatchlistStreaks,
+  WatchStreakDefaultField,
   WatchStreakToggle,
   WatchStreaksTab,
 } from "./watchStreakHistory";
@@ -48,8 +50,8 @@ type WatchlistTab = "channels" | "streaks";
 /** The Watchlist destination. The add field sits at the top, always
  * open, with where the list falls in the watch order right under it, so
  * nothing about the list waits at the bottom of a long page. Where the
- * platform maintains streaks, a second tab shows them: what Lurkloot kept,
- * and which Watchlist channels keep one.
+ * platform has watch streaks, a second tab shows them: the account's streaks,
+ * which ones are kept, and what Lurkloot saw of them.
  *
  * `cards` (a wide window frame) shows both at once instead, as two cards
  * the page's height whatever they hold, with no tab switch. The add field and
@@ -104,6 +106,7 @@ export function IdleWatchlistPanel({
     setNotice(undefined);
   }
 
+  const keptCount = streaks?.rows?.filter(({ kept }) => kept).length;
   const count = `${streamers.length}/${IDLE_WATCHLIST_LIMIT}`;
   const controls = (
     <>
@@ -187,7 +190,7 @@ export function IdleWatchlistPanel({
             streak={
               streaks
                 ? {
-                    enabled: streaks.enabled.has(streamer.id.toLowerCase()),
+                    enabled: keepsWatchStreak(streaks.choice, streamer.id),
                     onToggle: (enabled) => streaks.onToggle(streamer.id.toLowerCase(), enabled),
                   }
                 : undefined
@@ -212,9 +215,8 @@ export function IdleWatchlistPanel({
   const streaksContent = streaks ? (
     <WatchStreaksTab
       streaks={streaks}
-      channels={streamers.map((streamer) => streamer.id.toLowerCase())}
-      watchOrder={watchOrder}
-      onChangeOrder={onChangeOrder}
+      // As a card, the setting stays in view above the rows instead.
+      setting={!cards}
       fill={cards}
       onShowChannels={() => {
         // As cards, the add field is already in view.
@@ -249,8 +251,9 @@ export function IdleWatchlistPanel({
           <PageCard
             headingId="watchlist-section-streaks"
             labelKey="watchlistTabStreaks"
-            count={streaks.enabled.size}
+            count={keptCount}
             attributes={{ "data-watchlist-section": "streaks" }}
+            lead={<WatchStreakDefaultField streaks={streaks} />}
           >
             {streaksContent}
           </PageCard>
@@ -270,7 +273,7 @@ export function IdleWatchlistPanel({
             itemAttribute="data-watchlist-tab"
             options={[
               { value: "channels", label: t("watchlistTabChannels") },
-              { value: "streaks", label: t("watchlistTabStreaks"), count: streaks.enabled.size },
+              { value: "streaks", label: t("watchlistTabStreaks"), count: keptCount },
             ]}
             onChange={setTab}
           />

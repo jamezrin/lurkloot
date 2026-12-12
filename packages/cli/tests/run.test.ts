@@ -15,6 +15,7 @@ import {
   type PlatformAuthHealth,
   type SchedulerState,
   type WatchSession,
+  type WatchStreakEntry,
 } from "@lurkloot/shared/models";
 import type { PlatformAdapter } from "@lurkloot/core/adapter";
 import type { HeartbeatResult, TablessWatchController } from "@lurkloot/core/tablessWatch";
@@ -693,6 +694,8 @@ interface HeartbeatDriverHarnessOptions {
   once?: boolean;
   stopSignal?: AbortSignal;
   claimChannelPoints?: PlatformAdapter["claimChannelPoints"];
+  watchStreaks?: PlatformAdapter["watchStreaks"];
+  twitchSettings?: Partial<typeof DEFAULT_CLI_SETTINGS.platform.twitch>;
 }
 
 async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {}) {
@@ -739,6 +742,10 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
   twitch.createTablessWatcher = () => watcher;
   if (options.checkAuthHealth) twitch.checkAuthHealth = options.checkAuthHealth;
   if (options.claimChannelPoints) twitch.claimChannelPoints = options.claimChannelPoints;
+  if (options.watchStreaks) {
+    Object.assign(twitch, { watchStreaks: options.watchStreaks });
+    twitch.checkAuthHealth = async () => ({ ...HEALTHY, accountId: "42" });
+  }
   twitch.refreshCampaigns = vi.fn(async () => {
     refreshCalls += 1;
     discoveryStarted.resolve();
@@ -775,7 +782,11 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
     ...DEFAULT_CLI_SETTINGS,
     pollIntervalMinutes: 7,
     platform: {
-      twitch: { ...DEFAULT_CLI_SETTINGS.platform.twitch, enabled: true },
+      twitch: {
+        ...DEFAULT_CLI_SETTINGS.platform.twitch,
+        ...options.twitchSettings,
+        enabled: true,
+      },
       kick: { ...DEFAULT_CLI_SETTINGS.platform.kick, enabled: false },
     },
   };
@@ -1186,6 +1197,67 @@ describe("runLoop heartbeat driver", () => {
       process.removeListener("SIGINT", existingSigint);
       process.removeListener("SIGTERM", existingSigterm);
     }
+  });
+
+  const streakSource = (read: () => Promise<WatchStreakEntry[]>) => ({
+    limits: { creditedChannels: 2, confirmAfterEvents: 4 },
+    read: vi.fn(async () => ({ accountId: "42", entries: await read() })),
+    findStreams: vi.fn(async () => []),
+    sendEvent: vi.fn(async () => undefined),
+  });
+  const DUE_STREAK: WatchStreakEntry = {
+    channelId: "900",
+    login: "creator",
+    count: 4,
+    due: true,
+    stream: { broadcastId: "b1" },
+  };
+
+  it("keeps a watch streak while farming, beside the heartbeat", async () => {
+    const watchStreaks = streakSource(async () => [DUE_STREAK]);
+    const { running, watcher } = await startHeartbeatDriver({
+      watchStreaks,
+      twitchSettings: { watchStreakChannels: ["creator"] },
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      expect(watchStreaks.read).toHaveBeenCalledTimes(1);
+      expect(watchStreaks.sendEvent).toHaveBeenCalledTimes(3);
+      expect(watcher.tick).toHaveBeenCalledTimes(3);
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("says nothing above debug when the streak list cannot be read", async () => {
+    const watchStreaks = streakSource(async () => {
+      throw new Error("no list");
+    });
+    const logger = createLogger("error");
+    const loud = [vi.spyOn(logger, "warn"), vi.spyOn(logger, "error")];
+    const { running, readState } = await startHeartbeatDriver({ watchStreaks, logger });
+    try {
+      await vi.advanceTimersByTimeAsync(12 * 60_000);
+      expect(watchStreaks.read.mock.calls.length).toBeGreaterThan(1);
+      for (const spy of loud) expect(spy).not.toHaveBeenCalled();
+      expect(readState().authHealth.twitch.status).toBe("healthy");
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("keeps no watch streaks in once mode", async () => {
+    const watchStreaks = streakSource(async () => [DUE_STREAK]);
+    const { running } = await startHeartbeatDriver({
+      watchStreaks,
+      twitchSettings: { watchStreakChannels: ["creator"] },
+      once: true,
+    });
+    await running;
+    expect(watchStreaks.read).not.toHaveBeenCalled();
+    expect(watchStreaks.sendEvent).not.toHaveBeenCalled();
   });
 
   it("runs one discovery tick without starting recurring drivers in once mode", async () => {

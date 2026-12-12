@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { tickCapabilities } from "@lurkloot/core/background/tickEffects";
 import type { PlatformCredentials } from "../src/authStore";
 import { createHttpTransport } from "../src/transport/http";
 import { createImpersonateTransport } from "../src/transport/impersonate";
@@ -105,7 +104,6 @@ describe("CLI Twitch push (Hermes)", () => {
             });
       try {
         const adapter = handle.adapters.twitch;
-        expect(tickCapabilities(adapter, false).observeWatchStreaks).toBe(true);
         const controller = adapter.createChannelPointsPushController!();
         await controller.start({ onClaimAvailable: () => {} });
 

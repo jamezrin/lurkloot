@@ -12,6 +12,7 @@ import type {
   PlatformAuthHealth,
   WatchSession,
   WatchStreakEntry,
+  WatchStreakStream,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
@@ -140,11 +141,47 @@ export interface ClaimedChallenge {
   consolation?: { watchTimeMinutes?: number; badgeImageUrl?: string };
 }
 
+export interface WatchStreakLiveChannel {
+  channelId: string;
+  // Lowercase.
+  login: string;
+  displayName?: string;
+  stream: WatchStreakStream;
+}
+
+export interface TablessWatcherOptions {
+  // Asked right before each event that only earns passive points. False means
+  // the platform's credited channels are taken: skip the event and ask again on
+  // the next poll. Drop progress never waits on it.
+  mayCreditPoints?: (channelId: string) => boolean;
+}
+
 // The platform's watch streaks for the signed-in account (#1272). It reports
-// what the platform says; the streak lane decides what to do about it.
+// what the platform says and sends what it is told to; the streak lane decides
+// which streaks to keep, when to send and what counts as confirmed. None of its
+// requests ever opens a tab.
 export interface WatchStreakSource {
+  readonly limits: {
+    // How many channels the platform credits watch events on at once.
+    creditedChannels: number;
+    // Events after which a streak is usually counted.
+    confirmAfterEvents: number;
+  };
+  // One minute watched. Rejects when the platform does not accept it. An
+  // accepted event proves nothing about the streak.
+  sendEvent(
+    entry: WatchStreakEntry,
+    accountId: string,
+    options?: AdapterOperationOptions,
+  ): Promise<void>;
+  // Which of these channels (lowercase logins) are live. Offline and unanswered
+  // ones are left out.
+  findStreams(
+    logins: readonly string[],
+    options?: AdapterOperationOptions,
+  ): Promise<WatchStreakLiveChannel[]>;
   // Every streak the account has, and the account they belong to. Rejects when
-  // the platform gave no list, and never opens a tab to get one.
+  // the platform gave no list.
   read(
     options?: AdapterOperationOptions,
   ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
@@ -254,7 +291,7 @@ export interface PlatformAdapter {
   // TablessWatchController instead of opening a watch tab; the tab path stays as
   // the automatic fallback when heartbeats stop earning.
   supportsTabless?: boolean;
-  createTablessWatcher?(): TablessWatchController;
+  createTablessWatcher?(options?: TablessWatcherOptions): TablessWatchController;
   createDiscoverySignalController?(): DiscoverySignalController;
   // Stable across rebuilds for the same credentials. A change invalidates
   // the old socket and its callbacks. Hosts with their own invalidation omit it.

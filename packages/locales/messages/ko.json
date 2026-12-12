@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Twitch가 나열한 채널에서만 캠페인을 파밍합니다. Twitch가 파밍 가능한 캠페인을 빠뜨리는 경우가 많아 드롭을 놓칠 수 있습니다."
   },
-  "watchStreakBudgetTitle": {
-    "message": "연속 시청 시간 한도"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitch가 연속 시청을 확인하지 않으면 LurkLoot가 넘어가기 전까지 연속 시청 행을 시청하는 시간입니다."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "연속 시청 재시도 대기"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "영상이 재생되지 않으면 연속 시청 행이 다시 시도하기 전까지 기다리는 시간입니다."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "연속 시청 시도 횟수"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "영상이 재생되지 않을 때 연속 시청 행을 시도하는 횟수입니다. 이후에는 시청 실패로 표시됩니다."
-  },
-  "roundsSuffix": {
-    "message": "회"
-  },
   "autoClaimChallengesTitle": {
     "message": "일일 챌린지 자동 수령"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "연속 시청"
-  },
   "gamesStarHint": {
     "message": "★는 게임을 전략보다 위에 둡니다"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "첫 라이브 채널을 시청"
   },
-  "watchlistStreakHint": {
-    "message": "연속 시청 행은 시청 순서에서 연속 시청 위치에 따라 처리되며, 각 행은 Twitch가 연속 시청을 확인하거나 $1분이 지날 때까지 유지됩니다."
-  },
   "watchlistStreakToggle": {
-    "message": "$1 연속 시청 유지"
+    "message": "$1 연속 시청 기록 유지"
   },
-  "watchStreakPending": {
-    "message": "연속 시청 대기 중"
+  "watchStreakDefaultTitle": {
+    "message": "연속 시청 유지"
   },
-  "watchStreakWatching": {
-    "message": "연속 시청 유지 중"
+  "watchStreakDefaultPicked": {
+    "message": "직접 고른 채널"
   },
-  "watchStreakCredited": {
-    "message": "연속 시청 확인됨"
+  "watchStreakDefaultWatchlist": {
+    "message": "시청 목록 채널"
+  },
+  "watchStreakDefaultAll": {
+    "message": "모든 채널"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "처음부터 켜 둘 불꽃 버튼입니다. 직접 바꾼 채널은 설정한 대로 유지됩니다."
+  },
+  "watchStreakKeeping": {
+    "message": "유지 중"
+  },
+  "watchStreakDue": {
+    "message": "집계 대기"
+  },
+  "watchStreakCounted": {
+    "message": "집계됨"
+  },
+  "watchStreakOffline": {
+    "message": "오프라인"
+  },
+  "watchStreakNew": {
+    "message": "연속 기록 없음"
+  },
+  "watchStreaksUnavailable": {
+    "message": "지금은 Twitch의 연속 시청 목록을 읽을 수 없어 연속 기록이 일시 중지되었습니다."
+  },
+  "watchStreaksHint": {
+    "message": "연속 기록은 백그라운드에서 유지됩니다. Drops 파밍은 계속됩니다."
+  },
+  "watchStreaksEmpty": {
+    "message": "아직 연속 기록이 없습니다. 채널을 추가하면 시작할 수 있습니다."
   },
   "watchStreakNotConfirmed": {
     "message": "확인되지 않음"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "시청 실패"
-  },
-  "watchStreakUnavailable": {
-    "message": "연속 시청 불가"
   },
   "watchlistTabChannels": {
     "message": "채널"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "연속 시청"
   },
-  "watchStreaksNone": {
-    "message": "아직 연속 시청을 유지하는 채널이 없습니다. 아래에서 선택하세요."
-  },
-  "watchStreaksNoChannels": {
-    "message": "연속 시청은 시청 목록의 채널에서 유지됩니다. 먼저 채널을 추가하세요."
-  },
   "watchStreaksAddChannels": {
     "message": "채널 추가"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "연속 시청 유지할 채널"
   },
   "watchStreakCount": {
     "message": "Twitch 연속 기록: $1"
@@ -2451,7 +2439,7 @@
     "message": "마지막 연속 기록이 확인되지 않았습니다. 그 전에 $1 연속 확인됨"
   },
   "watchStreakHistoryNote": {
-    "message": "채널 이름 옆의 숫자는 Twitch의 연속 기록입니다. 나머지는 Lurkloot이 확인한 내용입니다."
+    "message": "이 달력은 Lurkloot이 확인한 내용을 보여 줍니다. 위의 숫자는 Twitch 자체 기록입니다."
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot이 연속 기록을 유지하면 채워집니다."

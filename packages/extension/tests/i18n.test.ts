@@ -331,6 +331,8 @@ describe("i18n", () => {
       "info",
       "error",
       "live",
+      // "Offline" is the same word in several languages.
+      "watchStreakOffline",
       "channelPlaceholder",
       "secondsSuffix",
       "notificationRewardFromCampaign",
