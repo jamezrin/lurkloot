@@ -260,6 +260,9 @@
   "loading": {
     "message": "جارٍ التحميل"
   },
+  "windowLoading": {
+    "message": "جارٍ تحميل جوائزك…"
+  },
   "watchlistTab": {
     "message": "قائمة المشاهدة"
   },

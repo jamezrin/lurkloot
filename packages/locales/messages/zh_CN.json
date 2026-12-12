@@ -260,6 +260,9 @@
   "loading": {
     "message": "加载中"
   },
+  "windowLoading": {
+    "message": "正在加载您的掉宝…"
+  },
   "watchlistTab": {
     "message": "观看列表"
   },

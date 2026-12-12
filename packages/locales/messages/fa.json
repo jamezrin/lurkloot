@@ -260,6 +260,9 @@
   "loading": {
     "message": "در حال بارگذاری"
   },
+  "windowLoading": {
+    "message": "در حال بارگذاری دراپ‌های شما…"
+  },
   "watchlistTab": {
     "message": "فهرست تماشا"
   },

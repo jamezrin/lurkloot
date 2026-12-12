@@ -260,6 +260,9 @@
   "loading": {
     "message": "Lädt"
   },
+  "windowLoading": {
+    "message": "Drops werden geladen…"
+  },
   "watchlistTab": {
     "message": "Watchlist"
   },

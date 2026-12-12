@@ -260,6 +260,9 @@
   "loading": {
     "message": "Chargement"
   },
+  "windowLoading": {
+    "message": "Chargement des drops…"
+  },
   "watchlistTab": {
     "message": "Liste de visionnage"
   },

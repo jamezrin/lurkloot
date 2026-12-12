@@ -198,6 +198,54 @@ describe("popup frame", () => {
   });
 });
 
+describe("before the first snapshot", () => {
+  async function mountLoading(
+    windowFrame?: PopupWindowFrame,
+    overrides?: Partial<PopupAdapter>,
+  ): Promise<HTMLElement> {
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const adapter: PopupAdapter = {
+      ...createDemoPopupAdapter(),
+      getMessage: (key) => `[${key}]`,
+      send: () => new Promise<never>(() => undefined),
+      ...overrides,
+    };
+    const container = document.getElementById("app")!;
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<Popup adapter={adapter} windowFrame={windowFrame} />);
+      await Promise.resolve();
+    });
+    return container.querySelector("main")!;
+  }
+
+  const unanswered = { getPendingOnboarding: () => new Promise<never>(() => undefined) };
+
+  it.each([
+    ["the frame", undefined],
+    ["the tour host", unanswered],
+  ])("fills a window with the mark and a message from %s", async (_, overrides) => {
+    const main = await mountLoading({}, overrides);
+    expect(main.hasAttribute("data-window-loading")).toBe(true);
+    // window.css sizes main[data-frame="window"], the frame and this alike.
+    expect(main.dataset.frame).toBe("window");
+    expect(main.className).toContain("h-dvh");
+    expect(main.className).not.toMatch(/720px|600px/);
+    expect(main.querySelector("svg .lurk-mark-turning")).not.toBeNull();
+    expect(main.textContent).toBe("[windowLoading]");
+  });
+
+  it.each([
+    ["the frame", undefined],
+    ["the tour host", unanswered],
+  ])("keeps the toolbar popup at its own size from %s", async (_, overrides) => {
+    const main = await mountLoading(undefined, overrides);
+    expect(main.hasAttribute("data-window-loading")).toBe(false);
+    expect(main.className).toContain("h-[600px] w-[720px]");
+  });
+});
+
 describe("window frame type scale", () => {
   it("marks the root element while a window frame is drawn, and clears it after", async () => {
     // styles.css retunes the --fs-* type steps on :root[data-frame="window"],

@@ -260,6 +260,9 @@
   "loading": {
     "message": "Caricamento"
   },
+  "windowLoading": {
+    "message": "Caricamento dei tuoi drop…"
+  },
   "watchlistTab": {
     "message": "Lista di visione"
   },

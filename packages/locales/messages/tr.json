@@ -260,6 +260,9 @@
   "loading": {
     "message": "Yükleniyor"
   },
+  "windowLoading": {
+    "message": "Drop'larınız yükleniyor…"
+  },
   "watchlistTab": {
     "message": "İzleme Listesi"
   },

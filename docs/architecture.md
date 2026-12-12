@@ -2240,6 +2240,11 @@ alike, imports `@lurkloot/popup-ui/window.css`, which zooms the page on monitors
 holds both hosts to it. The body's font is set outside any cascade layer, because Chrome gives
 extension pages an unlayered stylesheet that puts body in the system font at 75%.
 
+Until its first snapshot arrives a window frame shows `WindowLoading` (`windowLoading.tsx`): the
+mark and one line, centred on the whole page. The app UI shows the same page while it connects to
+serve. The toolbar popup keeps `PopupLoadingShell`, whose fixed 720x600 is what sizes the popup's
+window, so it must not be drawn in a window frame.
+
 The extension hosts the window frame too, in its app tab (#1237): `entrypoints/app/` builds to the
 unlisted page `app.html`, which is neither in the manifest nor web-accessible. It mounts `Popup` on
 `createExtensionPageAdapter` (`src/core/extensionPageAdapter.ts`), the adapter the toolbar popup is

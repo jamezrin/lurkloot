@@ -260,6 +260,9 @@
   "loading": {
     "message": "Načítání"
   },
+  "windowLoading": {
+    "message": "Načítání drops…"
+  },
   "watchlistTab": {
     "message": "Seznam sledování"
   },
