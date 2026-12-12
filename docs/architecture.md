@@ -2185,6 +2185,8 @@ back independently to the corresponding Lurkloot theme. Only the bundled registr
 supplies colors and decoration names. Stored values never become CSS.
 The provider marks the document root so portalled menus inherit the theme.
 Site and store previews omit the provider and follow the system scheme.
+The site's previews sit in a shadow root, where the `dark` variant cannot match
+`:host`, so `styles.css` gives `:host` its dark tokens from the media query alone.
 
 Immersive themes use bundled SVG scenes and fonts. The document's
 `data-decoration` scopes styles to the selected theme. Picker samples use
