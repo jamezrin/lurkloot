@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "Actividad muestra cada reclamación, cambio de canal y campaña terminada, para que veas lo que pasó mientras no estabas."
   },
+  "tourThemesTitle": {
+    "message": "Hazlo a tu gusto"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot incluye temas. Abre Tema claro o Tema oscuro para elegir el aspecto que te guste, desde paletas de colores sencillas hasta temas inmersivos con sus propias ilustraciones."
+  },
   "tourSettingsTitle": {
     "message": "Ajustes útiles"
   },

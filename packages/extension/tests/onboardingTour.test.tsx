@@ -154,7 +154,7 @@ describe("onboarding tour host", () => {
     expect(container.querySelector("[inert] [role='dialog']")).toBeNull();
   });
 
-  it("offers returning users their own welcome copy and the same twelve steps", async () => {
+  it("offers returning users their own welcome copy and the same steps", async () => {
     const { adapter } = fakeAdapter({ pending: "returning" });
     const container = await mount(adapter);
     const card = dialog(container);
@@ -163,7 +163,6 @@ describe("onboarding tour host", () => {
     expect(card?.textContent).not.toContain("Welcome to Lurkloot");
     await press(container, "start");
     expect(progress(container)).toBe(`1 / ${TOUR_STEPS.length}`);
-    expect(TOUR_STEPS).toHaveLength(12);
   });
 
   it("speaks a returning user's chosen language", async () => {
@@ -215,7 +214,7 @@ describe("onboarding tour host", () => {
     expectRealFrame(await mount(adapter));
   });
 
-  it("walks all twelve steps, then finishes for good", async () => {
+  it("walks every step, then finishes for good", async () => {
     const fake = fakeAdapter();
     const container = await mount(fake.adapter);
     await press(container, "start");
@@ -223,7 +222,7 @@ describe("onboarding tour host", () => {
       if (index > 0) await press(container, "next");
       expect(main(container).getAttribute("data-view"), step.id).toBe(step.view);
       expect(main(container).getAttribute("data-platform"), step.id).toBe(step.platform);
-      expect(progress(container), step.id).toBe(`${index + 1} / 12`);
+      expect(progress(container), step.id).toBe(`${index + 1} / ${TOUR_STEPS.length}`);
       // Every step's target exists, so the card is anchored to a spotlight.
       expect(dialog(container)?.getAttribute("data-side"), step.id).not.toBe("center");
       expect(container.querySelector("[data-tour-spotlight]"), step.id).not.toBeNull();
@@ -264,9 +263,9 @@ describe("onboarding tour host", () => {
     await press(container, "start");
     expect(action(container, "back")).toBeNull();
     await press(container, "next");
-    expect(progress(container)).toBe("2 / 12");
+    expect(progress(container)).toBe(`2 / ${TOUR_STEPS.length}`);
     await press(container, "back");
-    expect(progress(container)).toBe("1 / 12");
+    expect(progress(container)).toBe(`1 / ${TOUR_STEPS.length}`);
     expect(action(container, "back")).toBeNull();
   });
 
@@ -311,7 +310,7 @@ describe("onboarding tour host", () => {
     const container = await mount(fake.adapter);
     await press(container, "start");
     for (let i = 0; i < 4; i += 1) await press(container, "next");
-    expect(progress(container)).toBe("5 / 12");
+    expect(progress(container)).toBe(`5 / ${TOUR_STEPS.length}`);
     act(() => root?.unmount());
     root = undefined;
     expect(fake.dismissPendingOnboarding).not.toHaveBeenCalled();
@@ -352,7 +351,7 @@ describe("onboarding tour host", () => {
       await settle();
       expect(container.querySelector("[data-tour-spotlight]")).toBe(spotlight);
     }
-    expect(progress(container)).toBe("5 / 12");
+    expect(progress(container)).toBe(`5 / ${TOUR_STEPS.length}`);
     expect(main(container).getAttribute("data-view")).toBe("completed");
   });
 
@@ -366,25 +365,25 @@ describe("onboarding tour host", () => {
     vi.spyOn(frame, "querySelector").mockImplementation(((selector: string) =>
       selector === '[data-tour="games-mode"]' ? null : original(selector)) as never);
     await press(container, "next", 60);
-    expect(progress(container)).toBe("6 / 12");
+    expect(progress(container)).toBe(`6 / ${TOUR_STEPS.length}`);
     expect(dialog(container)?.getAttribute("data-side")).toBe("center");
     expect(container.querySelector("[data-tour-scrim]")).not.toBeNull();
     expect(container.querySelector("[data-tour-spotlight]")).toBeNull();
     // The fallback is a plain scrim: no rail cut-out either.
     expect(container.querySelector("[data-tour-rail-spotlight]")).toBeNull();
     await press(container, "next");
-    expect(progress(container)).toBe("7 / 12");
+    expect(progress(container)).toBe(`7 / ${TOUR_STEPS.length}`);
   });
 
   it("moves forward with Enter and the arrow keys", async () => {
     const { adapter } = fakeAdapter();
     const container = await mount(adapter);
     await key("Enter");
-    expect(progress(container)).toBe("1 / 12");
+    expect(progress(container)).toBe(`1 / ${TOUR_STEPS.length}`);
     await key("ArrowRight");
-    expect(progress(container)).toBe("2 / 12");
+    expect(progress(container)).toBe(`2 / ${TOUR_STEPS.length}`);
     await key("ArrowLeft");
-    expect(progress(container)).toBe("1 / 12");
+    expect(progress(container)).toBe(`1 / ${TOUR_STEPS.length}`);
   });
 
   it("swaps the arrow keys in a right-to-left locale", async () => {
@@ -393,8 +392,8 @@ describe("onboarding tour host", () => {
     expect(main(container).getAttribute("dir")).toBe("rtl");
     await press(container, "start");
     await key("ArrowLeft");
-    expect(progress(container)).toBe("2 / 12");
+    expect(progress(container)).toBe(`2 / ${TOUR_STEPS.length}`);
     await key("ArrowRight");
-    expect(progress(container)).toBe("1 / 12");
+    expect(progress(container)).toBe(`1 / ${TOUR_STEPS.length}`);
   });
 });

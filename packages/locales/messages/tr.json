@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "Etkinlik; her ödül alımını, kanal değişikliğini ve biten kampanyayı listeler; böylece yokken neler olduğunu görebilirsin."
   },
+  "tourThemesTitle": {
+    "message": "Kendine göre yap"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot'ta temalar var. \"Açık tema\" ya da \"Koyu tema\"yı açarak sevdiğin görünümü seç; sade renk paletlerinden kendi görselleriyle gelen sürükleyici temalara kadar."
+  },
   "tourSettingsTitle": {
     "message": "Kullanışlı ayarlar"
   },
