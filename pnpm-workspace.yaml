@@ -16,4 +16,4 @@ allowBuilds:
   spawn-sync: false
 
 minimumReleaseAgeExclude:
-  - cws-listing-sync@0.1.0
+  - cws-listing-sync@0.1.0 || 0.1.1

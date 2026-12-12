@@ -370,8 +370,8 @@ importers:
         specifier: ^19.2.3
         version: 19.3.0(@types/react@19.3.3)
       cws-listing-sync:
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       fake-indexeddb:
         specifier: ^6.2.5
         version: 6.2.9
@@ -2969,8 +2969,8 @@ packages:
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
-  cws-listing-sync@0.1.0:
-    resolution: {integrity: sha512-BX2yL+g9EfHwsi/jqOdR+xj8QZhgCIdfKTzVE/1wcESTas23KWIfsfCrr2KTiKbvVxzNijNE0xE/fEcimjhLKQ==}
+  cws-listing-sync@0.1.1:
+    resolution: {integrity: sha512-mNtzuw45LA7rY8t03Thvz2pUrNeduQeE0JcHooHnLJZDG48K0MFPr3g/lWErZ+08lQZ0ud7Awwtqrb8zGybleA==}
     hasBin: true
 
   cycletls@2.0.5:
@@ -7467,7 +7467,7 @@ snapshots:
 
   csstype@3.2.3: {}
 
-  cws-listing-sync@0.1.0:
+  cws-listing-sync@0.1.1:
     dependencies:
       playwright: 1.65.2
 
