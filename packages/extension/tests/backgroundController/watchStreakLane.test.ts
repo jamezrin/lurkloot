@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { SchedulerState, WatchStreakEntry, WatchStreakList } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import type { WatchStreakSource } from "@lurkloot/core/adapter";
 import { WATCH_STREAK_ALARM_NAME } from "@lurkloot/core/controller";
+import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { DEFAULT_STATE } from "../../src/core/storage";
 import {
@@ -97,6 +99,20 @@ describe("Watch streak job", () => {
     vi.setSystemTime(Date.now() + 60_000);
     await runJob(env);
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("reaches the popup's snapshot, also after the stored state is loaded again", async () => {
+    const env = harness(farming(DEFAULT_SETTINGS), { initialState: state() });
+    stubRead(env);
+    await runJob(env);
+
+    const snapshot = (await env.controller.handleMessage({
+      type: "getSnapshot",
+    })) as RuntimeSnapshot;
+    expect(snapshot.state.watchStreakLists?.twitch?.entries).toEqual([entry("dano")]);
+    // Both hosts load stored state through mergeSchedulerState.
+    const reloaded = mergeSchedulerState(JSON.parse(JSON.stringify(env.state)));
+    expect(reloaded.watchStreakLists).toEqual(snapshot.state.watchStreakLists);
   });
 
   it("reads again after a clock rollback", async () => {
