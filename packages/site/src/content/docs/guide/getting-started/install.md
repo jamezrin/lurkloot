@@ -29,7 +29,7 @@ Firefox installs updates automatically.
 
 When you install, the browser lists what Lurkloot can access. It needs Twitch and Kick so it can see your drops, watch streams and claim rewards for you. Lurkloot does not read other sites, does not ask for your password and does not send your activity anywhere. The [privacy policy](/privacy) has the details.
 
-NoPixel rewards are optional. When you turn them on, the browser asks for access to that extension's site at that moment, not at install.
+NoPixel and Alienware Arena rewards are optional. When you turn one on, the browser asks for access to that extension's site at that moment, not at install.
 
 ## Lurkloot without a browser
 

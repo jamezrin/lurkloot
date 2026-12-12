@@ -75,6 +75,7 @@ import {
   createTwitchExtensionHost,
 } from "@lurkloot/core/extensions/host";
 import { createTwitchExtensionSessionSource } from "@lurkloot/core/extensions/host/transport";
+import { twitchExtensionProviders } from "@lurkloot/core/extensions/registry";
 import { createCredentialHealthObserver } from "../src/core/credentialObserver";
 import { buildCliCredentialBlob } from "../src/core/cliCredentialExport";
 import { REQUEST_FAILED_RESPONSE } from "../src/core/runtimeRequests";
@@ -371,6 +372,9 @@ const extensionHost = createTwitchExtensionHost({
     request: (details) => browser.permissions.request(details),
     contains: (details) => browser.permissions.contains(details),
   },
+  // A provider's own channel page (Alienware Arena's live list), read only
+  // while the user has granted that provider's backend.
+  fetch: (url, init) => fetch(url, init),
   drivers: createTwitchExtensionDrivers({
     fetch: (url, init) => fetch(url, init),
     // Through the socket host, so it presents the extension frame's origin (#798).
@@ -477,10 +481,9 @@ function resetExtension(): Promise<RuntimeSnapshot<ExtensionSettings>> {
     await extensionGrantCompletion.cancelAll();
     // Disable invalidates permission generations and drains in-flight enables
     // before reset can finish; a delayed grant cannot commit afterward.
-    await Promise.all([
-      extensionHost.setEnabled("nopixel", false),
-      extensionHost.setEnabled("fortnite", false),
-    ]);
+    await Promise.all(
+      twitchExtensionProviders.map((provider) => extensionHost.setEnabled(provider.id, false)),
+    );
     extensionHost.invalidate();
     await controller.prepareForHostReset(async () => {
       kickClaimState.clear();

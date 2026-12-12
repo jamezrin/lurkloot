@@ -74,9 +74,8 @@ describe("deriveToolbarView", () => {
     ]);
   });
 
-  it("is paused by a manual-close pause or a paused session", () => {
+  it("is paused by a manual-close pause or a paused session when nothing is watching", () => {
     const closed = state((draft) => {
-      draft.sessions.twitch.status = "watching";
       draft.manualClosePause = { kick: { platform: "kick", closedAt: "2026-10-25T00:00:00Z" } };
     });
     expect(deriveToolbarView(BOTH, closed).status).toBe("paused");
@@ -84,6 +83,30 @@ describe("deriveToolbarView", () => {
       draft.sessions.twitch.status = "paused";
     });
     expect(deriveToolbarView(BOTH, manual).status).toBe("paused");
+  });
+
+  it("stays watching when one enabled platform watches while another is paused", () => {
+    const closed = state((draft) => {
+      draft.sessions.twitch.status = "watching";
+      draft.manualClosePause = { kick: { platform: "kick", closedAt: "2026-10-25T00:00:00Z" } };
+    });
+    const closedView = deriveToolbarView(BOTH, closed);
+    expect(closedView.status).toBe("watching");
+    expect(closedView.platforms).toEqual([
+      { platform: "twitch", status: "watching" },
+      { platform: "kick", status: "paused" },
+    ]);
+
+    const paused = state((draft) => {
+      draft.sessions.twitch.status = "watching";
+      draft.sessions.kick.status = "paused";
+    });
+    const pausedView = deriveToolbarView(BOTH, paused);
+    expect(pausedView.status).toBe("watching");
+    expect(pausedView.platforms).toEqual([
+      { platform: "twitch", status: "watching" },
+      { platform: "kick", status: "paused" },
+    ]);
   });
 
   it.each([

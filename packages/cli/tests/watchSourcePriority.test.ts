@@ -20,6 +20,7 @@ describe("CLI watch-source priority", () => {
       "watch_streaks",
       "fortnite",
       "nopixel",
+      "alienware",
       "drops",
       "watchlist",
     ]);
@@ -35,7 +36,7 @@ describe("CLI watch-source priority", () => {
   it("migrates legacy Watchlist-first intent and lets explicit priority win", () => {
     expect(
       parseCliSettings({ idleWatchlistFallbackOnly: false }).platform.twitch.watchSourcePriority,
-    ).toEqual(["watch_streaks", "watchlist", "drops", "nopixel", "fortnite"]);
+    ).toEqual(["watch_streaks", "watchlist", "drops", "nopixel", "fortnite", "alienware"]);
     expect(
       parseCliSettings({
         idleWatchlistFallbackOnly: false,
@@ -52,6 +53,7 @@ describe("CLI watch-source priority", () => {
       "drops",
       "nopixel",
       "fortnite",
+      "alienware",
       "watchlist",
     ]);
     expect(config.settings.platform.kick.watchSourcePriority).toEqual(["drops", "watchlist"]);
@@ -82,6 +84,7 @@ describe("CLI watch-source priority", () => {
       "drops",
       "nopixel",
       "fortnite",
+      "alienware",
     ]);
     expect(config.settings.platform.kick.watchlistChannels).toEqual(["gamma"]);
     expect(config.settings.platform.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
