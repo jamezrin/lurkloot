@@ -5,6 +5,7 @@
   "private": true,
   "exports": {
     "./models": "./src/models.ts",
+    "./controlPlane": "./src/controlPlane.ts",
     "./categories": "./src/categories.ts",
     "./campaignFilters": "./src/campaignFilters.ts",
     "./campaignFarming": "./src/campaignFarming.ts",

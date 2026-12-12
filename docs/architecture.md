@@ -734,6 +734,13 @@ to the controller through the same config store as other settings. `testNotifica
 controller like any core message (see "Notification Channels"). Snapshot replies attach the
 lane's transient provider summaries. Core stays free of HTTP.
 
+What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the session and
+sign-in answers, the message envelope and the error body with its codes. It holds types only. The
+CLI's serializers, the app UI's client and the app UI's fixture are all checked against it, so a
+changed field or error code fails the typecheck on each side. HTTP handling and the sign-in flows
+stay in the CLI, `fetch` and browser storage in the app UI
+(`packages/extension/tests/controlPlaneContract.test.ts`).
+
 The loop has one shutdown. SIGINT, SIGTERM and the loop's optional `stopSignal` (an `AbortSignal`)
 all run it. Shutdown stops timers and closes the host first, waiting for it to finish binding if
 necessary. It then waits for any startup reconciliation in progress, which can begin a state save

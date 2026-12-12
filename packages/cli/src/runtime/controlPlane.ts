@@ -4,20 +4,21 @@ import { isIPv4, isIPv6, type AddressInfo } from "node:net";
 import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
-import {
-  PLATFORMS,
-  type EngineSettings,
-  type Platform,
-  type PlatformAuthReasonCode,
-  type PlatformAuthStatus,
-} from "@lurkloot/shared/models";
+import { PLATFORMS, type EngineSettings, type Platform } from "@lurkloot/shared/models";
+import type {
+  ControlPlaneErrorBody,
+  ControlPlaneErrorCode,
+  MessageAnswer,
+  SessionPlatformView,
+  SessionView,
+} from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
   type NotificationChannelId,
 } from "@lurkloot/shared/notificationChannels";
-import type { CredentialSource, LocalCredentialHealth } from "../authStore";
+import type { LocalCredentialHealth } from "../authStore";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
@@ -97,31 +98,6 @@ function isSupportedMessageType(type: string): type is ControlPlaneMessageType {
   return Object.hasOwn(SUPPORTED_MESSAGES, type);
 }
 
-export type ControlPlaneErrorCode =
-  | "forbidden_host"
-  | "forbidden_origin"
-  | "unauthorized"
-  | "not_found"
-  | "method_not_allowed"
-  | "unsupported_media_type"
-  | "payload_too_large"
-  | "invalid_json"
-  | "invalid_message"
-  | "unsupported_message"
-  | "settings_read_only"
-  | "settings_unrepresentable"
-  | "settings_invalid"
-  | "settings_unavailable"
-  | "settings_not_saved"
-  | "shutting_down"
-  | "internal_error"
-  // Sign-in routes (controlPlaneAuth.ts).
-  | "invalid_request"
-  | "invalid_redirect"
-  | "login_rejected"
-  | "login_cancelled"
-  | "upstream_unavailable";
-
 export class ServeConfigError extends Error {}
 
 // True for a name that can only reach this machine: localhost, 127.0.0.0/8 and
@@ -184,31 +160,6 @@ export function resolveServeBinding(input: {
       `Refusing to bind ${host} without an access token: set ${SERVE_TOKEN_ENV}, or bind a loopback address`,
     );
   return token ? { host, port, token } : { host, port };
-}
-
-export interface SessionPlatformView {
-  enabled: boolean;
-  auth: {
-    // The engine's last live probe.
-    status: PlatformAuthStatus;
-    reasonCode?: PlatformAuthReasonCode;
-    checkedAt?: string;
-    // What the local credential store holds: presence and origin only.
-    credential: {
-      present: boolean;
-      source: CredentialSource;
-      status: LocalCredentialHealth["status"];
-    };
-  };
-}
-
-export interface SessionView {
-  id: string;
-  version: string;
-  platforms: Record<Platform, SessionPlatformView>;
-  // Per notification channel (#1214), the fields the environment sets, such as
-  // LURKLOOT_DISCORD_WEBHOOK_URL: the app shows them read-only. Never a value.
-  notificationChannels: Record<NotificationChannelId, { environmentFields: string[] }>;
 }
 
 export type NotificationEnvironmentFields = Partial<
@@ -358,18 +309,14 @@ function sendJson(
 }
 
 function sendError(response: ServerResponse, error: RequestError): void {
-  sendJson(
-    response,
-    error.status,
-    {
-      error: {
-        code: error.code,
-        message: error.message,
-        ...(error.paths ? { paths: error.paths } : {}),
-      },
+  const body: ControlPlaneErrorBody = {
+    error: {
+      code: error.code,
+      message: error.message,
+      ...(error.paths ? { paths: error.paths } : {}),
     },
-    error.headers,
-  );
+  };
+  sendJson(response, error.status, body, error.headers);
 }
 
 const ROUTES: Record<string, "GET" | "POST"> = {
@@ -627,7 +574,8 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       options.activityHistory ?? false,
     );
     const result = await options.handleMessage(message);
-    sendJson(response, 200, { result: result ?? null });
+    const answer: MessageAnswer<unknown> = { result: result ?? null };
+    sendJson(response, 200, answer);
   };
 
   const server = createServer((request, response) => {
