@@ -2221,7 +2221,9 @@ The navigation owns the scene. Its links scroll above a separate footer
 so the background stays continuous behind the sidebar toggle.
 
 [Theme picker](assets/theme-picker.webp) · [Vice City](assets/vice-city.webp) ·
-[Overworld](assets/overworld.webp) · [Wasteland](assets/wasteland.webp)
+[Overworld](assets/overworld.webp) · [Wasteland](assets/wasteland.webp) ·
+[Night City](assets/night-city.webp) · [The Lands Between](assets/lands-between.webp) ·
+[Radiant in the window frame](assets/radiant.webp)
 
 ### Window frame and the app UI (#979)
 
