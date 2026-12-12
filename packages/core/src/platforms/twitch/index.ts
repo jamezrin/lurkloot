@@ -35,6 +35,7 @@ import {
   type PageFetcher,
   type PlatformAdapter,
   channelCandidateForLogin,
+  type WatchStreakSource,
   watchlistStatusFromCheck,
 } from "../adapter";
 import type { ChannelPointsPushController, PlaybackNotice } from "../../core/channelPointsPush";
@@ -83,6 +84,12 @@ import {
   type TwitchRewardCampaignListing,
   type TwitchRewardGroupSelf,
 } from "./rewardCampaigns";
+import {
+  parseTwitchWatchStreaks,
+  type TwitchWatchStreaksData,
+  WATCH_STREAKS_OPERATION,
+  WATCH_STREAKS_QUERY,
+} from "./watchStreaks";
 import type { TwitchInventoryCapability } from "./inventory/types";
 import { errorMessage } from "@lurkloot/shared/errors";
 
@@ -2723,6 +2730,37 @@ export class TwitchAdapter implements PlatformAdapter {
         watchlistStatusFromCheck(check),
       ]),
     );
+  }
+
+  readonly watchStreaks: WatchStreakSource = {
+    read: (options) => this.readWatchStreaks(options),
+  };
+
+  // Plain attempts, not gqlWithIntegrityRetry: this runs in the background
+  // every few minutes, and a rejection there could open a twitch.tv tab.
+  private async readWatchStreaks({
+    signal,
+  }: AdapterOperationOptions = {}): ReturnType<WatchStreakSource["read"]> {
+    const readFilter = async (filter: "ALL" | "NEEDS_PROGRESS") => {
+      const response = await this.gql<TwitchWatchStreaksData>(
+        WATCH_STREAKS_OPERATION,
+        "",
+        { filter },
+        WATCH_STREAKS_QUERY,
+        undefined,
+        this.emit,
+        signal,
+      );
+      const accountId = response.data?.currentUser?.id;
+      const rows = response.data?.batchGetWatchStreaks;
+      // Signed out, Twitch answers null rather than an error.
+      if (!accountId || !Array.isArray(rows)) throw new Error("Twitch returned no watch streaks");
+      return { accountId, rows };
+    };
+    const [all, due] = await Promise.all([readFilter("ALL"), readFilter("NEEDS_PROGRESS")]);
+    if (all.accountId !== due.accountId)
+      throw new Error("The Twitch account changed during the watch streak read");
+    return { accountId: all.accountId, entries: parseTwitchWatchStreaks(all.rows, due.rows) };
   }
 
   async prepareKnownChannelChecks(

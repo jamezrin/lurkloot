@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "保持连续记录于"
   },
+  "watchStreakCount": {
+    "message": "Twitch 连续记录：$1"
+  },
   "watchStreakHistoryTitle": {
     "message": "观看连续奖励"
   },
@@ -2448,7 +2451,7 @@
     "message": "最近一次连续奖励未确认。之前已连续确认 $1 次"
   },
   "watchStreakHistoryNote": {
-    "message": "这是 Lurkloot 确认的数据，而非 Twitch 自己的连续计数。"
+    "message": "频道名称旁的数字是 Twitch 上的连续记录。其余为 Lurkloot 确认的内容。"
   },
   "watchStreakHistoryEmpty": {
     "message": "随着 Lurkloot 保持你的连续记录，这里会逐步填充。"

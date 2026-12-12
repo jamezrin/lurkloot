@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Mantieni la serie su"
   },
+  "watchStreakCount": {
+    "message": "Serie Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Serie di visualizzazione"
   },
@@ -2448,7 +2451,7 @@
     "message": "Ultima serie non confermata. Prima, $1 confermati di fila"
   },
   "watchStreakHistoryNote": {
-    "message": "Ciò che Lurkloot ha confermato, non il conteggio serie di Twitch."
+    "message": "Il numero accanto al nome di un canale è la tua serie su Twitch. Il resto è ciò che Lurkloot ha confermato."
   },
   "watchStreakHistoryEmpty": {
     "message": "Si riempie man mano che Lurkloot mantiene le tue serie."

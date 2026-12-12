@@ -43,6 +43,7 @@
     "./twitch/parser": "./src/platforms/twitch/parser.ts",
     "./twitch/rewardCampaigns": "./src/platforms/twitch/rewardCampaigns.ts",
     "./twitch/transport": "./src/platforms/twitch/transport.ts",
+    "./twitch/watchStreaks": "./src/platforms/twitch/watchStreaks.ts",
     "./twitch/watch": "./src/platforms/twitch/watch.ts",
     "./twitch/heartbeat": "./src/platforms/twitch/heartbeat/index.ts",
     "./kick": "./src/platforms/kick/index.ts",

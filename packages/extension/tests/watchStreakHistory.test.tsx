@@ -2,7 +2,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WatchStreakAttempt, WatchStreakState } from "@lurkloot/shared/models";
+import type {
+  WatchStreakAttempt,
+  WatchStreakList,
+  WatchStreakState,
+} from "@lurkloot/shared/models";
 import {
   channelStreakRun,
   localDayKey,
@@ -20,7 +24,7 @@ import {
   WATCH_STREAK_RETENTION_MS,
 } from "@lurkloot/core/watchStreaks";
 import { I18nContext } from "../../popup-ui/src/context";
-import { WatchStreakHistoryCard } from "../../popup-ui/src/watchStreakHistory";
+import { WatchStreakHistoryCard, watchStreakCounts } from "../../popup-ui/src/watchStreakHistory";
 import type { TFunction } from "../../popup-ui/src/types";
 
 const NOW = new Date(2026, 10, 27, 15, 0).getTime();
@@ -147,6 +151,26 @@ describe("watch-streak day history (#897)", () => {
   });
 });
 
+describe("platform streak counts (#1272)", () => {
+  const list: WatchStreakList = {
+    accountId: "42",
+    checkedAt: new Date(NOW).toISOString(),
+    entries: [{ channelId: "100", login: "alpha", count: 4, due: false }],
+  };
+
+  it("keys the platform's counts by login", () => {
+    expect(watchStreakCounts(list, { status: "healthy", accountId: "42" })).toEqual({ alpha: 4 });
+    // A failed probe names no account; the last list still stands.
+    expect(watchStreakCounts(list, { status: "unavailable" })).toEqual({ alpha: 4 });
+    expect(watchStreakCounts(undefined, { status: "healthy", accountId: "42" })).toEqual({});
+  });
+
+  it("shows nothing from another account or while signed out", () => {
+    expect(watchStreakCounts(list, { status: "healthy", accountId: "7" })).toEqual({});
+    expect(watchStreakCounts(list, { status: "missing_credentials" })).toEqual({});
+  });
+});
+
 describe("watch-streak history card", () => {
   let root: Root | undefined;
   afterEach(() => {
@@ -160,7 +184,10 @@ describe("watch-streak history card", () => {
     return value === undefined ? key : `${key}:${value}`;
   };
 
-  function mount(history: WatchStreakHistory | undefined) {
+  function mount(
+    history: WatchStreakHistory | undefined,
+    counts: Readonly<Record<string, number>> = {},
+  ) {
     document.body.innerHTML = "<div id=app></div>";
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const container = document.getElementById("app")!;
@@ -172,6 +199,7 @@ describe("watch-streak history card", () => {
             history={history}
             channels={["alpha", "beta"]}
             statuses={{ alpha: "watching" }}
+            counts={counts}
             now={NOW}
           />
         </I18nContext.Provider>,
@@ -179,6 +207,22 @@ describe("watch-streak history card", () => {
     });
     return container;
   }
+
+  it("shows Twitch's count on a maintained channel", () => {
+    const container = mount(undefined, { alpha: 4 });
+    const count = container.querySelector(
+      '[data-watch-streak-channel="alpha"] [data-watch-streak-count]',
+    );
+    expect(count?.textContent).toBe("4");
+    expect(count?.getAttribute("aria-label")).toBe("watchStreakCount:4");
+  });
+
+  it("shows no count for a channel Twitch does not list", () => {
+    const container = mount(undefined, { alpha: 4 });
+    expect(
+      container.querySelector('[data-watch-streak-channel="beta"] [data-watch-streak-count]'),
+    ).toBeNull();
+  });
 
   it("draws the heatmap, the stats and a strip per maintained channel", () => {
     const container = mount({

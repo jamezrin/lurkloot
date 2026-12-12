@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "連続視聴を維持するチャンネル"
   },
+  "watchStreakCount": {
+    "message": "Twitch ストリーク: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "視聴ストリーク"
   },
@@ -2448,7 +2451,7 @@
     "message": "直近のストリークは未確定です。その前は $1 連続確定"
   },
   "watchStreakHistoryNote": {
-    "message": "Lurkloot が確認したもので、Twitch 独自のストリーク数ではありません。"
+    "message": "チャンネル名の横の数字は Twitch 上のストリークです。それ以外は Lurkloot が確認したものです。"
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot がストリークを維持すると、ここに表示されます。"

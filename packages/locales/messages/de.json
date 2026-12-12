@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Watch-Streak aufrechterhalten bei"
   },
+  "watchStreakCount": {
+    "message": "Twitch-Watch-Streak: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Watch-Streaks"
   },
@@ -2448,7 +2451,7 @@
     "message": "Letzter Streak nicht bestätigt. Davor $1 in Folge bestätigt"
   },
   "watchStreakHistoryNote": {
-    "message": "Was Lurkloot bestätigt hat, nicht Twitchs eigene Streak-Zählung."
+    "message": "Die Zahl neben dem Kanalnamen ist deine Streak auf Twitch. Der Rest ist das, was Lurkloot bestätigt hat."
   },
   "watchStreakHistoryEmpty": {
     "message": "Füllt sich, während Lurkloot deine Streaks hält."

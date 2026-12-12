@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Manter sequência em"
   },
+  "watchStreakCount": {
+    "message": "Sequência Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Sequências de visualização"
   },
@@ -2448,7 +2451,7 @@
     "message": "Última sequência não confirmada. Antes, $1 confirmadas seguidas"
   },
   "watchStreakHistoryNote": {
-    "message": "O que o Lurkloot confirmou, não a contagem de sequências da Twitch."
+    "message": "O número ao lado do nome de um canal é a sua sequência na Twitch. O restante é o que o Lurkloot confirmou."
   },
   "watchStreakHistoryEmpty": {
     "message": "Preenche conforme o Lurkloot mantém suas sequências."

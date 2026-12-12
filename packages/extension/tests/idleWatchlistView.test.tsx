@@ -153,6 +153,7 @@ describe("watchlist watch-streak controls (#897)", () => {
       enabled: new Set(["beta"]),
       statuses: { beta: "credited" },
       budgetMinutes: 15,
+      counts: {},
       onToggle,
     });
     const switches = [
@@ -182,6 +183,7 @@ describe("watchlist watch-streak controls (#897)", () => {
       enabled: new Set(["beta"]),
       statuses: { beta: "credited" },
       budgetMinutes: 15,
+      counts: {},
       onToggle,
     });
     showStreaks(container);
@@ -215,6 +217,7 @@ describe("watchlist watch-streak controls (#897)", () => {
       enabled: new Set(["alpha"]),
       statuses: {},
       budgetMinutes: 15,
+      counts: {},
       onToggle: vi.fn(),
     });
     showStreaks(container);
@@ -230,6 +233,7 @@ describe("watchlist watch-streak controls (#897)", () => {
       enabled: new Set(),
       statuses: {},
       budgetMinutes: 15,
+      counts: {},
       onToggle: vi.fn(),
     });
     showStreaks(container);
@@ -251,7 +255,13 @@ describe("watchlist watch-streak controls (#897)", () => {
 
   it("shows the channels and the streaks together, with no tabs, side by side", () => {
     const container = mountStreaks(
-      { enabled: new Set(["beta"]), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      {
+        enabled: new Set(["beta"]),
+        statuses: {},
+        budgetMinutes: 15,
+        counts: {},
+        onToggle: vi.fn(),
+      },
       "twitch",
       undefined,
       { cards: true },
@@ -270,7 +280,7 @@ describe("watchlist watch-streak controls (#897)", () => {
 
   it("sends Add channels to the field beside it when side by side", () => {
     const container = mountStreaks(
-      { enabled: new Set(), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      { enabled: new Set(), statuses: {}, budgetMinutes: 15, counts: {}, onToggle: vi.fn() },
       "twitch",
       undefined,
       { cards: true, streamers: [] },
@@ -315,6 +325,7 @@ describe("watchlist watch-streak controls (#897)", () => {
       enabled: new Set(["beta"]),
       statuses: {},
       budgetMinutes: 15,
+      counts: {},
       onToggle: vi.fn(),
     };
     const twitch = card(mountStreaks(streaks, "twitch", order, { cards: true }));
@@ -332,7 +343,7 @@ describe("watchlist watch-streak controls (#897)", () => {
         place.querySelector("[data-watch-source-place-name]")?.textContent ?? null,
       ]);
     const none = mountStreaks(
-      { enabled: new Set(), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      { enabled: new Set(), statuses: {}, budgetMinutes: 15, counts: {}, onToggle: vi.fn() },
       "twitch",
       order,
     );
@@ -341,7 +352,13 @@ describe("watchlist watch-streak controls (#897)", () => {
     expect(places(none)).toEqual([]);
 
     const kept = mountStreaks(
-      { enabled: new Set(["beta"]), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      {
+        enabled: new Set(["beta"]),
+        statuses: {},
+        budgetMinutes: 15,
+        counts: {},
+        onToggle: vi.fn(),
+      },
       "twitch",
       order,
     );

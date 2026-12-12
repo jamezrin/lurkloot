@@ -554,10 +554,11 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
   try {
     await milestones.wait("initialDiscoveryCompleted");
     await vi.waitFor(() => {
-      // The two tick jobs, the heartbeat job and the one-minute account-progress
-      // and Watchlist status jobs, plus (since #590) the one-minute channel-points job while Twitch
-      // is enabled. One additional timer can flush the diagnostics sidecar.
-      const expectedTimers = platform === "twitch" ? 6 : 5;
+      // The two tick jobs, the heartbeat job and the one-minute account-progress,
+      // Watchlist status and watch-streak jobs, plus (since #590) the one-minute
+      // channel-points job while Twitch is enabled. One additional timer can
+      // flush the diagnostics sidecar.
+      const expectedTimers = platform === "twitch" ? 7 : 6;
       const pendingTimers = vi.getTimerCount();
       if (pendingTimers < expectedTimers || pendingTimers > expectedTimers + 1) {
         throw new Error(

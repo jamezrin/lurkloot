@@ -468,6 +468,11 @@ export interface ControllerCalls<S extends EngineSettings> {
   ensureWatchlistStatusJob(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
 
+  // watchStreakLane.ts
+  abortWatchStreaks(reason: string): void;
+  ensureWatchStreakJob(): Promise<void>;
+  runWatchStreaks(): Promise<void>;
+
   // kickRuntime.ts
   abortKickChallengeClaims(reason: string): void;
   clearKickChallengeJobBestEffort(): Promise<void>;

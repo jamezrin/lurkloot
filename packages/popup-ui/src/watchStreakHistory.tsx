@@ -1,8 +1,10 @@
 import React from "react";
 import { AlertTriangle, Flame, Plus } from "lucide-react";
 import type {
+  PlatformAuthHealth,
   WatchSourceId,
   WatchStreakDayOutcome,
+  WatchStreakList,
   WatchStreakRowStatus,
 } from "@lurkloot/shared/models";
 import {
@@ -20,9 +22,9 @@ import { WatchSourcePlace } from "./watchSourcePriority";
 
 // The Watchlist's Streaks tab (#897): twelve weeks of payouts as a heatmap
 // beside the day runs, then each maintained channel's last two weeks and its
-// run, and the Watchlist channels that could keep one. Everything here is what
-// Lurkloot itself saw, so the copy never calls a number the platform's own
-// streak count.
+// run, and the Watchlist channels that could keep one. Only the count beside a
+// channel's name is the platform's own (#1272). Everything else is what Lurkloot
+// itself saw, so the copy never calls those numbers the platform's count.
 
 const HEATMAP_WEEKS = 12;
 const STRIP_DAYS = 14;
@@ -38,7 +40,23 @@ export interface IdleWatchlistStreaks {
   budgetMinutes: number;
   // What Lurkloot saw of each maintained channel, per day.
   history?: WatchStreakHistory;
+  // The platform's own streak count per channel it lists, keyed by lowercase
+  // login (watchStreakCounts).
+  counts: Readonly<Record<string, number>>;
   onToggle(username: string, enabled: boolean): void;
+}
+
+/** The platform's streak counts by login. Empty when the list is another
+ * account's or the viewer is signed out. A probe that could not tell who is
+ * signed in keeps the last list. */
+export function watchStreakCounts(
+  list: WatchStreakList | undefined,
+  auth: PlatformAuthHealth,
+): Record<string, number> {
+  if (!list || auth.status === "missing_credentials" || auth.status === "invalid_credentials")
+    return {};
+  if (auth.accountId !== undefined && auth.accountId !== list.accountId) return {};
+  return Object.fromEntries(list.entries.map(({ login, count }) => [login, count]));
 }
 
 export function WatchStreaksTab({
@@ -90,6 +108,7 @@ export function WatchStreaksTab({
           history={streaks.history}
           channels={maintained}
           statuses={streaks.statuses}
+          counts={streaks.counts}
           onToggle={streaks.onToggle}
           now={now}
         />
@@ -140,6 +159,7 @@ export function WatchStreakHistoryCard({
   history,
   channels,
   statuses,
+  counts,
   onToggle,
   now = Date.now(),
 }: {
@@ -147,6 +167,7 @@ export function WatchStreakHistoryCard({
   // Maintained channels, lowercased, in Watchlist order.
   channels: readonly string[];
   statuses: Readonly<Record<string, WatchStreakRowStatus>>;
+  counts: Readonly<Record<string, number>>;
   onToggle?(username: string, enabled: boolean): void;
   now?: number;
 }): React.ReactElement {
@@ -222,6 +243,7 @@ export function WatchStreakHistoryCard({
                 channel={channel}
                 days={history?.[channel]}
                 status={statuses[channel]}
+                count={counts[channel]}
                 today={today}
                 formatDay={formatDay}
                 formatNumber={(value) => number.format(value)}
@@ -413,6 +435,7 @@ function ChannelStrip({
   channel,
   days,
   status,
+  count,
   today,
   formatDay,
   formatNumber,
@@ -421,6 +444,8 @@ function ChannelStrip({
   channel: string;
   days: Readonly<Record<string, WatchStreakDayOutcome>> | undefined;
   status: WatchStreakRowStatus | undefined;
+  // The platform's own streak count, when it lists this channel.
+  count: number | undefined;
   today: string;
   formatDay(key: string): string;
   formatNumber(value: number): string;
@@ -435,13 +460,28 @@ function ChannelStrip({
   return (
     <li data-watch-streak-channel={channel} className="flex items-center gap-2 py-1.5">
       <span className="flex w-28 shrink-0 flex-col items-start gap-0.5">
-        <span
-          className={cn(
-            "max-w-full truncate text-body font-medium",
-            atRisk ? "text-rose-600 dark:text-rose-400" : "text-zinc-700 dark:text-zinc-200",
+        <span className="flex max-w-full items-center gap-1">
+          <span
+            className={cn(
+              "truncate text-body font-medium",
+              atRisk ? "text-rose-600 dark:text-rose-400" : "text-zinc-700 dark:text-zinc-200",
+            )}
+          >
+            {channel}
+          </span>
+          {count === undefined ? null : (
+            // Violet, so it is not taken for the orange run, which is Lurkloot's.
+            <Tip label={t("watchStreakCount", formatNumber(count))}>
+              <span
+                data-watch-streak-count
+                role="img"
+                aria-label={t("watchStreakCount", formatNumber(count))}
+                className="shrink-0 rounded bg-violet-500/12 px-1 text-meta font-semibold text-violet-600 tabular dark:text-violet-400"
+              >
+                {formatNumber(count)}
+              </span>
+            </Tip>
           )}
-        >
-          {channel}
         </span>
         <WatchStreakStatus status={status ?? "pending"} />
       </span>

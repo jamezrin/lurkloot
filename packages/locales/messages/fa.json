@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "حفظ تداوم تماشا در"
   },
+  "watchStreakCount": {
+    "message": "تداوم Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "رشته‌های تماشا"
   },
@@ -2448,7 +2451,7 @@
     "message": "آخرین رشته تأیید نشده. قبل از آن $1 تأییدشده پشت‌سرهم"
   },
   "watchStreakHistoryNote": {
-    "message": "آنچه Lurkloot تأیید کرده، نه شمارش رشته‌های خود Twitch."
+    "message": "عدد کنار نام کانال، تداوم شما در Twitch است. بقیهٔ موارد همان چیزی است که Lurkloot تأیید کرده است."
   },
   "watchStreakHistoryEmpty": {
     "message": "با حفظ رشته‌هایت توسط Lurkloot پر می‌شود."
