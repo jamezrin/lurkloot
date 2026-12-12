@@ -171,6 +171,8 @@ From the bare page, with no player, no `Client-Integrity`, and one GQL request p
   `player: "site"` in the event, besides `user_id`, `channel_id`, `broadcast_id`, `channel`,
   `game`/`game_id` and `logged_in`. Not needed: segments, rufio, `video-play`, `Client-Integrity`,
   session IDs, `SetSessionStatus`, and Hermes or IRC.
+- **Watch streaks:** the same `minute-watched`, on at most two channels at once. See
+  [Watch streaks](#watch-streaks-december-2026).
 - **Rufio is player telemetry, not a Spade replacement.** The logged-in page sends Spade only
   through GQL. HLS heartbeat v2 (the rufio branch) earns nothing extra.
 - **For tabless farming of both drops and points,** keep the HLS heartbeat and send this
@@ -179,6 +181,62 @@ From the bare page, with no player, no `Client-Integrity`, and one GQL request p
 - **Not yet verified:** the same request sent from the extension's service worker. The run that
   earned came from a twitch.tv page. The extension's existing GQL transport adds `Origin`
   (rewritten by DNR on the Origin branch, otherwise `chrome-extension://`) and its own headers.
+
+## Watch streaks (December 2026)
+
+Tracking issue: [#1272](https://github.com/jamezrin/lurkloot/issues/1272).
+
+**Outcome: the same `minute-watched` keeps Watch Streaks.** No playback and no segment requests are
+needed. Each channel got one `gql-v1` event with `player: "site"` a minute, through GQL
+`sendSpadeEvents`, from a bare `https://www.twitch.tv/robots.txt` page with nothing else watching
+Twitch. Hermes `points-earned` pushes and Twitch's own streak list were the evidence.
+
+| Channel, before the run | Result from events alone |
+|---|---|
+| A: streak at 3, due | Streak 4, `WATCH_STREAK +400` after 5 events |
+| B: streak at 1, due | Streak 2, `WATCH_STREAK +300` after 4 events |
+| C: not yet counted for this broadcast | Counted as streak 1 with the fifth event. **No streak payout** |
+| D: already counted for this broadcast | No change and no streak payout |
+
+A and B ran at the same time, as did C and D. C and D then played in normal tabs for 15 minutes,
+which changed nothing: each broadcast counts once.
+
+- **Timing.** The streak counts with the first `WATCH +10`, about 3 to 4 minutes after the first
+  event. `WATCH` and `WATCH_STREAK` arrive together.
+- **The first broadcast of a streak pays nothing.** It is counted, but no `WATCH_STREAK` is sent, so
+  a missing payout is not proof that the watch failed.
+- **At most two channels earn at once.** This comes from the runs in #1272: with events going to
+  four live channels, exactly two earned `WATCH`, and every request still returned `204`. Those
+  runs also found that segment requests alone use no slot, and that the extra events did not slow
+  drop progress.
+
+### Reading the viewer's streaks
+
+Twitch's web client reads them with one GQL query. It worked with the web client id and the
+viewer's `Authorization`, without `Client-Integrity`:
+
+```graphql
+query BatchGetWatchStreaks($filter: WatchStreakFilter) {
+  batchGetWatchStreaks(filter: $filter) {
+    channel { id displayName stream { id createdAt } owner { id login } }
+    value
+    achievedAt
+    isSuspended
+    state
+    expiresAt
+  }
+}
+```
+
+- `filter` is `ALL` or `NEEDS_PROGRESS`. The second is what the site uses to flag live channels whose
+  streak still needs a watch.
+- `value` is the streak count and `achievedAt` is when Twitch last counted it. For C, `achievedAt`
+  was the same second as the fifth event.
+- Signed out, the list is `null`.
+
+**Not yet verified:** this query from the extension's service worker or with the CLI's client ids,
+streaks while the HLS heartbeat farms a drop, and whether Twitch's Watch Streak emote crates are
+credited the same way.
 
 ## Working notes
 
