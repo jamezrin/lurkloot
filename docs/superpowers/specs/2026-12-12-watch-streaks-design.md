@@ -98,7 +98,10 @@ One settings migration:
   attempts and the outcome. Pure rules stay in `packages/core/src/core/watchStreaks.ts`.
 - The Twitch adapter offers one optional streak source: it reads the list, finds live streams, sends
   one minute-watched, and says how many channels the platform credits at once. The lane names no
-  platform. An adapter without the source has no streaks.
+  platform. An adapter without the source has no streaks. The source reports facts and
+  limits; the lane decides what is due, when to retry and what is confirmed.
+- Kick's daily streak does not use this source. It is kept by claiming a reward, not by watching a
+  channel, so it stays a separate feature.
 - The lane is the only writer of the list and the attempts. The push connection hands it payouts. A
   tick never writes them, so an older tick cannot restore an old copy.
 - Its requests never open a tab to renew an integrity token.

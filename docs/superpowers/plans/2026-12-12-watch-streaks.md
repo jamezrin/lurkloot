@@ -14,9 +14,10 @@
 
 - `@lurkloot/core` imports no WXT or browser globals. The lane and ledger name no platform; Twitch code stays in `platforms/twitch/`.
 - At most **2** Twitch channels send a minute-watched in any 60 s. The number comes from the Twitch adapter, not from shared code. One channel never sends twice within **55 s**.
-- List read every **5 min**, or every minute once a running channel has sent **4** events. A list older than **15 min** is not used.
+- List read every **5 min**, or every minute once a running channel has sent `limits.confirmAfterEvents` events (**4** on Twitch). A list older than **15 min** is not used.
 - A round is **15** events, then **30 min** rest, at most **3** rounds. Tries reset on a new broadcast, a newer `achievedAt`, or **24 h** after the first try.
 - **One writer.** Only the lane writes the streak list and the attempts. Other services hand it what they saw. Both state keys merge as `"global"`, so a tick that started earlier can never put back an old copy.
+- **The seam.** Twitch code reports facts through `WatchStreakSource`: the list, live streams, whether a send was accepted, and `limits`. The lane decides what is due, when to send, when to retry and what is confirmed. The lane, the rules and the ledger contain no platform name and no `platform ===` branch, and keep their data per platform.
 - **Commits** go through `transaction.commit(platforms, guard, mutate)`, with the rules applied to the latest stored state inside `mutate`. No lock is held during a request.
 - **No tabs.** List reads and watch events use the plain GQL transport, never `gqlWithIntegrityRetry`, which can open a twitch.tv tab to get a new token.
 - A `204` is never treated as proof. A list or event failure is a debug diagnostic, never an auth status, platform error or backoff.
@@ -85,7 +86,7 @@ export interface WatchStreakStream { broadcastId: string; startedAt?: string; ga
 export interface WatchStreakEntry {
   channelId: string; login: string; displayName?: string; imageUrl?: string;
   count: number; countedAt?: string; expiresAt?: string;
-  due: boolean;               // Twitch lists it under NEEDS_PROGRESS
+  due: boolean;               // the platform says it still needs a watch
   stream?: WatchStreakStream; // present while live
 }
 export interface WatchStreakList { accountId: string; checkedAt: string; fetchedAt?: string; entries: WatchStreakEntry[] }
@@ -278,7 +279,7 @@ export class WatchCreditSlots {
 }
 export const WATCH_CREDIT_RESERVATION_MS = 150_000;
 ```
-- Produces: `WatchStreakSource.creditedChannels: number`, which is `2` on Twitch.
+- Produces: `WatchStreakSource.limits: { creditedChannels: number; confirmAfterEvents: number }`, which is `{ creditedChannels: 2, confirmAfterEvents: 4 }` on Twitch. One `WatchCreditSlots` exists per platform.
 - Produces: `createTablessWatcher?(options?: { mayCreditPoints?: (channelId: string) => boolean }): TablessWatchController`; `TwitchHeartbeatContext.mayCreditPoints?: () => boolean`; controller call `mayCreditPoints(platform: Platform, channelId: string): boolean`. It claims from the ledger, or returns `true` when the platform has no `watchStreaks`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -306,7 +307,7 @@ it("sends as before when no gate is given", ...)
 
 **Files:**
 - Modify: `packages/core/src/background/{watchStreakLane,channelPoints,types,controller}.ts`, `packages/core/src/platforms/adapter.ts`, `packages/core/src/platforms/twitch/index.ts`
-- Test: `packages/extension/tests/backgroundController/{watchStreakLane,channelPoints}.test.ts`, `packages/extension/tests/twitchWatchStreaks.test.ts`
+- Test: `packages/extension/tests/backgroundController/{watchStreakLane,channelPoints}.test.ts`, `packages/extension/tests/{twitchWatchStreaks,coreBoundary}.test.ts`
 
 **Interfaces:**
 - Consumes: Task 5's rules, `WatchCreditSlots` (Task 6), `watchStreakChoiceFor` (Task 4).
@@ -314,10 +315,11 @@ it("sends as before when no gate is given", ...)
 ```ts
 // One minute-watched. Rejects when the platform does not accept it.
 sendEvent(entry: WatchStreakEntry, accountId: string, options?: AdapterOperationOptions): Promise<void>;
-// Live streams of these logins, for Watchlist channels with no streak. Unanswered logins are left out.
-findStreams(logins: readonly string[], options?: AdapterOperationOptions): Promise<WatchStreakEntry[]>;
+// Which of these logins are live. Offline and unanswered logins are left out.
+findStreams(logins: readonly string[], options?: AdapterOperationOptions): Promise<WatchStreakLiveChannel[]>;
+export interface WatchStreakLiveChannel { channelId: string; login: string; displayName?: string; stream: WatchStreakStream }
 ```
-- Produces: controller call `recordWatchStreakPayout(notice: WatchStreakNotice): Promise<void>`, owned by the lane. `channelPoints.ts` passes each push to it and writes no streak state.
+- Produces: controller call `recordWatchStreakPayout(platform: Platform, notice: WatchStreakNotice): Promise<void>`, owned by the lane. `channelPoints.ts` passes each push to it and writes no streak state.
 
 - [ ] **Step 1: Write the failing tests** (harness, fake timers, one job run a minute)
 
@@ -338,7 +340,11 @@ it("stops when the list is older than 15 minutes", ...)
 it("counts a rejected event as a try and does not throw", ...)
 it("stores each send before making it, so a restart never repeats one", ...)
 it("still sends for a watched channel whose heartbeat earns no points", ...)   // the legacy gql-v1 heartbeat claims no slot
+it("runs for whichever platform's adapter has a source, with that source's limits", ...)   // a fake Kick source with creditedChannels 1
 it("keeps a payout, a new list and a cleared attempt when an older tick commits last", ...)
+// coreBoundary.test.ts
+it("names no platform in the streak lane, rules and ledger", ...)       // no "twitch" or "kick" string literal in the three files
+it("writes streak state only from the lane", ...)                       // no other background or scheduler file assigns watchStreaks or watchStreakLists
 // channelPoints.test.ts
 it("follows the points topic while any streak is kept", ...)
 it("ends the attempt on a WATCH_STREAK push without requesting a tick", ...)
@@ -348,11 +354,11 @@ it("returns only live channels with a channel id and broadcast id", ...)
 ```
 
 - [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement the adapter methods** with `buildSpadeInput` and `batchStreamInfoChecks` in probe mode. Entries from the second have `count: 0` and `due: true`.
+- [ ] **Step 3: Implement the adapter methods** with `buildSpadeInput` and `batchStreamInfoChecks` in probe mode. The lane, not the adapter, turns a live channel with no streak into an entry with `count: 0` and `due: true`.
 - [ ] **Step 4: Implement the lane.** One run:
-  1. Load settings and state. Return if paused, with nothing reserved.
+  1. For each platform whose adapter has a `watchStreaks` source: load settings and state. Skip it if paused, with nothing reserved.
   2. Read the list if it is due and commit it with `settleWatchStreaks`.
-  3. Work out capacity: `creditedChannels`, less one for a playing tab and one for the user's own watching.
+  3. Work out capacity: `limits.creditedChannels`, less one for a playing tab and one for the user's own watching.
   4. Reserve the first channels of `dueWatchStreaks` that fit. Skip sending for one the heartbeat already claimed (`covered`), but record its minute.
   5. For the others: claim a slot, commit `recordWatchEvent`, then send.
 
@@ -402,7 +408,7 @@ it("shows a list of 100 streaks without hiding the setting", ...)            // 
 ```
 
 - [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement.** The setting is a `Segmented` at the top of the tab, then the rows, then the history card. Each row reuses `WatchStreakToggle`. Flames save through `setWatchStreakKept`.
+- [ ] **Step 3: Implement.** The setting is a `Segmented` at the top of the tab, then the rows, then the history card. Each row reuses `WatchStreakToggle`. Flames save through `setWatchStreakKept`. The popup offers the tab when `watchStreakChoiceFor(settings, platform)` is defined, replacing its `platform === "twitch"` check.
 - [ ] **Step 4: Have the locales translated,** remove the unused keys, and run `pnpm locales:check`. Expected: PASS.
 - [ ] **Step 5: Look at** the narrow popup and the wide window, light and dark, with demo data. Keep screenshots for the PR.
 - [ ] **Step 6: Run** the tests again. Expected: PASS. **Commit** `feat(popup): choose streaks from Twitch's list`.
