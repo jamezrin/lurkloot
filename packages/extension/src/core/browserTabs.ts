@@ -30,10 +30,8 @@ import { isTimestampStale, PLAYBACK_TELEMETRY_MAX_AGE_MS } from "@lurkloot/core/
 import type { PageContextOpenAccountingReason } from "@lurkloot/core/criticalHealth";
 import { withAbortSignal } from "@lurkloot/core/abort";
 import { UnusableWatchTabError } from "@lurkloot/core/watchTabError";
-import {
-  fetchTwitchInBackgroundWith as fetchTwitchInBackgroundWithIdentity,
-  type CookieApi,
-} from "@lurkloot/core/transport";
+import { fetchTwitchInBackgroundWith as fetchTwitchInBackgroundWithIdentity } from "@lurkloot/core/twitch/transport";
+import type { CookieApi } from "@lurkloot/core/transport";
 import {
   describeContextBoot,
   forgetOpeningWatchTab,
@@ -56,8 +54,8 @@ import {
   type PageContextTab,
   type TabRegistry,
   type TwitchIntegrityAcquisitionResult,
-  type TwitchIntegrityRequest,
 } from "@lurkloot/core/tabRegistry";
+import type { TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 // The browser tab mechanics (#598): watch tabs, playback priming, ad focus,

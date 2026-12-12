@@ -6,7 +6,7 @@ import yargs, { type Argv, type ArgumentsCamelCase, type CommandModule } from "y
 import { hideBin } from "yargs/helpers";
 import { PLATFORMS, type DropCampaign, type Platform } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
-import { KickWafBlockedError } from "@lurkloot/core/transport";
+import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
 import {
   assertExportOutputPath,
   loadConfig,

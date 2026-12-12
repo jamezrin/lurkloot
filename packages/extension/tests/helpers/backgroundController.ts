@@ -32,22 +32,22 @@ import {
   forgetManagedPageContextTabs,
   noteTabClosure,
   type TabRegistry,
-  type TwitchIntegrityRequest,
 } from "@lurkloot/core/tabRegistry";
 import {
-  OPAQUE_INTEGRITY_CEILING_MS,
   type IntegrityHeader,
+  OPAQUE_INTEGRITY_CEILING_MS,
   type TwitchIntegrity,
+  type TwitchIntegrityRequest,
 } from "@lurkloot/core/twitchIntegrity";
 import type {
   DiscoverySignalController,
   DiscoverySignalTarget,
 } from "@lurkloot/core/discoverySignals";
 import type {
-  TwitchChannelPointsClaimNotice,
-  TwitchHermesOwners,
-  TwitchPlaybackNotice,
-} from "@lurkloot/core/twitch/channelPointsPush";
+  ChannelPointsClaimNotice,
+  ChannelPointsPushOwners,
+  PlaybackNotice,
+} from "@lurkloot/core/channelPointsPush";
 import type { ChatPresenceClient, ChatPresenceTarget } from "@lurkloot/core/chatPresence";
 import type { ChatPresenceStatus } from "@lurkloot/shared/models";
 
@@ -136,19 +136,19 @@ class FakeChannelPointsPushController {
   stops = 0;
   startBarrier?: Promise<void>;
   startError?: Error;
-  private onClaimAvailable?: (notice: TwitchChannelPointsClaimNotice) => void;
+  private onClaimAvailable?: (notice: ChannelPointsClaimNotice) => void;
   // The watch-streak payout owner from the latest start (#897).
-  onWatchStreakEarned?: TwitchHermesOwners["onWatchStreakEarned"];
+  onWatchStreakEarned?: ChannelPointsPushOwners["onWatchStreakEarned"];
   // The points-earned owner from the latest start (activity summary).
-  onPointsEarned?: TwitchHermesOwners["onPointsEarned"];
+  onPointsEarned?: ChannelPointsPushOwners["onPointsEarned"];
   // The watched channel's playback owner from the latest start (#759).
-  playback?: TwitchHermesOwners["playback"];
+  playback?: ChannelPointsPushOwners["playback"];
   // The watching provider's broadcast owner from the latest start (#757).
-  extensionBroadcast?: TwitchHermesOwners["extensionBroadcast"];
+  extensionBroadcast?: ChannelPointsPushOwners["extensionBroadcast"];
   private readonly events: DiagnosticEvent[] = [];
 
   async start(
-    owners: TwitchHermesOwners | ((notice: TwitchChannelPointsClaimNotice) => void),
+    owners: ChannelPointsPushOwners | ((notice: ChannelPointsClaimNotice) => void),
   ): Promise<void> {
     this.starts += 1;
     if (this.startError) {
@@ -165,7 +165,7 @@ class FakeChannelPointsPushController {
     this.extensionBroadcast = next.extensionBroadcast;
   }
 
-  emitClaim(notice: TwitchChannelPointsClaimNotice): void {
+  emitClaim(notice: ChannelPointsClaimNotice): void {
     this.onClaimAvailable?.(notice);
   }
 
@@ -173,7 +173,7 @@ class FakeChannelPointsPushController {
     return this.onClaimAvailable !== undefined;
   }
 
-  emitPlayback(type: TwitchPlaybackNotice["type"]): void {
+  emitPlayback(type: PlaybackNotice["type"]): void {
     if (this.playback) this.playback.onNotice({ type, channelId: this.playback.channelId });
   }
 

@@ -1,4 +1,12 @@
 import type { DiagnosticEvent } from "@lurkloot/shared/events";
+import type {
+  ChannelPointsClaimNotice,
+  ChannelPointsPushController,
+  ChannelPointsPushOwners,
+  PlaybackNotice,
+  PointsEarnedNotice,
+  WatchStreakNotice,
+} from "../../core/channelPointsPush";
 import { PendingDiscoverySignalDiagnostics } from "../../core/discoverySignals";
 import type { WebSocketFactory, WebSocketLike } from "../../core/webSocket";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -23,66 +31,6 @@ const PUSH_REPROBE_BASE_MS = 5 * 60_000;
 const PUSH_REPROBE_MAX_MS = 30 * 60_000;
 const WEBSOCKET_OPEN = 1;
 
-export interface TwitchChannelPointsClaimNotice {
-  claimId: string;
-  channelId: string;
-}
-
-// A watch-streak payout on the viewer's channel-points topic (#897): the
-// points-earned event Twitch sends with reason WATCH_STREAK. Evidence that a
-// payout happened, not the viewer's streak count.
-export interface TwitchWatchStreakNotice {
-  // The viewer the topic belongs to.
-  userId: string;
-  channelId: string;
-  // When Twitch says it paid out, or when it arrived when it says nothing.
-  at: number;
-}
-
-// Any channel-points gain on the viewer's topic: the points-earned event with
-// its reason (WATCH, CLAIM, WATCH_STREAK, RAID, ...) and point count. The topic
-// covers the whole account, so gains made on other devices arrive too.
-export interface TwitchPointsEarnedNotice {
-  userId: string;
-  channelId: string;
-  reason: string;
-  amount: number;
-  at: number;
-}
-
-export type TwitchPlaybackNoticeType = "stream-up" | "stream-down";
-
-export interface TwitchPlaybackNotice {
-  type: TwitchPlaybackNoticeType;
-  channelId: string;
-}
-
-// What the one Hermes connection follows. Each owner is optional; the
-// connection subscribes the topics of the owners present and leaves the rest.
-export interface TwitchHermesOwners {
-  // The viewer's channel-points topic (#590).
-  onClaimAvailable?: (notice: TwitchChannelPointsClaimNotice) => void;
-  // Watch-streak payouts on the same topic (#897). Subscribes the topic on its
-  // own, so observing streaks never depends on claiming.
-  onWatchStreakEarned?: (notice: TwitchWatchStreakNotice) => void;
-  // Every points gain on the same topic, for the activity summary. Subscribes
-  // the topic on its own, like streaks.
-  onPointsEarned?: (notice: TwitchPointsEarnedNotice) => void;
-  // The watched channel's playback topic (#759).
-  playback?: { channelId: string; onNotice: (notice: TwitchPlaybackNotice) => void };
-  // A Twitch Extension's broadcast topic on the watched channel (#757). Only
-  // the message's event name is passed on, never its payload. Hermes accepts
-  // the topic only as an `extension` subscription carrying the extension's own
-  // JWT for that channel, as Twitch's web client sends it; the user's token
-  // alone is refused.
-  extensionBroadcast?: {
-    channelId: string;
-    extensionId: string;
-    token: string;
-    onEvent: (event: string) => void;
-  };
-}
-
 export interface TwitchChannelPointsPushDeps {
   createWebSocket: WebSocketFactory;
   getAuthToken: () => Promise<string | undefined>;
@@ -95,7 +43,7 @@ export interface TwitchChannelPointsPushDeps {
   scheduleKeepAlive?: (callback: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
   cancelKeepAlive?: (timer: ReturnType<typeof setTimeout>) => void;
   // Sees every playback notice first, so its record outlives the owner.
-  observePlayback?: (notice: TwitchPlaybackNotice) => void;
+  observePlayback?: (notice: PlaybackNotice) => void;
 }
 
 interface TopicSubscription {
@@ -108,10 +56,10 @@ interface TopicSubscription {
 // The viewer's one authenticated Hermes connection, as Twitch's web client
 // keeps one. It carries the channel-points topic and the watched channel's
 // playback topic, each while its owner wants it.
-export class TwitchChannelPointsPushController {
+export class TwitchChannelPointsPushController implements ChannelPointsPushController {
   private ws?: WebSocketLike;
   private closing?: Promise<void>;
-  private owners: TwitchHermesOwners = {};
+  private owners: ChannelPointsPushOwners = {};
   private authToken?: string;
   private userId?: string;
   private pendingAuthId?: string;
@@ -173,7 +121,7 @@ export class TwitchChannelPointsPushController {
   // Starts the connection, or updates what a running one follows. A callback
   // alone follows only the channel-points topic.
   async start(
-    owners: TwitchHermesOwners | ((notice: TwitchChannelPointsClaimNotice) => void),
+    owners: ChannelPointsPushOwners | ((notice: ChannelPointsClaimNotice) => void),
   ): Promise<void> {
     const next = typeof owners === "function" ? { onClaimAvailable: owners } : owners;
     if (
@@ -732,7 +680,7 @@ function readKeepaliveSec(welcome: unknown): number {
     : TWITCH_HERMES_KEEPALIVE_DEFAULT_SEC;
 }
 
-function extensionBroadcastTopic(owners: TwitchHermesOwners): string | undefined {
+function extensionBroadcastTopic(owners: ChannelPointsPushOwners): string | undefined {
   const broadcast = owners.extensionBroadcast;
   if (
     !broadcast?.token
@@ -772,7 +720,7 @@ function pointsEarnedNotice(
   type: unknown,
   data: unknown,
   userId: string,
-): TwitchPointsEarnedNotice | undefined {
+): PointsEarnedNotice | undefined {
   if (type !== "points-earned" || !isRecord(data) || !TWITCH_ID.test(userId)) return undefined;
   const gain = isRecord(data.point_gain) ? data.point_gain : undefined;
   if (!gain || (gain.user_id !== undefined && gain.user_id !== userId)) return undefined;
@@ -801,7 +749,7 @@ function watchStreakNotice(
   type: unknown,
   data: unknown,
   userId: string,
-): TwitchWatchStreakNotice | undefined {
+): WatchStreakNotice | undefined {
   if (type !== "points-earned" || !isRecord(data) || !TWITCH_ID.test(userId)) return undefined;
   const gain = isRecord(data.point_gain) ? data.point_gain : undefined;
   if (gain?.reason_code !== "WATCH_STREAK") return undefined;
