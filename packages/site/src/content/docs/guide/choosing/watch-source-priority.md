@@ -18,6 +18,7 @@ Lurkloot can watch for several reasons, called *sources*. **Watch-source priorit
 | Drops | Twitch and Kick | 2nd on Twitch, 1st on Kick |
 | [NoPixelV](/guide/farming/nopixel) | Twitch | 3rd |
 | [Fortnite](/guide/farming/fortnite) (paused) | Twitch | 4th, hidden |
+| [Alienware Arena](/guide/farming/alienware-arena) | Twitch | 5th |
 | [Watchlist](/guide/farming/watchlist) | Twitch and Kick | Last |
 
 ## How it decides
@@ -44,7 +45,7 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
   "settings": {
     "platform": {
       "twitch": {
-        "watchSourcePriority": ["drops", "watch_streaks", "nopixel", "fortnite", "watchlist"]
+        "watchSourcePriority": ["drops", "watch_streaks", "nopixel", "fortnite", "alienware", "watchlist"]
       },
       "kick": {
         "watchSourcePriority": ["watchlist", "drops"]
@@ -54,4 +55,4 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 }
 ```
 
-The sources are `"watch_streaks"`, `"drops"`, `"nopixel"`, `"fortnite"` and `"watchlist"`. Kick only has `"drops"` and `"watchlist"`. List every source the platform has.
+The sources are `"watch_streaks"`, `"drops"`, `"nopixel"`, `"fortnite"`, `"alienware"` and `"watchlist"`. Kick only has `"drops"` and `"watchlist"`. List every source the platform has.
