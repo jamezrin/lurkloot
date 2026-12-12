@@ -234,9 +234,29 @@ query BatchGetWatchStreaks($filter: WatchStreakFilter) {
   was the same second as the fifth event.
 - Signed out, the list is `null`.
 
-**Not yet verified:** this query from the extension's service worker or with the CLI's client ids,
-streaks while the HLS heartbeat farms a drop, and whether Twitch's Watch Streak emote crates are
-credited the same way.
+- `expiresAt` was empty on all 47 streaks of one account, due or not. None had clearly missed a
+  stream with a count of 2 or more, so what it holds for a streak at risk is unknown.
+- `NEEDS_PROGRESS` can still list a channel that has just gone offline. Check `stream` too.
+- The query also returned the list with the Android token from the CLI's `browser-login` and the
+  Smart TV token from its `device-login`, each with its own client id.
+
+### From the extension, beside farming
+
+The same query and event then ran from the extension's service worker, with the web client id and no
+`Client-Integrity`. Each run used a different channel with a streak of 1 due.
+
+| Lurkloot meanwhile | Streak | Drop progress |
+|---|---|---|
+| Not watching Twitch | Counted after 3 events | n/a |
+| Watching another channel tablessly, no drop | Counted after 4 events | n/a |
+| Farming a drop tablessly on another channel | Counted after 3 events | +9 minutes in 10.1 |
+| Farming a drop in a tab on another channel | Counted after 4 events | +9 minutes in 10.1 |
+
+So a streak counts beside a drop without slowing it, and a playing tab leaves room for one more
+channel.
+
+**Not yet verified:** what `expiresAt` holds for a streak at risk, sending the event with the CLI's
+tokens, and whether Twitch's Watch Streak emote crates are credited the same way.
 
 ## Working notes
 
