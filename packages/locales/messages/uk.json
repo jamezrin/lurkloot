@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Підтримувати серію на"
   },
+  "watchStreakCount": {
+    "message": "Серія Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Серії перегляду"
   },
@@ -2448,7 +2451,7 @@
     "message": "Остання серія не підтверджена. Перед нею підтверджено поспіль: $1"
   },
   "watchStreakHistoryNote": {
-    "message": "Підтверджено Lurkloot, а не власний лічильник серій Twitch."
+    "message": "Число поруч із назвою каналу — це ваша серія на Twitch. Решта — це те, що підтвердив Lurkloot."
   },
   "watchStreakHistoryEmpty": {
     "message": "Заповниться, коли Lurkloot збереже ваші серії."

@@ -191,6 +191,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `supplementalSources.ts` | the supplemental target effect handler (#591) | none | 1 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
+| `watchStreakLane.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
@@ -705,7 +706,8 @@ re-ensures its jobs on every start, through the startup reconciliation below.
 lacks is inert: ensuring it schedules nothing and a fire of it does nothing. On the CLI that covers
 the manual-watch claim jobs and Kick challenges (browser tabs) and the integrity refresh (integrity
 capture). The one-minute channel-points job runs on both hosts (#590); the CLI used to claim channel
-points only at poll cadence. The one-minute account-progress and Watchlist status jobs run on both hosts too. The
+points only at poll cadence. The one-minute account-progress, Watchlist status and
+watch-streak jobs run on both hosts too. The
 host delivers fires to `controller.runJob(name)`. Since #591 that includes the CLI's tick jobs: it has
 no tick driver of its own. A disabled platform's tick cleans up its state, as it always did on the
 extension, and logs "Platform disabled" once, when it becomes disabled. The CLI logs subscription
@@ -1707,8 +1709,9 @@ Stopping behavior depends on ownership and settings:
 
 A Twitch Watchlist row can be opted in to **Maintain watch streak**
 (`platform.twitch.watchlistStreakChannels`, always a subset of the watchlist: removing a
-row clears its opt-in, reordering keeps it, Kick has none). It is best effort. LurkLoot never
-claims to know the user's streak count.
+row clears its opt-in, reordering keeps it, Kick has none). It is best effort. The attempts below
+are Lurkloot's own record and never claim to be the user's streak count, which comes only from
+Twitch's list (see [The platform's streak list](#the-platforms-streak-list-1272)).
 
 - **One attempt per account, channel and broadcast.** `packages/core/src/core/watchStreaks.ts`
   owns the rules and `SchedulerState.watchStreaks` holds the attempts (runtime state, never
@@ -1765,7 +1768,7 @@ claims to know the user's streak count.
   no day is lost to pruning, and `mergeWatchStreakState` unions both sides. A credited day never
   turns back into a miss. `playback_failed` counts as a miss. The pure helpers, which the popup
   also uses to draw the Watchlist's streak card, live in `@lurkloot/shared/watchStreakHistory`.
-  Like the attempts, it is Lurkloot's own record, never the platform's streak count.
+  Like the attempts, it is Lurkloot's own record. The platform's count is only in the streak list.
 - **Observation.** The existing Hermes connection follows `community-points-user-v1.<id>`
   whenever a maintained row exists, whatever the claim settings say. `points-earned` with reason
   `WATCH_STREAK` becomes a `TwitchWatchStreakNotice`. The channel id must be consistent, and a
@@ -2041,6 +2044,31 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
   `useWatchlistStatusNow` (`popup-ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
   live answer expires (`nextWatchlistStatusExpiry`). Duplicate Watchlist entries are found by login (the row id), never by display name.
+
+## The platform's streak list (#1272)
+
+The Streaks tab shows Twitch's own streak count beside each channel that keeps one.
+
+- **Adapter**: the optional `watchStreaks`, a `WatchStreakSource`. `read()` returns every streak the
+  account has and the account they belong to, and rejects when the platform gave no list. Twitch asks
+  `batchGetWatchStreaks` twice, for `ALL` and for `NEEDS_PROGRESS` (which marks an entry `due`), and
+  `parseTwitchWatchStreaks` skips any row it cannot read. Both are plain authenticated requests, not
+  `gqlWithIntegrityRetry`: a background read must never open a twitch.tv tab for a new token. Kick's
+  adapter has no source; its daily streak is kept by claiming a reward and is account progress.
+- **Model** (`@lurkloot/shared/models`): `state.watchStreakLists` holds one `WatchStreakList` per
+  platform: the account, the attempt stamp `checkedAt`, `fetchedAt` and the entries. It merges as
+  `global`, so a tick that started before a read never restores the older copy.
+- **Job, never the tick** (`background/watchStreakLane.ts`): `lurkloot.watch-streaks` wakes every
+  minute on every host. A platform is read when it is enabled, its auth is healthy and names an
+  account, and its 5-minute stamp is due. A stored list of another account is dropped before the
+  read, and an answer for an account other than the signed-in one is discarded. A failed read keeps
+  the last entries, moves `checkedAt` only, and is a debug diagnostic: never an auth status, a
+  platform error or a backoff. It holds no lock while reading, commits under the platform lock, and
+  has the same abort generation as the Watchlist status job.
+- **One writer.** Only the lane writes the list, and the lane names no platform.
+  `coreBoundary.test.ts` enforces both.
+- **Popup**: `watchStreakCounts` gives the counts by login, and none for another account's list or
+  while signed out. Nothing is farmed from the list yet.
 
 ## Chat Presence
 

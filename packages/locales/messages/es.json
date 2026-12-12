@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Mantener racha en"
   },
+  "watchStreakCount": {
+    "message": "Racha de Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Rachas de visualización"
   },
@@ -2448,7 +2451,7 @@
     "message": "La última racha no está confirmada. Antes, $1 confirmadas seguidas"
   },
   "watchStreakHistoryNote": {
-    "message": "Lo que confirmó Lurkloot, no el contador de rachas de Twitch."
+    "message": "El número junto al nombre del canal es tu racha en Twitch. Lo demás es lo que confirmó Lurkloot."
   },
   "watchStreakHistoryEmpty": {
     "message": "Se completa a medida que Lurkloot mantiene tus rachas."

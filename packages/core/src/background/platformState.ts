@@ -59,6 +59,9 @@ export const SCHEDULER_STATE_MERGE = {
   twitchExtensions: "global",
   chatPresence: "global",
   installedAt: "global",
+  // Written only by the streak lane, which commits outside the tick. A tick's
+  // copy may predate a read.
+  watchStreakLists: "global",
   // Written only by the farming-session reconcile, as a whole-state commit; a
   // platform tick never owns it.
   farmingSessions: "global",

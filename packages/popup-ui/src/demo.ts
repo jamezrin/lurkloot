@@ -574,6 +574,17 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
           history: demoWatchStreakHistory(now),
         },
       },
+      watchStreakLists: {
+        twitch: {
+          accountId: "1",
+          checkedAt: new Date(now - 90_000).toISOString(),
+          fetchedAt: new Date(now - 90_000).toISOString(),
+          entries: [
+            { channelId: "1001", login: "rivalspilot", count: 74, due: true },
+            { channelId: "1002", login: "lootforge", count: 9, due: false },
+          ],
+        },
+      },
       lastTickAt: new Date(now - 45_000).toISOString(),
     },
   };

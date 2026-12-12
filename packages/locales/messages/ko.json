@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "연속 시청 유지할 채널"
   },
+  "watchStreakCount": {
+    "message": "Twitch 연속 기록: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "시청 연속 기록"
   },
@@ -2448,7 +2451,7 @@
     "message": "마지막 연속 기록이 확인되지 않았습니다. 그 전에 $1 연속 확인됨"
   },
   "watchStreakHistoryNote": {
-    "message": "Twitch 자체 연속 기록 수가 아니라 Lurkloot이 확인한 기록입니다."
+    "message": "채널 이름 옆의 숫자는 Twitch의 연속 기록입니다. 나머지는 Lurkloot이 확인한 내용입니다."
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot이 연속 기록을 유지하면 채워집니다."

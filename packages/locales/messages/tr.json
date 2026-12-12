@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Şu kanalda seriyi sürdür"
   },
+  "watchStreakCount": {
+    "message": "Twitch serisi: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "İzleme serileri"
   },
@@ -2448,7 +2451,7 @@
     "message": "Son seri onaylanmadı. Ondan önce $1 art arda onaylandı"
   },
   "watchStreakHistoryNote": {
-    "message": "Lurkloot'un onayladıkları, Twitch'in kendi seri sayacı değil."
+    "message": "Kanal adının yanındaki sayı Twitch'teki seridir. Geri kalanı Lurkloot'un onayladığı bilgilerdir."
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot serilerinizi korudukça dolacak."

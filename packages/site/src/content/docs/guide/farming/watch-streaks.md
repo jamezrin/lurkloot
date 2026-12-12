@@ -45,9 +45,9 @@ Once a channel keeps a streak, the **Streaks** tab shows a **Watch streaks** car
 
 - A calendar of the last 12 weeks. Each square is a day, and the brighter it is, the more channels had their streak confirmed that day. Today has an outline.
 - Three numbers beside it: how many streaks were confirmed in those 12 weeks, how many days in a row ending today had at least one, and the longest such run.
-- A row for each streak channel showing its last 14 days: orange when the streak was confirmed, red when it was not, striped while Lurkloot is watching for it now. The flame number at the end counts its confirmed days in a row. Days the channel did not stream do not break it. A warning sign means the channel's latest stream was not confirmed.
+- A row for each streak channel. The number beside its name is your streak on Twitch, as Twitch itself counts it. It is updated every few minutes, and is missing when Twitch lists no streak for that channel. The rest of the row shows its last 14 days: orange when the streak was confirmed, red when it was not, striped while Lurkloot is watching for it now. The flame number at the end counts its confirmed days in a row. Days the channel did not stream do not break it. A warning sign means the channel's latest stream was not confirmed.
 
-Hover a square to see its date. The history only counts what Lurkloot itself saw, and days older than 12 weeks drop off.
+Hover a square to see its date. Apart from the number beside the name, the card only counts what Lurkloot itself saw, and days older than 12 weeks drop off.
 
 ## Settings
 
@@ -83,5 +83,5 @@ A channel in `watchlistStreakChannels` must also be in `watchlistChannels`, or i
 
 ## Things to know
 
-- Lurkloot does not know your streak count on Twitch. It only knows whether Twitch confirmed the streak for a stream it watched, and the history counts those.
+- Your streak on Twitch and the numbers in the history can differ. Twitch counts every stream you watched anywhere; the history counts only the streaks Twitch confirmed while Lurkloot was watching.
 - Kick has its own daily streak, kept by claiming its daily reward, which any Kick watching counts toward. See [Kick daily challenges and level](/guide/farming/kick-challenges).

@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Pertahankan streak di"
   },
+  "watchStreakCount": {
+    "message": "Streak Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Rangkaian tonton"
   },
@@ -2448,7 +2451,7 @@
     "message": "Rangkaian terakhir tidak terkonfirmasi. Sebelumnya $1 terkonfirmasi berturut-turut"
   },
   "watchStreakHistoryNote": {
-    "message": "Yang dikonfirmasi Lurkloot, bukan hitungan rangkaian milik Twitch."
+    "message": "Angka di samping nama kanal adalah streak Anda di Twitch. Sisanya adalah yang dikonfirmasi Lurkloot."
   },
   "watchStreakHistoryEmpty": {
     "message": "Akan terisi seiring Lurkloot menjaga rangkaianmu."

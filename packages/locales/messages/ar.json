@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "الحفاظ على سلسلة في"
   },
+  "watchStreakCount": {
+    "message": "سلسلة Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "سلاسل المشاهدة"
   },
@@ -2448,7 +2451,7 @@
     "message": "آخر سلسلة غير مؤكدة. قبلها $1 مؤكدة متتالية"
   },
   "watchStreakHistoryNote": {
-    "message": "ما أكدته Lurkloot، وليس عدّاد Twitch الخاص بالسلاسل."
+    "message": "الرقم بجانب اسم القناة هو سلسلتك على Twitch. والباقي هو ما أكدته Lurkloot."
   },
   "watchStreakHistoryEmpty": {
     "message": "تظهر البيانات بعد أن تحافظ Lurkloot على سلاسلك."
