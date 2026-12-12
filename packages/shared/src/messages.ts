@@ -28,6 +28,8 @@ export type CoreRuntimeMessage =
   // would undo any change made elsewhere since it last read it.
   | { type: "updateIdleWatchlist"; platform: Platform; channel: string; action: "add" | "remove" }
   | { type: "claimReward"; platform: Platform; campaignId: string; rewardId: string }
+  // Deletes finished or expired campaigns from the stored campaigns for good (#1238).
+  | { type: "removeCompletedCampaigns"; platform: Platform; campaignIds: string[] }
   // Equips one lane of a reward campaign's track (#904), as Twitch's own picker does.
   | {
       type: "selectRewardLane";

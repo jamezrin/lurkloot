@@ -59,6 +59,7 @@ const SUPPORTED_MESSAGES = {
   saveSettings: { platform: false, writesSettings: true },
   updateIdleWatchlist: { platform: true, writesSettings: true },
   claimReward: { platform: true, writesSettings: false },
+  removeCompletedCampaigns: { platform: true, writesSettings: false },
   selectRewardLane: { platform: true, writesSettings: false },
   searchCategories: { platform: true, writesSettings: false },
   tickNow: { platform: false, writesSettings: false },
@@ -478,6 +479,11 @@ function messageFieldError(
         && (value.action === "add" || value.action === "remove")
         ? undefined
         : "updateIdleWatchlist needs a string channel and action add or remove";
+    case "removeCompletedCampaigns":
+      return Array.isArray(value.campaignIds)
+        && value.campaignIds.every((id) => typeof id === "string")
+        ? undefined
+        : "removeCompletedCampaigns needs campaignIds, a list of strings";
     case "getActivity": {
       if (value.category !== "activity" && value.category !== "diagnostic")
         return "getActivity needs category activity or diagnostic";

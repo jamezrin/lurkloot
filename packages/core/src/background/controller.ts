@@ -23,6 +23,7 @@ import { createLifecycle } from "./lifecycle";
 import { bindManagedPageContexts } from "./managedPageContexts";
 import { createManualWatch } from "./manualWatch";
 import { createMessageHandler } from "./messages";
+import { createRemovedCampaigns } from "./removedCampaigns";
 import { createReporting } from "./reporting";
 import { createSettingsTransitions } from "./settingsTransitions";
 import { createStateCommit } from "./stateCommit";
@@ -164,6 +165,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createTickRun(ports, transaction, { tickSlice, tabRegistry, policySlice }, calls),
     ...createSettingsTransitions(transaction, { policySlice }, calls),
     ...createLifecycle(ports, { lifecycleSlice, tabRegistry }, calls),
+    ...createRemovedCampaigns(calls),
     ...createMessageHandler(calls),
   } satisfies ControllerCalls<S>);
 

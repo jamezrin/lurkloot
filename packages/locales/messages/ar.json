@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "تصل الحملات إلى هنا عندما تنتهي دون اكتمال."
   },
-  "completedHide": {
-    "message": "إخفاء من المكتملة"
+  "completedRemove": {
+    "message": "حذف نهائي"
   },
-  "completedUnhide": {
-    "message": "إظهار في المكتملة"
+  "completedRemoveAll": {
+    "message": "حذف الكل"
   },
-  "completedHideAll": {
-    "message": "إخفاء الكل"
-  },
-  "completedHidden": {
-    "message": "مخفية"
-  },
-  "completedUnhideAll": {
-    "message": "إظهار الكل"
+  "completedRemoveAllConfirm": {
+    "message": "حذف الكل نهائيًا؟"
   },
   "settingsTitle": {
     "message": "الإعدادات"
@@ -1488,7 +1482,7 @@
     "message": "إعادة ضبط Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "يؤدي هذا إلى إيقاف التجميع وإغلاق علامات التبويب التي فتحها Lurkloot ومسح جميع بياناته نهائيًا. ستبقى مسجّلًا في Twitch وKick."
+    "message": "يؤدي هذا إلى إيقاف التجميع وإغلاق علامات التبويب التي فتحها Lurkloot ومسح جميع بياناته نهائيًا. تبقى الحملات التي حذفتها من «المكتملة» محذوفة. ستبقى مسجّلًا في Twitch وKick."
   },
   "factoryResetCancel": {
     "message": "إلغاء"

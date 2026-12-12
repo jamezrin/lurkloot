@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "끝까지 완료하지 못한 캠페인이 여기에 표시됩니다."
   },
-  "completedHide": {
-    "message": "완료됨에서 숨기기"
+  "completedRemove": {
+    "message": "영구 삭제"
   },
-  "completedUnhide": {
-    "message": "완료됨에 표시"
+  "completedRemoveAll": {
+    "message": "모두 삭제"
   },
-  "completedHideAll": {
-    "message": "모두 숨기기"
-  },
-  "completedHidden": {
-    "message": "숨김"
-  },
-  "completedUnhideAll": {
-    "message": "모두 표시"
+  "completedRemoveAllConfirm": {
+    "message": "모두 영구 삭제할까요?"
   },
   "settingsTitle": {
     "message": "설정"
@@ -1488,7 +1482,7 @@
     "message": "Lurkloot 초기화"
   },
   "factoryResetConfirm": {
-    "message": "파밍을 중지하고 Lurkloot가 연 탭을 닫으며 모든 Lurkloot 데이터를 영구 삭제합니다. Twitch와 Kick 로그인은 유지됩니다."
+    "message": "파밍을 중지하고 Lurkloot가 연 탭을 닫으며 모든 Lurkloot 데이터를 영구 삭제합니다. “완료됨”에서 삭제한 캠페인은 계속 삭제된 상태로 남습니다. Twitch와 Kick 로그인은 유지됩니다."
   },
   "factoryResetCancel": {
     "message": "취소"

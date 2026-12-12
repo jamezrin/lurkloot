@@ -179,6 +179,7 @@ describe("settings storage migration", () => {
   });
 
   it("emits the current version on reset", async () => {
+    get.mockResolvedValue({});
     await resetStorage();
     expect(set.mock.calls[0]?.[0].settings).toEqual(withSchemaVersion(DEFAULT_SETTINGS));
   });

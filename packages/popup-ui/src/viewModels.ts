@@ -320,7 +320,6 @@ export function campaignViewFromCampaign(
   const farmingBlockers = feasibility?.settings
     ? campaignFarmingBlockers(campaign, feasibility.settings, { now: feasibility.now })
     : [];
-  const section = settings ? campaignSection(campaign, settings) : "queue";
   return {
     id: campaign.id,
     gameId: gameId(campaign),
@@ -350,11 +349,7 @@ export function campaignViewFromCampaign(
       : false,
     rankTier: settings ? campaignRankTier(campaign, settings) : "strategy",
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
-    section,
-    ...((section === "completed" || section === "expired")
-    && settings?.platform[campaign.platform].hiddenCompletedCampaignIds?.includes(campaign.id)
-      ? { hidden: true }
-      : {}),
+    section: settings ? campaignSection(campaign, settings) : "queue",
     linked: campaign.accountLinked !== false,
     linkUrl: campaign.accountLinkUrl || undefined,
     pageUrl: campaign.url || undefined,

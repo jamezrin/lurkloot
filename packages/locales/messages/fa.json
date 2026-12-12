@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "کمپین‌هایی که پیش از تکمیل تمام شوند، اینجا نمایش داده می‌شوند."
   },
-  "completedHide": {
-    "message": "پنهان کردن از تکمیل‌شده"
+  "completedRemove": {
+    "message": "حذف دائمی"
   },
-  "completedUnhide": {
-    "message": "نمایش در تکمیل‌شده"
+  "completedRemoveAll": {
+    "message": "حذف همه"
   },
-  "completedHideAll": {
-    "message": "پنهان کردن همه"
-  },
-  "completedHidden": {
-    "message": "پنهان‌شده"
-  },
-  "completedUnhideAll": {
-    "message": "نمایش همه"
+  "completedRemoveAllConfirm": {
+    "message": "همه برای همیشه حذف شوند؟"
   },
   "settingsTitle": {
     "message": "تنظیمات"
@@ -1488,7 +1482,7 @@
     "message": "بازنشانی Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "این کار فارم را متوقف می‌کند، تب‌های بازشده توسط Lurkloot را می‌بندد و همهٔ داده‌های Lurkloot را برای همیشه پاک می‌کند. نشست Twitch و Kick باقی می‌ماند."
+    "message": "این کار فارم را متوقف می‌کند، تب‌های بازشده توسط Lurkloot را می‌بندد و همهٔ داده‌های Lurkloot را برای همیشه پاک می‌کند. کمپین‌هایی که از «تکمیل‌شده» حذف کرده‌اید، حذف‌شده باقی می‌مانند. نشست Twitch و Kick باقی می‌ماند."
   },
   "factoryResetCancel": {
     "message": "لغو"

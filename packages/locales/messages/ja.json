@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "未完了のまま終了したキャンペーンはここに表示されます。"
   },
-  "completedHide": {
-    "message": "完了から非表示"
+  "completedRemove": {
+    "message": "完全に削除"
   },
-  "completedUnhide": {
-    "message": "完了に表示"
+  "completedRemoveAll": {
+    "message": "すべて削除"
   },
-  "completedHideAll": {
-    "message": "すべて非表示"
-  },
-  "completedHidden": {
-    "message": "非表示"
-  },
-  "completedUnhideAll": {
-    "message": "すべて表示"
+  "completedRemoveAllConfirm": {
+    "message": "すべて完全に削除しますか？"
   },
   "settingsTitle": {
     "message": "設定"
@@ -1488,7 +1482,7 @@
     "message": "Lurkloot をリセット"
   },
   "factoryResetConfirm": {
-    "message": "ファームを停止し、Lurkloot が開いたタブを閉じ、すべての Lurkloot データを完全に消去します。Twitch と Kick のログインは維持されます。"
+    "message": "ファームを停止し、Lurkloot が開いたタブを閉じ、すべての Lurkloot データを完全に消去します。「完了」から削除したキャンペーンは、削除されたままです。Twitch と Kick のログインは維持されます。"
   },
   "factoryResetCancel": {
     "message": "キャンセル"

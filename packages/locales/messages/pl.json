@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Kampanie trafiają tutaj, gdy zakończą się bez ukończenia."
   },
-  "completedHide": {
-    "message": "Ukryj z Ukończonych"
+  "completedRemove": {
+    "message": "Usuń trwale"
   },
-  "completedUnhide": {
-    "message": "Pokaż w Ukończonych"
+  "completedRemoveAll": {
+    "message": "Usuń wszystkie"
   },
-  "completedHideAll": {
-    "message": "Ukryj wszystkie"
-  },
-  "completedHidden": {
-    "message": "Ukryte"
-  },
-  "completedUnhideAll": {
-    "message": "Pokaż wszystkie"
+  "completedRemoveAllConfirm": {
+    "message": "Usunąć wszystkie trwale?"
   },
   "settingsTitle": {
     "message": "Ustawienia"
@@ -1488,7 +1482,7 @@
     "message": "Resetuj Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "To zatrzyma farmienie, zamknie karty otwarte przez Lurkloot i trwale usunie wszystkie dane Lurkloot. Twitch i Kick pozostają zalogowane."
+    "message": "To zatrzyma farmienie, zamknie karty otwarte przez Lurkloot i trwale usunie wszystkie dane Lurkloot. Kampanie usunięte z „Ukończone” pozostaną usunięte. Twitch i Kick pozostają zalogowane."
   },
   "factoryResetCancel": {
     "message": "Anuluj"

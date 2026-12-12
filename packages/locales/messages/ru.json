@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Кампании попадают сюда, если закончились незавершёнными."
   },
-  "completedHide": {
-    "message": "Скрыть из Завершённых"
+  "completedRemove": {
+    "message": "Удалить навсегда"
   },
-  "completedUnhide": {
-    "message": "Показать в Завершённых"
+  "completedRemoveAll": {
+    "message": "Удалить все"
   },
-  "completedHideAll": {
-    "message": "Скрыть все"
-  },
-  "completedHidden": {
-    "message": "Скрытые"
-  },
-  "completedUnhideAll": {
-    "message": "Показать все"
+  "completedRemoveAllConfirm": {
+    "message": "Удалить все навсегда?"
   },
   "settingsTitle": {
     "message": "Настройки"
@@ -1488,7 +1482,7 @@
     "message": "Сбросить Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "Фарм будет остановлен, открытые Lurkloot вкладки закрыты, а все данные Lurkloot удалены навсегда. Вход в Twitch и Kick сохранится."
+    "message": "Фарм будет остановлен, открытые Lurkloot вкладки закрыты, а все данные Lurkloot удалены навсегда. Кампании, которые вы удалили из «Завершённые», останутся удалёнными. Вход в Twitch и Kick сохранится."
   },
   "factoryResetCancel": {
     "message": "Отмена"

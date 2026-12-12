@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "Campaigns land here when they end unfinished."
   },
-  "completedHide": {
-    "message": "Hide from Completed"
+  "completedRemove": {
+    "message": "Remove permanently"
   },
-  "completedUnhide": {
-    "message": "Show in Completed"
+  "completedRemoveAll": {
+    "message": "Remove all"
   },
-  "completedHideAll": {
-    "message": "Hide all"
-  },
-  "completedHidden": {
-    "message": "Hidden"
-  },
-  "completedUnhideAll": {
-    "message": "Show all"
+  "completedRemoveAllConfirm": {
+    "message": "Remove all permanently?"
   },
   "settingsTitle": {
     "message": "Settings"
@@ -1488,7 +1482,7 @@
     "message": "Reset Lurkloot"
   },
   "factoryResetConfirm": {
-    "message": "This stops farming, closes tabs opened by Lurkloot, and permanently erases all Lurkloot data. Twitch and Kick stay signed in."
+    "message": "This stops farming, closes tabs opened by Lurkloot, and permanently erases all Lurkloot data. Campaigns you removed from Completed stay removed. Twitch and Kick stay signed in."
   },
   "factoryResetCancel": {
     "message": "Cancel"

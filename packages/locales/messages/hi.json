@@ -203,20 +203,14 @@
   "completedEmptyExpired": {
     "message": "अधूरे खत्म होने पर कैंपेन यहाँ आते हैं।"
   },
-  "completedHide": {
-    "message": "पूर्ण से छिपाएँ"
+  "completedRemove": {
+    "message": "स्थायी रूप से हटाएँ"
   },
-  "completedUnhide": {
-    "message": "पूर्ण में दिखाएँ"
+  "completedRemoveAll": {
+    "message": "सभी हटाएँ"
   },
-  "completedHideAll": {
-    "message": "सभी छिपाएँ"
-  },
-  "completedHidden": {
-    "message": "छिपे हुए"
-  },
-  "completedUnhideAll": {
-    "message": "सभी दिखाएँ"
+  "completedRemoveAllConfirm": {
+    "message": "सभी स्थायी रूप से हटाएँ?"
   },
   "settingsTitle": {
     "message": "सेटिंग्स"
@@ -1488,7 +1482,7 @@
     "message": "Lurkloot रीसेट करें"
   },
   "factoryResetConfirm": {
-    "message": "यह फ़ार्मिंग रोकता है, Lurkloot द्वारा खोले गए टैब बंद करता है और Lurkloot का सारा डेटा स्थायी रूप से मिटाता है। Twitch और Kick साइन इन रहेंगे।"
+    "message": "यह फ़ार्मिंग रोकता है, Lurkloot द्वारा खोले गए टैब बंद करता है और Lurkloot का सारा डेटा स्थायी रूप से मिटाता है। “पूर्ण” से हटाए गए कैंपेन हटे ही रहेंगे। Twitch और Kick साइन इन रहेंगे।"
   },
   "factoryResetCancel": {
     "message": "रद्द करें"
