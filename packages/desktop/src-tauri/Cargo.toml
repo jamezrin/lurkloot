@@ -11,6 +11,11 @@ publish = false
 name = "lurkloot_desktop"
 crate-type = ["rlib"]
 
+# Opens real windows, so it runs its own event loop on the main thread.
+[[test]]
+name = "sign_in_redirect"
+harness = false
+
 [build-dependencies]
 tauri-build = { version = "2.7", features = [] }
 

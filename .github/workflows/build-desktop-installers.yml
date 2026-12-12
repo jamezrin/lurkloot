@@ -186,3 +186,40 @@ jobs:
           retention-days: 7
           # A re-run of a failed leg reuses the names the other legs already uploaded.
           overwrite: true
+
+  # Installs each .dmg and drives the app on its own kind of Mac, since no maintainer has one.
+  # Skipped when the candidate build calls this: it clicks through a real desktop session, and a
+  # runner's hiccup must not block a release.
+  smoke-macos:
+    needs: build
+    if: inputs.artifact_prefix == '' && needs.build.outputs.has_installers == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: macos-arm64
+            runner: macos-latest
+          - target: macos-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-installers-${{ matrix.target }}
+          path: desktop-assets
+      - name: Install and drive the app
+        run: node packages/desktop/scripts/smokeMacos.mjs --dmg desktop-assets/*.dmg --out smoke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-smoke-${{ matrix.target }}
+          path: smoke
+          retention-days: 7
+          overwrite: true

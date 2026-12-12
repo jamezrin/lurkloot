@@ -286,7 +286,7 @@ jobs:
               echo
               echo "## Install the desktop app"
               echo
-              echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. See [Install the desktop app]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/headless/desktop.md)."
+              echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. The macOS app is an untested beta. See [Install the desktop app]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/headless/desktop.md)."
             fi
           } >> ../notes.md
       - name: Create or refresh the owned GitHub prerelease
