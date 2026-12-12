@@ -221,7 +221,7 @@ naming the field. Fields left out take their defaults (`01:00`, `07:00`, `UTC`).
 
 Rejected (extension-only, no effect headlessly): `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`,
 `adFocusMode`, `autoCloseFinishedDrops`, `autoStartDropFarming`,
-`languageOverride`, `rateNudgeStatus`, `githubStarNudgeStatus`, `diagnosticLogging`.
+`languageOverride`, `rateNudgeStatus`, `githubStarNudgeStatus`, `kofiNudgeDismissed`, `diagnosticLogging`.
 The retired `dropsListFilter` is no longer rejected: it is migrated away for
 every host, with a deprecation warning.
 
