@@ -35,7 +35,7 @@ import {
 } from "@lurkloot/shared/unlinkedCampaigns";
 import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
 import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
 import { cn, Toggle } from "./primitives";
@@ -648,14 +648,14 @@ export function RewardFilterMenu({
           align="end"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 outline-none"
+          className={FLOATING_POSITIONER_CLASS}
         >
           <Popover.Popup
             ref={popupRef}
             aria-label={t("rewardFilterTitle")}
             className={cn(
               FLOATING_POPUP_CLASS,
-              "nice-scroll max-h-[var(--available-height)] w-[33rem] max-w-[var(--available-width)] space-y-2 overflow-y-auto overscroll-contain p-3 shadow-lg",
+              "nice-scroll max-h-[calc(var(--available-height)/var(--window-zoom,1))] w-[33rem] max-w-[calc(var(--available-width)/var(--window-zoom,1))] space-y-2 overflow-y-auto overscroll-contain p-3 shadow-lg",
             )}
           >
             {fields}

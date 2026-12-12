@@ -585,11 +585,13 @@ export function scrollIntoPanel(
   const panel = element?.closest<HTMLElement>("[data-scroll-panel]");
   if (!element || !panel) return;
   // Honour scroll-margin-top, so a target below a sticky header lands under it.
-  const margin = Number.parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
-  const top =
-    element.getBoundingClientRect().top
-    - panel.getBoundingClientRect().top
-    + (panel.scrollTop || 0)
-    - margin;
+  const style = getComputedStyle(element);
+  const margin = Number.parseFloat(style.scrollMarginTop) || 0;
+  // Rects are lengths on screen; the scroll offset is in the panel's own, which
+  // a zoomed window frame (window.css) makes larger. Read from window.css's own
+  // property: WebKit, which the desktop app runs on, has no currentCSSZoom.
+  const zoom = Number.parseFloat(style.getPropertyValue?.("--window-zoom")) || 1;
+  const distance = element.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+  const top = distance / zoom + (panel.scrollTop || 0) - margin;
   panel.scrollTo?.({ top: Math.max(0, top), behavior });
 }

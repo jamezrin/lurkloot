@@ -9,7 +9,7 @@ import type { AutomationPresentation } from "./automationStatus";
 import { PLATFORMS } from "./constants";
 import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
 import { cn } from "./primitives";
 import { Tip } from "./tooltip";
@@ -139,11 +139,14 @@ export function AccountSwitcher({
           align={collapsed ? "end" : "start"}
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 outline-none"
+          className={FLOATING_POSITIONER_CLASS}
         >
           <Menu.Popup
             data-account-menu
-            className={cn(FLOATING_POPUP_CLASS, "min-w-[max(var(--anchor-width),14rem)]")}
+            className={cn(
+              FLOATING_POPUP_CLASS,
+              "min-w-[max(calc(var(--anchor-width)/var(--window-zoom,1)),14rem)]",
+            )}
           >
             <Menu.RadioGroup
               value={platform}

@@ -1,6 +1,6 @@
 import React from "react";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 
 // A hint is either text or an enlarged copy of a small image.
 type TooltipPayload = { text: string } | { image: string };
@@ -85,7 +85,7 @@ export function TooltipScope({ children }: { children: React.ReactNode }): React
               <Tooltip.Positioner
                 sideOffset={6}
                 collisionPadding={8}
-                className="pointer-events-none z-50"
+                className={`${FLOATING_POSITIONER_CLASS} pointer-events-none`}
               >
                 {payload && "image" in payload ? (
                   <Tooltip.Popup

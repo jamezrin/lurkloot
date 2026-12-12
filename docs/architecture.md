@@ -2236,8 +2236,13 @@ the 120rem cap.
 
 Nor may it depend on the host. Every window frame page, the extension's app tab and the app UI
 alike, imports `@lurkloot/popup-ui/window.css`, which zooms the page on monitors from 2200px and
-3000px wide and keeps a dragged row under the pointer while zoomed. `tests/windowFrameHosts.test.ts`
-holds both hosts to it. The body's font is set outside any cascade layer, because Chrome gives
+3000px wide and keeps a dragged row under the pointer while zoomed. The zoom sits on the host's
+`#root`, never on `body`: Base UI places menus and tooltips, portalled to `body`, with lengths
+measured on screen, and a zoomed ancestor would multiply those again. Each `Positioner` therefore
+carries `FLOATING_POSITIONER_CLASS` (`portal.ts`), through which only its content is zoomed, and a
+popup divides `--anchor-width` and `--available-*` by `--window-zoom`. Code that turns a
+`getBoundingClientRect` distance into a scroll offset or a CSS length divides it by the zoom too, as
+`scrollIntoPanel` does. `tests/windowFrameHosts.test.ts` holds both hosts to it. The body's font is set outside any cascade layer, because Chrome gives
 extension pages an unlayered stylesheet that puts body in the system font at 75%.
 
 The extension hosts the window frame too, in its app tab (#1237): `entrypoints/app/` builds to the
