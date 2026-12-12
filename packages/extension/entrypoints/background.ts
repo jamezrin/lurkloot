@@ -36,7 +36,7 @@ import type { ExtensionSettings, Platform } from "@lurkloot/shared/models";
 import { withActivityDiagnostics } from "@lurkloot/core/activityDiagnostics";
 import type { EventEmitter } from "@lurkloot/shared/events";
 import type { WebSocketFactory, WebSocketLike } from "@lurkloot/core/webSocket";
-import { kickHttpChallenge } from "@lurkloot/core/transport";
+import { kickHttpChallenge } from "@lurkloot/core/kick/transport";
 import {
   createKickFetcher,
   KickAdapter,

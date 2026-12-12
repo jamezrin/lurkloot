@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { Impit } from "impit";
-import { KickWafBlockedError } from "@lurkloot/core/transport";
+import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
 import {
   createImpitClient,
   clientHintsFor,

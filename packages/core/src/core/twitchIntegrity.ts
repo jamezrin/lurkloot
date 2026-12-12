@@ -17,6 +17,32 @@ export interface TwitchIntegrity {
   expiryUnknown?: true;
 }
 
+// What identifies the background's own GQL requests (platforms/twitch/transport.ts):
+// the captured bundle, and a self-generated session id for when there is none.
+export interface TwitchRequestIdentity {
+  // The captured Client-Integrity bundle, only while it is still valid.
+  integrity?(): TwitchIntegrity | undefined;
+  clientSessionId(): string;
+}
+
+export function createTwitchRequestIdentity(
+  integrity?: () => TwitchIntegrity | undefined,
+): TwitchRequestIdentity {
+  let clientSessionId: string | undefined;
+  return {
+    integrity,
+    clientSessionId() {
+      if (clientSessionId) return clientSessionId;
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      clientSessionId = Array.from(bytes)
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+      return clientSessionId;
+    },
+  };
+}
+
 // A host refresh request. The extension may satisfy this through a managed
 // page context; the CLI satisfies it through Node's web-integrity minter.
 export interface TwitchIntegrityRequest {

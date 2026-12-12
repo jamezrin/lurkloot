@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { KickDiscoveryState } from "@lurkloot/core/kick";
-import { kickHttpError, KickWafBlockedError } from "@lurkloot/core/transport";
+import { kickHttpError, KickWafBlockedError } from "@lurkloot/core/kick/transport";
 import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import type { EngineEvent, EventEmitter } from "@lurkloot/shared/events";
 import { jsonFetcher, kickAdapter, twitchAdapter } from "./helpers/adapters";

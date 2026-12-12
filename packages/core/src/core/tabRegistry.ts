@@ -12,10 +12,12 @@ import type {
 } from "@lurkloot/shared/events";
 import type { PageContextOpenAccountingReason } from "./criticalHealth";
 import type { LogLevel } from "@lurkloot/shared/logging";
-import type { TwitchIntegrity } from "./twitchIntegrity";
-export type { TwitchIntegrityRequest } from "./twitchIntegrity";
+import {
+  createTwitchRequestIdentity,
+  type TwitchIntegrity,
+  type TwitchRequestIdentity,
+} from "./twitchIntegrity";
 import type { KickPageContextCycleObservation } from "../platforms/adapter";
-import { createTwitchRequestIdentity, type TwitchRequestIdentity } from "./transport";
 
 // The engine's side of browser tabs (#598): which tabs it holds and why, and the
 // rules for them — the managed-tab breaker, page-context snapshots and
