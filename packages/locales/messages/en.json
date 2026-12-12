@@ -254,6 +254,9 @@
   "loading": {
     "message": "Loading"
   },
+  "windowLoading": {
+    "message": "Loading your drops…"
+  },
   "watchlistTab": {
     "message": "Watchlist"
   },

@@ -304,6 +304,22 @@
   animation: lurk-progress-in 500ms cubic-bezier(0.25, 0.1, 0.35, 1) backwards;
 }
 
+/* The page a window frame shows while it loads (windowLoading.tsx). It waits a
+   moment before appearing, so a page that loads at once never flashes it. */
+@keyframes lurk-loading-in {
+  from { opacity: 0; }
+}
+.lurk-loading-in {
+  animation: lurk-loading-in 200ms ease-out 150ms backwards;
+}
+@keyframes lurk-mark-turning {
+  to { transform: rotate(1turn); }
+}
+.lurk-mark-turning {
+  transform-origin: 64px 64px;
+  animation: lurk-mark-turning 1.4s linear infinite;
+}
+
 /* Reduced motion switches transitions and animations off rather than making
    them near-instant. A tiny transition-duration on every element leaves the
    default transition-property, `all`, in force everywhere: any inherited
@@ -317,5 +333,9 @@
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* Its wait is not motion: without it every quick load would blink. */
+  .lurk-loading-in {
+    animation: lurk-loading-in 0s 150ms backwards !important;
   }
 }

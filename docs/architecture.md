@@ -2173,14 +2173,15 @@ browser session.
 
 The window frame has a shell of its own around the same views (`windowShell.tsx`). A header
 (`WindowHeader`) runs across the content: the status strip (`StatusStrip` with `inHeader`) first,
-next to the logo, then at the far end the platform switch and that platform's farming switch. It is
-the same in every host; what only one host has goes in the sidebar. The farming switch is
-`RunSwitch` (`controls.tsx`), play and pause in the same track as the platform switch; the popup,
-whose platform switch is in the rail, keeps it at the end of the strip. In both frames Refresh sits
+next to the logo, with the platform's farming switch at its far end. It is the same in every host;
+what only one host has goes in the sidebar. The farming switch is `RunSwitch` (`controls.tsx`),
+play and pause in one track at the end of the strip, as in the popup. In both frames Refresh sits
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and
 the other views have none. The rail becomes a sidebar
-(`WorkspaceRail`'s `sidebar`) without the platform switch, which the user collapses to icons or
-expands to labels. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
+(`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. Its platform
+switch is the popup rail's own (`PlatformRail`), in the same place: under the brand row and above the
+entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
+tooltips. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
@@ -2196,8 +2197,7 @@ stay a single column, as in the popup. Every page's column starts at the sidebar
 being centred, so the title stays put as the page changes, and the title row has one height on
 every page; when a view's controls do not fit beside the title they wrap onto a row of their own.
 The sidebar's brand row and the header are the same height (60px) while the header's status fits
-on one row, so their borders meet in one line; in a narrow window the status wraps and the header
-grows. In the sidebar the Watchlist sits under Drops with no heading, and the ways out
+on one row, so their borders meet in one line; a call to action that wraps makes the header grow. In the sidebar the Watchlist sits under Drops with no heading, and the ways out
 (inventory, guide) close the list below the app's own pages.
 
 The window frame reads one type size up from the popup. Components size text with five named
@@ -2253,6 +2253,11 @@ alike, imports `@lurkloot/popup-ui/window.css`, which zooms the page on monitors
 holds both hosts to it. The body's font is set outside any cascade layer, because Chrome gives
 extension pages an unlayered stylesheet that puts body in the system font at 75%.
 
+Until its first snapshot arrives a window frame shows `WindowLoading` (`windowLoading.tsx`): the
+mark and one line, centred on the whole page. The app UI shows the same page while it connects to
+serve. The toolbar popup keeps `PopupLoadingShell`, whose fixed 720x600 is what sizes the popup's
+window, so it must not be drawn in a window frame.
+
 The extension hosts the window frame too, in its app tab (#1237): `entrypoints/app/` builds to the
 unlisted page `app.html`, which is neither in the manifest nor web-accessible. It mounts `Popup` on
 `createExtensionPageAdapter` (`src/core/extensionPageAdapter.ts`), the adapter the toolbar popup is
@@ -2262,12 +2267,12 @@ the sidebar choice in the page's `localStorage`, and no host views. The extensio
 browser's own sessions, so there is no Accounts view, no `signInView` (the status line's Sign in
 opens the platform's sign-in page, as in the popup) and no `accountsView` (no account block). The
 toolbar popup reaches it through the optional `PopupAdapter.openInTab`, which only its adapter
-(`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside Refresh, and a
-window frame never does. `openAppTab` focuses an open app tab, and its window, found by URL through
-the `tabs` permission, and opens one only when none is open. The first-run tour stays the toolbar
-popup's: the app tab's adapter has no onboarding hooks. `tests/appTab.test.ts`,
-`tests/extensionPageAdapter.test.ts` and the "open in tab" cases in `tests/popupWindowFrame.test.tsx`
-guard this.
+(`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside the Lurkloot name
+in the rail, and a window frame never does. `openAppTab` focuses an open app tab, and its window,
+found by URL through the `tabs` permission, and opens one only when none is open. The first-run tour
+stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests/appTab.test.ts`,
+`tests/extensionPageAdapter.test.ts` and the "open in tab" cases in
+`tests/popupWindowFrame.test.tsx` guard this.
 
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each

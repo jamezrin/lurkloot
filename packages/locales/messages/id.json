@@ -254,6 +254,9 @@
   "loading": {
     "message": "Memuat"
   },
+  "windowLoading": {
+    "message": "Memuat drop Anda…"
+  },
   "watchlistTab": {
     "message": "Daftar pantau"
   },

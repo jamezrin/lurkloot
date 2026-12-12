@@ -9,6 +9,7 @@ import {
   Eye,
   Gift,
   ListChecks,
+  Maximize2,
   Package,
   Settings as SettingsIcon,
   Sparkles,
@@ -108,6 +109,12 @@ const RAIL_FLEX: Record<RailMode, string> = {
   collapsed: "hidden",
 };
 
+const PLATFORM_COLUMNS: Record<RailMode, string> = {
+  auto: "@[560px]:grid-cols-2 grid-cols-1",
+  expanded: "grid-cols-2",
+  collapsed: "grid-cols-1",
+};
+
 /** A window frame's sidebar state: collapsed to icons or showing labels, and
  * the toggle between them. Without it the rail is the popup's. */
 export interface RailSidebar {
@@ -153,9 +160,8 @@ export function viewForPlatform(view: PopupView, platform: Platform): PopupView 
  * below ~560px (the site's demo frame on a phone) collapses the rail to icons,
  * so the same tree serves both without a second layout.
  *
- * As a window frame's sidebar (`sidebar`), the platform switch lives in the
- * window's header instead, and the user collapses the rail to icons or
- * expands it to labels with the toggle at its foot. */
+ * As a window frame's sidebar (`sidebar`), the user collapses the rail to icons
+ * or expands it to labels with the toggle at its foot. */
 export function WorkspaceRail({
   view,
   platform,
@@ -169,6 +175,7 @@ export function WorkspaceRail({
   onOpenInventory,
   onOpenGuide,
   onOpenChangelog,
+  onOpenInTab,
   hostViews = [],
   hostView,
   onHostViewChange,
@@ -191,6 +198,8 @@ export function WorkspaceRail({
   onOpenGuide(): void;
   // The release notes for this version, where the host can link to them.
   onOpenChangelog?(): void;
+  // Moves the whole popup to a browser tab, where the host has one to move to.
+  onOpenInTab?(): void;
   // The host's own destinations, and the one open, if any. While one is open
   // no built-in entry reads as current.
   hostViews?: readonly PopupHostView[];
@@ -262,6 +271,8 @@ export function WorkspaceRail({
             // cn() does not merge classes, so each padding is set in one branch.
             sidebar ? "-mx-2 h-[60px] shrink-0 border-b border-[var(--rail-edge)]" : "px-1 pt-0.5",
             sidebar && (mode === "collapsed" ? "justify-center px-0" : "px-3"),
+            // Collapsed to icons, the rail has no room beside the mark.
+            onOpenInTab && "@max-[560px]:flex-col",
           )}
         >
           <LurklootMark size={26} className="shrink-0" />
@@ -273,11 +284,26 @@ export function WorkspaceRail({
           >
             Lurkloot
           </span>
+          {/* It acts on the whole popup, so it sits with the app's name rather
+            than in a view's title row or among the destinations. */}
+          {onOpenInTab ? (
+            <Tip label={t("openInTab")}>
+              <button
+                type="button"
+                data-rail-open-in-tab
+                aria-label={t("openInTab")}
+                onClick={onOpenInTab}
+                className="@[560px]:ms-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-400 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                <Maximize2 size={14} />
+              </button>
+            </Tip>
+          ) : null}
         </div>
 
-        {sidebar ? null : (
-          <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
-        )}
+        {/* Above the entries, because it decides what they hold: their counts,
+          and which of them exist at all. */}
+        <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
 
         <NavGroup
           // Combined, the Queue is the whole drops page: one entry, named for
@@ -585,6 +611,7 @@ function PlatformRail({
   onChange(platform: Platform): void;
 }): React.ReactElement {
   const t = useT();
+  const mode = React.useContext(RailModeContext);
   const platformIds = Object.keys(PLATFORMS) as Platform[];
   return (
     // Base UI Tabs: arrow keys move between the platforms and select as they
@@ -594,13 +621,16 @@ function PlatformRail({
         data-tour="platform-switch"
         activateOnFocus
         aria-label={t("navPlatform")}
-        className="@[560px]:grid-cols-2 grid grid-cols-1 gap-0.5 rounded-lg border border-[var(--rail-edge)] p-0.5"
+        className={cn(
+          "grid gap-0.5 rounded-lg border border-[var(--rail-edge)] p-0.5",
+          PLATFORM_COLUMNS[mode],
+        )}
       >
         {platformIds.map((id) => {
           const details = PLATFORMS[id];
           const status = presentation[id];
           const indicatorColor = statusColor(status, details.color);
-          return (
+          const tab = (
             <Tabs.Tab
               key={id}
               value={id}
@@ -617,8 +647,16 @@ function PlatformRail({
                   opacity: indicatorColor ? 1 : 0.35,
                 }}
               />
-              <span className="@[560px]:inline hidden truncate">{details.label}</span>
+              <span className={cn("truncate", RAIL_INLINE[mode])}>{details.label}</span>
             </Tabs.Tab>
+          );
+          // Collapsed, only the dots are left to tell the platforms apart.
+          return mode === "collapsed" ? (
+            <Tip key={id} label={details.label}>
+              {tab}
+            </Tip>
+          ) : (
+            tab
           );
         })}
       </Tabs.List>
