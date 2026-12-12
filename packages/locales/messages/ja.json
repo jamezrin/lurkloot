@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Twitch がそのキャンペーンを掲載しているチャンネルでのみファームします。Twitch はファーム可能なキャンペーンを省略することが多く、ドロップがファームされない場合があります。"
   },
-  "watchStreakBudgetTitle": {
-    "message": "連続視聴の上限時間"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitchが連続視聴を確認しない場合、LurkLoot が次に進むまでに連続視聴の行を視聴する時間。"
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "連続視聴の再試行間隔"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "動画が再生できなかった後、連続視聴の行を再試行するまでの待ち時間。"
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "連続視聴の試行回数"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "動画が再生できない場合に連続視聴の行を試行する回数。それを過ぎると「視聴できず」と表示されます。"
-  },
-  "roundsSuffix": {
-    "message": "回"
-  },
   "autoClaimChallengesTitle": {
     "message": "デイリーチャレンジを自動受け取り"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "連続視聴"
-  },
   "gamesStarHint": {
     "message": "★ でゲームを戦略より上位に並べます"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "最初のライブチャンネルが視聴されます"
   },
-  "watchlistStreakHint": {
-    "message": "連続視聴の行は視聴順序の「連続視聴」の位置で視聴され、各行はTwitchが連続視聴を確認するか$1分経過するまで続きます。"
-  },
   "watchlistStreakToggle": {
-    "message": "$1 の連続視聴を維持"
+    "message": "$1 の視聴ストリークを維持"
   },
-  "watchStreakPending": {
-    "message": "連続視聴待ち"
+  "watchStreakDefaultTitle": {
+    "message": "ストリークを維持"
   },
-  "watchStreakWatching": {
-    "message": "連続視聴中"
+  "watchStreakDefaultPicked": {
+    "message": "自分で選んだチャンネル"
   },
-  "watchStreakCredited": {
-    "message": "連続視聴を確認"
+  "watchStreakDefaultWatchlist": {
+    "message": "ウォッチリストのチャンネル"
+  },
+  "watchStreakDefaultAll": {
+    "message": "すべてのチャンネル"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "最初からオンになっている炎ボタンです。自分で切り替えたチャンネルは、設定したままになります。"
+  },
+  "watchStreakKeeping": {
+    "message": "維持中"
+  },
+  "watchStreakDue": {
+    "message": "未カウント"
+  },
+  "watchStreakCounted": {
+    "message": "カウント済み"
+  },
+  "watchStreakOffline": {
+    "message": "オフライン"
+  },
+  "watchStreakNew": {
+    "message": "ストリークなし"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch のストリーク一覧を今は読み込めないため、ストリークは一時停止中です。"
+  },
+  "watchStreaksHint": {
+    "message": "ストリークはバックグラウンドで維持されます。Drops のファームは続きます。"
+  },
+  "watchStreaksEmpty": {
+    "message": "まだストリークはありません。チャンネルを追加すると開始できます。"
   },
   "watchStreakNotConfirmed": {
     "message": "未確認"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "視聴できず"
-  },
-  "watchStreakUnavailable": {
-    "message": "連続視聴不可"
   },
   "watchlistTabChannels": {
     "message": "チャンネル"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "連続視聴"
   },
-  "watchStreaksNone": {
-    "message": "連続視聴を維持しているチャンネルはまだありません。下から選んでください。"
-  },
-  "watchStreaksNoChannels": {
-    "message": "連続視聴はウォッチリストのチャンネルで記録されます。先にチャンネルを追加してください。"
-  },
   "watchStreaksAddChannels": {
     "message": "チャンネルを追加"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "連続視聴を維持するチャンネル"
   },
   "watchStreakCount": {
     "message": "Twitch ストリーク: $1"
@@ -2451,7 +2439,7 @@
     "message": "直近のストリークは未確定です。その前は $1 連続確定"
   },
   "watchStreakHistoryNote": {
-    "message": "チャンネル名の横の数字は Twitch 上のストリークです。それ以外は Lurkloot が確認したものです。"
+    "message": "このカレンダーには、Lurkloot が確認できた内容が表示されます。上の数字は Twitch 自身のものです。"
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot がストリークを維持すると、ここに表示されます。"

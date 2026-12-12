@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Hanya farm kampanye di saluran yang Twitch cantumkan. Twitch sering mengabaikan kampanye yang bisa di-farm, sehingga drop bisa tertinggal."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Batas waktu streak menonton"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Berapa lama baris streak ditonton sebelum LurkLoot lanjut, jika Twitch belum mengonfirmasi streak."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Jeda coba ulang streak menonton"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Berapa lama baris streak menunggu sebelum mencoba lagi setelah videonya gagal diputar."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Percobaan streak menonton"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Berapa kali baris streak dicoba saat videonya gagal diputar, sebelum ditampilkan sebagai Gagal ditonton."
-  },
-  "roundsSuffix": {
-    "message": "percobaan"
-  },
   "autoClaimChallengesTitle": {
     "message": "Klaim tantangan harian otomatis"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Streak menonton"
-  },
   "gamesStarHint": {
     "message": "★ menaikkan game di atas strategi"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "saluran live pertama yang ditonton"
   },
-  "watchlistStreakHint": {
-    "message": "Baris streak ditonton di posisi Streak menonton dalam urutan tonton, masing-masing sampai Twitch mengonfirmasi streak atau $1 menit berlalu."
-  },
   "watchlistStreakToggle": {
-    "message": "Pertahankan streak menonton di $1"
+    "message": "Pertahankan streak tonton di $1"
   },
-  "watchStreakPending": {
-    "message": "Streak menunggu"
+  "watchStreakDefaultTitle": {
+    "message": "Pertahankan streak"
   },
-  "watchStreakWatching": {
-    "message": "Mempertahankan streak"
+  "watchStreakDefaultPicked": {
+    "message": "Channel yang saya pilih"
   },
-  "watchStreakCredited": {
-    "message": "Streak dikonfirmasi"
+  "watchStreakDefaultWatchlist": {
+    "message": "Channel daftar pantau"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Semua channel"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Ikon api mana yang aktif sejak awal. Channel yang kamu ubah sendiri tetap sesuai pengaturanmu."
+  },
+  "watchStreakKeeping": {
+    "message": "Sedang dijaga"
+  },
+  "watchStreakDue": {
+    "message": "Belum dihitung"
+  },
+  "watchStreakCounted": {
+    "message": "Dihitung"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Belum ada streak"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Daftar streak Twitch tidak bisa dibaca sekarang, jadi streak dijeda."
+  },
+  "watchStreaksHint": {
+    "message": "Streak tetap berjalan di latar belakang. Drops-mu tetap di-farm."
+  },
+  "watchStreaksEmpty": {
+    "message": "Kamu belum punya streak. Tambahkan channel untuk memulai satu."
   },
   "watchStreakNotConfirmed": {
     "message": "Belum dikonfirmasi"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Gagal ditonton"
-  },
-  "watchStreakUnavailable": {
-    "message": "Streak tidak tersedia"
   },
   "watchlistTabChannels": {
     "message": "Kanal"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "Streak menonton"
   },
-  "watchStreaksNone": {
-    "message": "Belum ada kanal yang mempertahankan streak. Pilih salah satu di bawah."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Streak disimpan pada kanal Daftar pantau. Tambahkan kanal dulu."
-  },
   "watchStreaksAddChannels": {
     "message": "Tambah kanal"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "Pertahankan streak di"
   },
   "watchStreakCount": {
     "message": "Streak Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "Rangkaian terakhir tidak terkonfirmasi. Sebelumnya $1 terkonfirmasi berturut-turut"
   },
   "watchStreakHistoryNote": {
-    "message": "Angka di samping nama kanal adalah streak Anda di Twitch. Sisanya adalah yang dikonfirmasi Lurkloot."
+    "message": "Kalender ini menampilkan yang dikonfirmasi Lurkloot. Angka di atas milik Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Akan terisi seiring Lurkloot menjaga rangkaianmu."

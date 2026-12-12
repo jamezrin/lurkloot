@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farmuj kampanię tylko na kanałach, na których Twitch ją wymienia. Twitch często pomija kampanie do farmienia, więc dropy mogą zostać niefarmione."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Limit czasu serii oglądania"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Jak długo wiersz serii jest oglądany, zanim LurkLoot przejdzie dalej, jeśli Twitch nie potwierdził serii."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Przerwa przed ponowieniem serii oglądania"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Jak długo wiersz serii czeka przed ponowną próbą, gdy jego wideo nie chciało się odtworzyć."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Liczba prób serii oglądania"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Ile razy wiersz serii jest próbowany, gdy jego wideo się nie odtwarza, zanim zostanie oznaczony jako Nie odtworzono."
-  },
-  "roundsSuffix": {
-    "message": "prób"
-  },
   "autoClaimChallengesTitle": {
     "message": "Automatyczne odbieranie codziennych wyzwań"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Serie oglądania"
-  },
   "gamesStarHint": {
     "message": "★ ustawia grę powyżej strategii"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "oglądany jest pierwszy kanał na żywo"
   },
-  "watchlistStreakHint": {
-    "message": "Wiersze serii są oglądane w miejscu Serie oglądania w kolejności oglądania, każdy aż Twitch potwierdzi serię lub miną $1 minut."
-  },
   "watchlistStreakToggle": {
-    "message": "Utrzymuj serię oglądania na $1"
+    "message": "Podtrzymuj serię oglądania na $1"
   },
-  "watchStreakPending": {
-    "message": "Seria oczekuje"
+  "watchStreakDefaultTitle": {
+    "message": "Podtrzymuj serie"
   },
-  "watchStreakWatching": {
-    "message": "Utrzymywanie serii"
+  "watchStreakDefaultPicked": {
+    "message": "Kanały, które wybiorę"
   },
-  "watchStreakCredited": {
-    "message": "Seria potwierdzona"
+  "watchStreakDefaultWatchlist": {
+    "message": "Kanały z Watchlist"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Wszystkie kanały"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Które płomienie są włączone od początku. Kanał, który sam przełączysz, zostaje w ustawionym stanie."
+  },
+  "watchStreakKeeping": {
+    "message": "Podtrzymywane"
+  },
+  "watchStreakDue": {
+    "message": "Oczekuje"
+  },
+  "watchStreakCounted": {
+    "message": "Policzona"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Brak serii"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Lista serii Twitcha nie może być teraz odczytana, więc serie są wstrzymane."
+  },
+  "watchStreaksHint": {
+    "message": "Serie działają w tle. Twoje Drops nadal farmią."
+  },
+  "watchStreaksEmpty": {
+    "message": "Nie masz jeszcze żadnych serii. Dodaj kanał, aby zacząć."
   },
   "watchStreakNotConfirmed": {
     "message": "Niepotwierdzona"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Nie odtworzono"
-  },
-  "watchStreakUnavailable": {
-    "message": "Seria niedostępna"
   },
   "watchlistTabChannels": {
     "message": "Kanały"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "Serie"
   },
-  "watchStreaksNone": {
-    "message": "Żaden kanał nie ma jeszcze serii. Wybierz poniżej."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Serie są prowadzone dla kanałów z Watchlisty. Najpierw dodaj kanał."
-  },
   "watchStreaksAddChannels": {
     "message": "Dodaj kanały"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "Utrzymuj serię na"
   },
   "watchStreakCount": {
     "message": "Seria Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "Ostatnia seria niepotwierdzona. Przed nią $1 potwierdzonych z rzędu"
   },
   "watchStreakHistoryNote": {
-    "message": "Liczba przy nazwie kanału to Twoja seria na Twitchu. Reszta to to, co potwierdził Lurkloot."
+    "message": "Ten kalendarz pokazuje to, co Lurkloot potwierdził. Liczby powyżej pochodzą od Twitcha."
   },
   "watchStreakHistoryEmpty": {
     "message": "Wypełni się, gdy Lurkloot będzie podtrzymywać twoje serie."

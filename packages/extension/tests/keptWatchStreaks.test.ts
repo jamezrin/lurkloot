@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import type {
+  WatchStreakAttempt,
+  WatchStreakDefault,
+  WatchStreakEntry,
+  WatchStreakList,
+} from "@lurkloot/shared/models";
+import { DEFAULT_SETTINGS, mergeSettings } from "@lurkloot/shared/settings";
+import {
+  keepsAnyWatchStreak,
+  keepsWatchStreak,
+  setWatchStreakKept,
+  type WatchStreakChoice,
+  watchStreakChoiceFor,
+  watchStreakRows,
+} from "@lurkloot/shared/watchStreaks";
+
+const NOW = Date.parse("2026-12-12T12:00:00Z");
+const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
+
+const choice = (overrides: Partial<WatchStreakChoice> = {}): WatchStreakChoice => ({
+  watchStreakDefault: "picked",
+  watchStreakChannels: [],
+  watchStreakIgnoredChannels: [],
+  watchlistChannels: ["listed"],
+  ...overrides,
+});
+
+describe("which watch streaks are kept", () => {
+  it.each<[WatchStreakDefault, boolean, boolean]>([
+    ["picked", false, false],
+    ["watchlist", true, false],
+    ["all", true, true],
+  ])("decides untouched channels by the default: %s", (watchStreakDefault, listed, other) => {
+    const settings = choice({ watchStreakDefault });
+    expect(keepsWatchStreak(settings, "Listed")).toBe(listed);
+    expect(keepsWatchStreak(settings, "other")).toBe(other);
+  });
+
+  it.each<WatchStreakDefault>(["picked", "watchlist", "all"])(
+    "keeps a click whatever the default becomes: %s",
+    (watchStreakDefault) => {
+      const on = { ...choice(), ...setWatchStreakKept(choice(), "Other", true) };
+      expect(keepsWatchStreak({ ...on, watchStreakDefault }, "other")).toBe(true);
+      const off = { ...on, ...setWatchStreakKept(on, "other", false) };
+      expect(keepsWatchStreak({ ...off, watchStreakDefault }, "other")).toBe(false);
+      expect(off.watchStreakChannels).toEqual([]);
+      expect(off.watchStreakIgnoredChannels).toEqual(["other"]);
+    },
+  );
+
+  it("knows when no channel can be kept", () => {
+    expect(keepsAnyWatchStreak(undefined)).toBe(false);
+    expect(keepsAnyWatchStreak(choice())).toBe(false);
+    expect(keepsAnyWatchStreak(choice({ watchStreakDefault: "all", watchlistChannels: [] }))).toBe(
+      true,
+    );
+    expect(
+      keepsAnyWatchStreak(
+        choice({ watchStreakDefault: "watchlist", watchStreakIgnoredChannels: ["listed"] }),
+      ),
+    ).toBe(false);
+  });
+
+  it("is a choice only where the platform's settings have one", () => {
+    expect(watchStreakChoiceFor(DEFAULT_SETTINGS, "twitch")?.watchStreakDefault).toBe("picked");
+    expect(watchStreakChoiceFor(DEFAULT_SETTINGS, "kick")).toBeUndefined();
+  });
+
+  it("never holds a channel on and off at once", () => {
+    const { twitch } = mergeSettings({
+      platform: {
+        twitch: {
+          watchStreakDefault: "sometimes" as never,
+          watchStreakChannels: ["Alpha", "beta"],
+          watchStreakIgnoredChannels: ["BETA"],
+        },
+      },
+    } as never).platform;
+    expect(twitch.watchStreakDefault).toBe("picked");
+    expect(twitch.watchStreakChannels).toEqual(["alpha"]);
+    expect(twitch.watchStreakIgnoredChannels).toEqual(["beta"]);
+  });
+});
+
+describe("the rows of the Streaks tab", () => {
+  const entry = (login: string, overrides: Partial<WatchStreakEntry> = {}): WatchStreakEntry => ({
+    channelId: `${login}-id`,
+    login,
+    count: 4,
+    due: true,
+    ...overrides,
+  });
+  const live = (login: string, overrides: Partial<WatchStreakEntry> = {}) =>
+    entry(login, { stream: { broadcastId: "b1" }, ...overrides });
+  const list = (
+    entries: WatchStreakEntry[],
+    overrides: Partial<WatchStreakList> = {},
+  ): WatchStreakList => ({
+    accountId: "42",
+    checkedAt: ago(1),
+    fetchedAt: ago(1),
+    entries,
+    ...overrides,
+  });
+  const attempt = (
+    login: string,
+    overrides: Partial<WatchStreakAttempt> = {},
+  ): WatchStreakAttempt => ({
+    accountId: "42",
+    channelId: `${login}-id`,
+    broadcastId: "b1",
+    username: login,
+    outcome: "pending",
+    startCount: 4,
+    sent: 2,
+    lastSentAt: ago(1),
+    startedAt: ago(2),
+    updatedAt: ago(1),
+    ...overrides,
+  });
+  const statuses = (
+    entries: WatchStreakEntry[],
+    attempts: WatchStreakAttempt[] = [],
+    settings = choice({ watchStreakDefault: "all", watchlistChannels: [] }),
+  ) =>
+    watchStreakRows(list(entries), attempts, settings, NOW)?.map(({ login, status }) => [
+      login,
+      status,
+    ]);
+
+  it("adds the Watchlist channels without a streak", () => {
+    expect(watchStreakRows(list([entry("dano")]), [], choice(), NOW)).toEqual([
+      { login: "dano", count: 4, kept: false, status: "offline" },
+      { login: "listed", count: 0, kept: false, status: "offline" },
+    ]);
+  });
+
+  it("drops a new channel once it leaves the Watchlist", () => {
+    const rows = [live("new", { count: 0 })];
+    expect(statuses(rows, [], choice({ watchlistChannels: ["new"] }))).toEqual([["new", "due"]]);
+    expect(statuses(rows)).toEqual([]);
+  });
+
+  it("orders keeping, due, then the rest by count", () => {
+    expect(
+      statuses(
+        [
+          entry("small", { count: 1, due: false }),
+          live("due", { count: 2 }),
+          entry("big", { count: 70 }),
+          live("kept", { count: 1 }),
+        ],
+        [attempt("kept")],
+      ),
+    ).toEqual([
+      ["kept", "keeping"],
+      ["due", "due"],
+      ["big", "offline"],
+      ["small", "counted"],
+    ]);
+  });
+
+  it("does not move a row on a click", () => {
+    const entries = [live("a", { count: 1 }), live("b", { count: 9 }), entry("c", { count: 30 })];
+    const order = (settings: WatchStreakChoice) =>
+      watchStreakRows(list(entries), [attempt("a")], settings, NOW)!.map(({ login }) => login);
+    const on = choice({ watchStreakChannels: ["a", "c"], watchlistChannels: [] });
+    const off = { ...on, ...setWatchStreakKept(on, "a", false) };
+    expect(order(on)).toEqual(["a", "b", "c"]);
+    expect(order(off)).toEqual(order(on));
+    expect(watchStreakRows(list(entries), [attempt("a")], off, NOW)![0]!.status).toBe("due");
+  });
+
+  it("shows counted for a streak of 1, which pays nothing", () => {
+    expect(statuses([live("one", { count: 1, due: false })])).toEqual([["one", "counted"]]);
+  });
+
+  it("shows not confirmed for this broadcast only", () => {
+    const failed = attempt("a", { outcome: "not_confirmed", sent: 45 });
+    expect(statuses([live("a")], [failed])).toEqual([["a", "not_confirmed"]]);
+    expect(statuses([live("a", { stream: { broadcastId: "b2" } })], [failed])).toEqual([
+      ["a", "due"],
+    ]);
+  });
+
+  it("stops saying it is kept once no event has gone out for a while", () => {
+    expect(statuses([live("a")], [attempt("a", { lastSentAt: ago(5) })])).toEqual([["a", "due"]]);
+  });
+
+  it("has no rows while the list is missing or older than 15 minutes", () => {
+    expect(watchStreakRows(undefined, [], choice(), NOW)).toBeUndefined();
+    expect(watchStreakRows(list([], { fetchedAt: undefined }), [], choice(), NOW)).toBeUndefined();
+    expect(watchStreakRows(list([], { fetchedAt: ago(15) }), [], choice(), NOW)).toBeUndefined();
+    expect(watchStreakRows(list([], { fetchedAt: ago(14) }), [], choice(), NOW)).toHaveLength(1);
+  });
+});

@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farmea una campaña solo en los canales para los que Twitch la muestra. Twitch suele omitir campañas farmeables, así que esto puede dejar recompensas sin farmear."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Presupuesto de racha de visualización"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Cuánto tiempo se ve una fila de racha antes de que LurkLoot pase a la siguiente si Twitch no ha confirmado la racha."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Retraso para reintentar la racha de visualización"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Cuánto espera una fila de racha antes de volver a intentarlo, tras no poder reproducirse su vídeo."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Intentos de racha de visualización"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Cuántas veces se intenta una fila de racha cuando su vídeo no se reproduce, antes de mostrarla como No se pudo ver."
-  },
-  "roundsSuffix": {
-    "message": "intentos"
-  },
   "autoClaimChallengesTitle": {
     "message": "Auto-reclamar desafíos diarios"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Rachas de visualización"
-  },
   "gamesStarHint": {
     "message": "★ pone un juego por encima de la estrategia"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "se ve el primer canal en directo"
   },
-  "watchlistStreakHint": {
-    "message": "Las filas de racha se atienden en el lugar de Rachas de visualización dentro del orden de visualización, cada una hasta que Twitch confirme la racha o pasen $1 minutos."
-  },
   "watchlistStreakToggle": {
-    "message": "Mantener racha de visualización en $1"
+    "message": "Mantener activa la racha de visualización de $1"
   },
-  "watchStreakPending": {
-    "message": "Racha pendiente"
+  "watchStreakDefaultTitle": {
+    "message": "Mantener rachas"
   },
-  "watchStreakWatching": {
-    "message": "Manteniendo racha"
+  "watchStreakDefaultPicked": {
+    "message": "Canales que elijo"
   },
-  "watchStreakCredited": {
-    "message": "Racha confirmada"
+  "watchStreakDefaultWatchlist": {
+    "message": "Canales de la lista de visualización"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Todos los canales"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Qué llamas empiezan activadas. Un canal que cambies tú mismo se mantiene como lo configuraste."
+  },
+  "watchStreakKeeping": {
+    "message": "Manteniendo"
+  },
+  "watchStreakDue": {
+    "message": "Pendiente"
+  },
+  "watchStreakCounted": {
+    "message": "Contada"
+  },
+  "watchStreakOffline": {
+    "message": "Sin conexión"
+  },
+  "watchStreakNew": {
+    "message": "Sin racha todavía"
+  },
+  "watchStreaksUnavailable": {
+    "message": "No se puede leer ahora la lista de rachas de Twitch, así que las rachas están en pausa."
+  },
+  "watchStreaksHint": {
+    "message": "Las rachas se mantienen en segundo plano. El farmeo de tus Drops sigue."
+  },
+  "watchStreaksEmpty": {
+    "message": "Todavía no tienes rachas. Añade un canal para empezar una."
   },
   "watchStreakNotConfirmed": {
     "message": "No confirmada"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "No se pudo ver"
-  },
-  "watchStreakUnavailable": {
-    "message": "Racha no disponible"
   },
   "watchlistTabChannels": {
     "message": "Canales"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "Rachas"
   },
-  "watchStreaksNone": {
-    "message": "Ningún canal mantiene una racha todavía. Elige uno abajo."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Las rachas se mantienen en los canales de la lista de visualización. Añade un canal primero."
-  },
   "watchStreaksAddChannels": {
     "message": "Añadir canales"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "Mantener racha en"
   },
   "watchStreakCount": {
     "message": "Racha de Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "La última racha no está confirmada. Antes, $1 confirmadas seguidas"
   },
   "watchStreakHistoryNote": {
-    "message": "El número junto al nombre del canal es tu racha en Twitch. Lo demás es lo que confirmó Lurkloot."
+    "message": "Este calendario muestra lo que Lurkloot confirmó. Los números de arriba son los propios de Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Se completa a medida que Lurkloot mantiene tus rachas."

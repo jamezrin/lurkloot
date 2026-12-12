@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "کمپین را فقط در کانال‌هایی فارم کن که Twitch برایشان فهرست کرده است. Twitch اغلب کمپین‌های قابل فارم را جا می‌اندازد و ممکن است دراپ‌ها فارم نشوند."
   },
-  "watchStreakBudgetTitle": {
-    "message": "بودجه تداوم تماشا"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "هر ردیف تداوم تا چه مدت تماشا شود پیش از آنکه LurkLoot ادامه دهد، اگر Twitch تداوم را تأیید نکرده باشد."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "تأخیر تلاش دوباره تداوم تماشا"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "اگر ویدیوی ردیف تداوم پخش نشود، ردیف چقدر صبر کند تا دوباره تلاش شود."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "تلاش‌های تداوم تماشا"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "اگر ویدیوی ردیف تداوم پخش نشود، چند بار برای آن تلاش شود، پیش از آنکه با عنوان تماشا نشد نمایش داده شود."
-  },
-  "roundsSuffix": {
-    "message": "بار"
-  },
   "autoClaimChallengesTitle": {
     "message": "دریافت خودکار چالش‌های روزانه"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "تداوم‌های تماشا"
-  },
   "gamesStarHint": {
     "message": "★ یک بازی را بالاتر از راهبرد قرار می‌دهد"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "اولین کانال زنده تماشا می‌شود"
   },
-  "watchlistStreakHint": {
-    "message": "ردیف‌های تداوم در جایگاه «تداوم‌های تماشا» در ترتیب تماشا می‌شوند؛ هرکدام تا وقتی Twitch تداوم را تأیید کند یا $1 دقیقه بگذرد."
-  },
   "watchlistStreakToggle": {
-    "message": "حفظ تداوم تماشا در $1"
+    "message": "تداوم تماشا را روی $1 روشن نگه دار"
   },
-  "watchStreakPending": {
-    "message": "تداوم در انتظار"
+  "watchStreakDefaultTitle": {
+    "message": "حفظ تداوم‌ها"
   },
-  "watchStreakWatching": {
-    "message": "حفظ تداوم"
+  "watchStreakDefaultPicked": {
+    "message": "کانال‌هایی که انتخاب می‌کنم"
   },
-  "watchStreakCredited": {
-    "message": "تداوم تأیید شد"
+  "watchStreakDefaultWatchlist": {
+    "message": "کانال‌های فهرست تماشا"
+  },
+  "watchStreakDefaultAll": {
+    "message": "همه کانال‌ها"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "کدام شعله‌ها از ابتدا روشن باشند. کانالی که خودت تغییر می‌دهی، همان‌طور که تنظیم کرده‌ای می‌ماند."
+  },
+  "watchStreakKeeping": {
+    "message": "در حال حفظ"
+  },
+  "watchStreakDue": {
+    "message": "در انتظار"
+  },
+  "watchStreakCounted": {
+    "message": "ثبت شد"
+  },
+  "watchStreakOffline": {
+    "message": "آفلاین"
+  },
+  "watchStreakNew": {
+    "message": "هنوز تداومی نیست"
+  },
+  "watchStreaksUnavailable": {
+    "message": "فهرست تداوم‌های Twitch الان خوانده نمی‌شود، پس تداوم‌ها متوقف است."
+  },
+  "watchStreaksHint": {
+    "message": "تداوم‌ها در پس‌زمینه نگه داشته می‌شوند. فارم Drops ادامه دارد."
+  },
+  "watchStreaksEmpty": {
+    "message": "هنوز تداومی نداری. یک کانال اضافه کن تا اولین تداوم شروع شود."
   },
   "watchStreakNotConfirmed": {
     "message": "تأیید نشد"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "تماشا نشد"
-  },
-  "watchStreakUnavailable": {
-    "message": "تداوم در دسترس نیست"
   },
   "watchlistTabChannels": {
     "message": "کانال‌ها"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "تداوم‌ها"
   },
-  "watchStreaksNone": {
-    "message": "هنوز هیچ کانالی تداوم تماشا ندارد. یکی را از پایین انتخاب کنید."
-  },
-  "watchStreaksNoChannels": {
-    "message": "تداوم‌ها روی کانال‌های فهرست تماشا ثبت می‌شوند. ابتدا یک کانال اضافه کنید."
-  },
   "watchStreaksAddChannels": {
     "message": "افزودن کانال‌ها"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "حفظ تداوم تماشا در"
   },
   "watchStreakCount": {
     "message": "تداوم Twitch: $1"
@@ -2451,7 +2439,7 @@
     "message": "آخرین رشته تأیید نشده. قبل از آن $1 تأییدشده پشت‌سرهم"
   },
   "watchStreakHistoryNote": {
-    "message": "عدد کنار نام کانال، تداوم شما در Twitch است. بقیهٔ موارد همان چیزی است که Lurkloot تأیید کرده است."
+    "message": "این تقویم نشان می‌دهد Lurkloot چه چیزی را تأیید کرده است. عددهای بالا مال خود Twitch هستند."
   },
   "watchStreakHistoryEmpty": {
     "message": "با حفظ رشته‌هایت توسط Lurkloot پر می‌شود."

@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "किसी अभियान को केवल उन चैनलों पर फ़ार्म करें जिनके लिए Twitch उसे सूचीबद्ध करता है। Twitch अक्सर फ़ार्म करने योग्य अभियान छोड़ देता है, जिससे कुछ ड्रॉप्स अनफ़ार्म रह सकते हैं।"
   },
-  "watchStreakBudgetTitle": {
-    "message": "वॉच स्ट्रीक बजट"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitch ने स्ट्रीक की पुष्टि न की हो तो LurkLoot आगे बढ़ने से पहले स्ट्रीक वाली पंक्ति कितनी देर देखेगा।"
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "वॉच स्ट्रीक पुनः प्रयास विलंब"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "वीडियो न चलने पर स्ट्रीक वाली पंक्ति फिर से कोशिश करने से पहले कितनी देर रुकेगी।"
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "वॉच स्ट्रीक प्रयास"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "वीडियो न चलने पर स्ट्रीक वाली पंक्ति कितनी बार आज़माई जाए, उसके बाद उसे “देख नहीं सके” दिखाया जाएगा।"
-  },
-  "roundsSuffix": {
-    "message": "बार"
-  },
   "autoClaimChallengesTitle": {
     "message": "दैनिक चैलेंज अपने आप क्लेम करें"
   },
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "वॉच स्ट्रीक्स"
-  },
   "gamesStarHint": {
     "message": "★ गेम को रणनीति से ऊपर रखता है"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "पहला लाइव चैनल देखा जाता है"
   },
-  "watchlistStreakHint": {
-    "message": "स्ट्रीक वाली पंक्तियाँ देखने के क्रम में वॉच स्ट्रीक्स के स्थान पर देखी जाती हैं, हर एक तब तक जब तक Twitch स्ट्रीक की पुष्टि न करे या $1 मिनट न बीत जाएँ।"
-  },
   "watchlistStreakToggle": {
-    "message": "$1 पर वॉच स्ट्रीक बनाए रखें"
+    "message": "$1 पर वॉच स्ट्रीक चालू रखें"
   },
-  "watchStreakPending": {
-    "message": "स्ट्रीक लंबित"
+  "watchStreakDefaultTitle": {
+    "message": "स्ट्रीक चालू रखें"
   },
-  "watchStreakWatching": {
-    "message": "स्ट्रीक जारी"
+  "watchStreakDefaultPicked": {
+    "message": "मेरे चुने हुए चैनल"
   },
-  "watchStreakCredited": {
-    "message": "स्ट्रीक की पुष्टि"
+  "watchStreakDefaultWatchlist": {
+    "message": "वॉचलिस्ट चैनल"
+  },
+  "watchStreakDefaultAll": {
+    "message": "सभी चैनल"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "कौन-सी फ़्लेम शुरू में चालू हों। जिस चैनल को आप खुद बदलते हैं, वह आपकी सेटिंग के मुताबिक़ ही रहेगा।"
+  },
+  "watchStreakKeeping": {
+    "message": "अभी जारी"
+  },
+  "watchStreakDue": {
+    "message": "बाकी"
+  },
+  "watchStreakCounted": {
+    "message": "गिना गया"
+  },
+  "watchStreakOffline": {
+    "message": "ऑफ़लाइन"
+  },
+  "watchStreakNew": {
+    "message": "अभी कोई स्ट्रीक नहीं"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch की स्ट्रीक सूची अभी नहीं पढ़ी जा सकती, इसलिए स्ट्रीक रुकी हुई हैं।"
+  },
+  "watchStreaksHint": {
+    "message": "स्ट्रीक बैकग्राउंड में चलती रहती हैं। आपके Drops फ़ार्म होते रहते हैं।"
+  },
+  "watchStreaksEmpty": {
+    "message": "अभी आपकी कोई स्ट्रीक नहीं है। एक स्ट्रीक शुरू करने के लिए कोई चैनल जोड़ें।"
   },
   "watchStreakNotConfirmed": {
     "message": "पुष्टि नहीं हुई"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "देख नहीं सके"
-  },
-  "watchStreakUnavailable": {
-    "message": "स्ट्रीक उपलब्ध नहीं"
   },
   "watchlistTabChannels": {
     "message": "चैनल"
@@ -2399,17 +2396,8 @@
   "watchlistTabStreaks": {
     "message": "वॉच स्ट्रीक्स"
   },
-  "watchStreaksNone": {
-    "message": "अभी कोई चैनल स्ट्रीक नहीं रख रहा। नीचे से एक चुनें।"
-  },
-  "watchStreaksNoChannels": {
-    "message": "स्ट्रीक्स वॉचलिस्ट के चैनलों पर रखी जाती हैं। पहले कोई चैनल जोड़ें।"
-  },
   "watchStreaksAddChannels": {
     "message": "चैनल जोड़ें"
-  },
-  "watchStreaksAvailableTitle": {
-    "message": "इस पर स्ट्रीक रखें"
   },
   "watchStreakCount": {
     "message": "Twitch स्ट्रीक: $1"
@@ -2451,7 +2439,7 @@
     "message": "आखिरी स्ट्रीक पुष्ट नहीं हुई। उससे पहले $1 लगातार पुष्ट"
   },
   "watchStreakHistoryNote": {
-    "message": "चैनल के नाम के आगे का नंबर Twitch पर स्ट्रीक है। बाकी वह है जो Lurkloot ने पुष्ट किया है।"
+    "message": "यह कैलेंडर दिखाता है कि Lurkloot ने किसकी पुष्टि की। ऊपर की गिनती Twitch की अपनी है।"
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot आपकी स्ट्रीक बनाए रखेगा तो यह भर जाएगा।"
