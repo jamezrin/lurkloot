@@ -989,8 +989,10 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   link opens in the system browser. In a plain browser there is no signal and nothing changes.
   Checked on WebKitGTK: the navigation handler sees the fragment after a 302 and after a script
   redirect, Twitch's login page renders in the private window and carries `state` through, and
-  nothing from it reaches the app-data folder. Not yet checked on WebView2 or WKWebView; the
-  paste fallback covers a web view that hides the fragment.
+  nothing from it reaches the app-data folder. `src-tauri/tests/sign_in_redirect.rs` repeats the
+  redirect checks with a made-up token in the real web view on all three systems (WebKitGTK,
+  WebView2, WKWebView; CI: `build-desktop.yml`). The paste fallback covers a web view that hides
+  the fragment.
 - **Data.** `config.json` lives in the OS's app-data folder for the bundle identifier
   `name.jamezrin.lurkloot`; serve keeps `auth/` and `state.json` beside it. The identifier fixes
   that path, so it must never change (#1028 updates keep it).
