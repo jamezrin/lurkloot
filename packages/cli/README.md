@@ -491,7 +491,8 @@ docker compose up -d          # http://127.0.0.1:8420
 Sign in from the app's Accounts page, or with `docker compose run --rm lurkloot auth …`.
 Config, state and credentials live in `./data`.
 
-To skip the token on your own network, see [Trusted networks](#trusted-networks).
+To skip the token on your own network, see [Trusted networks](#trusted-networks),
+or [turn it off entirely](#no-access-check).
 
 Inside the container `serve` binds `0.0.0.0`, which requires the token, and the
 compose file publishes the port on this machine's loopback only
@@ -609,11 +610,13 @@ also carries `paths`, the dotted settings paths it is about (for example
 - **Loopback by default.** `serve` binds `127.0.0.1`. Any other `--host`
   (`0.0.0.0`, a LAN address) refuses to start unless an access token is set in
   `LURKLOOT_SERVE_TOKEN` (at least 16 characters), or
-  [trusted networks](#trusted-networks) are. The token is read from the
+  [trusted networks](#trusted-networks) are, or the
+  [check is off](#no-access-check). The token is read from the
   environment only, never from a flag (it would show in `ps`) or the config
   file. For a remote Docker host, terminate HTTPS in front of it.
 - **Bearer token.** With a token set, every request, loopback included, needs
-  `Authorization: Bearer <token>`, except from a trusted network. It is compared in constant time.
+  `Authorization: Bearer <token>`, except from a trusted network or with
+  the check off. It is compared in constant time.
 - **DNS rebinding.** On a loopback bind, a request whose `Host` header is not
   `localhost`, `127.x.x.x` or `[::1]` is refused.
 - **Cross-site requests.** There are no CORS headers, so a browser lets no other
@@ -637,7 +640,8 @@ also carries `paths`, the dotted settings paths it is about (for example
   framed.
 - **Sign-in needs the same access as everything else.** On a non-loopback bind
   only a holder of `LURKLOOT_SERVE_TOKEN` or a device on a trusted network can
-  start a sign-in or log out, and the token must travel over HTTPS.
+  start a sign-in or log out, unless the check is off, and the token must travel
+  over HTTPS.
 
 ```bash
 # local
@@ -687,6 +691,26 @@ device's own IPv4 address through. Docker Desktop, rootless Docker and IPv6 can
 show every device as Docker's gateway (such as `172.18.0.1`). Trusting that
 address trusts everyone who can reach the port. `--log debug` logs the
 address of each client refused access without a token.
+
+### No access check
+
+`LURKLOOT_SERVE_INSECURE=1` turns the check off: `serve` binds any address with no
+token, and lets in everyone who can reach it, by host name and through a proxy
+too. It wins over `LURKLOOT_SERVE_TOKEN` and `LURKLOOT_SERVE_TRUSTED_NETWORKS`,
+and `serve` logs a warning when it starts.
+
+```bash
+LURKLOOT_SERVE_INSECURE=1 lurkloot serve --host 0.0.0.0
+```
+
+Prefer trusted networks when an IP address will do. With the check off, a web page
+you visit can also reach the app through DNS rebinding, even if the port is closed
+to the internet. Use it only where something else controls access, such as a proxy
+with its own sign-in. Requests from another site's pages (`Origin`) are still
+refused, and so are foreign `Host` names on the default loopback bind.
+
+With Docker Compose, add it to `.env` beside the token and publish the port beyond
+this machine, as for trusted networks.
 
 ### Running under a launcher
 

@@ -19,6 +19,11 @@ export function normalizeAddress(address: string): string {
   return /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(plain)?.[1] ?? plain;
 }
 
+// Whether an IPv6 address is an IPv4-mapped one, however it is written.
+function isMapped(address: string): boolean {
+  return new URL(`http://[${address}]/`).hostname.startsWith("[::ffff:");
+}
+
 // Reads a comma- or space-separated list of addresses and CIDR ranges. Throws
 // on an entry it cannot read, rather than trusting less or more than was meant.
 export function parseTrustedNetworks(value: string): TrustedNetworks {
@@ -37,6 +42,9 @@ export function parseTrustedNetworks(value: string): TrustedNetworks {
       throw new Error(
         `${JSON.stringify(range)} is not an IP address or a range such as 192.168.1.0/24`,
       );
+    // Peers are matched by their plain IPv4 address, so this would match none.
+    if (family === 6 && isMapped(address))
+      throw new Error(`write ${range} as a plain IPv4 address or range`);
     if (prefix === 0) throw new Error(`${range} would trust every address`);
     lists[family].addSubnet(address, prefix, family === 4 ? "ipv4" : "ipv6");
   }

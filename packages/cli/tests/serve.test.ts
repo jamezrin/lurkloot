@@ -18,6 +18,7 @@ import {
   type ControlPlaneMessage,
   isLoopbackHost,
   resolveServeBinding,
+  SERVE_INSECURE_ENV,
   SERVE_TOKEN_ENV,
   SERVE_TRUSTED_NETWORKS_ENV,
   ServeConfigError,
@@ -130,6 +131,7 @@ async function start(
     token?: string;
     host?: string;
     trusted?: string;
+    insecure?: true;
     settingsWritable?: boolean;
     activityHistory?: ActivityHistoryRepository;
   } = {},
@@ -145,6 +147,7 @@ async function start(
         port: 0,
         ...(options.token ? { token: options.token } : {}),
         ...(options.trusted ? { trustedNetworks: parseTrustedNetworks(options.trusted) } : {}),
+        ...(options.insecure ? { insecure: true } : {}),
       },
       logger: quiet,
       settingsWritable: options.settingsWritable ?? false,
@@ -220,11 +223,32 @@ describe("serve binding", () => {
     "fe80::1%eth0",
     "0.0.0.0/0",
     "::/0",
+    "::ffff:192.168.1.0/120",
+    "0:0:0:0:0:FFFF:c0a8:0101",
     "192.168.1.0/24,oops",
   ])("refuses to start with trusted networks %s, even with a token", (value) => {
     const env = { [SERVE_TOKEN_ENV]: TOKEN, [SERVE_TRUSTED_NETWORKS_ENV]: value };
     expect(() => resolveServeBinding({ env })).toThrow(ServeConfigError);
     expect(() => resolveServeBinding({ env })).toThrow(SERVE_TRUSTED_NETWORKS_ENV);
+  });
+
+  it("binds a non-loopback host with the insecure switch, over a token", () => {
+    const networks = { [SERVE_TRUSTED_NETWORKS_ENV]: "10.0.0.0/8" };
+    for (const env of [{}, { [SERVE_TOKEN_ENV]: TOKEN }, networks])
+      for (const value of ["1", "true", " TRUE "])
+        expect(
+          resolveServeBinding({ host: "0.0.0.0", env: { ...env, [SERVE_INSECURE_ENV]: value } }),
+        ).toEqual({ host: "0.0.0.0", port: 8420, insecure: true });
+  });
+
+  it("leaves the check on for an off value, and refuses any other", () => {
+    for (const value of ["", "0", "false"])
+      expect(() =>
+        resolveServeBinding({ host: "0.0.0.0", env: { [SERVE_INSECURE_ENV]: value } }),
+      ).toThrow(/without an access token/);
+    expect(() => resolveServeBinding({ env: { [SERVE_INSECURE_ENV]: "yes please" } })).toThrow(
+      SERVE_INSECURE_ENV,
+    );
   });
 
   it("recognises loopback names only", () => {
@@ -697,6 +721,28 @@ describe("trusted networks", () => {
   it("takes nothing away from a loopback bind with no token", async () => {
     const { port } = await start({ trusted: "10.0.0.0/8" });
     expect((await send(port, { headers: { "x-forwarded-for": "10.0.0.1" } })).status).toBe(200);
+  });
+});
+
+describe("insecure switch", () => {
+  it("lets anyone in, by name or through a proxy, but no other site's page", async () => {
+    const { port } = await start({ host: "0.0.0.0", insecure: true });
+    const host = "nas.local";
+    const headers = { host, origin: "http://nas.local", "x-forwarded-for": "8.8.8.8" };
+    expect((await postMessage(port, { type: "tickNow" }, headers)).status).toBe(200);
+    const foreign = await postMessage(
+      port,
+      { type: "tickNow" },
+      { host, origin: "https://evil.example" },
+    );
+    expect(errorCode(foreign)).toBe("forbidden_origin");
+  });
+
+  it("keeps the Host check of a loopback bind", async () => {
+    const { port } = await start({ insecure: true });
+    expect(errorCode(await send(port, { headers: { host: "evil.example" } }))).toBe(
+      "forbidden_host",
+    );
   });
 });
 

@@ -41,6 +41,7 @@ import {
 
 export const SERVE_TOKEN_ENV = "LURKLOOT_SERVE_TOKEN";
 export const SERVE_TRUSTED_NETWORKS_ENV = "LURKLOOT_SERVE_TRUSTED_NETWORKS";
+export const SERVE_INSECURE_ENV = "LURKLOOT_SERVE_INSECURE";
 export const DEFAULT_SERVE_HOST = "127.0.0.1";
 export const DEFAULT_SERVE_PORT = 8420;
 // A token guarding a non-loopback bind must not be guessable.
@@ -150,10 +151,30 @@ export interface ServeBinding {
   // Devices that need no token. Only ever widens access: what a request may do
   // without this, it may do with it.
   trustedNetworks?: TrustedNetworks;
+  // The user turned the access check off: nobody needs a token. The Origin
+  // check, and the Host check of a loopback bind, stay.
+  insecure?: true;
+}
+
+// Reads an on/off variable. Anything else is refused, so a typo neither opens
+// the server nor leaves the user guessing why it is closed.
+function readSwitch(name: string, value: string | undefined): boolean {
+  switch (value?.trim().toLowerCase() ?? "") {
+    case "1":
+    case "true":
+      return true;
+    case "":
+    case "0":
+    case "false":
+      return false;
+    default:
+      throw new ServeConfigError(`${name} must be 1 or 0`);
+  }
 }
 
 // Validates the bind before anything starts: a non-loopback host needs an
-// access token or trusted networks, and a token must be long enough to be one.
+// access token, trusted networks or the insecure switch, and a token must be
+// long enough to be one.
 export function resolveServeBinding(input: {
   host?: string;
   port?: number;
@@ -177,6 +198,9 @@ export function resolveServeBinding(input: {
   } catch (error) {
     throw new ServeConfigError(`${SERVE_TRUSTED_NETWORKS_ENV}: ${errorMessage(error)}`);
   }
+  // Wins over both, so it works beside the token compose.yaml requires.
+  if (readSwitch(SERVE_INSECURE_ENV, env[SERVE_INSECURE_ENV]))
+    return { host, port, insecure: true };
   const trusted = trustedNetworks.ranges.length > 0;
   if (!isLoopbackHost(host) && !token && !trusted)
     throw new ServeConfigError(
@@ -573,7 +597,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
 
   const guardAccess = (request: IncomingMessage): void => {
     if (expectedToken && tokenMatches(request.headers.authorization, expectedToken)) return;
-    if (!expectedToken && loopbackBind) return;
+    if (options.insecure || (!expectedToken && loopbackBind)) return;
     const refusal = tokenlessRefusal(
       { remoteAddress: request.socket.remoteAddress, headers: request.headers },
       // Without a token this machine is let in, as on a loopback bind.
@@ -714,11 +738,18 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const localUrl = wildcard ? `http://127.0.0.1:${address.port}/` : url;
   const localNote = wildcard ? `, on this machine ${localUrl}` : "";
   const trustedNote = trustedNetworks.ranges.join(", ");
-  const tokenNote = expectedToken
-    ? ` (bearer token required${trustedNote ? `, except from ${trustedNote}` : ""})`
-    : trustedNote && !loopbackBind
-      ? ` (no token; open to ${trustedNote})`
-      : "";
+  const tokenNote = options.insecure
+    ? " (no token; open to anyone)"
+    : expectedToken
+      ? ` (bearer token required${trustedNote ? `, except from ${trustedNote}` : ""})`
+      : trustedNote && !loopbackBind
+        ? ` (no token; open to ${trustedNote})`
+        : "";
+  if (options.insecure)
+    logger.warn(
+      `${SERVE_INSECURE_ENV} is on: anyone who can reach this address can change settings and sign in or out; ${SERVE_TOKEN_ENV} and ${SERVE_TRUSTED_NETWORKS_ENV} are ignored`,
+      "serve",
+    );
   logger.info(
     options.appRoot
       ? `App and control plane at ${url}${tokenNote}${localNote}`

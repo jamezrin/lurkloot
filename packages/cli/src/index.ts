@@ -377,7 +377,7 @@ const serveCommand: CommandModule = {
         type: "string",
         default: DEFAULT_SERVE_HOST,
         describe:
-          "Address to bind; a non-loopback one requires LURKLOOT_SERVE_TOKEN or LURKLOOT_SERVE_TRUSTED_NETWORKS",
+          "Address to bind; a non-loopback one requires LURKLOOT_SERVE_TOKEN, LURKLOOT_SERVE_TRUSTED_NETWORKS or LURKLOOT_SERVE_INSECURE",
       })
       .option("port", { type: "number", default: DEFAULT_SERVE_PORT, describe: "Port to bind" })
       .option("transport", {
