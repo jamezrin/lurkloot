@@ -535,29 +535,51 @@ describe("window shell", () => {
     expect(run.getAttribute("aria-label")).toBe("[automationTitle]");
   });
 
-  it("puts the status and the switches in one header in a window", async () => {
+  it("puts the status and the farming switch in the header of a window", async () => {
     stubWide(true);
     const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
     const header = container.querySelector("[data-window-header]")!;
-    expect(header.querySelector('[data-tour="platform-switch"]')).not.toBeNull();
-    expect(header.querySelector('[data-tour="status-strip"]')).not.toBeNull();
-    // What is being farmed leads; the controls close the row, in this order.
-    const parts = [
-      '[data-tour="status-strip"]',
-      '[data-tour="platform-switch"]',
-      "[data-run-switch]",
-    ].map((selector) => header.querySelector(selector)!);
-    expect([...header.querySelectorAll("*")].filter((node) => parts.includes(node))).toEqual(parts);
-    // The farming switch sits with the platform it runs, not in the strip.
-    const run = header.querySelector("[data-run-switch]")!;
-    expect(run.parentElement?.querySelector('[data-tour="platform-switch"]')).not.toBeNull();
-    expect(run.parentElement).not.toBe(header);
-    expect(header.querySelector('[data-tour="status-strip"] [data-run-switch]')).toBeNull();
+    // What is being farmed leads; the farming switch closes the row.
+    expect(
+      header.querySelector(
+        '[data-tour="status-strip"] > :not([data-run-switch]) ~ [data-run-switch]',
+      ),
+    ).not.toBeNull();
     expect(container.querySelectorAll("[data-run-switch]")).toHaveLength(1);
-    expect(container.querySelector('nav [data-tour="platform-switch"]')).toBeNull();
     // The refresh is the page's, beside its title.
     expect(header.querySelector('[aria-label="[refreshSchedule]"]')).toBeNull();
     expect(container.querySelectorAll('[aria-label="[refreshSchedule]"]')).toHaveLength(1);
+  });
+
+  it.each([
+    ["with a host accounts view", SHELL],
+    ["without one", ACCOUNTS],
+  ] as const)(
+    "puts the platform switch above the entries of the sidebar, %s",
+    async (_, windowFrame) => {
+      stubWide(true);
+      const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame });
+      const switches = container.querySelectorAll('[data-tour="platform-switch"]');
+      expect(switches).toHaveLength(1);
+      const firstEntry = container.querySelector("nav button[data-view]")!;
+      expect(container.querySelector("nav")!.contains(switches[0]!)).toBe(true);
+      expect(
+        switches[0]!.compareDocumentPosition(firstEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      await click(switches[0]!.querySelector('[data-platform-status="kick"]'));
+      expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+    },
+  );
+
+  it("names the platforms with tooltips in a collapsed sidebar", async () => {
+    stubWide(false);
+    const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
+    const tabs = [...container.querySelectorAll("nav [data-platform-status]")];
+    expect(tabs.map((tab) => tab.getAttribute("data-tooltip"))).toEqual(["Twitch", "Kick"]);
+    await click(tabs[1]!);
+    expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
   });
 
   it("puts the account block at the foot of the sidebar, in place of the Accounts entry", async () => {

@@ -1,16 +1,12 @@
 import type React from "react";
 import { useCallback, useState } from "react";
 import { Menu } from "@base-ui/react/menu";
-import { Tabs } from "@base-ui/react/tabs";
 import { Check, ChevronsUpDown, UserRound, UsersRound } from "lucide-react";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
-import { statusColor } from "./automation";
-import type { AutomationPresentation } from "./automationStatus";
 import { PLATFORMS } from "./constants";
 import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
-import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
 import { cn } from "./primitives";
 import { Tip } from "./tooltip";
 
@@ -250,96 +246,16 @@ export function useSidebarCollapsed(
 }
 
 /** A window frame's header, across the top of the content: what the platform
- * shown is farming, next to the app's logo, and at the far end the platform
- * switch and, beside it, that platform's farming switch. It is the same in
- * every host: what only one host has, such as accounts, goes in the sidebar. */
-export function WindowHeader({
-  platform,
-  presentation,
-  onPlatformChange,
-  status,
-  runSwitch,
-}: {
-  platform: Platform;
-  presentation: Record<Platform, AutomationPresentation>;
-  onPlatformChange(platform: Platform): void;
-  // The status strip, laid out for the header.
-  status: React.ReactNode;
-  // Starts and stops the platform shown. Right beside the platform switch,
-  // in the same track, so it needs no words to say which platform it runs.
-  runSwitch: React.ReactNode;
-}): React.ReactElement {
+ * shown is farming, next to the app's logo, with that platform's farming switch
+ * at its far end. It is the same in every host: what only one host has, such as
+ * accounts, goes in the sidebar, as does the platform switch. */
+export function WindowHeader({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
-    // Narrow (below 36rem), the status takes a row of its own above the
-    // controls, rather than squeezing its call to action.
     <header
       data-window-header
-      className="@container/header flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
+      className="flex min-h-[60px] shrink-0 items-center border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
     >
-      <div className="flex min-w-0 flex-1 @max-xl/header:basis-full">{status}</div>
-      <div data-window-controls className="ms-auto flex shrink-0 items-center gap-1.5">
-        <PlatformSwitch active={platform} presentation={presentation} onChange={onPlatformChange} />
-        {runSwitch}
-      </div>
+      {children}
     </header>
-  );
-}
-
-/** Twitch and Kick side by side, each with its status dot, so the platform
- * not shown still says how it is getting on. Picking one only shows it; the
- * RunSwitch beside it starts and stops it. */
-function PlatformSwitch({
-  active,
-  presentation,
-  onChange,
-}: {
-  active: Platform;
-  presentation: Record<Platform, AutomationPresentation>;
-  onChange(platform: Platform): void;
-}): React.ReactElement {
-  const t = useT();
-  const platformIds = Object.keys(PLATFORMS) as Platform[];
-  return (
-    <Tabs.Root value={active} onValueChange={(value) => onChange(value as Platform)}>
-      <Tabs.List
-        data-tour="platform-switch"
-        activateOnFocus
-        aria-label={t("navPlatform")}
-        className={cn("flex shrink-0 gap-0.5", SEGMENT_TRACK_CLASS)}
-      >
-        {platformIds.map((id) => {
-          const details = PLATFORMS[id];
-          const status = presentation[id];
-          const indicatorColor = statusColor(status, details.color);
-          return (
-            <Tabs.Tab
-              key={id}
-              value={id}
-              aria-label={details.label}
-              data-platform-status={id}
-              data-state={status.state}
-              className={cn(
-                "flex min-w-0 items-center gap-1.5 px-2.5 py-1 text-label",
-                SEGMENT_OPTION_CLASS,
-              )}
-            >
-              <span
-                aria-hidden
-                className="h-[7px] w-[7px] shrink-0 rounded-full"
-                style={{
-                  backgroundColor: indicatorColor ?? details.color,
-                  opacity: indicatorColor ? 1 : 0.35,
-                }}
-              />
-              {/* Holds the label's height when only the dot is left. */}
-              <span aria-hidden className="-ms-1.5">
-                {"\u200b"}
-              </span>
-              <span className="@max-lg/header:hidden">{details.label}</span>
-            </Tabs.Tab>
-          );
-        })}
-      </Tabs.List>
-    </Tabs.Root>
   );
 }

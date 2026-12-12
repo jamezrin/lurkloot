@@ -2173,14 +2173,15 @@ browser session.
 
 The window frame has a shell of its own around the same views (`windowShell.tsx`). A header
 (`WindowHeader`) runs across the content: the status strip (`StatusStrip` with `inHeader`) first,
-next to the logo, then at the far end the platform switch and that platform's farming switch. It is
-the same in every host; what only one host has goes in the sidebar. The farming switch is
-`RunSwitch` (`controls.tsx`), play and pause in the same track as the platform switch; the popup,
-whose platform switch is in the rail, keeps it at the end of the strip. In both frames Refresh sits
+next to the logo, with the platform's farming switch at its far end. It is the same in every host;
+what only one host has goes in the sidebar. The farming switch is `RunSwitch` (`controls.tsx`),
+play and pause in one track at the end of the strip, as in the popup. In both frames Refresh sits
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and
 the other views have none. The rail becomes a sidebar
-(`WorkspaceRail`'s `sidebar`) without the platform switch, which the user collapses to icons or
-expands to labels. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
+(`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. Its platform
+switch is the popup rail's own (`PlatformRail`), in the same place: under the brand row and above the
+entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
+tooltips. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
@@ -2196,8 +2197,7 @@ stay a single column, as in the popup. Every page's column starts at the sidebar
 being centred, so the title stays put as the page changes, and the title row has one height on
 every page; when a view's controls do not fit beside the title they wrap onto a row of their own.
 The sidebar's brand row and the header are the same height (60px) while the header's status fits
-on one row, so their borders meet in one line; in a narrow window the status wraps and the header
-grows. In the sidebar the Watchlist sits under Drops with no heading, and the ways out
+on one row, so their borders meet in one line; a call to action that wraps makes the header grow. In the sidebar the Watchlist sits under Drops with no heading, and the ways out
 (inventory, guide) close the list below the app's own pages.
 
 The window frame reads one type size up from the popup. Components size text with five named
