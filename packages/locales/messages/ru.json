@@ -254,6 +254,9 @@
   "loading": {
     "message": "Загрузка"
   },
+  "windowLoading": {
+    "message": "Загрузка дропов…"
+  },
   "watchlistTab": {
     "message": "Список просмотра"
   },

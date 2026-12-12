@@ -138,6 +138,7 @@ import { AccountProgressSlot } from "./accountProgress";
 import { StatusStrip } from "./statusStrip";
 import { ViewToolbarSlotContext } from "./viewToolbar";
 import { CombinedDropsPage, useCombinedDropsViewport } from "./combinedDrops";
+import { WindowLoading } from "./windowLoading";
 import { AccountSwitcher, WindowHeader, useSidebarCollapsed } from "./windowShell";
 import { automationPresentation, type AutomationPresentation } from "./automationStatus";
 import { watchPauseWindowAt } from "@lurkloot/shared/watchPauseSchedule";
@@ -360,7 +361,11 @@ function OnboardingTourHost({
   // The loading shell, not the real frame: the real frame would flash the
   // user's data before a tour, and rendering nothing sizes the popup to zero.
   if (phase.kind === "loading")
-    return <PopupLoadingShell dir="ltr">{adapter.getMessage("loading")}</PopupLoadingShell>;
+    return windowFrame ? (
+      <WindowLoading dir="ltr">{adapter.getMessage("windowLoading")}</WindowLoading>
+    ) : (
+      <PopupLoadingShell dir="ltr">{adapter.getMessage("loading")}</PopupLoadingShell>
+    );
   if (phase.kind === "hidden") {
     return (
       <PopupFrame
@@ -391,6 +396,7 @@ function OnboardingTourHost({
 
 // The popup's size and surface before there is anything to show: the frame's
 // own loading state, and the tour host's while it asks whether a tour is due.
+// A window frame fills its page instead: WindowLoading.
 function PopupLoadingShell({
   dir,
   children,
@@ -1370,7 +1376,11 @@ export function PopupFrame({
     return (
       <PopupRuntimeContext.Provider value={runtimeValue}>
         <I18nContext.Provider value={i18nValue}>
-          <PopupLoadingShell dir={dir}>{t("loading")}</PopupLoadingShell>
+          {windowFrame ? (
+            <WindowLoading dir={dir}>{t("windowLoading")}</WindowLoading>
+          ) : (
+            <PopupLoadingShell dir={dir}>{t("loading")}</PopupLoadingShell>
+          )}
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>
     );

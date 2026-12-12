@@ -254,6 +254,9 @@
   "loading": {
     "message": "लोड हो रहा है"
   },
+  "windowLoading": {
+    "message": "आपके ड्रॉप्स लोड हो रहे हैं…"
+  },
   "watchlistTab": {
     "message": "वॉचलिस्ट"
   },
