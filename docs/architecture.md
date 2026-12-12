@@ -396,8 +396,9 @@ and never take the commit lock or call `saveState` themselves.
   - **Pending-tick cancellation** (`cancelPendingTick`) for a platform the save left switched off: as
     a hook it could also discard a trigger requested after the save, such as the platform switch's
     own follow-up tick.
-  - `markPlatformsStarting` stays with the platform switch, guarded by the switch's transition
-    check (below).
+  - `markPlatformsStarting` stays with the platform switch (guarded by the switch's transition
+    check below), `resumeFarmingAfterManualClose`, and `handleStartup` before the startup resume
+    tick. It skips platforms that are disabled, already watching, or held by a manual-close pause.
 - **Platform policy (#696).** Settings transitions and tick coordination are platform-neutral: no
   Twitch or Kick decision, which `engineBoundary.test.ts` enforces for `authHealth.ts`,
   `stateTransaction.ts`, `stateCommit.ts`, `tickAdmission.ts`, `tickRun.ts`, `tickCommit.ts`,
@@ -714,7 +715,8 @@ extension on browser startup (inside `handleStartup`), the CLI on every process 
 first heartbeat and ticks. It aborts claim handoffs, re-ensures the jobs, releases the heartbeat
 ownership the previous process held, pauses the sessions it left watching (`runtime_restart`),
 releases its tabs, and normalizes the settings. It does not resume farming: the extension's
-`handleStartup` then ticks (or refreshes auth health), and the CLI fires its tick jobs. The
+`handleStartup` then marks auto-resuming platforms `starting` before ticking (or refreshes auth
+health), and the CLI fires its tick jobs. The
 CLI pins `autoStartDropFarming` to true, since it always resumes its enabled platforms and the
 reconciliation would otherwise switch them off. Before #593, a CLI restart skipped all of this and
 let heartbeat recovery resume the previous watch from its persisted cadence.
@@ -2053,11 +2055,11 @@ Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tab
 The toolbar icon and its tooltip summarise the whole extension (#900).
 `deriveToolbarView` in `packages/extension/src/core/toolbarStatus.ts` is a pure
 function of settings and `SchedulerState`, with no platform branches. It ranks
-problem > paused > watching > idle > off across the enabled platforms:
+problem > watching > paused > idle > off across the enabled platforms:
 
 - **problem:** auth is `missing_credentials`, `invalid_credentials` or `blocked`, or `criticalHealth` is `flagged`.
-- **paused:** a manual-close pause, or a session that is `paused`.
 - **watching:** a session that is `watching`.
+- **paused:** a manual-close pause, or a session that is `paused` (when no other enabled platform is watching).
 - **off:** no platform is enabled.
 
 Auth `checking`/`unavailable` and session `error` are not problems. They are
