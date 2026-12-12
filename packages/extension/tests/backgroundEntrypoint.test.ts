@@ -348,7 +348,7 @@ describe("background integrity alarm wiring", () => {
     const observer = deps?.adapters
       ?.createAdapter?.("twitch", () => undefined, DEFAULT_SETTINGS)
       .adapter.createChannelPointsPushController?.();
-    await observer?.start(() => undefined);
+    await observer?.start({ onClaimAvailable: () => undefined });
 
     expect(observer).toBeDefined();
     await vi.waitFor(() => expect(sockets).toHaveLength(1));

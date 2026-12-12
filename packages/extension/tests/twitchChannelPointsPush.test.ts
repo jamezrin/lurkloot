@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ChannelPointsPushController } from "@lurkloot/core/channelPointsPush";
 import { TwitchChannelPointsPushController } from "@lurkloot/core/twitch/channelPointsPush";
 import type { WebSocketLike, WebSocketMessageEventLike } from "@lurkloot/core/webSocket";
 import { TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import { twitchAdapter } from "./helpers/adapters";
 
-const liveControllers: TwitchChannelPointsPushController[] = [];
+const liveControllers: ChannelPointsPushController[] = [];
 
 afterEach(async () => {
   await Promise.all(liveControllers.splice(0).map((controller) => controller.stop()));

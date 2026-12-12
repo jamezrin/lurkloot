@@ -19,8 +19,8 @@ import type {
 } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import type { selectWatchTargetFromSnapshot, StopPageContextTabs } from "../core/scheduler";
-import type { TabRegistry, TwitchIntegrityRequest } from "../core/tabRegistry";
-import type { TwitchIntegrity } from "../core/twitchIntegrity";
+import type { TabRegistry } from "../core/tabRegistry";
+import type { TwitchIntegrity, TwitchIntegrityRequest } from "../core/twitchIntegrity";
 import type { PlatformAdapter } from "../platforms/adapter";
 import type { JobSchedulerPort } from "./jobs";
 import type { LockTracker } from "./stateTransaction";

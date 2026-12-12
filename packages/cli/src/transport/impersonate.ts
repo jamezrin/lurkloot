@@ -1,4 +1,4 @@
-import { fetchTwitchInBackgroundWith } from "@lurkloot/core/transport";
+import { fetchTwitchInBackgroundWith } from "@lurkloot/core/twitch/transport";
 import type { KickRealtimeConnection } from "@lurkloot/core/kick/realtime";
 import type { PlatformCredentials } from "../authStore";
 import { twitchCookieApi } from "./cookieApi";

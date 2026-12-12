@@ -13,8 +13,7 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import { isPlaybackTelemetryHealthy } from "../core/scheduler";
 import { MANUAL_WATCH_TTL_MS } from "../core/manualWatch";
 import { isTimestampStale } from "../core/timestamps";
-import { kickChannelFromUrl } from "../platforms/kick/channelUrl";
-import { twitchChannelFromUrl } from "../platforms/twitch/channelUrl";
+import { channelFromUrl } from "../platforms/channelUrl";
 import { lateBound, type ControllerSlices } from "./context";
 import {
   forgetOpeningWatchTab,
@@ -387,10 +386,7 @@ export function createManualWatch<S extends EngineSettings>(
     senderTabId: number,
     senderTabUrl?: string,
   ): SchedulerState {
-    const channel =
-      message.platform === "twitch"
-        ? twitchChannelFromUrl(senderTabUrl)
-        : kickChannelFromUrl(senderTabUrl);
+    const channel = channelFromUrl(message.platform, senderTabUrl);
     const owned =
       state.managedWatchTabs?.[message.platform]?.tabId === senderTabId
       || state.managedPageContextTabs?.[message.platform]?.tabId === senderTabId;
@@ -502,8 +498,7 @@ export function createManualWatch<S extends EngineSettings>(
               ? state.manualWatch[platform]
               : undefined);
           if (!record) continue;
-          const channel =
-            platform === "twitch" ? twitchChannelFromUrl(url) : kickChannelFromUrl(url);
+          const channel = channelFromUrl(platform, url);
           // Keep the pause during channel switches until fresh playback arrives.
           // Clearing here would reopen farming while the new player is loading.
           if (channel) continue;

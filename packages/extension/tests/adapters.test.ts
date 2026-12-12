@@ -7,12 +7,9 @@ import {
   KickDiscoveryState,
   KickPageContextRecoveryTracker,
 } from "@lurkloot/core/kick";
-import {
-  fetchTwitchInBackgroundWith,
-  kickHttpError,
-  KickWafBlockedError,
-} from "@lurkloot/core/transport";
-import type { TwitchIntegrityRequest } from "@lurkloot/core/tabRegistry";
+import { fetchTwitchInBackgroundWith } from "@lurkloot/core/twitch/transport";
+import { kickHttpError, KickWafBlockedError } from "@lurkloot/core/kick/transport";
+import type { TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
 import { readFileSync } from "node:fs";
 import { type TwitchAdapter, TwitchDiscoveryState } from "@lurkloot/core/twitch";
 import type { EngineEvent } from "@lurkloot/shared/events";

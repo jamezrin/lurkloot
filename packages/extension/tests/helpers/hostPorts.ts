@@ -7,8 +7,8 @@ import type {
 } from "@lurkloot/core/controller";
 import type { PlatformAdapter } from "@lurkloot/core/adapter";
 import type { StopPageContextTabs } from "@lurkloot/core/scheduler";
-import type { TabRegistry, TwitchIntegrityRequest } from "@lurkloot/core/tabRegistry";
-import type { TwitchIntegrity } from "@lurkloot/core/twitchIntegrity";
+import type { TabRegistry } from "@lurkloot/core/tabRegistry";
+import type { TwitchIntegrity, TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
 import type {
   CompatibilityResolution,
   ResolvedCompatibility,

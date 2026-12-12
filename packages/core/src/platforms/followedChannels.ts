@@ -2,13 +2,11 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import type { Platform } from "@lurkloot/shared/models";
 import { isSafeFetchError } from "../core/fetchError";
 import { StaleWhileRevalidateCache } from "../core/staleCache";
-import { KickWafBlockedError } from "../core/transport";
 import { diagnostic } from "./adapter";
 
 type LookupFailureCause = "WAF block" | "auth" | "network" | "other";
 
 export function followedChannelFailureCause(error: unknown): LookupFailureCause {
-  if (error instanceof KickWafBlockedError && error.challenge) return "WAF block";
   if (!isSafeFetchError(error)) return "other";
   switch (error.failure.kind) {
     case "security_policy_blocked":

@@ -5,9 +5,10 @@ import {
   currentValidTwitchIntegrity,
   recordManagedPageContextFallback,
   type TabRegistry,
-  type TwitchIntegrityRequest,
 } from "@lurkloot/core/tabRegistry";
-import { fetchKickInBackgroundWith, type CookieApi } from "@lurkloot/core/transport";
+import type { TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
+import { fetchKickInBackgroundWith } from "@lurkloot/core/kick/transport";
+import type { CookieApi } from "@lurkloot/core/transport";
 import {
   ensureTwitchIntegrityWithBrowser,
   fetchJsonInPageWithBrowser,
