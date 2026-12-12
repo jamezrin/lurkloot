@@ -180,6 +180,13 @@ describe("RewardFilterFields reward type order (#1189)", () => {
       '[role="switch"][aria-label="rewardKindOrderTitle"]',
     );
 
+  // Both hints are laid out; only the one that applies is shown and read out.
+  const shownHint = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>("[data-reward-kind-order-hint]")]
+      .filter((hint) => hint.getAttribute("aria-hidden") !== "true")
+      .map((hint) => hint.textContent)
+      .join();
+
   it("is off by default, with no arrows", () => {
     const container = mount(
       <RewardFilterFields
@@ -191,7 +198,7 @@ describe("RewardFilterFields reward type order (#1189)", () => {
     );
     expect(orderSwitch(container)?.getAttribute("aria-checked")).toBe("false");
     expect(container.querySelector("[data-reward-kind-move]")).toBeNull();
-    expect(container.textContent).toContain("rewardKindOrderOffHint");
+    expect(shownHint(container)).toBe("rewardKindOrderOffHint");
   });
 
   it("turns on from the default order", () => {
@@ -220,7 +227,7 @@ describe("RewardFilterFields reward type order (#1189)", () => {
       />,
     );
     expect(rowNames(container)).toEqual(["rewardKindItem", "rewardKindBadge", "rewardKindEmote"]);
-    expect(container.textContent).toContain("rewardKindOrderOnHint");
+    expect(shownHint(container)).toBe("rewardKindOrderOnHint");
     const arrow = (kind: string, direction: string) =>
       container.querySelector<HTMLButtonElement>(
         `[data-reward-kind-order="${kind}"] [data-reward-kind-move="${direction}"]`,
@@ -234,6 +241,33 @@ describe("RewardFilterFields reward type order (#1189)", () => {
     );
   });
 
+  it("keeps the arrows' column and both hints laid out while off, so nothing shifts", () => {
+    const layout = (filter: RewardFilter) => {
+      const container = mount(
+        <RewardFilterFields
+          platform="twitch"
+          filter={filter}
+          showSubscriptions={false}
+          onChange={() => undefined}
+        />,
+      );
+      const result = {
+        cells: [...container.querySelectorAll("tr")].map((row) => row.children.length),
+        slots: [...container.querySelectorAll("[data-reward-kind-order]")].map(
+          (slot) => slot.className,
+        ),
+        hints: container.querySelectorAll("[data-reward-kind-order-hint]").length,
+      };
+      act(() => root?.unmount());
+      root = undefined;
+      return result;
+    };
+    const off = layout(twitch);
+    expect(off.slots).toHaveLength(3);
+    expect(off.hints).toBe(2);
+    expect(layout({ ...twitch, kindOrder: ["badge", "emote", "item"] })).toEqual(off);
+  });
+
   it("offers no order on a platform with one kind", () => {
     const container = mount(
       <RewardFilterFields
@@ -244,6 +278,7 @@ describe("RewardFilterFields reward type order (#1189)", () => {
       />,
     );
     expect(orderSwitch(container)).toBeNull();
+    expect(container.querySelector("[data-reward-kind-order]")).toBeNull();
   });
 });
 
@@ -558,7 +593,10 @@ describe("RewardFilterMenu reset", () => {
       />,
     );
     act(() => container.querySelector<HTMLElement>("[data-reward-filter]")!.click());
-    expect(document.querySelector("[data-reward-filter-reset]")).toBeNull();
+    // Still there, so the menu keeps its height, but with nothing to reset.
+    expect(document.querySelector<HTMLButtonElement>("[data-reward-filter-reset]")?.disabled).toBe(
+      true,
+    );
   });
 });
 
