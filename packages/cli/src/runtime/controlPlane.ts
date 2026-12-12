@@ -314,7 +314,15 @@ function tokenMatches(header: string | undefined, expected: Buffer): boolean {
   return matches && match !== null;
 }
 
-const FORWARDING_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"];
+// What proxies add to a request: any X-Forwarded-* and these. A proxy that adds
+// none cannot be told from a device, which the README warns about.
+const FORWARDING_HEADERS = ["forwarded", "via", "x-real-ip", "cf-connecting-ip", "true-client-ip"];
+
+function isForwarded(headers: IncomingHttpHeaders): boolean {
+  return Object.keys(headers).some(
+    (name) => name.startsWith("x-forwarded-") || FORWARDING_HEADERS.includes(name),
+  );
+}
 
 // Why a request may not go without the token, or undefined when it may: it
 // comes straight from a trusted device, to a Host that a hostile page cannot
@@ -330,7 +338,7 @@ export function tokenlessRefusal(
       message: `${address || "This address"} is not in ${SERVE_TRUSTED_NETWORKS_ENV}`,
     };
   // The peer is a proxy, so its address says nothing about the client's.
-  if (FORWARDING_HEADERS.some((name) => request.headers[name] !== undefined))
+  if (isForwarded(request.headers))
     return {
       code: "forbidden_client",
       message: `Requests through a proxy need ${SERVE_TOKEN_ENV}`,

@@ -636,12 +636,18 @@ describe("trusted networks", () => {
     expect(parseTrustedNetworks("::/1").includes("::ffff:8.8.8.8")).toBe(false);
   });
 
-  it.each(["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"])(
-    "does not trust a proxied request (%s)",
-    (header) => {
-      expect(refusal("192.168.1.1", { [header]: "192.168.1.20" })).toBe("forbidden_client");
-    },
-  );
+  it.each([
+    "forwarded",
+    "via",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
+    "cf-connecting-ip",
+    "true-client-ip",
+  ])("does not trust a proxied request (%s)", (header) => {
+    expect(refusal("192.168.1.1", { [header]: "192.168.1.20" })).toBe("forbidden_client");
+  });
 
   it("trusts only a Host no page can rebind", () => {
     for (const host of ["192.168.1.10", "[fd00::1]:8420", "localhost:8420"])

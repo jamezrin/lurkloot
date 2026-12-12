@@ -674,8 +674,8 @@ A request from a trusted address still needs the token when:
 - **It names the server by a host name**, such as `http://nas.local:8420`. Open
   it by IP address. Without a token, a web page on a name that resolves to your
   server could otherwise control it (DNS rebinding).
-- **It comes through a proxy**, seen by a `Forwarded`, `X-Forwarded-For`,
-  `X-Forwarded-Host` or `X-Real-IP` header. `serve` sees the proxy's address,
+- **It comes through a proxy**, seen by a `Forwarded`, `X-Forwarded-*`, `Via`,
+  `X-Real-IP`, `CF-Connecting-IP` or `True-Client-IP` header. `serve` sees the proxy's address,
   not the client's, and never believes the header. A proxy that sends none of
   them looks like a device of its own, so keep its address out of the list, and
   set a token if it runs on this machine.
