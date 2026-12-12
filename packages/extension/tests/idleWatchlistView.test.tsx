@@ -281,6 +281,25 @@ describe("watchlist watch-streak controls (#897)", () => {
     expect(document.activeElement).toBe(container.querySelector("[data-watchlist-input]"));
   });
 
+  it("keeps the add field and the watch order out of the scrolling list", () => {
+    const container = mountStreaks(undefined, "kick", ["drops", "watchlist"], { cards: true });
+    const list = container.querySelector(
+      '[data-watchlist-section="channels"] [data-scroll-panel]',
+    )!;
+    expect(list.textContent).toContain("alpha");
+    expect(list.textContent).not.toContain("watchlistOrderTitle");
+    expect(list.querySelector("[data-watchlist-input]")).toBeNull();
+    expect(list.querySelector("[data-watch-source-place]")).toBeNull();
+  });
+
+  it.each([true, false])("asks for a first channel when the list is empty (cards: %s)", (cards) => {
+    const container = mountStreaks(undefined, "kick", undefined, { cards, streamers: [] });
+    expect(container.textContent).toContain("noWatchlist");
+    expect(container.textContent).not.toContain("watchlistOrderTitle");
+    act(() => container.querySelector<HTMLButtonElement>("[data-watchlist-empty-add]")!.click());
+    expect(document.activeElement).toBe(container.querySelector("[data-watchlist-input]"));
+  });
+
   it("keeps the same Channels card without streak support", () => {
     const order: WatchSourceId[] = ["drops", "watchlist"];
     const card = (container: HTMLElement) => {

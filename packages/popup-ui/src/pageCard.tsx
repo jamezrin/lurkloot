@@ -13,6 +13,7 @@ export function PageCard({
   labelKey,
   count,
   toolbar = false,
+  lead,
   footer,
   attributes,
   className,
@@ -23,6 +24,8 @@ export function PageCard({
   count?: React.ReactNode;
   // The card's header holds its view's toolbar.
   toolbar?: boolean;
+  // Stays in view above the scrolling body.
+  lead?: React.ReactNode;
   footer?: React.ReactNode;
   // The section's own data attributes.
   attributes?: Readonly<Record<`data-${string}`, string>>;
@@ -59,6 +62,11 @@ export function PageCard({
           />
         ) : null}
       </header>
+      {lead ? (
+        <div data-card-lead className="@container shrink-0 px-2.5 pt-2.5">
+          {lead}
+        </div>
+      ) : null}
       <div
         data-scroll-panel
         className="nice-scroll @container min-h-0 flex-1 overflow-y-auto p-2.5"

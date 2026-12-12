@@ -2229,7 +2229,10 @@ the page's title row. `tests/popupWindowFrame.test.tsx` covers both frames.
 
 From the same viewport a window frame also lays the Watchlist out as cards: `IdleWatchlistPanel` with
 `cards` draws Channels beside Streaks, each scrolling on its own, instead of behind the tab switch
-that the popup and narrower windows keep. Kick keeps no streaks, so it has the same Channels card,
+that the popup and narrower windows keep. Both cards are the page's height whatever they hold, so
+adding a channel moves nothing around it. The add field and the watch order sit in the Channels
+card's `lead`, above its scroll panel, so only the list scrolls. An empty list centers its prompt in
+that panel. Kick keeps no streaks, so it has the same Channels card,
 in the same place and at the same width, with nothing beside it: a page's layout must not depend on
 the platform shown. Both combined pages draw their cards with `PageCard` (`pageCard.tsx`) and share
 the 120rem cap.
