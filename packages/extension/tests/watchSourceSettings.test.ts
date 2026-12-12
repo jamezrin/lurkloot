@@ -20,7 +20,7 @@ import {
   normalizeWatchSourcePriority,
 } from "@lurkloot/shared/watchSources";
 
-const twitchDefaults = ["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"];
+const twitchDefaults = ["watch_streaks", "drops", "nopixel", "fortnite", "alienware", "watchlist"];
 const kickDefaults = ["drops", "watchlist"];
 
 describe("watch-source settings", () => {
@@ -30,6 +30,7 @@ describe("watch-source settings", () => {
       "nopixel",
       "drops",
       "fortnite",
+      "alienware",
       "watchlist",
     ]);
     for (const value of [undefined, null, {}, "drops", 42, ["not_a_source"]]) {
@@ -55,7 +56,14 @@ describe("watch-source settings", () => {
       } as never).platform,
     ).toMatchObject({
       twitch: {
-        watchSourcePriority: ["watch_streaks", "fortnite", "watchlist", "drops", "nopixel"],
+        watchSourcePriority: [
+          "watch_streaks",
+          "fortnite",
+          "watchlist",
+          "drops",
+          "nopixel",
+          "alienware",
+        ],
       },
       kick: { watchSourcePriority: ["watchlist", "drops"] },
     });
@@ -72,6 +80,7 @@ describe("watch-source settings", () => {
       "drops",
       "nopixel",
       "fortnite",
+      "alienware",
     ]);
     expect(settings.platform.kick).toHaveProperty("watchSourcePriority", ["watchlist", "drops"]);
     expect(migration.settings.platform).toMatchObject({
@@ -92,7 +101,7 @@ describe("watch-source settings", () => {
       } as never);
       expect(settings.platform.twitch.watchSourcePriority).toEqual(
         Array.isArray(value) && value.length
-          ? ["watch_streaks", "drops", "fortnite", "nopixel", "watchlist"]
+          ? ["watch_streaks", "drops", "fortnite", "nopixel", "alienware", "watchlist"]
           : twitchDefaults,
       );
       expect(settings.platform.kick.watchSourcePriority).toEqual(kickDefaults);
@@ -106,16 +115,54 @@ describe("watch-source settings", () => {
       idleWatchlistFallbackOnly: false,
       platform: { twitch: { watchSourcePriority: priority } },
     });
+    // Migration 13 only adds the Alienware Arena entry after the last provider;
+    // the unknown and duplicate entries are still normalization's to drop.
     expect(migration.settings.platform).toMatchObject({
-      twitch: { watchSourcePriority: priority },
+      twitch: { watchSourcePriority: [...priority, "alienware"] },
     });
     expect(mergeSettings(migration.settings as never).platform.twitch.watchSourcePriority).toEqual([
       "watch_streaks",
       "fortnite",
+      "alienware",
       "drops",
       "nopixel",
       "watchlist",
     ]);
+  });
+
+  it("puts Alienware Arena after the other extension providers in an order saved before it", () => {
+    const stored = (watchSourcePriority: string[]) =>
+      mergeSettings(
+        migrateSettings({ schemaVersion: 12, platform: { twitch: { watchSourcePriority } } })
+          .settings as never,
+      ).platform.twitch.watchSourcePriority;
+    // Appended last, it would sit behind the Watchlist and never run.
+    expect(stored(["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"])).toEqual(
+      twitchDefaults,
+    );
+    expect(stored(["fortnite", "watchlist", "nopixel", "drops", "watch_streaks"])).toEqual([
+      "fortnite",
+      "watchlist",
+      "nopixel",
+      "alienware",
+      "drops",
+      "watch_streaks",
+    ]);
+    // An order naming neither provider keeps the usual rule: new sources go last.
+    expect(stored(["watchlist", "drops"])).toEqual([
+      "watch_streaks",
+      "watchlist",
+      "drops",
+      "nopixel",
+      "fortnite",
+      "alienware",
+    ]);
+    // A current document is never rewritten.
+    expect(
+      migrateSettings(
+        withSchemaVersion({ platform: { twitch: { watchSourcePriority: ["watchlist"] } } }),
+      ).settings,
+    ).toEqual({ platform: { twitch: { watchSourcePriority: ["watchlist"] } } });
   });
 
   it("preserves independent orders through save, restart and export/import", () => {
@@ -136,6 +183,7 @@ describe("watch-source settings", () => {
       "watchlist",
       "drops",
       "fortnite",
+      "alienware",
     ]);
     expect(restarted.platform.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
     expect(

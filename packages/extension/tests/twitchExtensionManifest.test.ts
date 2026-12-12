@@ -6,6 +6,8 @@ const origins = [
   "https://nopixel.streamingtoolsmith.com/*",
   "https://backend.p-n6412w7dsu.exmggames.com/*",
   "wss://backend.p-n6412w7dsu.exmggames.com/*",
+  // Alienware Arena's tracker is on www, its streamer page on a regional host.
+  "https://*.alienwarearena.com/*",
 ];
 describe("Twitch Extension manifest permissions", () => {
   it.each([2, 3])("adds only optional backend grants for MV%i", (version) => {

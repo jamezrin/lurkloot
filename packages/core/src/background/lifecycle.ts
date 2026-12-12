@@ -103,6 +103,7 @@ export function createLifecycle<S extends EngineSettings>(
     | "closeTwitchIntegrityLifecycle"
     | "invalidateDiscoverySignalAdmission"
     | "invalidateSelection"
+    | "markPlatformsStarting"
     | "normalizeStartupSettings"
     | "persistAndReport"
     | "reconcileKickChallengeJob"
@@ -164,6 +165,7 @@ export function createLifecycle<S extends EngineSettings>(
     closeTwitchIntegrityLifecycle,
     invalidateDiscoverySignalAdmission,
     invalidateSelection,
+    markPlatformsStarting,
     normalizeStartupSettings,
     persistAndReport,
     reconcileKickChallengeJob,
@@ -312,6 +314,8 @@ export function createLifecycle<S extends EngineSettings>(
   async function handleStartup(): Promise<void> {
     const settings = await reconcileStartup();
     if (settings.autoStartDropFarming && isFarmingActive(settings)) {
+      const resuming = PLATFORMS.filter((platform) => settings.platform[platform].enabled);
+      await markPlatformsStarting(resuming);
       await tick(undefined, "startup");
     } else {
       await refreshAuthHealth(PLATFORMS, settings, true);

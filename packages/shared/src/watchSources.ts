@@ -18,7 +18,7 @@ export function isTwitchExtensionProviderRetired(id: string): boolean {
 // This registry describes supported sources, independently of provider enablement,
 // permissions or host capabilities. Missing sources append in this default order.
 export const DEFAULT_WATCH_SOURCE_PRIORITY: Record<Platform, readonly WatchSourceId[]> = {
-  twitch: ["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"],
+  twitch: ["watch_streaks", "drops", "nopixel", "fortnite", "alienware", "watchlist"],
   kick: ["drops", "watchlist"],
 };
 

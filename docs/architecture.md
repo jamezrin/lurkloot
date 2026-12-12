@@ -397,8 +397,9 @@ and never take the commit lock or call `saveState` themselves.
   - **Pending-tick cancellation** (`cancelPendingTick`) for a platform the save left switched off: as
     a hook it could also discard a trigger requested after the save, such as the platform switch's
     own follow-up tick.
-  - `markPlatformsStarting` stays with the platform switch, guarded by the switch's transition
-    check (below).
+  - `markPlatformsStarting` stays with the platform switch (guarded by the switch's transition
+    check below), `resumeFarmingAfterManualClose`, and `handleStartup` before the startup resume
+    tick. It skips platforms that are disabled, already watching, or held by a manual-close pause.
 - **Platform policy (#696).** Settings transitions and tick coordination are platform-neutral: no
   Twitch or Kick decision, which `engineBoundary.test.ts` enforces for `authHealth.ts`,
   `stateTransaction.ts`, `stateCommit.ts`, `tickAdmission.ts`, `tickRun.ts`, `tickCommit.ts`,
@@ -715,7 +716,8 @@ extension on browser startup (inside `handleStartup`), the CLI on every process 
 first heartbeat and ticks. It aborts claim handoffs, re-ensures the jobs, releases the heartbeat
 ownership the previous process held, pauses the sessions it left watching (`runtime_restart`),
 releases its tabs, and normalizes the settings. It does not resume farming: the extension's
-`handleStartup` then ticks (or refreshes auth health), and the CLI fires its tick jobs. The
+`handleStartup` then marks auto-resuming platforms `starting` before ticking (or refreshes auth
+health), and the CLI fires its tick jobs. The
 CLI pins `autoStartDropFarming` to true, since it always resumes its enabled platforms and the
 reconciliation would otherwise switch them off. Before #593, a CLI restart skipped all of this and
 let heartbeat recovery resume the previous watch from its persisted cadence.
@@ -2056,11 +2058,11 @@ Repeated offline, category mismatch, unhealthy playback checks, or unhealthy tab
 The toolbar icon and its tooltip summarise the whole extension (#900).
 `deriveToolbarView` in `packages/extension/src/core/toolbarStatus.ts` is a pure
 function of settings and `SchedulerState`, with no platform branches. It ranks
-problem > paused > watching > idle > off across the enabled platforms:
+problem > watching > paused > idle > off across the enabled platforms:
 
 - **problem:** auth is `missing_credentials`, `invalid_credentials` or `blocked`, or `criticalHealth` is `flagged`.
-- **paused:** a manual-close pause, or a session that is `paused`.
 - **watching:** a session that is `watching`.
+- **paused:** a manual-close pause, or a session that is `paused` (when no other enabled platform is watching).
 - **off:** no platform is enabled.
 
 Auth `checking`/`unavailable` and session `error` are not problems. They are
@@ -2144,7 +2146,7 @@ declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
 - `tabs`: the Farming tabs group (tabless, auto-close, mute, keep videos
   unmuted, ad focus), pause on manual watch, the tabless fallback limit and
   Kick page-context recovery.
-- `twitchExtensions`: the NoPixel and Fortnite rail entries and views, their
+- `twitchExtensions`: the Twitch Extension providers' rail entries and views, their
   settings section, and their rows in the watch order and its "place" text.
 - `credentialExport`: Settings → Export credentials.
 - `notificationChannels`: each notification channel's settings and its Send
@@ -2225,14 +2227,15 @@ what only one host has goes in the sidebar. The farming switch is `RunSwitch` (`
 play and pause in one track at the end of the strip, as in the popup. In both frames Refresh sits
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and
 the other views have none. The rail becomes a sidebar
-(`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. Its platform
-switch is the popup rail's own (`PlatformRail`), in the same place: under the brand row and above the
-entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
+(`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. In a host
+with no account block its platform switch is the popup rail's own (`PlatformRail`), in the same
+place: under the brand row and above the entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
 tooltips. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
-the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry. It reads the
+the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry and of the
+platform switch, since picking an account picks its platform. It reads the
 sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
 uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
 platform, and "Manage accounts", which opens the view. A platform has one account today; a second
@@ -2333,7 +2336,9 @@ same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts
 through one shared prompt however many requests are waiting, keeps it in `sessionStorage` and sends
 it as `Authorization: Bearer`; a refused token is cleared and asked for again. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
-connection as one warning rather than per request. The adapter keeps UI-only preferences in
+connection as one warning rather than per request. An account card shows either the ways to sign in
+or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth
+health alone, which is stale for a platform that is off: the engine only probes the ones that are on. The adapter keeps UI-only preferences in
 `localStorage` and takes `languageOverride` out of every settings save, putting it back on every
 snapshot. The pasted Twitch address lives only in an uncontrolled input that is cleared before the
 request is sent. The app never stores or shows a token. In development Vite proxies `/v1` to a
@@ -2518,7 +2523,7 @@ diagnostics before disposing the transport.
 
 ## Tabless Twitch Extension rewards
 
-The host factory and its ports are exported from `@lurkloot/core/extensions/host` (#1086). Core owns the lane, commit hook, permission policy, session lifecycle and provider drivers. The extension's background entrypoint supplies the settings and state access, permission checks, lane memory, viewer login, event publication and tick requests. The shared driver factory reads provider settings per session and maps rewards and diagnostics to the session-scoped event publisher. The extension supplies the NoPixelV HTTP fetcher and the Fortnite socket factory. Native grants, local storage, cookie reads, socket admission and the browser manifest stay in the extension.
+The host factory and its ports are exported from `@lurkloot/core/extensions/host` (#1086). Core owns the lane, commit hook, permission policy, session lifecycle and provider drivers. The extension's background entrypoint supplies the settings and state access, permission checks, lane memory, viewer login, event publication and tick requests. The shared driver factory reads provider settings per session and maps rewards and diagnostics to the session-scoped event publisher. The extension supplies the HTTP fetcher (NoPixelV and Alienware Arena, and the host's fetch for a provider's own channel page) and the Fortnite socket factory. Native grants, local storage, cookie reads, socket admission and the browser manifest stay in the extension.
 
 **Retired providers.** A provider whose Twitch extension is gone is listed in `RETIRED_TWITCH_EXTENSION_PROVIDERS` (`@lurkloot/shared/watchSources`); Fortnite since 2026-12-08, when Twitch removed its extension and its backend host stopped resolving. It stays in the registry with its code, settings, optional permissions, socket profile and Origin rules, and keeps its place in the watch order. Core asks `twitchExtensionProviderAvailable` before it acts: the lane never discovers or selects it, the runtime never starts its driver, `reconcile` stops it without writing the user's `enabled`, and `enable` refuses it without requesting a grant. The CLI starts no host for it, and the popup hides its rail entry, view, settings card and watch-order row (`watchSourceShown`, `viewForHost`). Deleting the entry brings it back with the user's saved choice. `twitchExtensionRetirement.test.ts` guards this; tests of multi-provider behavior un-retire it with a `vi.mock`.
 
@@ -2555,7 +2560,11 @@ Core validates provider and channel keys and expiry, and restores only deadlines
 to the authenticated login. The CLI lane and socket tests cover selection, NoPixelV chat and
 pack logging, restart, refusal across hours of ticks, socket admission and shutdown.
 
-NoPixelV uses its normal REST watchtime/giveaway protocol. Fortnite uses its normal socket handshake, versioned state reads and sprite capture commands; authoritative participant increments confirm captures, and actual server reward state determines completion. Optional takeovers require separate opt-in, server eligibility and ownership confirmation. See [provider details and live acceptance](twitch-extensions/foundation.md).
+NoPixelV uses its normal REST watchtime/giveaway protocol. Fortnite uses its normal socket handshake, versioned state reads and sprite capture commands; authoritative participant increments confirm captures, and actual server reward state determines completion. Optional takeovers require separate opt-in, server eligibility and ownership confirmation. Alienware Arena (#1075) sends the Arena Rewards Tracker's one request, a `GET /twitch/extensions/track` a minute with the extension JWT and channel id in headers and no cookies, and reports the `state` it answers. See [provider details and live acceptance](twitch-extensions/foundation.md).
+
+**Discovery beyond categories.** A provider is found through up to three sources, each declared in its registry entry: `discoveryCategoryIds` (Twitch categories, NoPixelV and Fortnite), `discoveryTeams` (live members of Twitch teams, through GQL) and `discoveryDirectoryUrl` (a public page of the provider's own, read through the host's injected `fetch` port, without cookies). Alienware Arena's streamers play every game, so it has no category: it reads the `alienwarehive` and `alienwarenexus` teams and Arena's `/twitch/live` page. From that page `twitchLoginsInText` takes only `twitch.tv/<login>` links, wherever they appear, and nothing about the layout. Every login from a team or the page goes through one Twitch check (`ExtensionLoginCandidates`): the channel must be live and have the provider's extension installed and active. So a changed page can only find fewer channels, never a wrong one, and the site's own nav link to its offline channel drops out. Each source fails on its own; discovery fails only when every source failed. The page may redirect to a regional host (`www.` to `eu.`), which is followed only within the provider's own site, and the backend grant (`https://*.alienwarearena.com/*`) covers it. Team members are tried first, since Arena's teams are its 2x streamers. `alienwareDiscovery.test.ts` covers this.
+
+**Daily caps.** A provider with `dailyCompletion` (Alienware Arena) resets its cap once a day. When the lane watches it go from farming to complete, the completion holds until the next UTC midnight (at least half an hour), instead of reprobing every half hour all day. Arena does not say when its day resets, so a cap seen at first look, after midnight or after a restart, keeps the usual half-hour reprobe: a later reset costs at most half an hour rather than a day. `alienwareHost.test.ts` covers this.
 
 ## Store listing tooling
 
