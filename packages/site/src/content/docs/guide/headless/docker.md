@@ -18,7 +18,7 @@ echo "LURKLOOT_SERVE_TOKEN=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 
-Open `http://127.0.0.1:8420` on the same machine. It asks for the token: the value after `LURKLOOT_SERVE_TOKEN=` in `.env`. Then sign in to Twitch and Kick from the **Accounts** page. See [The CLI web app](/guide/headless/app).
+Open `http://127.0.0.1:8420` on the same machine. It asks for the token: the value after `LURKLOOT_SERVE_TOKEN=` in `.env`. Then sign in to Twitch and Kick from the **Accounts** page: click the account at the bottom of the sidebar, then **Manage accounts**. See [The CLI web app](/guide/headless/app).
 
 Your data is in `./data`.
 

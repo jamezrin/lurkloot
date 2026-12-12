@@ -507,7 +507,7 @@ describe("window shell", () => {
     expect(container.querySelector('nav [data-tour="platform-switch"]')).not.toBeNull();
     expect(container.querySelector("[data-window-header]")).toBeNull();
     expect(container.querySelector("[data-sidebar-toggle]")).toBeNull();
-    expect(container.querySelector("[data-account-chip]")).toBeNull();
+    expect(container.querySelector("[data-account-switcher]")).toBeNull();
     expect(container.querySelector('nav [data-tour="status-strip"]')).toBeNull();
   });
 
@@ -535,7 +535,7 @@ describe("window shell", () => {
     expect(run.getAttribute("aria-label")).toBe("[automationTitle]");
   });
 
-  it("puts the platform switch, account and status in one header in a window", async () => {
+  it("puts the status and the switches in one header in a window", async () => {
     stubWide(true);
     const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
     const header = container.querySelector("[data-window-header]")!;
@@ -544,7 +544,6 @@ describe("window shell", () => {
     // What is being farmed leads; the controls close the row, in this order.
     const parts = [
       '[data-tour="status-strip"]',
-      "[data-account-chip]",
       '[data-tour="platform-switch"]',
       "[data-run-switch]",
     ].map((selector) => header.querySelector(selector)!);
@@ -559,34 +558,55 @@ describe("window shell", () => {
     // The refresh is the page's, beside its title.
     expect(header.querySelector('[aria-label="[refreshSchedule]"]')).toBeNull();
     expect(container.querySelectorAll('[aria-label="[refreshSchedule]"]')).toHaveLength(1);
-
-    const chip = header.querySelector('[data-account-chip="twitch"]')!;
-    expect(chip.getAttribute("data-account-status")).toBe("healthy");
-    expect(chip.textContent).toContain("[appAccountSignedIn]");
   });
 
-  it("opens the host's accounts view from the account chip's menu", async () => {
+  it("puts the account block at the foot of the sidebar, in place of the Accounts entry", async () => {
     stubWide(true);
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,
       windowFrame: SHELL,
       signedOutTwitch: true,
     });
-    const chip = container.querySelector('[data-account-chip="twitch"]')!;
-    expect(chip.getAttribute("data-account-status")).toBe("missing_credentials");
-    await click(chip);
+    const account = container.querySelector(
+      'nav [data-sidebar-foot] [data-account-switcher="twitch"]',
+    )!;
+    expect(account.getAttribute("data-account-status")).toBe("missing_credentials");
+    expect(account.textContent).toContain("[appAccountSignedOut]");
+    expect(container.querySelector("[data-window-header] [data-account-switcher]")).toBeNull();
+    expect(container.querySelector('button[data-host-view="accounts"]')).toBeNull();
+
+    await click(account);
     await click(document.querySelector("[data-account-manage]"));
     expect(container.querySelector("[data-accounts-body]")).not.toBeNull();
+    expect(account.getAttribute("aria-current")).toBe("page");
   });
 
-  it("leaves the account chip out without a host accounts view", async () => {
+  it("lists each platform's account, and shows the platform of the one picked", async () => {
+    stubWide(true);
+    const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
+    await click(container.querySelector("[data-account-switcher]"));
+    expect(
+      [...document.querySelectorAll("[data-account-option]")].map((row) => [
+        row.getAttribute("data-account-option"),
+        row.getAttribute("aria-checked"),
+      ]),
+    ).toEqual([
+      ["twitch", "true"],
+      ["kick", "false"],
+    ]);
+    await click(document.querySelector('[data-account-option="kick"]'));
+    expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+    expect(container.querySelector('[data-account-switcher="kick"]')).not.toBeNull();
+  });
+
+  it("leaves the account block out without a host accounts view", async () => {
     stubWide(true);
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,
       windowFrame: ACCOUNTS,
     });
     expect(container.querySelector("[data-window-header]")).not.toBeNull();
-    expect(container.querySelector("[data-account-chip]")).toBeNull();
+    expect(container.querySelector("[data-account-switcher]")).toBeNull();
   });
 
   it("expands the sidebar in a wide window and collapses it in a narrow one", async () => {

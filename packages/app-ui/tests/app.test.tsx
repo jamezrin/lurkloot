@@ -175,7 +175,7 @@ describe("app over the control plane", () => {
     expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
     // Fortnite is retired: its extension is gone from Twitch.
     expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
-    expect(container.querySelector('button[data-host-view="accounts"]')).not.toBeNull();
+    expect(container.querySelector("[data-account-switcher]")).not.toBeNull();
     // No tips, rate or star nudges, update notice or onboarding tour.
     expect(container.textContent).not.toContain(text("rateNudgeTitle"));
 

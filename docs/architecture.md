@@ -2163,9 +2163,8 @@ browser session.
 
 The window frame has a shell of its own around the same views (`windowShell.tsx`). A header
 (`WindowHeader`) runs across the content: the status strip (`StatusStrip` with `inHeader`) first,
-next to the logo, then at the far end the host's account chip, the platform switch and that
-platform's farming switch. The two switches close the row in every host, so an account chip never
-moves them. The farming switch is
+next to the logo, then at the far end the platform switch and that platform's farming switch. It is
+the same in every host; what only one host has goes in the sidebar. The farming switch is
 `RunSwitch` (`controls.tsx`), play and pause in the same track as the platform switch; the popup,
 whose platform switch is in the rail, keeps it at the end of the strip. In both frames Refresh sits
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and
@@ -2175,10 +2174,11 @@ expands to labels. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
-the header shows `AccountChip`, which reads the sign-in from `authHealth` through
-`accountStatusDisplay`, the same mapping the app UI's Accounts page uses, and whose menu opens that
-view. A platform has one account today. The chip is where a second will be picked: its menu lists
-the platform's accounts above "Manage accounts", and the page below follows the chosen one.
+the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry. It reads the
+sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
+uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
+platform, and "Manage accounts", which opens the view. A platform has one account today; a second
+would be another row there.
 
 In the window frame a view's title row and body share one column capped at 64rem
 (`WINDOW_CONTENT_CLASS`), so a wide screen gets a margin rather than stretched rows; campaign lists
@@ -2247,7 +2247,7 @@ built on, so it has the extension's host capabilities and every action, and neve
 `@lurkloot/app-ui`. Its frame is `appTabWindowFrame` in `src/core/appTab.ts`: `combineDropViews`,
 the sidebar choice in the page's `localStorage`, and no host views. The extension signs in with the
 browser's own sessions, so there is no Accounts view, no `signInView` (the status line's Sign in
-opens the platform's sign-in page, as in the popup) and no `accountsView` (no account chip). The
+opens the platform's sign-in page, as in the popup) and no `accountsView` (no account block). The
 toolbar popup reaches it through the optional `PopupAdapter.openInTab`, which only its adapter
 (`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside Refresh, and a
 window frame never does. `openAppTab` focuses an open app tab, and its window, found by URL through

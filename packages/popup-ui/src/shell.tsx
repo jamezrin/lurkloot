@@ -174,6 +174,7 @@ export function WorkspaceRail({
   onHostViewChange,
   combineDropViews = false,
   sidebar,
+  account,
 }: {
   view: PopupView;
   platform: Platform;
@@ -200,6 +201,8 @@ export function WorkspaceRail({
   combineDropViews?: boolean;
   // Set in a window frame: the rail is its collapsible sidebar.
   sidebar?: RailSidebar;
+  // The sidebar's account block, kept in view at its foot.
+  account?: React.ReactNode;
 }): React.ReactElement {
   const t = useT();
   const hostCapabilities = useHostCapabilities();
@@ -249,8 +252,8 @@ export function WorkspaceRail({
           "rail flex shrink-0 flex-col gap-3 border-e border-[var(--rail-edge)] px-2 text-zinc-400",
           mode === "auto" && "@[560px]:w-[176px] w-[60px] py-3",
           // The sidebar's brand row is as tall as the window's header beside it.
-          mode === "expanded" && "nice-scroll w-[220px] overflow-y-auto pb-3",
-          mode === "collapsed" && "nice-scroll w-[60px] overflow-y-auto pb-3",
+          mode === "expanded" && "nice-scroll w-[220px] overflow-y-auto",
+          mode === "collapsed" && "nice-scroll w-[60px] overflow-y-auto",
         )}
       >
         <div
@@ -355,7 +358,18 @@ export function WorkspaceRail({
             v{version}
           </div>
         )}
-        {sidebar ? <SidebarToggle sidebar={sidebar} /> : null}
+        {sidebar ? (
+          // Stays in view while the entries above scroll in a short window.
+          // The divider sits on this row: on a button itself, the button's
+          // rounded corners bent its ends.
+          <div
+            data-sidebar-foot
+            className="rail sticky bottom-0 z-10 -mx-2 flex flex-col gap-1 border-t border-[var(--rail-edge)] px-2 py-2"
+          >
+            {account}
+            <SidebarToggle sidebar={sidebar} />
+          </div>
+        ) : null}
       </nav>
     </RailModeContext.Provider>
   );
@@ -382,13 +396,7 @@ function SidebarToggle({ sidebar }: { sidebar: RailSidebar }): React.ReactElemen
       {sidebar.collapsed ? null : <span className="truncate">{label}</span>}
     </button>
   );
-  // The divider sits on its own row: on the button itself, the button's
-  // rounded corners bent its ends.
-  return (
-    <div className="-mx-2 border-t border-[var(--rail-edge)] px-2 pt-2">
-      {sidebar.collapsed ? <Tip label={label}>{button}</Tip> : button}
-    </div>
-  );
+  return sidebar.collapsed ? <Tip label={label}>{button}</Tip> : button;
 }
 
 function RailLink({

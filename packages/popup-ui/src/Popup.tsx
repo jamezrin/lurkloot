@@ -139,7 +139,7 @@ import { AccountProgressSlot } from "./accountProgress";
 import { StatusStrip } from "./statusStrip";
 import { ViewToolbarSlotContext } from "./viewToolbar";
 import { CombinedDropsPage, useCombinedDropsViewport } from "./combinedDrops";
-import { AccountChip, WindowHeader, useSidebarCollapsed } from "./windowShell";
+import { AccountSwitcher, WindowHeader, useSidebarCollapsed } from "./windowShell";
 import { automationPresentation, type AutomationPresentation } from "./automationStatus";
 import { watchPauseWindowAt } from "@lurkloot/shared/watchPauseSchedule";
 import { formatWatchPauseInstant } from "./watchPauseSettings";
@@ -211,10 +211,9 @@ export interface PopupWindowFrame {
   combineDropViews?: boolean;
   // Where the window remembers whether its sidebar is collapsed.
   storage?: Pick<Storage, "getItem" | "setItem">;
-  // The host view that manages accounts. With it the header carries an
-  // account chip for the platform shown, beside the platform switch, whose
-  // menu opens that view: where an account will be picked once a platform can
-  // have more than one.
+  // The host view that manages accounts. With it the foot of the sidebar
+  // carries an account block for the platform shown, whose menu lists the
+  // accounts and opens that view, in place of the view's own rail entry.
   accountsView?: string;
 }
 
@@ -1938,7 +1937,23 @@ export function PopupFrame({
                                 )
                             : undefined
                         }
-                        hostViews={hostViews}
+                        // The account block opens the accounts view, so it
+                        // needs no entry of its own.
+                        hostViews={hostViews?.filter(
+                          (entry) => entry.id !== windowFrame?.accountsView,
+                        )}
+                        account={
+                          windowFrame?.accountsView ? (
+                            <AccountSwitcher
+                              platform={platform}
+                              statusOf={(id) => snapshot.state.authHealth[id]?.status}
+                              collapsed={sidebarCollapsed}
+                              selected={hostView?.id === windowFrame.accountsView}
+                              onPick={selectPlatform}
+                              onManage={() => openHostView(windowFrame.accountsView!)}
+                            />
+                          ) : undefined
+                        }
                         hostView={hostView?.id}
                         onHostViewChange={openHostView}
                         combineDropViews={combineDropViews}
@@ -1958,15 +1973,6 @@ export function PopupFrame({
                             platform={platform}
                             presentation={automationPresentationByPlatform}
                             onPlatformChange={selectPlatform}
-                            account={
-                              windowFrame.accountsView ? (
-                                <AccountChip
-                                  platform={platform}
-                                  status={snapshot.state.authHealth[platform]?.status}
-                                  onManage={() => openHostView(windowFrame.accountsView!)}
-                                />
-                              ) : undefined
-                            }
                             status={renderStatusStrip(true)}
                             runSwitch={runSwitch}
                           />
