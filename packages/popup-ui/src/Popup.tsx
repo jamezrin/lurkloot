@@ -176,23 +176,31 @@ const isCombinedDropSection = (view: PopupView): view is CombinedDropSection =>
 
 /** The popup. A host that can say whether onboarding is pending (only the
  * extension's toolbar popup) gets the onboarding tour on top of it; previews
- * and every other host get the frame alone, exactly as before. */
+ * and every other host get the frame alone, exactly as before.
+ *
+ * `themeRoot` is for a host that draws the popup as part of its own page: the
+ * theme goes on that element, which must contain the popup and carry
+ * `data-theme-root`, and never on the document. A preview has no themes unless
+ * it passes one. */
 export function Popup({
   adapter,
   initialState,
   windowFrame,
+  themeRoot,
 }: {
   adapter: PopupAdapter;
   initialState?: PopupInitialState;
   windowFrame?: PopupWindowFrame;
+  themeRoot?: HTMLElement;
 }): React.ReactElement {
   const frame = (
     <PopupFrame adapter={adapter} initialState={initialState} windowFrame={windowFrame} />
   );
-  if (initialState?.preview) return frame;
+  const preview = initialState?.preview;
+  if (preview && !themeRoot) return frame;
   return (
-    <ThemeProvider adapter={adapter}>
-      {adapter.getPendingOnboarding ? (
+    <ThemeProvider adapter={adapter} root={themeRoot}>
+      {adapter.getPendingOnboarding && !preview ? (
         <OnboardingTourHost
           adapter={adapter}
           initialState={initialState}
