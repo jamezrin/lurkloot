@@ -2225,14 +2225,15 @@ what only one host has goes in the sidebar. The farming switch is `RunSwitch` (`
 play and pause in one track at the end of the strip, as in the popup. In both frames Refresh sits
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and
 the other views have none. The rail becomes a sidebar
-(`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. Its platform
-switch is the popup rail's own (`PlatformRail`), in the same place: under the brand row and above the
-entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
+(`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. In a host
+with no account block its platform switch is the popup rail's own (`PlatformRail`), in the same
+place: under the brand row and above the entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
 tooltips. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
-the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry. It reads the
+the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry and of the
+platform switch, since picking an account picks its platform. It reads the
 sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
 uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
 platform, and "Manage accounts", which opens the view. A platform has one account today; a second
@@ -2333,7 +2334,9 @@ same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts
 through one shared prompt however many requests are waiting, keeps it in `sessionStorage` and sends
 it as `Authorization: Bearer`; a refused token is cleared and asked for again. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
-connection as one warning rather than per request. The adapter keeps UI-only preferences in
+connection as one warning rather than per request. An account card shows either the ways to sign in
+or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth
+health alone, which is stale for a platform that is off: the engine only probes the ones that are on. The adapter keeps UI-only preferences in
 `localStorage` and takes `languageOverride` out of every settings save, putting it back on every
 snapshot. The pasted Twitch address lives only in an uncontrolled input that is cleared before the
 request is sent. The app never stores or shows a token. In development Vite proxies `/v1` to a

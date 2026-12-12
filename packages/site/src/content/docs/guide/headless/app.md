@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-`lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click the account at the bottom of the sidebar, then **Manage accounts**.
+`lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click the account at the bottom of the sidebar, then **Manage accounts**. The same menu switches between Twitch and Kick.
 
 Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
 
