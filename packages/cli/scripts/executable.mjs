@@ -127,8 +127,11 @@ export function renderNotice({
 }) {
   const lines = [
     `Lurkloot CLI ${version}`,
-    "Licensed under the Apache License, Version 2.0; see LICENSE.",
-    "https://github.com/jamezrin/lurkloot",
+    "Copyright (C) 2026 Jaime Martínez Rincón and contributors",
+    "Licensed under the GNU General Public License, version 3 or any later version; see LICENSE.",
+    "It comes without any warranty. Parts contributed under the Apache License, Version 2.0 keep",
+    "its terms; see LICENSES/Apache-2.0.txt.",
+    `Source for this version: https://github.com/jamezrin/lurkloot/tree/v${version}`,
     "",
     "This archive also contains third-party software, each part under its own license:",
     "",
@@ -157,7 +160,7 @@ export function renderNotice({
   section(`Node.js ${nodeVersion}`, nodeLicense);
   section(
     `impit ${impit.version}`,
-    `Licensed under ${impit.license}; the package ships no license file. The Apache License,\nVersion 2.0 text is in LICENSE beside this file.`,
+    `Licensed under ${impit.license}; the package ships no license file. The Apache License,\nVersion 2.0 text is in LICENSES/Apache-2.0.txt beside this file.`,
   );
   section(`CycleTLS ${cycleTls.version} (cycletls/${cycleTls.file})`, cycleTls.license);
   for (const pkg of packages) {

@@ -865,9 +865,10 @@ impit under `http`, whose plain fetch the TV-link endpoint can refuse.
 
 ### The CycleTLS binary (#1031)
 
-CycleTLS is GPL-3.0 and the CLI is Apache-2.0, so no CycleTLS code runs in the CLI's process. Its Go
-binary is a separate program: the CLI starts it and talks to it over its local WebSocket, through
-Lurkloot's own client, `src/transport/cycleTlsClient.ts`. The client was written from the protocol
+No CycleTLS code runs in the CLI's process. The split dates from when the CLI was Apache-2.0 and
+CycleTLS's GPL-3.0 required it; the CLI is now GPL-3.0-or-later, and the split stays as a design
+choice: a crash of the binary cannot take the CLI down with it. CycleTLS's Go binary is a separate
+program: the CLI starts it and talks to it over its local WebSocket, through Lurkloot's own client, `src/transport/cycleTlsClient.ts`. The client was written from the protocol
 the binary speaks (traffic observed between the binary and the npm wrapper 2.0.5, and CycleTLS's
 documented request options), not from the wrapper's code; the file's header describes the frames.
 A request is one JSON text frame (`requestId` and `options`: URL, method, headers, body, `ja3`,
@@ -901,7 +902,7 @@ The binary comes from the `cycletls` npm package, now a build-time dev dependenc
 `scripts/copyCycleTls.mjs` (part of `build`) copies this platform's binary, CycleTLS's `LICENSE`
 and a `NOTICE` that names it a separate program and links its exact source commit into
 `dist/cycletls/`; `cycleTlsBinaryPath` (`src/runtime/standalone.ts`) finds it beside the bundle,
-or beside the executable inside one. `scripts/checkNoGplJavaScript.mjs` fails when a GPL package
+or beside the executable inside one. `scripts/checkNoGplJavaScript.mjs` fails when a third-party GPL package
 (or the `cycletls` package by name) is in a shipped `node_modules`, following pnpm's links, or in a bundle's esbuild metafile; the Docker build runs it on the
 image's `node_modules` and `dist/index.mjs`'s metafile, and the executable build runs both checks
 on its bundle and archive.
@@ -912,7 +913,7 @@ The release also ships the CLI as a standalone `lurkloot` executable per OS, for
 Node and as the desktop app's sidecar (#981). `packages/cli/scripts/buildExecutable.mjs` bundles
 `src/index.ts` a second time, as CommonJS with every dependency inside but impit (a
 single-executable application's main script can only `require` built-ins), and injects it into a
-copy of the building Node binary with postject. The build refuses a bundle with GPL code in it.
+copy of the building Node binary with postject. The build refuses a bundle with third-party GPL code in it.
 The archive puts CycleTLS's Go binary beside the executable in `cycletls/`
 (`cycletls`/`cycletls.exe`, its `LICENSE` and `NOTICE`), the same folder the Docker image has in
 `dist/cycletls/`, and no cycletls JavaScript. impit's native add-on cannot load from inside
@@ -921,7 +922,8 @@ the executable either, so the build aliases `impit` to `src/runtime/impitStandal
 (`impit-node.<platform>.node`, every libc build installed) beside them, where impit's own loader
 looks before its binding packages. `loadStandaloneImpit` loads it on the first impit client, under
 the same `confineRequires`, and a missing folder is a `MissingImpitError` naming it. Beside them go the app UI (`app/`),
-`LICENSE` and a generated `NOTICE`. The NOTICE describes the CycleTLS binary as a separate program,
+`LICENSE`, `LICENSES/Apache-2.0.txt` (impit's license, and that of parts contributed before the
+move to the GPL) and a generated `NOTICE`. The NOTICE describes the CycleTLS binary as a separate program,
 links to its exact source commit, and the build rejects an installed version that differs from the
 source pin. It also includes the app UI's
 license reports. Vite lists the bundled JavaScript packages and the app build adds the CSS and

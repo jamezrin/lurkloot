@@ -14,6 +14,12 @@ describe("Firefox sources archive", () => {
     expect(zip.dotSources ?? false).toBe(false);
   });
 
+  it("carries the license texts the build packages", () => {
+    expect(zip.includeSources).toEqual(
+      expect.arrayContaining(["LICENSE", "LICENSES/Apache-2.0.txt"]),
+    );
+  });
+
   it("includes nothing from the workspace root but named files", () => {
     for (const pattern of zip.includeSources ?? []) {
       expect(pattern, pattern).not.toMatch(/^\*|^\{|^[^/]*\*\*/);

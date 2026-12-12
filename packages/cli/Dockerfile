@@ -60,6 +60,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
+COPY LICENSE ./
+COPY LICENSES/ LICENSES/
 ENV NODE_ENV=production
 # `serve`'s port. Publish it on loopback (compose.yaml); see the CLI README.
 EXPOSE 8420

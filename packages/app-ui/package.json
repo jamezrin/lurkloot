@@ -1,7 +1,7 @@
 {
   "name": "@lurkloot/app-ui",
   "description": "Full-window app UI for lurkloot serve, built from the popup's views.",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "private": true,
   "scripts": {

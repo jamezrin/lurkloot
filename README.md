@@ -142,7 +142,11 @@ Bug reports, translations, documentation, and code are welcome. Pick the guide f
 | [CLI reference](packages/cli/README.md) | Building the CLI, its control plane API, and how it stores state |
 | [Releasing](RELEASING.md) | How versions are cut and published |
 
-The source is licensed under the [Apache License 2.0](LICENSE).
+Copyright © 2026 Jaime Martínez Rincón and contributors.
+
+Lurkloot is free software, licensed under the [GNU General Public License](LICENSE), version 3 or (at your option) any later version (`GPL-3.0-or-later`). It comes without any warranty.
+
+Earlier releases were published under the Apache License 2.0 and stay available under it; the `LICENSE` file in each release says which one applies. Contributions made under that license before the change keep its terms, and [its text](LICENSES/Apache-2.0.txt) ships with Lurkloot.
 
 ## Disclaimer
 

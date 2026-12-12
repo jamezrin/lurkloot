@@ -71,7 +71,7 @@ The [Firefox Add-ons listing](https://addons.mozilla.org/firefox/addon/lurkloot/
 2. Sign in to the [Add-on Developer Hub](https://addons.mozilla.org/developers/) with the account that will own the listing.
 3. **Submit a New Add-on** → **On this site** → upload `lurkloot-X.Y.Z-firefox.zip` from a release that declares `lurkloot@jamezrin.com`, includes the workspace sources archive, and has the Firefox review link in the popup. 1.24.0 and earlier ship a sources archive reviewers cannot build. Select **Firefox** only, not Firefox for Android.
 4. Answer **Yes** to source code and upload `lurkloot-X.Y.Z-firefox-sources.zip`.
-5. Listing: name **Lurkloot**, slug `lurkloot` (used by the site, README and popup), the summary and description from the Chrome Web Store listing above, category **Games & Entertainment**, license **Apache License 2.0**, the privacy policy from `privacy-policy.md`, homepage `https://lurkloot.jamezrin.com`, support site `https://github.com/jamezrin/lurkloot/issues`.
+5. Listing: name **Lurkloot**, slug `lurkloot` (used by the site, README and popup), the summary and description from the Chrome Web Store listing above, category **Games & Entertainment**, license **GNU General Public License v3.0 or later**, the privacy policy from `privacy-policy.md`, homepage `https://lurkloot.jamezrin.com`, support site `https://github.com/jamezrin/lurkloot/issues`.
 6. Notes to reviewer: the approval notes kept beside the release publisher (see RELEASING.md).
 7. Screenshots: the Chrome Web Store screenshots are 1280×800 and are accepted as they are.
 
