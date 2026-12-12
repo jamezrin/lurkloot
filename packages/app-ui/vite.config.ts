@@ -16,6 +16,7 @@ function styleLicenses(): Plugin {
       const fromPopup = createRequire(require.resolve("@lurkloot/popup-ui/fonts.css"));
       const packages = [
         "@fontsource-variable/archivo",
+        "@fontsource/cinzel",
         "@fontsource/bebas-neue",
         "@fontsource/pixelify-sans",
         "@fontsource-variable/geist",

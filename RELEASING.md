@@ -219,6 +219,11 @@ The installers are **unsigned**. macOS builds are ad-hoc signed (`signingIdentit
 allow the first launch under System Settings → Privacy & Security, and Windows SmartScreen asks once
 too. The user guide's "Install the desktop app" page walks through both.
 
+The macOS app is an **untested beta**: no maintainer has a Mac. Pull requests that touch the desktop
+app, and manual runs of the workflow, also install each `.dmg` on its runner and drive the app with
+`packages/desktop/scripts/smokeMacos.mjs` (start, close and reopen the window, launch at startup,
+quit). A candidate build skips that job, so a runner's desktop session can never hold up a release.
+
 The names come from `desktopInstallerTargets` in `scripts/release/pipeline.mjs`. `publish` adds them
 under the same trusted-asset rule as the CLI archives, `attest` attests them, and `assert-assets`
 requires all eleven (the eight installers, the Windows portable zip and the two macOS updates).

@@ -397,7 +397,7 @@ export function CampaignCard({
               ) : null}
               <span
                 data-ui="campaign-title"
-                className="min-w-0 truncate text-title font-semibold leading-tight text-zinc-900 dark:text-zinc-50"
+                className="min-w-0 truncate-heading text-title font-semibold leading-tight text-zinc-900 dark:text-zinc-50"
               >
                 {campaign.title}
               </span>

@@ -810,12 +810,25 @@ integrity manager belongs to the web session the process started with. Adapters 
 the current Twitch client is the web client, so switching *to* an imported web session still needs a
 restart. `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the request level.
 
-The bind is loopback unless `LURKLOOT_SERVE_TOKEN` is set; a token, when set, is required on
-every request; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
+The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETWORKS` or
+`LURKLOOT_SERVE_INSECURE` is set; a token, when set, is required on every request that does not come
+from a trusted network; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and `GET /v1/session` is assembled from named fields of the snapshot's auth
 health and the credential store's presence reading, never by spreading objects, so it carries no
 account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
+
+Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
+in `controlPlane.ts` decides, from three things: the socket peer's address is in the list, no
+forwarding header shows the peer to be a proxy (the header's own address is never believed), and
+`Host` is an IP address or a loopback name, since the token is otherwise what stops DNS rebinding on
+a non-loopback bind. A refused client gets a 401 when there is a token to ask for. With none it gets
+a 403, for the app's files too, so the browser shows the reason rather than an app that cannot load.
+Without a token, this machine is trusted as on a loopback bind. The desktop shell drops every
+inherited `LURKLOOT_*` variable, so a user's list never opens its `serve`.
+`LURKLOOT_SERVE_INSECURE=1` is the user's own choice to drop the access check: `resolveServeBinding`
+then ignores the token and the list, and `serve` warns at startup. The `Origin` check and a loopback
+bind's `Host` check stay. `packages/cli/tests/serve.test.ts` guards these rules.
 
 ### CLI transports and impersonating clients
 
@@ -991,8 +1004,10 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   link opens in the system browser. In a plain browser there is no signal and nothing changes.
   Checked on WebKitGTK: the navigation handler sees the fragment after a 302 and after a script
   redirect, Twitch's login page renders in the private window and carries `state` through, and
-  nothing from it reaches the app-data folder. Not yet checked on WebView2 or WKWebView; the
-  paste fallback covers a web view that hides the fragment.
+  nothing from it reaches the app-data folder. `src-tauri/tests/sign_in_redirect.rs` repeats the
+  redirect checks with a made-up token in the real web view on all three systems (WebKitGTK,
+  WebView2, WKWebView; CI: `build-desktop.yml`). The paste fallback covers a web view that hides
+  the fragment.
 - **Data.** `config.json` lives in the OS's app-data folder for the bundle identifier
   `name.jamezrin.lurkloot`; serve keeps `auth/` and `state.json` beside it. The identifier fixes
   that path, so it must never change (#1028 updates keep it).
@@ -1034,9 +1049,14 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   goes through one path: hide the window, close serve's stdin, wait up to 20 s for it to save
   and exit, then kill its process tree and exit. serve runs in its own process group on Linux
   and macOS and in a job object on Windows (taskkill's tree kill when the job cannot be set up),
-  so a kill takes its cycletls helper with it. When the shell crashes, the OS closes serve's
+  so a kill takes its cycletls helper with it. On macOS, Cmd+Q, the Dock's Quit and logging out
+  end the app without asking first, so the shell stops serve in Tauri's last `Exit` event and
+  waits there. When the shell crashes, the OS closes serve's
   stdin pipe and serve saves and exits on its own; the job has no kill-on-close limit, so that
   holds on Windows too. Every exit's status goes to `serve.log`.
+- **macOS smoke test.** No maintainer has a Mac, so `scripts/smokeMacos.mjs` installs the built
+  `.dmg` on a macOS runner and drives the window, tray, login item and quitting
+  (`build-desktop-installers.yml`, not in the candidate build).
 - **Tests.** `cargo test` in `packages/desktop/src-tauri` covers the ready-line parser, the
   navigation rules, the token script, the sign-in redirect matcher and its `state` check, the shell
   settings file and the startup-launch rules, the
@@ -2185,17 +2205,25 @@ back independently to the corresponding Lurkloot theme. Only the bundled registr
 supplies colors and decoration names. Stored values never become CSS.
 The provider marks the document root so portalled menus inherit the theme.
 Site and store previews omit the provider and follow the system scheme.
+The site's previews sit in a shadow root, where the `dark` variant cannot match
+`:host`, so `styles.css` gives `:host` its dark tokens from the media query alone.
 
 Immersive themes use bundled SVG scenes and fonts. The document's
 `data-decoration` scopes styles to the selected theme. Picker samples use
 `data-art` to preview each scene independently. The three progress components
 share `data-ui="progress-track"` and `data-ui="progress-fill"` while each
 retains its own timing, marker positions and accessibility semantics.
+For decorations named `scene-<id>`, `collection.css` binds the same local
+`scenes/<id>.svg`, frame edges and progress fill to the preview and active
+theme. Theme-specific selectors stay within the popup document. New artwork
+must be self-contained, with no external references.
 The navigation owns the scene. Its links scroll above a separate footer
 so the background stays continuous behind the sidebar toggle.
 
 [Theme picker](assets/theme-picker.webp) · [Vice City](assets/vice-city.webp) ·
-[Overworld](assets/overworld.webp) · [Wasteland](assets/wasteland.webp)
+[Overworld](assets/overworld.webp) · [Wasteland](assets/wasteland.webp) ·
+[Night City](assets/night-city.webp) · [The Lands Between](assets/lands-between.webp) ·
+[Radiant in the window frame](assets/radiant.webp)
 
 ### Window frame and the app UI (#979)
 

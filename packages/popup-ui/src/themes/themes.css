@@ -358,6 +358,12 @@
   height: 7px;
   top: 2px;
 }
+/* Component shadows can replace utility focus rings. An inset outline
+   survives shaped edges and is independent of the material's shadow. */
+[data-decoration] :is(.rail [aria-current], [data-ui="switch"], [data-ui="panel"]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
 @media (forced-colors: active) {
   [data-decoration] :is(.rail, [data-ui]) {
     background-image: none;

@@ -19,7 +19,7 @@ pub mod updates;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -181,6 +181,9 @@ pub fn run() {
                 quit(app);
             }
         }
+        // macOS ends the app without ExitRequested on Cmd+Q, the Dock's Quit
+        // and logging out; the process is gone once this returns.
+        RunEvent::Exit => finish_shutdown(&app.state::<Arc<Shell>>()),
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show_main(app),
         _ => {}
@@ -651,6 +654,20 @@ fn stop_serve(shell: &Shell) {
     shell.shutdown_done.store(true, Ordering::SeqCst);
 }
 
+/// The app is ending now: stops serve here if no other way out has, or waits
+/// for the one that is stopping it. Blocks the GUI thread, which has nothing
+/// left to do, for no longer than that shutdown can take.
+fn finish_shutdown(shell: &Shell) {
+    if !shell.quitting.swap(true, Ordering::SeqCst) {
+        stop_serve(shell);
+        return;
+    }
+    let deadline = Instant::now() + SHUTDOWN_GRACE + Duration::from_secs(5);
+    while !shell.shutdown_done.load(Ordering::SeqCst) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// Checks on start and every CHECK_INTERVAL while automatic updates are on.
 /// Development builds never check.
 fn start_update_checks(app: &AppHandle) {
@@ -896,6 +913,28 @@ impl SidecarEvents for WindowEvents {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_ending_app_waits_for_the_shutdown_already_under_way() {
+        let shell = Arc::new(Shell::default());
+        shell.quitting.store(true, Ordering::SeqCst);
+        let stopping = Arc::clone(&shell);
+        let quit = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            stop_serve(&stopping);
+        });
+        finish_shutdown(&shell);
+        assert!(shell.shutdown_done.load(Ordering::SeqCst));
+        quit.join().unwrap();
+    }
+
+    #[test]
+    fn an_ending_app_stops_serve_when_nothing_else_has() {
+        let shell = Shell::default();
+        finish_shutdown(&shell);
+        assert!(shell.quitting.load(Ordering::SeqCst));
+        assert!(shell.shutdown_done.load(Ordering::SeqCst));
+    }
 
     fn url(value: &str) -> Url {
         Url::parse(value).unwrap()
