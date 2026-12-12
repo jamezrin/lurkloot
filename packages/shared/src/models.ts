@@ -7,7 +7,13 @@ export const PLATFORMS = ["twitch", "kick"] as const;
 
 export type Platform = (typeof PLATFORMS)[number];
 
-export type WatchSourceId = "drops" | "nopixel" | "fortnite" | "watch_streaks" | "watchlist";
+export type WatchSourceId =
+  | "drops"
+  | "nopixel"
+  | "fortnite"
+  | "alienware"
+  | "watch_streaks"
+  | "watchlist";
 
 export type PlatformAuthStatus =
   | "checking"
@@ -707,7 +713,7 @@ export interface EngineSettings {
 // / keep-unmuted) is supplied to the engine through the injected WatchTabPort and
 // applyAdFocus, not read from settings by the engine; popup UI state (i18n, rate
 // nudge) is pure host state.
-export type TwitchExtensionProviderId = "nopixel" | "fortnite";
+export type TwitchExtensionProviderId = "nopixel" | "fortnite" | "alienware";
 export type TwitchExtensionStatus =
   | "idle"
   | "discovering"
@@ -740,7 +746,8 @@ export interface TwitchExtensionReport {
   status: TwitchExtensionStatus;
   reasonCode: TwitchExtensionReasonCode;
   progress: {
-    key: "daily-pack" | "phase-captures" | "phase-score" | "rewards";
+    // `daily-arp`: Alienware Arena points earned today toward the daily cap.
+    key: "daily-pack" | "phase-captures" | "phase-score" | "rewards" | "daily-arp";
     earned: number;
     required: number;
   }[];
@@ -757,6 +764,7 @@ export interface TwitchExtensionSummary extends TwitchExtensionReport {
 export interface TwitchExtensionsSettings {
   nopixel: { enabled: boolean; autoOpenPacks: boolean };
   fortnite: { enabled: boolean; allowTakeovers: boolean };
+  alienware: { enabled: boolean };
 }
 
 export interface ExtensionSettings extends EngineSettings {

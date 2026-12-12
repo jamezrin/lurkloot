@@ -4,6 +4,7 @@ import { AnimatePresence } from "motion/react";
 import {
   AlertTriangle,
   Check,
+  Coins,
   Gift,
   MessageSquareOff,
   Package,
@@ -27,31 +28,59 @@ import { Tip } from "./tooltip";
 
 type PillTone = React.ComponentProps<typeof Pill>["tone"];
 
-const PROVIDERS = [
+// Where "Account setup" sends a viewer who still has to link an account.
+const TWITCH_EXTENSION_HELP = "https://help.twitch.tv/s/article/how-to-configure-extensions";
+
+interface ProviderEntry {
+  id: TwitchExtensionProviderId;
+  name: string;
+  // The rail and the watch session name it with this key.
+  navKey: string;
+  icon: LucideIcon;
+  hint: string;
+  // A provider's own opt-in action, when it has one.
+  optionTitle?: string;
+  optionHint?: string;
+  setupUrl: string;
+}
+
+const PROVIDERS: readonly ProviderEntry[] = [
   {
     id: "nopixel",
     name: "NoPixelV",
+    navKey: "navNoPixel",
     icon: Gift,
     hint: "extensionNoPixelHint",
     optionTitle: "extensionAutoOpenPacksTitle",
     optionHint: "extensionAutoOpenPacksHint",
+    setupUrl: TWITCH_EXTENSION_HELP,
   },
   {
     id: "fortnite",
     name: "Fortnite",
+    navKey: "navFortnite",
     icon: Sparkles,
     hint: "extensionFortniteHint",
     optionTitle: "extensionTakeoversTitle",
     optionHint: "extensionTakeoversHint",
+    setupUrl: TWITCH_EXTENSION_HELP,
   },
-] as const satisfies readonly {
-  id: TwitchExtensionProviderId;
-  name: string;
-  icon: LucideIcon;
-  hint: string;
-  optionTitle: string;
-  optionHint: string;
-}[];
+  {
+    id: "alienware",
+    name: "Alienware Arena",
+    navKey: "navAlienware",
+    icon: Coins,
+    hint: "extensionAlienwareHint",
+    // Arena's own steps: link Twitch in its account settings, then grant the
+    // tracker on a streamer's page.
+    setupUrl: "https://www.alienwarearena.com/steam/questsetup",
+  },
+];
+
+/** The Twitch Extension provider behind a watch source or popup view, if any. */
+export function twitchExtensionProviderEntry(id: string | undefined): ProviderEntry | undefined {
+  return PROVIDERS.find((provider) => provider.id === id);
+}
 
 // The providers the popup lists. A retired one (its extension is gone from
 // Twitch) keeps its entry above but is never offered.
@@ -94,7 +123,11 @@ function statusKey(
     // NoPixelV completion covers daily watchtime only; packs and giveaways
     // are reported separately, so "Rewards earned" would overstate it.
     case "rewards-complete":
-      return provider === "nopixel" ? "extensionWatchtimeComplete" : "extensionComplete";
+      return provider === "nopixel"
+        ? "extensionWatchtimeComplete"
+        : provider === "alienware"
+          ? "extensionDailyCapComplete"
+          : "extensionComplete";
     case "watchtime":
     case "collecting":
     case "giveaway":
@@ -227,6 +260,15 @@ function providerDetails(
         tone: "warning",
         label: t("extensionPackCheckUnavailable"),
       });
+  } else if (provider === "alienware") {
+    const daily = summary.progress.find((item) => item.key === "daily-arp");
+    if (daily)
+      progress = {
+        label: t("extensionDailyArpProgress", [String(daily.earned), String(daily.required)]),
+        percent: percentOf(daily.earned, daily.required),
+        earned: daily.earned,
+        required: daily.required,
+      };
   } else {
     const captures =
       summary.progress.find((item) => item.key === "phase-captures") ?? summary.progress[0];
@@ -260,7 +302,7 @@ function ProviderCard({
   active,
   onSetup,
 }: {
-  provider: (typeof PROVIDERS)[number];
+  provider: ProviderEntry;
   summary?: TwitchExtensionSummary;
   active: boolean;
   onSetup?(): void;
@@ -433,6 +475,7 @@ export function TwitchExtensionView({
     providerId === "nopixel"
       ? settings.twitchExtensions.nopixel.autoOpenPacks
       : settings.twitchExtensions.fortnite.allowTakeovers;
+  const optionTitle = provider.optionTitle;
   // While NoPixelV holds the watch, no presence status at all is not being in
   // chat either; a join in progress (every lane rotation) is not a failure.
   const chatPresenceBlocked =
@@ -535,22 +578,26 @@ export function TwitchExtensionView({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="min-w-0 flex-1">
-              <div className="text-[12px] font-medium text-zinc-800 dark:text-zinc-100">
-                {t(provider.optionTitle)}
+          {optionTitle ? (
+            <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-medium text-zinc-800 dark:text-zinc-100">
+                  {t(optionTitle)}
+                </div>
+                {provider.optionHint ? (
+                  <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                    {t(provider.optionHint)}
+                  </div>
+                ) : null}
               </div>
-              <div className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-                {t(provider.optionHint)}
-              </div>
+              <Toggle
+                checked={option}
+                disabled={pending}
+                onChange={onOptionChange}
+                label={t(optionTitle)}
+              />
             </div>
-            <Toggle
-              checked={option}
-              disabled={pending}
-              onChange={onOptionChange}
-              label={t(provider.optionTitle)}
-            />
-          </div>
+          ) : null}
         </>
       ) : (
         <p className="rounded-2xl border border-dashed border-zinc-200 p-3 text-[11px] leading-snug text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
@@ -579,6 +626,11 @@ export function TwitchExtensionView({
   );
 }
 
+// A provider's option title and hint, translated, or nothing when it has none.
+function optionTexts(provider: ProviderEntry, t: (key: string) => string): string[] {
+  return [provider.optionTitle, provider.optionHint].flatMap((key) => (key ? [t(key)] : []));
+}
+
 export function twitchExtensionSearchText(t: (key: string) => string): string {
   return [
     t("extensionSettingsTitle"),
@@ -586,8 +638,7 @@ export function twitchExtensionSearchText(t: (key: string) => string): string {
     ...AVAILABLE_PROVIDERS.flatMap((provider) => [
       provider.name,
       t(provider.hint),
-      t(provider.optionTitle),
-      t(provider.optionHint),
+      ...optionTexts(provider, t),
     ]),
   ]
     .join(" ")
@@ -629,7 +680,9 @@ export function TwitchExtensionSettings({
       const result = await onChange(provider, enabled);
       if (enabled && !result) setFailure("extensionPermissionRequired");
     });
-  const optionState = {
+  const optionState: Partial<
+    Record<TwitchExtensionProviderId, { checked: boolean; onChange(value: boolean): void }>
+  > = {
     nopixel: {
       checked: settings.twitchExtensions.nopixel.autoOpenPacks,
       onChange: (value: boolean) => run("nopixel", () => onAutoOpenPacksChange(value)),
@@ -646,8 +699,7 @@ export function TwitchExtensionSettings({
   const groupMatch = matches(t("extensionSettingsTitle"), t("extensionSettingsHint"));
   const visible = AVAILABLE_PROVIDERS.filter(
     (provider) =>
-      groupMatch
-      || matches(provider.name, t(provider.hint), t(provider.optionTitle), t(provider.optionHint)),
+      groupMatch || matches(provider.name, t(provider.hint), ...optionTexts(provider, t)),
   );
 
   return (
@@ -663,10 +715,11 @@ export function TwitchExtensionSettings({
           const enabled = settings.twitchExtensions[provider.id].enabled;
           // The provider-specific option only means something once the provider
           // runs, so it stays out of the way until then — unless search hit it.
+          const option = optionState[provider.id];
           const showOption =
-            enabled
-            || (Boolean(normalizedQuery)
-              && matches(t(provider.optionTitle), t(provider.optionHint)));
+            provider.optionTitle !== undefined
+            && option !== undefined
+            && (enabled || (Boolean(normalizedQuery) && matches(...optionTexts(provider, t))));
           return (
             <div key={provider.id} className="py-2.5">
               <div className="flex items-center gap-3">
@@ -695,14 +748,14 @@ export function TwitchExtensionSettings({
                   onChange={(value) => changeEnabled(provider.id, value)}
                 />
               </div>
-              {showOption ? (
+              {showOption && provider.optionTitle && option ? (
                 <div className="ml-3.5 mt-2 border-l-2 border-zinc-100 pl-[1.625rem] dark:border-zinc-800">
                   <SettingRow
                     title={t(provider.optionTitle)}
-                    description={t(provider.optionHint)}
-                    checked={optionState[provider.id].checked}
+                    description={provider.optionHint ? t(provider.optionHint) : ""}
+                    checked={option.checked}
                     disabled={pending !== undefined || !enabled}
-                    onChange={optionState[provider.id].onChange}
+                    onChange={option.onChange}
                   />
                 </div>
               ) : null}

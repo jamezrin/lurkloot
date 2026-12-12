@@ -619,6 +619,7 @@ function tourSnapshot(base: RuntimeSnapshot): RuntimeSnapshot {
       twitchExtensions: {
         nopixel: { ...base.settings.twitchExtensions.nopixel, enabled: true },
         fortnite: { ...base.settings.twitchExtensions.fortnite, enabled: true },
+        alienware: base.settings.twitchExtensions.alienware,
       },
       platform: {
         ...base.settings.platform,

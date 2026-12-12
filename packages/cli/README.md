@@ -160,7 +160,8 @@ followed channels, then other directory channels. Campaign allow lists and
 within the same allow-list priority.
 
 `watchSourcePriority` selects the first eligible watch source independently for
-each platform. Twitch defaults to `["drops", "nopixel", "fortnite", "watchlist"]`;
+each platform. Twitch defaults to
+`["watch_streaks", "drops", "nopixel", "fortnite", "alienware", "watchlist"]`;
 Kick defaults to `["drops", "watchlist"]`. Reorder the array to prefer a
 source, including while already watching. Unknown, duplicate and wrong-platform
 entries are discarded; missing sources append in their default order. Idle
@@ -259,33 +260,38 @@ checks adapter support per transport and Twitch sign-in.
 
 ## Twitch Extensions
 
-NoPixelV and Fortnite are available in `run` and `serve` and disabled by default.
+NoPixelV, Fortnite and Alienware Arena are available in `run` and `serve` and
+disabled by default.
 Enable a provider in the app's Twitch Extensions settings or in `config.json`:
 
 ```jsonc
 "twitchExtensions": {
   "nopixel": { "enabled": true, "autoOpenPacks": false },
-  "fortnite": { "enabled": true, "allowTakeovers": false }
+  "fortnite": { "enabled": true, "allowTakeovers": false },
+  "alienware": { "enabled": true }
 }
 ```
 
 Enabling a provider authorizes the CLI to contact its backend. NoPixelV joins
 the selected channel's Twitch chat for watchtime credit. Enable `autoOpenPacks`
 to open eligible packs when they arrive. Fortnite records confirmed sprite
-captures. `allowTakeovers` opts in to eligible takeover actions. The CLI logs
+captures. `allowTakeovers` opts in to eligible takeover actions. Alienware Arena
+reports the Arena points (ARP) earned today against the daily cap; link your
+Twitch account on alienwarearena.com and share your Twitch identity with the
+Arena Rewards Tracker first. After the cap it waits until the next UTC day. The CLI logs
 confirmed rewards and saves completion and cooldown deadlines to
 `twitch-extension-lane.json` beside `state.json`, keyed to the Twitch login.
 A custom `--state` file gets its own companion file. Lane memory contains no credentials.
 
-Both providers use the Client-ID of the sign-in on file, on either CLI
+Every provider uses the Client-ID of the sign-in on file, on either CLI
 transport. Some providers require you to share your Twitch identity with
 the extension on Twitch.
 
-| Twitch sign-in | NoPixelV | Fortnite |
-| --- | --- | --- |
-| Imported web session (`auth import`) | Supported web-client path | Supported web-client path |
-| Android (`auth twitch browser-login`) | Attempted with the Android Client-ID, subject to Twitch accepting the provider queries | Same |
-| Smart TV (`auth twitch device-login`) | Attempted with the Smart TV Client-ID, subject to Twitch accepting the provider queries | Same |
+| Twitch sign-in | NoPixelV | Fortnite | Alienware Arena |
+| --- | --- | --- | --- |
+| Imported web session (`auth import`) | Supported web-client path | Supported web-client path | Supported web-client path |
+| Android (`auth twitch browser-login`) | Attempted with the Android Client-ID, subject to Twitch accepting the provider queries | Same | Same |
+| Smart TV (`auth twitch device-login`) | Attempted with the Smart TV Client-ID, subject to Twitch accepting the provider queries | Same | Same |
 
 Live CLI earning is unverified for each sign-in. If Twitch explicitly refuses
 a provider query for a non-web sign-in, the CLI logs one warning for that
@@ -549,7 +555,7 @@ Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`
 messages `saveSettings`, `updateIdleWatchlist`, `setPlatformEnabled`, `setAutomation`
 and `setTwitchExtensionEnabled`, and the activity messages `getActivity`,
 `getActivitySessions` and `clearActivity`. The provider toggle takes
-`provider` (`nopixel` or `fortnite`) and a boolean `enabled`. Its result is
+`provider` (`nopixel`, `fortnite` or `alienware`) and a boolean `enabled`. Its result is
 `{ enabled }`. Live updates come from polling `getSnapshot`, including provider
 summaries in `state.twitchExtensions`.
 

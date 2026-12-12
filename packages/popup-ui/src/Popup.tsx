@@ -134,7 +134,11 @@ import { AccountChip, WindowHeader, useSidebarCollapsed } from "./windowShell";
 import { automationPresentation, type AutomationPresentation } from "./automationStatus";
 import { watchPauseWindowAt } from "@lurkloot/shared/watchPauseSchedule";
 import { formatWatchPauseInstant } from "./watchPauseSettings";
-import { changeTwitchExtensionEnabled, TwitchExtensionView } from "./twitchExtensions";
+import {
+  changeTwitchExtensionEnabled,
+  TwitchExtensionView,
+  twitchExtensionProviderEntry,
+} from "./twitchExtensions";
 import { SettingsView } from "./settings";
 import { TipsBanner } from "./tips";
 import { TooltipScope } from "./tooltip";
@@ -1563,9 +1567,7 @@ export function PopupFrame({
     !automation[platform] || presentation.state !== "running"
       ? undefined
       : session.supplementalWatch
-        ? session.supplementalWatch.id === "nopixel" || session.supplementalWatch.id === "fortnite"
-          ? session.supplementalWatch.id
-          : undefined
+        ? twitchExtensionProviderEntry(session.supplementalWatch.id)?.id
         : activeCampaign
           ? "drops"
           : farmingChannel
@@ -1773,6 +1775,7 @@ export function PopupFrame({
     watchlist: "navWatchlist",
     nopixel: "navNoPixel",
     fortnite: "navFortnite",
+    alienware: "navAlienware",
     activity: "activityTitle",
     settings: "settingsTitle",
   };
@@ -1824,11 +1827,10 @@ export function PopupFrame({
       presentation={presentation}
       campaign={activeCampaign}
       farmingChannel={farmingChannel}
-      supplementalName={
-        session.supplementalWatch
-          ? t(session.supplementalWatch.id === "nopixel" ? "navNoPixel" : "navFortnite")
-          : undefined
-      }
+      supplementalName={(() => {
+        const provider = twitchExtensionProviderEntry(session.supplementalWatch?.id);
+        return provider ? t(provider.navKey) : undefined;
+      })()}
       chatPresence={snapshot.state.chatPresence?.[platform]}
       accountProgress={
         <AccountProgressSlot
@@ -2145,7 +2147,9 @@ export function PopupFrame({
                                       )
                                     }
                                   />
-                                ) : view === "nopixel" || view === "fortnite" ? (
+                                ) : view === "nopixel"
+                                  || view === "fortnite"
+                                  || view === "alienware" ? (
                                   <TwitchExtensionView
                                     providerId={view}
                                     settings={settings}
@@ -2161,7 +2165,9 @@ export function PopupFrame({
                                     onEnabledChange={(enabled) =>
                                       changeExtensionEnabled(view, enabled)
                                     }
-                                    onOptionChange={(enabled) =>
+                                    onOptionChange={(enabled) => {
+                                      // Alienware Arena has no option of its own.
+                                      if (view === "alienware") return;
                                       void updateSettings(
                                         view === "nopixel"
                                           ? {
@@ -2175,13 +2181,12 @@ export function PopupFrame({
                                               },
                                             },
                                         { tickAfterSave: true, tickAfterSavePlatforms: ["twitch"] },
-                                      )
-                                    }
-                                    onSetup={() =>
-                                      adapter.openLink(
-                                        "https://help.twitch.tv/s/article/how-to-configure-extensions",
-                                      )
-                                    }
+                                      );
+                                    }}
+                                    onSetup={() => {
+                                      const setup = twitchExtensionProviderEntry(view)?.setupUrl;
+                                      if (setup) adapter.openLink(setup);
+                                    }}
                                     onChangeOrder={() =>
                                       changeView("settings", "twitch.watchSourcePriority")
                                     }

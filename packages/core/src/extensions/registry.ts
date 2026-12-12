@@ -22,6 +22,24 @@ export const twitchExtensionProviders: readonly TwitchExtensionProviderDescripto
       minRefreshIntervalMs: 10_000,
       needsChatPresence: false,
     }),
+    // Alienware Arena's "Arena Rewards Tracker". It pays Arena points (ARP) to
+    // a viewer whose Twitch account is linked to Arena, while an approved
+    // streamer is live, up to a daily cap (#1075). The tracker polls one GET
+    // endpoint a minute; the cap and the reset come from Arena.
+    Object.freeze({
+      id: "alienware" as const,
+      extensionId: "ehc5ey5g9hoehi8ys54lr6eknomqgr",
+      // The tracker calls www; the streamer page redirects to a regional host
+      // (eu., na.), so the grant covers Arena's subdomains.
+      backendOrigin: "https://*.alienwarearena.com/*" as const,
+      // Approved streamers play every game, so no category finds them.
+      discoveryCategoryIds: Object.freeze([]),
+      discoveryTeams: Object.freeze(["alienwarehive", "alienwarenexus"]),
+      discoveryDirectoryUrl: "https://www.alienwarearena.com/twitch/live" as const,
+      minRefreshIntervalMs: 60_000,
+      needsChatPresence: false,
+      dailyCompletion: true,
+    }),
   ],
 );
 

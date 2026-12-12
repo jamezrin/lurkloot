@@ -718,6 +718,10 @@ function parseMigratedCliSettings(
         ...DEFAULT_CLI_SETTINGS.twitchExtensions.fortnite,
         ...v.twitchExtensions?.fortnite,
       },
+      alienware: {
+        ...DEFAULT_CLI_SETTINGS.twitchExtensions.alienware,
+        ...v.twitchExtensions?.alienware,
+      },
     },
   };
 }

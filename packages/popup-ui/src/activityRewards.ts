@@ -32,6 +32,7 @@ export interface RewardView {
 const PROVIDER_LABELS: Record<TwitchExtensionProviderId, string> = {
   nopixel: "NoPixelV",
   fortnite: "Fortnite",
+  alienware: "Alienware Arena",
 };
 
 const EDITION_KEYS: Record<string, string> = {

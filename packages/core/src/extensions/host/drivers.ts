@@ -1,6 +1,7 @@
 import type { EngineSettings, TwitchExtensionProviderId } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { withActivityDiagnostics } from "../../core/activityDiagnostics";
+import { createAlienwareDriver } from "../alienware/driver";
 import { createFortniteDriver } from "../fortnite/driver";
 import type { FortniteSocketFactory } from "../fortnite/socket";
 import { createNoPixelDriver, type NoPixelFetch } from "../nopixel/driver";
@@ -58,6 +59,10 @@ export function createTwitchExtensionDrivers(options: {
           onOpened: (pack) =>
             publishDriverReward(publish, channel, "nopixel", { type: "pack", ...pack }),
         },
+      )(session, emit, channel, publish),
+    alienware: async (session, emit, channel, publish) =>
+      createAlienwareDriver(options.fetch, Date.now, (message) =>
+        publish?.([{ category: "diagnostic", platform: "twitch", level: "warn", message }]),
       )(session, emit, channel, publish),
   };
 }

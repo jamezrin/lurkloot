@@ -1979,6 +1979,9 @@
   "extensionFortniteHint": {
     "message": "스프라이트를 모으고 단계 보상을 획득하세요."
   },
+  "extensionAlienwareHint": {
+    "message": "스트리머에게서 Alienware Arena 포인트(ARP)를 일일 한도까지 획득하세요. Twitch 계정이 Arena에 연동되어 있어야 합니다."
+  },
   "extensionIdentityRequired": {
     "message": "extension 계정 연결"
   },
@@ -2015,6 +2018,9 @@
   "extensionCaptureProgress": {
     "message": "수집: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "오늘: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Fortnite 테이크오버 허용"
   },
@@ -2041,6 +2047,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "시청 시간 완료"
+  },
+  "extensionDailyCapComplete": {
+    "message": "일일 한도 달성"
   },
   "extensionUnopenedPacks": {
     "message": "미개봉 팩: $1"
@@ -2089,6 +2098,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "연속 시청"
@@ -2146,6 +2158,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "차단된 항목이 없습니다. 게임의 ⊘로 두 모드 모두에서 파밍하지 않게 할 수 있습니다."

@@ -74,6 +74,7 @@ describe("overlaySettingsPatch", () => {
     ).toEqual({
       nopixel: { enabled: true, autoOpenPacks: false },
       fortnite: DEFAULT_ENGINE_SETTINGS.twitchExtensions.fortnite,
+      alienware: DEFAULT_ENGINE_SETTINGS.twitchExtensions.alienware,
     });
   });
 

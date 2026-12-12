@@ -1979,6 +1979,9 @@
   "extensionFortniteHint": {
     "message": "スプライトを集め、フェーズ報酬を獲得します。"
   },
+  "extensionAlienwareHint": {
+    "message": "配信者から Alienware Arena のポイント（ARP）を獲得できます（1日の上限まで）。Twitch アカウントを Arena に連携する必要があります。"
+  },
   "extensionIdentityRequired": {
     "message": "拡張機能アカウントを連携"
   },
@@ -2015,6 +2018,9 @@
   "extensionCaptureProgress": {
     "message": "コレクション: $1/$2"
   },
+  "extensionDailyArpProgress": {
+    "message": "今日: $1/$2 ARP"
+  },
   "extensionTakeoversTitle": {
     "message": "Fortnite テイクオーバーを許可"
   },
@@ -2041,6 +2047,9 @@
   },
   "extensionWatchtimeComplete": {
     "message": "視聴時間完了"
+  },
+  "extensionDailyCapComplete": {
+    "message": "1日の上限に到達"
   },
   "extensionUnopenedPacks": {
     "message": "未開封パック: $1"
@@ -2089,6 +2098,9 @@
   },
   "watchSourceFortnite": {
     "message": "Fortnite"
+  },
+  "watchSourceAlienware": {
+    "message": "Alienware Arena"
   },
   "watchSourceWatchStreaks": {
     "message": "連続視聴"
@@ -2146,6 +2158,9 @@
   },
   "navFortnite": {
     "message": "Fortnite"
+  },
+  "navAlienware": {
+    "message": "Alienware Arena"
   },
   "gamesBlockedEmpty": {
     "message": "ブロックはありません。ゲームの ⊘ で両モードのファームから外せます。"
