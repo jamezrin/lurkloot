@@ -49,8 +49,7 @@ export function StatusStrip({
   // In a window frame's header: the strip takes the room the header leaves
   // it, without a bar of its own.
   inHeader?: boolean;
-  // The platform's farming switch, at the strip's end. A window's header puts
-  // it beside the platform it belongs to instead.
+  // The platform's farming switch, at the strip's end.
   runSwitch?: React.ReactNode;
 }): React.ReactElement {
   const watching = presentation.state === "running" && farmingChannel ? farmingChannel : undefined;

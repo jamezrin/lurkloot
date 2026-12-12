@@ -113,10 +113,10 @@ export function Checkbox({
   );
 }
 
-/** Starts and stops farming on one platform: play and pause in the same track
- * as the Twitch/Kick switch it sits with. One switch, not two buttons, so a
- * click anywhere flips it. Only running fills with ink, so a stopped platform
- * reads as off at a glance rather than as the other choice. */
+/** Starts and stops farming on one platform: play and pause in one segmented
+ * track. One switch, not two buttons, so a click anywhere flips it. Only
+ * running fills with ink, so a stopped platform reads as off at a glance
+ * rather than as the other choice. */
 export function RunSwitch({
   running,
   pending,
@@ -147,7 +147,7 @@ export function RunSwitch({
         )}
       >
         {/* The zero-width space gives an icon cell a text cell's height, so
-          the track is exactly as tall as the platform switch's. */}
+          the track is as tall as one with labels. */}
         <span
           aria-hidden
           className={cn(cell, running ? "bg-[var(--ink)] text-[var(--ink-contrast)]" : idle)}

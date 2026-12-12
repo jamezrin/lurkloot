@@ -1896,7 +1896,7 @@ export function PopupFrame({
       onCampaignClick={session.supplementalWatch ? undefined : onFarmingTitleClick}
       onResume={resumeAfterManualClose}
       enabled={automation[platform]}
-      runSwitch={inHeader ? undefined : runSwitch}
+      runSwitch={runSwitch}
     />
   );
   return (
@@ -1973,13 +1973,7 @@ export function PopupFrame({
             never more than a glance away — including from Settings, where the
             old header hid it entirely. */}
                         {windowFrame ? (
-                          <WindowHeader
-                            platform={platform}
-                            presentation={automationPresentationByPlatform}
-                            onPlatformChange={selectPlatform}
-                            status={renderStatusStrip(true)}
-                            runSwitch={runSwitch}
-                          />
+                          <WindowHeader>{renderStatusStrip(true)}</WindowHeader>
                         ) : (
                           renderStatusStrip(false)
                         )}
