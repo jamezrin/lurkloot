@@ -232,11 +232,12 @@ export function WorkspaceRail({
       .filter((source) => source !== "watch_streaks")
       .map((source) => items.find((item) => item.view === WATCH_SOURCE_VIEWS[source]))
       .filter((item): item is NavItem => Boolean(item));
+  const otherItems = inWatchOrder(OTHER_ITEMS);
   const othersGroup = (
     <NavGroup
       labelKey="navGroupOthers"
       showHeading={!sidebar}
-      items={inWatchOrder(OTHER_ITEMS)}
+      items={otherItems}
       view={currentView}
       platform={platform}
       counts={counts}
@@ -332,20 +333,17 @@ export function WorkspaceRail({
           )}
 
           <NavGroup
-            // Combined, the Queue is the whole drops page: one entry, named for
-            // it, needs no group heading.
+            // In a wide sidebar Drops and Watchlist are peer destinations.
+            // Keep them in one group so they use the normal row spacing.
             labelKey={combineDropViews ? undefined : "navGroupDrops"}
-            items={combineDropViews ? COMBINED_DROPS_ITEMS : DROPS_ITEMS}
+            items={combineDropViews ? [...COMBINED_DROPS_ITEMS, ...otherItems] : DROPS_ITEMS}
             view={currentView}
             platform={platform}
             counts={counts}
             liveView={liveView}
             onViewChange={onViewChange}
           />
-          {/* The sidebar has room to spare and one page per entry, so the
-          Watchlist sits with Drops as a page of its own, under no heading:
-          a heading over a single entry only added noise. */}
-          {sidebar ? othersGroup : null}
+          {sidebar && !combineDropViews ? othersGroup : null}
           <NavGroup
             labelKey="navExtensions"
             tourId="rail-extensions"
