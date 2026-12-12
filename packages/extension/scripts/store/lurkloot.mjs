@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 
 // Everything about the Lurkloot listing that is not about uploading it. The
 // generators here turn the built popup and the repository's own text into a
-// bundle; @lurkloot/store-sync reads that bundle and knows nothing of this.
+// bundle; cws-listing-sync reads that bundle and knows nothing of this.
 
 export const NAME = "lurkloot";
 

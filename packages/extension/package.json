@@ -29,7 +29,6 @@
     "@lurkloot/locales": "workspace:*",
     "@lurkloot/popup-ui": "workspace:*",
     "@lurkloot/shared": "workspace:*",
-    "@lurkloot/store-sync": "workspace:*",
     "@wxt-dev/module-react": "^1.2.2",
     "motion": "^14.0.0",
     "react": "^19.2.7",
@@ -37,6 +36,7 @@
     "wxt": "^0.21.0"
   },
   "devDependencies": {
+    "cws-listing-sync": "0.1.0",
     "@tailwindcss/node": "4.3.5",
     "@tailwindcss/oxide": "4.3.5",
     "@tailwindcss/vite": "^4.3.0",

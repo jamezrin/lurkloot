@@ -335,9 +335,6 @@ importers:
       '@lurkloot/shared':
         specifier: workspace:*
         version: link:../shared
-      '@lurkloot/store-sync':
-        specifier: workspace:*
-        version: link:../store-sync
       '@wxt-dev/module-react':
         specifier: ^1.2.2
         version: 1.2.2(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(wxt@0.21.5(esbuild@0.28.2)(eslint@9.39.4(jiti@2.7.0)(supports-color@10.2.2))(oxc-parser@0.161.0)(rolldown@1.4.0)(typescript@7.0.2)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(web-ext@10.9.0(jiti@2.7.0)(supports-color@10.2.2)))
@@ -372,6 +369,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.3
         version: 19.3.0(@types/react@19.3.3)
+      cws-listing-sync:
+        specifier: 0.1.0
+        version: 0.1.0
       fake-indexeddb:
         specifier: ^6.2.5
         version: 6.2.9
@@ -522,22 +522,6 @@ importers:
       wrangler:
         specifier: 4.171.1
         version: 4.171.1(@types/node@24.19.5)(vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
-
-  packages/store-sync:
-    dependencies:
-      playwright:
-        specifier: ^1.61.0
-        version: 1.65.2
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.5
-      typescript:
-        specifier: ^7.0.0
-        version: 7.0.2
-      vitest:
-        specifier: ^5.0.0
-        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 
@@ -2984,6 +2968,10 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  cws-listing-sync@0.1.0:
+    resolution: {integrity: sha512-BX2yL+g9EfHwsi/jqOdR+xj8QZhgCIdfKTzVE/1wcESTas23KWIfsfCrr2KTiKbvVxzNijNE0xE/fEcimjhLKQ==}
+    hasBin: true
 
   cycletls@2.0.5:
     resolution: {integrity: sha512-Nud94JBPZu1JTXWJ1GpIoQNR1xxU84WYt7G0dxzwpUe1xAAs6YbihvlQhIhPv9xljjonINJfWPFaeb8Ex1wLhQ==}
@@ -7478,6 +7466,10 @@ snapshots:
   cssomnom@0.1.11: {}
 
   csstype@3.2.3: {}
+
+  cws-listing-sync@0.1.0:
+    dependencies:
+      playwright: 1.65.2
 
   cycletls@2.0.5:
     dependencies:
