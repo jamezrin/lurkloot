@@ -298,7 +298,8 @@ describe("popup workspace shell", () => {
     });
 
     go(container, "fortnite");
-    act(() =>
+    // Settings scrolls once it has read which sections are folded.
+    await act(async () =>
       container
         .querySelector("[data-watch-source-place='fortnite']")!
         .querySelector<HTMLButtonElement>("button")!
