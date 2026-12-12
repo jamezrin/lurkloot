@@ -292,7 +292,7 @@ describe("i18n", () => {
       screenshotUpdatedHeadlessSub: "Headless. Same engine.",
       screenshotUpdatedDockerTitle: "Docker",
       screenshotUpdatedDockerSub: "Same engine. In a container.",
-      screenshotUpdatedLicense: "Apache-2.0",
+      screenshotUpdatedLicense: "GPL-3.0",
     };
     const catalog = readCatalog("en");
     for (const [key, message] of Object.entries(english)) {

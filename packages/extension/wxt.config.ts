@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
 import {
@@ -24,6 +25,8 @@ const messagesDir = dirname(
   createRequire(import.meta.url).resolve("@lurkloot/locales/messages/en.json"),
 );
 
+const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+
 // The application version is declared only in the repository root manifest
 // (#184); this package.json has none. Set it explicitly so the browser
 // manifests, and the zip names WXT derives from them, carry it.
@@ -38,6 +41,10 @@ export default defineConfig({
       applyProviderOptionalPermissions(manifest);
     },
     "build:publicAssets"(_wxt, files) {
+      // The GPL asks for its text with every copy, the store packages included.
+      for (const file of ["LICENSE", "LICENSES/Apache-2.0.txt"]) {
+        files.push({ absoluteSrc: join(repoRoot, file), relativeDest: file });
+      }
       for (const file of readdirSync(messagesDir)) {
         if (!file.endsWith(".json")) continue;
         files.push({
@@ -146,6 +153,7 @@ export default defineConfig({
       "BUILDING.md",
       "README.md",
       "LICENSE",
+      "LICENSES/Apache-2.0.txt",
       "package.json",
       "pnpm-lock.yaml",
       "pnpm-workspace.yaml",

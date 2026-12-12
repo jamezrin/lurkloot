@@ -1404,7 +1404,7 @@
     "message": "같은 엔진. 컨테이너 안에서."
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "자동 수령 준비됨"

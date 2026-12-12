@@ -5,7 +5,7 @@
 // from inside the executable), CycleTLS's Go binary in cycletls/ (GPL-3.0, a
 // separate program the CLI starts and talks to over a socket; only the binary
 // and its license ship, no cycletls JavaScript), the app
-// UI in app/, LICENSE and a NOTICE, and with --archive all of it is packed
+// UI in app/, LICENSE, LICENSES/ and a NOTICE, and with --archive all of it is packed
 // into the release archive for this target.
 //
 //   node scripts/buildExecutable.mjs [--archive <dir>]
@@ -116,7 +116,9 @@ const result = await build({
 
 const gplInBundle = gplInputsIn(result.metafile, { root: packageRoot });
 if (gplInBundle.length > 0) {
-  process.stderr.write(`GPL JavaScript must not be compiled in: ${gplInBundle.join(", ")}\n`);
+  process.stderr.write(
+    `Third-party GPL JavaScript must not be compiled in: ${gplInBundle.join(", ")}\n`,
+  );
   process.exit(1);
 }
 for (const shipped of ["cycletls", "impit"]) {
@@ -216,9 +218,10 @@ for (const binding of impitBindings) {
   }
 }
 
-// 5. The app UI, the license and the notice.
+// 5. The app UI, the licenses and the notice.
 cpSync(appDir, join(out, "app"), { recursive: true });
 copyFileSync(join(repoRoot, "LICENSE"), join(out, "LICENSE"));
+cpSync(join(repoRoot, "LICENSES"), join(out, "LICENSES"), { recursive: true });
 const nodeLicense = nodeLicenseCandidates(process.execPath).find((path) => existsSync(path));
 if (!nodeLicense) {
   process.stderr.write(`No Node.js LICENSE beside ${process.execPath}\n`);
@@ -240,13 +243,13 @@ writeFileSync(
     appLicenses,
   }),
 );
-// No GPL JavaScript ships beside the executable either (impit/ has no
+// No third-party GPL JavaScript ships beside the executable either (impit/ has no
 // node_modules today; this keeps it that way).
 const gplShipped = readdirSync(out).flatMap((name) =>
   gplPackagesIn(join(out, name, "node_modules")),
 );
 if (gplShipped.length > 0) {
-  process.stderr.write(`GPL JavaScript must not ship: ${gplShipped.join(", ")}\n`);
+  process.stderr.write(`Third-party GPL JavaScript must not ship: ${gplShipped.join(", ")}\n`);
   process.exit(1);
 }
 process.stdout.write(`Built ${relative(process.cwd(), out)}\n`);

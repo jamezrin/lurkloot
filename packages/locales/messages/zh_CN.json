@@ -1404,7 +1404,7 @@
     "message": "同一引擎。在容器中运行。"
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "自动领取就绪"
