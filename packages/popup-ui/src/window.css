@@ -2,9 +2,8 @@
    and the app UI both import it, so the same view is the same size in either.
 
    The window frame already reads one type size up from the popup (its --fs-*
-   steps), so only very large monitors zoom the page further. The zoom sits on
-   body so menus portalled out of the frame scale with it; it multiplies the
-   frame's dvh height too, so that is divided back out. */
+   steps), so only very large monitors zoom the page further. The zoom
+   multiplies the frame's dvh height too, so that is divided back out. */
 :root {
   --window-zoom: 1;
 }
@@ -18,10 +17,20 @@
     --window-zoom: 1.5;
   }
 }
+/* The zoom sits on the host's #root, not on body. Menus and tooltips are
+   portalled to body and Base UI places them with lengths measured on screen:
+   inside a zoomed body those were multiplied a second time, which carried them
+   away from their trigger and off the page, giving it scrollbars. So each
+   positioner stays outside the zoom, and what it holds is zoomed like the
+   page. Cancelling the zoom on the positioner instead does not work: a change
+   of zoom makes body its offsetParent, and Floating UI converts by it. */
+#root,
+.floating-positioner > * {
+  zoom: var(--window-zoom);
+}
 /* The frame's own surface, so the page is already that colour before the
    frame, or the placeholder it loads behind, is drawn. */
 body {
-  zoom: var(--window-zoom);
   background-color: var(--color-zinc-50);
 }
 @media (prefers-color-scheme: dark) {

@@ -50,7 +50,7 @@ import {
 } from "./primitives";
 import { Menu } from "@base-ui/react/menu";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { Tip } from "./tooltip";
 import { listFormat } from "./intlFormat";
 
@@ -1157,7 +1157,7 @@ function CampaignActions({
                 align="start"
                 sideOffset={4}
                 collisionPadding={8}
-                className="z-50 outline-none"
+                className={FLOATING_POSITIONER_CLASS}
               >
                 <Menu.Popup
                   aria-label={t("campaignExclude")}

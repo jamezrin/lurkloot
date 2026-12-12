@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Select } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { cn } from "./primitives";
 import { Tip } from "./tooltip";
 
@@ -89,14 +89,14 @@ export function Dropdown<T extends string>({
           align="end"
           sideOffset={4}
           collisionPadding={8}
-          className="z-50 outline-none"
+          className={FLOATING_POSITIONER_CLASS}
         >
           <Select.Popup
             ref={popupRef}
             aria-label={label}
             className={cn(
               FLOATING_POPUP_CLASS,
-              "max-h-[var(--available-height)] min-w-[var(--anchor-width)] max-w-[18rem]",
+              "max-h-[calc(var(--available-height)/var(--window-zoom,1))] min-w-[calc(var(--anchor-width)/var(--window-zoom,1))] max-w-[18rem]",
             )}
           >
             <Select.List className="nice-scroll max-h-[240px] overflow-y-auto overscroll-contain">

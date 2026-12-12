@@ -6,7 +6,7 @@ import { I18nContext, useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { numberFormat } from "./intlFormat";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
-import { usePortalContainer } from "./portal";
+import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { cn } from "./primitives";
 
 // Kick's viewer level beside its switch, set as an outlined pill held apart
@@ -315,7 +315,7 @@ export function KickAccountProgressView({
           align="end"
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 outline-none"
+          className={FLOATING_POSITIONER_CLASS}
         >
           <Popover.Popup
             ref={popupRef}
@@ -323,7 +323,7 @@ export function KickAccountProgressView({
             data-kick-progress-card
             className={cn(
               FLOATING_POPUP_CLASS,
-              "w-[17rem] max-w-[var(--available-width)] p-3 shadow-lg",
+              "w-[17rem] max-w-[calc(var(--available-width)/var(--window-zoom,1))] p-3 shadow-lg",
             )}
           >
             <KickProgressCard progress={progress} percent={percent} summary={summary} />
