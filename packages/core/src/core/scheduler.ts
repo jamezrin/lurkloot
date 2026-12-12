@@ -86,19 +86,6 @@ import { heartbeatContextKey, validTablessHeartbeatCadence } from "./heartbeatCa
 import { selectionAdapterFromDiscoverySnapshot, type DiscoverySnapshot } from "./discoverySnapshot";
 import { heldLogins, noProgressEntries } from "./noProgressHold";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { watchStreakChannelsFor } from "@lurkloot/shared/settings";
-import {
-  accrueWatchStreak,
-  NO_WATCH_STREAKS,
-  openWatchStreakAttempt,
-  pruneWatchStreaks,
-  watchStreakPlan,
-  watchStreakRowStatuses,
-  watchStreakAttemptKey,
-  watchStreakPolicy,
-  watchStreakStateFor,
-  type IdleWatchlistStreakPlan,
-} from "./watchStreaks";
 
 const MAX_PLATFORM_BACKOFF_MINUTES = 30;
 export { MANUAL_WATCH_TTL_MS } from "./manualWatch";
@@ -384,9 +371,7 @@ export async function chooseCampaignDecision(
     | ReadonlySet<string>
     | ((campaign: DropCampaign, reward: DropReward) => ReadonlySet<string> | undefined),
   includeIdleWatchlist = true,
-  // Maintained watch-streak rows (#897). Every Idle choice reads the same plan.
-  streaks: IdleWatchlistStreakPlan = NO_WATCH_STREAKS,
-  // The caller already tried the watchlist sources ordered ahead of Drops.
+  // The caller already tried the Watchlist when it is ordered ahead of Drops.
   watchlistAheadChecked = false,
 ): Promise<WatchDecision> {
   const sorted = rankCampaigns(
@@ -413,22 +398,20 @@ export async function chooseCampaignDecision(
     return decision;
   };
 
-  const watchlistSources = includeIdleWatchlist
-    ? watchlistSourcesAroundDrops(platform, settings)
-    : { before: [], after: [] };
+  const watchlistFirst = watchlistBeforeDrops(platform, settings);
   const countWatchlistCheck = () => {
     candidatesChecked += 1;
   };
-  const ahead = await chooseWatchlistSourcesDecision(
-    watchlistAheadChecked ? [] : watchlistSources.before,
-    platform,
-    settings,
-    adapter,
-    streaks,
-    signal,
-    countWatchlistCheck,
-  );
-  if (ahead) return finish(ahead);
+  if (includeIdleWatchlist && watchlistFirst && !watchlistAheadChecked) {
+    const ahead = await chooseIdleWatchlistDecision(
+      platform,
+      settings,
+      adapter,
+      signal,
+      countWatchlistCheck,
+    );
+    if (ahead) return finish(ahead);
+  }
 
   for (const campaign of sorted) {
     const reward = activeReward(campaign, settings);
@@ -521,21 +504,18 @@ export async function chooseCampaignDecision(
     }
   }
 
-  // Only subscription campaigns are left: the plain watchlist below Drops stays
-  // suppressed, but an opted-in watch streak still gets its turn.
-  const fallback = await chooseWatchlistSourcesDecision(
-    subscriptionOnly
-      ? watchlistSources.after.filter((source) => source === "watch_streaks")
-      : watchlistSources.after,
-    platform,
-    settings,
-    adapter,
-    streaks,
-    signal,
-    countWatchlistCheck,
-  );
-
-  if (fallback) return finish(fallback);
+  // Only subscription campaigns are left: the Watchlist below Drops stays
+  // suppressed.
+  if (includeIdleWatchlist && !watchlistFirst && !subscriptionOnly) {
+    const fallback = await chooseIdleWatchlistDecision(
+      platform,
+      settings,
+      adapter,
+      signal,
+      countWatchlistCheck,
+    );
+    if (fallback) return finish(fallback);
+  }
 
   if (subscriptionOnly) {
     return finish({
@@ -558,152 +538,37 @@ async function chooseIdleWatchlistDecision(
   platform: Platform,
   settings: EngineSettings,
   adapter: Pick<PlatformAdapter, "selectCandidateChannel" | "checkChannel">,
-  streaks: IdleWatchlistStreakPlan,
   signal?: AbortSignal,
   onCheck?: () => void,
 ): Promise<WatchDecision | undefined> {
-  const channels = idleWatchlistUsernames(platform, settings);
-  if (streaks.prioritized.length === 0) {
-    const fallback = await firstValidCandidate(
-      channels.map((username) => fallbackChannel(platform, username)),
-      undefined,
-      adapter,
-      signal,
-      onCheck,
-    );
-    if (!fallback) return undefined;
-    return idleWatchlistDecision(platform, fallback, false);
-  }
-  // Rows in the user's order. A maintained row whose attempt for this broadcast
-  // has ended is an ordinary row again: only the Watch streaks source lifts it
-  // above the others, and that source skips it once the attempt ends, so the
-  // toggle cannot keep a channel on top all day. Skipping it here as well left
-  // nothing to watch when it was the only live row. One whose attempt is still
-  // running is watched here too when the Watch streaks source sits below this one.
-  const prioritized = new Set(streaks.prioritized);
-  for (const username of channels) {
-    const channel = await liveIdleWatchlistRow(platform, username, adapter, signal, onCheck);
-    if (!channel) continue;
-    const verdict = prioritized.has(username) ? streaks.verdict(channel) : "unavailable";
-    return idleWatchlistDecision(platform, channel, verdict === "pending");
-  }
-  return undefined;
-}
-
-// The Watch streaks source (#897): the first live maintained row, in the user's
-// order, whose attempt for this broadcast is still running.
-async function chooseWatchStreakDecision(
-  platform: Platform,
-  settings: EngineSettings,
-  adapter: Pick<PlatformAdapter, "checkChannel">,
-  streaks: IdleWatchlistStreakPlan,
-  signal?: AbortSignal,
-  onCheck?: () => void,
-): Promise<WatchDecision | undefined> {
-  const prioritized = new Set(streaks.prioritized);
-  for (const username of idleWatchlistUsernames(platform, settings)) {
-    if (!prioritized.has(username)) continue;
-    const channel = await liveIdleWatchlistRow(platform, username, adapter, signal, onCheck);
-    if (channel && streaks.verdict(channel) === "pending")
-      return idleWatchlistDecision(platform, channel, true);
-  }
-  return undefined;
-}
-
-function idleWatchlistUsernames(platform: Platform, settings: EngineSettings): string[] {
-  return settings.platform[platform].watchlistChannels
-    .map((username) => username.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-async function liveIdleWatchlistRow(
-  platform: Platform,
-  username: string,
-  adapter: Pick<PlatformAdapter, "checkChannel">,
-  signal?: AbortSignal,
-  onCheck?: () => void,
-): Promise<ChannelCandidate | undefined> {
-  signal?.throwIfAborted();
-  onCheck?.();
-  const candidate = fallbackChannel(platform, username);
-  const check = await adapter.checkChannel(candidate, { signal });
-  if (!check.live || !check.categoryMatches || check.campaignMatches === false) return undefined;
-  return channelFromCheck(candidate, check);
-}
-
-function idleWatchlistDecision(
-  platform: Platform,
-  channel: ChannelCandidate,
-  streak: boolean,
-): WatchDecision {
+  const channel = await firstValidCandidate(
+    settings.platform[platform].watchlistChannels
+      .map((username) => username.trim().toLowerCase())
+      .filter(Boolean)
+      .map((username) => fallbackChannel(platform, username)),
+    undefined,
+    adapter,
+    signal,
+    onCheck,
+  );
+  if (!channel) return undefined;
   return {
     platform,
     action: "fallback",
     channel,
-    reason: streak
-      ? "Watchlist channel selected to maintain its watch streak"
-      : "Watchlist channel selected by watch-source priority",
+    reason: "Watchlist channel selected by watch-source priority",
     reasonCode: "watchlist_selected",
   };
 }
 
-// The sources that pick from the Watchlist rows, split around Drops in the
-// user's watch-source order. Selection paths that resolve Drops themselves try
-// the first group ahead of it and the second after it.
-type WatchlistSource = "watch_streaks" | "watchlist";
-
-function watchlistSourcesAroundDrops(
-  platform: Platform,
-  settings: EngineSettings,
-): { before: WatchlistSource[]; after: WatchlistSource[] } {
+// Whether the user put the Watchlist ahead of Drops. Selection paths that
+// resolve Drops themselves try it on the side it is on.
+function watchlistBeforeDrops(platform: Platform, settings: EngineSettings): boolean {
   const order = normalizeWatchSourcePriority(
     platform,
     settings.platform[platform].watchSourcePriority,
   );
-  const drops = order.indexOf("drops");
-  const watchlist = (sources: WatchSourceId[]) =>
-    sources.filter(
-      (source): source is WatchlistSource => source === "watch_streaks" || source === "watchlist",
-    );
-  return { before: watchlist(order.slice(0, drops)), after: watchlist(order.slice(drops + 1)) };
-}
-
-function chooseWatchlistSourceDecision(
-  source: WatchlistSource,
-  platform: Platform,
-  settings: EngineSettings,
-  adapter: Pick<PlatformAdapter, "selectCandidateChannel" | "checkChannel">,
-  streaks: IdleWatchlistStreakPlan,
-  signal?: AbortSignal,
-  onCheck?: () => void,
-): Promise<WatchDecision | undefined> {
-  return source === "watch_streaks"
-    ? chooseWatchStreakDecision(platform, settings, adapter, streaks, signal, onCheck)
-    : chooseIdleWatchlistDecision(platform, settings, adapter, streaks, signal, onCheck);
-}
-
-async function chooseWatchlistSourcesDecision(
-  sources: readonly WatchlistSource[],
-  platform: Platform,
-  settings: EngineSettings,
-  adapter: Pick<PlatformAdapter, "selectCandidateChannel" | "checkChannel">,
-  streaks: IdleWatchlistStreakPlan,
-  signal?: AbortSignal,
-  onCheck?: () => void,
-): Promise<WatchDecision | undefined> {
-  for (const source of sources) {
-    const decision = await chooseWatchlistSourceDecision(
-      source,
-      platform,
-      settings,
-      adapter,
-      streaks,
-      signal,
-      onCheck,
-    );
-    if (decision) return decision;
-  }
-  return undefined;
+  return order.indexOf("watchlist") < order.indexOf("drops");
 }
 
 function noEligibleCampaignReason(campaigns: DropCampaign[], settings: EngineSettings): string {
@@ -1067,7 +932,6 @@ async function selectWatchTarget(
   >,
   signal?: AbortSignal,
   includeIdleWatchlist = true,
-  streaks: IdleWatchlistStreakPlan = NO_WATCH_STREAKS,
 ): Promise<SnapshotSelectionResult> {
   if (previous.supplementalWatch || (!includeIdleWatchlist && !previous.campaignId))
     previous = {
@@ -1077,23 +941,15 @@ async function selectWatchTarget(
       campaignId: undefined,
       rewardId: undefined,
     };
-  // A retained drop is an optimization within its source. A watchlist source
-  // ordered ahead of Drops must be checked before taking that optimization.
-  const watchlistAhead = includeIdleWatchlist
-    ? watchlistSourcesAroundDrops(platform, settings).before
-    : [];
+  // A retained drop is an optimization within its source. A Watchlist ordered
+  // ahead of Drops must be checked before taking that optimization.
   let candidatesChecked = 0;
-  const preferredIdle = await chooseWatchlistSourcesDecision(
-    watchlistAhead,
-    platform,
-    settings,
-    adapter,
-    streaks,
-    signal,
-    () => {
-      candidatesChecked += 1;
-    },
-  );
+  const preferredIdle =
+    includeIdleWatchlist && watchlistBeforeDrops(platform, settings)
+      ? await chooseIdleWatchlistDecision(platform, settings, adapter, signal, () => {
+          candidatesChecked += 1;
+        })
+      : undefined;
   const currentWatch = preferredIdle
     ? undefined
     : await evaluatePreferredCurrentWatch(previous, campaigns, settings, adapter, signal);
@@ -1136,7 +992,6 @@ async function selectWatchTarget(
       },
       stalled,
       includeIdleWatchlist,
-      streaks,
       true,
     );
     retention =
@@ -1179,14 +1034,13 @@ async function* selectWatchSources(
   previous: WatchSession,
   settings: EngineSettings,
   supportsTabless: boolean,
-  resolveOrdinary: (source: "drops" | WatchlistSource) => Promise<SnapshotSelectionResult>,
+  resolveOrdinary: (source: "drops" | "watchlist") => Promise<SnapshotSelectionResult>,
   // Supplemental sources are only consulted when the host offers them; each one
   // is resolved through a selectSupplementalTarget effect.
   supplementalState: SchedulerState | undefined,
   emit: EventEmitter,
   signal?: AbortSignal,
   dropsUndecided = false,
-  streaks: IdleWatchlistStreakPlan = NO_WATCH_STREAKS,
 ): AsyncGenerator<
   SchedulerEffect,
   { selection: SnapshotSelectionResult; supplemental?: SupplementalWatchTarget },
@@ -1200,14 +1054,7 @@ async function* selectWatchSources(
   const currentSource: string | undefined =
     previous.status !== "watching"
       ? undefined
-      : (previous.supplementalWatch?.id
-        ?? (previous.campaignId
-          ? "drops"
-          : previous.channel
-              && streaks.prioritized.includes(previous.channel.username.toLowerCase())
-              && streaks.verdict(previous.channel) === "pending"
-            ? "watch_streaks"
-            : "watchlist"));
+      : (previous.supplementalWatch?.id ?? (previous.campaignId ? "drops" : "watchlist"));
   let pastDrops = false;
   for (const source of normalizeWatchSourcePriority(
     platform,
@@ -1216,22 +1063,17 @@ async function* selectWatchSources(
     signal?.throwIfAborted();
     if (pastDrops && dropsUndecided && source !== currentSource) continue;
     if (source === "drops") pastDrops = true;
-    if (source === "drops" || source === "watchlist" || source === "watch_streaks") {
+    if (source === "drops" || source === "watchlist") {
       try {
         const resolved = await resolveOrdinary(source);
-        // A watchlist source resolves to a fallback only for a row it chose.
         const resolvedSource =
           resolved.decision.action === "watch"
             ? "drops"
             : resolved.decision.action === "fallback"
-              ? source === "watch_streaks"
-                ? "watch_streaks"
-                : "watchlist"
+              ? "watchlist"
               : undefined;
         if (resolvedSource === source) return { selection: resolved };
-        // An empty Watch streaks source does not explain the idle state; the
-        // other ordinary sources do.
-        if (source !== "watch_streaks" || !ordinary) ordinary = resolved;
+        ordinary = resolved;
       } catch (error) {
         signal?.throwIfAborted();
         if (authHealthFromError(error)) throw error;
@@ -1310,8 +1152,6 @@ export interface SnapshotSelectionInput {
   signal?: AbortSignal;
   previousBackoff?: CampaignSearchBackoff;
   bypassBackoff?: boolean;
-  // The same watch-streak plan the tick would build from this state (#897).
-  watchStreaks?: IdleWatchlistStreakPlan;
 }
 
 function stableHash(value: unknown): string {
@@ -1403,7 +1243,6 @@ export async function selectWatchTargetFromSnapshot({
   signal,
   previousBackoff,
   bypassBackoff = false,
-  watchStreaks = NO_WATCH_STREAKS,
 }: SnapshotSelectionInput): Promise<SnapshotSelectionResult> {
   const campaigns = preserveClaimedRewards(
     snapshot.campaigns.map(({ campaign }) => campaign),
@@ -1440,7 +1279,6 @@ export async function selectWatchTargetFromSnapshot({
     selectionAdapterFromDiscoverySnapshot(snapshot, previous),
     signal,
     true,
-    watchStreaks,
   );
   if (mayReuseBackoff) {
     return { ...result, backoff: previousBackoff, backoffSkippedMs: retryAt - Date.now() };
@@ -1633,9 +1471,6 @@ export interface PlatformTickCapabilities {
   watchTabs: boolean;
   claimChallenges: boolean;
   claimChannelPoints: boolean;
-  // The host can observe a watch-streak payout (#897). Without it maintained
-  // Watchlist rows are skipped as unavailable.
-  observeWatchStreaks?: boolean;
 }
 
 export interface SchedulerTickDiscovery {
@@ -1871,10 +1706,6 @@ export async function* decidePlatformTick(
   // out, disabled) must still be able to recover from an open breaker.
   // Overwritten below as the tick learns what actually happened.
   let observation: CriticalHealthObservation = neutralObservation();
-  // Whether this tick observed the watch for streak accrual. A tick that took
-  // any other exit drops the observation stamp, so the time it skipped (a
-  // pause, a backoff, signed out) never counts as watching on the next one.
-  let streakObserved = false;
   // Runs in the `finally` below, so every exit — early return, thrown error, or
   // normal completion — reaches the detector exactly once.
   const applyObservation = (): void => {
@@ -2252,59 +2083,6 @@ export async function* decidePlatformTick(
       return;
     }
 
-    // Watch streaks (#897): what the last tick watched accrues first, so the
-    // selection below already sees an attempt whose budget just ran out.
-    const observeWatchStreaks = capabilities.observeWatchStreaks === true;
-    const maintainedStreaks = watchStreakChannelsFor(settings, platform);
-    if (maintainedStreaks.length > 0 || tick.state.watchStreaks?.[platform]) {
-      const health = tick.state.authHealth[platform];
-      const before = watchStreakStateFor(tick.state, platform);
-      const streaks = accrueWatchStreak(before, {
-        session: previous,
-        accountId: health.status === "healthy" ? health.accountId : undefined,
-        maintained: new Set(observeWatchStreaks ? maintainedStreaks : []),
-        healthy: isSessionHealthy(previous),
-        settling:
-          isWithinPlaybackGrace(previous)
-          || (previous.watchMode === "tabless" && !previous.lastHeartbeatAt),
-        paused: false,
-        now: Date.now(),
-        policy: watchStreakPolicy(settings, platform),
-      });
-      for (const attempt of streaks.attempts) {
-        const key = watchStreakAttemptKey(attempt);
-        const earlier = before.attempts.find((entry) => watchStreakAttemptKey(entry) === key);
-        if (
-          attempt.outcome === "pending"
-          && attempt.retryAt
-          && attempt.retryAt !== earlier?.retryAt
-        ) {
-          emitDiagnostic(
-            emit,
-            platform,
-            "info",
-            `Watch streak on ${attempt.username} stopped playing; trying again after ${attempt.retryAt}`,
-          );
-          continue;
-        }
-        if (attempt.outcome !== "not_confirmed" && attempt.outcome !== "playback_failed") continue;
-        if (earlier && earlier.outcome !== "pending") continue;
-        emit({
-          category: "activity",
-          code: "watch_streak_ended",
-          level: "info",
-          platform,
-          data: { channel: attempt.username, outcome: attempt.outcome },
-        });
-      }
-      tick.state.watchStreaks = {
-        ...tick.state.watchStreaks,
-        [platform]: pruneWatchStreaks(streaks, Date.now()),
-      };
-      streakObserved = true;
-    }
-    const streakPlan = watchStreakPlan(platform, settings, tick.state, observeWatchStreaks);
-
     const selectionStartedAt = Date.now();
     const retentionCampaigns = discoveryFailed
       ? [
@@ -2344,32 +2122,21 @@ export async function* decidePlatformTick(
               selectionView,
               signal,
               false,
-              streakPlan,
             ))
           );
         }
 
         // Keep the established subscription-only fallback suppression when
         // Drops precedes Idle. An explicit Watchlist-first order remains eligible.
-        // An opted-in watch streak is never suppressed.
         const idleSuppressed =
-          source === "watchlist"
-          && sourceOrder.indexOf("drops") < sourceOrder.indexOf("watchlist")
+          sourceOrder.indexOf("drops") < sourceOrder.indexOf("watchlist")
           && onlySubscriptionCampaigns(campaigns, settings);
         let candidatesChecked = 0;
         const idle = idleSuppressed
           ? undefined
-          : await chooseWatchlistSourceDecision(
-              source,
-              platform,
-              settings,
-              selectionView,
-              streakPlan,
-              signal,
-              () => {
-                candidatesChecked += 1;
-              },
-            );
+          : await chooseIdleWatchlistDecision(platform, settings, selectionView, signal, () => {
+              candidatesChecked += 1;
+            });
         let decision: WatchDecision = idle ?? {
           platform,
           action: "idle",
@@ -2398,7 +2165,6 @@ export async function* decidePlatformTick(
       emit,
       signal,
       discoveryDiscarded,
-      streakPlan,
     );
     let { decision } = selection;
     if (discoveryDiscarded && decision.action === "idle") {
@@ -2456,44 +2222,6 @@ export async function* decidePlatformTick(
         "debug",
         `Switching watch target (${shouldKeep.reason}); ${signalName} ${signalState}`,
       );
-    }
-    if (streakPlan.maintained.length > 0) {
-      const live = new Map<string, ChannelCandidate>();
-      for (const username of streakPlan.maintained) {
-        const candidate = fallbackChannel(platform, username);
-        const check = await selectionView.checkChannel(candidate, { signal });
-        if (check.live && check.categoryMatches)
-          live.set(username, channelFromCheck(candidate, check));
-      }
-      const health = tick.state.authHealth[platform];
-      const accountId = health.status === "healthy" ? health.accountId : undefined;
-      const watching = decision.action === "idle" ? undefined : decision.channel;
-      const streaks = openWatchStreakAttempt(watchStreakStateFor(tick.state, platform), {
-        channel: watching,
-        accountId,
-        maintained: new Set(observeWatchStreaks ? streakPlan.maintained : []),
-        now: Date.now(),
-      });
-      tick.state.watchStreaks = {
-        ...tick.state.watchStreaks,
-        [platform]: {
-          ...streaks,
-          observerAvailable: observeWatchStreaks,
-          rows: watchStreakRowStatuses(
-            streakPlan,
-            streaks,
-            accountId,
-            observeWatchStreaks,
-            live,
-            watching,
-          ),
-        },
-      };
-    } else if (tick.state.watchStreaks?.[platform]?.rows) {
-      tick.state.watchStreaks = {
-        ...tick.state.watchStreaks,
-        [platform]: { ...watchStreakStateFor(tick.state, platform), rows: undefined },
-      };
     }
     const decisionChanged =
       previous.campaignId !== decision.campaign?.id
@@ -2785,12 +2513,6 @@ export async function* decidePlatformTick(
       `Tick failed from status "${previous.status}" (error #${errorChecks}); ${failureDetail}`,
     );
   } finally {
-    if (!streakObserved && tick.state.watchStreaks?.[platform]?.observing) {
-      tick.state.watchStreaks = {
-        ...tick.state.watchStreaks,
-        [platform]: { ...watchStreakStateFor(tick.state, platform), observing: undefined },
-      };
-    }
     applyObservation();
   }
 }
@@ -3266,7 +2988,7 @@ export function isPlaybackTelemetryHealthy(
   return telemetry.videoCount > 0 && telemetry.playingVideoCount > 0;
 }
 
-function isPlaybackHealthy(session: WatchSession): boolean {
+export function isPlaybackHealthy(session: WatchSession): boolean {
   const playback = session.playback;
   if (!playback) return false;
   if (isTimestampStale(playback.checkedAt, PLAYBACK_TELEMETRY_MAX_AGE_MS, Date.now())) return false;

@@ -5,7 +5,8 @@ import type {
   SchedulerState,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
-import { autoClaimChannelPointsFor, watchStreakChannelsFor } from "@lurkloot/shared/settings";
+import { autoClaimChannelPointsFor } from "@lurkloot/shared/settings";
+import { keepsAnyWatchStreak, watchStreakChoiceFor } from "@lurkloot/shared/watchStreaks";
 import { twitchExtensionProvider } from "../extensions/registry";
 import { pausedForManualWatch, recentManualWatch } from "../core/manualWatch";
 import type { PlatformAdapter } from "../platforms/adapter";
@@ -16,11 +17,6 @@ import type {
   PointsEarnedNotice,
   WatchStreakNotice,
 } from "../core/channelPointsPush";
-import {
-  recordWatchStreakCredit,
-  watchStreakPolicy,
-  watchStreakStateFor,
-} from "../core/watchStreaks";
 import { TWITCH_CHANNEL_POINTS_ALARM_NAME } from "./constants";
 import { requestedAdapterSettings } from "./adapterSettings";
 import { type ControllerSlices, lateBound } from "./context";
@@ -142,7 +138,7 @@ export const TWITCH_CHANNEL_POINTS_JOBS: Readonly<Record<string, BackgroundJob>>
 // effect and the one-minute job. Their state is this service's own.
 export function createChannelPoints<S extends EngineSettings>(
   ports: BackgroundHostPorts<S>,
-  transaction: Pick<StateTransaction<S>, "commit" | "onCommit" | "onTickConcluded">,
+  transaction: Pick<StateTransaction<S>, "onCommit" | "onTickConcluded">,
   { lifecycleSlice }: Pick<ControllerSlices<S>, "lifecycleSlice">,
   calls: Pick<
     ControllerCalls<S>,
@@ -152,6 +148,7 @@ export function createChannelPoints<S extends EngineSettings>(
     | "withEventCollector"
     | "trackBackgroundWork"
     | "tickInBackground"
+    | "recordWatchStreakPayout"
   >,
 ): Pick<
   ControllerCalls<S>,
@@ -163,7 +160,6 @@ export function createChannelPoints<S extends EngineSettings>(
   | "stopTwitchChannelPointsPushAndReport"
   | "stopTwitchChannelPointsPushInBackground"
   | "twitchChannelPointsPushEpoch"
-  | "twitchChannelPointsPushAvailable"
   | "registerTwitchChannelPointsEffects"
   | "runTwitchChannelPointsClaim"
 > {
@@ -174,6 +170,7 @@ export function createChannelPoints<S extends EngineSettings>(
     withEventCollector,
     trackBackgroundWork,
     tickInBackground,
+    recordWatchStreakPayout,
   } = lateBound(calls);
   // The Hermes observer: the channel-points topic and, since #759, the watched
   // channel's playback topic. A failed start stops and clears it, so the next
@@ -347,15 +344,14 @@ export function createChannelPoints<S extends EngineSettings>(
   }
 
   // Watch-streak payouts (#897) arrive on the channel-points topic, which is
-  // followed for them whenever a maintained row exists, whatever the claim
-  // settings say. Observing never claims.
+  // followed for them while any streak is kept, whatever the claim settings say. Observing never claims.
   function streaksWanted(settings: EngineSettings, state: SchedulerState): boolean {
     const health = state.authHealth.twitch;
     return (
       settings.platform.twitch.enabled
       && health.status === "healthy"
       && health.accountId !== undefined
-      && watchStreakChannelsFor(settings, "twitch").length > 0
+      && keepsAnyWatchStreak(watchStreakChoiceFor(settings, "twitch"))
     );
   }
 
@@ -454,10 +450,9 @@ export function createChannelPoints<S extends EngineSettings>(
     controller: ChannelPointsPushController,
     settings: EngineSettings,
     claims: boolean,
-    streaks: boolean,
     emit: EventEmitter,
   ): void {
-    if (controller.watchStreaksAvailable !== false) return;
+    if (controller.pointsAvailable !== false) return;
     const previousLevel = pushAvailabilityReports.get(controller);
     if (previousLevel === "warn") return;
     const requestedClaims =
@@ -465,90 +460,17 @@ export function createChannelPoints<S extends EngineSettings>(
       && requestedAdapterSettings("twitch", settings, ports.capabilities).some(
         ({ entry }) => entry.field === "channelPointsPushClaim",
       );
-    const level = streaks || requestedClaims ? "warn" : "debug";
+    const level = requestedClaims ? "warn" : "debug";
     if (level === previousLevel) return;
     // A settings change can promote a previous debug report to a warning.
     pushAvailabilityReports.set(controller, level);
-    const detail = streaks
-      ? " Watch streaks are paused until the points subscription is confirmed."
-      : requestedClaims
-        ? " Channel-point bonus claims will use polling."
-        : "";
+    const detail = requestedClaims ? " Channel-point bonus claims will use polling." : "";
     emit({
       category: "diagnostic",
       platform: "twitch",
       level,
       message: `Twitch channel-points push is unavailable after repeated connection failures.${detail}`,
     });
-  }
-
-  // Commits a payout against the attempt it belongs to, re-checked against the
-  // latest stored state: a payout for an account no longer signed in, or one
-  // no attempt can be attributed to, changes nothing. A tick that was running
-  // meanwhile merges its attempts forward and cannot undo it.
-  function handleWatchStreakNotice(
-    controller: ChannelPointsPushController,
-    notice: WatchStreakNotice,
-  ): void {
-    if (push.current !== controller || lifecycleSlice.controllerShutdown) return;
-    const run = withEventCollector(async (emit, events) => {
-      try {
-        let ended: { username: string } | undefined;
-        const policy = watchStreakPolicy(await ports.storage.loadSettings(), "twitch");
-        const result = await transaction.commit(
-          ["twitch"],
-          () => push.current === controller && !lifecycleSlice.controllerShutdown,
-          (latest) => {
-            const health = latest.authHealth.twitch;
-            if (health.status !== "healthy" || health.accountId !== notice.userId) return undefined;
-            const recorded = recordWatchStreakCredit(
-              watchStreakStateFor(latest, "twitch"),
-              {
-                accountId: notice.userId,
-                channelId: notice.channelId,
-                at: notice.at,
-              },
-              policy,
-            );
-            if (!recorded) return undefined;
-            ended = { username: recorded.attempt.username };
-            return {
-              ...latest,
-              watchStreaks: { ...latest.watchStreaks, twitch: recorded.state },
-            };
-          },
-        );
-        if (result.status !== "accepted" || !ended) {
-          emit({
-            category: "diagnostic",
-            platform: "twitch",
-            level: "debug",
-            message: `Twitch watch-streak payout on channel ${notice.channelId} matched no running attempt`,
-          });
-          return;
-        }
-        emit({
-          category: "activity",
-          code: "watch_streak_ended",
-          level: "info",
-          platform: "twitch",
-          data: { channel: ended.username, outcome: "credited" },
-        });
-        tickInBackground(["twitch"], "watch_streak_credited");
-      } finally {
-        drainPushEvents(emit);
-        await reportBestEffort(events);
-      }
-    });
-    trackBackgroundWork(
-      run.catch((error) => {
-        diagnosticEvent(
-          "warn",
-          `Twitch watch-streak payout could not be recorded: ${errorMessage(error)}`,
-          "twitch",
-        );
-      }),
-    );
   }
 
   // A stream-down for the watched channel checks it once the stream query has
@@ -604,7 +526,7 @@ export function createChannelPoints<S extends EngineSettings>(
       since,
       emit,
       start: (controller) => {
-        reportPersistentPushFailure(controller, settings, claims, streaks, emit);
+        reportPersistentPushFailure(controller, settings, claims, emit);
         return controller.start({
           ...(claims
             ? {
@@ -616,8 +538,10 @@ export function createChannelPoints<S extends EngineSettings>(
             : {}),
           ...(streaks
             ? {
-                onWatchStreakEarned: (notice: WatchStreakNotice) =>
-                  handleWatchStreakNotice(controller, notice),
+                onWatchStreakEarned: (notice: WatchStreakNotice) => {
+                  if (push.current !== controller) return;
+                  recordWatchStreakPayout("twitch", notice);
+                },
               }
             : {}),
           ...(points
@@ -664,10 +588,6 @@ export function createChannelPoints<S extends EngineSettings>(
   // Read where the state the push follows is committed, under its lock.
   function twitchChannelPointsPushEpoch(): number {
     return push.epoch;
-  }
-
-  function twitchChannelPointsPushAvailable(adapter: PlatformAdapter): boolean {
-    return push.observerFor(adapter.channelPointsPushRevision)?.watchStreaksAvailable ?? true;
   }
 
   // After a Twitch tick commits (#695), with no lock held: the push follows
@@ -876,7 +796,6 @@ export function createChannelPoints<S extends EngineSettings>(
     stopTwitchChannelPointsPushAndReport,
     stopTwitchChannelPointsPushInBackground,
     twitchChannelPointsPushEpoch,
-    twitchChannelPointsPushAvailable,
     registerTwitchChannelPointsEffects,
     runTwitchChannelPointsClaim,
   };

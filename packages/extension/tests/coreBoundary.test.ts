@@ -76,18 +76,48 @@ describe("@lurkloot/core browser-free boundary", () => {
 
   // The streak lane serves any adapter with a WatchStreakSource (#1272). What a
   // platform does differently belongs in its source.
-  it("names no platform in the streak lane", () => {
-    const lane = readFileSync(join(coreSrc, "background/watchStreakLane.ts"), "utf8");
-    expect(lane).not.toMatch(/twitch|kick/i);
+  it.each(["background/watchStreakLane.ts", "core/watchStreaks.ts", "core/watchCreditSlots.ts"])(
+    "names no platform in %s",
+    (file) => {
+      expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+    },
+  );
+
+  it("writes streak state only from the streak lane", () => {
+    const users = (key: RegExp) =>
+      tsFiles(coreSrc)
+        .filter((file) => key.test(readFileSync(file, "utf8")))
+        .map((file) => file.slice(coreSrc.length + 1))
+        .filter((file) => !file.startsWith("platforms/"))
+        .sort();
+    // platformState.ts only classifies the keys for merging, defaults.ts restores
+    // the stored one, and adapterSettings.ts names the adapter feature. The
+    // platforms only offer a source: they read and send, and write nothing.
+    expect(users(/watchStreakLists/)).toEqual([
+      "background/platformState.ts",
+      "background/watchStreakLane.ts",
+    ]);
+    expect(users(/watchStreaks:/)).toEqual([
+      "background/adapterSettings.ts",
+      "background/platformState.ts",
+      "background/watchStreakLane.ts",
+      "core/defaults.ts",
+    ]);
   });
 
-  it("writes the streak list only from the streak lane", () => {
-    const users = tsFiles(coreSrc)
-      .filter((file) => readFileSync(file, "utf8").includes("watchStreakLists"))
-      .map((file) => file.slice(coreSrc.length + 1))
-      .sort();
-    // platformState.ts only classifies the key for merging.
-    expect(users).toEqual(["background/platformState.ts", "background/watchStreakLane.ts"]);
+  it("keeps the scheduler out of watch streaks", () => {
+    expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(/streak/i);
+  });
+
+  // A request that retried integrity could open a page to get a token.
+  it("sends every watch streak request as a plain attempt", () => {
+    const source = readFileSync(join(coreSrc, "platforms/twitch/index.ts"), "utf8");
+    for (const name of ["findStreakStreams", "sendStreakWatchEvent", "readWatchStreaks"]) {
+      const start = source.indexOf(`private async ${name}(`);
+      expect(start, name).toBeGreaterThan(0);
+      const method = source.slice(start, source.indexOf("\n  }\n", start));
+      expect(method, name).not.toMatch(/gqlWithIntegrityRetry|readWithIntegrityRetry/);
+    }
   });
 
   it("never imports a message catalog, so diagnostics cannot become localized", () => {

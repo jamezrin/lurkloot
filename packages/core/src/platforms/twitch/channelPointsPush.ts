@@ -36,7 +36,7 @@ export interface TwitchChannelPointsPushDeps {
   getAuthToken: () => Promise<string | undefined>;
   resolveUserId: () => Promise<string | undefined>;
   clientId?: string;
-  // Headless hosts can suspend streaks and slow retries if push stays down.
+  // Headless hosts can report it and slow retries if push stays down.
   extendedReconnectBackoff?: boolean;
   scheduleReconnect?: (callback: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
   cancelReconnect?: (timer: ReturnType<typeof setTimeout>) => void;
@@ -70,7 +70,7 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
   // watched channel changes or the socket reconnects.
   private readonly refusedTopics = new Set<string>();
   private reconnectAttempt = 0;
-  private streaksSuspended = false;
+  private pointsSuspended = false;
   private readonly extendedReconnectBackoff: boolean;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private keepAliveTimer?: ReturnType<typeof setTimeout>;
@@ -114,8 +114,8 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     );
   }
 
-  get watchStreaksAvailable(): boolean {
-    return !this.streaksSuspended;
+  get pointsAvailable(): boolean {
+    return !this.pointsSuspended;
   }
 
   // Starts the connection, or updates what a running one follows. A callback
@@ -153,7 +153,7 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     this.userId = undefined;
     this.owners = {};
     this.refusedTopics.clear();
-    this.streaksSuspended = false;
+    this.pointsSuspended = false;
     await this.closing;
   }
 
@@ -416,7 +416,7 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     }
     subscription.confirmed = true;
     const pointsConfirmed = subscription.topic === this.pointsTopic();
-    if (pointsConfirmed) this.streaksSuspended = false;
+    if (pointsConfirmed) this.pointsSuspended = false;
     if (pointsConfirmed || !this.extendedReconnectBackoff || !this.wantsPointsTopic())
       this.reconnectAttempt = 0;
     if (subscription.topic.startsWith(TWITCH_PLAYBACK_TOPIC_PREFIX)) {
@@ -583,7 +583,7 @@ export class TwitchChannelPointsPushController implements ChannelPointsPushContr
     this.reconnectAttempt += 1;
     const prolongedFailure =
       this.extendedReconnectBackoff && this.reconnectAttempt >= PUSH_FAILURE_THRESHOLD;
-    if (prolongedFailure) this.streaksSuspended = true;
+    if (prolongedFailure) this.pointsSuspended = true;
     const delayMs = prolongedFailure
       ? Math.min(
           PUSH_REPROBE_BASE_MS * 2 ** (this.reconnectAttempt - PUSH_FAILURE_THRESHOLD),

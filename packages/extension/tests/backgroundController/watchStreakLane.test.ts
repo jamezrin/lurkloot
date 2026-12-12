@@ -1,22 +1,30 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
-import type { SchedulerState, WatchStreakEntry, WatchStreakList } from "@lurkloot/shared/models";
+import type {
+  SchedulerState,
+  TwitchPlatformSettings,
+  WatchStreakEntry,
+  WatchStreakList,
+} from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import type { WatchStreakSource } from "@lurkloot/core/adapter";
+import type { TablessWatcherOptions, WatchStreakSource } from "@lurkloot/core/adapter";
 import { WATCH_STREAK_ALARM_NAME } from "@lurkloot/core/controller";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { DEFAULT_STATE } from "../../src/core/storage";
 import {
   allDiagnostics,
+  channel,
   deferred,
+  fakeTablessWatcher,
   farming,
   harness,
   notFarming,
 } from "../helpers/backgroundController";
 
 // The streak lane (#1272): its own job reads the platform's list of the
-// account's watch streaks. No tick waits on it, and only it writes the list.
+// account's watch streaks and sends the watch events that keep them. No tick
+// waits on it, and only it writes streak state.
 
 type Env = ReturnType<typeof harness>;
 type Read = Awaited<ReturnType<WatchStreakSource["read"]>>;
@@ -52,13 +60,22 @@ function stored(list: Partial<WatchStreakList> = {}): Partial<SchedulerState> {
   };
 }
 
-// The adapter's streak source with a stubbed read.
+const LIMITS = { creditedChannels: 2, confirmAfterEvents: 4 };
+
+// The adapter's streak source with a stubbed read that nothing can be sent for.
 function stubRead(
   env: Env,
   read: () => Promise<Read> = async () => ({ accountId: "42", entries: [entry("dano")] }),
 ) {
   const stub = vi.fn(read);
-  Object.assign(env.twitch, { watchStreaks: { read: stub } satisfies WatchStreakSource });
+  Object.assign(env.twitch, {
+    watchStreaks: {
+      limits: LIMITS,
+      read: stub,
+      findStreams: async () => [],
+      sendEvent: async () => undefined,
+    } satisfies WatchStreakSource,
+  });
   return stub;
 }
 
@@ -311,5 +328,485 @@ describe("Watch streak job", () => {
     }
 
     expect(read).toHaveBeenCalledTimes(36);
+  });
+});
+
+// A Twitch that counts a streak after so many events on a live channel.
+describe("Keeping watch streaks", () => {
+  const START = Date.parse("2026-12-12T12:00:00Z");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: START, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  interface Streak {
+    login: string;
+    count: number;
+    countedAt?: string;
+    live?: boolean;
+    // Events Twitch wants before it counts the stream. Infinity never counts.
+    countsAfter?: number;
+  }
+
+  function keeping(
+    streaks: Streak[],
+    {
+      twitch = { watchStreakDefault: "all" },
+      initialState = {},
+      onSend = async () => undefined,
+      settings = {},
+    }: {
+      twitch?: Partial<TwitchPlatformSettings>;
+      initialState?: Partial<SchedulerState>;
+      onSend?: (login: string) => Promise<void>;
+      settings?: Partial<typeof DEFAULT_SETTINGS>;
+    } = {},
+  ) {
+    const base = farming({ ...DEFAULT_SETTINGS, ...settings });
+    const env = harness(
+      {
+        ...base,
+        platform: {
+          ...base.platform,
+          twitch: { ...base.platform.twitch, watchlistChannels: [], ...twitch },
+        },
+      },
+      { initialState: state(initialState) },
+    );
+    const sends: Array<{ login: string; minute: number }> = [];
+    const events = new Map<string, number>();
+    const counted = new Set<string>();
+    const server = streaks.map((streak) => ({ live: true, countsAfter: 4, ...streak }));
+    const stream = { broadcastId: "b1" };
+    const source = {
+      limits: LIMITS,
+      read: vi.fn(async () => ({
+        accountId: "42",
+        entries: server
+          .filter(({ count, login }) => count > 0 || counted.has(login))
+          .map(({ login, count, countedAt, live }) => ({
+            channelId: `${login}-id`,
+            login,
+            count,
+            ...(countedAt ? { countedAt } : {}),
+            due: !counted.has(login),
+            ...(live ? { stream } : {}),
+          })),
+      })),
+      findStreams: vi.fn(async (wanted: readonly string[]) =>
+        server
+          .filter(({ login, live }) => live && wanted.includes(login))
+          .map(({ login }) => ({ login, channelId: `${login}-id`, stream })),
+      ),
+      sendEvent: vi.fn(async ({ login }: WatchStreakEntry) => {
+        sends.push({ login, minute: (Date.now() - START) / 60_000 });
+        await onSend(login);
+        const total = (events.get(login) ?? 0) + 1;
+        events.set(login, total);
+        const streak = server.find((candidate) => candidate.login === login)!;
+        if (total === streak.countsAfter) {
+          streak.count += 1;
+          streak.countedAt = new Date(Date.now()).toISOString();
+          counted.add(login);
+        }
+      }),
+    } satisfies WatchStreakSource;
+    Object.assign(env.twitch, { watchStreaks: source });
+    const minutes = async (count: number, each?: () => void) => {
+      for (let minute = 0; minute < count; minute += 1) {
+        each?.();
+        await runJob(env);
+        vi.setSystemTime(Date.now() + 60_000);
+      }
+    };
+    const activity = () =>
+      env.reportEvents.mock.calls
+        .flatMap(([reported]) => reported)
+        .filter((event) => event.category === "activity" && event.code === "watch_streak_ended")
+        .map((event) => ("data" in event ? event.data : undefined));
+    return { env, server, source, sends, minutes, activity };
+  }
+
+  // Whatever the situation: two channels in any minute, one channel never twice.
+  function expectWithinLimits(sends: ReadonlyArray<{ login: string; minute: number }>): void {
+    for (const { login, minute } of sends) {
+      const window = sends.filter((other) => other.minute <= minute && minute - other.minute < 1);
+      expect(new Set(window.map((other) => other.login)).size).toBeLessThanOrEqual(2);
+      expect(window.filter((other) => other.login === login)).toHaveLength(1);
+    }
+  }
+
+  const watchingInTab = (login: string, playing = true): Partial<SchedulerState> => ({
+    sessions: {
+      ...structuredClone(DEFAULT_STATE).sessions,
+      twitch: {
+        platform: "twitch",
+        status: "watching",
+        offlineChecks: 0,
+        tabId: 10,
+        channel: channel("twitch", { username: login, channelId: `${login}-id` }),
+        playback: {
+          platform: "twitch",
+          checkedAt: new Date(START + 365 * 24 * 60 * 60_000).toISOString(),
+          videoCount: 1,
+          mutedVideoCount: 0,
+          unmutedVideoCount: 1,
+          playingVideoCount: playing ? 1 : 0,
+          blockedPlaybackCount: 0,
+          documentHidden: true,
+        },
+      },
+    },
+  });
+
+  it("sends for two channels at a time, the highest count first, until each is counted", async () => {
+    const { sends, minutes, activity, env } = keeping([
+      { login: "small", count: 1 },
+      { login: "big", count: 70 },
+      { login: "middle", count: 12 },
+      { login: "offline", count: 99, live: false },
+    ]);
+    await minutes(30);
+
+    const first = (login: string) => sends.findIndex((send) => send.login === login);
+    expect(first("big")).toBe(0);
+    expect(first("middle")).toBe(1);
+    expect(sends.filter(({ login }) => login === "small").length).toBeGreaterThanOrEqual(4);
+    expect(first("offline")).toBe(-1);
+    expectWithinLimits(sends);
+    expect(activity()).toEqual([
+      { channel: "big", outcome: "credited" },
+      { channel: "middle", outcome: "credited" },
+      { channel: "small", outcome: "credited" },
+    ]);
+    // Nothing more is sent once they are counted.
+    const total = sends.length;
+    await minutes(60);
+    expect(sends).toHaveLength(total);
+    expect(env.state.watchStreaks?.twitch?.history).toMatchObject({ big: expect.anything() });
+  });
+
+  it("reads the list every minute while a streak is about to be counted", async () => {
+    const { source, minutes } = keeping([{ login: "a", count: 3, countsAfter: 6 }]);
+    await minutes(4);
+    expect(source.read).toHaveBeenCalledTimes(1);
+    await minutes(4);
+    expect(source.read.mock.calls.length).toBeGreaterThanOrEqual(4);
+    await minutes(10);
+    // Counted: back to every five minutes.
+    expect(source.read.mock.calls.length).toBeLessThanOrEqual(8);
+  });
+
+  it("stops after three rounds on a channel Twitch never counts, over twelve hours", async () => {
+    const { sends, minutes, activity, env } = keeping([
+      { login: "never", count: 3, countsAfter: Infinity },
+    ]);
+    await minutes(12 * 60);
+    expect(sends).toHaveLength(45);
+    expect(activity()).toEqual([{ channel: "never", outcome: "not_confirmed" }]);
+    expect(env.state.authHealth.twitch.status).toBe("healthy");
+    expect(env.state.sessions).toEqual(state().sessions);
+  });
+
+  it("counts rejected events as tries and reports them as debug diagnostics only", async () => {
+    const { sends, minutes, env } = keeping([{ login: "a", count: 3 }], {
+      onSend: async () => {
+        throw new SafeFetchError({ kind: "authentication_rejected", status: 401 });
+      },
+    });
+    await minutes(12 * 60);
+    expect(sends).toHaveLength(45);
+    const failed = allDiagnostics(env).filter(({ message }) =>
+      message.includes("Watch streak event for a failed"),
+    );
+    expect(failed).toHaveLength(45);
+    expect(new Set(failed.map(({ level }) => level))).toEqual(new Set(["debug"]));
+    expect(env.state.authHealth).toEqual(state().authHealth);
+    expect(env.deps.openWatchTab).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing by default", async () => {
+    const { sends, minutes, source } = keeping([{ login: "a", count: 3 }], { twitch: {} });
+    await minutes(20);
+    expect(sends).toEqual([]);
+    expect(source.read).toHaveBeenCalled();
+  });
+
+  it("starts a first streak on a kept Watchlist channel, and only there", async () => {
+    const { sends, minutes, source, activity } = keeping(
+      [
+        { login: "new", count: 0 },
+        { login: "stranger", count: 0 },
+      ],
+      {
+        twitch: {
+          watchStreakDefault: "watchlist",
+          watchStreakChannels: ["stranger"],
+          watchlistChannels: ["new", "off"],
+          watchStreakIgnoredChannels: ["off"],
+        },
+      },
+    );
+    await minutes(12);
+    expect(source.findStreams.mock.calls[0]?.[0]).toEqual(["new"]);
+    expect(new Set(sends.map(({ login }) => login))).toEqual(new Set(["new"]));
+    expect(activity()).toEqual([{ channel: "new", outcome: "credited" }]);
+  });
+
+  it("keeps the streaks it read when the Watchlist check fails", async () => {
+    const { sends, minutes, source } = keeping([{ login: "a", count: 3 }], {
+      twitch: { watchStreakDefault: "all", watchlistChannels: ["new"] },
+    });
+    source.findStreams.mockRejectedValue(new Error("offline"));
+    await minutes(3);
+    expect(sends.map(({ login }) => login)).toEqual(["a", "a", "a"]);
+  });
+
+  it("stops sending on a list older than fifteen minutes", async () => {
+    const { sends, minutes, source } = keeping([{ login: "a", count: 3, countsAfter: Infinity }]);
+    await minutes(1);
+    source.read.mockRejectedValue(new Error("offline"));
+    await minutes(60);
+    expect(Math.max(...sends.map(({ minute }) => minute))).toBeLessThan(15);
+  });
+
+  it.each<[string, Parameters<typeof keeping>[1]]>([
+    [
+      "the user closed the watch tab",
+      {
+        initialState: {
+          manualClosePause: {
+            twitch: { platform: "twitch", closedAt: new Date(START).toISOString() },
+          },
+        },
+      },
+    ],
+    [
+      "a scheduled pause is on",
+      {
+        settings: {
+          watchPauseSchedule: { enabled: true, start: "10:00", end: "14:00", timeZone: "UTC" },
+        },
+      },
+    ],
+  ])("sends nothing while %s, and still reads the list", async (_name, options) => {
+    const { sends, minutes, source } = keeping([{ login: "a", count: 3 }], {
+      twitch: { watchStreakDefault: "all" },
+      ...options,
+    });
+    await minutes(10);
+    expect(sends).toEqual([]);
+    expect(source.read).toHaveBeenCalled();
+  });
+
+  it("leaves one place to a playing tab", async () => {
+    const { sends, minutes } = keeping(
+      [
+        { login: "a", count: 9 },
+        { login: "b", count: 5 },
+      ],
+      { initialState: watchingInTab("farmed") },
+    );
+    await minutes(3);
+    expect(sends.map(({ login }) => login)).toEqual(["a", "a", "a"]);
+  });
+
+  it("lets a playing tab earn its own channel's streak, and counts its minutes", async () => {
+    const { sends, minutes, env } = keeping([{ login: "farmed", count: 9 }], {
+      initialState: watchingInTab("farmed"),
+    });
+    await minutes(3);
+    expect(sends).toEqual([]);
+    expect(env.state.watchStreaks?.twitch?.attempts[0]?.sent ?? 0).toBe(0);
+    env.state.sessions.twitch.playback!.checkedAt = new Date(Date.now()).toISOString();
+    await runJob(env);
+    expect(env.state.watchStreaks?.twitch?.attempts).toEqual([
+      expect.objectContaining({ username: "farmed", sent: 1 }),
+    ]);
+  });
+
+  it("steps aside for what the user plays, with Pause on manual watch off", async () => {
+    const { sends, minutes, env } = keeping(
+      [
+        { login: "a", count: 9 },
+        { login: "b", count: 5 },
+      ],
+      { settings: { pauseOnManualWatch: false } },
+    );
+    const play = (tabId: number, login: string) =>
+      env.controller.handleMessage(
+        {
+          type: "playbackTelemetry",
+          platform: "twitch",
+          telemetry: {
+            videoCount: 1,
+            mutedVideoCount: 0,
+            unmutedVideoCount: 1,
+            playingVideoCount: 1,
+            blockedPlaybackCount: 0,
+            // Playing in a background tab earns too.
+            documentHidden: true,
+          },
+        },
+        { tab: { id: tabId, url: `https://www.twitch.tv/${login}` } },
+      );
+    // Their own channel is theirs, and one place is left for the other.
+    await play(900, "a");
+    await minutes(1);
+    expect(sends.map(({ login }) => login)).toEqual(["b"]);
+    await play(900, "a");
+    await play(901, "c");
+    await minutes(1);
+    expect(sends).toHaveLength(1);
+    // Back to two once the user stops: b first, part way through its round.
+    vi.setSystemTime(Date.now() + 120_000);
+    await minutes(1);
+    expect(sends.slice(1).map(({ login }) => login)).toEqual(["b", "a"]);
+  });
+
+  describe("beside the tabless heartbeat", () => {
+    async function withHeartbeat(...args: Parameters<typeof keeping>) {
+      const lane = keeping(...args);
+      let options: TablessWatcherOptions | undefined;
+      lane.env.twitch.supportsTabless = true;
+      lane.env.twitch.createTablessWatcher = (given) => {
+        options = given;
+        return fakeTablessWatcher(async () => ({ ok: true, live: true })) as never;
+      };
+      return { ...lane, gate: () => options?.mayCreditPoints };
+    }
+    const tabless = (login: string): Partial<SchedulerState> => ({
+      sessions: {
+        ...structuredClone(DEFAULT_STATE).sessions,
+        twitch: {
+          platform: "twitch",
+          status: "watching",
+          watchMode: "tabless",
+          offlineChecks: 0,
+          channel: channel("twitch", { username: login, channelId: `${login}-id` }),
+        },
+      },
+    });
+
+    async function startHeartbeat(env: Env): Promise<void> {
+      await env.controller.runWatchHeartbeat();
+    }
+
+    it("holds the watched channel's points back while two streaks are due", async () => {
+      const { env, gate, minutes, sends } = await withHeartbeat(
+        [
+          { login: "a", count: 9 },
+          { login: "b", count: 5 },
+        ],
+        { settings: { tablessMode: true }, initialState: tabless("farmed") },
+      );
+      await startHeartbeat(env);
+      expect(gate()).toBeDefined();
+      await minutes(1);
+      expect(gate()!("farmed-id")).toBe(false);
+      await minutes(20);
+      expect(sends.length).toBeGreaterThanOrEqual(8);
+      // Both counted: the points event goes out again.
+      expect(gate()!("farmed-id")).toBe(true);
+    });
+
+    it("counts the heartbeat's own event for a due channel instead of sending another", async () => {
+      const { env, gate, minutes, sends } = await withHeartbeat(
+        [{ login: "farmed", count: 9, countsAfter: Infinity }],
+        { settings: { tablessMode: true }, initialState: tabless("farmed") },
+      );
+      await startHeartbeat(env);
+      for (let minute = 0; minute < 3; minute += 1) {
+        expect(gate()!("farmed-id")).toBe(true);
+        vi.setSystemTime(Date.now() + 30_000);
+        await runJob(env);
+        vi.setSystemTime(Date.now() + 30_000);
+      }
+      expect(sends).toEqual([]);
+      expect(env.state.watchStreaks?.twitch?.attempts[0]?.sent).toBe(3);
+      // The heartbeat stops sending its points event: the lane takes over.
+      vi.setSystemTime(Date.now() + 60_000);
+      await minutes(2);
+      expect(sends).toHaveLength(2);
+    });
+
+    it("starts from the stored events, so a restarted runtime sends no third channel", async () => {
+      const at = new Date(START - 20_000).toISOString();
+      const attempt = (login: string) => ({
+        accountId: "42",
+        channelId: `${login}-id`,
+        broadcastId: "b1",
+        username: login,
+        outcome: "pending" as const,
+        startCount: 9,
+        sent: 2,
+        lastSentAt: at,
+        startedAt: at,
+        updatedAt: at,
+      });
+      const { env, gate, minutes, sends } = await withHeartbeat(
+        [
+          { login: "a", count: 9 },
+          { login: "b", count: 9 },
+          { login: "c", count: 70 },
+        ],
+        {
+          settings: { tablessMode: true },
+          initialState: {
+            ...tabless("farmed"),
+            watchStreaks: { twitch: { attempts: [attempt("a"), attempt("b")] } },
+          },
+        },
+      );
+      await startHeartbeat(env);
+      expect(gate()!("farmed-id")).toBe(false);
+      await minutes(1);
+      expect(sends).toEqual([]);
+      await minutes(1);
+      expect(sends.map(({ login }) => login)).toEqual(["a", "b"]);
+    });
+  });
+
+  it("commits nothing to a tick's copy of the state", async () => {
+    const { env, minutes } = keeping([{ login: "a", count: 3, countsAfter: Infinity }]);
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({ status: "healthy", accountId: "42" });
+    const discovery = deferred<[]>();
+    vi.mocked(env.twitch.refreshCampaigns).mockImplementation(async () => discovery.promise);
+    const tick = env.controller.tick(["twitch"]);
+    await vi.waitFor(() => expect(env.twitch.refreshCampaigns).toHaveBeenCalled());
+    await minutes(3);
+    discovery.resolve([]);
+    await tick;
+    expect(env.state.watchStreaks?.twitch?.attempts[0]?.sent).toBe(3);
+  });
+
+  it("stores the event before it goes out", async () => {
+    const stored: Array<number | undefined> = [];
+    const lane = keeping([{ login: "a", count: 3 }], {
+      onSend: async () => {
+        stored.push(lane.env.state.watchStreaks?.twitch?.attempts[0]?.sent);
+      },
+    });
+    await lane.minutes(3);
+    expect(stored).toEqual([1, 2, 3]);
+  });
+
+  it("sends nothing more once it is shut down", async () => {
+    const read = deferred<void>();
+    const { env, source, sends } = keeping([{ login: "a", count: 3 }]);
+    const answer = source.read.getMockImplementation()!;
+    source.read.mockImplementation(async () => {
+      await read.promise;
+      return answer();
+    });
+    const run = runJob(env);
+    await vi.waitFor(() => expect(source.read).toHaveBeenCalledOnce());
+    await env.controller.shutdown();
+    read.resolve();
+    await run;
+    expect(sends).toEqual([]);
   });
 });

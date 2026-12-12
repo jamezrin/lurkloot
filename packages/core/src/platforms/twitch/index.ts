@@ -7,6 +7,7 @@ import type {
   DropReward,
   PlatformAuthHealth,
   WatchSession,
+  WatchStreakEntry,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
@@ -35,6 +36,8 @@ import {
   type PageFetcher,
   type PlatformAdapter,
   channelCandidateForLogin,
+  type TablessWatcherOptions,
+  type WatchStreakLiveChannel,
   type WatchStreakSource,
   watchlistStatusFromCheck,
 } from "../adapter";
@@ -52,6 +55,7 @@ import {
 } from "./parser";
 import type { ResolvedCompatibility, TwitchIdentity } from "../../compatibility/types";
 import { createTwitchHeartbeat } from "./heartbeat/factory";
+import { buildSpadeInput, SEND_SPADE_EVENTS_MUTATION } from "./heartbeat/gql-v1";
 import { HLS_POLL_INTERVAL_MS, safeHlsFailure } from "./heartbeat/hls";
 import type {
   TwitchHeartbeatContext,
@@ -2733,8 +2737,73 @@ export class TwitchAdapter implements PlatformAdapter {
   }
 
   readonly watchStreaks: WatchStreakSource = {
+    // Measured live: docs/spikes/twitch-watch-crediting.md, "Watch streaks".
+    limits: { creditedChannels: 2, confirmAfterEvents: 4 },
     read: (options) => this.readWatchStreaks(options),
+    findStreams: (logins, options) => this.findStreakStreams(logins, options),
+    sendEvent: (entry, accountId, options) => this.sendStreakWatchEvent(entry, accountId, options),
   };
+
+  private async findStreakStreams(
+    logins: readonly string[],
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<WatchStreakLiveChannel[]> {
+    if (logins.length === 0) return [];
+    const probe: TwitchKnownChannelProbe = { rateLimited: false, attemptedAvailability: new Set() };
+    const { checks } = await this.batchStreamInfoChecks(
+      logins.map((login) => channelCandidateForLogin("twitch", login)),
+      undefined,
+      signal,
+      probe,
+    );
+    return checks.flatMap(({ live, candidate }) => {
+      const { channelId, broadcastId, username, displayName, categoryId, categoryName } = candidate;
+      if (!live || !channelId || !broadcastId) return [];
+      return [
+        {
+          channelId,
+          login: username.toLowerCase(),
+          ...(displayName ? { displayName } : {}),
+          stream: {
+            broadcastId,
+            ...(categoryId ? { gameId: categoryId } : {}),
+            ...(categoryName ? { gameName: categoryName } : {}),
+          },
+        },
+      ];
+    });
+  }
+
+  // Twitch answers 204 even to an event it discards, so this only says the
+  // request went through.
+  private async sendStreakWatchEvent(
+    entry: WatchStreakEntry,
+    accountId: string,
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<void> {
+    if (!entry.stream) throw new Error("The channel is not live");
+    const input = await buildSpadeInput({
+      broadcastId: entry.stream.broadcastId,
+      channelId: entry.channelId,
+      channelLogin: entry.login,
+      userId: accountId,
+      gameId: entry.stream.gameId,
+      gameName: entry.stream.gameName,
+      player: "site",
+    });
+    const result = await this.gql<{ sendSpadeEvents?: { statusCode?: number } }>(
+      "SendEvents",
+      "",
+      { input },
+      SEND_SPADE_EVENTS_MUTATION,
+      undefined,
+      this.emit,
+      signal,
+    );
+    const status = result.data?.sendSpadeEvents?.statusCode;
+    if (status !== 204)
+      throw new Error(`Twitch answered the watch event with status ${status ?? "unknown"}`);
+  }
 
   // Plain attempts, not gqlWithIntegrityRetry: this runs in the background
   // every few minutes, and a rejection there could open a twitch.tv tab.
@@ -4017,8 +4086,13 @@ export class TwitchAdapter implements PlatformAdapter {
   // would otherwise be lost waiting for the fixed one-minute watch alarm.
   supportsPostClaimHandoff = true;
 
-  createTablessWatcher(): TablessWatchController {
-    return new TwitchWatcher(this.gqlTransport, this.options, this.ensureIntegrity);
+  createTablessWatcher({ mayCreditPoints }: TablessWatcherOptions = {}): TablessWatchController {
+    return new TwitchWatcher(
+      this.gqlTransport,
+      this.options,
+      this.ensureIntegrity,
+      mayCreditPoints,
+    );
   }
 
   // Same CurrentUser + one integrity retry as TwitchWatcher.resolveUserId.
@@ -4324,6 +4398,7 @@ class TwitchWatcher implements TablessWatchController {
     private readonly ensureIntegrity: (
       request?: TwitchIntegrityRequest,
     ) => Promise<boolean> = async () => false,
+    private readonly mayCreditPoints?: TablessWatcherOptions["mayCreditPoints"],
   ) {
     this.heartbeatStrategy =
       options.heartbeatStrategy
@@ -4527,6 +4602,7 @@ class TwitchWatcher implements TablessWatchController {
       `Heartbeat for ${channel.username} (broadcast ${broadcastId}, channel ${channelId})`,
     );
 
+    const { mayCreditPoints } = this;
     const heartbeatContext: TwitchHeartbeatContext = {
       channel,
       broadcastId,
@@ -4534,6 +4610,7 @@ class TwitchWatcher implements TablessWatchController {
       userId,
       gameId: stream.game?.id,
       gameName: stream.game?.name,
+      ...(mayCreditPoints ? { mayCreditPoints: () => mayCreditPoints(channelId) } : {}),
     };
     if (this.sustain) this.sustainContext = heartbeatContext;
     return await this.heartbeatStrategy.tick(heartbeatContext);

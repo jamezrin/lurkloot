@@ -41,15 +41,12 @@ export function createTickEffectExecutor(): TickEffectExecutor {
 export function tickCapabilities(
   adapter: PlatformAdapter,
   watchTabs: boolean,
-  pointsPushAvailable = true,
 ): PlatformTickCapabilities {
   return {
     supportsTabless: Boolean(adapter.supportsTabless),
     watchTabs,
     claimChallenges: adapterOffers(adapter, "claimChallenges"),
     claimChannelPoints: adapterOffers(adapter, "claimChannelPoints"),
-    // A streak payout arrives only over the platform's push connection.
-    observeWatchStreaks: pointsPushAvailable && adapterOffers(adapter, "channelPointsPush"),
   };
 }
 

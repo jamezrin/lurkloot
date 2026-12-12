@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { parseTwitchWatchStreaks } from "@lurkloot/core/twitch/watchStreaks";
 import { jsonFetcher, twitchAdapter } from "./helpers/adapters";
@@ -143,5 +144,95 @@ describe("Twitch watchStreaks.read", () => {
     await expect(twitchAdapter(fetcher, ensureIntegrity).watchStreaks!.read()).rejects.toThrow();
 
     expect(ensureIntegrity).not.toHaveBeenCalled();
+  });
+});
+
+describe("Twitch watchStreaks.sendEvent", () => {
+  const entry = {
+    channelId: "900",
+    login: "creator",
+    count: 4,
+    due: true,
+    stream: { broadcastId: "b1", gameId: "7", gameName: "Rust" },
+  };
+  const answer = (statusCode?: number) =>
+    jsonFetcher(() => ({ data: { sendSpadeEvents: { statusCode } } }));
+
+  it("sends one signed-in web player's minute for the streak's own account", async () => {
+    const fetcher = answer(204);
+    await twitchAdapter(fetcher).watchStreaks!.sendEvent(entry, "42");
+
+    const [, init] = vi.mocked(fetcher.fetchJson).mock.calls[0]! as [string, RequestInit];
+    expect(init.credentials).not.toBe("omit");
+    const { variables } = JSON.parse(String(init.body)) as {
+      variables: { input: { data: string; repository: string } };
+    };
+    expect(variables.input.repository).toBe("twilight");
+    expect(
+      JSON.parse(gunzipSync(Buffer.from(variables.input.data, "base64")).toString("utf8")),
+    ).toEqual([
+      {
+        event: "minute-watched",
+        properties: expect.objectContaining({
+          broadcast_id: "b1",
+          channel_id: "900",
+          channel: "creator",
+          game_id: "7",
+          player: "site",
+          user_id: "42",
+        }),
+      },
+    ]);
+  });
+
+  it("rejects an answer other than 204, and a channel that is not live", async () => {
+    for (const status of [500, undefined])
+      await expect(
+        twitchAdapter(answer(status)).watchStreaks!.sendEvent(entry, "42"),
+      ).rejects.toThrow("Twitch answered the watch event");
+    const fetcher = answer(204);
+    await expect(
+      twitchAdapter(fetcher).watchStreaks!.sendEvent({ ...entry, stream: undefined }, "42"),
+    ).rejects.toThrow("not live");
+    expect(fetcher.fetchJson).not.toHaveBeenCalled();
+  });
+
+  it("never asks for a new integrity token", async () => {
+    const ensureIntegrity = vi.fn(async () => true);
+    const fetcher = jsonFetcher(() => ({ errors: [{ message: "failed integrity check" }] }));
+    const source = twitchAdapter(fetcher, ensureIntegrity).watchStreaks!;
+    await expect(source.sendEvent(entry, "42")).rejects.toThrow();
+    expect(ensureIntegrity).not.toHaveBeenCalled();
+  });
+});
+
+describe("Twitch watchStreaks.findStreams", () => {
+  it("returns the live channels with their broadcast, and asks nothing for none", async () => {
+    const fetcher = jsonFetcher((_url, init) => {
+      const asked = JSON.parse(String(init?.body)) as unknown;
+      const operations = (Array.isArray(asked) ? asked : [asked]) as Array<{
+        variables: { channel: string };
+      }>;
+      const answers = operations.map(({ variables: { channel } }) => ({
+        data: {
+          user: {
+            id: `${channel}-id`,
+            stream: channel === "live" ? { id: "b1", game: { id: "7", name: "Rust" } } : null,
+          },
+        },
+      }));
+      return Array.isArray(asked) ? answers : answers[0];
+    });
+    const source = twitchAdapter(fetcher).watchStreaks!;
+
+    await expect(source.findStreams([])).resolves.toEqual([]);
+    expect(fetcher.fetchJson).not.toHaveBeenCalled();
+    await expect(source.findStreams(["live", "offline"])).resolves.toEqual([
+      expect.objectContaining({
+        login: "live",
+        channelId: "live-id",
+        stream: { broadcastId: "b1", gameId: "7", gameName: "Rust" },
+      }),
+    ]);
   });
 });

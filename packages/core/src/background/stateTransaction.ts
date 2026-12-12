@@ -61,6 +61,13 @@ export type SettingsEffects = Partial<Record<Platform, SettingsEffect>>;
 // and an empty group (only pins farming, say) is skipped by discovery.
 const RANKING_SETTING_KEYS = new Set(["priorityMode"]);
 const RANKING_PLATFORM_SETTING_KEYS = new Set(["favouriteCategories", "campaignPins"]);
+// Read by the streak lane on its own job (#1272). Neither discovery nor the
+// choice of what to farm depends on them.
+const STREAK_PLATFORM_SETTING_KEYS = new Set([
+  "watchStreakDefault",
+  "watchStreakChannels",
+  "watchStreakIgnoredChannels",
+]);
 
 // Whether moving a campaign into `group` leaves its reward kinds as they were.
 // A pin can move a campaign out of the favourite group as well as out of the
@@ -81,6 +88,7 @@ function isRankingOnlyPlatformKey(
   current: Pick<EngineSettings, "platform">,
   platform: Platform,
 ): boolean {
+  if (STREAK_PLATFORM_SETTING_KEYS.has(key)) return true;
   if (!RANKING_PLATFORM_SETTING_KEYS.has(key)) return false;
   if (key === "campaignPins") return groupMoveKeepsKinds(current, platform, "pinned");
   return groupMoveKeepsKinds(current, platform, "favourite");
