@@ -12,7 +12,7 @@ import {
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
-import { Maximize2, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import type {
   ActivityPage,
   ActivitySessionsPage,
@@ -1941,6 +1941,8 @@ export function PopupFrame({
                                 )
                             : undefined
                         }
+                        // A window frame is already the tab.
+                        onOpenInTab={windowFrame ? undefined : adapter.openInTab}
                         // The account block opens the accounts view, so it
                         // needs no entry of its own.
                         hostViews={hostViews?.filter(
@@ -2017,11 +2019,6 @@ export function PopupFrame({
                               windowFrame ? "flex-[1_1_auto]" : "flex-1",
                             )}
                           />
-                          {!windowFrame && adapter.openInTab ? (
-                            <IconButton label={t("openInTab")} onClick={adapter.openInTab}>
-                              <Maximize2 size={15} />
-                            </IconButton>
-                          ) : null}
                         </div>
 
                         <ViewToolbarSlotContext.Provider value={toolbarSlot}>

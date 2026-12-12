@@ -2264,12 +2264,12 @@ the sidebar choice in the page's `localStorage`, and no host views. The extensio
 browser's own sessions, so there is no Accounts view, no `signInView` (the status line's Sign in
 opens the platform's sign-in page, as in the popup) and no `accountsView` (no account block). The
 toolbar popup reaches it through the optional `PopupAdapter.openInTab`, which only its adapter
-(`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside Refresh, and a
-window frame never does. `openAppTab` focuses an open app tab, and its window, found by URL through
-the `tabs` permission, and opens one only when none is open. The first-run tour stays the toolbar
-popup's: the app tab's adapter has no onboarding hooks. `tests/appTab.test.ts`,
-`tests/extensionPageAdapter.test.ts` and the "open in tab" cases in `tests/popupWindowFrame.test.tsx`
-guard this.
+(`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside the Lurkloot name
+in the rail, and a window frame never does. `openAppTab` focuses an open app tab, and its window,
+found by URL through the `tabs` permission, and opens one only when none is open. The first-run tour
+stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests/appTab.test.ts`,
+`tests/extensionPageAdapter.test.ts` and the "open in tab" cases in
+`tests/popupWindowFrame.test.tsx` guard this.
 
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each
