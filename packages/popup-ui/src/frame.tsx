@@ -118,7 +118,7 @@ export function FrameContent({
       <div className={cn("flex shrink-0 items-center", titleRowClass)}>
         <h1
           className={cn(
-            "font-display shrink-0 truncate font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50",
+            "font-display truncate-heading font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50",
             titleClass,
           )}
         >

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360" viewBox="0 0 240 360">
+<defs>
+  <radialGradient id="sky" cx="65%" cy="50%" r="56%">
+    <stop stop-color="#30d9e3" stop-opacity=".48"/><stop offset="1" stop-color="#071623"/>
+  </radialGradient>
+  <linearGradient id="fade" x2="0" y2="1">
+    <stop stop-color="#071623"/><stop offset=".29" stop-color="#071623" stop-opacity="0"/>
+    <stop offset=".63" stop-color="#071623" stop-opacity="0"/><stop offset="1" stop-color="#071623"/>
+  </linearGradient>
+</defs>
+<path fill="#071623" d="M0 0h240v360H0z"/>
+<path fill="url(#sky)" d="M0 0h240v360H0z"/>
+<g fill="#30d9e3" opacity=".72"><circle cx="12" cy="35" r="1.6"/><circle cx="115" cy="93" r="0.8"/><circle cx="218" cy="153" r="0.8"/><circle cx="81" cy="215" r="1.6"/><circle cx="184" cy="279" r="0.8"/><circle cx="47" cy="75" r="0.8"/><circle cx="150" cy="143" r="1.6"/><circle cx="13" cy="213" r="0.8"/><circle cx="116" cy="285" r="0.8"/><circle cx="219" cy="89" r="1.6"/><circle cx="82" cy="165" r="0.8"/><circle cx="185" cy="243" r="0.8"/><circle cx="48" cy="53" r="1.6"/><circle cx="151" cy="135" r="0.8"/><circle cx="14" cy="219" r="0.8"/><circle cx="117" cy="35" r="1.6"/><circle cx="220" cy="123" r="0.8"/><circle cx="83" cy="213" r="0.8"/><circle cx="186" cy="35" r="1.6"/><circle cx="49" cy="129" r="0.8"/><circle cx="152" cy="225" r="0.8"/><circle cx="15" cy="53" r="1.6"/><circle cx="118" cy="153" r="0.8"/><circle cx="221" cy="255" r="0.8"/><circle cx="84" cy="89" r="1.6"/><circle cx="187" cy="195" r="0.8"/><circle cx="50" cy="303" r="0.8"/><circle cx="153" cy="143" r="1.6"/><circle cx="16" cy="255" r="0.8"/><circle cx="119" cy="99" r="0.8"/><circle cx="222" cy="215" r="1.6"/><circle cx="85" cy="63" r="0.8"/><circle cx="188" cy="183" r="0.8"/><circle cx="51" cy="35" r="1.6"/><circle cx="154" cy="159" r="0.8"/></g>
+<g fill="none" stroke="#eabb72"><circle cx="140" cy="176" r="91" stroke-width="3"/><circle cx="140" cy="176" r="80" stroke-dasharray="1 9" stroke-width="9"/><path d="M140 47l83 129-83 129-83-129zM0 173h240M140 20v320"/></g>
+<path fill="#0b394a" stroke="#daa968" stroke-width="4" d="M140 74l47 77-14 66-33 53-33-53-14-66z"/><path fill="#30edff" d="M140 99l29 62-29 83-29-83z"/><path fill="#057dba" d="M140 99v145l29-83z"/><path fill="#d2fff9" d="M140 99l-29 62 29-19 29 19z"/>
+<path fill="#daa968" d="M0 112l92 54 7 26-61-32 56 52-67-36 71 60-84-50zm240 9-54 45-6 28 48-39-45 54 57-43z"/>
+<path fill="url(#fade)" d="M0 0h240v360H0z"/>
+</svg>

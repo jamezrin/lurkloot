@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360" viewBox="0 0 240 360">
+<defs>
+  <radialGradient id="sky" cx="65%" cy="50%" r="56%">
+    <stop stop-color="#abf4ff" stop-opacity=".48"/><stop offset="1" stop-color="#0a1622"/>
+  </radialGradient>
+  <linearGradient id="fade" x2="0" y2="1">
+    <stop stop-color="#0a1622"/><stop offset=".29" stop-color="#0a1622" stop-opacity="0"/>
+    <stop offset=".63" stop-color="#0a1622" stop-opacity="0"/><stop offset="1" stop-color="#0a1622"/>
+  </linearGradient>
+</defs>
+<path fill="#0a1622" d="M0 0h240v360H0z"/>
+<path fill="url(#sky)" d="M0 0h240v360H0z"/>
+<g fill="#abf4ff" opacity=".72"><circle cx="12" cy="35" r="1.6"/><circle cx="115" cy="93" r="0.8"/><circle cx="218" cy="153" r="0.8"/><circle cx="81" cy="215" r="1.6"/><circle cx="184" cy="279" r="0.8"/><circle cx="47" cy="75" r="0.8"/><circle cx="150" cy="143" r="1.6"/><circle cx="13" cy="213" r="0.8"/><circle cx="116" cy="285" r="0.8"/><circle cx="219" cy="89" r="1.6"/><circle cx="82" cy="165" r="0.8"/><circle cx="185" cy="243" r="0.8"/><circle cx="48" cy="53" r="1.6"/><circle cx="151" cy="135" r="0.8"/><circle cx="14" cy="219" r="0.8"/><circle cx="117" cy="35" r="1.6"/><circle cx="220" cy="123" r="0.8"/><circle cx="83" cy="213" r="0.8"/><circle cx="186" cy="35" r="1.6"/><circle cx="49" cy="129" r="0.8"/><circle cx="152" cy="225" r="0.8"/><circle cx="15" cy="53" r="1.6"/><circle cx="118" cy="153" r="0.8"/><circle cx="221" cy="255" r="0.8"/><circle cx="84" cy="89" r="1.6"/><circle cx="187" cy="195" r="0.8"/><circle cx="50" cy="303" r="0.8"/><circle cx="153" cy="143" r="1.6"/><circle cx="16" cy="255" r="0.8"/><circle cx="119" cy="99" r="0.8"/><circle cx="222" cy="215" r="1.6"/><circle cx="85" cy="63" r="0.8"/><circle cx="188" cy="183" r="0.8"/><circle cx="51" cy="35" r="1.6"/><circle cx="154" cy="159" r="0.8"/></g>
+<circle cx="152" cy="152" r="74" fill="#598bac"/><path fill="#baf2ff" d="M112 90q77-25 98 57l-4 30q-5-81-94-87Z"/>
+<g fill="none" stroke="#ebcc91"><ellipse cx="149" cy="162" rx="131" ry="25" transform="rotate(-28 149 162)"/><ellipse cx="149" cy="162" rx="132" ry="29" transform="rotate(-28 149 162)"/></g>
+<path fill="#e1eff8" d="M16 241q89 18 105-71l22-102 8 103q6 62 83 63l-33 25-43-13-19 53-21-51-57 14z"/>
+<path fill="#1e3e55" stroke="#deb26c" stroke-width="3" d="M50 246q69-2 91-91 16 81 63 89l-47-10-18 47-19-47z"/><path fill="#9ffaff" d="M140 184l10 44-11 28-9-28z"/>
+<path fill="url(#fade)" d="M0 0h240v360H0z"/>
+</svg>

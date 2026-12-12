@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @import "./storeArtwork.css";
 @import "./themes/themes.css";
+@import "./themes/collection.css";
 
 /* Standalone previews keep following the OS, including inside shadow roots. */
 @custom-variant dark {
@@ -216,6 +217,14 @@
 :root body {
   font-family: var(--font-sans);
   font-size: 1rem;
+}
+
+/* Let glyphs and shadows extend beyond the text advance on either side.
+   Matching negative margins keep the text origin and flex spacing intact. */
+@utility truncate-heading {
+  @apply truncate;
+  padding-inline: 0.25em;
+  margin-inline: -0.25em;
 }
 
 @utility surface {

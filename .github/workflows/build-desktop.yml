@@ -39,8 +39,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev xvfb
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+      # tests/sign_in_redirect.rs opens real web views, so Linux needs a display.
+      - name: cargo test
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a cargo test --locked; else cargo test --locked; fi
