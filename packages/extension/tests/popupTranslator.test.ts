@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MessageCatalog } from "@lurkloot/shared/i18n";
-import { createTranslator } from "../../popup-ui/src/translator";
+import { createTranslator } from "../../ui/src/translator";
 
 // The popup's own catalogs, with two entries whose English text is identical to
 // their key. Those are valid translations, not misses (#565).

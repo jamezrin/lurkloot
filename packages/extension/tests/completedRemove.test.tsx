@@ -4,10 +4,10 @@ import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { CompletedPanel } from "../../popup-ui/src/completed";
-import type { CampaignView, PopupAdapter } from "../../popup-ui/src/types";
-import { campaignViewFromCampaign } from "../../popup-ui/src/viewModels";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { CompletedPanel } from "../../ui/src/completed";
+import type { CampaignView, PopupAdapter } from "../../ui/src/types";
+import { campaignViewFromCampaign } from "../../ui/src/viewModels";
 
 const idleSession: WatchSession = { platform: "twitch", offlineChecks: 0, status: "idle" };
 

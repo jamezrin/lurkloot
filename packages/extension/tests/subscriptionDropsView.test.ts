@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import type { DropCampaign, DropReward, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext } from "../../popup-ui/src/context";
-import { QueuePanel } from "../../popup-ui/src/queue";
+import { I18nContext } from "../../ui/src/context";
+import { QueuePanel } from "../../ui/src/queue";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
 import {
   campaignFilterCategories,
@@ -13,8 +13,8 @@ import {
   campaignStats,
   campaignTimeline,
   campaignViewFromCampaign,
-} from "../../popup-ui/src/viewModels";
-import type { CampaignView, TFunction } from "../../popup-ui/src/types";
+} from "../../ui/src/viewModels";
+import type { CampaignView, TFunction } from "../../ui/src/types";
 
 const idleSession: WatchSession = {
   platform: "twitch",

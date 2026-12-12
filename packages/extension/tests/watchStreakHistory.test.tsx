@@ -17,9 +17,9 @@ import {
   type WatchStreakHistory,
 } from "@lurkloot/shared/watchStreakHistory";
 import { normalizeWatchStreakState, pruneWatchStreaks } from "@lurkloot/core/watchStreaks";
-import { I18nContext } from "../../popup-ui/src/context";
-import { WatchStreakHistoryCard, signedInStreakList } from "../../popup-ui/src/watchStreakHistory";
-import type { TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { WatchStreakHistoryCard, signedInStreakList } from "../../ui/src/watchStreakHistory";
+import type { TFunction } from "../../ui/src/types";
 
 const NOW = new Date(2026, 10, 27, 15, 0).getTime();
 const TODAY = localDayKey(NOW);

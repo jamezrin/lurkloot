@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CriticalFailurePanel } from "@lurkloot/popup-ui";
+import { CriticalFailurePanel } from "@lurkloot/ui";
 import type { CriticalFailureReason } from "@lurkloot/shared/criticalHealth";
 
 let root: Root | undefined;

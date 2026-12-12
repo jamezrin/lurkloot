@@ -7,9 +7,9 @@ import {
   NOTIFICATION_CHANNELS,
   type NotificationChannelSpec,
 } from "@lurkloot/shared/notificationChannels";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import type { PopupAdapter } from "../../popup-ui/src/types";
-import { NotificationChannelSettings } from "../../popup-ui/src/notificationChannelSettings";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import type { PopupAdapter } from "../../ui/src/types";
+import { NotificationChannelSettings } from "../../ui/src/notificationChannelSettings";
 import en from "../../locales/messages/en.json";
 
 const messages = en as Record<string, { message: string }>;

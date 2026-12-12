@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
-import { I18nContext } from "../../popup-ui/src/context";
-import { IdleWatchlistPanel, channelNameFromInput } from "../../popup-ui/src/idleWatchlist";
-import type { StreamerItem, TFunction } from "../../popup-ui/src/types";
-import { streamerItemFromFallback } from "../../popup-ui/src/viewModels";
-import { useWatchlistStatusNow } from "../../popup-ui/src/watchlistStatusClock";
+import { I18nContext } from "../../ui/src/context";
+import { IdleWatchlistPanel, channelNameFromInput } from "../../ui/src/idleWatchlist";
+import type { StreamerItem, TFunction } from "../../ui/src/types";
+import { streamerItemFromFallback } from "../../ui/src/viewModels";
+import { useWatchlistStatusNow } from "../../ui/src/watchlistStatusClock";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;

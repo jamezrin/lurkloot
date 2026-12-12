@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 import type {
   RewardLaneSelection,
   RuntimeMessage,
@@ -13,7 +13,7 @@ import {
   PENDING_REWARD_LANE_MS,
   settlePendingRewardLanes,
   type PendingRewardLane,
-} from "../../popup-ui/src/rewardLanes";
+} from "../../ui/src/rewardLanes";
 import { deferred } from "./helpers/backgroundController";
 
 // The popup's lane picker shows a pick from the click (#904): the background

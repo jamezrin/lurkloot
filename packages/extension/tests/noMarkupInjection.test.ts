@@ -14,7 +14,7 @@ const bundled = [
   resolve(here, "../../core/src"),
   resolve(here, "../../shared/src"),
   resolve(here, "../../locales/src"),
-  resolve(here, "../../popup-ui/src"),
+  resolve(here, "../../ui/src"),
 ];
 
 function sourceFiles(dir: string): string[] {

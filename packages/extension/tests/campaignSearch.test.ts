@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { filterCampaigns } from "../../popup-ui/src/campaignSearch";
-import type { CampaignView, GameItem } from "../../popup-ui/src/types";
+import { filterCampaigns } from "../../ui/src/campaignSearch";
+import type { CampaignView, GameItem } from "../../ui/src/types";
 
 function campaign(overrides: Partial<CampaignView> & { id: string }): CampaignView {
   return {

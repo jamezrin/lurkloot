@@ -3,7 +3,7 @@ import {
   reviewStoreLink,
   shouldShowGithubStarNudge,
   shouldShowRateNudge,
-} from "@lurkloot/popup-ui/rateNudge";
+} from "@lurkloot/ui/rateNudge";
 
 describe("shouldShowRateNudge", () => {
   const now = new Date("2026-06-14T12:00:00.000Z");

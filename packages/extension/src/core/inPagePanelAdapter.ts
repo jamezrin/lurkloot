@@ -1,5 +1,5 @@
 import { browser } from "wxt/browser";
-import { openHttpsLink, type PopupAdapter } from "@lurkloot/popup-ui";
+import { openHttpsLink, type PopupAdapter } from "@lurkloot/ui";
 import { EXTENSION_REVIEW_STORE } from "./reviewStore";
 import { createRuntimeRequestSender } from "./runtimeRequests";
 

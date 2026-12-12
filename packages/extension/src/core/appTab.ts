@@ -1,4 +1,4 @@
-import type { PopupWindowFrame } from "@lurkloot/popup-ui";
+import type { PopupWindowFrame } from "@lurkloot/ui";
 
 // The Lurkloot app tab: the popup's views in the window frame, as an extension
 // page of its own (entrypoints/app), for when the toolbar popup is too small.

@@ -3,7 +3,7 @@
 // a small window. It illustrates a section rather than being a second demo:
 // inert, hidden from assistive tech, and never steals the page's scrolling.
 import { useEffect, useRef, type CSSProperties } from "react";
-import type { PopupView } from "@lurkloot/popup-ui";
+import type { PopupView } from "@lurkloot/ui";
 import { FRAMELESS_CSS, mountPopup } from "./mountPopup";
 
 export default function PopupExcerpt({

@@ -10,7 +10,7 @@ import {
   type PopupHostCapabilities,
   type PopupWindowFrame,
   COMBINED_DROPS_MEDIA_QUERY,
-} from "@lurkloot/popup-ui";
+} from "@lurkloot/ui";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 
 // The full-window frame the CLI app uses (#979), and the guarantee that the

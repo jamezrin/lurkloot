@@ -2,13 +2,8 @@
 // page's styles and backed by deterministic demo data. Used by the interactive
 // demo and by the read-only excerpts that illustrate a section.
 import { createRoot } from "react-dom/client";
-import {
-  Popup,
-  createDemoPopupAdapter,
-  screenshotVariant,
-  type PopupView,
-} from "@lurkloot/popup-ui";
-import popupCss from "@lurkloot/popup-ui/styles.css?inline";
+import { Popup, createDemoPopupAdapter, screenshotVariant, type PopupView } from "@lurkloot/ui";
+import popupCss from "@lurkloot/ui/styles.css?inline";
 import rootManifest from "../../../../package.json";
 
 // Tailwind v4 backs many utilities (border-style, shadows, rings, gradients,

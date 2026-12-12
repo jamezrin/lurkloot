@@ -1,6 +1,6 @@
 import { requestTwitchExtensionGrant } from "@lurkloot/core/extensions/host/grantCompletion";
 import { browser } from "wxt/browser";
-import { openHttpsLink, type PopupAdapter } from "@lurkloot/popup-ui";
+import { openHttpsLink, type PopupAdapter } from "@lurkloot/ui";
 import { COMPATIBILITY_REGISTRY, resolveCompatibility } from "@lurkloot/core";
 import { createRuntimeRequestSender } from "./runtimeRequests";
 import {
