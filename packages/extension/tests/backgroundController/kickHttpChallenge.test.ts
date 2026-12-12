@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { createKickFetcher } from "@lurkloot/core/kick";
-import { fetchKickInBackgroundWith } from "@lurkloot/core/transport";
+import { fetchKickInBackgroundWith } from "@lurkloot/core/kick/transport";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { kickAdapter } from "../helpers/adapters";
 import { farming, harness } from "../helpers/backgroundController";

@@ -1,5 +1,5 @@
 import WebSocket, { type ClientOptions } from "ws";
-import { kickHttpError, needsKickSessionBearer } from "@lurkloot/core/transport";
+import { kickHttpError, needsKickSessionBearer } from "@lurkloot/core/kick/transport";
 import type { PageFetcher } from "@lurkloot/core/adapter";
 import type { WebSocketFactory, WebSocketLike } from "@lurkloot/core/webSocket";
 import type { PlatformCredentials } from "../authStore";

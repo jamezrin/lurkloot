@@ -7,7 +7,7 @@ import { DEFAULT_STATE } from "../../src/core/storage";
 import type { PageFetcher } from "@lurkloot/core/adapter";
 import { createKickFetcher, KickClaimState, KickDiscoveryState } from "@lurkloot/core/kick";
 import { kickAdapter } from "../helpers/adapters";
-import { KickWafBlockedError } from "@lurkloot/core/transport";
+import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
 import {
   allDiagnostics,
   campaign,

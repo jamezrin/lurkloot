@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 
 // Browser tabs are an extension-only capability (#598): the CLI reaches the
-// platforms through @lurkloot/core/transport and declares no tabs, so it never
+// platforms through @lurkloot/core/{twitch,kick}/transport and declares no tabs, so it never
 // imports the tab registry or the extension's tab mechanics.
 const here = dirname(fileURLToPath(import.meta.url));
 const cliSrc = resolve(here, "../src");

@@ -1,3 +1,4 @@
+import type { ChannelPointsPushController } from "../core/channelPointsPush";
 import type { ChatPresenceClient } from "../core/chatPresence";
 import type {
   CategorySelection,
@@ -17,7 +18,6 @@ import type { ResolvedCompatibility } from "../compatibility/types";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import type { TablessWatchController } from "../core/tablessWatch";
 import type { DiscoverySignalController } from "../core/discoverySignals";
-import type { TwitchChannelPointsPushController } from "./twitch/channelPointsPush";
 
 export const ignoreEvent: EventEmitter = () => {};
 
@@ -246,7 +246,7 @@ export interface PlatformAdapter {
   // Stable across rebuilds for the same credentials. A change invalidates
   // the old socket and its callbacks. Hosts with their own invalidation omit it.
   readonly channelPointsPushRevision?: symbol;
-  createChannelPointsPushController?(): TwitchChannelPointsPushController;
+  createChannelPointsPushController?(): ChannelPointsPushController;
   // Joins the watched channel's chat while presence is wanted (chatPresence.ts).
   createChatPresenceClient?(): ChatPresenceClient;
   // Whether a bounded post-claim refresh is worthwhile on this platform. Twitch

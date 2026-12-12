@@ -20,14 +20,14 @@ import {
   registerManagedPageContextTabs,
   setTwitchIntegrity,
   type TabRegistry,
-  type TwitchIntegrityRequest,
 } from "@lurkloot/core/tabRegistry";
+import type { TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
 import {
   fetchKickInBackgroundWith,
   isKickHttpChallenge,
   kickHttpChallenge,
   KickWafBlockedError,
-} from "@lurkloot/core/transport";
+} from "@lurkloot/core/kick/transport";
 import {
   AD_FOCUS_MAX_HOLD_MS,
   applyAdFocusWithBrowser,
@@ -51,7 +51,7 @@ import { UnusableWatchTabError } from "@lurkloot/core/watchTabError";
 import {
   KICK_BEARER_NEAR_MISS_CASES,
   KICK_BEARER_POSITIVE_CASES,
-} from "@lurkloot/core/kickBearerCases";
+} from "@lurkloot/core/kick/bearerCases";
 
 // Every test gets its own registry, so no tab state carries over (#598).
 let registry: TabRegistry;
@@ -3766,7 +3766,7 @@ describe("fetchKickInBackgroundWith", () => {
 
   // Shared with cycleKickHeaders.test.ts (kickHeaders) and pageFetchJson's own
   // test, so all three copies of the predicate are pinned to the same
-  // expectations. See packages/core/src/core/kickBearerCases.ts.
+  // expectations. See packages/core/src/platforms/kick/bearerCases.ts.
   it.each(KICK_BEARER_NEAR_MISS_CASES)(
     "never attaches the session token to a %s",
     async (_case, url) => {
@@ -4000,7 +4000,7 @@ describe("pageFetchJson", () => {
   // Shared with this file's fetchKickInBackgroundWith suite and
   // cycleKickHeaders.test.ts (kickHeaders), so all three copies of the
   // predicate are pinned to the same expectations. See
-  // packages/core/src/core/kickBearerCases.ts.
+  // packages/core/src/platforms/kick/bearerCases.ts.
   it.each(KICK_BEARER_NEAR_MISS_CASES)(
     "never attaches the session token to a %s",
     async (_case, url) => {

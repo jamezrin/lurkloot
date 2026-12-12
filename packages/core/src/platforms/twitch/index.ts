@@ -13,8 +13,7 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "../../core/fetchError";
-import type { TwitchIntegrityRequest } from "../../core/tabRegistry";
-import type { TwitchIntegrity } from "../../core/twitchIntegrity";
+import type { TwitchIntegrity, TwitchIntegrityRequest } from "../../core/twitchIntegrity";
 import {
   PendingWatcherDiagnostics,
   type HeartbeatResult,
@@ -38,7 +37,8 @@ import {
   channelCandidateForLogin,
   watchlistStatusFromCheck,
 } from "../adapter";
-import { TwitchChannelPointsPushController, type TwitchPlaybackNotice } from "./channelPointsPush";
+import type { ChannelPointsPushController, PlaybackNotice } from "../../core/channelPointsPush";
+import { TwitchChannelPointsPushController } from "./channelPointsPush";
 import {
   campaignHasClaimableReward,
   mergeTwitchCampaignProgress,
@@ -757,7 +757,7 @@ export class TwitchDiscoveryState {
     return false;
   }
 
-  recordPlaybackNotice(notice: TwitchPlaybackNotice, now = Date.now()): void {
+  recordPlaybackNotice(notice: PlaybackNotice, now = Date.now()): void {
     if (notice.type === "stream-down") this.streamDownAt.set(notice.channelId, now);
     else this.streamDownAt.delete(notice.channelId);
   }
@@ -1272,7 +1272,7 @@ export class TwitchAdapter implements PlatformAdapter {
   readonly knownChannelLimit = FOLLOWED_CHANNELS_LIMIT;
   readonly compatibility?: ResolvedCompatibility["twitch"];
   readonly channelPointsPushRevision?: symbol;
-  readonly createChannelPointsPushController?: () => TwitchChannelPointsPushController;
+  readonly createChannelPointsPushController?: () => ChannelPointsPushController;
   readonly createChatPresenceClient?: () => ChatPresenceClient;
 
   async checkAuthHealth(signal?: AbortSignal): Promise<PlatformAuthHealth> {

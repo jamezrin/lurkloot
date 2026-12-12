@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   KICK_BEARER_NEAR_MISS_CASES,
   KICK_BEARER_POSITIVE_CASES,
-} from "@lurkloot/core/kickBearerCases";
+} from "@lurkloot/core/kick/bearerCases";
 import { kickHeaders } from "../src/transport/kick";
 import type { PlatformCredentials } from "../src/authStore";
 
@@ -27,7 +27,7 @@ describe("kickHeaders", () => {
 
   // Every case here is shared with browserTabs.test.ts (needsKickSessionBearer) and
   // pageFetchJson's own test, so all three copies of the predicate are pinned to
-  // the same expectations. See packages/core/src/core/kickBearerCases.ts.
+  // the same expectations. See packages/core/src/platforms/kick/bearerCases.ts.
   it.each(KICK_BEARER_NEAR_MISS_CASES)("never attaches the session token to a %s", (_case, url) => {
     expect(kickHeaders(url, undefined, creds).authorization).toBeUndefined();
   });

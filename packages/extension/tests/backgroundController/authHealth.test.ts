@@ -10,7 +10,7 @@ import {
   fetchKickInBackgroundWith,
   kickHttpChallenge,
   KickWafBlockedError,
-} from "@lurkloot/core/transport";
+} from "@lurkloot/core/kick/transport";
 import { channel, deferred, farming, harness } from "../helpers/backgroundController";
 import {
   fetchJsonInPageWithBrowser,
