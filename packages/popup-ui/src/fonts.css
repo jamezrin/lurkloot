@@ -6,6 +6,7 @@
    a shadow tree are ignored, so the site demo declares the same families in
    its own global stylesheet. */
 @import "@fontsource-variable/archivo/standard.css";
+@import "@fontsource/bebas-neue/400.css";
 @import "@fontsource/pixelify-sans/700.css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
