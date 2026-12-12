@@ -28,6 +28,16 @@
 .floating-positioner > * {
   zoom: var(--window-zoom);
 }
+/* The frame's own surface, so the page is already that colour before the
+   frame, or the placeholder it loads behind, is drawn. */
+body {
+  background-color: var(--color-zinc-50);
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: var(--color-zinc-950);
+  }
+}
 main[data-frame="window"] {
   height: calc(100dvh / var(--window-zoom));
 }

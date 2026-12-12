@@ -214,7 +214,7 @@ importers:
         version: link:../shared
       lucide-react:
         specifier: ^1.0.0
-        version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
+        version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
       react:
         specifier: ^19.2.7
         version: 19.3.1
@@ -335,9 +335,6 @@ importers:
       '@lurkloot/shared':
         specifier: workspace:*
         version: link:../shared
-      '@lurkloot/store-sync':
-        specifier: workspace:*
-        version: link:../store-sync
       '@wxt-dev/module-react':
         specifier: ^1.2.2
         version: 1.2.2(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(wxt@0.21.5(esbuild@0.28.2)(eslint@9.39.4(jiti@2.7.0)(supports-color@10.2.2))(oxc-parser@0.161.0)(rolldown@1.4.0)(typescript@7.0.2)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(web-ext@10.9.0(jiti@2.7.0)(supports-color@10.2.2)))
@@ -372,6 +369,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.3
         version: 19.3.0(@types/react@19.3.3)
+      cws-listing-sync:
+        specifier: 0.1.1
+        version: 0.1.1
       fake-indexeddb:
         specifier: ^6.2.5
         version: 6.2.9
@@ -435,7 +435,7 @@ importers:
         version: link:../shared
       lucide-react:
         specifier: ^1.0.0
-        version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
+        version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
       motion:
         specifier: ^14.0.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -522,22 +522,6 @@ importers:
       wrangler:
         specifier: 4.171.1
         version: 4.171.1(@types/node@24.19.5)(vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
-
-  packages/store-sync:
-    dependencies:
-      playwright:
-        specifier: ^1.61.0
-        version: 1.65.2
-    devDependencies:
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.5
-      typescript:
-        specifier: ^7.0.0
-        version: 7.0.2
-      vitest:
-        specifier: ^5.0.0
-        version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 
@@ -2985,6 +2969,10 @@ packages:
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
+  cws-listing-sync@0.1.1:
+    resolution: {integrity: sha512-mNtzuw45LA7rY8t03Thvz2pUrNeduQeE0JcHooHnLJZDG48K0MFPr3g/lWErZ+08lQZ0ud7Awwtqrb8zGybleA==}
+    hasBin: true
+
   cycletls@2.0.5:
     resolution: {integrity: sha512-Nud94JBPZu1JTXWJ1GpIoQNR1xxU84WYt7G0dxzwpUe1xAAs6YbihvlQhIhPv9xljjonINJfWPFaeb8Ex1wLhQ==}
     engines: {node: '>=18.0.0'}
@@ -4001,8 +3989,8 @@ packages:
     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
     engines: {node: 20 || >=22}
 
-  lucide-react@1.88.0:
-    resolution: {integrity: sha512-kXYtoW6WrOopqyMdqOogyUb1LgTQp2RkXtvq3OyQz2owX895fkxaVwQO/eS63ToBCqrUa/BXyd4XM47dzLVs5Q==}
+  lucide-react@1.90.0:
+    resolution: {integrity: sha512-XI8n7p0/a/mayznuOyYTGudRESzIJcjJfQkZw7/leue3gAjr7wQYcSNnrI1ZY05avg9c1mbyOm+JobTKmfq5nw==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -7479,6 +7467,10 @@ snapshots:
 
   csstype@3.2.3: {}
 
+  cws-listing-sync@0.1.1:
+    dependencies:
+      playwright: 1.65.2
+
   cycletls@2.0.5:
     dependencies:
       '@types/node': 20.19.43
@@ -8464,7 +8456,7 @@ snapshots:
 
   lru-cache@11.5.3: {}
 
-  lucide-react@1.88.0(@types/react@19.3.3)(react@19.3.1):
+  lucide-react@1.90.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:

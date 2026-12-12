@@ -33,7 +33,6 @@ Lurkloot is a TypeScript pnpm monorepo. The packages under `packages/`:
 | `packages/app-ui` | `@lurkloot/app-ui` | The full-window app UI that `lurkloot serve` serves, built from the popup's views. |
 | `packages/locales` | `@lurkloot/locales` | Localized message catalogs and the catalog loader. |
 | `packages/shared` | `@lurkloot/shared` | Framework-agnostic contracts: models, settings, messages, logging. |
-| `packages/store-sync` | `@lurkloot/store-sync` | The generic Chrome Web Store listing sync. Maintainer tooling. |
 | `packages/site` | `@lurkloot/site` | The Astro marketing site. |
 
 For how these fit together at runtime — scheduler flow, watch tabs, tabless watching, the Twitch and

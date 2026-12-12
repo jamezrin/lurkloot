@@ -254,6 +254,9 @@
   "loading": {
     "message": "로딩 중"
   },
+  "windowLoading": {
+    "message": "드롭 로딩 중…"
+  },
   "watchlistTab": {
     "message": "시청 목록"
   },

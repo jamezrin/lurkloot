@@ -154,7 +154,6 @@ export default defineConfig({
       "mise.toml",
       "packages/cli/package.json",
       "packages/site/package.json",
-      "packages/store-sync/package.json",
       "packages/{core,shared,locales,popup-ui,extension}/{package.json,tsconfig.json}",
       "packages/{core,shared,popup-ui}/src/**",
       "packages/locales/{src,messages}/**",

@@ -32,7 +32,9 @@ describe("the window frame's hosts", () => {
   it("zooms the host's root and what a floating popup holds, never body or the positioner", () => {
     const css = read("popup-ui/src/window.css").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).toMatch(/#root,\s*\.floating-positioner > \* \{\s*zoom: var\(--window-zoom\);/);
-    expect(css).not.toMatch(/(^|[\s,}])(html|body|\.floating-positioner)\s*[,{]/);
+    expect(css).not.toMatch(
+      /(^|[\s,}])(html|body|\.floating-positioner)\s*(,[^{}]*)?\{[^}]*\bzoom:/,
+    );
     expect(read("extension/entrypoints/app/index.html")).toContain('<div id="root">');
     expect(read("app-ui/index.html")).toContain('<div id="root">');
   });

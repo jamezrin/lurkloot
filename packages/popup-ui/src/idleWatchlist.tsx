@@ -16,6 +16,7 @@ import {
   CompactRow,
   DragHandle,
   EmptyPanel,
+  EmptyPanelAction,
   Pill,
   RemoveRowButton,
   reorderFromDragEnd,
@@ -51,9 +52,10 @@ type WatchlistTab = "channels" | "streaks";
  * and which Watchlist channels keep one.
  *
  * `cards` (a wide window frame) shows both at once instead, as two cards
- * that fill the page and scroll on their own, with no tab switch. A platform
- * without streaks keeps the same Channels card in the same place, so changing
- * platform does not rearrange the page. */
+ * the page's height whatever they hold, with no tab switch. The add field and
+ * the watch order stay in view; only the list of channels under them scrolls.
+ * A platform without streaks keeps the same Channels card in the same place,
+ * so changing platform does not rearrange the page. */
 export function IdleWatchlistPanel({
   platform,
   streamers,
@@ -103,7 +105,7 @@ export function IdleWatchlistPanel({
   }
 
   const count = `${streamers.length}/${IDLE_WATCHLIST_LIMIT}`;
-  const channelsContent = (
+  const controls = (
     <>
       <form
         className="space-y-1"
@@ -159,49 +161,53 @@ export function IdleWatchlistPanel({
           named
         />
       ) : null}
-
-      {streamers.length === 0 ? (
-        <EmptyPanel>{t("noWatchlist")}</EmptyPanel>
-      ) : (
-        <div data-tour="watchlist" className="space-y-1.5">
-          <div className="flex items-center gap-2 pt-1">
-            <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">
-              {t("watchlistOrderTitle")}
-            </span>
-            <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
-              {t("watchlistOrderHint")}
-            </span>
-            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-          </div>
-          <DragDropProvider onDragEnd={endDrag}>
-            <div className="space-y-1.5">
-              {streamers.map((streamer, index) => (
-                <SortableIdleWatchlist
-                  key={streamer.id}
-                  streamer={streamer}
-                  index={index}
-                  count={streamers.length}
-                  platform={platform}
-                  streak={
-                    streaks
-                      ? {
-                          enabled: streaks.enabled.has(streamer.id.toLowerCase()),
-                          onToggle: (enabled) =>
-                            streaks.onToggle(streamer.id.toLowerCase(), enabled),
-                        }
-                      : undefined
-                  }
-                  onRemove={() =>
-                    void onChange(streamers.filter((entry) => entry.id !== streamer.id))
-                  }
-                  onMove={(toIndex) => void onChange(arrayMove(streamers, index, toIndex))}
-                />
-              ))}
-            </div>
-          </DragDropProvider>
-        </div>
-      )}
     </>
+  );
+  const orderHeading = (
+    <div className="flex items-center gap-2 pt-1">
+      <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">
+        {t("watchlistOrderTitle")}
+      </span>
+      <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
+        {t("watchlistOrderHint")}
+      </span>
+      <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+    </div>
+  );
+  const rows = (
+    <DragDropProvider onDragEnd={endDrag}>
+      <div className="space-y-1.5">
+        {streamers.map((streamer, index) => (
+          <SortableIdleWatchlist
+            key={streamer.id}
+            streamer={streamer}
+            index={index}
+            count={streamers.length}
+            platform={platform}
+            streak={
+              streaks
+                ? {
+                    enabled: streaks.enabled.has(streamer.id.toLowerCase()),
+                    onToggle: (enabled) => streaks.onToggle(streamer.id.toLowerCase(), enabled),
+                  }
+                : undefined
+            }
+            onRemove={() => void onChange(streamers.filter((entry) => entry.id !== streamer.id))}
+            onMove={(toIndex) => void onChange(arrayMove(streamers, index, toIndex))}
+          />
+        ))}
+      </div>
+    </DragDropProvider>
+  );
+  const empty = (
+    <EmptyPanel fill={cards}>
+      <EmptyPanelAction
+        message={t("noWatchlist")}
+        label={t("addChannel")}
+        onClick={() => inputRef.current?.focus()}
+        attributes={{ "data-watchlist-empty-add": "" }}
+      />
+    </EmptyPanel>
   );
   const streaksContent = streaks ? (
     <WatchStreaksTab
@@ -209,6 +215,7 @@ export function IdleWatchlistPanel({
       channels={streamers.map((streamer) => streamer.id.toLowerCase())}
       watchOrder={watchOrder}
       onChangeOrder={onChangeOrder}
+      fill={cards}
       onShowChannels={() => {
         // As cards, the add field is already in view.
         if (cards) inputRef.current?.focus();
@@ -222,16 +229,21 @@ export function IdleWatchlistPanel({
       <div
         id="idle-watchlist"
         data-watchlist-page
-        className="grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] items-start gap-4"
+        className="grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)] gap-4"
       >
         <PageCard
           headingId="watchlist-section-channels"
           labelKey="watchlistTabChannels"
           count={<span data-watchlist-count>{count}</span>}
           attributes={{ "data-watchlist-section": "channels" }}
-          className="max-h-full"
+          lead={
+            <div className="space-y-2">
+              {controls}
+              {streamers.length > 0 ? orderHeading : null}
+            </div>
+          }
         >
-          <div className="space-y-2">{channelsContent}</div>
+          {streamers.length > 0 ? <div data-tour="watchlist">{rows}</div> : empty}
         </PageCard>
         {streaks ? (
           <PageCard
@@ -239,7 +251,6 @@ export function IdleWatchlistPanel({
             labelKey="watchlistTabStreaks"
             count={streaks.enabled.size}
             attributes={{ "data-watchlist-section": "streaks" }}
-            className="max-h-full"
           >
             {streaksContent}
           </PageCard>
@@ -273,7 +284,21 @@ export function IdleWatchlistPanel({
           </span>
         )}
       </ViewToolbar>
-      {showStreaks ? streaksContent : channelsContent}
+      {showStreaks ? (
+        streaksContent
+      ) : (
+        <>
+          {controls}
+          {streamers.length > 0 ? (
+            <div data-tour="watchlist" className="space-y-1.5">
+              {orderHeading}
+              {rows}
+            </div>
+          ) : (
+            empty
+          )}
+        </>
+      )}
     </section>
   );
 }

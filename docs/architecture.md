@@ -2239,7 +2239,10 @@ the page's title row. `tests/popupWindowFrame.test.tsx` covers both frames.
 
 From the same viewport a window frame also lays the Watchlist out as cards: `IdleWatchlistPanel` with
 `cards` draws Channels beside Streaks, each scrolling on its own, instead of behind the tab switch
-that the popup and narrower windows keep. Kick keeps no streaks, so it has the same Channels card,
+that the popup and narrower windows keep. Both cards are the page's height whatever they hold, so
+adding a channel moves nothing around it. The add field and the watch order sit in the Channels
+card's `lead`, above its scroll panel, so only the list scrolls. An empty list centers its prompt in
+that panel. Kick keeps no streaks, so it has the same Channels card,
 in the same place and at the same width, with nothing beside it: a page's layout must not depend on
 the platform shown. Both combined pages draw their cards with `PageCard` (`pageCard.tsx`) and share
 the 120rem cap.
@@ -2255,6 +2258,11 @@ popup divides `--anchor-width` and `--available-*` by `--window-zoom`. Code that
 `scrollIntoPanel` does. `tests/windowFrameHosts.test.ts` holds both hosts to it. The body's font is set outside any cascade layer, because Chrome gives
 extension pages an unlayered stylesheet that puts body in the system font at 75%.
 
+Until its first snapshot arrives a window frame shows `WindowLoading` (`windowLoading.tsx`): the
+mark and one line, centred on the whole page. The app UI shows the same page while it connects to
+serve. The toolbar popup keeps `PopupLoadingShell`, whose fixed 720x600 is what sizes the popup's
+window, so it must not be drawn in a window frame.
+
 The extension hosts the window frame too, in its app tab (#1237): `entrypoints/app/` builds to the
 unlisted page `app.html`, which is neither in the manifest nor web-accessible. It mounts `Popup` on
 `createExtensionPageAdapter` (`src/core/extensionPageAdapter.ts`), the adapter the toolbar popup is
@@ -2264,12 +2272,12 @@ the sidebar choice in the page's `localStorage`, and no host views. The extensio
 browser's own sessions, so there is no Accounts view, no `signInView` (the status line's Sign in
 opens the platform's sign-in page, as in the popup) and no `accountsView` (no account block). The
 toolbar popup reaches it through the optional `PopupAdapter.openInTab`, which only its adapter
-(`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside Refresh, and a
-window frame never does. `openAppTab` focuses an open app tab, and its window, found by URL through
-the `tabs` permission, and opens one only when none is open. The first-run tour stays the toolbar
-popup's: the app tab's adapter has no onboarding hooks. `tests/appTab.test.ts`,
-`tests/extensionPageAdapter.test.ts` and the "open in tab" cases in `tests/popupWindowFrame.test.tsx`
-guard this.
+(`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside the Lurkloot name
+in the rail, and a window frame never does. `openAppTab` focuses an open app tab, and its window,
+found by URL through the `tabs` permission, and opens one only when none is open. The first-run tour
+stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests/appTab.test.ts`,
+`tests/extensionPageAdapter.test.ts` and the "open in tab" cases in
+`tests/popupWindowFrame.test.tsx` guard this.
 
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each
@@ -2512,17 +2520,14 @@ never shipped in the extension and never run in CI, because it needs a person si
   **bundle** directory (`artifacts/store/`, ignored by git). `store:generate` builds once and runs
   every generator in one process. They are the only code that knows the listing languages
   (`lurkloot.mjs`) or what a screenshot shows.
-- **`@lurkloot/store-sync`** (`packages/store-sync/`) is generic: it reads a bundle and drives the
+- **[`cws-listing-sync`](https://github.com/jamezrin/cws-listing-sync)** is generic: it reads a bundle and drives the
   Developer Dashboard to match it, then reads the dashboard back. It knows nothing about Lurkloot.
 
 The bundle layout is the contract between them
-([packages/store-sync/README.md](../packages/store-sync/README.md)). The rules that keep it a contract:
+([cws-listing-sync README](https://github.com/jamezrin/cws-listing-sync#the-bundle)). The rules that keep it a contract:
 
-- **The sync side stays liftable.** `store-sync` imports only itself, `node:` and `playwright`, names
-  no product and depends on no workspace package. The generators use only its public entry points
-  (`@lurkloot/store-sync`, `@lurkloot/store-sync/cli`), never its files. `storeSyncBoundary.test.ts`
-  and `storeGenerateBoundary.test.ts` enforce both directions, and the second also pins the exact
-  public API.
+- **Generators use the published API.** `storeGenerateBoundary.test.ts` pins the library
+  API and allows imports only through `cws-listing-sync` and `cws-listing-sync/cli`.
 - **A wrapper supplies options, not behaviour.** `scripts/store/cli.mjs` gives `store-sync` the bundle
   directory, the command to rerun, the version the checkout is at and the Chrome profile name. The
   one Lurkloot-specific guard, that `store-descriptions/` still matches the bundle's copies, is a
@@ -2538,7 +2543,7 @@ The bundle layout is the contract between them
 - **Artwork is tied to the build it shows.** Each section is stamped with the version read from the
   built `manifest.json`, never from tags. A sync refuses artwork from another version than the
   checkout's, from different versions in one run, or from a dirty tree.
-- **Locators are tested against the real page.** `packages/store-sync/tests/fixtures/cws-dashboard/`
+- **Locators are tested against the real page.** The standalone repository
   holds sanitized snapshots and `storeSyncContract.test.ts` runs every locator against them, not only
   against hand-built pages.
 

@@ -1,7 +1,13 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { UserRound, X } from "lucide-react";
-import { openHttpsLink, Popup, type PopupAdapter, type PopupWindowFrame } from "@lurkloot/popup-ui";
+import {
+  openHttpsLink,
+  Popup,
+  type PopupAdapter,
+  type PopupWindowFrame,
+  WindowLoading,
+} from "@lurkloot/popup-ui";
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
 import type { LanguageOverride } from "@lurkloot/shared/models";
@@ -264,27 +270,24 @@ function BootScreen({
   t: AppCatalogs["t"];
   onRetry(): void;
 }): React.ReactElement {
+  // The frame shows the same page while its first snapshot loads, so opening
+  // the app is one placeholder whose line changes, not two.
+  if (phase.kind !== "unreachable") return <WindowLoading>{t("appConnecting")}</WindowLoading>;
   return (
     <main className="grid h-full place-items-center p-6 text-center">
-      {phase.kind === "unreachable" ? (
-        <div data-boot="unreachable" className="max-w-sm space-y-3">
-          <h1 className="font-display text-lg font-bold text-zinc-900 dark:text-zinc-50">
-            {t("appUnreachableTitle")}
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("appUnreachableBody")}</p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
-          >
-            {t("appRetry")}
-          </button>
-        </div>
-      ) : (
-        <p data-boot="connecting" className="text-sm font-semibold text-zinc-500">
-          {t("appConnecting")}
-        </p>
-      )}
+      <div data-boot="unreachable" className="max-w-sm space-y-3">
+        <h1 className="font-display text-lg font-bold text-zinc-900 dark:text-zinc-50">
+          {t("appUnreachableTitle")}
+        </h1>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("appUnreachableBody")}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
+        >
+          {t("appRetry")}
+        </button>
+      </div>
     </main>
   );
 }
