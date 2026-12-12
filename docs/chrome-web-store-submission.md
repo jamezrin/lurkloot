@@ -76,8 +76,8 @@ falls back when unhealthy, and confirm reward progress on the platforms' invento
 
 Everything the listing says is generated into one directory, the **bundle**, at
 `packages/extension/artifacts/store/` (ignored by git). The generators are specific to Lurkloot; what
-reads the bundle, `@lurkloot/store-sync`, is not. See
-[its README](../packages/store-sync/README.md) for the layout, which is the contract between them.
+reads the bundle, `cws-listing-sync`, is not. See
+[its README](https://github.com/jamezrin/cws-listing-sync#readme) for the layout, which is the contract between them.
 
 ```bash
 pnpm zip && pnpm zip:firefox          # extension packages
@@ -119,7 +119,7 @@ pnpm store:sync                       # edit the draft, save it, read it back
 pnpm store:sync --locales ja id       # only those languages (not the shared group)
 pnpm store:sync --only descriptions   # or screenshots, or global
 pnpm store:verify                     # compare the dashboard with the bundle; changes nothing
-pnpm store:snapshot --locales en es   # retake the dashboard snapshots for the contract tests
+pnpm store:snapshot --locales en es   # write sanitized snapshots to artifacts/cws-dashboard-snapshots/
 ```
 
 `store:sync` generates nothing. Run `store:generate` first; it refuses a bundle whose artwork came from
@@ -127,7 +127,7 @@ another version than this checkout's, or from a dirty tree (`--allow-version-mis
 `--allow-dirty`). The shared group is synced only by a run that names no language, or with `--global` or
 `--only global`. Everything else, including the Chrome session, the profile at
 `~/.local/state/lurkloot/cws-chrome-profile`, readback, skipping unchanged screenshots and locked
-listings, is in the [package README](../packages/store-sync/README.md).
+listings, is in the [package README](https://github.com/jamezrin/cws-listing-sync#readme).
 
 `CWS_EXTENSION_ID` and `CWS_PUBLISHER_ID` come from the repository `mise.toml`. Without mise
 activated in your shell, export them by hand:

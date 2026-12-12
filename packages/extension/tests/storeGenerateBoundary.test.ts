@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import * as publicApi from "@lurkloot/store-sync";
+import * as publicApi from "cws-listing-sync";
 
 const storeDir = join(import.meta.dirname, "..", "scripts", "store");
 
@@ -20,18 +20,15 @@ function importSpecifiers(source: string): string[] {
 }
 
 describe("store generators and the sync package", () => {
-  // @lurkloot/store-sync is meant to be lifted out of this repository. It stays
-  // liftable only while what depends on it uses what it publishes, not what it
-  // is made of.
   it("reach the sync package only through its public entry points", () => {
     const files = sources(storeDir);
     expect(files.length).toBeGreaterThan(0);
 
     for (const file of files) {
       for (const specifier of importSpecifiers(readFileSync(file, "utf8"))) {
-        if (!specifier.startsWith("@lurkloot/store-sync")) continue;
+        if (!specifier.startsWith("cws-listing-sync")) continue;
         expect(
-          ["@lurkloot/store-sync", "@lurkloot/store-sync/cli"],
+          ["cws-listing-sync", "cws-listing-sync/cli"],
           `${file} imports ${specifier}`,
         ).toContain(specifier);
       }
@@ -42,7 +39,7 @@ describe("store generators and the sync package", () => {
     for (const file of sources(storeDir)) {
       for (const specifier of importSpecifiers(readFileSync(file, "utf8"))) {
         expect(specifier, `${file} imports ${specifier}`).not.toMatch(
-          /store-sync\/(src|tests)|\.\.\/.*store-sync/,
+          /listing-sync\/(src|tests)|\.\.\/.*store-sync/,
         );
       }
     }

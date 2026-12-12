@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { sectionId } from "@lurkloot/store-sync";
+import { sectionId } from "cws-listing-sync";
 import { PATHS } from "../lurkloot.mjs";
 import { stampGenerated } from "./sections.mjs";
 

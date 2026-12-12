@@ -1,14 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { main as storeSync } from "@lurkloot/store-sync/cli";
+import { main as storeSync } from "cws-listing-sync/cli";
 import { DEFAULT_LOCALE, LOCALES, NAME, PATHS, validateLocales } from "./lurkloot.mjs";
 import { descriptionSource, generateDescriptions } from "./generate/descriptions.mjs";
 import { generatePromo } from "./generate/promo.mjs";
 import { generateScreenshots } from "./generate/screenshots.mjs";
 
 // The Lurkloot entry point. `generate` makes the bundle from this repository;
-// everything else is @lurkloot/store-sync, given this repository's bundle, the
+// everything else is cws-listing-sync, given this repository's bundle, the
 // command to rerun and the version the checkout is at. Wrapping it adds options
 // and nothing else.
 export const GENERATORS = Object.freeze(["screenshots", "promo", "descriptions"]);
@@ -87,6 +87,7 @@ export async function main(args = process.argv.slice(2), env = process.env, depe
   const { version } = JSON.parse(await readFile(paths.versionManifest, "utf8"));
   return storeSync(rest, env, {
     bundleDir: paths.bundle,
+    snapshotDir: resolve(paths.bundle, "../cws-dashboard-snapshots"),
     // The signed-in Chrome profile every dashboard command shares, whether or not
     // it has a bundle to take the name from.
     profileApp: NAME,

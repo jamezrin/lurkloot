@@ -9,10 +9,6 @@ import { parseManifestVersion as parseVersion } from "./release/version.mjs";
 // of their own; anything that needs the application version reads the root.
 export const rootManifestPath = "package.json";
 export const workspaceDir = "packages";
-// Packages versioned independently of the application. store-sync is generic
-// and meant to be liftable into its own repository, so it keeps its own version,
-// which a release never bumps.
-export const independentlyVersioned = new Set(["packages/store-sync/package.json"]);
 export const changelogPath = "packages/site/src/changelog.json";
 // The desktop app (#1025). tauri.conf.json takes its version from the root manifest by path, so
 // it can't drift. Cargo can't point anywhere, so prepare writes the version into the crate's
@@ -142,14 +138,7 @@ export async function checkWorkspace() {
   parseVersion(root.version);
   let failed = false;
   for (const { path, manifest } of await workspaceManifests()) {
-    if (independentlyVersioned.has(path)) {
-      try {
-        parseVersion(manifest.version);
-      } catch {
-        console.error(`release: ${path} is independently versioned but has no valid version`);
-        failed = true;
-      }
-    } else if (Object.hasOwn(manifest, "version")) {
+    if (Object.hasOwn(manifest, "version")) {
       console.error(
         `release: ${path} declares version ${manifest.version}; only ${rootManifestPath} may declare the version`,
       );
