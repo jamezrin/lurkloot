@@ -124,6 +124,7 @@ import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
 import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
+import { watchStreakCounts } from "./watchStreakHistory";
 import { AccountProgressSlot } from "./accountProgress";
 import { CombinedDropsPage } from "./combinedDrops";
 import { CompactFrame, PopupLoadingShell } from "./compactFrame";
@@ -1962,6 +1963,10 @@ export function PopupFrame({
                     statuses: snapshot.state.watchStreaks?.twitch?.rows ?? {},
                     budgetMinutes: settings.platform.twitch.watchStreakBudgetMinutes,
                     history: snapshot.state.watchStreaks?.twitch?.history,
+                    counts: watchStreakCounts(
+                      snapshot.state.watchStreakLists?.twitch,
+                      snapshot.state.authHealth.twitch,
+                    ),
                     onToggle: (username, enabled) => {
                       const current = settings.platform.twitch.watchlistStreakChannels;
                       void updateSettings(

@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Udržovat sérii u"
   },
+  "watchStreakCount": {
+    "message": "Série Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Série sledování"
   },
@@ -2448,7 +2451,7 @@
     "message": "Poslední série nepotvrzena. Před ní $1 potvrzeno v řadě"
   },
   "watchStreakHistoryNote": {
-    "message": "Co potvrdil Lurkloot, ne vlastní počet sérií Twitche."
+    "message": "Číslo vedle názvu kanálu je série na Twitchi. Zbytek potvrdil Lurkloot."
   },
   "watchStreakHistoryEmpty": {
     "message": "Zaplní se, jak Lurkloot udržuje vaše série."

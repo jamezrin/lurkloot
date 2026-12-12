@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "इस पर स्ट्रीक रखें"
   },
+  "watchStreakCount": {
+    "message": "Twitch स्ट्रीक: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "वॉच स्ट्रीक"
   },
@@ -2448,7 +2451,7 @@
     "message": "आखिरी स्ट्रीक पुष्ट नहीं हुई। उससे पहले $1 लगातार पुष्ट"
   },
   "watchStreakHistoryNote": {
-    "message": "Lurkloot ने जो पुष्ट किया, न कि Twitch की अपनी स्ट्रीक गिनती।"
+    "message": "चैनल के नाम के आगे का नंबर Twitch पर स्ट्रीक है। बाकी वह है जो Lurkloot ने पुष्ट किया है।"
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot आपकी स्ट्रीक बनाए रखेगा तो यह भर जाएगा।"

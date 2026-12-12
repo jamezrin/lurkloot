@@ -2411,6 +2411,9 @@
   "watchStreaksAvailableTitle": {
     "message": "Поддерживать серию на"
   },
+  "watchStreakCount": {
+    "message": "Серия Twitch: $1"
+  },
   "watchStreakHistoryTitle": {
     "message": "Серии просмотра"
   },
@@ -2448,7 +2451,7 @@
     "message": "Последняя серия не подтверждена. До неё подтверждено подряд: $1"
   },
   "watchStreakHistoryNote": {
-    "message": "Подтверждено Lurkloot, а не собственный счётчик серий Twitch."
+    "message": "Число рядом с названием канала — это ваша серия на Twitch. Остальное — то, что подтвердил Lurkloot."
   },
   "watchStreakHistoryEmpty": {
     "message": "Заполняется по мере того, как Lurkloot поддерживает ваши серии."
