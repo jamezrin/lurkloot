@@ -261,6 +261,7 @@ const EXTENSION_ONLY_KEYS = new Set<string>([
   "languageOverride",
   "rateNudgeStatus",
   "githubStarNudgeStatus",
+  "kofiNudgeDismissed",
   "diagnosticLogging",
 ]);
 

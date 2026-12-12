@@ -49,6 +49,7 @@ export const LINKS = {
   twitchFarmer: "/twitch-drops-farmer",
   kickFarmer: "/kick-drops-farmer",
   x: "https://x.com/jamezrin",
+  kofi: "https://ko-fi.com/jamezrin",
   // The open-source repo (not the profile) — surfaced across hero/CLI/footer.
   github: withCampaign(EXTERNAL_URLS.github, "open_source"),
   ghcr: withCampaign(EXTERNAL_URLS.ghcr, "open_source"),

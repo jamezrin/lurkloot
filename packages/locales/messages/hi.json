@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "उपयोगकर्ता गाइड"
   },
+  "supportViaKofi": {
+    "message": "Ko-fi से समर्थन करें"
+  },
+  "kofiNudgeTitle": {
+    "message": "क्या Lurkloot ने आपका समय बचाया है?"
+  },
+  "kofiNudgeBody": {
+    "message": "अगर आप मेरे लिए एक कॉफ़ी खरीदना चाहें, तो इससे मुझे बग ठीक करने और Twitch व Kick के बदलावों के साथ बने रहने में मदद मिलेगी।"
+  },
   "openInTab": {
     "message": "टैब में खोलें"
   },

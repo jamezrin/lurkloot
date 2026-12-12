@@ -242,6 +242,15 @@
   "openGuide": {
     "message": "사용자 가이드"
   },
+  "supportViaKofi": {
+    "message": "Ko-fi로 후원하기"
+  },
+  "kofiNudgeTitle": {
+    "message": "Lurkloot가 시간을 절약해 주었나요?"
+  },
+  "kofiNudgeBody": {
+    "message": "커피 한 잔을 사 주시면 버그를 수정하고 Twitch와 Kick의 변화에 맞춰가는 데 도움이 됩니다."
+  },
   "openInTab": {
     "message": "탭에서 열기"
   },

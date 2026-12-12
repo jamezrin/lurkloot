@@ -170,7 +170,7 @@ html:has(.sg-nav) { scroll-padding-top: calc(var(--sg-header-h, 64px) + 8px); }
 .sg-announce:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 .sg-hero__grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, .8fr); align-items: center; gap: 32px; min-height: min(68vh, 620px); }
 .sg-hero h1 { font-size: clamp(52px, 5.6vw, 84px); line-height: 1; letter-spacing: -.06em; }
-.sg-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.sg-hero__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
 .sg-hero__mark { position: relative; display: grid; place-items: center; aspect-ratio: 1; isolation: isolate; }
 .sg-hero__halo { position: absolute; inset: -18%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 255 255 / 30%), rgb(255 255 255 / 9%) 42%, transparent 72%); }
 .sg-hero__halo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background-image: var(--sg-grain); opacity: .35; mix-blend-mode: overlay; mask-image: radial-gradient(closest-side, #000 30%, transparent 75%); -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent 75%); }

@@ -19,6 +19,8 @@
   <a href="https://addons.mozilla.org/firefox/addon/lurkloot/">Firefox Add-ons</a>
   ·
   <a href="https://lurkloot.jamezrin.com/changelog">Changelog</a>
+  ·
+  <a href="https://ko-fi.com/jamezrin">Support via Ko-fi</a>
 </p>
 
 <p align="center">
