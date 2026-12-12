@@ -163,6 +163,20 @@ describe("removing campaigns from Completed", () => {
     ]);
   });
 
+  it("still claims a reward left in a removed expired campaign", async () => {
+    const ended = drops("ended", "claimable", { status: "expired" });
+    const env = reporting([ended]);
+    await remove(env, ["ended"]);
+
+    await env.controller.tick(["twitch"]);
+
+    expect(env.twitch.claimReward).toHaveBeenCalledOnce();
+    expect(ids(env)).toEqual([]);
+    expect(env.state.removedCampaigns?.twitch?.[0]?.claimed).toEqual([
+      { id: "ended-reward", claimKey: "user#ended" },
+    ]);
+  });
+
   it("does not repeat the no-drops alert once nothing is left in Completed", async () => {
     const env = reporting([finished("done")]);
     await env.controller.tick(["twitch"]);
