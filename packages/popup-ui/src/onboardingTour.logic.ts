@@ -141,6 +141,15 @@ export const TOUR_STEPS: readonly TourStep[] = [
       railView: "activity",
     },
   ),
+  step(
+    "themes",
+    "kick",
+    "settings",
+    ['[data-tour="themes"]'],
+    "tourThemesTitle",
+    "tourThemesBody",
+    { settingsFocus: "general.appearance", railView: "settings" },
+  ),
   // The last step points at Settings itself rather than one group in it: the
   // copy is about everything Settings offers, so the rail entry is the target.
   step(

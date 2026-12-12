@@ -16,9 +16,9 @@ const frame = { width: 720, height: 600 };
 const card = { width: 300, height: 150 };
 
 describe("TOUR_STEPS", () => {
-  it("has twelve steps with unique ids", () => {
-    expect(TOUR_STEPS.length).toBe(12);
-    expect(new Set(TOUR_STEPS.map((s) => s.id)).size).toBe(12);
+  it("has thirteen steps with unique ids", () => {
+    expect(TOUR_STEPS.length).toBe(13);
+    expect(new Set(TOUR_STEPS.map((s) => s.id)).size).toBe(13);
   });
 
   it("only references title and body keys that exist in en.json", () => {
@@ -34,7 +34,7 @@ describe("TOUR_STEPS", () => {
     }
   });
 
-  it("runs twitch steps 1-8 then kick steps 9-12", () => {
+  it("runs twitch steps 1-8 then kick steps 9-13", () => {
     TOUR_STEPS.forEach((s, i) => {
       expect(s.platform).toBe(i < 8 ? "twitch" : "kick");
     });
@@ -59,14 +59,15 @@ describe("TOUR_STEPS", () => {
       kickProgress: undefined,
       kickChallenges: "settings",
       activity: "activity",
+      themes: "settings",
       settings: undefined,
     });
   });
 
   it("ends on the Settings rail entry", () => {
-    expect(TOUR_STEPS[11]?.view).toBe("settings");
-    expect(TOUR_STEPS[11]?.targets).toEqual(['button[data-view="settings"]']);
-    expect(TOUR_STEPS[11]?.settingsFocus).toBeUndefined();
+    expect(TOUR_STEPS.at(-1)?.view).toBe("settings");
+    expect(TOUR_STEPS.at(-1)?.targets).toEqual(['button[data-view="settings"]']);
+    expect(TOUR_STEPS.at(-1)?.settingsFocus).toBeUndefined();
   });
 
   it("never targets diagnostics", () => {
@@ -99,7 +100,7 @@ describe("tourReducer", () => {
   });
 
   it("finishes after the last step", () => {
-    expect(tourReducer(step(11), "next")).toEqual({ kind: "done" });
+    expect(tourReducer(step(TOUR_STEPS.length - 1), "next")).toEqual({ kind: "done" });
   });
 
   it("hides on skip or finish from welcome, step or done", () => {

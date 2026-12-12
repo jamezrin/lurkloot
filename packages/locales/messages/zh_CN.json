@@ -440,6 +440,12 @@
   "tourActivityBody": {
     "message": "活动会列出每次领取、频道切换和已完成的活动，让你了解离开期间发生了什么。"
   },
+  "tourThemesTitle": {
+    "message": "打造你的专属风格"
+  },
+  "tourThemesBody": {
+    "message": "Lurkloot 提供多种主题。打开“浅色主题”或“深色主题”，选择你喜欢的外观，从简洁的配色方案到带有专属插画的沉浸式主题，任你挑选。"
+  },
   "tourSettingsTitle": {
     "message": "实用设置"
   },
