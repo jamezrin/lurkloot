@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "言語、起動時の動作、ポップアップの挙動。"
   },
+  "themeAppearance": {
+    "message": "外観"
+  },
+  "themeSystem": {
+    "message": "システムに従う"
+  },
+  "themeLight": {
+    "message": "ライトテーマ"
+  },
+  "themeDark": {
+    "message": "ダークテーマ"
+  },
+  "themeMode": {
+    "message": "カラーモード"
+  },
+  "themeAlwaysLight": {
+    "message": "常にライト"
+  },
+  "themeAlwaysDark": {
+    "message": "常にダーク"
+  },
   "settingsGroupAppearance": {
     "message": "表示と動作"
   },

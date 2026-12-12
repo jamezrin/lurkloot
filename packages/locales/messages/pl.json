@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "Język, uruchamianie i zachowanie popup."
   },
+  "themeAppearance": {
+    "message": "Wygląd"
+  },
+  "themeSystem": {
+    "message": "Zgodnie z systemem"
+  },
+  "themeLight": {
+    "message": "Jasny motyw"
+  },
+  "themeDark": {
+    "message": "Ciemny motyw"
+  },
+  "themeMode": {
+    "message": "Tryb kolorów"
+  },
+  "themeAlwaysLight": {
+    "message": "Zawsze jasny"
+  },
+  "themeAlwaysDark": {
+    "message": "Zawsze ciemny"
+  },
   "settingsGroupAppearance": {
     "message": "Wygląd i zachowanie"
   },

@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "Sprache, Startverhalten und Verhalten des Popups."
   },
+  "themeAppearance": {
+    "message": "Erscheinungsbild"
+  },
+  "themeSystem": {
+    "message": "Systemeinstellung folgen"
+  },
+  "themeLight": {
+    "message": "Helles Design"
+  },
+  "themeDark": {
+    "message": "Dunkles Design"
+  },
+  "themeMode": {
+    "message": "Farbmodus"
+  },
+  "themeAlwaysLight": {
+    "message": "Immer hell"
+  },
+  "themeAlwaysDark": {
+    "message": "Immer dunkel"
+  },
   "settingsGroupAppearance": {
     "message": "Erscheinungsbild und Verhalten"
   },

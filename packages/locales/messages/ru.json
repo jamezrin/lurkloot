@@ -647,6 +647,27 @@
   "settingsGeneralDescription": {
     "message": "Язык, запуск и поведение всплывающего окна."
   },
+  "themeAppearance": {
+    "message": "Внешний вид"
+  },
+  "themeSystem": {
+    "message": "Следовать системным настройкам"
+  },
+  "themeLight": {
+    "message": "Светлая тема"
+  },
+  "themeDark": {
+    "message": "Тёмная тема"
+  },
+  "themeMode": {
+    "message": "Цветовой режим"
+  },
+  "themeAlwaysLight": {
+    "message": "Всегда светлая"
+  },
+  "themeAlwaysDark": {
+    "message": "Всегда тёмная"
+  },
   "settingsGroupAppearance": {
     "message": "Внешний вид и поведение"
   },
