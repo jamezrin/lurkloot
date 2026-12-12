@@ -4,59 +4,55 @@
     "changes": [
       {
         "kind": "new",
-        "text": "Lurkloot is now also a desktop app, in beta, for Windows, macOS and Linux. It farms without a browser, has the same views as the extension and an Accounts page to sign in to Twitch and Kick. Close the window and it keeps farming from the tray. It can start with your computer and install its own updates, and Windows also gets a portable zip. The installers are not signed with a Windows or Apple certificate yet, so both systems warn you the first time. The macOS app is an untested beta: automated checks run on it, but nobody has used it on a real Mac yet."
+        "text": "Lurkloot is now also a desktop app (beta) for Windows, macOS and Linux. It farms without a browser, has the extension's views plus sign-in for Twitch and Kick, and keeps going from the tray. The installers are not signed yet, so Windows and macOS warn you the first time. The macOS app is an untested beta: nobody has used it on a real Mac yet."
       },
       {
         "kind": "new",
-        "text": "Open in tab, beside the Lurkloot name in the popup, opens Lurkloot in a full browser tab, with a sidebar and wider layouts that show more at once."
+        "text": "Open in tab, beside the Lurkloot name in the popup, opens Lurkloot in a full browser tab with wider layouts."
       },
       {
         "kind": "new",
-        "text": "Pick a look in Settings: 15 new themes, from Nord to the more playful Vice City, Overworld and Wasteland. Choose one for light and one for dark, and follow your system or stay on either."
+        "text": "15 new themes in Settings, such as Nord, Vice City and Overworld. Pick one for light and one for dark."
       },
       {
         "kind": "new",
-        "text": "A daily watch pause stops watching on Twitch and Kick during the same hours every day. Rewards are still claimed, and farming resumes by itself when the pause ends."
+        "text": "A daily watch pause stops watching during the same hours every day. Rewards are still claimed."
       },
       {
         "kind": "new",
-        "text": "Order by reward type, under Rewards to farm, lets you choose which rewards come first, such as in-game items before badges."
+        "text": "Order by reward type, under Rewards to farm, lets you choose which rewards come first."
       },
       {
         "kind": "new",
-        "text": "Lurkloot can farm Alienware Arena points from its Twitch extension, up to the daily cap. Turn it on under Extensions on Twitch. It has not been tested over a full day with a real account yet."
+        "text": "Alienware Arena points can be farmed from its Twitch extension. Turn it on under Extensions. It has not been tested over a full day yet."
       },
       {
         "kind": "new",
-        "text": "Lurkloot now farms Twitch reward campaigns tied to a single game, on the channels that take part in them."
+        "text": "Twitch reward campaigns tied to a single game are now farmed."
       },
       {
         "kind": "new",
-        "text": "On Twitch, the Watchlist has a Streaks tab with a history of the days each watch streak was kept or missed."
+        "text": "The Watchlist has a Streaks tab with the history of your Twitch watch streaks."
       },
       {
         "kind": "new",
-        "text": "The Kick daily streak now shows your week, today's reward and the recharges you have left, and warns you when the streak is about to break."
+        "text": "The Kick daily streak shows your week, today's reward and your recharges."
       },
       {
         "kind": "new",
-        "text": "You can remove finished and expired campaigns from Completed, one by one or all at once. Removed campaigns do not come back."
+        "text": "Remove finished and expired campaigns from Completed for good, one by one or all at once."
       },
       {
         "kind": "new",
-        "text": "There is now a user guide at lurkloot.jamezrin.com/guide. The popup links to it, and from the skipped campaigns to the reasons a campaign is skipped."
+        "text": "A user guide, linked from the popup: lurkloot.jamezrin.com/guide."
       },
       {
         "kind": "new",
-        "text": "The CLI is available as a standalone program for Linux, macOS and Windows, with no need to install Node."
+        "text": "The CLI is available as a standalone program that does not need Node. It can now farm Twitch extensions, join Kick chat, keep your activity across restarts and export diagnostics."
       },
       {
         "kind": "new",
-        "text": "The CLI and the desktop app can post alerts to a Discord channel through a webhook."
-      },
-      {
-        "kind": "new",
-        "text": "The CLI can farm Twitch extensions, join Kick chat, keep your activity history across restarts, and save a diagnostics report for a bug report with lurkloot diagnostics export. It also hears from Twitch when there are channel points to claim, instead of only checking every minute."
+        "text": "The CLI and the desktop app can post alerts to Discord through a webhook."
       },
       {
         "kind": "improved",
@@ -64,39 +60,35 @@
       },
       {
         "kind": "improved",
-        "text": "Every live Watchlist channel now shows a live badge and its viewer count, not just the one being watched."
+        "text": "Every live Watchlist channel shows a live badge, not just the one being watched."
       },
       {
         "kind": "improved",
-        "text": "Live Watchlist and followed channels are considered for a drop even when they are missing from the top of the game's directory."
+        "text": "Game and campaign names stand out in Activity."
       },
       {
         "kind": "improved",
-        "text": "Game and campaign names stand out in Activity, so it is easier to scan."
-      },
-      {
-        "kind": "improved",
-        "text": "The popup has a link to support Lurkloot on Ko-fi, and may invite you once after two weeks. Dismiss the invitation and it stays away."
+        "text": "The popup has a link to support Lurkloot on Ko-fi, and an invitation you can dismiss for good."
       },
       {
         "kind": "fixed",
-        "text": "With Prefer followed and Watchlist channels on, a drop that is already being farmed now moves to a Watchlist or followed channel when one goes live."
+        "text": "With Prefer followed and Watchlist channels on, a drop already being farmed moves to one of those channels when it goes live."
       },
       {
         "kind": "fixed",
-        "text": "Twitch rewards you can earn once a day are now farmed while the day's window is open, instead of waiting behind campaigns that end sooner."
+        "text": "Twitch rewards you can earn once a day no longer wait behind campaigns that end sooner."
       },
       {
         "kind": "fixed",
-        "text": "Lurkloot no longer keeps opening and closing Twitch or Kick tabs when the browser restarts its background worker in between."
+        "text": "Lurkloot no longer keeps reopening Twitch or Kick tabs when the browser restarts it in the background."
       },
       {
         "kind": "fixed",
-        "text": "Lurkloot no longer shows Paused while it resumes after the browser starts, and the toolbar icon no longer shows Paused when only one of your platforms is paused."
+        "text": "Lurkloot and its toolbar icon no longer show Paused while it starts up, or when only one of your platforms is paused."
       },
       {
         "kind": "fixed",
-        "text": "Fortnite rewards are gone from the popup and the CLI, because Twitch removed the Fortnite extension. Your Fortnite settings are kept in case it returns."
+        "text": "Fortnite is gone from Lurkloot because Twitch removed the Fortnite extension. Your settings are kept in case it returns."
       }
     ]
   },
