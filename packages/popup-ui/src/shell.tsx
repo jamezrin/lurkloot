@@ -296,7 +296,7 @@ export function WorkspaceRail({
             <LurklootMark size={26} className="shrink-0" />
             <span
               className={cn(
-                "font-display truncate text-[15px] font-bold tracking-[-0.02em] text-white",
+                "font-display shrink-0 whitespace-nowrap text-[15px] font-bold tracking-[-0.02em] text-white",
                 RAIL_INLINE[mode],
               )}
             >

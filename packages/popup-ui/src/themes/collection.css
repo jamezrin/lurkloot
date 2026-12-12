@@ -65,7 +65,7 @@
   --trim: #e5c785;
   --highlight: #fff2c7;
   --panel-radius: 3px;
-  --slot-radius: 50%;
+  --slot-radius: 4px;
   --panel-shadow: inset 0 0 0 1px #ad9867, inset 0 0 16px #060e09;
   --fill-art: linear-gradient(90deg, #aa8044, #fff6c4);
 }
@@ -102,7 +102,7 @@
   --trim: #e0c889;
   --highlight: #abf4ff;
   --panel-radius: 22px 4px;
-  --slot-radius: 46% 12%;
+  --slot-radius: 6px;
   --panel-shadow: inset 0 1px #ebfaff, inset 0 -1px #d5bb8b;
   --fill-art: linear-gradient(90deg, #d9bf85, #ddfdff, #7ae8fd);
 }
@@ -264,12 +264,7 @@
   background: #bb2942;
 }
 [data-theme="radiant"] [data-ui="panel"] > header {
-  background: linear-gradient(
-    115deg,
-    #183546 63%,
-    #ff4655 63% 65%,
-    transparent 65%
-  );
+  border-inline-start: 4px solid var(--trim);
 }
 [data-theme="panzer"] [data-ui="campaign"] {
   background-image:
@@ -353,12 +348,6 @@
 [data-theme="vault"] [data-ui="reward-slot"] {
   --slot-shadow: inset 0 0 16px #35fc6b55, inset 0 0 0 1px #47b85f;
 }
-/* Italic glyphs and their shadows extend past the measured text width.
-   Keep that overhang inside the clipping edge of truncated labels. */
-:is([data-theme="night-city"], [data-theme="storm-drop"])
-  :is(.font-display, [data-ui="campaign-title"]).truncate {
-  padding-inline-end: 0.25em;
-}
 [data-theme="night-city"] :is(.font-display, [data-ui="campaign-title"]) {
   font-style: italic;
   color: #fcee0a;
@@ -436,7 +425,6 @@
     inset 0 -1px #c4a26b;
 }
 [data-theme="sanctuary"] [data-ui="reward-slot"] {
-  border-radius: 50% 50% 2px 2px / 32% 32% 2px 2px;
   --slot-shadow: inset 0 0 0 2px #997258, inset 0 0 16px #ab1629;
 }
 [data-theme="sanctuary"] .rail [aria-current] {

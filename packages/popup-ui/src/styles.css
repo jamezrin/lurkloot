@@ -219,6 +219,14 @@
   font-size: 1rem;
 }
 
+/* Let glyphs and shadows extend beyond the text advance on either side.
+   Matching negative margins keep the text origin and flex spacing intact. */
+@utility truncate-heading {
+  @apply truncate;
+  padding-inline: 0.25em;
+  margin-inline: -0.25em;
+}
+
 @utility surface {
   background-color: var(--surface);
   border: 1px solid var(--surface-edge);
