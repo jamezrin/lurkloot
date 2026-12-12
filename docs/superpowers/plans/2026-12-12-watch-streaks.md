@@ -55,18 +55,24 @@ Needs the maintainer's signed-in browser. Scripts are throwaway: keep them in th
 **Files:**
 - Modify: `docs/spikes/twitch-watch-crediting.md` ("Not yet verified" in "Watch streaks"). Rebase on `develop` after #1280 merges.
 
-- [ ] **Step 1: Write a service-worker script.** It is pasted into the extension's service-worker console. It reads the token with `chrome.cookies.get({ url: "https://www.twitch.tv", name: "auth-token" })`, reads the streak list including `expiresAt`, then sends one minute-watched a minute for one due channel and re-reads the list each minute. It opens no socket and never prints the token. A higher `value` is the pass signal.
-- [ ] **Step 2: Run with Twitch off in Lurkloot.** Pass: the list loads and `value` rises within 10 events.
-- [ ] **Step 3: Run again while Lurkloot farms a Drop tablessly on another channel.** Pass: `value` rises, and Drop minutes grow by at least 9 in 10 minutes.
-- [ ] **Step 4: Run again while Lurkloot farms in tab mode.** Pass: `value` rises beside the playing tab.
-- [ ] **Step 5: Read the list with each CLI sign-in** (browser login, web with integrity, imported credentials). Record which ones return a list.
-- [ ] **Step 6: Compare `expiresAt`** for streaks at risk and not at risk with the 24 hours after the missed stream ended.
-- [ ] **Step 7: Record the results** without names, ids or balances, and commit: `docs(twitch): record watch streak checks from the extension`.
+- [x] **Step 1: Write a service-worker script.** It is pasted into the extension's service-worker console. It reads the token with `chrome.cookies.get({ url: "https://www.twitch.tv", name: "auth-token" })`, reads the streak list including `expiresAt`, then sends one minute-watched a minute for one due channel and re-reads the list each minute. It opens no socket and never prints the token. A higher `value` is the pass signal.
+- [x] **Step 2: Run with Twitch off in Lurkloot.** Pass: the list loads and `value` rises within 10 events.
+- [x] **Step 3: Run again while Lurkloot farms a Drop tablessly on another channel.** Pass: `value` rises, and Drop minutes grow by at least 9 in 10 minutes.
+- [x] **Step 4: Run again while Lurkloot farms in tab mode.** Pass: `value` rises beside the playing tab.
+- [x] **Step 5: Read the list with each CLI sign-in** (browser login, web with integrity, imported credentials). Record which ones return a list.
+- [x] **Step 6: Compare `expiresAt`** for streaks at risk and not at risk with the 24 hours after the missed stream ended.
+- [x] **Step 7: Record the results** without names, ids or balances, and commit: `docs(twitch): record watch streak checks from the extension`.
 
 **Decide before going on:**
 - Step 2 or 3 fails: stop and take it back to the maintainer.
 - Step 4 fails: in Task 7 a playing tab takes 2 slots instead of 1.
 - Step 6 shows `expiresAt` is not the deadline: in Task 5 drop the first sort key and its test line.
+
+**Result (2026-12-12): every gate passed.** The table is in the spike doc, on #1280.
+- The streak counted after 3 or 4 events with Twitch off, beside a tabless watch, beside a tabless Drop and beside a Drop in a tab. Drop minutes grew by 9 in 10.1 minutes both times.
+- A playing tab takes one slot.
+- Browser login and device login both return the list. An imported web credential was not run on its own; it uses the same client and kind of token as the service worker, without integrity.
+- `expiresAt` was empty on all 47 streaks, so it is neither stored nor used for the order.
 
 ---
 
@@ -85,7 +91,7 @@ Needs the maintainer's signed-in browser. Scripts are throwaway: keep them in th
 export interface WatchStreakStream { broadcastId: string; startedAt?: string; gameId?: string; gameName?: string }
 export interface WatchStreakEntry {
   channelId: string; login: string; displayName?: string; imageUrl?: string;
-  count: number; countedAt?: string; expiresAt?: string;
+  count: number; countedAt?: string;
   due: boolean;               // the platform says it still needs a watch
   stream?: WatchStreakStream; // present while live
 }
@@ -237,7 +243,7 @@ export function recordWatchStreakCredit(state: WatchStreakState, seen: { account
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-it("orders by soonest expiry, then highest count, then new Watchlist channels in their order", ...)
+it("orders by highest count, then new Watchlist channels in their order", ...)
 it("leaves out channels that are offline, not due, not kept or resting", ...)
 it("puts a running channel first so it keeps its slot", ...)
 it("ends as credited when the count rises or achievedAt moves past the start", ...)

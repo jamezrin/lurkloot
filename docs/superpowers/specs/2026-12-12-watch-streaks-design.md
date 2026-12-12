@@ -128,8 +128,8 @@ streak yet. Lurkloot never works this out from broadcast ids. That handles the t
 broadcast is not a stream: channels live for over 24 hours, where each 24 hours counts, and restarts
 within 30 minutes, which count once.
 
-Order: the soonest `expiresAt` first, then the highest count, then Watchlist channels with no streak
-in Watchlist order.
+Order: the highest count first, then Watchlist channels with no streak in Watchlist order. Twitch's
+`expiresAt` is not used: it was empty on every streak we have read.
 
 ### The two slots
 
@@ -173,7 +173,7 @@ permission is needed: the requests go to `gql.twitch.tv`, as today.
 
 ## Check first
 
-Each needs a signed-in account. None needs product code to be merged.
+Done on 2026-12-12. 1 to 4 passed; for 5, no streak had a date. The results are in the spike doc.
 
 1. The list and the events work from the extension's service worker.
 2. A streak counts while the tabless heartbeat farms a Drop, and Drop progress keeps its pace.
