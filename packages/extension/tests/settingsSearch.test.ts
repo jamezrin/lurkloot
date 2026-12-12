@@ -4,7 +4,7 @@ import {
   matchesSearch,
   normalizeSearchText,
   type SettingsSectionNode,
-} from "../../popup-ui/src/settingsSearch";
+} from "../../ui/src/settingsSearch";
 
 describe("normalizeSearchText", () => {
   it("lowercases, trims and folds diacritics", () => {

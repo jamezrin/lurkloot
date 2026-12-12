@@ -9,10 +9,10 @@ import {
   screenshotVariant,
   type PopupAdapter,
   type PopupHostCapabilities,
-} from "@lurkloot/popup-ui";
+} from "@lurkloot/ui";
 import type { WatchSourceId } from "@lurkloot/shared/models";
-import { HostCapabilitiesContext } from "../../popup-ui/src/hostCapabilities";
-import { WatchSourcePriority } from "../../popup-ui/src/watchSourcePriority";
+import { HostCapabilitiesContext } from "../../ui/src/hostCapabilities";
+import { WatchSourcePriority } from "../../ui/src/watchSourcePriority";
 
 // These tests drive Fortnite as a second provider, so it is un-retired here.
 // twitchExtensionRetirement.test.ts covers the retirement itself.
@@ -23,7 +23,7 @@ vi.mock("@lurkloot/shared/watchSources", async (importOriginal) => ({
 
 // What a UI over the headless CLI supports: no tabs, no Twitch Extension
 // providers, no credential export, none of the extension's own preferences and
-// no activity history, but its own language. Declared here, not in popup-ui,
+// no activity history, but its own language. Declared here, not in @lurkloot/ui,
 // because the CLI host owns that answer (packages/app-ui declares the same).
 const CLI_CAPABILITIES: PopupHostCapabilities = {
   tabs: false,

@@ -32,7 +32,7 @@ function storedCampaign(rewards: unknown[]): DropCampaign {
 
 describe("reward benefit types", () => {
   it("keeps platform benefit type names inside the platform modules", () => {
-    const roots = ["shared/src", "popup-ui/src", "core/src", "app-ui/src", "cli/src"].map((root) =>
+    const roots = ["shared/src", "ui/src", "core/src", "app-ui/src", "cli/src"].map((root) =>
       resolve(packagesDir, root),
     );
     const allowed = [

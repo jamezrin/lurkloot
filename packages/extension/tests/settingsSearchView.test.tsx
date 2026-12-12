@@ -4,9 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { SettingsView } from "../../popup-ui/src/settings";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { SettingsView } from "../../ui/src/settings";
+import type { PopupAdapter } from "../../ui/src/types";
 
 // Every message key the registry resolves for a DEFAULT_SETTINGS render without
 // a compatibility registry supplied. A key missing here falls back to the raw

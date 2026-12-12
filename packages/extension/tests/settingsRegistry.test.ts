@@ -12,8 +12,8 @@ import {
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
-import { DEFAULT_HOST_CAPABILITIES } from "../../popup-ui/src/hostCapabilities";
-import { buildSettingsRegistry } from "../../popup-ui/src/settingsRegistry";
+import { DEFAULT_HOST_CAPABILITIES } from "../../ui/src/hostCapabilities";
+import { buildSettingsRegistry } from "../../ui/src/settingsRegistry";
 
 const englishPath = createRequire(import.meta.url).resolve("@lurkloot/locales/messages/en.json");
 const english = JSON.parse(readFileSync(englishPath, "utf8")) as Record<

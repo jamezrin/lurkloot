@@ -1,4 +1,4 @@
-import type { OnboardingAudience } from "@lurkloot/popup-ui";
+import type { OnboardingAudience } from "@lurkloot/ui";
 import { browser } from "wxt/browser";
 
 export const PENDING_ONBOARDING_KEY = "pendingOnboarding";

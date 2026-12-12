@@ -4,9 +4,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext } from "../../popup-ui/src/context";
-import { TwitchExtensionView } from "../../popup-ui/src/twitchExtensions";
-import type { TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { TwitchExtensionView } from "../../ui/src/twitchExtensions";
+import type { TFunction } from "../../ui/src/types";
 
 const t: TFunction = (key) => key;
 let root: Root | undefined;

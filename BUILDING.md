@@ -39,7 +39,7 @@ The extension is a pnpm workspace. The add-on bundles these packages:
 - `packages/core` — the browser-free farming engine
 - `packages/shared` — shared types, settings and messages
 - `packages/locales` — the localized message catalogs
-- `packages/popup-ui` — the React popup
+- `packages/ui` — the React popup
 
 The command-line runtime, the website and the store-listing tooling are not
 part of the add-on. The archive keeps only their `package.json` files, which

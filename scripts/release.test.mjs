@@ -12,7 +12,7 @@ const workspaceManifests = [
   "packages/core/package.json",
   "packages/cli/package.json",
   "packages/locales/package.json",
-  "packages/popup-ui/package.json",
+  "packages/ui/package.json",
   "packages/shared/package.json",
 ];
 

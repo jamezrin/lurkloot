@@ -139,7 +139,7 @@ export default defineConfig({
   }),
   // The sources zip is what Firefox Add-ons reviewers rebuild the add-on from,
   // so it is rooted at the workspace: the extension bundles @lurkloot/core,
-  // shared, locales and popup-ui, and the lockfile pins every dependency.
+  // shared, locales and ui, and the lockfile pins every dependency.
   // BUILDING.md carries the rebuild commands. includeSources is the allowlist
   // of build inputs WXT globs, so a local zip can never pick up untracked files
   // such as CLI credentials (WXT ignores .gitignore).
@@ -162,8 +162,8 @@ export default defineConfig({
       "mise.toml",
       "packages/cli/package.json",
       "packages/site/package.json",
-      "packages/{core,shared,locales,popup-ui,extension}/{package.json,tsconfig.json}",
-      "packages/{core,shared,popup-ui}/src/**",
+      "packages/{core,shared,locales,ui,extension}/{package.json,tsconfig.json}",
+      "packages/{core,shared,ui}/src/**",
       "packages/locales/{src,messages}/**",
       "packages/extension/{entrypoints,src,public}/**",
       "packages/extension/wxt.config.ts",

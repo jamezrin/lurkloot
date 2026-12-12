@@ -7,9 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import { DEFAULT_SETTINGS, mergeSettings } from "@lurkloot/shared/settings";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { SettingsView } from "../../popup-ui/src/settings";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { SettingsView } from "../../ui/src/settings";
+import type { PopupAdapter } from "../../ui/src/types";
 
 let root: Root | undefined;
 

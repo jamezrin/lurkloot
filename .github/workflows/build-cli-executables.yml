@@ -28,7 +28,7 @@ on:
       - packages/cli/**
       - packages/core/**
       - packages/locales/**
-      - packages/popup-ui/**
+      - packages/ui/**
       - packages/shared/**
       - pnpm-lock.yaml
       - scripts/release/pipeline.mjs

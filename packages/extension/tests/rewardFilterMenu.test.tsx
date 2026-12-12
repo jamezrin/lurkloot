@@ -7,9 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RewardFilter, RewardKind, UnlinkedCampaignMode } from "@lurkloot/shared/models";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
-import { I18nContext } from "../../popup-ui/src/context";
-import { RewardFilterFields, RewardFilterMenu } from "../../popup-ui/src/rewardFilterMenu";
-import type { TFunction } from "../../popup-ui/src/types";
+import { I18nContext } from "../../ui/src/context";
+import { RewardFilterFields, RewardFilterMenu } from "../../ui/src/rewardFilterMenu";
+import type { TFunction } from "../../ui/src/types";
 
 // Every key the components looked up, so a test can tell which of them rendered.
 const lookedUp: string[] = [];

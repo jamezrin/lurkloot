@@ -9,12 +9,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { chromium, type Browser, type Page } from "playwright";
 import { build } from "vite";
-import { Toggle } from "../../popup-ui/src/primitives";
+import { Toggle } from "../../ui/src/primitives";
 
-const stylesPath = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../popup-ui/src/styles.css",
-);
+const stylesPath = resolve(dirname(fileURLToPath(import.meta.url)), "../../ui/src/styles.css");
 
 // Compiles the popup's stylesheet exactly as the build does: Tailwind scans the
 // popup's sources for candidate classes and emits the utilities they name.
@@ -70,8 +67,8 @@ describe("popup stylesheet", () => {
   // Firefox Add-ons reviewers rebuild the add-on from a sources archive that
   // leaves out tests and store tooling. With automatic source detection on,
   // words in those files became utilities, so the rebuild emitted a different
-  // stylesheet than the release. Only the popup-ui sources may be scanned.
-  it("scans only the popup-ui sources", async () => {
+  // stylesheet than the release. Only the @lurkloot/ui sources may be scanned.
+  it("scans only the @lurkloot/ui sources", async () => {
     const compiler = await compile(await readFile(stylesPath, "utf8"), {
       base: dirname(stylesPath),
       onDependency: () => undefined,

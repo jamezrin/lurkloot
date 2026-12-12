@@ -22,7 +22,7 @@ RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 COPY packages/shared/package.json packages/shared/
 COPY packages/core/package.json packages/core/
 COPY packages/locales/package.json packages/locales/
-COPY packages/popup-ui/package.json packages/popup-ui/
+COPY packages/ui/package.json packages/ui/
 COPY packages/app-ui/package.json packages/app-ui/
 COPY packages/cli/package.json packages/cli/
 # --ignore-scripts: cycletls (the build-time source of CycleTLS's Go binary) and
@@ -37,7 +37,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts --filter @lurkloot/cli...
 COPY packages/shared/ packages/shared/
 COPY packages/core/ packages/core/
 COPY packages/locales/ packages/locales/
-COPY packages/popup-ui/ packages/popup-ui/
+COPY packages/ui/ packages/ui/
 COPY packages/app-ui/ packages/app-ui/
 COPY packages/cli/ packages/cli/
 RUN pnpm --filter @lurkloot/cli build

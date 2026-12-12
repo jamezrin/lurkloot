@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { MessageCatalog } from "@lurkloot/shared/i18n";
-import { formatActivityEvent } from "../../popup-ui/src/activity.logic";
+import { formatActivityEvent } from "../../ui/src/activity.logic";
 
 // Diagnostics are the surface users paste into bug reports, so they must read the
 // same in every locale. A translator that shouts on every lookup makes any

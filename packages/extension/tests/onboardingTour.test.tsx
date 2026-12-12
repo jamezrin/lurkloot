@@ -2,10 +2,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/popup-ui";
-import type { OnboardingAudience, PopupInitialState } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
+import type { OnboardingAudience, PopupInitialState } from "@lurkloot/ui";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
-import { TOUR_STEPS } from "../../popup-ui/src/onboardingTour.logic";
+import { TOUR_STEPS } from "../../ui/src/onboardingTour.logic";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
 
 vi.mock("@lurkloot/locales", async (importOriginal) =>

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE, mergeSchedulerState } from "@lurkloot/core/defaults";
-import { formatActivityEvent } from "@lurkloot/popup-ui";
+import { formatActivityEvent } from "@lurkloot/ui";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { SchedulerState } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS, mergeSettings } from "@lurkloot/shared/settings";

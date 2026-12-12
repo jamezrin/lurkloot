@@ -7,7 +7,7 @@ import {
   type PopupAdapter,
   type PopupWindowFrame,
   WindowLoading,
-} from "@lurkloot/popup-ui";
+} from "@lurkloot/ui";
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
 import type { LanguageOverride } from "@lurkloot/shared/models";

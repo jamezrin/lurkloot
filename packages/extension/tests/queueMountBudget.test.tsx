@@ -6,10 +6,10 @@ import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
-import { I18nContext } from "../../popup-ui/src/context";
-import type { CampaignView, TFunction } from "../../popup-ui/src/types";
-import { campaignViewFromCampaign } from "../../popup-ui/src/viewModels";
-import { FIRST_PAINT_ROWS, QueuePanel } from "../../popup-ui/src/queue";
+import { I18nContext } from "../../ui/src/context";
+import type { CampaignView, TFunction } from "../../ui/src/types";
+import { campaignViewFromCampaign } from "../../ui/src/viewModels";
+import { FIRST_PAINT_ROWS, QueuePanel } from "../../ui/src/queue";
 
 const t: TFunction = (key) => key;
 const i18n = { t, dir: "ltr" as const, locale: "en" };

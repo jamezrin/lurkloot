@@ -4,9 +4,9 @@ import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
-import type { PopupAdapter } from "../../popup-ui/src/types";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { ActivityLog } from "../../popup-ui/src/activity";
+import type { PopupAdapter } from "../../ui/src/types";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { ActivityLog } from "../../ui/src/activity";
 
 let root: Root | undefined;
 

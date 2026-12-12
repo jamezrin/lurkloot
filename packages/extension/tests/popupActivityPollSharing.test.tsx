@@ -3,7 +3,7 @@ import { act, Profiler } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type {
@@ -12,15 +12,15 @@ import type {
   RuntimeMessage,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
-import { ActivityLog } from "../../popup-ui/src/activity";
+import { ActivityLog } from "../../ui/src/activity";
 import {
   applyActivityPage,
   createActivityStream,
   type ActivityStream,
-} from "../../popup-ui/src/activity.logic";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { structuralShareById } from "../../popup-ui/src/structuralShare";
-import type { TFunction } from "../../popup-ui/src/types";
+} from "../../ui/src/activity.logic";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { structuralShareById } from "../../ui/src/structuralShare";
+import type { TFunction } from "../../ui/src/types";
 
 vi.mock("motion/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("motion/react")>()),

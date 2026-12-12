@@ -10,8 +10,8 @@ The repository is a pnpm workspace whose root `package.json` is a pure orchestra
 - `packages/core` — the browser-free farming engine (`@lurkloot/core`): scheduler, background controller, platform adapters/parsers, tab/watch abstractions, tabless watch logic, and Twitch integrity helpers. It is consumed by both the extension and CLI.
 - `packages/cli` — the headless Node/Docker runtime (`@lurkloot/cli`) with auth, config, storage, and HTTP/impersonation transports around `@lurkloot/core`. `build` bundles `dist/index.mjs` (ESM, `impit` and `ws` left in `node_modules`), copies CycleTLS's Go binary to `dist/cycletls/` and the app UI to `dist/app`; `build:executable` builds the standalone executable (see "Standalone CLI executable" below).
 - `packages/locales` — the localized message catalogs and async catalog loader (`@lurkloot/locales`), used by extension code and shared UI.
-- `packages/popup-ui` — the shared React popup UI (`@lurkloot/popup-ui`), consumed by the extension, the site and the app UI.
-- `packages/app-ui` — the full-window app UI for `lurkloot serve` (`@lurkloot/app-ui`): popup-ui's views in a window frame, over an HTTP `PopupAdapter`. Builds a static bundle to `packages/app-ui/dist`.
+- `packages/ui` — the shared React popup UI (`@lurkloot/ui`), consumed by the extension, the site and the app UI.
+- `packages/app-ui` — the full-window app UI for `lurkloot serve` (`@lurkloot/app-ui`): the shared `@lurkloot/ui` views in a window frame, over an HTTP `PopupAdapter`. Builds a static bundle to `packages/app-ui/dist`.
 - `packages/desktop` — the desktop app (`@lurkloot/desktop`, #1024): a Tauri 2 shell in `src-tauri/` that runs the bundled standalone `lurkloot serve` and shows its app UI. Packaging only (see "Desktop app" below).
 - `packages/shared` — framework-agnostic models, messages, settings, i18n, and logging (`@lurkloot/shared`).
   The platform list is declared once, as `PLATFORMS` in `@lurkloot/shared/models`, and the
@@ -32,7 +32,7 @@ Package-qualified paths below are written as `packages/<package>/...` when owner
 - Browser tabs are an extension-only capability (#598). `packages/core/src/core/tabRegistry.ts` (`@lurkloot/core/tabRegistry`) is the engine's side: the tab state and the rules for it (the managed-tab breaker, page-context snapshots and the recovery threshold, integrity captures and waits), with no browser code. `packages/extension/src/core/browserTabs.ts` holds the mechanics (watch tabs, playback priming, ad focus, page-context tabs and in-page fetches, the twitch.tv boot that mints an integrity token) against an injected `BrowserTabApi`, `packages/extension/src/core/tabPorts.ts` (`createExtensionTabPorts`) builds the controller's `tabs` ports from them and the user's tab settings, and `packages/extension/src/core/tabs.ts` binds the rest to the live WXT/browser APIs. `coreBoundary.test.ts` keeps tab mechanics out of core. Tab state (page contexts, the managed-tab breaker, playback priming, ad focus, integrity captures and waiters) lives in a `TabRegistry`, one per controller, never at module level. The extension creates it, binds its tab functions to it with `createBrowserTabs`, and passes it to the controller as `tabRegistry`; a host without tabs gets an empty one from the controller. `tests/tabRegistry.test.ts` checks that two controllers share no tab state (#598). Every tab the engine closes goes through `closeTab` in `browserTabs.ts`, which records a closure origin (`extension-cleanup`, `extension-recovery` or `host-restart`) in the registry before the browser call; `browserTabs.test.ts` fails if any other extension source calls `tabs.remove`. A close can fail while the tab stays open ("Tabs cannot be edited right now"), so code that forgets a managed tab or replaces it goes through `closeOwnedTab`, which tells closed, gone and still-open apart. A still-open tab stays owned, and nothing opens a replacement beside it (#794). New platform behavior reaches these mechanics as an injected function wired per platform in `background.ts`, such as a `PageDocumentInspector`, rather than as a platform or origin branch inside `browserTabs.ts`, `tabPorts.ts` or `tabs.ts`. The Kick bearer in `pageFetchJson` and the twitch.tv integrity boot are older exceptions. `handleTabRemoved` takes that origin, defaulting to `user`, and only a `user` close of the managed watch tab creates a manual-close pause. The tick closes its tab with no lock held, so the removal event can land before it commits. The record outlives the removal event (bounded, since browsers do not reuse tab ids), so a playback report still in flight from a tab the engine closed is dropped as a late result instead of reading as the user watching. The host forwards tab events through `TabEventsPort` (`handleTabRemoved`, `handleTabUpdated`).
 - `packages/core/src/platforms/twitch/transport.ts` and `packages/core/src/platforms/kick/transport.ts` (`@lurkloot/core/twitch/transport`, `@lurkloot/core/kick/transport`) hold the cookie-backed background fetchers for Twitch GQL and Kick's API, with no tab state. Each owns its platform's request rules: the GQL headers and error envelope; the Kick Bearer paths and the WAF and challenge errors. `packages/core/src/core/transport.ts` keeps only the cookie port they share. The Twitch fetcher takes an injected request identity (integrity token and client session id, `core/twitchIntegrity.ts`), so the extension replays the page-captured token and tabless hosts send none. The CLI imports only these modules and no tab code; `packages/cli/tests/tabBoundary.test.ts` guards that (#598).
 - `entrypoints/twitch.content.ts` and `entrypoints/kick.content.ts` start shared playback telemetry/control on platform pages.
-- `entrypoints/popup/` adapts WXT/browser APIs to the shared React popup UI in `packages/popup-ui`, which talks only to the background controller through runtime messages. `entrypoints/app/` is the app tab: the same UI in the window frame, in an extension page of its own (see "Window frame and the app UI").
+- `entrypoints/popup/` adapts WXT/browser APIs to the shared React popup UI in `packages/ui`, which talks only to the background controller through runtime messages. `entrypoints/app/` is the app tab: the same UI in the window frame, in an extension page of its own (see "Window frame and the app UI").
 
 State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through `packages/cli/src/storage.ts` in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's run loop reads `state.json` through `createStateFile`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
 
@@ -1811,7 +1811,7 @@ engine, the popup and the CLI read the same answer.
 - **Validation.** `watchPauseScheduleIssues` names an unreadable time, equal start and end, and an
   unknown zone. `normalizeWatchPauseSchedule` (every host's merge) falls back to defaults and
   switches a schedule with any issue off, so the engine never runs one. The popup editor
-  (`popup-ui/src/watchPauseSettings.tsx`) saves only a valid draft and shows the issue; the CLI
+  (`packages/ui/src/watchPauseSettings.tsx`) saves only a valid draft and shows the issue; the CLI
   config rejects one with an error naming the field.
 - **Windows.** Each window belongs to the local date it starts on. A start after the end crosses
   midnight and ends on the next date. The start is inclusive and the end exclusive.
@@ -1982,11 +1982,11 @@ semantics adds its own shape instead of bending a common one.
   status, a platform error or backoff. Shutdown and host reset abort a read before it commits. A
   disabled or signed-out platform is not read, so its last read stays as it was.
 - **Popup**: `StatusStrip` has an `accountProgress` slot beside the switch. `AccountProgressSlot`
-  (`popup-ui/src/accountProgress.tsx`) picks the view from a map keyed by the progress's own
+  (`packages/ui/src/accountProgress.tsx`) picks the view from a map keyed by the progress's own
   `platform` tag, and shows nothing while the platform is signed out or in the narrow (under
   560px) layout, where the strip has no room beside the watching lines, source chip and switch. The Kick view
   (`kickAccountProgress.tsx`) draws its own badge (no Kick assets) with the level in the
-  digits-only "Archivo Condensed Digits" face, declared in `popup-ui/src/fonts.css` and the site's
+  digits-only "Archivo Condensed Digits" face, declared in `packages/ui/src/fonts.css` and the site's
   `global.css`. The badge shows the streak (its flame grey until today's reward is claimed) and any
   recharges; hovering or pressing it opens a card with the exact XP, the streak's week and today's
   daily-reward state.
@@ -2017,11 +2017,11 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   generation that a poll captures before it loads settings and state; a poll whose loads, read or
   commit straddle an abort, or that runs while a reset holds `observersOpen` closed, neither reads
   nor commits.
-- **Popup**: `streamerItemFromFallback` (`popup-ui/src/viewModels.ts`) prefers the watched session's
+- **Popup**: `streamerItemFromFallback` (`packages/ui/src/viewModels.ts`) prefers the watched session's
   own numbers for the channel being watched, and otherwise the stored answer while
   `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
   up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
-  `useWatchlistStatusNow` (`popup-ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
+  `useWatchlistStatusNow` (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
   live answer expires (`nextWatchlistStatusExpiry`). Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
@@ -2108,7 +2108,7 @@ Firefox build, `"chrome-web-store"` otherwise), the site demo omits it and gets 
 nudge for a host no store distributes. `reviewStoreLink` in
 `rateNudge.logic.ts` maps the store to its reviews URL and the message that
 names it (`rateNudgeBody` or `rateNudgeBodyFirefox`); `rateNudge.test.ts`
-pins the mapping. popup-ui never inspects the browser itself.
+pins the mapping. `@lurkloot/ui` never inspects the browser itself.
 
 The [Ko-fi invitation](assets/kofi-invitation.png) shares the popup notice slot with updates, store reviews
 and GitHub stars. All three take priority. After 14 days, an extension user
@@ -2118,7 +2118,7 @@ is requested or tracked.
 
 ### Popup message catalogs
 
-The popup's `t` (`createTranslator` in `packages/popup-ui/src/translator.ts`)
+The popup's `t` (`createTranslator` in `packages/ui/src/translator.ts`)
 asks the host's `getMessage` first while the language follows the browser,
 then the chosen language's catalog, then the English catalog. The English
 catalog is loaded only when `needsFallbackCatalog` says so: a host whose
@@ -2135,9 +2135,9 @@ site demo is such a host. `popupFallbackCatalog.test.tsx` pins both sides.
 
 ### Host capabilities (#977)
 
-A host of `@lurkloot/popup-ui` says what it supports through the optional
+A host of `@lurkloot/ui` says what it supports through the optional
 `PopupAdapter.hostCapabilities`, a `PopupHostCapabilities` from
-`packages/popup-ui/src/hostCapabilities.ts`. Omitting it means
+`packages/ui/src/hostCapabilities.ts`. Omitting it means
 `DEFAULT_HOST_CAPABILITIES`, every flag true, which is the extension; the
 toolbar popup and the site demo declare nothing. A host that declares the
 object has to set every flag, so a new flag is a type error there rather
@@ -2223,7 +2223,7 @@ so the background stays continuous behind the sidebar toggle.
 panel, the site demo and the tour, and `WindowFrame` (`windowFrame.tsx`) for the extension's app tab
 and the serve app. Sizes, the header, the sidebar, the account block and Open in tab belong to the
 frame that has them; `Popup.tsx` only picks the frame, and reads from `useWindowFrameLayout` whether
-the drops and Watchlist views are combined. What one host alone has stays out of `popup-ui`:
+the drops and Watchlist views are combined. What one host alone has stays out of `@lurkloot/ui`:
 Accounts, serve sign-in and the HTTP adapter in `app-ui`, extension messaging, browser sign-in and
 tabs in `extension`. `tests/windowFrameHosts.test.ts` guards this.
 
@@ -2315,7 +2315,7 @@ the platform shown. Both combined pages draw their cards with `PageCard` (`pageC
 the 120rem cap.
 
 Nor may it depend on the host. Every window frame page, the extension's app tab and the app UI
-alike, imports `@lurkloot/popup-ui/window.css`, which zooms the page on monitors from 2200px and
+alike, imports `@lurkloot/ui/window.css`, which zooms the page on monitors from 2200px and
 3000px wide and keeps a dragged row under the pointer while zoomed. The zoom sits on the host's
 `#root`, never on `body`: Base UI places menus and tooltips, portalled to `body`, with lengths
 measured on screen, and a zoomed ancestor would multiply those again. Each `Positioner` therefore
@@ -2382,7 +2382,7 @@ token split.
 A fresh install, and a first update for someone who was never offered it, shows
 a guided tour over the toolbar popup. Whether it is still owed is one
 `pendingOnboarding` value in `storage.local` (`"new"` or `"returning"`, the
-`OnboardingAudience` type from `@lurkloot/popup-ui`; anything else reads as
+`OnboardingAudience` type from `@lurkloot/ui`; anything else reads as
 none), owned by `packages/extension/src/core/onboarding.ts`. A second key,
 `onboardingOffered`, records that the tour has been armed for this profile.
 `armOnboardingForLifecycle(reason)` runs first in the `onInstalled` handler in
@@ -2406,7 +2406,7 @@ adapter (`entrypoints/popup/app.tsx`) implements them. The site demo, the
 screenshot and promo renderers and the in-page panel omit them, so the tour
 never appears there.
 
-`Popup` in `packages/popup-ui/src/Popup.tsx` is a thin wrapper that decides
+`Popup` in `packages/ui/src/Popup.tsx` is a thin wrapper that decides
 whether the tour runs. While it does, the wrapper mounts `PopupFrame` on a
 memoized `createDemoPopupAdapter({ scenario: "tour" })` in preview mode. The
 real adapter is never handed to the frame during the tour, so the tour cannot
@@ -2509,7 +2509,7 @@ Rewards come in two shapes, declared in `@lurkloot/shared/rewardEvents` and `far
 - **Listed** rewards are one row each. Drops keep `reward_claimed`, whose consumers drive state and notifications. Everything else uses `reward_obtained` with a `kind` (`ListedRewardKind`) and general fields: `source`, `name`, `imageUrl` (https only, `safeHttpsUrl`), `amount`, `rarity`, `channel`, `itemId`, `details`.
 - **Tallied** rewards are summed per key per session and never stored as rows. Today that is `points_earned` (Twitch channel points, keyed by channel, with a per-reason breakdown); it skips the diagnostic mirror because the push already logs each gain at debug.
 
-A new reward type or Twitch Extension provider emits `reward_obtained` with a new `ListedRewardKind` member. The popup's registry (`packages/popup-ui/src/activityRewards.ts`) maps each kind to a layout; a kind without one is drawn by the generic row from the general fields, so a provider needs no popup change to show up.
+A new reward type or Twitch Extension provider emits `reward_obtained` with a new `ListedRewardKind` member. The popup's registry (`packages/ui/src/activityRewards.ts`) maps each kind to a layout; a kind without one is drawn by the generic row from the general fields, so a provider needs no popup change to show up.
 
 The extension's activity database (version 3) adds a `sessions` store. `append` folds every stamped event into its session summary with the pure `foldSessionEvent` reducer inside the same readwrite transaction that stores the rows, so concurrent batches each fold onto the latest record. Summaries keep tallies and per-kind reward counters, so a collapsed past session shows correct totals before its rows are paged in. Sessions ended more than 30 days ago are pruned with the rest of the activity; an open session never is. The popup reads them with `getActivitySessions` and groups rows by local day, then by `sessionId`: each day lists its sessions (under the day they started), an "Outside a session" block for rows stamped `null`, and the rows stored before sessions existed, all drawn through the same reward rows. Kick reports no card name, so the Kick adapter reads one from the card art's file name (`<Name>_<Rarity>_card_<hash>`) when it matches exactly; art stored under a bare UUID gets the rarity title instead. Tab open and close (`page_context_*`) activity is stored only as its diagnostic mirror (`isActivityTimelineEvent`).
 
@@ -2643,7 +2643,7 @@ it when the result differs from the uploaded add-on. The rules that keep the reb
 - **The build reads only what the archive carries.** Nothing in the build may depend on files the
   archive leaves out. Tailwind's automatic source detection did: it scanned the extension's tests
   and store scripts for class names. The popup stylesheet turns detection off and scans only
-  `packages/popup-ui/src`; `popupStylesheet.test.ts` pins that.
+  `packages/ui/src`; `popupStylesheet.test.ts` pins that.
 - **Proved on every build.** `scripts/check-firefox-sources.sh` rebuilds from the archive in an
   empty directory and compares the output with the add-on zip file by file. The build workflow runs
   it after the release zips are normalized.

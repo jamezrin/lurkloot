@@ -4,10 +4,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/popup-ui";
-import { GUIDE_URL } from "../../popup-ui/src/constants";
-import { WorkspaceRail } from "../../popup-ui/src/shell";
-import type { AutomationPresentation } from "../../popup-ui/src/automationStatus";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
+import { GUIDE_URL } from "../../ui/src/constants";
+import { WorkspaceRail } from "../../ui/src/shell";
+import type { AutomationPresentation } from "../../ui/src/automationStatus";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
 
 // These tests drive Fortnite as a second provider, so it is un-retired here.

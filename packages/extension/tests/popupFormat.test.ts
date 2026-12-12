@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatCountdown, formatDateTime, formatRelative } from "../../popup-ui/src/format";
-import type { TFunction } from "../../popup-ui/src/types";
+import { formatCountdown, formatDateTime, formatRelative } from "../../ui/src/format";
+import type { TFunction } from "../../ui/src/types";
 
 const t: TFunction = (key, substitutions) =>
   substitutions === undefined ? key : `${key}:${[substitutions].flat().join(", ")}`;
