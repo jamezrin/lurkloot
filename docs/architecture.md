@@ -2203,7 +2203,7 @@ Activity tabs, the header's platform switch) shares `SEGMENT_TRACK_CLASS` and
 of at least 1280px (`COMBINED_DROPS_MEDIA_QUERY`), Completed and Games leave the rail. The Queue,
 Games and Completed become cards on one Drops page (`CombinedDropsPage` in `combinedDrops.tsx`,
 up to 120rem wide), and the rail's one drops entry is named Drops. With room for them (the page's
-container from 92rem, kept below its width just past each of the app UI's zoom steps so widening
+container from 92rem, kept below its width just past each of `window.css`'s zoom steps so widening
 never restacks it) the three cards stand side by side; narrower, the Queue
 takes the larger share and Games and Completed stack beside it. A narrower window keeps the popup's three views, and resizing switches between the two:
 a window widened on Completed or Games lands on the combined page at that section, and narrowed
@@ -2222,11 +2222,18 @@ counting requests so asking again while on the page focuses it again. Each card 
 header's toolbar slot (`ViewToolbarSlotContext`), so their controls sit in their card rather than
 the page's title row. `tests/popupWindowFrame.test.tsx` covers both frames.
 
-From the same viewport a window frame also shows Twitch's Watchlist whole: `IdleWatchlistPanel` with
-`sideBySide` draws its Channels and Streaks as two cards, each scrolling on its own, instead of
-behind the tab switch that the popup and narrower windows keep. Kick keeps no streaks, so its
-Watchlist stays one column. Both combined pages draw their cards with `PageCard` (`pageCard.tsx`)
-and share the 120rem cap.
+From the same viewport a window frame also lays the Watchlist out as cards: `IdleWatchlistPanel` with
+`cards` draws Channels beside Streaks, each scrolling on its own, instead of behind the tab switch
+that the popup and narrower windows keep. Kick keeps no streaks, so it has the same Channels card,
+in the same place and at the same width, with nothing beside it: a page's layout must not depend on
+the platform shown. Both combined pages draw their cards with `PageCard` (`pageCard.tsx`) and share
+the 120rem cap.
+
+Nor may it depend on the host. Every window frame page, the extension's app tab and the app UI
+alike, imports `@lurkloot/popup-ui/window.css`, which zooms the page on monitors from 2200px and
+3000px wide and keeps a dragged row under the pointer while zoomed. `tests/windowFrameHosts.test.ts`
+holds both hosts to it. The body's font is set outside any cascade layer, because Chrome gives
+extension pages an unlayered stylesheet that puts body in the system font at 75%.
 
 The extension hosts the window frame too, in its app tab (#1237): `entrypoints/app/` builds to the
 unlisted page `app.html`, which is neither in the manifest nor web-accessible. It mounts `Popup` on

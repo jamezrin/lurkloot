@@ -1636,15 +1636,11 @@ export function PopupFrame({
     watchlist: settings.platform[platform].watchlistChannels.length,
   };
   const combinedDropsPage = combineDropViews && view === "queue" && !hostView;
-  // A wide window shows the Watchlist's channels and streaks side by side
-  // instead of behind its tab switch. Only Twitch keeps streaks, so Kick's
-  // list stays one column.
+  // A wide window lays the Watchlist out as cards, the channels beside the
+  // streaks instead of behind their tab switch, on either platform: Kick keeps
+  // no streaks, but its Channels card must not move or resize on a switch.
   const combinedWatchlistPage =
-    Boolean(windowFrame)
-    && wideViewport
-    && view === "watchlist"
-    && platform === "twitch"
-    && !hostView;
+    Boolean(windowFrame) && wideViewport && view === "watchlist" && !hostView;
   // Both fill the window and scroll each card on its own.
   const combinedPage = combinedDropsPage || combinedWatchlistPage;
   const windowContentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
@@ -2155,7 +2151,7 @@ export function PopupFrame({
                                     key={platform}
                                     platform={platform}
                                     streamers={screenshotWatchlist}
-                                    sideBySide={combinedWatchlistPage}
+                                    cards={combinedWatchlistPage}
                                     watchOrder={settings.platform[platform].watchSourcePriority}
                                     onChangeOrder={() =>
                                       changeView("settings", `${platform}.watchSourcePriority`)

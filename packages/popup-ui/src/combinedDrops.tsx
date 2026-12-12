@@ -46,8 +46,8 @@ export function useCombinedDropsViewport(): boolean {
  * overflow: three equal columns left the short Games and Completed lists in
  * mostly empty full-height cards and squeezed the Queue's rows.
  *
- * 92rem stays below the container's width just past each of the app UI's zoom
- * steps (app-ui styles.css, from 2200px and 3000px), so widening the window
+ * 92rem stays below the container's width just past each of the page's zoom
+ * steps (window.css, from 2200px and 3000px), so widening the window
  * never drops it back to two columns.
  *
  * Each card body is its own `@container`, so a card lays its rows out for its

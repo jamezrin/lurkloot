@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { Popup } from "@lurkloot/popup-ui";
 import "@lurkloot/popup-ui/fonts.css";
 import "@lurkloot/popup-ui/styles.css";
+import "@lurkloot/popup-ui/window.css";
 import { appTabWindowFrame } from "../../src/core/appTab";
 import { createExtensionPageAdapter } from "../../src/core/extensionPageAdapter";
 

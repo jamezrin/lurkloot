@@ -164,7 +164,6 @@
   body {
     margin: 0;
     min-width: 400px;
-    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -182,6 +181,16 @@
   ::selection {
     background-color: var(--accent-soft);
   }
+}
+
+/* Outside any layer, and by two selectors: Chrome gives every extension page a
+   stylesheet of its own that sets body to the system font at 75%, and an
+   unlayered rule beats a layered one whatever its specificity. In the base
+   layer this reached the app UI and lost in the extension, so the two hosts
+   drew the same views in different typefaces. */
+:root body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
 }
 
 @utility surface {

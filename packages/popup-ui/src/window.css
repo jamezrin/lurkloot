@@ -1,0 +1,35 @@
+/* For a page that is a window frame and nothing else: the extension's app tab
+   and the app UI both import it, so the same view is the same size in either.
+
+   The window frame already reads one type size up from the popup (its --fs-*
+   steps), so only very large monitors zoom the page further. The zoom sits on
+   body so menus portalled out of the frame scale with it; it multiplies the
+   frame's dvh height too, so that is divided back out. */
+:root {
+  --window-zoom: 1;
+}
+@media (min-width: 2200px) {
+  :root {
+    --window-zoom: 1.25;
+  }
+}
+@media (min-width: 3000px) {
+  :root {
+    --window-zoom: 1.5;
+  }
+}
+body {
+  zoom: var(--window-zoom);
+}
+main[data-frame="window"] {
+  height: calc(100dvh / var(--window-zoom));
+}
+/* dnd-kit places the row being dragged with lengths measured on screen, which
+   the zoom would multiply a second time, carrying the row away from the
+   pointer. So the dragged wrapper itself is not zoomed; its content is. */
+[data-dnd-dragging] {
+  zoom: calc(1 / var(--window-zoom));
+}
+[data-dnd-dragging] > * {
+  zoom: var(--window-zoom);
+}

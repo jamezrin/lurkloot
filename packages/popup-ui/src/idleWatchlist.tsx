@@ -50,8 +50,10 @@ type WatchlistTab = "channels" | "streaks";
  * platform maintains streaks, a second tab shows them: what Lurkloot kept,
  * and which Watchlist channels keep one.
  *
- * `sideBySide` (a wide window frame) shows both at once instead, as two cards
- * that fill the page and scroll on their own, with no tab switch. */
+ * `cards` (a wide window frame) shows both at once instead, as two cards
+ * that fill the page and scroll on their own, with no tab switch. A platform
+ * without streaks keeps the same Channels card in the same place, so changing
+ * platform does not rearrange the page. */
 export function IdleWatchlistPanel({
   platform,
   streamers,
@@ -59,13 +61,13 @@ export function IdleWatchlistPanel({
   onChangeOrder,
   onChange,
   streaks,
-  sideBySide = false,
+  cards = false,
 }: {
   platform: Platform;
   streamers: StreamerItem[];
   streaks?: IdleWatchlistStreaks;
-  // Shows the channels and the streaks together. Ignored without streaks.
-  sideBySide?: boolean;
+  // Lays the page out as cards, the channels beside the streaks.
+  cards?: boolean;
   // The platform's watch-source priority, which decides when the list is used.
   watchOrder?: readonly WatchSourceId[];
   onChangeOrder?(): void;
@@ -154,7 +156,7 @@ export function IdleWatchlistPanel({
           source="watchlist"
           order={watchOrder}
           onChangeOrder={onChangeOrder}
-          named={Boolean(streaks && streaks.enabled.size > 0)}
+          named
         />
       ) : null}
 
@@ -208,14 +210,14 @@ export function IdleWatchlistPanel({
       watchOrder={watchOrder}
       onChangeOrder={onChangeOrder}
       onShowChannels={() => {
-        // Side by side the add field is already in view.
-        if (sideBySide) inputRef.current?.focus();
+        // As cards, the add field is already in view.
+        if (cards) inputRef.current?.focus();
         else setTab("channels");
       }}
     />
   ) : null;
 
-  if (streaks && sideBySide) {
+  if (cards) {
     return (
       <div
         id="idle-watchlist"
@@ -231,15 +233,17 @@ export function IdleWatchlistPanel({
         >
           <div className="space-y-2">{channelsContent}</div>
         </PageCard>
-        <PageCard
-          headingId="watchlist-section-streaks"
-          labelKey="watchlistTabStreaks"
-          count={streaks.enabled.size}
-          attributes={{ "data-watchlist-section": "streaks" }}
-          className="max-h-full"
-        >
-          {streaksContent}
-        </PageCard>
+        {streaks ? (
+          <PageCard
+            headingId="watchlist-section-streaks"
+            labelKey="watchlistTabStreaks"
+            count={streaks.enabled.size}
+            attributes={{ "data-watchlist-section": "streaks" }}
+            className="max-h-full"
+          >
+            {streaksContent}
+          </PageCard>
+        ) : null}
       </div>
     );
   }

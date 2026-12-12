@@ -9,6 +9,7 @@
     "./popupNoticeSlot": "./src/popupNoticeSlot.ts",
     "./storeArtwork": "./src/storeArtwork.tsx",
     "./styles.css": "./src/styles.css",
+    "./window.css": "./src/window.css",
     "./fonts.css": "./src/fonts.css"
   },
   "scripts": {

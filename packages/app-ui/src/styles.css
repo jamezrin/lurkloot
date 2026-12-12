@@ -1,5 +1,6 @@
 @import "@lurkloot/popup-ui/fonts.css";
 @import "@lurkloot/popup-ui/styles.css";
+@import "@lurkloot/popup-ui/window.css";
 
 /* popup-ui's stylesheet scans only popup-ui's own components (source(none)
    plus its own @source), so the app's components are added here. */
@@ -10,28 +11,4 @@ body,
 #root {
   height: 100%;
   margin: 0;
-}
-
-/* popup-ui's window frame already reads one type size up from the popup (its
-   --fs-* steps), so only very large monitors zoom the page further. The zoom sits on
-   body so menus portalled out of the frame scale with it; it multiplies the
-   frame's dvh height too, so that is divided back out. */
-:root {
-  --app-zoom: 1;
-}
-@media (min-width: 2200px) {
-  :root {
-    --app-zoom: 1.25;
-  }
-}
-@media (min-width: 3000px) {
-  :root {
-    --app-zoom: 1.5;
-  }
-}
-body {
-  zoom: var(--app-zoom);
-}
-[data-frame="window"] {
-  height: calc(100dvh / var(--app-zoom));
 }
