@@ -353,6 +353,12 @@
 [data-theme="vault"] [data-ui="reward-slot"] {
   --slot-shadow: inset 0 0 16px #35fc6b55, inset 0 0 0 1px #47b85f;
 }
+/* Italic glyphs and their shadows extend past the measured text width.
+   Keep that overhang inside the clipping edge of truncated labels. */
+:is([data-theme="night-city"], [data-theme="storm-drop"])
+  :is(.font-display, [data-ui="campaign-title"]).truncate {
+  padding-inline-end: 0.25em;
+}
 [data-theme="night-city"] :is(.font-display, [data-ui="campaign-title"]) {
   font-style: italic;
   color: #fcee0a;
