@@ -213,7 +213,8 @@ export function WorkspaceRail({
   combineDropViews?: boolean;
   // Set in a window frame: the rail is its collapsible sidebar.
   sidebar?: RailSidebar;
-  // The sidebar's account block, kept in view at its foot.
+  // The sidebar's account block, kept in view at its foot. It picks the
+  // platform too, so it replaces the platform switch.
   account?: React.ReactNode;
 }): React.ReactElement {
   const t = useT();
@@ -315,8 +316,16 @@ export function WorkspaceRail({
           </div>
 
           {/* Above the entries, because it decides what they hold: their counts,
-          and which of them exist at all. */}
-          <PlatformRail active={platform} presentation={presentation} onChange={onPlatformChange} />
+          and which of them exist at all. With an account block the sidebar has
+          none: picking an account picks its platform, and two switches for the
+          same thing read as two different choices. */}
+          {account ? null : (
+            <PlatformRail
+              active={platform}
+              presentation={presentation}
+              onChange={onPlatformChange}
+            />
+          )}
 
           <NavGroup
             // Combined, the Queue is the whole drops page: one entry, named for
