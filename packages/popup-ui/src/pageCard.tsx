@@ -37,6 +37,7 @@ export function PageCard({
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   return (
     <section
+      data-ui="panel"
       {...attributes}
       aria-labelledby={headingId}
       tabIndex={-1}

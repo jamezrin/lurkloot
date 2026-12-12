@@ -143,6 +143,7 @@ describe("settings registry", () => {
     expect(allEntryIds(registry())).toMatchInlineSnapshot(`
       [
         "general.appearance.language",
+        "general.appearance.theme",
         "general.appearance.autoStart",
         "general.appearance.pauseOnManualWatch",
         "general.appearance.watchPause",

@@ -1,0 +1,338 @@
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+}
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+
+/* Reuse the utility scale so menus, dialogs and host views share the palette. */
+:root[data-theme]:not([data-theme="light"], [data-theme="dark"]) {
+  --surface: var(--theme-surface);
+  --surface-edge: color-mix(in srgb, var(--surface), var(--theme-text) 18%);
+  --rail-bg: var(--theme-rail);
+  --rail-selected: color-mix(in srgb, var(--rail-bg), var(--theme-accent) 24%);
+  --rail-edge: color-mix(in srgb, var(--rail-bg), white 15%);
+  --ink: var(--theme-accent);
+  --ink-text: var(--ink);
+  --ink-contrast: var(--theme-background);
+  --ink-soft: color-mix(in srgb, var(--ink) 14%, transparent);
+  --ink-ring: color-mix(in srgb, var(--ink) 55%, transparent);
+  --accent-softer: color-mix(in srgb, var(--ink) 7%, transparent);
+  --color-zinc-50: var(--pale);
+  --color-zinc-100: var(--light-panel);
+  --color-zinc-200: color-mix(in srgb, var(--pale), var(--deep) 17%);
+  --color-zinc-300: color-mix(in srgb, var(--pale), var(--deep) 27%);
+  --color-zinc-400: color-mix(in srgb, var(--pale), var(--deep) 34%);
+  --color-zinc-500: color-mix(in srgb, var(--theme-text) 77%, var(--surface));
+  --color-zinc-600: color-mix(in srgb, var(--deep), var(--pale) 28%);
+  --color-zinc-700: color-mix(in srgb, var(--deep), var(--pale) 23%);
+  --color-zinc-800: color-mix(in srgb, var(--deep), var(--pale) 15%);
+  --color-zinc-900: var(--dark-panel);
+  --color-zinc-950: var(--deep);
+}
+:root[data-scheme="dark"] {
+  --pale: var(--theme-text);
+  --deep: var(--theme-background);
+  --light-panel: var(--pale);
+  --dark-panel: var(--surface);
+}
+:root[data-scheme="light"] {
+  --pale: var(--theme-background);
+  --deep: var(--theme-text);
+  --light-panel: var(--surface);
+  --dark-panel: var(--deep);
+}
+:root[data-scheme="light"]:not([data-theme="light"]) .bg-white:not(.rail *) {
+  background-color: var(--surface);
+}
+/* Each scene is painted once. The footer and scroll area share that canvas. */
+[data-decoration] .rail {
+  background-image: var(--scrim), var(--scene);
+  background-size: cover, var(--scene-size, cover);
+  background-position: center, var(--scene-position, center);
+  background-repeat: no-repeat, var(--scene-repeat, no-repeat);
+}
+[data-decoration]
+  .rail
+  :is(button, a):not([aria-current], [data-active]):not(:hover) {
+  color: #f4f5f6;
+  text-shadow: 0 1px 3px #000b;
+}
+[data-decoration] .rail :is(.text-zinc-600, .text-zinc-500, .text-zinc-400) {
+  color: #e2e4e6;
+}
+[data-decoration] .rail [aria-current]::before {
+  display: none;
+}
+[data-decoration] [data-ui="header"] {
+  background-image: var(--header-art);
+  background-size: var(--header-size, cover);
+  background-position: var(--header-position, right center);
+  background-repeat: no-repeat;
+}
+[data-decoration]
+  :is([data-ui="campaign"], [data-ui="panel"], [data-ui="reward"]) {
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+[data-decoration] :is([data-ui="reward-slot"], [data-ui="thumbnail"]) {
+  border-radius: var(--slot-radius);
+  background-color: var(--slot-bg);
+}
+[data-decoration] :is([data-ui="reward-slot"], [data-ui="thumbnail"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: var(--slot-shadow);
+}
+[data-decoration] [data-ui="progress-fill"],
+[data-art] .sample-fill {
+  background-image: var(--fill-art);
+}
+[data-art] .rail-preview {
+  background-image: var(--scene);
+  background-size: 100% 100%;
+}
+[data-art] .sample-panel {
+  box-shadow: var(--panel-shadow);
+  border-radius: var(--slot-radius);
+}
+[data-art] .sample-fill {
+  height: 5px;
+  border-radius: var(--slot-radius);
+}
+:is([data-decoration="sunset"], [data-art="sunset"]) {
+  --scene: url("./coast.svg");
+  --scrim:
+    linear-gradient(to right, #041823b8, #04182333),
+    linear-gradient(#04182340, transparent 55%, #0418234d);
+  --scene-size: 100% auto;
+  --header-art:
+    linear-gradient(to left, #15344399, #13384988 115px, #143a4a 250px),
+    url("./coast.svg");
+  --header-size: 100% 100%, 250px 680px;
+  --header-position: right center, right 52%;
+  --panel-radius: 14px;
+  --slot-radius: 9px;
+  --panel-shadow: inset 0 1px #ffefce42, 0 3px 8px #00151d38;
+  --slot-bg: #082831;
+  --slot-shadow: inset 0 0 0 1px #ffffff30, inset 0 3px 9px #00192280;
+  --fill-art: linear-gradient(95deg, #ef6383, #ff976f 65%, #ffdb93);
+}
+[data-decoration="sunset"] .rail {
+  background-image:
+    var(--scrim), var(--scene), linear-gradient(#085467 45%, #072632 55%);
+  background-size: cover, var(--scene-size), cover;
+  background-position: center, var(--scene-position, center), center;
+}
+[data-decoration="sunset"] [data-sidebar="collapsed"] {
+  --scene-size: 180px auto;
+  --scene-position: 74% center;
+}
+[data-decoration="sunset"] [data-ui="header"] {
+  box-shadow: inset 0 -1px #ffbc8380;
+}
+[data-decoration="sunset"] [data-emphasized] {
+  border-color: #ffb48e;
+  background-image: linear-gradient(115deg, #fda3761a, transparent 55%);
+  box-shadow:
+    inset 0 1px #ffdfb760,
+    0 0 12px #fa826820;
+}
+[data-decoration="sunset"] [data-started]::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -2px;
+  top: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffe2a8;
+  box-shadow: 0 0 7px #ff9966;
+}
+[data-decoration="sunset"] [data-reward-marker="reached"] {
+  background-color: #ffe2a8;
+  box-shadow: 0 0 5px #ff996680;
+}
+[data-decoration="sunset"] .rail [aria-current] {
+  background-color: var(--accent);
+  border-radius: 999px;
+  color: #11252d;
+}
+[data-decoration="sunset"] .rail [aria-current] .text-zinc-300 {
+  color: inherit;
+}
+[data-decoration="sunset"] [data-ui="switch"] {
+  box-shadow: inset 0 1px #fff4;
+}
+:is([data-decoration="blocks"], [data-art="blocks"]) {
+  --scene: url("./terrain.svg");
+  --scene-size: 224px 2240px;
+  --scene-position: left top;
+  --scene-repeat: repeat;
+  --scrim: linear-gradient(90deg, #100d0bc7, #15131068);
+  --header-art: linear-gradient(#17130fe3, #181714b5), url("./terrain.svg");
+  --header-size: 100% 100%, 224px 2240px;
+  --panel-radius: 0px;
+  --slot-radius: 0px;
+  --panel-shadow: inset 2px 2px #ffffff45, inset -2px -2px #131512;
+  --slot-bg: #20211f;
+  --slot-shadow: inset 3px 3px #111210, inset -3px -3px #86887f;
+  --fill-art:
+    repeating-linear-gradient(90deg, transparent 0 10px, #1b2b14 10px 12px),
+    linear-gradient(#c6ff7f 35%, #7ed52c 35% 78%, #519723 78%);
+}
+[data-art="blocks"] .rail-preview {
+  background-size: 100% 500%;
+}
+[data-decoration="blocks"] {
+  --font-display: "Pixelify Sans", "Archivo Variable", system-ui, sans-serif;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+}
+[data-decoration="blocks"] :is(.font-display, [data-ui="campaign-title"]) {
+  font-family: var(--font-display);
+  text-shadow: 1px 1px #0009;
+}
+[data-decoration="blocks"]
+  :is(
+    [data-ui="switch"],
+    [data-ui="switch"] > span,
+    [data-platform-status],
+    button:where(.rounded-full)
+  ) {
+  border-radius: 0;
+}
+[data-decoration="blocks"]
+  :is(
+    [data-ui="switch"],
+    [data-platform-status][data-active],
+    button.border:not([data-ui="nav-item"])
+  ) {
+  box-shadow: var(--panel-shadow);
+}
+[data-decoration="blocks"] :is(button.border, [data-ui="switch"]):active {
+  box-shadow: var(--slot-shadow);
+}
+[data-decoration="blocks"] [data-emphasized] {
+  border-color: #b4ed64;
+  box-shadow:
+    inset 2px 2px #a4d76b,
+    inset -2px -2px #527331;
+}
+[data-decoration="blocks"] .rail [aria-current] {
+  background: #494b46;
+  box-shadow:
+    inset 0 0 0 2px #fff9dc,
+    0 0 0 1px #141512;
+}
+[data-decoration="blocks"] [data-ui="header"] {
+  border-bottom: 3px solid #649337;
+}
+[data-decoration="blocks"] [data-ui="progress-track"] {
+  background: #1b2017;
+  box-shadow: 0 0 0 1px #10120e;
+}
+:is([data-decoration="blocks"], [data-decoration="industrial"])
+  :is(
+    [data-ui="progress-track"],
+    [data-ui="progress-fill"],
+    [data-campaign-out-of-time],
+    [data-reward-marker]
+  ) {
+  border-radius: 0;
+}
+:is([data-decoration="blocks"], [data-decoration="industrial"])
+  :is([data-ui="header"], [data-tour="status-strip"])
+  [data-ui="progress-track"] {
+  height: 5px;
+}
+:is([data-decoration="industrial"], [data-art="industrial"]) {
+  --scene: url("./foundry.svg");
+  --scene-repeat: repeat;
+  --scene-size: 220px 320px;
+  --scene-position: right top;
+  --scrim: linear-gradient(90deg, #151512b8, #17151255);
+  --header-art:
+    linear-gradient(90deg, #292825 30%, #22221fb0), url("./foundry.svg");
+  --header-size: 100% 100%, 220px 320px;
+  --panel-radius: 2px;
+  --slot-radius: 1px;
+  --panel-shadow: inset 0 1px #e2cdac40, inset 0 -2px #171613;
+  --slot-bg: #191916;
+  --slot-shadow: inset 0 0 0 2px #151412, inset 0 -3px #757164;
+  --fill-art: linear-gradient(#ec7853, #cf5736);
+}
+[data-decoration="industrial"]
+  [data-ui="switch"][data-checked]:not([data-run-switch]),
+[data-decoration="industrial"]
+  [data-run-switch][data-checked]
+  > span:first-child {
+  background-color: #b8402a;
+  color: white;
+}
+[data-decoration="industrial"] {
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
+  --radius-2xl: 2px;
+}
+[data-decoration="industrial"] :is(.font-display, [data-ui="campaign-title"]) {
+  font-family: var(--font-display);
+  font-stretch: 72%;
+  font-weight: 850;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+[data-decoration="industrial"] [data-ui="campaign"] {
+  background-image:
+    radial-gradient(
+      circle at 6px 6px,
+      #827e70 1px,
+      #151613 2px,
+      transparent 2.5px
+    ),
+    radial-gradient(
+      circle at calc(100% - 6px) 6px,
+      #827e70 1px,
+      #151613 2px,
+      transparent 2.5px
+    );
+}
+[data-decoration="industrial"] :is([data-emphasized], .rail [aria-current]) {
+  border-color: #776357;
+  border-inline-start: 4px solid #ee704a;
+  background-color: #39312b;
+}
+[data-decoration="industrial"] [data-ui="earned"] {
+  transform: rotate(-9deg);
+  border-radius: 1px;
+  outline: 1px dashed #c5d4a0;
+  outline-offset: 1px;
+  background: #546435;
+}
+[data-decoration="industrial"]
+  :is([data-ui="switch"], [data-ui="switch"] > span, [data-platform-status]) {
+  border-radius: 2px;
+}
+[data-decoration="industrial"] [data-ui="progress-track"] {
+  background: #151412;
+}
+[data-decoration="industrial"] [data-ui="header"] {
+  border-bottom: 2px solid #9c492f;
+}
+@media (forced-colors: active) {
+  [data-decoration] :is(.rail, [data-ui]) {
+    background-image: none;
+    box-shadow: none;
+  }
+  [data-decoration] .rail [aria-current] {
+    outline: 2px solid Highlight;
+  }
+}

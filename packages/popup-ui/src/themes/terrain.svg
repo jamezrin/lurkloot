@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="2240" viewBox="0 0 56 560" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="rock" width="14" height="14" patternUnits="userSpaceOnUse">
+      <path fill="#535453" d="M0 0h14v14H0z"/><path fill="#414343" d="M0 0h5v2H3v2H0zm7 4h6v2h-2v2H7zm-5 6h6v3H2z"/>
+      <path fill="#71716a" d="M6 1h4v1H6zM0 7h5v2H2V8H0zm10 3h4v2h-4z"/>
+    </pattern>
+    <pattern id="soil" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#754931" d="M0 0h12v12H0z"/><path fill="#503521" d="M1 0h3v3H1zm6 4h5v2H7zM0 8h4v2H0zm6 1h3v3H6z"/>
+      <path fill="#a47046" d="M6 0h5v2H6zM2 5h4v2H2zm8 3h2v2h-2z"/>
+    </pattern>
+    <pattern id="grass" width="14" height="10" patternUnits="userSpaceOnUse">
+      <path fill="#43742c" d="M0 0h14v6h-2v2h-2V6H7v4H5V7H3V5H0z"/>
+      <path fill="#72ae38" d="M0 0h14v3h-4v2H8V3H4v2H2V3H0z"/><path fill="#b3da55" d="M1 1h4v1H1zm6-1h4v2H7z"/>
+    </pattern>
+    <g id="ore"><path fill="#243f41" d="M1 1h5v4H1zm6 5h4v3H7zm-5 3h3v3H2z"/><path fill="#55cfc1" d="M1 1h4v3H1zm6 5h3v2H7zm-5 3h2v2H2z"/><path fill="#b7f7e5" d="M1 1h2v1H1zm6 5h1v1H7z"/></g>
+  </defs>
+  <path fill="url(#rock)" d="M0 0h56v560H0z"/>
+  <path fill="url(#soil)" d="M0 0h56v42H42v14H28V42H14v28H0z"/>
+  <path fill="url(#grass)" d="M0 0h56v10H0z"/>
+  <use href="#ore" x="42" y="58"/><use href="#ore" x="28" y="72"/><use href="#ore" x="0" y="98"/>
+  <use href="#ore" x="42" y="126"/><use href="#ore" x="14" y="168"/><use href="#ore" x="28" y="182"/>
+  <use href="#ore" x="42" y="240"/><use href="#ore" x="0" y="280"/><use href="#ore" x="14" y="308"/>
+</svg>

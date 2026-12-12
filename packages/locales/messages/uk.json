@@ -647,6 +647,33 @@
   "settingsGeneralDescription": {
     "message": "Мова, запуск і поведінка спливаючого вікна."
   },
+  "themeAppearance": {
+    "message": "Вигляд"
+  },
+  "themeClassic": {
+    "message": "Класичні"
+  },
+  "themeImmersive": {
+    "message": "Імерсивні"
+  },
+  "themeSystem": {
+    "message": "Слідувати системі"
+  },
+  "themeLight": {
+    "message": "Світла тема"
+  },
+  "themeDark": {
+    "message": "Темна тема"
+  },
+  "themeMode": {
+    "message": "Режим кольорів"
+  },
+  "themeAlwaysLight": {
+    "message": "Завжди світла"
+  },
+  "themeAlwaysDark": {
+    "message": "Завжди темна"
+  },
   "settingsGroupAppearance": {
     "message": "Зовнішній вигляд і поведінка"
   },

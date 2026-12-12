@@ -1,5 +1,16 @@
 @import "tailwindcss" source(none);
 @import "./storeArtwork.css";
+@import "./themes/themes.css";
+
+/* Standalone previews keep following the OS, including inside shadow roots. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not(:where([data-scheme="light"], [data-scheme="light"] *)) { @slot; }
+  }
+  @media (prefers-color-scheme: light) {
+    &:where([data-scheme="dark"], [data-scheme="dark"] *) { @slot; }
+  }
+}
 
 /* Scan the popup-ui components, and only them. Tailwind v4's automatic source
    detection is rooted at the importing project, so when the landing page pulls
@@ -130,8 +141,8 @@
   --platform-kick-text: #2f9e12;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root, :host {
+:root, :host {
+  @variant dark {
     --ink: #fafafa;
     --ink-text: #fafafa;
     --ink-contrast: #0a0a0a;
@@ -149,7 +160,6 @@
     --platform-kick-text: #7bfd49;
   }
 }
-
 @layer base {
   :root {
     color-scheme: light dark;
