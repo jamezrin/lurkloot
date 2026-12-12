@@ -4,7 +4,7 @@
     "changes": [
       {
         "kind": "new",
-        "text": "Lurkloot is now also a desktop app (beta) for Windows, macOS and Linux. It farms without a browser, has the extension's views plus sign-in for Twitch and Kick, and keeps going from the tray. The installers are not signed yet, so Windows and macOS warn you the first time. The macOS app is an untested beta: nobody has used it on a real Mac yet."
+        "text": "Lurkloot is now also a desktop app (beta) for Windows, macOS and Linux. It farms without a browser, has the extension's views plus sign-in for Twitch and Kick, and keeps going from the tray. The installers are not signed yet, so Windows and macOS warn you the first time. The macOS app is an untested beta: nobody has used it on a real Mac yet. Have a Mac? Help test it: github.com/jamezrin/lurkloot/issues/1284."
       },
       {
         "kind": "new",
