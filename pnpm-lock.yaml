@@ -430,6 +430,9 @@ importers:
       '@fontsource/bebas-neue':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/cinzel':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/pixelify-sans':
         specifier: ^5.3.1
         version: 5.3.1
@@ -1293,6 +1296,9 @@ packages:
 
   '@fontsource/bebas-neue@5.3.1':
     resolution: {integrity: sha512-HGNIidfZwrosUnhuajVMR76AsXsvCXqIAs4/dHcNri/kWXmKBKu08304SgqAIx3FVhLAimwpioSsBgNQGEFC8w==}
+
+  '@fontsource/cinzel@5.3.1':
+    resolution: {integrity: sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg==}
 
   '@fontsource/pixelify-sans@5.3.1':
     resolution: {integrity: sha512-K0LXKpITSpGAGUhmIDyfyKG0ooPwqeunFn871emxD98YwWGIPWBMmfPwjObnbShxSQeq56BNvYP/ZGgUXPWtKA==}
@@ -6119,6 +6125,8 @@ snapshots:
   '@fontsource-variable/geist@5.3.1': {}
 
   '@fontsource/bebas-neue@5.3.1': {}
+
+  '@fontsource/cinzel@5.3.1': {}
 
   '@fontsource/pixelify-sans@5.3.1': {}
 

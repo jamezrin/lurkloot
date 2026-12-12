@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360" viewBox="0 0 240 360">
+<defs>
+  <radialGradient id="sky" cx="65%" cy="50%" r="56%">
+    <stop stop-color="#59ead1" stop-opacity=".48"/><stop offset="1" stop-color="#0b1722"/>
+  </radialGradient>
+  <linearGradient id="fade" x2="0" y2="1">
+    <stop stop-color="#0b1722"/><stop offset=".29" stop-color="#0b1722" stop-opacity="0"/>
+    <stop offset=".63" stop-color="#0b1722" stop-opacity="0"/><stop offset="1" stop-color="#0b1722"/>
+  </linearGradient>
+</defs>
+<path fill="#0b1722" d="M0 0h240v360H0z"/>
+<path fill="url(#sky)" d="M0 0h240v360H0z"/>
+
+<path fill="#213e4d" d="M0 94h86l49 49h105v156H0z"/><path fill="#f84457" d="M240 31 53 218H0v41h107l133-133z"/>
+<g fill="none" stroke="#a1fff1" opacity=".65"><path d="M5 190h57l34-34v-25l22-22h64v62h-21v24h-34v39H74v26H15m64-6h60v-37h49v-30h29v-68h23M91 117l52-52h60"/><circle cx="158" cy="155" r="52" stroke-dasharray="3 5"/><path d="M80 155h155m-77-80v162"/></g>
+<path fill="#0f2430" d="M78 187l67-88-9 68 61-28-81 101 13-65z"/><path fill="#66ffde" d="M104 162l41-63-9 68 49-22-57 43 2-36z"/>
+<path fill="#ff5863" d="M177 250h40l-44 44h-40zm-22 0h12l-43 44h-12z"/>
+<path fill="url(#fade)" d="M0 0h240v360H0z"/>
+</svg>

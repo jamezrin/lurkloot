@@ -1,0 +1,527 @@
+/* The picker and the full frame paint the same materials. Each scene fades
+   to its own rail color at both ends, preserving the aspect ratio on tall tabs. */
+:is([data-decoration="scene-radiant"], [data-art="scene-radiant"]) {
+  --scene: url("./scenes/radiant.svg");
+  --trim: #ff4655;
+  --highlight: #59ead1;
+  --panel-radius: 0;
+  --slot-radius: 0;
+  --panel-shadow: inset 0 2px #ff4655;
+  --fill-art: linear-gradient(
+    110deg,
+    #ff4655 72%,
+    #ff8290 72% 80%,
+    #59ead1 80%
+  );
+}
+:is([data-decoration="scene-azeroth"], [data-art="scene-azeroth"]) {
+  --scene: url("./scenes/azeroth.svg");
+  --trim: #e4ae52;
+  --highlight: #6dcfff;
+  --panel-radius: 9px;
+  --slot-radius: 5px;
+  --panel-shadow:
+    inset 0 0 0 2px #77512d, inset 0 0 0 3px #d4974b, inset 0 0 17px #100701;
+  --fill-art: linear-gradient(#c0e8ff, #2896f4 45%, #194aca 90%);
+}
+:is([data-decoration="scene-vault"], [data-art="scene-vault"]) {
+  --scene: url("./scenes/vault.svg");
+  --trim: #71ff86;
+  --highlight: #2aa95c;
+  --panel-radius: 2px;
+  --slot-radius: 0;
+  --panel-shadow: inset 0 0 0 1px #5ddb7690, inset 0 0 16px #00ff4c11;
+  --fill-art: repeating-linear-gradient(90deg, #71ff86 0 7px, #0a2b16 7px 9px);
+}
+:is([data-decoration="scene-panzer"], [data-art="scene-panzer"]) {
+  --scene: url("./scenes/panzer.svg");
+  --trim: #e3ac63;
+  --highlight: #b8ce87;
+  --panel-radius: 2px;
+  --slot-radius: 1px;
+  --panel-shadow: inset 0 2px #909678, inset 0 -3px #11180f;
+  --fill-art: repeating-linear-gradient(
+    110deg,
+    #b3cc74 0 17px,
+    #516432 17px 19px
+  );
+}
+:is([data-decoration="scene-night-city"], [data-art="scene-night-city"]) {
+  --scene: url("./scenes/night-city.svg");
+  --trim: #fcee0a;
+  --highlight: #18ecff;
+  --panel-radius: 0;
+  --slot-radius: 0;
+  --panel-shadow: inset 2px 0 #fcee0a, inset 0 -1px #18ecff;
+  --fill-art: linear-gradient(
+    90deg,
+    #18ecff 0 86%,
+    #ff3187 86% 93%,
+    #fcee0a 93%
+  );
+}
+:is([data-decoration="scene-lands-between"], [data-art="scene-lands-between"]) {
+  --scene: url("./scenes/lands-between.svg");
+  --trim: #e5c785;
+  --highlight: #fff2c7;
+  --panel-radius: 3px;
+  --slot-radius: 50%;
+  --panel-shadow: inset 0 0 0 1px #ad9867, inset 0 0 16px #060e09;
+  --fill-art: linear-gradient(90deg, #aa8044, #fff6c4);
+}
+:is([data-decoration="scene-sanctuary"], [data-art="scene-sanctuary"]) {
+  --scene: url("./scenes/sanctuary.svg");
+  --trim: #db4438;
+  --highlight: #f4c191;
+  --panel-radius: 3px;
+  --slot-radius: 3px;
+  --panel-shadow:
+    inset 0 0 0 2px #532c24, inset 0 0 0 3px #a37b58, inset 0 0 18px #130509;
+  --fill-art: linear-gradient(#ff9471, #ca241f 50%, #701220);
+}
+:is([data-decoration="scene-extraction"], [data-art="scene-extraction"]) {
+  --scene: url("./scenes/extraction.svg");
+  --trim: #baa579;
+  --highlight: #cdd8b5;
+  --panel-radius: 0;
+  --slot-radius: 0;
+  --panel-shadow: inset 0 1px #747865, inset 0 -1px #0f1410;
+  --fill-art: repeating-linear-gradient(90deg, #d9ca9d 0 4px, #262e27 4px 5px);
+}
+:is([data-decoration="scene-the-rift"], [data-art="scene-the-rift"]) {
+  --scene: url("./scenes/the-rift.svg");
+  --trim: #caa562;
+  --highlight: #30d9e3;
+  --panel-radius: 2px 14px;
+  --slot-radius: 2px 10px;
+  --panel-shadow: inset 0 0 0 1px #d3ac69, inset 0 0 0 3px #123c4e;
+  --fill-art: linear-gradient(#b1fff9, #23c8e8 50%, #155896);
+}
+:is([data-decoration="scene-deep-space"], [data-art="scene-deep-space"]) {
+  --scene: url("./scenes/deep-space.svg");
+  --trim: #e0c889;
+  --highlight: #abf4ff;
+  --panel-radius: 22px 4px;
+  --slot-radius: 46% 12%;
+  --panel-shadow: inset 0 1px #ebfaff, inset 0 -1px #d5bb8b;
+  --fill-art: linear-gradient(90deg, #d9bf85, #ddfdff, #7ae8fd);
+}
+:is([data-decoration="scene-gielinor"], [data-art="scene-gielinor"]) {
+  --scene: url("./scenes/gielinor.svg");
+  --trim: #c69b58;
+  --highlight: #ffe144;
+  --panel-radius: 0;
+  --slot-radius: 0;
+  --panel-shadow: inset 3px 3px #917c53, inset -3px -3px #1f1912;
+  --fill-art: linear-gradient(#8ed953, #4aa72c);
+}
+:is([data-decoration="scene-storm-drop"], [data-art="scene-storm-drop"]) {
+  --scene: url("./scenes/storm-drop.svg");
+  --trim: #ffe445;
+  --highlight: #44edff;
+  --panel-radius: 12px 3px;
+  --slot-radius: 7px;
+  --panel-shadow: inset 0 2px #8acbff, inset 0 -4px #121e75;
+  --fill-art: linear-gradient(
+    105deg,
+    #39edff 65%,
+    #92ffff 65% 80%,
+    #ffe445 80%
+  );
+}
+:is([data-decoration="scene-defuse"], [data-art="scene-defuse"]) {
+  --scene: url("./scenes/defuse.svg");
+  --trim: #ff9e1b;
+  --highlight: #8db9ed;
+  --panel-radius: 1px;
+  --slot-radius: 1px;
+  --panel-shadow: inset 0 1px #83a0bf, inset 0 -2px #142135;
+  --fill-art: linear-gradient(90deg, #e16b16, #ffbe48);
+}
+:is([data-decoration="scene-pocket-league"], [data-art="scene-pocket-league"]) {
+  --scene: url("./scenes/pocket-league.svg");
+  --trim: #ff6269;
+  --highlight: #73e597;
+  --panel-radius: 16px;
+  --slot-radius: 12px;
+  --panel-shadow: inset 0 0 0 2px #9dc8f8, inset 0 -5px #172642;
+  --fill-art: linear-gradient(#aaffb0 0 35%, #42d77d 35%);
+}
+[data-decoration^="scene-"] {
+  --scene-size: max(100%, 208px) auto;
+  --scene-position: 64% center;
+  --scrim: linear-gradient(90deg, #030710d6, #03071086 58%, #03071030);
+  --header-art:
+    linear-gradient(to left, #050914a1, #05091460 110px, var(--surface) 260px),
+    var(--scene);
+  --header-size: 100% 100%, 260px auto;
+  --slot-bg: color-mix(in srgb, var(--theme-background) 85%, var(--highlight));
+  --slot-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--trim) 70%, black),
+    inset 0 0 14px #0006;
+  --radius-lg: var(--panel-radius);
+  --radius-xl: var(--panel-radius);
+  --radius-md: var(--panel-radius);
+}
+[data-decoration^="scene-"] .rail {
+  --rail-selected: color-mix(in srgb, var(--trim) 34%, var(--rail-bg));
+  --rail-edge: color-mix(in srgb, var(--trim) 33%, var(--rail-bg));
+}
+[data-decoration^="scene-"] .rail :is(button, a):hover {
+  color: white;
+  background-color: var(--rail-selected);
+}
+[data-decoration^="scene-"] [data-sidebar="collapsed"] {
+  --scrim: linear-gradient(#030710a0, #030710a0);
+}
+[data-decoration^="scene-"] .rail [aria-current] {
+  box-shadow: inset 0 0 0 1px var(--trim);
+  color: white;
+}
+[data-decoration^="scene-"] [data-ui="header"] {
+  box-shadow: inset 0 -2px var(--trim);
+}
+[data-decoration^="scene-"] [data-emphasized] {
+  border-color: var(--trim);
+  background-image: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--trim) 10%, transparent),
+    transparent 58%
+  );
+}
+[data-decoration^="scene-"] [data-ui="reward-slot"] {
+  background-image: radial-gradient(
+    ellipse at bottom,
+    color-mix(in srgb, var(--highlight) 25%, transparent),
+    transparent 75%
+  );
+}
+[data-decoration^="scene-"] [data-reward-marker="reached"] {
+  background-color: var(--highlight);
+}
+[data-decoration^="scene-"] [data-ui="progress-track"] {
+  background-color: var(--theme-background);
+  box-shadow: 0 0 0 1px #ffffff20;
+}
+[data-decoration^="scene-"] [data-ui="campaign-title"] {
+  font-family: var(--font-display);
+}
+[data-decoration^="scene-"] [data-ui="switch"] {
+  box-shadow: inset 0 0 0 1px var(--trim);
+}
+[data-art^="scene-"] .rail-preview {
+  background-size: cover;
+  background-position: center;
+}
+[data-art^="scene-"] .sample-panel {
+  border-radius: var(--panel-radius);
+}
+
+/* Squared instrument readouts and inventory grids. */
+:is(
+    [data-theme="radiant"],
+    [data-theme="panzer"],
+    [data-theme="defuse"],
+    [data-theme="storm-drop"]
+  )
+  :is(.font-display, [data-ui="campaign-title"]) {
+  font-family: "Bebas Neue", "Archivo Variable", sans-serif;
+  font-size: calc(var(--fs-title) + 4px);
+  letter-spacing: 0.04em;
+  font-weight: 400;
+  line-height: 1.04;
+}
+:is(
+    [data-theme="radiant"],
+    [data-theme="panzer"],
+    [data-theme="defuse"],
+    [data-theme="vault"],
+    [data-theme="night-city"],
+    [data-theme="gielinor"],
+    [data-theme="extraction"]
+  )
+  :is(
+    [data-ui^="progress-"],
+    [data-ui="switch"],
+    [data-ui="switch"] > span,
+    [data-platform-status],
+    [data-reward-marker]
+  ) {
+  border-radius: 0;
+}
+[data-theme="radiant"]
+  :is([data-ui="campaign"], [data-ui="reward"], .rail [aria-current]) {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+[data-theme="radiant"] .rail [aria-current] {
+  background: #bb2942;
+}
+[data-theme="radiant"] [data-ui="panel"] > header {
+  background: linear-gradient(
+    115deg,
+    #183546 63%,
+    #ff4655 63% 65%,
+    transparent 65%
+  );
+}
+[data-theme="panzer"] [data-ui="campaign"] {
+  background-image:
+    radial-gradient(circle at 6px 6px, #b6ae8a 1px, #111 2px, transparent 3px),
+    radial-gradient(
+      circle at calc(100% - 6px) 6px,
+      #b6ae8a 1px,
+      #111 2px,
+      transparent 3px
+    );
+}
+[data-theme="panzer"] .rail [aria-current] {
+  background: repeating-linear-gradient(
+    125deg,
+    #495135 0 15px,
+    #41482f 15px 26px
+  );
+}
+[data-theme="panzer"] [data-ui="reward-slot"] {
+  --slot-shadow: inset 2px 2px #13180d, inset -2px -2px #788160;
+}
+[data-theme="defuse"] [data-ui="reward"] {
+  border-bottom: 3px solid #88b8ff;
+  background-image: linear-gradient(140deg, #659def25, transparent);
+}
+[data-theme="defuse"] [data-ui="reward"]:has([data-ui="earned"]) {
+  border-color: var(--trim);
+}
+[data-theme="defuse"] .rail [aria-current] {
+  background: linear-gradient(
+    110deg,
+    #9d5012 80%,
+    #f19a25 80% 85%,
+    #754421 85%
+  );
+}
+[data-theme="defuse"] [data-ui="header"] {
+  border-bottom: 3px solid #ef981f;
+}
+:is([data-theme="extraction"], [data-theme="vault"]) {
+  --font-display: var(--font-mono);
+}
+:is([data-theme="extraction"], [data-theme="vault"])
+  :is(.font-display, [data-ui="campaign-title"], [data-ui="nav-item"]) {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+[data-theme="extraction"] [data-ui="reward-slot"] {
+  background-image:
+    linear-gradient(#d3c49126 1px, transparent 1px),
+    linear-gradient(90deg, #d3c49126 1px, transparent 1px);
+  background-size: 17px 17px;
+}
+[data-theme="extraction"] [data-ui="reward"] {
+  background: #35382d;
+  border: 1px solid #797b62;
+}
+[data-theme="extraction"] .rail [aria-current] {
+  background-color: #514b35;
+  border-inline-start: 5px solid var(--trim);
+}
+[data-theme="vault"] :is(.font-display, [data-ui="campaign-title"]) {
+  color: var(--accent);
+  text-shadow: 0 0 7px #5cff7470;
+}
+[data-theme="vault"] :is([data-ui="campaign"], [data-ui="reward"]) {
+  background-image: repeating-linear-gradient(
+    0deg,
+    #50ff8007 0 1px,
+    transparent 1px 4px
+  );
+}
+[data-theme="vault"] .rail [aria-current] {
+  background-color: var(--accent);
+  color: #082614;
+}
+[data-theme="vault"] .rail [aria-current] .text-zinc-300 {
+  color: inherit;
+}
+[data-theme="vault"] [data-ui="reward-slot"] {
+  --slot-shadow: inset 0 0 16px #35fc6b55, inset 0 0 0 1px #47b85f;
+}
+[data-theme="night-city"] :is(.font-display, [data-ui="campaign-title"]) {
+  font-style: italic;
+  color: #fcee0a;
+  text-shadow: 1px 1px #ac1265;
+}
+[data-theme="night-city"] :is([data-ui="reward"], [data-ui="campaign"]) {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 13px),
+    calc(100% - 13px) 100%,
+    0 100%
+  );
+}
+[data-theme="night-city"] [data-ui="header"] {
+  box-shadow:
+    inset 0 -2px #ff3284,
+    inset 0 -4px #0f677b;
+}
+[data-theme="night-city"] .rail [aria-current] {
+  border-inline-start: 6px solid #fcee0a;
+  background: #133950;
+}
+
+/* Engraved frames and luminous inlays. */
+:is(
+  [data-theme="azeroth"],
+  [data-theme="sanctuary"],
+  [data-theme="lands-between"],
+  [data-theme="the-rift"]
+) {
+  --font-display: "Cinzel", Georgia, serif;
+}
+:is(
+    [data-theme="azeroth"],
+    [data-theme="sanctuary"],
+    [data-theme="lands-between"],
+    [data-theme="the-rift"]
+  )
+  [data-campaign-progress]
+  [data-reward-marker] {
+  width: 6px;
+  height: 6px;
+  top: 3px;
+  transform: rotate(45deg);
+  border-radius: 0;
+  box-shadow: 0 0 0 1px var(--trim);
+}
+[data-theme="azeroth"] [data-ui="reward-slot"] {
+  --slot-shadow:
+    inset 0 0 0 2px #dcb566, inset 0 0 0 4px #492812, inset 0 0 18px #4399ff90;
+}
+[data-theme="azeroth"] [data-ui="reward"]:has([data-ui="earned"]) {
+  --slot-shadow: inset 0 0 0 3px #bf85ff, inset 0 0 16px #9b42ee;
+}
+[data-theme="azeroth"] .rail [aria-current] {
+  background: linear-gradient(#693925, #8b2921, #4e1013);
+  box-shadow: var(--panel-shadow);
+}
+[data-theme="lands-between"] [data-ui="campaign-title"] {
+  color: #ffeac0;
+  letter-spacing: 0.05em;
+}
+[data-theme="lands-between"] [data-ui="progress-fill"] {
+  filter: drop-shadow(0 0 3px #efcc7e88);
+}
+[data-theme="lands-between"] [data-ui="reward-slot"] {
+  --slot-shadow:
+    inset 0 0 0 1px #e6ca82, inset 0 0 0 5px #151e16, inset 0 0 0 6px #b59757;
+}
+[data-theme="lands-between"] .rail [aria-current] {
+  background: linear-gradient(90deg, #8b713a90, #2d3121);
+  box-shadow:
+    inset 0 1px #c4a26b,
+    inset 0 -1px #c4a26b;
+}
+[data-theme="sanctuary"] [data-ui="reward-slot"] {
+  border-radius: 50% 50% 2px 2px / 32% 32% 2px 2px;
+  --slot-shadow: inset 0 0 0 2px #997258, inset 0 0 16px #ab1629;
+}
+[data-theme="sanctuary"] .rail [aria-current] {
+  background: linear-gradient(#4c111b, #8b2028);
+  box-shadow: inset 0 0 0 1px #d6a677;
+}
+[data-theme="sanctuary"] [data-ui="campaign-title"] {
+  color: #ffd2af;
+}
+[data-theme="the-rift"] [data-ui="reward-slot"] {
+  --slot-shadow: inset 0 0 0 2px #d4ae6c, inset 0 0 22px #00e4f096;
+}
+[data-theme="the-rift"] .rail [aria-current] {
+  background: linear-gradient(115deg, #104251, #116678);
+  border-inline-start: 4px solid #e8c678;
+}
+[data-theme="deep-space"] [data-ui="campaign"] {
+  background-image: linear-gradient(
+    135deg,
+    #d4faff18,
+    transparent 45%,
+    #eac88410
+  );
+}
+[data-theme="deep-space"] [data-ui="reward-slot"] {
+  --slot-shadow: inset 0 0 0 1px #f4e3bf, inset 0 0 18px #81eaff82;
+}
+[data-theme="deep-space"] .rail [aria-current] {
+  border-radius: 24px 3px;
+  background: linear-gradient(110deg, #39536b, #1e5266);
+}
+[data-theme="deep-space"] .font-display {
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+/* Retro inventory and arcade frames. */
+[data-theme="gielinor"] {
+  --font-display: "Pixelify Sans", Georgia, serif;
+}
+[data-theme="gielinor"] :is(.font-display, [data-ui="campaign-title"]) {
+  color: #ffdc49;
+  text-shadow: 1px 2px black;
+}
+[data-theme="gielinor"] [data-ui="reward-slot"] {
+  --slot-shadow: inset 3px 3px #211a11, inset -3px -3px #776948;
+  --slot-bg: #4d4432;
+}
+[data-theme="gielinor"] .rail [aria-current] {
+  background: #712618;
+  box-shadow: var(--panel-shadow);
+}
+[data-theme="storm-drop"] :is(.font-display, [data-ui="campaign-title"]) {
+  font-style: italic;
+  text-shadow: 1px 2px #151964;
+  letter-spacing: 0.06em;
+}
+[data-theme="storm-drop"] .rail [aria-current] {
+  background: #4251bf;
+  transform: skew(-5deg);
+  box-shadow: inset 4px 0 #ffea51;
+}
+[data-theme="storm-drop"] [data-ui="reward"] {
+  background: linear-gradient(135deg, #6540c2, #2447b2);
+  border-color: #5ac8ff;
+}
+[data-theme="storm-drop"] [data-ui="reward-slot"] {
+  --slot-shadow: inset 0 0 0 2px #91ddff, inset 0 -8px 18px #387aff88;
+}
+[data-theme="pocket-league"] :is(.font-display, [data-ui="campaign-title"]) {
+  font-weight: 900;
+  color: #ffe267;
+  text-shadow: 1px 2px #0f2550;
+}
+[data-theme="pocket-league"] .rail [aria-current] {
+  background: #a62c44;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 2px white;
+}
+[data-theme="pocket-league"] [data-ui="reward-slot"] {
+  --slot-shadow: inset 0 0 0 3px #ecf4ff, inset 0 -6px 10px #0e1e42;
+}
+[data-theme="pocket-league"] [data-ui="progress-track"] {
+  box-shadow:
+    0 0 0 1px #15233a,
+    0 0 0 2px #e0edff;
+}
+@media (forced-colors: active) {
+  [data-decoration^="scene-"] :is(.rail, [data-ui], .rail [aria-current]) {
+    background-image: none;
+    box-shadow: none;
+    clip-path: none;
+  }
+}

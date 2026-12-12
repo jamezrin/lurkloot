@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @import "./storeArtwork.css";
 @import "./themes/themes.css";
+@import "./themes/collection.css";
 
 /* Standalone previews keep following the OS, including inside shadow roots. */
 @custom-variant dark {

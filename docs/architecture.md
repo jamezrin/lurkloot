@@ -2213,6 +2213,10 @@ Immersive themes use bundled SVG scenes and fonts. The document's
 `data-art` to preview each scene independently. The three progress components
 share `data-ui="progress-track"` and `data-ui="progress-fill"` while each
 retains its own timing, marker positions and accessibility semantics.
+For decorations named `scene-<id>`, `collection.css` binds the same local
+`scenes/<id>.svg`, frame edges and progress fill to the preview and active
+theme. Theme-specific selectors stay within the popup document. New artwork
+must be self-contained, with no external references.
 The navigation owns the scene. Its links scroll above a separate footer
 so the background stays continuous behind the sidebar toggle.
 

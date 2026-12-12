@@ -23,6 +23,7 @@
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
     "@fontsource/pixelify-sans": "^5.3.1",
     "@lurkloot/locales": "workspace:*",
     "@lurkloot/shared": "workspace:*",
