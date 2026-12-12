@@ -52,6 +52,10 @@
       },
       {
         "kind": "new",
+        "text": "lurkloot serve can let devices on your own network use its app without the access token. List them in LURKLOOT_SERVE_TRUSTED_NETWORKS."
+      },
+      {
+        "kind": "new",
         "text": "The CLI and the desktop app can post alerts to Discord through a webhook."
       },
       {
