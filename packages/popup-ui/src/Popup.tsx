@@ -224,10 +224,24 @@ export interface PopupWindowFrame {
 // contain-strict: the frame's size never depends on what is inside it, so
 // a change inside never makes the extension popup re-lay-out and
 // re-measure the whole document to resize its window.
+// How many window frames are drawn in each document: the root's mark is
+// removed only when the last one goes.
+const windowFrameCounts = new WeakMap<HTMLElement, number>();
+
+function markWindowFrame(root: HTMLElement): () => void {
+  windowFrameCounts.set(root, (windowFrameCounts.get(root) ?? 0) + 1);
+  root.dataset.frame = "window";
+  return () => {
+    const left = (windowFrameCounts.get(root) ?? 1) - 1;
+    windowFrameCounts.set(root, left);
+    if (left === 0) delete root.dataset.frame;
+  };
+}
+
 export const POPUP_FRAME_CLASS =
-  "@container relative flex h-[600px] w-[720px] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
+  "group/frame @container relative flex h-[600px] w-[720px] max-w-full overflow-clip [contain:strict] border border-zinc-200/80 bg-zinc-50 shadow-2xl shadow-black/30 dark:border-zinc-800 dark:bg-zinc-950";
 const WINDOW_FRAME_CLASS =
-  "@container relative flex h-dvh w-full overflow-clip [contain:strict] bg-zinc-50 dark:bg-zinc-950";
+  "group/frame @container relative flex h-dvh w-full overflow-clip [contain:strict] bg-zinc-50 dark:bg-zinc-950";
 // In the window frame, a view's title row and body share one column, so a
 // wide screen gets a margin instead of rows stretched edge to edge. Every
 // page's column starts at the same edge, next to the sidebar, so the title
@@ -455,15 +469,12 @@ export function PopupFrame({
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed(windowFrame?.storage, wideViewport);
   // The window frame's type steps are set on the root element (styles.css),
   // so menus and tooltips portalled to the body read them too. Before paint,
-  // so the first frame is not drawn at the popup's sizes.
+  // so the first frame is not drawn at the popup's sizes. Counted, so the
+  // mark stays while any window frame in the document is still drawn.
   const inWindowFrame = Boolean(windowFrame);
   useLayoutEffect(() => {
     if (!inWindowFrame || typeof document === "undefined") return;
-    const root = document.documentElement;
-    root.dataset.frame = "window";
-    return () => {
-      delete root.dataset.frame;
-    };
+    return markWindowFrame(document.documentElement);
   }, [inWindowFrame]);
   const viewTheHostShows = viewForHost(requestedView, hostCapabilities);
   const view: PopupView =
@@ -1877,7 +1888,10 @@ export function PopupFrame({
                   dir={dir}
                   data-platform={platform}
                   data-view={hostView ? hostView.id : view}
-                  {...(windowFrame ? { "data-frame": "window" } : {})}
+                  // The frame's own mark resets the type steps for a popup in
+                  // a document a window frame marked, and names the group
+                  // window-only styles below it match.
+                  data-frame={windowFrame ? "window" : "popup"}
                   className={windowFrame ? WINDOW_FRAME_CLASS : POPUP_FRAME_CLASS}
                 >
                   <InertDuringTour touring={touring}>
@@ -1948,8 +1962,15 @@ export function PopupFrame({
                             // Every page's title row is one height, whatever
                             // controls it carries, so the content below
                             // starts at the same line on every page.
+                            // A window frame's row has nothing after the
+                            // controls, so when they do not fit beside the
+                            // title they wrap onto a row of their own rather
+                            // than being clipped.
                             windowFrame
-                              ? cn("min-h-[52px] gap-3 px-4 pt-3", windowContentClass)
+                              ? cn(
+                                  "min-h-[52px] flex-wrap gap-x-3 gap-y-2 px-4 pt-3",
+                                  windowContentClass,
+                                )
                               : "gap-2 px-3 pt-2.5",
                           )}
                         >
@@ -1964,7 +1985,10 @@ export function PopupFrame({
                           <div
                             ref={setToolbarSlot}
                             data-view-toolbar
-                            className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+                            className={cn(
+                              "flex min-w-0 flex-wrap items-center gap-1.5",
+                              windowFrame ? "flex-[1_1_auto]" : "flex-1",
+                            )}
                           />
                           {/* A window frame's refresh sits in its header. */}
                           {windowFrame ? null : (

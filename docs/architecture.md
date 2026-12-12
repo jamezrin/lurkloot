@@ -2179,8 +2179,10 @@ In the window frame a view's title row and body share one column capped at 64rem
 (`WINDOW_CONTENT_CLASS`), so a wide screen gets a margin rather than stretched rows; campaign lists
 stay a single column, as in the popup. Every page's column starts at the sidebar's edge rather than
 being centred, so the title stays put as the page changes, and the title row has one height on
-every page. The sidebar's brand row and the header are the same height (60px), so their borders
-meet in one line. In the sidebar the Watchlist sits under Drops with no heading, and the ways out
+every page; when a view's controls do not fit beside the title they wrap onto a row of their own.
+The sidebar's brand row and the header are the same height (60px) while the header's status fits
+on one row, so their borders meet in one line; in a narrow window the status wraps and the header
+grows. In the sidebar the Watchlist sits under Drops with no heading, and the ways out
 (inventory, guide) close the list below the app's own pages.
 
 The window frame reads one type size up from the popup. Components size text with five named
@@ -2188,15 +2190,21 @@ steps, `text-micro`, `text-meta`, `text-body`, `text-label` and `text-title`, wh
 through `--fs-*` in `styles.css`. The popup's values are its compact sizes. While it draws the
 window frame, `PopupFrame` marks the root element `data-frame="window"`, and `:root[data-frame="window"]`
 takes the window's larger values, so menus and tooltips portalled to the body follow too (an
-attribute, not `:root:has()`, so the toolbar popup pays for no DOM-watching root selector). In a
-window frame the reward tiles wrap onto more lines instead of scrolling sideways. `tests/popupTypeScale.test.ts` keeps raw small `text-[Npx]`
-sizes out of the components. Every single-choice switch (Segmented, the Settings choices, the
+attribute, not `:root:has()`, so the toolbar popup pays for no DOM-watching root selector). The
+mark is counted, so it stays while any window frame in the document is drawn. Each frame's own
+`main` carries `data-frame` too (`"popup"` or `"window"`) and resets the steps, so a compact popup
+in a document a window frame marked keeps its sizes; only its portalled menus read the window's.
+Window-only styles match the frame's `group/frame`, never the root. In a window frame the reward
+tiles wrap onto more lines instead of scrolling sideways. `tests/popupTypeScale.test.ts` keeps raw
+`text-[Npx]` sizes up to the largest step, and `text-xs`, out of the components, and holds each
+window step larger than the popup's. Every single-choice switch (Segmented, the Settings choices, the
 Activity tabs, the header's platform switch) shares `SEGMENT_TRACK_CLASS` and
 `SEGMENT_OPTION_CLASS` from `controls.tsx`, so the chosen option is always filled with ink. With `combineDropViews` (the app UI sets it) and a viewport
 of at least 1280px (`COMBINED_DROPS_MEDIA_QUERY`), Completed and Games leave the rail. The Queue,
 Games and Completed become cards on one Drops page (`CombinedDropsPage` in `combinedDrops.tsx`,
 up to 120rem wide), and the rail's one drops entry is named Drops. With room for them (the page's
-container from 110rem, a very wide screen) the three cards stand side by side; narrower, the Queue
+container from 92rem, kept below its width just past each of the app UI's zoom steps so widening
+never restacks it) the three cards stand side by side; narrower, the Queue
 takes the larger share and Games and Completed stack beside it. A narrower window keeps the popup's three views, and resizing switches between the two:
 a window widened on Completed or Games lands on the combined page at that section, and narrowed
 again lands on the Queue.

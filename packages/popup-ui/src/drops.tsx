@@ -1402,7 +1402,7 @@ function RewardCarousel({
         arrows stay hidden on their own. */}
       <div
         ref={rowRef}
-        className="no-scrollbar flex gap-2 overflow-x-auto px-0.5 pb-1 in-data-[frame=window]:flex-wrap"
+        className="no-scrollbar flex gap-2 overflow-x-auto px-0.5 pb-1 group-data-[frame=window]/frame:flex-wrap"
       >
         {rewards.map((reward) => (
           <RewardTile

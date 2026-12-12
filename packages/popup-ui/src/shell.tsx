@@ -255,9 +255,10 @@ export function WorkspaceRail({
       >
         <div
           className={cn(
-            "flex items-center gap-2 px-1",
-            sidebar ? "-mx-2 h-[60px] shrink-0 border-b border-[var(--rail-edge)] px-3" : "pt-0.5",
-            mode === "collapsed" && "justify-center px-0",
+            "flex items-center gap-2",
+            // cn() does not merge classes, so each padding is set in one branch.
+            sidebar ? "-mx-2 h-[60px] shrink-0 border-b border-[var(--rail-edge)]" : "px-1 pt-0.5",
+            sidebar && (mode === "collapsed" ? "justify-center px-0" : "px-3"),
           )}
         >
           <LurklootMark size={26} className="shrink-0" />
@@ -373,7 +374,7 @@ function SidebarToggle({ sidebar }: { sidebar: RailSidebar }): React.ReactElemen
       aria-controls="window-sidebar"
       onClick={sidebar.onToggleCollapsed}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-label font-medium text-zinc-500 outline-none transition-colors hover:bg-white/[0.04] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-label font-medium text-zinc-400 outline-none transition-colors hover:bg-white/[0.04] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-white/40",
         sidebar.collapsed && "justify-center",
       )}
     >
@@ -518,12 +519,12 @@ function NavButton({
       {...attributes}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-start text-label font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+        "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-start text-label outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
         // Selected reads apart from hovered: a lit bar at the start edge and
         // bolder text on the selected fill, where hover only tints.
         selected
           ? "rail-selected relative border-transparent font-semibold text-white before:absolute before:inset-y-1.5 before:-start-2 before:w-[3px] before:rounded-e-full before:bg-white"
-          : "border-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100",
+          : "border-transparent font-medium text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100",
         collapsed && "justify-center",
       )}
     >

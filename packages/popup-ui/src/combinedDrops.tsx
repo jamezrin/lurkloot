@@ -40,12 +40,16 @@ export function useCombinedDropsViewport(): boolean {
  * stay in view at the foot of the Queue card, scrolling on their own past 45%
  * of it, and take no room when there are none.
  *
- * With room for it (the page's container from 110rem, a very wide screen) the
+ * With room for it (the page's container from 92rem, a wide screen) the
  * three cards stand side by side, each the page's height. Narrower, which is
  * most screens, the Queue takes the larger share and Games and Completed stack
  * beside it, each only as tall as its content, sharing the height when both
  * overflow: three equal columns left the short Games and Completed lists in
  * mostly empty full-height cards and squeezed the Queue's rows.
+ *
+ * 92rem stays below the container's width just past each of the app UI's zoom
+ * steps (app-ui styles.css, from 2200px and 3000px), so widening the window
+ * never drops it back to two columns.
  *
  * Each card body is its own `@container`, so a card lays its rows out for its
  * own width. Games and Completed put their toolbars (All/Selected,
@@ -71,7 +75,7 @@ export function CombinedDropsPage({
     <div className="@container flex min-h-0 flex-1 flex-col">
       <div
         data-drops-page
-        className="@[110rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] grid min-h-0 flex-1 grid-cols-[minmax(0,1.7fr)_minmax(24rem,1fr)] grid-rows-[minmax(0,1fr)] gap-4"
+        className="@[92rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] grid min-h-0 flex-1 grid-cols-[minmax(0,1.7fr)_minmax(24rem,1fr)] grid-rows-[minmax(0,1fr)] gap-4"
       >
         <DropsCard
           section="queue"
@@ -92,7 +96,7 @@ export function CombinedDropsPage({
             <div className="space-y-3">{queue}</div>
           </NotInQueueSlotContext.Provider>
         </DropsCard>
-        <div data-drops-aside className="@[110rem]:contents flex min-h-0 min-w-0 flex-col gap-4">
+        <div data-drops-aside className="@[92rem]:contents flex min-h-0 min-w-0 flex-col gap-4">
           <DropsCard section="games" labelKey="navGames" count={gamesCount} toolbar fitContent>
             {games}
           </DropsCard>
@@ -143,7 +147,7 @@ function DropsCard({
         // Grows from nothing and stops at its content's height, so a short
         // list leaves its space to the card under it; side by side, every
         // card is the page's height.
-        fitContent && "@[110rem]:max-h-none max-h-fit flex-1 basis-0",
+        fitContent && "@[92rem]:max-h-none max-h-fit flex-1 basis-0",
       )}
     >
       <header className="flex min-h-[46px] shrink-0 items-center gap-2 border-b border-[var(--surface-edge)] px-3.5 py-2">

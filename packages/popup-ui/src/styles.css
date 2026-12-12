@@ -51,6 +51,9 @@
    and tooltips portalled to the body follow the frame they belong to. An
    attribute rather than :root:has(): the toolbar popup never draws the
    window frame and must not pay for a root selector that watches the DOM.
+   Each frame carries its own data-frame too, so a compact popup drawn in a
+   document a window frame marked keeps the popup's sizes. Its menus, portalled
+   to that body, still read the window's.
 
      micro  counts, badges, kbd hints
      meta   secondary lines: times, channel names, hints
@@ -65,7 +68,7 @@
   --text-title: var(--fs-title);
 }
 
-:root, :host {
+:root, :host, [data-frame="popup"] {
   --fs-micro: 9px;
   --fs-meta: 10px;
   --fs-body: 11px;
@@ -73,7 +76,7 @@
   --fs-title: 13px;
 }
 
-:root[data-frame="window"] {
+:root[data-frame="window"], [data-frame="window"] {
   --fs-micro: 10.5px;
   --fs-meta: 11.5px;
   --fs-body: 13px;

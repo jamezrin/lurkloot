@@ -105,6 +105,19 @@ async function mount(options: {
   return { container, sent, openLink };
 }
 
+// A second Popup in the same document, beside the one mount() drew.
+async function mountAnother(options: { windowFrame?: PopupWindowFrame }): Promise<Root> {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const adapter: PopupAdapter = { ...createDemoPopupAdapter(), getMessage: (key) => `[${key}]` };
+  const another = createRoot(container);
+  await act(async () => {
+    another.render(<Popup adapter={adapter} windowFrame={options.windowFrame} />);
+    await Promise.resolve();
+  });
+  return another;
+}
+
 const ACCOUNTS: PopupWindowFrame = {
   hostViews: [
     {
@@ -130,7 +143,7 @@ describe("popup frame", () => {
     const { container } = await mount({});
     const main = container.querySelector("main")!;
     expect(main.getAttribute("class")).toBe(POPUP_FRAME_CLASS);
-    expect(main.hasAttribute("data-frame")).toBe(false);
+    expect(main.getAttribute("data-frame")).toBe("popup");
     expect(container.querySelector('[data-rail-group="host"]')).toBeNull();
   });
 
@@ -199,6 +212,24 @@ describe("window frame type scale", () => {
   it("leaves the root element alone in the extension popup", async () => {
     await mount({});
     expect(document.documentElement.dataset.frame).toBeUndefined();
+  });
+
+  it("keeps the mark until the last window frame in the document goes", async () => {
+    await mount({ windowFrame: {} });
+    const second = await mountAnother({ windowFrame: {} });
+    act(() => second.unmount());
+    expect(document.documentElement.dataset.frame).toBe("window");
+    act(() => root?.unmount());
+    root = undefined;
+    expect(document.documentElement.dataset.frame).toBeUndefined();
+  });
+
+  it("marks a compact popup beside a window frame with the popup's own scale", async () => {
+    await mount({ windowFrame: {} });
+    const compact = await mountAnother({});
+    const frames = [...document.querySelectorAll("main")].map((main) => main.dataset.frame);
+    expect(frames).toEqual(["window", "popup"]);
+    act(() => compact.unmount());
   });
 });
 
