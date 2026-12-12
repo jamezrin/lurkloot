@@ -153,6 +153,7 @@ try {
     join(dir, "impit", "index.js"),
     join(dir, "app", "index.html"),
     join(dir, "LICENSE"),
+    join(dir, "LICENSES", "Apache-2.0.txt"),
     join(dir, "NOTICE"),
   ]) {
     if (!existsSync(file)) throw new Error(`${basename(file)} is missing from ${dir}`);

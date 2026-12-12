@@ -1404,7 +1404,7 @@
     "message": "Mesin yang sama. Di dalam container."
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "Klaim otomatis siap"
