@@ -3,14 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { ExternalLink, KeyRound, LogOut, MonitorSmartphone, X } from "lucide-react";
 import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/popup-ui";
+import type { DeviceLoginView, PlatformAuthView } from "@lurkloot/shared/controlPlane";
 import type { Platform } from "@lurkloot/shared/models";
 import { ControlPlaneError, isControlPlaneError } from "./api";
-import {
-  isDeviceLoginFinished,
-  type AuthApi,
-  type DeviceLogin,
-  type PlatformAuthView,
-} from "./auth";
+import { isDeviceLoginFinished, type AuthApi } from "./auth";
 import {
   hasTwitchSignInWindow,
   onTwitchSignIn,
@@ -582,13 +578,13 @@ export function DeviceLoginFlow({
 }: {
   api: AuthApi;
   platform: Platform;
-  initial?: DeviceLogin | null;
+  initial?: DeviceLoginView | null;
   onChanged(): void;
   phoneOnly?: boolean;
 }): React.ReactElement {
   const t = useT();
   const { adapter } = usePopupRuntime();
-  const [login, setLogin] = useState<DeviceLogin | null>(null);
+  const [login, setLogin] = useState<DeviceLoginView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const adopted = useRef(false);
@@ -733,7 +729,7 @@ export function DeviceLoginFlow({
   );
 }
 
-function deviceOutcome(login: DeviceLogin, t: Translate): Notice | undefined {
+function deviceOutcome(login: DeviceLoginView, t: Translate): Notice | undefined {
   switch (login.status) {
     case "approved":
       return { tone: "ok", text: t("appDeviceLoginApproved") };

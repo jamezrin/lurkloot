@@ -1,4 +1,15 @@
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
+import type {
+  BrowserLoginAnswer,
+  BrowserLoginLink,
+  DeviceLoginAnswer,
+  DeviceLoginStatus,
+  DeviceLoginView,
+  LogoutAnswer,
+  PlatformAuthView,
+  SessionAuthAnswer,
+  SessionView,
+} from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { describeCredentialHealth, forgetCredentials, saveCredentials } from "../authStore";
 import {
@@ -18,12 +29,7 @@ import {
 } from "../auth/twitchBrowserLogin";
 import { startTwitchDeviceLogin } from "../auth/twitchDeviceFlow";
 import type { Logger } from "../logger";
-import {
-  RequestError,
-  type ControlPlaneRoute,
-  type SessionPlatformView,
-  type SessionView,
-} from "./controlPlane";
+import { RequestError, type ControlPlaneRoute } from "./controlPlane";
 
 // `serve`'s sign-in routes (#978). They run the CLI's own login flows (the
 // modules in src/auth/), never a new credential path, and write the same
@@ -35,26 +41,6 @@ import {
 const PLATFORM_LABEL: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
 // The redirect address is a URL; anything longer is not one.
 const MAX_ADDRESS_LENGTH = 8 * 1024;
-
-type DeviceLoginStatus = "starting" | "pending" | "approved" | "expired" | "failed" | "cancelled";
-
-interface DeviceLoginView {
-  platform: Platform;
-  status: DeviceLoginStatus;
-  startedAt: string;
-  verificationUrl?: string;
-  userCode?: string;
-  expiresAt?: string;
-  finishedAt?: string;
-  error?: { message: string };
-}
-
-interface CredentialChange {
-  platform: Platform;
-  // An SA_* environment variable still supplies this platform's credential,
-  // so the engine keeps using it whatever the store holds.
-  environmentOverride: boolean;
-}
 
 export interface AuthFlowsOptions {
   authDir: string;
@@ -81,8 +67,8 @@ export interface AuthFlows {
   deviceLogin(platform: Platform): DeviceLoginView | null;
   startDeviceLogin(platform: Platform): Promise<DeviceLoginView>;
   cancelDeviceLogin(platform: Platform): Promise<DeviceLoginView | null>;
-  completeTwitchBrowserLogin(address: string): Promise<CredentialChange & { login?: string }>;
-  logout(platform: Platform): Promise<CredentialChange & { forgotten: boolean }>;
+  completeTwitchBrowserLogin(address: string): Promise<BrowserLoginAnswer>;
+  logout(platform: Platform): Promise<LogoutAnswer>;
   close(): Promise<void>;
 }
 
@@ -301,10 +287,6 @@ function parseObjectBody(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
-interface AuthPlatformView extends Omit<SessionPlatformView, "enabled"> {
-  deviceLogin: DeviceLoginView | null;
-}
-
 // The sign-in routes, all under the session:
 //   GET    /v1/session/auth                         both platforms' masked status
 //   GET    /v1/session/auth/twitch/browser-login    the sign-in link to open
@@ -317,17 +299,23 @@ export function createAuthRoutes(
   flows: AuthFlows,
   describeSession: () => Promise<SessionView>,
 ): ControlPlaneRoute[] {
+  const deviceLoginAnswer = <Login extends DeviceLoginView | null>(deviceLogin: Login) => ({
+    body: { deviceLogin } satisfies DeviceLoginAnswer<Login>,
+  });
   const routes: ControlPlaneRoute[] = [
     {
       method: "GET",
       path: "/v1/session/auth",
       handle: async () => {
         const session = await describeSession();
-        const view = (platform: Platform): AuthPlatformView => ({
+        const view = (platform: Platform): PlatformAuthView => ({
           auth: session.platforms[platform].auth,
           deviceLogin: flows.deviceLogin(platform),
         });
-        return { body: { platforms: { twitch: view("twitch"), kick: view("kick") } } };
+        const body: SessionAuthAnswer = {
+          platforms: { twitch: view("twitch"), kick: view("kick") },
+        };
+        return { body };
       },
     },
     {
@@ -338,7 +326,7 @@ export function createAuthRoutes(
           platform: "twitch",
           authorizeUrl: twitchAndroidAuthorizeUrl(),
           redirectUri: TWITCH_BROWSER_LOGIN_REDIRECT_URI,
-        },
+        } satisfies BrowserLoginLink,
       }),
     },
     {
@@ -362,17 +350,17 @@ export function createAuthRoutes(
       {
         method: "POST",
         path: `${base}/device-login`,
-        handle: async () => ({ body: { deviceLogin: await flows.startDeviceLogin(platform) } }),
+        handle: async () => deviceLoginAnswer(await flows.startDeviceLogin(platform)),
       },
       {
         method: "GET",
         path: `${base}/device-login`,
-        handle: async () => ({ body: { deviceLogin: flows.deviceLogin(platform) } }),
+        handle: async () => deviceLoginAnswer(flows.deviceLogin(platform)),
       },
       {
         method: "DELETE",
         path: `${base}/device-login`,
-        handle: async () => ({ body: { deviceLogin: await flows.cancelDeviceLogin(platform) } }),
+        handle: async () => deviceLoginAnswer(await flows.cancelDeviceLogin(platform)),
       },
       {
         method: "POST",
