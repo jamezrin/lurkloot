@@ -16,7 +16,7 @@ const rows = (await getCollection("docs", (entry) => Boolean(entry.data.support)
   .map((entry) => ({ entry, support: entry.data.support! }));
 ---
 <table class="guide-support-table">
-  <thead><tr><th scope="col">Feature</th><th scope="col">Extension</th><th scope="col">CLI</th><th scope="col">Notes</th></tr></thead>
+  <thead><tr><th scope="col">Feature</th><th scope="col">Extension</th><th scope="col">Desktop app and CLI</th><th scope="col">Notes</th></tr></thead>
   <tbody>
     {rows.map(({ entry, support }) => (
       <tr>

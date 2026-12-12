@@ -311,7 +311,7 @@ html.sg-pinned .sg-scene.is-current { opacity: 1; translate: 0 0; transition-del
 .sg-meme__tag { font: .66rem/1.4 var(--font-mono); color: var(--sg-faint); }
 .sg-meme__vs { align-self: center; font: .78rem/1 var(--font-mono); color: var(--sg-muted); }
 
-.sg-more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
+.sg-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 16px 0 0; padding: 0; list-style: none; }
 .sg-more li { display: grid; align-content: start; gap: 6px; padding: 24px; border-radius: 12px; background: var(--sg-surface); box-shadow: inset 0 0 0 1px var(--sg-line); transition: background .2s, box-shadow .2s; }
 .sg-more li:hover { background: var(--sg-surface-2); box-shadow: inset 0 0 0 1px var(--sg-line-strong); }
 .sg-more__icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 12px; border-radius: 10px; background: var(--sg-surface-2); box-shadow: inset 0 0 0 1px var(--sg-line-strong); color: #ededed; }
@@ -331,19 +331,19 @@ html.sg-pinned .sg-scene.is-current { opacity: 1; translate: 0 0; transition-del
 .sg-video__meta { position: absolute; z-index: 1; right: 16px; bottom: 14px; padding: 5px 10px; border-radius: 6px; background: rgb(0 0 0 / 70%); font: 500 13px/1 var(--font-mono); color: #ededed; }
 
 /* ---------- run anywhere ---------- */
-.sg-run__grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 16px; }
+.sg-run__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .sg-runtime { display: flex; flex-direction: column; min-width: 0; padding: 36px; border-radius: 16px; background: var(--sg-surface); box-shadow: inset 0 0 0 1px var(--sg-line); }
 .sg-runtime__label { font-size: 14px; color: var(--sg-muted); }
 .sg-runtime h3 { margin-top: 16px; font-size: clamp(32px, 3.2vw, 44px); line-height: 1; letter-spacing: -.05em; font-weight: 450; }
-.sg-runtime > p { max-width: 46ch; margin-top: 16px; }
+.sg-runtime p { max-width: 46ch; margin-top: 16px; }
 .sg-runtime h3 .sg-badge { margin-left: 6px; vertical-align: 6px; }
-.sg-runtime > p.sg-runtime__beta { max-width: none; padding: 12px 14px; border-radius: 10px; background: rgb(82 168 255 / 8%); box-shadow: inset 0 0 0 1px rgb(82 168 255 / 22%); font-size: 14px; color: #a9cff5; }
+.sg-runtime p.sg-runtime__beta { max-width: none; margin-top: 24px; padding: 12px 14px; border-radius: 10px; background: rgb(82 168 255 / 8%); box-shadow: inset 0 0 0 1px rgb(82 168 255 / 22%); font-size: 14px; color: #a9cff5; }
 .sg-runtime__beta strong { font-weight: 600; color: #cfe5ff; }
 .sg-runtime ul { display: grid; gap: 10px; margin: 24px 0 0; padding: 0; list-style: none; }
 .sg-runtime li { display: flex; align-items: baseline; gap: 10px; font-size: 15px; color: #ededed; }
 .sg-runtime li::before { content: "✓"; flex-shrink: 0; color: var(--sg-muted); }
 .sg-runtime__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 32px; }
-.sg-runtime .sg-term { margin-top: 28px; }
+.sg-runtime--cli { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 48px; align-items: center; }
 .sg-term { overflow: hidden; border-radius: 12px; background: #000; box-shadow: inset 0 0 0 1px var(--sg-line-strong); }
 .sg-term__bar { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--sg-line); }
 .sg-term__bar span { margin-left: auto; margin-right: auto; padding-right: 36px; font: 12px var(--font-mono); color: var(--sg-faint); }
@@ -466,7 +466,8 @@ html.sg-motion .signal [data-reveal].is-in { opacity: 1; transform: none; }
   .sg-card--wide { grid-template-columns: 1fr 1fr; }
   .sg-more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sg-flow__step, .sg-platform { padding: 24px; }
-  .sg-run__grid { grid-template-columns: 1fr; }
+  .sg-run__grid, .sg-runtime--cli { grid-template-columns: 1fr; }
+  .sg-runtime--cli { gap: 28px; }
   .sg-faq__grid { gap: 48px; }
 }
 @media (max-width: 900px) {

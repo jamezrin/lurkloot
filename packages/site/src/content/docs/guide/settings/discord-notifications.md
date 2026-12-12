@@ -9,7 +9,7 @@ support:
   note: Only the CLI posts to Discord, from `lurkloot serve`, `lurkloot run`, Docker or the desktop app. The browser extension shows desktop notifications instead.
 ---
 
-The [CLI](/guide/getting-started/extension-or-cli) has no desktop notifications, but it can post its alerts to a Discord channel through a webhook. It is off until you add one.
+The [CLI](/guide/getting-started/ways-to-run) has no desktop notifications, but it can post its alerts to a Discord channel through a webhook. It is off until you add one.
 
 It posts the same alerts the **Notifications** settings turn on:
 

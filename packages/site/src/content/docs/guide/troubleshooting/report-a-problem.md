@@ -9,7 +9,7 @@ If Lurkloot is doing something wrong, [open a bug report on GitHub](https://gith
 
 ## Find your version
 
-Your Lurkloot version is shown at the bottom of the popup. You can also find it on your browser's extensions page. For the CLI, it is the version of the release or Docker image you run, and the diagnostics report below includes it.
+Your Lurkloot version is shown at the bottom of the popup. You can also find it on your browser's extensions page. The desktop app and the CLI's app show it in the same place. For the CLI, it is the version of the release or Docker image you run, and the diagnostics report below includes it.
 
 ## Include the log
 
@@ -26,6 +26,19 @@ For a problem that is hard to pin down, also attach the diagnostics:
 3. Attach the file to the report.
 
 If Lurkloot shows *Lurkloot has stopped working*, its **Copy logs & open issue** button copies the log and opens the report form for you.
+
+## From the desktop app
+
+1. Copy the log from **Activity**, as above.
+2. Attach the desktop app's own log, `serve.log`. Look through it first, as with any file you share.
+
+| System | Log file |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\name.jamezrin.lurkloot\logs\serve.log` |
+| macOS | `~/Library/Logs/name.jamezrin.lurkloot/serve.log` |
+| Linux | `~/.local/share/name.jamezrin.lurkloot/logs/serve.log` |
+
+Say which installer you used, for example the `.msi`, the portable zip or the AppImage. Never attach anything else from the app's data folder: it holds your sign-ins.
 
 ## From the CLI
 

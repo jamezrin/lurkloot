@@ -7,7 +7,7 @@
 // the two pages is what makes them cannibalize each other in search.
 import Base from "../layouts/SitePage.astro";
 import Faq from "../components/Faq.astro";
-import { CLI_GUIDE_PATH, DOCKER_IMAGE, LINKS } from "../consts";
+import { CLI_GUIDE_PATH, DESKTOP_GUIDE_PATH, DOCKER_IMAGE, LINKS } from "../consts";
 import { twitchFaqItems } from "../faq";
 
 const sections = [
@@ -217,6 +217,11 @@ const games = [
         <p><code class="lp-code">{DOCKER_IMAGE}</code></p>
         <p>
           <a href={CLI_GUIDE_PATH}>Read the headless CLI guide →</a>
+        </p>
+        <p>
+          On a computer you use every day, the <a href={DESKTOP_GUIDE_PATH}>desktop app</a> (beta)
+          skips the terminal. Twitch's sign-in opens in a window of its own, with no address to
+          paste back, and farming carries on from the tray when you close the app.
         </p>
       </div></div>
     </section>

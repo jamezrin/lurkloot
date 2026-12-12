@@ -9,11 +9,15 @@ support:
   note: The CLI runs the same thing, but keeping a streak has not been confirmed on Twitch for every CLI sign-in.
 ---
 
+import GuidePopup from "../../../../components/guide/GuidePopup.astro";
+
 Twitch rewards you for watching a channel's streams regularly, with a watch streak and bonus channel points. Lurkloot can keep those streaks going for you in the background. It does not stop your drops, and it opens no extra tab.
 
 ## Choosing the streaks
 
 Open **Watchlist** on Twitch and switch to the **Streaks** tab. It lists the streaks you already have on Twitch, with Twitch's own count, plus the channels in your [Watchlist](/guide/farming/watchlist). Press the flame beside a channel to keep its streak, and press it again to stop.
+
+<GuidePopup view="watchlist" press="[data-watchlist-tab=streaks]" caption="The Streaks tab of the Watchlist on Twitch. Sample data." />
 
 **Keep streaks on** decides which flames start out on:
 

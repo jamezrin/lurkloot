@@ -28,6 +28,6 @@ Lurkloot only sees campaigns your account can see. Open the Drops page on Twitch
 - If it is not there either, the campaign is not available to your account, for example because of your region, or it has not started.
 - If it is there and Lurkloot still does not show it, wait for the next refresh (a minute or so), then [report it](/guide/troubleshooting/report-a-problem).
 
-## In the CLI
+## In the desktop app and the CLI
 
-With [code sign-in on Twitch](/guide/headless/sign-in), the CLI only sees campaigns you have already started, plus those it finds on live channels of the games in your Games list. Add the game to your Games list, or sign in with browser sign-in instead.
+With [code sign-in on Twitch](/guide/headless/sign-in), Lurkloot only sees campaigns you have already started, plus those it finds on live channels of the games in your Games list. Add the game to your Games list, or sign in with browser sign-in instead.

@@ -37,7 +37,7 @@ export const twitchFaqItems: FaqItem[] = [
   },
   {
     q: "Can I farm Twitch Drops on a server, with no browser?",
-    a: "Yes. The headless CLI runs on a server or NAS without a browser. You sign in to Twitch once, in any browser, and paste back the address you land on, or bring your sign-in over from the extension. Either way it sees every drop campaign. A code sign-in also works, but Twitch then only shows the campaigns you have already started. Claiming Twitch drops from the CLI is still being checked end to end on live accounts.",
+    a: "Yes. The headless CLI runs on a server or NAS without a browser, and can serve a web page to manage it from. You sign in to Twitch once, in any browser, and paste back the address you land on, or bring your sign-in over from the extension. Either way it sees every drop campaign. A code sign-in also works, but Twitch then only shows the campaigns you have already started. Claiming Twitch drops from the CLI is still being checked end to end on live accounts.",
     guide: "/guide/headless/overview",
   },
   {
@@ -83,7 +83,7 @@ export const kickFaqItems: FaqItem[] = [
   },
   {
     q: "Do I need a Kick password or a cookie export?",
-    a: "Neither. In the browser the extension reuses the Kick session you are already logged into. Headless, the smart-TV link approval hands back a session token directly, so the CLI requires no export. An optional, user-initiated session-token transfer from the extension is also available if you want to move an existing session.",
+    a: "Neither. In the browser the extension reuses the Kick session you are already logged into. Headless, the smart-TV link approval hands back a session token directly, so the CLI requires no export. An optional, user-initiated session-token transfer from the extension is also available if you want to move an existing session. The desktop app uses the same link approval.",
     guide: "/guide/accounts/privacy",
   },
 ];
@@ -92,7 +92,7 @@ export const kickFaqItems: FaqItem[] = [
 export const homeFaqItems: FaqItem[] = [
   {
     q: "Is Lurkloot really free?",
-    a: "Yes. The browser extension, headless CLI, and Docker image are free and open source. There are no subscriptions or paywalled features, and you do not need a separate Lurkloot account.",
+    a: "Yes. The browser extension, desktop app, headless CLI, and Docker image are free and open source. There are no subscriptions or paywalled features, and you do not need a separate Lurkloot account.",
   },
   {
     q: "What do I need to get started?",
@@ -101,8 +101,13 @@ export const homeFaqItems: FaqItem[] = [
   },
   {
     q: "Does my browser need to stay open?",
-    a: "Yes, when you use the extension. Your computer must stay awake and your browser must remain running. Background farming can work without a video tab; if it stalls, Lurkloot can fall back to a muted tab. For a machine without a desktop browser, use the headless CLI or Docker image.",
-    guide: "/guide/getting-started/extension-or-cli",
+    a: "Yes, when you use the extension. Your computer must stay awake and your browser must remain running. Background farming can work without a video tab; if it stalls, Lurkloot can fall back to a muted tab. To farm without a browser, use the desktop app, which keeps going from the tray, or the headless CLI or Docker image on a server. Both are in beta.",
+    guide: "/guide/getting-started/ways-to-run",
+  },
+  {
+    q: "Is there a desktop app?",
+    a: "Yes, in beta, for Windows, macOS and Linux. It has the same views as the extension in a window of its own, lets you sign in to Twitch and Kick inside it, and keeps farming from the tray when you close the window. The installers are not signed yet, so Windows and macOS show a warning the first time, and the macOS version has not been tested on a real Mac.",
+    guide: "/guide/desktop/install",
   },
   {
     q: "Can I watch streams myself while Lurkloot is farming?",
@@ -117,7 +122,8 @@ export const homeFaqItems: FaqItem[] = [
   },
   {
     q: "Does it support Twitch extensions?",
-    a: "Yes. The browser extension includes optional support for selected Twitch extensions. Enable the support you want and grant any required permissions. Availability and reward requirements depend on the supported extension; this is separate from ordinary Twitch Drops.",
+    a: "Yes, two of them: NoPixel, for its daily card packs and giveaways, and Alienware Arena, for its points. Both are off until you turn them on. The browser extension then asks for access to that site, and Alienware Arena needs your Twitch account linked first. Fortnite support is paused because Twitch removed the Fortnite extension. All of this is separate from ordinary Twitch Drops.",
+    guide: "/guide/farming/nopixel",
   },
   {
     q: "Will it work with every campaign?",

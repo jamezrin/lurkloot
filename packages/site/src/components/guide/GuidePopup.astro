@@ -10,10 +10,14 @@ interface Props {
   view: PopupView;
   caption: string;
   height?: number;
+  // A dark theme's id, to show that theme.
+  theme?: string;
+  // Selector of a control to press first, such as a tab.
+  press?: string;
 }
-const { view, caption, height = 560 } = Astro.props;
+const { view, caption, height = 560, theme, press } = Astro.props;
 ---
 <figure class="guide-popup not-content">
-  <PopupExcerpt client:visible view={view} width={560} height={height} />
+  <PopupExcerpt client:visible view={view} width={560} height={height} theme={theme} press={press} />
   <figcaption>{caption}</figcaption>
 </figure>

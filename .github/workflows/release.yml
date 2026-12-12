@@ -277,7 +277,7 @@ jobs:
             echo
             echo "## Install the desktop app"
             echo
-            echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. See [Install the desktop app](https://lurkloot.jamezrin.com/guide/headless/desktop)."
+            echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. See [Install the desktop app](https://lurkloot.jamezrin.com/guide/desktop/install)."
           } >> notes.md
           # Promotion strips the candidate marker, so a recovery checkout of the merged
           # SHA cannot satisfy promote-release's ownership check. Skip when already stable.

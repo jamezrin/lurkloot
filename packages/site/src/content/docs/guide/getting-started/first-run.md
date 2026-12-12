@@ -2,8 +2,10 @@
 title: Start farming
 description: Sign in, switch on Twitch or Kick, and leave Lurkloot to it.
 sidebar:
-  order: 2
+  order: 3
 ---
+
+These steps are for the browser extension. The [desktop app](#in-the-desktop-app-or-the-cli) and the CLI only differ in how you sign in.
 
 ## 1. Sign in to Twitch or Kick
 
@@ -38,3 +40,14 @@ If nothing is left to earn, Lurkloot can watch channels from your **Watchlist** 
 ## See what happened
 
 Open **Activity** to see every reward claimed, every channel switch and every finished campaign, including what happened while you were away.
+
+## In the desktop app or the CLI
+
+Both start with Twitch and Kick switched on, and begin farming as soon as you sign in:
+
+1. Open the desktop app, or the [CLI's web app](/guide/headless/app) in your browser.
+2. Click the account at the bottom of the sidebar, then **Manage accounts**.
+3. Sign in to Twitch, Kick or both. [Sign in to the CLI](/guide/headless/sign-in) explains the options.
+4. Switch off a platform you do not want, with the switch at the top of the window.
+
+Then leave it running: the desktop app carries on from the tray after you close its window, and the CLI keeps going as long as its machine is on. Neither ever opens a stream in a tab.

@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-Lurkloot uses the Twitch and Kick accounts signed in to your browser. It never signs in by itself.
+The extension uses the Twitch and Kick accounts signed in to your browser. It never signs in by itself. The desktop app and the CLI have [sign-ins of their own](#in-the-desktop-app-and-the-cli).
 
 ## The messages
 
@@ -31,6 +31,10 @@ Kick has strict security checks that sometimes refuse a browser. When they block
 2. Sign out of Kick and back in.
 3. If it keeps happening, try another browser profile with only Lurkloot installed. Other extensions can trip Kick's checks.
 
-## In the CLI
+## In the desktop app and the CLI
 
-The CLI keeps its own sign-in. If it reports a sign-in problem, sign in again with the same method. See [Sign in to the CLI](/guide/headless/sign-in). Remember that `SA_*` environment variables, if set, override what you sign in with.
+Both keep their own sign-in. If one reports a sign-in problem, sign in again: click the account at the bottom of the sidebar, then **Manage accounts**, or use the CLI's commands.
+
+In the desktop app, Twitch's sign-in opens in a window of its own and closes by itself when you are done. If it cannot read Twitch's answer, the app shows steps to paste the address instead.
+
+See [Sign in to the CLI](/guide/headless/sign-in). Remember that `SA_*` environment variables, if set, override what you sign in with.

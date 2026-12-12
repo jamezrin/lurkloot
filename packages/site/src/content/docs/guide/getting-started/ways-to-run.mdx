@@ -1,0 +1,58 @@
+---
+title: Ways to run Lurkloot
+description: The browser extension, the desktop app, or the CLI with its web app. What each one is good at, and which features work in each.
+sidebar:
+  order: 1
+---
+
+import SupportTable from "../../../../components/guide/SupportTable.astro";
+
+There are three ways to run Lurkloot. All of them use the same farming engine, so they pick campaigns, switch channels and claim rewards the same way. What differs is where they run and how they sign in.
+
+| | Best for | Get it |
+| --- | --- | --- |
+| [Browser extension](#the-browser-extension) | Most people | [Chrome Web Store](https://chromewebstore.google.com/detail/lurkloot/aobaackpofkghaejdnnmpmeaiaoibhdn) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/lurkloot/) |
+| [Desktop app](#the-desktop-app-beta) (beta) | Farming on your computer with no browser open | [Windows, macOS or Linux](/guide/desktop/install) |
+| [CLI and web app](#the-cli-and-its-web-app-beta) (beta) | A server, a NAS or a PC that is always on | [Docker](/guide/headless/docker) or a [standalone program](/guide/headless/executable) |
+
+Use one of them per account. Two copies farming the same account do not earn faster, and Twitch may not count either one properly.
+
+## The browser extension
+
+The extension is the main way to use Lurkloot, and the one most people should pick.
+
+- It installs from the Chrome Web Store or Firefox Add-ons. See [Install Lurkloot](/guide/getting-started/install).
+- It uses the Twitch and Kick accounts you are already signed in to. There is no separate sign-in.
+- It sees every drop campaign your account can earn.
+- If watching in the background stops counting, it can open a muted tab with the stream instead.
+- It needs your browser to stay open.
+
+## The desktop app (beta)
+
+The desktop app has the same views as the extension, in a window of its own.
+
+- It runs on Windows, macOS and Linux, with no browser, terminal or Docker needed. On macOS it has not been tested on a real Mac yet.
+- You sign in to Twitch and Kick inside the app.
+- It keeps farming from the tray when you close the window, and can start when you sign in to your computer.
+- It never opens a stream video, so it cannot fall back to a tab.
+
+See [Install the desktop app](/guide/desktop/install).
+
+## The CLI and its web app (beta)
+
+The CLI is Lurkloot for a machine you leave running. It works in Docker, or as a standalone program on Linux, macOS or Windows.
+
+- `lurkloot serve` gives it a web page with the same views as the popup, which you open from any browser.
+- It signs in once with its own login and keeps farming on its own.
+- How many Twitch campaigns it can see depends on [how you sign in](/guide/headless/sign-in).
+- Like the desktop app, it always watches in the background and never opens a tab.
+
+See [What the CLI is](/guide/headless/overview).
+
+## What works where
+
+The desktop app is the CLI in a window, so the two support the same features. Wherever this guide says something about the CLI or its app, it is true of the desktop app too. Both are in beta: some parts have not been fully tested against live accounts yet, and the notes below say which.
+
+"Partly" means the feature works with limits, which the linked page explains.
+
+<SupportTable />
