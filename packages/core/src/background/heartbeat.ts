@@ -13,7 +13,7 @@ import {
   currentManagedPageContextTabsRevision,
   hydrateManagedPageContextTabs,
 } from "../core/tabRegistry";
-import type { PlatformAdapter } from "../platforms/adapter";
+import type { PlatformAdapter, TablessWatcherOptions } from "../platforms/adapter";
 import { pausedBySchedule } from "../core/watchPause";
 import type { TablessWatchController, WatchContext } from "../core/tablessWatch";
 import {
@@ -89,6 +89,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     | "readState"
     | "trackHeartbeatLane"
     | "trackBackgroundWork"
+    | "watchCreditGate"
   >,
 ): Pick<
   ControllerCalls<S>,
@@ -112,6 +113,7 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     readState,
     trackHeartbeatLane,
     trackBackgroundWork,
+    watchCreditGate,
   } = lateBound(calls);
 
   // Persistent tabless watchers, one per platform, kept alive across ticks (the
@@ -126,6 +128,17 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     twitch: newHeartbeatLane(),
     kick: newHeartbeatLane(),
   };
+
+  // A watcher's points events share the platform's credited channels with the
+  // streak lane (#1272).
+  function watcherOptions(
+    platform: Platform,
+    adapter: PlatformAdapter,
+    state: SchedulerState,
+  ): TablessWatcherOptions {
+    const mayCreditPoints = watchCreditGate(platform, adapter, state);
+    return mayCreditPoints ? { mayCreditPoints } : {};
+  }
 
   // Health commits stay one minute apart (#336). The watch job only runs more
   // often while a published watcher polls between them, so a suspended runtime
@@ -333,7 +346,8 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
           // is started again rather than replaced. Constructing one does no I/O,
           // so a factory that throws still fails the tick before it commits.
           const next = wantsTabless
-            ? (!committed && watcher) || adapter.createTablessWatcher!()
+            ? (!committed && watcher)
+              || adapter.createTablessWatcher!(watcherOptions(platform, adapter, state))
             : undefined;
           // Whatever the lane held is being replaced: a newer reservation wins
           // over one not yet published, and over a recovery still starting.
@@ -713,7 +727,9 @@ export function createHeartbeatCoordinator<S extends EngineSettings>(
     if (!("start" in decision) || !decision.start) return true;
 
     const { recovery, cadence, channel, revision } = decision.start;
-    const watcher = adapters[platform].createTablessWatcher!();
+    const watcher = adapters[platform].createTablessWatcher!(
+      watcherOptions(platform, adapters[platform], state),
+    );
     await startTablessWatcher(watcher, platform, channel, emit);
     const published = await withHeartbeatLane(platform, async (lane) => {
       const current =

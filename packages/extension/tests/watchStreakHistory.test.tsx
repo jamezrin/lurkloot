@@ -2,25 +2,23 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WatchStreakAttempt, WatchStreakState } from "@lurkloot/shared/models";
+import type {
+  WatchStreakAttempt,
+  WatchStreakList,
+  WatchStreakState,
+} from "@lurkloot/shared/models";
 import {
   channelStreakRun,
   localDayKey,
-  mergeWatchStreakHistory,
   pruneWatchStreakHistory,
   shiftDayKey,
   summarizeWatchStreakHistory,
   WATCH_STREAK_HISTORY_DAYS,
   type WatchStreakHistory,
 } from "@lurkloot/shared/watchStreakHistory";
-import {
-  mergeWatchStreakState,
-  normalizeWatchStreakState,
-  pruneWatchStreaks,
-  WATCH_STREAK_RETENTION_MS,
-} from "@lurkloot/core/watchStreaks";
+import { normalizeWatchStreakState, pruneWatchStreaks } from "@lurkloot/core/watchStreaks";
 import { I18nContext } from "../../popup-ui/src/context";
-import { WatchStreakHistoryCard } from "../../popup-ui/src/watchStreakHistory";
+import { WatchStreakHistoryCard, signedInStreakList } from "../../popup-ui/src/watchStreakHistory";
 import type { TFunction } from "../../popup-ui/src/types";
 
 const NOW = new Date(2026, 10, 27, 15, 0).getTime();
@@ -35,9 +33,8 @@ function attempt(overrides: Partial<WatchStreakAttempt>): WatchStreakAttempt {
     broadcastId: "b1",
     username: "alpha",
     outcome: "credited",
-    watchedMs: 0,
-    unhealthyChecks: 0,
-    failedRounds: 0,
+    startCount: 1,
+    sent: 4,
     startedAt: at,
     updatedAt: at,
     ...overrides,
@@ -52,21 +49,19 @@ describe("watch-streak day history (#897)", () => {
   });
 
   it("folds finished attempts into the history and keeps them past attempt pruning", () => {
-    const old = new Date(NOW - WATCH_STREAK_RETENTION_MS - 3_600_000).toISOString();
+    const old = new Date(NOW - 8 * 24 * 3_600_000).toISOString();
     const state: WatchStreakState = {
       attempts: [
         attempt({ startedAt: old, updatedAt: old, broadcastId: "old" }),
         attempt({ broadcastId: "missed", username: "beta", outcome: "not_confirmed" }),
-        attempt({ broadcastId: "fail", username: "gamma", outcome: "playback_failed" }),
         attempt({ broadcastId: "open", username: "delta", outcome: "pending" }),
       ],
     };
     const pruned = pruneWatchStreaks(state, NOW);
-    expect(pruned.attempts.map((entry) => entry.broadcastId)).toEqual(["missed", "fail", "open"]);
+    expect(pruned.attempts.map((entry) => entry.broadcastId)).toEqual(["missed", "open"]);
     expect(pruned.history).toEqual({
       alpha: { [localDayKey(Date.parse(old))]: "credited" },
       beta: { [TODAY]: "missed" },
-      gamma: { [TODAY]: "missed" },
     });
   });
 
@@ -76,20 +71,6 @@ describe("watch-streak day history (#897)", () => {
       history: { alpha: { [TODAY]: "credited" } },
     };
     expect(pruneWatchStreaks(state, NOW).history).toEqual({ alpha: { [TODAY]: "credited" } });
-    expect(
-      mergeWatchStreakHistory({ alpha: { [TODAY]: "credited" } }, { alpha: { [TODAY]: "missed" } }),
-    ).toEqual({ alpha: { [TODAY]: "credited" } });
-  });
-
-  it("keeps both sides' days when a tick's state merges with the stored one", () => {
-    const merged = mergeWatchStreakState(
-      { attempts: [], history: { alpha: { [day(-2)]: "credited" } } },
-      { attempts: [], history: { beta: { [day(-1)]: "missed" } } },
-    );
-    expect(merged?.history).toEqual({
-      alpha: { [day(-2)]: "credited" },
-      beta: { [day(-1)]: "missed" },
-    });
   });
 
   it("drops days past the window and channels left with none", () => {
@@ -147,6 +128,25 @@ describe("watch-streak day history (#897)", () => {
   });
 });
 
+describe("whose streak list it is (#1272)", () => {
+  const list: WatchStreakList = {
+    accountId: "42",
+    checkedAt: new Date(NOW).toISOString(),
+    entries: [{ channelId: "100", login: "alpha", count: 4, due: false }],
+  };
+
+  it("uses the signed-in account's list", () => {
+    expect(signedInStreakList(list, { status: "healthy", accountId: "42" })).toBe(list);
+    // A failed probe names no account; the last list still stands.
+    expect(signedInStreakList(list, { status: "unavailable" })).toBe(list);
+  });
+
+  it("uses no list from another account or while signed out", () => {
+    expect(signedInStreakList(list, { status: "healthy", accountId: "7" })).toBeUndefined();
+    expect(signedInStreakList(list, { status: "missing_credentials" })).toBeUndefined();
+  });
+});
+
 describe("watch-streak history card", () => {
   let root: Root | undefined;
   afterEach(() => {
@@ -168,23 +168,20 @@ describe("watch-streak history card", () => {
       root = createRoot(container);
       root.render(
         <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
-          <WatchStreakHistoryCard
-            history={history}
-            channels={["alpha", "beta"]}
-            statuses={{ alpha: "watching" }}
-            now={NOW}
-          />
+          <WatchStreakHistoryCard history={history} now={NOW} />
         </I18nContext.Provider>,
       );
     });
     return container;
   }
 
-  it("draws the heatmap, the stats and a strip per maintained channel", () => {
+  it("draws the heatmap, the stats and a strip per channel seen lately", () => {
     const container = mount({
       alpha: { [day(-2)]: "credited", [day(-1)]: "credited" },
       beta: { [day(-3)]: "credited", [day(-1)]: "missed" },
+      quiet: { [day(-30)]: "credited" },
     });
+    expect(container.querySelector('[data-watch-streak-channel="quiet"]')).toBeNull();
     const heatDays = container.querySelectorAll("[data-watch-streak-heatmap] [data-day]");
     // Every past day of the twelve weeks up to today, never a future one.
     expect(heatDays.length).toBeGreaterThan(77);
@@ -195,13 +192,11 @@ describe("watch-streak history card", () => {
         .querySelector(`[data-watch-streak-heatmap] [data-day="${day(-1)}"]`)
         ?.getAttribute("data-count"),
     ).toBe("1");
-    expect(container.querySelector('[data-watch-streak-stat="total"] dd')?.textContent).toBe("3");
+    expect(container.querySelector('[data-watch-streak-stat="total"] dd')?.textContent).toBe("4");
 
     const alpha = container.querySelector('[data-watch-streak-channel="alpha"]')!;
     expect(alpha.querySelectorAll("[data-day]")).toHaveLength(14);
-    expect(alpha.querySelector(`[data-day="${TODAY}"]`)?.getAttribute("data-outcome")).toBe(
-      "watching",
-    );
+    expect(alpha.querySelector(`[data-day="${TODAY}"]`)?.getAttribute("data-outcome")).toBe("none");
     expect(
       alpha.querySelector("[data-watch-streak-run]")?.getAttribute("data-watch-streak-run"),
     ).toBe("2");

@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farmit kampaň jen na kanálech, které pro ni Twitch uvádí. Twitch často vynechá farmitelné kampaně, takže drops mohou zůstat nefarmené."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Časový limit série sledování"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Jak dlouho se řádek série sleduje, než LurkLoot pokračuje dál, pokud Twitch sérii nepotvrdí."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Prodleva opakování série sledování"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Jak dlouho řádek série čeká, než se znovu pokusí, když se jeho video nepřehrálo."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Pokusy série sledování"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Kolikrát se řádek série zkusí spustit, když se jeho video nepřehrává, než bude označen jako Nelze sledovat."
-  },
-  "roundsSuffix": {
-    "message": "pokusů"
-  },
   "autoClaimChallengesTitle": {
     "message": "Automaticky vyzvedávat denní výzvy"
   },
@@ -1404,7 +1383,7 @@
     "message": "Stejný engine. V kontejneru."
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "Auto-vyzvednutí připraveno"
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Série sledování"
-  },
   "gamesStarHint": {
     "message": "★ zařadí hru nad strategii"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "sleduje se první live kanál"
   },
-  "watchlistStreakHint": {
-    "message": "Řádky sérií se sledují na místě Série sledování v pořadí sledování, každý, dokud Twitch sérii nepotvrdí nebo neuplyne $1 minut."
-  },
   "watchlistStreakToggle": {
-    "message": "Udržovat sérii sledování u $1"
+    "message": "Udržovat sérii sledování na kanálu $1"
   },
-  "watchStreakPending": {
-    "message": "Série čeká"
+  "watchStreakDefaultTitle": {
+    "message": "Udržovat série"
   },
-  "watchStreakWatching": {
-    "message": "Udržuji sérii"
+  "watchStreakDefaultPicked": {
+    "message": "Kanály, které vyberu"
   },
-  "watchStreakCredited": {
-    "message": "Série potvrzena"
+  "watchStreakDefaultWatchlist": {
+    "message": "Kanály ze seznamu sledování"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Všechny kanály"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Které plamínky jsou zapnuté od začátku. Kanál, který přepnete sami, zůstane tak, jak jste nastavili."
+  },
+  "watchStreakKeeping": {
+    "message": "Udržuje se"
+  },
+  "watchStreakDue": {
+    "message": "Čeká"
+  },
+  "watchStreakCounted": {
+    "message": "Započteno"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Zatím bez série"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Seznam sérií Twitch se teď nedá načíst, takže série jsou pozastavené."
+  },
+  "watchStreaksHint": {
+    "message": "Série se drží na pozadí. Drops se dál farmí."
+  },
+  "watchStreaksEmpty": {
+    "message": "Zatím nemáte žádné série. Přidejte kanál a začněte první sérii."
   },
   "watchStreakNotConfirmed": {
     "message": "Nepotvrzeno"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Nelze sledovat"
-  },
-  "watchStreakUnavailable": {
-    "message": "Série nedostupná"
   },
   "watchlistTabChannels": {
     "message": "Kanály"
@@ -2399,17 +2396,11 @@
   "watchlistTabStreaks": {
     "message": "Série"
   },
-  "watchStreaksNone": {
-    "message": "Žádný kanál zatím nemá sérii. Vyberte níže."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Série se udržují u kanálů ze seznamu sledování. Nejprve přidejte kanál."
-  },
   "watchStreaksAddChannels": {
     "message": "Přidat kanály"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Udržovat sérii u"
+  "watchStreakCount": {
+    "message": "Série Twitch: $1"
   },
   "watchStreakHistoryTitle": {
     "message": "Série sledování"
@@ -2448,7 +2439,7 @@
     "message": "Poslední série nepotvrzena. Před ní $1 potvrzeno v řadě"
   },
   "watchStreakHistoryNote": {
-    "message": "Co potvrdil Lurkloot, ne vlastní počet sérií Twitche."
+    "message": "Tento kalendář ukazuje, co Lurkloot potvrdil. Počty nahoře jsou Twitchovy vlastní."
   },
   "watchStreakHistoryEmpty": {
     "message": "Zaplní se, jak Lurkloot udržuje vaše série."

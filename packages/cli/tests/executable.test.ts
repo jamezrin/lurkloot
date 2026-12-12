@@ -79,6 +79,9 @@ describe("executable build helpers", () => {
       appLicenses: "## react - 19.2.7 (MIT)\n\nReact license text",
     });
     expect(notice).toContain("Lurkloot CLI 1.25.0");
+    expect(notice).toContain("GNU General Public License, version 3 or any later version");
+    expect(notice).toContain("https://github.com/jamezrin/lurkloot/tree/v1.25.0");
+    expect(notice).toContain("text is in LICENSES/Apache-2.0.txt beside this file");
     expect(notice).toContain("Node.js v24.11.1 runtime");
     expect(notice).toContain(
       "https://github.com/Danny-Dasilva/CycleTLS/tree/28f3d8b9a21470c35269fa24f3907626270ab1dc",

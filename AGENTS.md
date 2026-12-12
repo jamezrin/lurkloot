@@ -136,7 +136,7 @@ Pull requests should include a concise summary, testing performed, linked issues
 
 ## License
 
-The repository is licensed under Apache License 2.0; see `LICENSE`. New source files and contributions are covered by the repository license. Preserve required copyright, license, attribution, and `NOTICE` information when reusing third-party code, and record significant changes to Apache-2.0-licensed files as required by that license. Do not copy code from references or elsewhere unless its license is compatible and its obligations are satisfied.
+The repository is licensed under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`); see `LICENSE`. New source files and contributions are covered by the repository license. It was Apache-2.0 before, and contributions made then keep those terms, so `LICENSES/Apache-2.0.txt` stays and ships with every artifact beside `LICENSE`. Preserve required copyright, license, attribution, and `NOTICE` information when reusing third-party code, and record significant changes to third-party Apache-2.0-licensed files as required by that license. Do not copy code from references or elsewhere unless its license is compatible with the GPL-3.0 and its obligations are satisfied.
 
 ## Security & Configuration Tips
 

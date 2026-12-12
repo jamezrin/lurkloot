@@ -5,7 +5,7 @@ import WebSocket from "ws";
 
 // Lurkloot's own client for CycleTLS's Go binary (#1031). The binary is a
 // separate GPL-3.0 program; this client only starts it and talks to it over
-// its local WebSocket, so no GPL code runs in the CLI's process. It was written
+// its local WebSocket, so no CycleTLS code runs in the CLI's process. It was written
 // from the protocol the binary speaks (observed traffic and CycleTLS's
 // documented request options), not from the npm wrapper's code:
 //

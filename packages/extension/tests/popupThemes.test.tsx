@@ -88,6 +88,41 @@ it("persists both choices locally, follows OS changes and cleans up the document
   expect(doc.style.getPropertyValue("--theme-accent")).toBe("");
 });
 
+it("themes only the element a host hands it, and leaves the document alone", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const adapter = createDemoPopupAdapter();
+  await adapter.setStorage({
+    "popup:appearance": { mode: "dark", light: "light", dark: "vice-city" },
+  });
+  const doc = document.documentElement;
+  // The guide sets this one itself; a popup drawn in the page must not take it.
+  doc.dataset.theme = "dark";
+  const themeRoot = document.createElement("div");
+  const root = createRoot(document.createElement("div"));
+  try {
+    await act(async () => {
+      root.render(
+        <ThemeProvider adapter={adapter} root={themeRoot}>
+          <ThemePicker />
+        </ThemeProvider>,
+      );
+    });
+    expect(themeRoot.dataset).toMatchObject({
+      scheme: "dark",
+      theme: "vice-city",
+      decoration: "sunset",
+    });
+    expect({ ...doc.dataset }).toEqual({ theme: "dark" });
+    expect(doc.style.getPropertyValue("--theme-accent")).toBe("");
+    act(() => root.unmount());
+    expect({ ...themeRoot.dataset }).toEqual({});
+    expect({ ...doc.dataset }).toEqual({ theme: "dark" });
+  } finally {
+    delete doc.dataset.theme;
+    vi.unstubAllGlobals();
+  }
+});
+
 it("bundles a distinct scene for each new immersive theme and its picker sample", () => {
   const base = "../popup-ui/src/themes/";
   const css = readFileSync(base + "collection.css", "utf8");

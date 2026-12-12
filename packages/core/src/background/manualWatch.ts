@@ -87,6 +87,7 @@ export function createManualWatch<S extends EngineSettings>(
     | "snapshot"
     | "tickAndHandOff"
     | "tickInBackground"
+    | "noteUserWatch"
   >,
 ): Pick<
   ControllerCalls<S>,
@@ -115,6 +116,7 @@ export function createManualWatch<S extends EngineSettings>(
     snapshot,
     tickAndHandOff,
     tickInBackground,
+    noteUserWatch,
   } = lateBound(calls);
   const { tabs } = ports;
   // Tabs that were removed, whoever closed them, oldest first and bounded like
@@ -302,6 +304,7 @@ export function createManualWatch<S extends EngineSettings>(
             if (senderTabId != null && isOpeningWatchTab(tabRegistry, senderTabId)) return;
             if (senderTabId != null) {
               manualWatchReported = true;
+              noteOwnViewing(state, message, senderTabId, senderTabUrl);
               await persistPlatformAndReport(
                 message.platform,
                 recordManualWatchTelemetry(state, settings, message, senderTabId, senderTabUrl),
@@ -379,6 +382,24 @@ export function createManualWatch<S extends EngineSettings>(
     if (manualWatchReported) await settleCommitHooks([message.platform]);
   }
 
+  // Playing in a background tab still earns, so a hidden tab counts here, and so
+  // does viewing that does not pause farming.
+  function noteOwnViewing(
+    state: SchedulerState,
+    message: Extract<CoreRuntimeMessage, { type: "playbackTelemetry" }>,
+    senderTabId: number,
+    senderTabUrl?: string,
+  ): void {
+    const channel = channelFromUrl(message.platform, senderTabUrl);
+    if (!channel || message.telemetry.playingVideoCount === 0) return;
+    if (managedTab(state, message.platform, senderTabId)) return;
+    noteUserWatch(message.platform, channel.username.toLowerCase());
+  }
+
+  const managedTab = (state: SchedulerState, platform: Platform, tabId: number): boolean =>
+    state.managedWatchTabs?.[platform]?.tabId === tabId
+    || state.managedPageContextTabs?.[platform]?.tabId === tabId;
+
   function recordManualWatchTelemetry(
     state: SchedulerState,
     settings: EngineSettings,
@@ -387,9 +408,7 @@ export function createManualWatch<S extends EngineSettings>(
     senderTabUrl?: string,
   ): SchedulerState {
     const channel = channelFromUrl(message.platform, senderTabUrl);
-    const owned =
-      state.managedWatchTabs?.[message.platform]?.tabId === senderTabId
-      || state.managedPageContextTabs?.[message.platform]?.tabId === senderTabId;
+    const owned = managedTab(state, message.platform, senderTabId);
     const active =
       Boolean(channel)
       && !owned

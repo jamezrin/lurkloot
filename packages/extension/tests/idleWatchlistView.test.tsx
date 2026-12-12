@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
+import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
 import { I18nContext } from "../../popup-ui/src/context";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../popup-ui/src/idleWatchlist";
@@ -147,134 +148,182 @@ describe("watchlist watch-streak controls (#897)", () => {
     );
   }
 
+  type Streaks = NonNullable<Parameters<typeof IdleWatchlistPanel>[0]["streaks"]>;
+  const row = (login: string, overrides: Partial<WatchStreakRow> = {}): WatchStreakRow => ({
+    login,
+    count: 4,
+    kept: false,
+    status: "due",
+    ...overrides,
+  });
+  // Rows and flames follow the choice, as the popup builds them.
+  function streaks(
+    { rows, ...overrides }: Partial<Streaks> = {},
+    choice: Partial<Streaks["choice"]> = {},
+  ): Streaks {
+    return {
+      choice: {
+        watchStreakDefault: "picked",
+        watchStreakChannels: [],
+        watchStreakIgnoredChannels: [],
+        watchlistChannels: ["alpha", "beta"],
+        ...choice,
+      },
+      rows,
+      onToggle: vi.fn(),
+      onDefaultChange: vi.fn(),
+      ...overrides,
+    };
+  }
+  const flames = (container: Element) =>
+    [...container.querySelectorAll("[data-watchlist-streak-toggle]")].map((button) =>
+      button.getAttribute("aria-checked"),
+    );
+
   it("offers a labelled switch per row on the Channels tab", () => {
-    const onToggle = vi.fn();
-    const container = mountStreaks({
-      enabled: new Set(["beta"]),
-      statuses: { beta: "credited" },
-      budgetMinutes: 15,
-      onToggle,
-    });
+    const given = streaks(
+      { rows: [row("beta", { kept: true })] },
+      { watchStreakChannels: ["beta"] },
+    );
+    const container = mountStreaks(given);
     const switches = [
       ...container.querySelectorAll<HTMLButtonElement>("[data-watchlist-streak-toggle]"),
     ];
     expect(switches.map((button) => button.getAttribute("role"))).toEqual(["switch", "switch"]);
-    expect(switches.map((button) => button.getAttribute("aria-checked"))).toEqual([
-      "false",
-      "true",
-    ]);
+    expect(flames(container)).toEqual(["false", "true"]);
     expect(switches[0]!.getAttribute("aria-label")).toBe("watchlistStreakToggle:alpha");
-    // Statuses and the hint live on the Streaks tab.
-    expect(container.querySelector("[data-watchlist-streak-status]")).toBeNull();
-    expect(container.querySelector("[data-watchlist-streak-hint]")).toBeNull();
+    // Statuses and the setting live on the Streaks tab.
+    expect(container.querySelector("[data-watch-streak-status]")).toBeNull();
+    expect(container.querySelector("[data-watch-streak-default]")).toBeNull();
 
     act(() => switches[0]!.click());
     act(() => switches[1]!.click());
-    expect(onToggle.mock.calls).toEqual([
+    expect(vi.mocked(given.onToggle).mock.calls).toEqual([
       ["alpha", true],
       ["beta", false],
     ]);
   });
 
-  it("shows each kept streak's status on the Streaks tab and offers the rest", () => {
-    const onToggle = vi.fn();
-    const container = mountStreaks({
-      enabled: new Set(["beta"]),
-      statuses: { beta: "credited" },
-      budgetMinutes: 15,
-      onToggle,
+  it.each([
+    ["picked", ["false", "false"]],
+    ["watchlist", ["true", "true"]],
+    ["all", ["true", "true"]],
+  ] as const)("shows each flame as the engine reads it: %s", (watchStreakDefault, expected) => {
+    expect(flames(mountStreaks(streaks({}, { watchStreakDefault })))).toEqual(expected);
+  });
+
+  it("lists the rows it is given with their count, status and flame", () => {
+    const given = streaks({
+      rows: [
+        row("alpha", { displayName: "Alpha", count: 74, kept: true, status: "keeping" }),
+        row("other", { count: 9, status: "counted" }),
+        row("beta", { count: 0, status: "offline" }),
+      ],
     });
+    const container = mountStreaks(given);
     showStreaks(container);
     expect(container.querySelector("[data-watchlist-input]")).toBeNull();
     expect(container.querySelector("[data-watchlist-count]")).toBeNull();
-    expect(
-      [...container.querySelectorAll("[data-watchlist-streak-status]")].map((node) =>
-        node.getAttribute("data-watchlist-streak-status"),
-      ),
-    ).toEqual(["credited"]);
-    expect(container.querySelector("[data-watchlist-streak-hint]")).not.toBeNull();
-
-    act(() =>
-      container.querySelector<HTMLButtonElement>('[data-watch-streaks-add="alpha"]')!.click(),
-    );
-    act(() =>
-      container
-        .querySelector<HTMLButtonElement>(
-          '[data-watch-streak-channel="beta"] [data-watchlist-streak-toggle]',
-        )!
-        .click(),
-    );
-    expect(onToggle.mock.calls).toEqual([
-      ["alpha", true],
-      ["beta", false],
+    const rows = [...container.querySelectorAll("[data-watch-streak-row]")];
+    expect(rows.map((item) => item.getAttribute("data-watch-streak-row"))).toEqual([
+      "alpha",
+      "other",
+      "beta",
     ]);
-  });
-
-  it("shows pending for an enabled row no tick has reported yet", () => {
-    const container = mountStreaks({
-      enabled: new Set(["alpha"]),
-      statuses: {},
-      budgetMinutes: 15,
-      onToggle: vi.fn(),
-    });
-    showStreaks(container);
+    expect(rows.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("watchStreakCount:74"),
+      expect.stringContaining("watchStreakCount:9"),
+      expect.stringContaining("watchStreakNew"),
+    ]);
     expect(
-      container
-        .querySelector("[data-watchlist-streak-status]")
-        ?.getAttribute("data-watchlist-streak-status"),
-    ).toBe("pending");
+      rows.map((item) =>
+        item.querySelector("[data-watch-streak-status]")?.getAttribute("data-watch-streak-status"),
+      ),
+    ).toEqual(["keeping", "counted", "offline"]);
+    expect(flames(container)).toEqual(["true", "false", "false"]);
+
+    act(() => rows[1]!.querySelector<HTMLButtonElement>("[data-watchlist-streak-toggle]")!.click());
+    expect(given.onToggle).toHaveBeenCalledWith("other", true);
   });
 
-  it("asks for a channel on the Streaks tab before any streak is kept", () => {
-    const container = mountStreaks({
-      enabled: new Set(),
-      statuses: {},
-      budgetMinutes: 15,
-      onToggle: vi.fn(),
-    });
+  it("shows and changes the default on the Streaks tab", () => {
+    const given = streaks({ rows: [] }, { watchStreakDefault: "watchlist" });
+    const container = mountStreaks(given);
+    showStreaks(container);
+    const options = [
+      ...container.querySelectorAll<HTMLButtonElement>("[data-watch-streak-default-option]"),
+    ];
+    expect(options.map((option) => option.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+      "false",
+    ]);
+    act(() => options[2]!.click());
+    expect(given.onDefaultChange).toHaveBeenCalledWith("all");
+  });
+
+  it("says streaks are unavailable without a list, and keeps the setting", () => {
+    const container = mountStreaks(streaks());
+    showStreaks(container);
+    expect(container.querySelector("[data-watch-streaks-unavailable]")).not.toBeNull();
+    expect(container.querySelector("[data-watch-streak-rows]")).toBeNull();
+    expect(container.querySelector("[data-watch-streak-default]")).not.toBeNull();
+  });
+
+  it("scrolls a long list by itself, under the setting", () => {
+    const rows = Array.from({ length: 100 }, (_, index) => row(`channel${index}`));
+    const container = mountStreaks(streaks({ rows }));
+    showStreaks(container);
+    const list = container.querySelector("[data-watch-streak-rows]")!;
+    expect(list.children).toHaveLength(100);
+    expect(list.className).toContain("overflow-y-auto");
+    expect(list.querySelector("[data-watch-streak-default]")).toBeNull();
+  });
+
+  it("asks for a channel when the account has no streaks", () => {
+    const container = mountStreaks(streaks({ rows: [] }));
     showStreaks(container);
     expect(container.querySelector("[data-watch-streak-history]")).toBeNull();
-    expect(container.textContent).toContain("watchStreaksNone");
-    expect(
-      [...container.querySelectorAll("[data-watch-streaks-add]")].map((node) =>
-        node.getAttribute("data-watch-streaks-add"),
-      ),
-    ).toEqual(["alpha", "beta"]);
+    expect(container.textContent).toContain("watchStreaksEmpty");
+    act(() =>
+      container.querySelector<HTMLButtonElement>("[data-watch-streaks-show-channels]")!.click(),
+    );
+    expect(container.querySelector("[data-watchlist-input]")).not.toBeNull();
   });
 
   it("offers no streak controls or tabs without streak support", () => {
     const container = mountStreaks(undefined, "kick");
     expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
     expect(container.querySelector("[data-watchlist-streak-toggle]")).toBeNull();
-    expect(container.querySelector("[data-watchlist-streak-hint]")).toBeNull();
   });
 
   it("shows the channels and the streaks together, with no tabs, side by side", () => {
     const container = mountStreaks(
-      { enabled: new Set(["beta"]), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      streaks({ rows: [row("beta", { kept: true })] }),
       "twitch",
       undefined,
       { cards: true },
     );
     expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
     const channels = container.querySelector('[data-watchlist-section="channels"]')!;
-    const streaks = container.querySelector('[data-watchlist-section="streaks"]')!;
+    const card = container.querySelector('[data-watchlist-section="streaks"]')!;
     expect(channels.querySelector("[data-watchlist-input]")).not.toBeNull();
     expect(channels.querySelector("[data-watchlist-count]")?.textContent).toBe(
       `2/${IDLE_WATCHLIST_LIMIT}`,
     );
-    expect(streaks.querySelector('[data-watch-streak-channel="beta"]')).not.toBeNull();
+    expect(card.querySelector('[data-watch-streak-row="beta"]')).not.toBeNull();
+    // The setting stays in view above the scrolling rows, once.
+    expect(card.querySelectorAll("[data-watch-streak-default]")).toHaveLength(1);
+    expect(card.querySelector("[data-scroll-panel] [data-watch-streak-default]")).toBeNull();
     // Each card scrolls on its own.
     expect(container.querySelectorAll("[data-scroll-panel]")).toHaveLength(2);
   });
 
   it("sends Add channels to the field beside it when side by side", () => {
-    const container = mountStreaks(
-      { enabled: new Set(), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
-      "twitch",
-      undefined,
-      { cards: true, streamers: [] },
-    );
+    const container = mountStreaks(streaks({ rows: [] }), "twitch", undefined, {
+      cards: true,
+      streamers: [],
+    });
     act(() =>
       container.querySelector<HTMLButtonElement>("[data-watch-streaks-show-channels]")!.click(),
     );
@@ -311,43 +360,11 @@ describe("watchlist watch-streak controls (#897)", () => {
         place: channels.querySelector("[data-watch-source-place]")!.innerHTML,
       };
     };
-    const streaks = {
-      enabled: new Set(["beta"]),
-      statuses: {},
-      budgetMinutes: 15,
-      onToggle: vi.fn(),
-    };
-    const twitch = card(mountStreaks(streaks, "twitch", order, { cards: true }));
+    const twitch = card(mountStreaks(streaks(), "twitch", order, { cards: true }));
     act(() => root?.unmount());
     const container = mountStreaks(undefined, "kick", order, { cards: true });
     expect(card(container)).toEqual(twitch);
     expect(container.querySelector('[data-watchlist-section="streaks"]')).toBeNull();
-  });
-
-  it("shows the Watch streaks place on the Streaks tab once a row keeps a streak", () => {
-    const order: WatchSourceId[] = ["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"];
-    const places = (container: HTMLElement) =>
-      [...container.querySelectorAll("[data-watch-source-place]")].map((place) => [
-        place.getAttribute("data-watch-source-place"),
-        place.querySelector("[data-watch-source-place-name]")?.textContent ?? null,
-      ]);
-    const none = mountStreaks(
-      { enabled: new Set(), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
-      "twitch",
-      order,
-    );
-    expect(places(none)).toEqual([["watchlist", "watchSourceWatchlist"]]);
-    showStreaks(none);
-    expect(places(none)).toEqual([]);
-
-    const kept = mountStreaks(
-      { enabled: new Set(["beta"]), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
-      "twitch",
-      order,
-    );
-    expect(places(kept)).toEqual([["watchlist", "watchSourceWatchlist"]]);
-    showStreaks(kept);
-    expect(places(kept)).toEqual([["watch_streaks", "watchSourceWatchStreaks"]]);
   });
 });
 

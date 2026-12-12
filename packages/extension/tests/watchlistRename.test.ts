@@ -23,10 +23,8 @@ const OLD_PLATFORM = {
 
 function expectCarriedOver(settings: Pick<ReturnType<typeof mergeSettings>, "platform">) {
   expect(settings.platform.twitch.watchlistChannels).toEqual(["alpha", "beta"]);
-  expect(settings.platform.twitch.watchlistStreakChannels).toEqual(["beta"]);
   expect(settings.platform.twitch.watchSourcePriority).toEqual([
     "watchlist",
-    "watch_streaks",
     "drops",
     "nopixel",
     "fortnite",
@@ -45,15 +43,8 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
     expect(migration.settings.platform).toEqual({
       twitch: {
         watchlistChannels: ["alpha", "beta"],
-        watchlistStreakChannels: ["beta"],
-        watchSourcePriority: [
-          "watchlist",
-          "watch_streaks",
-          "drops",
-          "nopixel",
-          "fortnite",
-          "alienware",
-        ],
+        watchStreakChannels: ["beta"],
+        watchSourcePriority: ["watchlist", "drops", "nopixel", "fortnite", "alienware"],
       },
       kick: { watchlistChannels: ["gamma"], watchSourcePriority: ["watchlist", "drops"] },
     });
@@ -62,7 +53,9 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
       "platform.twitch.idleWatchlistStreakChannels",
       "platform.kick.idleWatchlistChannels",
     ]);
-    expectCarriedOver(mergeSettings(migration.settings as never));
+    const settings = mergeSettings(migration.settings as never);
+    expectCarriedOver(settings);
+    expect(settings.platform.twitch.watchStreakChannels).toEqual(["beta"]);
   });
 
   it("keeps the old data when a document reaches normalization unmigrated", () => {
@@ -77,6 +70,7 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
       settings: { ...structuredClone(DEFAULT_SETTINGS), platform: structuredClone(OLD_PLATFORM) },
     });
     expectCarriedOver(settings);
+    expect(settings.platform.twitch.watchStreakChannels).toEqual(["beta"]);
   });
 
   it("carries the old Idle-first preference over to the Watchlist", () => {
@@ -89,7 +83,6 @@ describe("Idle Watchlist → Watchlist rename (schema 10)", () => {
     );
     expect(settings.platform.twitch.watchlistChannels).toEqual(["alpha"]);
     expect(settings.platform.twitch.watchSourcePriority).toEqual([
-      "watch_streaks",
       "watchlist",
       "drops",
       "nopixel",

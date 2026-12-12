@@ -13,7 +13,8 @@ export type AdapterFeature =
   | "channelPointsPush"
   | "claimChannelPoints"
   | "claimChallenges"
-  | "postClaimHandoff";
+  | "postClaimHandoff"
+  | "watchStreaks";
 
 export const ADAPTER_FEATURES: readonly AdapterFeature[] = [
   "chatPresence",
@@ -21,6 +22,7 @@ export const ADAPTER_FEATURES: readonly AdapterFeature[] = [
   "claimChannelPoints",
   "claimChallenges",
   "postClaimHandoff",
+  "watchStreaks",
 ];
 
 export function adapterOffers(adapter: PlatformAdapter, feature: AdapterFeature): boolean {
@@ -35,6 +37,8 @@ export function adapterOffers(adapter: PlatformAdapter, feature: AdapterFeature)
       return typeof adapter.claimChallenges === "function";
     case "postClaimHandoff":
       return adapter.supportsPostClaimHandoff === true;
+    case "watchStreaks":
+      return adapter.watchStreaks !== undefined;
   }
 }
 
@@ -80,10 +84,8 @@ export const ADAPTER_BACKED_SETTINGS: readonly AdapterBackedSetting[] = [
     // Push claiming only speeds up claims that autoClaimChannelPoints makes.
     requested: (value, settings) => value === true && settings.autoClaimChannelPoints === true,
   },
-  { field: "watchlistStreakChannels", feature: "channelPointsPush", requested: isNonEmptyList },
-  { field: "watchStreakBudgetMinutes", feature: "channelPointsPush" },
-  { field: "watchStreakRetryCooldownMinutes", feature: "channelPointsPush" },
-  { field: "watchStreakMaxRounds", feature: "channelPointsPush" },
+  { field: "watchStreakDefault", feature: "watchStreaks" },
+  { field: "watchStreakChannels", feature: "watchStreaks", requested: isNonEmptyList },
 ];
 
 const FEATURE_GAP: Record<AdapterFeature, string> = {
@@ -92,6 +94,7 @@ const FEATURE_GAP: Record<AdapterFeature, string> = {
   claimChannelPoints: "cannot claim channel points",
   claimChallenges: "cannot claim challenges",
   postClaimHandoff: "has no post-claim handoff",
+  watchStreaks: "cannot keep watch streaks",
 };
 
 export interface InertSetting {

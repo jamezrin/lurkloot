@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "只在 Twitch 为该掉宝活动列出的频道中挂机。Twitch 经常漏列实际可挂机的活动，启用后可能因此错过掉宝。"
   },
-  "watchStreakBudgetTitle": {
-    "message": "观看连续记录时长上限"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "如果 Twitch 未确认连续记录，每行连续记录观看的时长上限，超时后 LurkLoot 将继续下一项。"
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "观看连续记录重试延迟"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "视频无法播放后，每行连续记录再次尝试前的等待时长。"
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "观看连续记录尝试次数"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "视频无法播放时，每行连续记录的尝试次数，超过后显示为“无法观看”。"
-  },
-  "roundsSuffix": {
-    "message": "次"
-  },
   "autoClaimChallengesTitle": {
     "message": "自动领取每日挑战"
   },
@@ -1404,7 +1383,7 @@
     "message": "同一引擎。在容器中运行。"
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "自动领取就绪"
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "观看连续记录"
-  },
   "gamesStarHint": {
     "message": "★ 让游戏排在策略之上"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "观看第一个正在直播的频道"
   },
-  "watchlistStreakHint": {
-    "message": "连续记录行会在观看顺序中的“观看连续记录”位置处理，每行直到 Twitch 确认连续记录或过去 $1 分钟。"
-  },
   "watchlistStreakToggle": {
-    "message": "维持 $1 的观看连续记录"
+    "message": "保持 $1 的观看连续记录开启"
   },
-  "watchStreakPending": {
-    "message": "等待连续记录"
+  "watchStreakDefaultTitle": {
+    "message": "在以下频道保持连续记录"
   },
-  "watchStreakWatching": {
-    "message": "保持连续记录"
+  "watchStreakDefaultPicked": {
+    "message": "我选择的频道"
   },
-  "watchStreakCredited": {
-    "message": "连续记录已确认"
+  "watchStreakDefaultWatchlist": {
+    "message": "观看列表中的频道"
+  },
+  "watchStreakDefaultAll": {
+    "message": "所有频道"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "哪些火焰按钮默认开启。你自己切换过的频道会保持你设定的状态。"
+  },
+  "watchStreakKeeping": {
+    "message": "正在保持"
+  },
+  "watchStreakDue": {
+    "message": "待处理"
+  },
+  "watchStreakCounted": {
+    "message": "已计入"
+  },
+  "watchStreakOffline": {
+    "message": "离线"
+  },
+  "watchStreakNew": {
+    "message": "暂无连续记录"
+  },
+  "watchStreaksUnavailable": {
+    "message": "现在无法读取 Twitch 的连续记录列表，因此连续记录已暂停。"
+  },
+  "watchStreaksHint": {
+    "message": "连续记录在后台保持。你的 Drops 照常挂机获取。"
+  },
+  "watchStreaksEmpty": {
+    "message": "你还没有连续记录。添加一个频道即可开始。"
   },
   "watchStreakNotConfirmed": {
     "message": "未确认"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "无法观看"
-  },
-  "watchStreakUnavailable": {
-    "message": "连续记录不可用"
   },
   "watchlistTabChannels": {
     "message": "频道"
@@ -2399,17 +2396,11 @@
   "watchlistTabStreaks": {
     "message": "连续记录"
   },
-  "watchStreaksNone": {
-    "message": "暂无频道保持连续记录。请在下方选择。"
-  },
-  "watchStreaksNoChannels": {
-    "message": "连续记录保存在观看列表的频道上。请先添加频道。"
-  },
   "watchStreaksAddChannels": {
     "message": "添加频道"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "保持连续记录于"
+  "watchStreakCount": {
+    "message": "Twitch 连续记录：$1"
   },
   "watchStreakHistoryTitle": {
     "message": "观看连续奖励"
@@ -2448,7 +2439,7 @@
     "message": "最近一次连续奖励未确认。之前已连续确认 $1 次"
   },
   "watchStreakHistoryNote": {
-    "message": "这是 Lurkloot 确认的数据，而非 Twitch 自己的连续计数。"
+    "message": "此日历显示 Lurkloot 已确认的内容。上面的次数是 Twitch 自己的数据。"
   },
   "watchStreakHistoryEmpty": {
     "message": "随着 Lurkloot 保持你的连续记录，这里会逐步填充。"

@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Only farm a campaign on channels Twitch lists it for. Twitch often omits farmable campaigns, so this can leave drops unfarmed."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Watch streak budget"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "How long a streak row is watched before LurkLoot moves on if Twitch has not confirmed the streak."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Watch streak retry delay"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "How long a streak row waits before trying again after its video would not play."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Watch streak tries"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "How many times a streak row is tried when its video will not play, before it is shown as Couldn't watch."
-  },
-  "roundsSuffix": {
-    "message": "tries"
-  },
   "autoClaimChallengesTitle": {
     "message": "Auto-claim daily challenges"
   },
@@ -1404,7 +1383,7 @@
     "message": "Same engine. In a container."
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "Auto-claim ready"
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Watch streaks"
-  },
   "gamesStarHint": {
     "message": "★ ranks a game above the strategy"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "the first live channel is watched"
   },
-  "watchlistStreakHint": {
-    "message": "Streak rows are watched at the Watch streaks place in the watch order, each until Twitch confirms the streak or $1 minutes pass."
-  },
   "watchlistStreakToggle": {
-    "message": "Maintain watch streak on $1"
+    "message": "Keep the watch streak on $1"
   },
-  "watchStreakPending": {
-    "message": "Streak pending"
+  "watchStreakDefaultTitle": {
+    "message": "Keep streaks on"
   },
-  "watchStreakWatching": {
-    "message": "Keeping streak"
+  "watchStreakDefaultPicked": {
+    "message": "Channels I pick"
   },
-  "watchStreakCredited": {
-    "message": "Streak confirmed"
+  "watchStreakDefaultWatchlist": {
+    "message": "Watchlist channels"
+  },
+  "watchStreakDefaultAll": {
+    "message": "All channels"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Which flames start out on. A channel you switch yourself stays as you set it."
+  },
+  "watchStreakKeeping": {
+    "message": "Keeping now"
+  },
+  "watchStreakDue": {
+    "message": "Due"
+  },
+  "watchStreakCounted": {
+    "message": "Counted"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "No streak yet"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch's streak list can't be read right now, so streaks are paused."
+  },
+  "watchStreaksHint": {
+    "message": "Streaks are kept in the background. Your Drops keep farming."
+  },
+  "watchStreaksEmpty": {
+    "message": "You have no streaks yet. Add a channel to start one."
   },
   "watchStreakNotConfirmed": {
     "message": "Not confirmed"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Couldn't watch"
-  },
-  "watchStreakUnavailable": {
-    "message": "Streak unavailable"
   },
   "watchlistTabChannels": {
     "message": "Channels"
@@ -2399,17 +2396,11 @@
   "watchlistTabStreaks": {
     "message": "Streaks"
   },
-  "watchStreaksNone": {
-    "message": "No channel keeps a streak yet. Pick one below."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Streaks are kept on Watchlist channels. Add a channel first."
-  },
   "watchStreaksAddChannels": {
     "message": "Add channels"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Keep a streak on"
+  "watchStreakCount": {
+    "message": "Twitch streak: $1"
   },
   "watchStreakHistoryTitle": {
     "message": "Watch streaks"
@@ -2448,7 +2439,7 @@
     "message": "Last streak not confirmed. $1 confirmed in a row before it"
   },
   "watchStreakHistoryNote": {
-    "message": "What Lurkloot confirmed, not Twitch's own streak count."
+    "message": "This calendar shows what Lurkloot confirmed. The counts above are Twitch's own."
   },
   "watchStreakHistoryEmpty": {
     "message": "Fills in as Lurkloot keeps your streaks."

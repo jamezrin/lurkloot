@@ -11,8 +11,9 @@ export const FLOATING_POSITIONER_CLASS = "floating-positioner z-50 outline-none"
  *
  * In the extension that is the document body. The site demo mounts the popup
  * inside a shadow root, whose stylesheet a popup in the page's body would not
- * see, so there the popup goes into the shadow root instead. The returned ref
- * goes on any element inside the popup. */
+ * see, so there the popup goes into the shadow root instead, under the element
+ * that carries the theme when there is one. The returned ref goes on any element
+ * inside the popup. */
 export function usePortalContainer(): [
   (node: Element | null) => void,
   HTMLElement | ShadowRoot | null,
@@ -24,7 +25,9 @@ export function usePortalContainer(): [
     // since not every environment the popup renders in defines ShadowRoot.
     const root = node.getRootNode();
     setContainer(
-      root.nodeType === 11 && "host" in root ? (root as ShadowRoot) : node.ownerDocument.body,
+      root.nodeType === 11 && "host" in root
+        ? (node.closest<HTMLElement>("[data-theme-root]") ?? (root as ShadowRoot))
+        : node.ownerDocument.body,
     );
   }, []);
   return [ref, container];

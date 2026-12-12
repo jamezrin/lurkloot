@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farme eine Kampagne nur auf Kanälen, für die Twitch sie auflistet. Twitch lässt farmbare Kampagnen oft aus, wodurch Drops ungefarmt bleiben können."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Watch-Streak-Budget"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Wie lange eine Streak-Zeile angesehen wird, bevor LurkLoot weitergeht, wenn Twitch den Streak nicht bestätigt hat."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Wartezeit für Watch-Streak-Wiederholung"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Wie lange eine Streak-Zeile wartet, bevor sie es erneut versucht, nachdem ihr Video nicht abgespielt werden konnte."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Watch-Streak-Versuche"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Wie oft eine Streak-Zeile versucht wird, wenn ihr Video nicht abspielt, bevor sie als „Nicht angesehen“ angezeigt wird."
-  },
-  "roundsSuffix": {
-    "message": "Versuche"
-  },
   "autoClaimChallengesTitle": {
     "message": "Tägliche Challenges automatisch beanspruchen"
   },
@@ -1404,7 +1383,7 @@
     "message": "Dieselbe Engine. Im Container."
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "Auto-Beanspruchen bereit"
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Watch-Streaks"
-  },
   "gamesStarHint": {
     "message": "★ setzt ein Spiel über die Strategie"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "der erste Live-Kanal wird geschaut"
   },
-  "watchlistStreakHint": {
-    "message": "Serienzeilen werden an der Stelle Watch-Streaks in der Reihenfolge abgearbeitet, jede bis Twitch die Serie bestätigt oder $1 Minuten vergangen sind."
-  },
   "watchlistStreakToggle": {
-    "message": "Watch-Streak bei $1 aufrechterhalten"
+    "message": "Watch-Streak für $1 aktiv halten"
   },
-  "watchStreakPending": {
-    "message": "Serie ausstehend"
+  "watchStreakDefaultTitle": {
+    "message": "Streaks aktiv halten"
   },
-  "watchStreakWatching": {
-    "message": "Serie wird gehalten"
+  "watchStreakDefaultPicked": {
+    "message": "Kanäle, die ich auswähle"
   },
-  "watchStreakCredited": {
-    "message": "Serie bestätigt"
+  "watchStreakDefaultWatchlist": {
+    "message": "Kanäle aus der Watchlist"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Alle Kanäle"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Welche Flammen von Anfang an aktiv sind. Ein Kanal, den du selbst umschaltest, bleibt so, wie du ihn eingestellt hast."
+  },
+  "watchStreakKeeping": {
+    "message": "Wird gehalten"
+  },
+  "watchStreakDue": {
+    "message": "Ausstehend"
+  },
+  "watchStreakCounted": {
+    "message": "Gezählt"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Noch kein Streak"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Die Streak-Liste von Twitch kann gerade nicht gelesen werden, daher sind Streaks pausiert."
+  },
+  "watchStreaksHint": {
+    "message": "Streaks laufen im Hintergrund weiter. Deine Drops werden weiter gefarmt."
+  },
+  "watchStreaksEmpty": {
+    "message": "Du hast noch keine Streaks. Füge einen Kanal hinzu, um einen zu starten."
   },
   "watchStreakNotConfirmed": {
     "message": "Nicht bestätigt"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Nicht angesehen"
-  },
-  "watchStreakUnavailable": {
-    "message": "Serie nicht verfügbar"
   },
   "watchlistTabChannels": {
     "message": "Kanäle"
@@ -2399,17 +2396,11 @@
   "watchlistTabStreaks": {
     "message": "Watch-Streaks"
   },
-  "watchStreaksNone": {
-    "message": "Noch kein Kanal hat einen Watch-Streak. Wähle unten einen aus."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Watch-Streaks werden für Kanäle der Watchlist geführt. Füge zuerst einen Kanal hinzu."
-  },
   "watchStreaksAddChannels": {
     "message": "Kanäle hinzufügen"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Watch-Streak aufrechterhalten bei"
+  "watchStreakCount": {
+    "message": "Twitch-Watch-Streak: $1"
   },
   "watchStreakHistoryTitle": {
     "message": "Watch-Streaks"
@@ -2448,7 +2439,7 @@
     "message": "Letzter Streak nicht bestätigt. Davor $1 in Folge bestätigt"
   },
   "watchStreakHistoryNote": {
-    "message": "Was Lurkloot bestätigt hat, nicht Twitchs eigene Streak-Zählung."
+    "message": "Dieser Kalender zeigt, was Lurkloot bestätigt hat. Die Zahlen oben sind die von Twitch selbst."
   },
   "watchStreakHistoryEmpty": {
     "message": "Füllt sich, während Lurkloot deine Streaks hält."

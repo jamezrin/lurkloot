@@ -73,6 +73,21 @@ describe("the GPL JavaScript check", () => {
     expect(gplPackagesIn(nm)).toHaveLength(1);
   });
 
+  it("passes Lurkloot's own GPL packages, which pnpm deploy puts in node_modules", () => {
+    const nm = join(root, "own", "node_modules");
+    const core = { name: "@lurkloot/core", license: "GPL-3.0-or-later" };
+    pkg(join(nm, "@lurkloot", "core"), core);
+    pkg(join(nm, "@lurkloot", "core", "node_modules", "nested"), {
+      name: "nested",
+      version: "2",
+      license: "GPL-3.0",
+    });
+    expect(gplPackagesIn(nm).map((line) => line.split(" ")[0])).toEqual(["nested@2"]);
+    const read = () => JSON.stringify(core);
+    const inputs = { "node_modules/@lurkloot/core/src/index.ts": {} };
+    expect(gplInputsIn({ inputs }, { root: "/r", read })).toEqual([]);
+  });
+
   it("finds GPL package code a bundle's metafile lists", () => {
     const manifests: Record<string, string> = {
       [join("/r", "node_modules", "ws", "package.json")]:

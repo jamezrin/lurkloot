@@ -16,12 +16,7 @@ import type {
   SupportedLocale,
   TwitchExtensionSummary,
 } from "@lurkloot/shared/models";
-import {
-  applySettingsPatch,
-  DEFAULT_SETTINGS,
-  DEFAULT_WATCH_STREAK_TUNING,
-  mergeSettings,
-} from "@lurkloot/shared/settings";
+import { applySettingsPatch, DEFAULT_SETTINGS, mergeSettings } from "@lurkloot/shared/settings";
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import {
   localDayKey,
@@ -177,8 +172,9 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         excludedChannels: ["spoilerboss"],
         strictCampaignAvailability: false,
         channelPointsPushClaim: true,
-        watchlistStreakChannels: ["rivalspilot", "lootforge"],
-        ...DEFAULT_WATCH_STREAK_TUNING,
+        watchStreakDefault: "picked",
+        watchStreakChannels: ["rivalspilot", "lootforge", "starboundkat"],
+        watchStreakIgnoredChannels: [],
         categoryMode: "include",
         rewardFilter: defaultRewardFilter("twitch"),
         unlinkedCampaigns: "include",
@@ -568,10 +564,60 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
       },
       watchStreaks: {
         twitch: {
-          attempts: [],
-          observerAvailable: true,
-          rows: { rivalspilot: "watching", lootforge: "credited" },
+          attempts: [
+            {
+              accountId: "1",
+              channelId: "1001",
+              broadcastId: "9001",
+              username: "rivalspilot",
+              outcome: "pending",
+              startCount: 74,
+              sent: 2,
+              lastSentAt: new Date(now).toISOString(),
+              startedAt: new Date(now - 60_000).toISOString(),
+              updatedAt: new Date(now).toISOString(),
+            },
+          ],
           history: demoWatchStreakHistory(now),
+        },
+      },
+      watchStreakLists: {
+        twitch: {
+          accountId: "1",
+          checkedAt: new Date(now - 90_000).toISOString(),
+          fetchedAt: new Date(now - 90_000).toISOString(),
+          entries: [
+            {
+              channelId: "1001",
+              login: "rivalspilot",
+              displayName: "RivalsPilot",
+              count: 74,
+              due: true,
+              stream: { broadcastId: "9001" },
+            },
+            {
+              channelId: "1002",
+              login: "lootforge",
+              displayName: "LootForge",
+              count: 9,
+              due: false,
+            },
+            {
+              channelId: "1003",
+              login: "starboundkat",
+              displayName: "StarboundKat",
+              count: 31,
+              due: true,
+              stream: { broadcastId: "9003" },
+            },
+            {
+              channelId: "1004",
+              login: "pixelforgelive",
+              displayName: "PixelForgeLive",
+              count: 5,
+              due: true,
+            },
+          ],
         },
       },
       lastTickAt: new Date(now - 45_000).toISOString(),

@@ -34,6 +34,11 @@ import {
   buildSettingsExportPayload,
   parseSettingsImportPayload,
 } from "@lurkloot/shared/settingsExport";
+import {
+  setWatchStreakKept,
+  watchStreakChoiceFor,
+  watchStreakRows,
+} from "@lurkloot/shared/watchStreaks";
 import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/shared/i18n";
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
@@ -124,6 +129,7 @@ import { CriticalFailurePanel } from "./criticalFailure";
 import { openHttpsLink } from "./links";
 import { RunSwitch } from "./controls";
 import { IdleWatchlistPanel } from "./idleWatchlist";
+import { signedInStreakList } from "./watchStreakHistory";
 import { AccountProgressSlot } from "./accountProgress";
 import { CombinedDropsPage } from "./combinedDrops";
 import { CompactFrame, PopupLoadingShell } from "./compactFrame";
@@ -175,23 +181,31 @@ const isCombinedDropSection = (view: PopupView): view is CombinedDropSection =>
 
 /** The popup. A host that can say whether onboarding is pending (only the
  * extension's toolbar popup) gets the onboarding tour on top of it; previews
- * and every other host get the frame alone, exactly as before. */
+ * and every other host get the frame alone, exactly as before.
+ *
+ * `themeRoot` is for a host that draws the popup as part of its own page: the
+ * theme goes on that element, which must contain the popup and carry
+ * `data-theme-root`, and never on the document. A preview has no themes unless
+ * it passes one. */
 export function Popup({
   adapter,
   initialState,
   windowFrame,
+  themeRoot,
 }: {
   adapter: PopupAdapter;
   initialState?: PopupInitialState;
   windowFrame?: PopupWindowFrame;
+  themeRoot?: HTMLElement;
 }): React.ReactElement {
   const frame = (
     <PopupFrame adapter={adapter} initialState={initialState} windowFrame={windowFrame} />
   );
-  if (initialState?.preview) return frame;
+  const preview = initialState?.preview;
+  if (preview && !themeRoot) return frame;
   return (
-    <ThemeProvider adapter={adapter}>
-      {adapter.getPendingOnboarding ? (
+    <ThemeProvider adapter={adapter} root={themeRoot}>
+      {adapter.getPendingOnboarding && !preview ? (
         <OnboardingTourHost
           adapter={adapter}
           initialState={initialState}
@@ -1584,6 +1598,7 @@ export function PopupFrame({
   // streaks instead of behind their tab switch, on either platform: Kick keeps
   // no streaks, but its Channels card must not move or resize on a switch.
   const combinedWatchlistPage = wideWindow && view === "watchlist" && !hostView;
+  const streakChoice = watchStreakChoiceFor(settings, platform);
   // Games and Completed are views of their own in the popup, and the
   // combined drops page's sidebar in a window frame.
   const gamesPanel = (
@@ -1956,32 +1971,26 @@ export function PopupFrame({
             watchOrder={settings.platform[platform].watchSourcePriority}
             onChangeOrder={() => changeView("settings", `${platform}.watchSourcePriority`)}
             streaks={
-              platform === "twitch"
-                ? {
-                    enabled: new Set(settings.platform.twitch.watchlistStreakChannels),
-                    statuses: snapshot.state.watchStreaks?.twitch?.rows ?? {},
-                    budgetMinutes: settings.platform.twitch.watchStreakBudgetMinutes,
-                    history: snapshot.state.watchStreaks?.twitch?.history,
-                    onToggle: (username, enabled) => {
-                      const current = settings.platform.twitch.watchlistStreakChannels;
-                      void updateSettings(
-                        {
-                          platform: {
-                            twitch: {
-                              watchlistStreakChannels: enabled
-                                ? [...current, username]
-                                : current.filter((entry) => entry !== username),
-                            },
-                          },
-                        },
-                        {
-                          tickAfterSave: true,
-                          tickAfterSavePlatforms: ["twitch"],
-                        },
-                      );
-                    },
-                  }
-                : undefined
+              streakChoice && {
+                choice: streakChoice,
+                rows: watchStreakRows(
+                  signedInStreakList(
+                    snapshot.state.watchStreakLists?.[platform],
+                    snapshot.state.authHealth[platform],
+                  ),
+                  snapshot.state.watchStreaks?.[platform]?.attempts ?? [],
+                  streakChoice,
+                  Date.now(),
+                ),
+                history: snapshot.state.watchStreaks?.[platform]?.history,
+                // The engine reads these on its own job, so nothing has to run.
+                onToggle: (login, kept) =>
+                  void updateSettings({
+                    platform: { [platform]: setWatchStreakKept(streakChoice, login, kept) },
+                  }),
+                onDefaultChange: (watchStreakDefault) =>
+                  void updateSettings({ platform: { [platform]: { watchStreakDefault } } }),
+              }
             }
             onChange={(ordered) =>
               updateSettings(

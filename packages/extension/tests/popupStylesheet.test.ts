@@ -159,6 +159,64 @@ describe("rendered popup styles", () => {
     },
   );
 
+  // The site's demo lets a visitor pick a theme, so it themes an element inside
+  // the shadow root. It must win over the host, which only follows the system.
+  it.each([
+    { system: "dark", scheme: "light", surface: "#fff", accent: "#0a0a0a" },
+    { system: "light", scheme: "dark", surface: "#111", accent: "#fafafa" },
+  ] as const)(
+    "gives a theme root in a shadow root the $scheme tokens with a $system system",
+    async ({ system, scheme, surface, accent }) => {
+      await page.emulateMedia({ colorScheme: system });
+      try {
+        await page.setContent("<div id='host'></div>");
+        const read = await page.evaluate(
+          ({ css, scheme }) => {
+            const shadow = document.querySelector("#host")!.attachShadow({ mode: "open" });
+            shadow.innerHTML = `<div data-theme-root data-scheme="${scheme}" data-theme="${scheme}"><p class="text-zinc-900 dark:text-zinc-100">text</p><p class="text-zinc-900">light</p><p class="text-zinc-100">dark</p></div>`;
+            const style = document.createElement("style");
+            style.textContent = css;
+            shadow.append(style);
+            const root = getComputedStyle(shadow.querySelector("div")!);
+            const [text, light, dark] = Array.from(
+              shadow.querySelectorAll("p"),
+              (node) => getComputedStyle(node).color,
+            );
+            return {
+              surface: root.getPropertyValue("--surface"),
+              accent: root.getPropertyValue("--accent"),
+              colorScheme: root.colorScheme,
+              text: text === light ? "light" : text === dark ? "dark" : text,
+            };
+          },
+          { css, scheme },
+        );
+        expect(read).toEqual({ surface, accent, colorScheme: scheme, text: scheme });
+      } finally {
+        await page.emulateMedia({ colorScheme: null });
+      }
+    },
+  );
+
+  it("paints an immersive theme inside a shadow root", async () => {
+    await page.setContent("<div id='host'></div>");
+    const read = await page.evaluate((css) => {
+      const shadow = document.querySelector("#host")!.attachShadow({ mode: "open" });
+      shadow.innerHTML =
+        '<div data-theme-root data-scheme="dark" data-theme="night-city" data-decoration="scene-night-city" style="--theme-surface:#123456;--theme-accent:#fedcba"><nav class="rail"></nav></div>';
+      const style = document.createElement("style");
+      style.textContent = css;
+      shadow.append(style);
+      const root = getComputedStyle(shadow.querySelector("div")!);
+      return {
+        surface: root.getPropertyValue("--surface"),
+        accent: root.getPropertyValue("--accent"),
+        scene: getComputedStyle(shadow.querySelector("nav")!).backgroundImage.includes("url("),
+      };
+    }, css);
+    expect(read).toEqual({ surface: "#123456", accent: "#fedcba", scene: true });
+  });
+
   it.each([
     { direction: "ltr", parentDirection: "ltr", size: "sm", distance: 13 },
     { direction: "ltr", parentDirection: "ltr", size: "md", distance: 16 },

@@ -1034,27 +1034,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Bir kampanyayı yalnızca Twitch'in onu listelediği kanallarda farmla. Twitch farmlanabilir kampanyaları sıkça atlar, bu yüzden bazı droplar farmlanmadan kalabilir."
   },
-  "watchStreakBudgetTitle": {
-    "message": "İzleme serisi süresi"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitch seriyi onaylamadıysa, LurkLoot'un ilerlemeden önce seri satırını ne kadar izleyeceği."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "İzleme serisi yeniden deneme bekleme süresi"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Videosu oynatılamayan seri satırının yeniden denemeden önce ne kadar bekleyeceği."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "İzleme serisi denemeleri"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Videosu oynatılamayan seri satırının, “İzlenemedi” olarak gösterilmeden önce kaç kez deneneceği."
-  },
-  "roundsSuffix": {
-    "message": "deneme"
-  },
   "autoClaimChallengesTitle": {
     "message": "Günlük görevleri otomatik al"
   },
@@ -1404,7 +1383,7 @@
     "message": "Aynı motor. Konteynerde."
   },
   "screenshotUpdatedLicense": {
-    "message": "Apache-2.0"
+    "message": "GPL-3.0"
   },
   "autoClaimReady": {
     "message": "Otomatik alma aktif"
@@ -2141,9 +2120,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "İzleme serileri"
-  },
   "gamesStarHint": {
     "message": "★ oyunu stratejinin üstüne koyar"
   },
@@ -2369,29 +2345,50 @@
   "watchlistOrderHint": {
     "message": "ilk canlı kanal izlenir"
   },
-  "watchlistStreakHint": {
-    "message": "Seri kayıtları izleme sırasındaki İzleme serileri yerinde işlenir; her biri Twitch seriyi onaylayana ya da $1 dakika geçene kadar sürer."
-  },
   "watchlistStreakToggle": {
-    "message": "$1 kanalında izleme serisini sürdür"
+    "message": "$1 için izleme serisini açık tut"
   },
-  "watchStreakPending": {
-    "message": "Seri bekleniyor"
+  "watchStreakDefaultTitle": {
+    "message": "Şu kanallarda serileri sürdür"
   },
-  "watchStreakWatching": {
-    "message": "Seri sürüyor"
+  "watchStreakDefaultPicked": {
+    "message": "Seçtiğim kanallar"
   },
-  "watchStreakCredited": {
-    "message": "Seri onaylandı"
+  "watchStreakDefaultWatchlist": {
+    "message": "İzleme listesindeki kanallar"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Tüm kanallar"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Hangi alev simgelerinin baştan açık olacağı. Kendiniz açıp kapattığınız bir kanal, ayarladığınız gibi kalır."
+  },
+  "watchStreakKeeping": {
+    "message": "Şu an sürdürülüyor"
+  },
+  "watchStreakDue": {
+    "message": "Bekliyor"
+  },
+  "watchStreakCounted": {
+    "message": "Sayıldı"
+  },
+  "watchStreakOffline": {
+    "message": "Çevrimdışı"
+  },
+  "watchStreakNew": {
+    "message": "Henüz seri yok"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch’in seri listesi şu an okunamıyor, bu yüzden seriler duraklatıldı."
+  },
+  "watchStreaksHint": {
+    "message": "Seriler arka planda tutulur. Drop’larınız toplanmaya devam eder."
+  },
+  "watchStreaksEmpty": {
+    "message": "Henüz seriniz yok. Bir kanal ekleyerek başlayın."
   },
   "watchStreakNotConfirmed": {
     "message": "Onaylanmadı"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "İzlenemedi"
-  },
-  "watchStreakUnavailable": {
-    "message": "Seri kullanılamıyor"
   },
   "watchlistTabChannels": {
     "message": "Kanallar"
@@ -2399,17 +2396,11 @@
   "watchlistTabStreaks": {
     "message": "Seriler"
   },
-  "watchStreaksNone": {
-    "message": "Henüz hiçbir kanalda seri yok. Aşağıdan birini seçin."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Seriler izleme listesindeki kanallarda tutulur. Önce bir kanal ekleyin."
-  },
   "watchStreaksAddChannels": {
     "message": "Kanal ekle"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Şu kanalda seriyi sürdür"
+  "watchStreakCount": {
+    "message": "Twitch serisi: $1"
   },
   "watchStreakHistoryTitle": {
     "message": "İzleme serileri"
@@ -2448,7 +2439,7 @@
     "message": "Son seri onaylanmadı. Ondan önce $1 art arda onaylandı"
   },
   "watchStreakHistoryNote": {
-    "message": "Lurkloot'un onayladıkları, Twitch'in kendi seri sayacı değil."
+    "message": "Bu takvim Lurkloot’un onayladıklarını gösterir. Yukarıdaki sayılar Twitch’in kendi sayılarıdır."
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot serilerinizi korudukça dolacak."

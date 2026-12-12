@@ -1,63 +1,58 @@
 ---
 title: Twitch watch streaks
-description: Keep your Twitch watch streak going on the channels you choose.
+description: Keep your Twitch watch streaks going in the background, while your drops keep farming.
 sidebar:
   order: 7
 support:
   extension: "yes"
   cli: "partial"
-  note: The CLI needs Twitch to accept its live connection to see when a streak is confirmed. This has not been fully tested for every CLI sign-in.
+  note: The CLI runs the same thing, but keeping a streak has not been confirmed on Twitch for every CLI sign-in.
 ---
 
-Twitch rewards you for watching a channel's streams regularly, with a watch streak and bonus channel points. Lurkloot can keep that streak going on channels in your [Watchlist](/guide/farming/watchlist): it watches each new stream on those channels until Twitch confirms the streak, then goes back to whatever else it was doing.
+Twitch rewards you for watching a channel's streams regularly, with a watch streak and bonus channel points. Lurkloot can keep those streaks going for you in the background. It does not stop your drops, and it opens no extra tab.
 
-## Turning it on
+## Choosing the streaks
 
-1. Open **Watchlist** on Twitch and add the channel if it is not there yet.
-2. Switch to the **Streaks** tab and pick the channel under **Keep a streak on**.
+Open **Watchlist** on Twitch and switch to the **Streaks** tab. It lists the streaks you already have on Twitch, with Twitch's own count, plus the channels in your [Watchlist](/guide/farming/watchlist). Press the flame beside a channel to keep its streak, and press it again to stop.
 
-You can also press the flame next to a channel on the **Channels** tab. Press it again, on either tab, to stop keeping that channel's streak.
+**Keep streaks on** decides which flames start out on:
 
-In a wide window, such as a browser tab opened with **Open in tab**, **Channels** and **Streaks** sit side by side instead of behind tabs.
+| Choice | Streaks Lurkloot keeps |
+| --- | --- |
+| **Channels I pick** | Only the ones whose flame you turn on. This is the default. |
+| **Watchlist channels** | Every channel in your Watchlist. |
+| **All channels** | Every streak you have on Twitch, and every channel in your Watchlist. |
+
+A flame you press yourself stays as you set it, whatever you choose here. The same setting is in Settings, under the Twitch section.
+
+To start a streak on a channel where you have none, add the channel to your Watchlist and turn on its flame. The flame is also next to each channel on the **Channels** tab. In a wide window, such as a browser tab opened with **Open in tab**, both sit side by side.
 
 ## How it works
 
-- **Watch streaks** is its own source in [Watch-source priority](/guide/choosing/watch-source-priority), first by default, ahead of Drops. When a streak channel goes live, Lurkloot watches it before anything else.
-- It watches until Twitch confirms the streak payout, or until the **Watch streak budget** runs out (15 minutes by default), whichever comes first. Then it returns to drops or the rest of your Watchlist.
-- It watches each stream once. If the video will not play, it waits for the **Watch streak retry delay** and tries the same stream again, up to **Watch streak tries** times, keeping the time it already watched. A new stream on that channel starts over.
+- When a channel you keep goes live and Twitch has not counted the stream yet, Lurkloot watches it in the background until Twitch counts it. That usually takes about five minutes.
+- Twitch counts at most two channels at a time. With more than two waiting, the longest streaks go first. A stream Lurkloot plays in a tab takes one of the two places, and so does one you watch yourself.
+- If Twitch does not count a stream after 15 minutes, Lurkloot waits half an hour and tries again, up to three times. A new stream starts over.
+- While two other streaks are being kept, the channel Lurkloot is farming may earn no channel points for watching. Its drop keeps going.
 
 ## What the labels mean
 
-Each streak channel on the **Streaks** tab shows one of these:
-
 | Label | Meaning |
 | --- | --- |
-| **Streak pending** | Waiting for the channel's next stream. |
-| **Keeping streak** | Watching the stream now for its streak. |
-| **Streak confirmed** | Twitch paid out the streak for this stream. |
-| **Not confirmed** | Lurkloot watched for the full time, but Twitch did not confirm a streak. Twitch may not have counted this stream, or you may already have had it. |
-| **Couldn't watch** | The stream would not play after several tries. |
-| **Streak unavailable** | Lurkloot cannot follow streaks right now, so the channel is watched as an ordinary Watchlist channel. |
+| **Keeping now** | Lurkloot is watching the stream for its streak. |
+| **Due** | The channel is live and Twitch has not counted this stream yet. |
+| **Counted** | Twitch counted the latest stream. |
+| **Offline** | Nothing to do until the channel goes live. |
+| **Not confirmed** | Lurkloot used all its tries and Twitch did not count the stream. |
 
 ## Streak history
 
-Once a channel keeps a streak, the **Streaks** tab shows a **Watch streaks** card:
+Below the list, the **Watch streaks** card shows what Lurkloot did:
 
-- A calendar of the last 12 weeks. Each square is a day, and the brighter it is, the more channels had their streak confirmed that day. Today has an outline.
-- Three numbers beside it: how many streaks were confirmed in those 12 weeks, how many days in a row ending today had at least one, and the longest such run.
-- A row for each streak channel showing its last 14 days: orange when the streak was confirmed, red when it was not, striped while Lurkloot is watching for it now. The flame number at the end counts its confirmed days in a row. Days the channel did not stream do not break it. A warning sign means the channel's latest stream was not confirmed.
+- A calendar of the last 12 weeks. Each square is a day, and the brighter it is, the more streaks Twitch counted that day while Lurkloot was keeping them. Today has an outline.
+- Three numbers beside it: how many were counted in those 12 weeks, how many days in a row ending today had at least one, and the longest such run.
+- A row for each channel from the last 14 days: orange when the streak was counted, red when it was not. The flame number at the end is how many of its days in a row were counted. Days the channel did not stream do not break it.
 
-Hover a square to see its date. The history only counts what Lurkloot itself saw, and days older than 12 weeks drop off.
-
-## Settings
-
-Under **Advanced** in the Twitch settings:
-
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Watch streak budget** | 15 minutes | How long a stream is watched before moving on if Twitch has not confirmed the streak (5–60). |
-| **Watch streak retry delay** | 30 minutes | How long to wait before trying again after the stream would not play (10–240). |
-| **Watch streak tries** | 3 | How many times to try a stream that will not play before showing *Couldn't watch* (1–5). |
+Hover a square to see its date. Days older than 12 weeks drop off.
 
 ## In the CLI
 
@@ -68,20 +63,20 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
   "settings": {
     "platform": {
       "twitch": {
-        "watchlistChannels": ["firstchoice", "secondchoice"],
-        "watchlistStreakChannels": ["firstchoice"],
-        "watchStreakBudgetMinutes": 15,
-        "watchStreakRetryCooldownMinutes": 30,
-        "watchStreakMaxRounds": 3
+        "watchStreakDefault": "watchlist",
+        "watchStreakChannels": ["notinmywatchlist"],
+        "watchStreakIgnoredChannels": ["secondchoice"]
       }
     }
   }
 }
 ```
 
-A channel in `watchlistStreakChannels` must also be in `watchlistChannels`, or it is ignored. The other three are **Watch streak budget**, **Watch streak retry delay** and **Watch streak tries**.
+`watchStreakDefault` is **Keep streaks on**: `"picked"`, `"watchlist"` or `"all"`. The other two are the flames you turn on and off yourself.
 
 ## Things to know
 
-- Lurkloot does not know your streak count on Twitch. It only knows whether Twitch confirmed the streak for a stream it watched, and the history counts those.
+- Streaks are not kept during the [daily pause](/guide/settings/daily-pause), while farming is paused, or while you watch Twitch yourself with **Pause when watching manually** on.
+- If Twitch's list cannot be read, the tab says so and streaks wait until it can.
+- Your streak on Twitch and the numbers in the history can differ. Twitch counts every stream you watched anywhere; the history counts only what Lurkloot kept.
 - Kick has its own daily streak, kept by claiming its daily reward, which any Kick watching counts toward. See [Kick daily challenges and level](/guide/farming/kick-challenges).

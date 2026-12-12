@@ -12,9 +12,12 @@ const Appearance = React.createContext<{
 
 export function ThemeProvider({
   adapter,
+  root: themeRoot,
   children,
 }: {
   adapter: PopupAdapter;
+  /** What carries the theme. The document, unless the popup is part of a page. */
+  root?: HTMLElement;
   children: React.ReactNode;
 }) {
   const [preferences, setPreferences] = useState(() => normalizePreferences(null));
@@ -45,7 +48,7 @@ export function ThemeProvider({
   }, [adapter]);
   const theme = resolveTheme(preferences, dark);
   useLayoutEffect(() => {
-    const root = document.documentElement;
+    const root = themeRoot ?? document.documentElement;
     root.dataset.scheme = theme.scheme;
     root.dataset.theme = theme.id;
     const tokens = {
@@ -64,7 +67,7 @@ export function ThemeProvider({
       delete root.dataset.decoration;
       for (const name of Object.keys(tokens)) root.style.removeProperty("--theme-" + name);
     };
-  }, [theme]);
+  }, [themeRoot, theme]);
   function change(next: Preferences) {
     const version = ++revision.current;
     setPreferences(next);

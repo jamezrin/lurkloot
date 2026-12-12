@@ -1,0 +1,5 @@
+/* The display fonts of the immersive themes. Their own file so a page that
+   already loads the popup's other fonts, such as the site, can add only these. */
+@import "@fontsource/cinzel/700.css";
+@import "@fontsource/bebas-neue/400.css";
+@import "@fontsource/pixelify-sans/700.css";
