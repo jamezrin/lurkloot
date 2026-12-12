@@ -2162,9 +2162,10 @@ opens (`SignInActionContext`), instead of the platform's sign-in page, which onl
 browser session.
 
 The window frame has a shell of its own around the same views (`windowShell.tsx`). A header
-(`WindowHeader`) runs across the content: the platform switch with that platform's farming switch
-beside it, then the host's account chip, then the status strip (`StatusStrip` with `inHeader`).
-Platform comes before account because together they scope everything below. The farming switch is
+(`WindowHeader`) runs across the content: the status strip (`StatusStrip` with `inHeader`) first,
+next to the logo, then at the far end the host's account chip, the platform switch and that
+platform's farming switch. The two switches close the row in every host, so an account chip never
+moves them. The farming switch is
 `RunSwitch` (`controls.tsx`), play and pause in the same track as the platform switch; the popup,
 whose platform switch is in the rail, keeps it at the end of the strip. In both frames Refresh sits
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and

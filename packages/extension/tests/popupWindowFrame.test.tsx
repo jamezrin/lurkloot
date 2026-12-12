@@ -541,6 +541,14 @@ describe("window shell", () => {
     const header = container.querySelector("[data-window-header]")!;
     expect(header.querySelector('[data-tour="platform-switch"]')).not.toBeNull();
     expect(header.querySelector('[data-tour="status-strip"]')).not.toBeNull();
+    // What is being farmed leads; the controls close the row, in this order.
+    const parts = [
+      '[data-tour="status-strip"]',
+      "[data-account-chip]",
+      '[data-tour="platform-switch"]',
+      "[data-run-switch]",
+    ].map((selector) => header.querySelector(selector)!);
+    expect([...header.querySelectorAll("*")].filter((node) => parts.includes(node))).toEqual(parts);
     // The farming switch sits with the platform it runs, not in the strip.
     const run = header.querySelector("[data-run-switch]")!;
     expect(run.parentElement?.querySelector('[data-tour="platform-switch"]')).not.toBeNull();

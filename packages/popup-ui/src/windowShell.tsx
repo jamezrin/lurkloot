@@ -171,13 +171,14 @@ export function useSidebarCollapsed(
   return [collapsed, toggle];
 }
 
-/** A window frame's header, across the top of the content: the platform
- * switch with that platform's farming switch beside it, the host's account
- * switcher, then what the platform is farming.
+/** A window frame's header, across the top of the content: what the platform
+ * shown is farming, next to the app's logo, and at the far end the controls:
+ * the host's account switcher, the platform switch and, beside it, that
+ * platform's farming switch.
  *
- * Platform first, then account: everything below the header is one
- * platform's, and in time one account's, so the two choices that scope the
- * page sit together, ahead of what the page shows. */
+ * The status leads because it is what one looks up for. The platform and
+ * farming switches close the row in every host, so they sit in the same
+ * corner whether or not the host has an account to show before them. */
 export function WindowHeader({
   platform,
   presentation,
@@ -197,26 +198,18 @@ export function WindowHeader({
   runSwitch: React.ReactNode;
 }): React.ReactElement {
   return (
-    // Narrow (below 36rem), the status drops to a row of its own under the
-    // platform and account, rather than squeezing its call to action.
+    // Narrow (below 36rem), the status takes a row of its own above the
+    // controls, rather than squeezing its call to action.
     <header
       data-window-header
-      className="@container/header flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-3 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
+      className="@container/header flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[var(--surface-edge)] bg-[var(--surface)] px-4 py-1.5"
     >
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 @max-xl/header:basis-full">{status}</div>
+      <div data-window-controls className="ms-auto flex shrink-0 items-center gap-1.5">
+        {account ? <div data-window-account>{account}</div> : null}
         <PlatformSwitch active={platform} presentation={presentation} onChange={onPlatformChange} />
         {runSwitch}
       </div>
-      {account ? (
-        <div data-window-account className="shrink-0">
-          {account}
-        </div>
-      ) : null}
-      <div
-        aria-hidden
-        className="h-6 w-px shrink-0 bg-[var(--surface-edge)] @max-xl/header:hidden"
-      />
-      <div className="flex min-w-0 flex-1 @max-xl/header:basis-full">{status}</div>
     </header>
   );
 }
