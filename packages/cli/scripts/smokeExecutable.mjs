@@ -172,6 +172,7 @@ try {
   );
   const env = envWithoutNode(process.env, { hasNode: existsSync });
   delete env.LURKLOOT_SERVE_TOKEN;
+  delete env.LURKLOOT_SERVE_TRUSTED_NETWORKS;
   delete env.NODE_OPTIONS;
 
   /** Starts serve on one transport and reports whether its session endpoint answered. */

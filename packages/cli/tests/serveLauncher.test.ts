@@ -422,6 +422,7 @@ async function spawnServe(stdin: "pipe" | "ignore" = "pipe"): Promise<{
       SA_TWITCH_DEVICE_ID: undefined,
       SA_KICK_SESSION_TOKEN: undefined,
       LURKLOOT_SERVE_TOKEN: undefined,
+      LURKLOOT_SERVE_TRUSTED_NETWORKS: undefined,
     },
   };
   const child =

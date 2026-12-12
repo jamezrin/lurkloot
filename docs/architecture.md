@@ -810,12 +810,22 @@ integrity manager belongs to the web session the process started with. Adapters 
 the current Twitch client is the web client, so switching *to* an imported web session still needs a
 restart. `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the request level.
 
-The bind is loopback unless `LURKLOOT_SERVE_TOKEN` is set; a token, when set, is required on
-every request; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
+The bind is loopback unless `LURKLOOT_SERVE_TOKEN` or `LURKLOOT_SERVE_TRUSTED_NETWORKS` is set; a
+token, when set, is required on every request that does not come from a trusted network; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and `GET /v1/session` is assembled from named fields of the snapshot's auth
 health and the credential store's presence reading, never by spreading objects, so it carries no
 account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
+
+Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
+in `controlPlane.ts` decides, from three things: the socket peer's address is in the list, no
+forwarding header shows the peer to be a proxy (the header's own address is never believed), and
+`Host` is an IP address or a loopback name, since the token is otherwise what stops DNS rebinding on
+a non-loopback bind. A refused client gets a 401 when there is a token to ask for. With none it gets
+a 403, for the app's files too, so the browser shows the reason rather than an app that cannot load.
+Without a token, this machine is trusted as on a loopback bind. The desktop shell drops every
+inherited `LURKLOOT_*` variable, so a user's list never opens its `serve`.
+`packages/cli/tests/serve.test.ts` guards these rules.
 
 ### CLI transports and impersonating clients
 

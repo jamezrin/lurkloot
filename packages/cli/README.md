@@ -491,6 +491,8 @@ docker compose up -d          # http://127.0.0.1:8420
 Sign in from the app's Accounts page, or with `docker compose run --rm lurkloot auth …`.
 Config, state and credentials live in `./data`.
 
+To skip the token on your own network, see [Trusted networks](#trusted-networks).
+
 Inside the container `serve` binds `0.0.0.0`, which requires the token, and the
 compose file publishes the port on this machine's loopback only
 (`127.0.0.1:8420:8420`). Opening the app from another machine is remote access:
@@ -592,7 +594,7 @@ also carries `paths`, the dotted settings paths it is about (for example
 | 400 | `settings_unrepresentable` | The change sets something the CLI config cannot hold, or changes a value the CLI pins. Nothing is written. |
 | 400 | `settings_invalid` | The change has a value the CLI settings rules reject. Nothing is written. |
 | 401 | `unauthorized` | A token is configured and the request lacks `Authorization: Bearer <token>`. |
-| 403 | `forbidden_host`, `forbidden_origin` | See the security model below. |
+| 403 | `forbidden_client`, `forbidden_host`, `forbidden_origin` | See the security model below. |
 | 404 / 405 | `not_found`, `method_not_allowed` | Unknown endpoint or method. |
 | 409 | `settings_read_only` | A settings message to a host started without a settings store that saves (not `lurkloot serve`). |
 | 413 | `payload_too_large` | Body over 64 KiB. |
@@ -606,11 +608,12 @@ also carries `paths`, the dotted settings paths it is about (for example
 
 - **Loopback by default.** `serve` binds `127.0.0.1`. Any other `--host`
   (`0.0.0.0`, a LAN address) refuses to start unless an access token is set in
-  `LURKLOOT_SERVE_TOKEN` (at least 16 characters). The token is read from the
+  `LURKLOOT_SERVE_TOKEN` (at least 16 characters), or
+  [trusted networks](#trusted-networks) are. The token is read from the
   environment only, never from a flag (it would show in `ps`) or the config
   file. For a remote Docker host, terminate HTTPS in front of it.
 - **Bearer token.** With a token set, every request, loopback included, needs
-  `Authorization: Bearer <token>`. It is compared in constant time.
+  `Authorization: Bearer <token>`, except from a trusted network. It is compared in constant time.
 - **DNS rebinding.** On a loopback bind, a request whose `Host` header is not
   `localhost`, `127.x.x.x` or `[::1]` is refused.
 - **Cross-site requests.** There are no CORS headers, so a browser lets no other
@@ -633,8 +636,8 @@ also carries `paths`, the dotted settings paths it is about (for example
   content-security policy that keeps it to its own origin, and it cannot be
   framed.
 - **Sign-in needs the same access as everything else.** On a non-loopback bind
-  only a holder of `LURKLOOT_SERVE_TOKEN` can start a sign-in or log out, and the
-  token must travel over HTTPS.
+  only a holder of `LURKLOOT_SERVE_TOKEN` or a device on a trusted network can
+  start a sign-in or log out, and the token must travel over HTTPS.
 
 ```bash
 # local
@@ -650,6 +653,40 @@ curl -s -H 'content-type: application/json' \
 # reachable from other machines: a token is required
 LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" lurkloot serve --host 0.0.0.0
 ```
+
+### Trusted networks
+
+`LURKLOOT_SERVE_TRUSTED_NETWORKS` lists the addresses and ranges that need no
+token, separated by commas or spaces:
+
+```bash
+LURKLOOT_SERVE_TRUSTED_NETWORKS="192.168.1.0/24" lurkloot serve --host 0.0.0.0
+```
+
+Any device in those ranges can do everything the app can: change settings, sign
+in and log out. Anyone else needs the token, or is refused with a 403 if none is
+set. This machine keeps access when there is no token; when there is one, add
+`127.0.0.1` to skip it here too. `serve` refuses to start on an entry it cannot
+read, and on a `/0` range.
+
+A request from a trusted address still needs the token when:
+
+- **It names the server by a host name**, such as `http://nas.local:8420`. Open
+  it by IP address. Without a token, a web page on a name that resolves to your
+  server could otherwise control it (DNS rebinding).
+- **It comes through a proxy**, seen by a `Forwarded`, `X-Forwarded-For`,
+  `X-Forwarded-Host` or `X-Real-IP` header. `serve` sees the proxy's address,
+  not the client's, and never believes the header. A proxy that sends none of
+  them looks like a device of its own, so keep its address out of the list, and
+  set a token if it runs on this machine.
+
+With Docker, set the variable in `.env` beside the token and publish the port
+beyond this machine (`"8420:8420"` under `ports:`). The range must match the
+address the container sees. Docker Engine on Linux normally passes a LAN
+device's own IPv4 address through. Docker Desktop, rootless Docker and IPv6 can
+show every device as Docker's gateway (such as `172.18.0.1`). Trusting that
+address trusts everyone who can reach the port. `--log debug` logs the
+address of each client refused access without a token.
 
 ### Running under a launcher
 

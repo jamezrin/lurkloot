@@ -1,6 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { isIPv4, isIPv6, type AddressInfo } from "node:net";
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
+import { isIP, isIPv4, isIPv6, type AddressInfo } from "node:net";
 import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
@@ -22,6 +27,12 @@ import type { LocalCredentialHealth } from "../authStore";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
+import {
+  normalizeAddress,
+  NO_TRUSTED_NETWORKS,
+  parseTrustedNetworks,
+  type TrustedNetworks,
+} from "./trustedNetworks";
 
 // `lurkloot serve`'s local HTTP control plane (#975). It carries the popup's
 // own RuntimeMessage contract to the farming controller, behind a loopback
@@ -29,6 +40,7 @@ import { serveAppAsset } from "./appAssets";
 // the session view is built from safe health fields only.
 
 export const SERVE_TOKEN_ENV = "LURKLOOT_SERVE_TOKEN";
+export const SERVE_TRUSTED_NETWORKS_ENV = "LURKLOOT_SERVE_TRUSTED_NETWORKS";
 export const DEFAULT_SERVE_HOST = "127.0.0.1";
 export const DEFAULT_SERVE_PORT = 8420;
 // A token guarding a non-loopback bind must not be guessable.
@@ -135,10 +147,13 @@ export interface ServeBinding {
   host: string;
   port: number;
   token?: string;
+  // Devices that need no token. Only ever widens access: what a request may do
+  // without this, it may do with it.
+  trustedNetworks?: TrustedNetworks;
 }
 
 // Validates the bind before anything starts: a non-loopback host needs an
-// access token, and a token must be long enough to be one.
+// access token or trusted networks, and a token must be long enough to be one.
 export function resolveServeBinding(input: {
   host?: string;
   port?: number;
@@ -149,17 +164,25 @@ export function resolveServeBinding(input: {
   const port = input.port ?? DEFAULT_SERVE_PORT;
   if (!Number.isInteger(port) || port < 0 || port > 65535)
     throw new ServeConfigError(`--port must be an integer from 0 to 65535, got ${port}`);
-  const rawToken = (input.env ?? process.env)[SERVE_TOKEN_ENV]?.trim();
+  const env = input.env ?? process.env;
+  const rawToken = env[SERVE_TOKEN_ENV]?.trim();
   const token = rawToken ? rawToken : undefined;
   if (token && token.length < MIN_SERVE_TOKEN_LENGTH)
     throw new ServeConfigError(
       `${SERVE_TOKEN_ENV} must be at least ${MIN_SERVE_TOKEN_LENGTH} characters long`,
     );
-  if (!isLoopbackHost(host) && !token)
+  let trustedNetworks: TrustedNetworks;
+  try {
+    trustedNetworks = parseTrustedNetworks(env[SERVE_TRUSTED_NETWORKS_ENV] ?? "");
+  } catch (error) {
+    throw new ServeConfigError(`${SERVE_TRUSTED_NETWORKS_ENV}: ${errorMessage(error)}`);
+  }
+  const trusted = trustedNetworks.ranges.length > 0;
+  if (!isLoopbackHost(host) && !token && !trusted)
     throw new ServeConfigError(
-      `Refusing to bind ${host} without an access token: set ${SERVE_TOKEN_ENV}, or bind a loopback address`,
+      `Refusing to bind ${host} without an access token: set ${SERVE_TOKEN_ENV}, list the networks that need none in ${SERVE_TRUSTED_NETWORKS_ENV}, or bind a loopback address`,
     );
-  return token ? { host, port, token } : { host, port };
+  return { host, port, ...(token ? { token } : {}), ...(trusted ? { trustedNetworks } : {}) };
 }
 
 export type NotificationEnvironmentFields = Partial<
@@ -289,6 +312,38 @@ function tokenMatches(header: string | undefined, expected: Buffer): boolean {
   const match = header ? /^Bearer[ \t]+(\S+)\s*$/i.exec(header) : null;
   const matches = timingSafeEqual(digest(match?.[1] ?? ""), expected);
   return matches && match !== null;
+}
+
+const FORWARDING_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"];
+
+// Why a request may not go without the token, or undefined when it may: it
+// comes straight from a trusted device, to a Host that a hostile page cannot
+// make its own.
+export function tokenlessRefusal(
+  request: { remoteAddress: string | undefined; headers: IncomingHttpHeaders },
+  trusts: (address: string) => boolean,
+): { code: "forbidden_client" | "forbidden_host"; message: string } | undefined {
+  const address = request.remoteAddress && normalizeAddress(request.remoteAddress);
+  if (!address || !trusts(address))
+    return {
+      code: "forbidden_client",
+      message: `${address || "This address"} is not in ${SERVE_TRUSTED_NETWORKS_ENV}`,
+    };
+  // The peer is a proxy, so its address says nothing about the client's.
+  if (FORWARDING_HEADERS.some((name) => request.headers[name] !== undefined))
+    return {
+      code: "forbidden_client",
+      message: `Requests through a proxy need ${SERVE_TOKEN_ENV}`,
+    };
+  // DNS rebinding: with no token to stop it, a page on a name that resolves to
+  // this server would pass the Origin check. An address cannot be rebound.
+  const name = hostHeaderName(request.headers.host ?? "").replace(/^\[(.*)\]$/, "$1");
+  if (!isIP(name) && !isLoopbackHost(name))
+    return {
+      code: "forbidden_host",
+      message: `Open the server by its IP address; a host name needs ${SERVE_TOKEN_ENV}`,
+    };
+  return undefined;
 }
 
 function sendJson(
@@ -494,6 +549,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const { logger } = options;
   const loopbackBind = isLoopbackHost(options.host);
   const expectedToken = options.token ? digest(options.token) : undefined;
+  const trustedNetworks = options.trustedNetworks ?? NO_TRUSTED_NETWORKS;
   const maxBodyBytes = options.maxBodyBytes ?? MAX_REQUEST_BODY_BYTES;
   let closing = false;
 
@@ -505,6 +561,24 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     // still sends its own name as Host.
     if (loopbackBind && (!hostHeader || !isLoopbackHost(hostHeaderName(hostHeader))))
       throw new RequestError(403, "forbidden_host", "Host header is not a loopback name");
+  };
+
+  const guardAccess = (request: IncomingMessage): void => {
+    if (expectedToken && tokenMatches(request.headers.authorization, expectedToken)) return;
+    if (!expectedToken && loopbackBind) return;
+    const refusal = tokenlessRefusal(
+      { remoteAddress: request.socket.remoteAddress, headers: request.headers },
+      // Without a token this machine is let in, as on a loopback bind.
+      (address) => trustedNetworks.includes(address) || (!expectedToken && isLoopbackHost(address)),
+    );
+    if (!refusal) return;
+    if (trustedNetworks.ranges.length > 0)
+      logger.debug(`Access without a token refused: ${refusal.message}`, "serve");
+    // A 401 makes the app ask for a token, which only helps if there is one.
+    if (!expectedToken) throw new RequestError(403, refusal.code, refusal.message);
+    throw new RequestError(401, "unauthorized", "A valid bearer token is required", {
+      "www-authenticate": "Bearer",
+    });
   };
 
   const guard = (request: IncomingMessage): void => {
@@ -523,10 +597,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       if (!originHost || !hostHeader || originHost.toLowerCase() !== hostHeader.toLowerCase())
         throw new RequestError(403, "forbidden_origin", "Cross-origin requests are not allowed");
     }
-    if (expectedToken && !tokenMatches(request.headers.authorization, expectedToken))
-      throw new RequestError(401, "unauthorized", "A valid bearer token is required", {
-        "www-authenticate": "Bearer",
-      });
+    guardAccess(request);
   };
 
   const route = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
@@ -534,6 +605,8 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     const path = requestPath(request);
     if (options.appRoot && path !== "/v1" && !path.startsWith("/v1/")) {
       guardHost(request);
+      // With no token to ask for, the app could only fail: say why instead.
+      if (!expectedToken) guardAccess(request);
       await serveAppAsset(options.appRoot, request, response, path);
       return;
     }
@@ -632,7 +705,12 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const wildcard = address.address === "0.0.0.0" || address.address === "::";
   const localUrl = wildcard ? `http://127.0.0.1:${address.port}/` : url;
   const localNote = wildcard ? `, on this machine ${localUrl}` : "";
-  const tokenNote = expectedToken ? " (bearer token required)" : "";
+  const trustedNote = trustedNetworks.ranges.join(", ");
+  const tokenNote = expectedToken
+    ? ` (bearer token required${trustedNote ? `, except from ${trustedNote}` : ""})`
+    : trustedNote && !loopbackBind
+      ? ` (no token; open to ${trustedNote})`
+      : "";
   logger.info(
     options.appRoot
       ? `App and control plane at ${url}${tokenNote}${localNote}`

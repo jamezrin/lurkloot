@@ -15,6 +15,10 @@ services:
     command: ["serve", "--host", "0.0.0.0", "--config", "/data/config.json"]
     environment:
       LURKLOOT_SERVE_TOKEN: ${LURKLOOT_SERVE_TOKEN:?set LURKLOOT_SERVE_TOKEN in .env (openssl rand -hex 32)}
+      # Optional: devices that need no token, such as 192.168.1.0/24. Set it in .env,
+      # and publish the port beyond this machine below. Read "Trusted networks" in
+      # the CLI README first: some Docker setups hide the devices' own addresses.
+      LURKLOOT_SERVE_TRUSTED_NETWORKS: ${LURKLOOT_SERVE_TRUSTED_NETWORKS:-}
       # Optional: also post reward and no-drops alerts to this Discord webhook.
       # Set it in .env; empty leaves it off (or to settings.notifications.discord.webhookUrl).
       LURKLOOT_DISCORD_WEBHOOK_URL: ${LURKLOOT_DISCORD_WEBHOOK_URL:-}
