@@ -14,7 +14,7 @@ import {
 import { join } from "node:path";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import type { CredentialSource, LocalCredentialStatus } from "@lurkloot/shared/controlPlane";
-import type { Platform, PlatformAuthReasonCode } from "@lurkloot/shared/models";
+import { PLATFORMS, type Platform, type PlatformAuthReasonCode } from "@lurkloot/shared/models";
 
 interface TwitchCredentials {
   authToken?: string;
@@ -76,7 +76,6 @@ const VERSION = 2;
 const TEMPORARY_FILE = /^\.credentials\.json\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
 // A write takes far less, so an older temporary file was left by a crash.
 const STALE_TEMPORARY_MS = 60_000;
-const PLATFORMS: readonly Platform[] = ["twitch", "kick"];
 const CREDENTIAL_FIELDS: Record<Platform, readonly (keyof StoredCredentials)[]> = {
   twitch: ["authToken", "deviceId", "clientId", "kasadaSessionCookie"],
   kick: ["sessionToken"],
