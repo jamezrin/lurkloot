@@ -394,6 +394,9 @@ fn start_twitch_sign_in(app: &AppHandle) {
             shell.signing_in.store(false, Ordering::SeqCst);
             return;
         }
+        // Before the window exists: it can be gone again as soon as it is
+        // built, and its Destroyed event must be the last word.
+        set_window_open(&app, SIGN_IN_WINDOW, true);
         match sign_in_window(&app, &shell, link) {
             // Built hidden, then checked: a Quit that started before this
             // check is seen here, and one after it finds the window and
@@ -402,11 +405,11 @@ fn start_twitch_sign_in(app: &AppHandle) {
                 let _ = window.destroy();
             }
             Ok(window) => {
-                set_window_open(&app, SIGN_IN_WINDOW, true);
                 let _ = window.show();
                 let _ = window.set_focus();
             }
             Err(error) => {
+                set_window_open(&app, SIGN_IN_WINDOW, false);
                 shell.signing_in.store(false, Ordering::SeqCst);
                 report_sign_in(
                     &app,
@@ -663,6 +666,7 @@ fn begin_shutdown(app: &AppHandle) -> bool {
     }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.hide();
+        set_window_open(app, MAIN_WINDOW, false);
     }
     if let Some(window) = app.get_webview_window(SIGN_IN_WINDOW) {
         let _ = window.close();
