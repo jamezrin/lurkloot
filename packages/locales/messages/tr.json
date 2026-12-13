@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "İzleme duraklatıldı. Devam etmek için tekrar başlatın."
   },
+  "platformSwitchTitle": {
+    "message": "Twitch ve Kick geçişini göster"
+  },
+  "platformSwitchDescription": {
+    "message": "Twitch ve Kick arasındaki geçişi hesap menüsünün yanı sıra kenar çubuğunun üstünde de gösterir."
+  },
   "hideTipsTitle": {
     "message": "İpuçlarını gizle"
   },

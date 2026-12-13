@@ -625,6 +625,80 @@ describe("window shell", () => {
     },
   );
 
+  function storedPreferences(values: Record<string, unknown> = {}) {
+    return {
+      values,
+      getStorage: async () => ({ ...values }),
+      setStorage: vi.fn(async (patch: Record<string, unknown>) => {
+        Object.assign(values, patch);
+      }),
+    };
+  }
+  const platformSwitchToggle = () =>
+    document.querySelector('[role="switch"][aria-label="[platformSwitchTitle]"]');
+
+  it.each([true, false])(
+    "shows the platform switch beside the account block when the user asks for it (wide: %s)",
+    async (wide) => {
+      stubWide(wide);
+      const { container } = await mount({
+        hostCapabilities: CLI_CAPABILITIES,
+        windowFrame: SHELL,
+        preferences: storedPreferences({ "popup:showPlatformSwitch": true }),
+      });
+      const switches = container.querySelectorAll('nav [data-tour="platform-switch"]');
+      expect(switches).toHaveLength(1);
+      expect(container.querySelectorAll("[data-account-switcher]")).toHaveLength(1);
+      // Above the entries, where a sidebar with no account block has it.
+      const firstEntry = container.querySelector("nav button[data-view]")!;
+      expect(
+        switches[0]!.compareDocumentPosition(firstEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      await click(switches[0]!.querySelector('[data-platform-status="kick"]'));
+      expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+      expect(container.querySelector('[data-account-switcher="kick"]')).not.toBeNull();
+    },
+  );
+
+  it("offers the platform switch in Settings beside an account block, and keeps the choice", async () => {
+    stubWide(true);
+    const preferences = storedPreferences();
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: SHELL,
+      preferences,
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    const toggle = platformSwitchToggle()!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+
+    await click(toggle);
+    expect(preferences.setStorage).toHaveBeenCalledWith({ "popup:showPlatformSwitch": true });
+    expect(platformSwitchToggle()!.getAttribute("aria-checked")).toBe("true");
+    expect(container.querySelectorAll('nav [data-tour="platform-switch"]')).toHaveLength(1);
+
+    await click(platformSwitchToggle());
+    expect(preferences.values).toEqual({ "popup:showPlatformSwitch": false });
+    expect(container.querySelector('[data-tour="platform-switch"]')).toBeNull();
+  });
+
+  it.each([
+    ["the popup", undefined],
+    ["a window with no account block", ACCOUNTS],
+  ] as const)("leaves the platform switch setting out of %s", async (_, windowFrame) => {
+    stubWide(true);
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame,
+      // A stored choice changes nothing where the switch is always shown.
+      preferences: storedPreferences({ "popup:showPlatformSwitch": false }),
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    expect(platformSwitchToggle()).toBeNull();
+    expect(container.querySelectorAll('nav [data-tour="platform-switch"]')).toHaveLength(1);
+  });
+
   it("names the platforms with tooltips in a collapsed sidebar", async () => {
     stubWide(false);
     const { container } = await mount({
