@@ -64,19 +64,27 @@ manage each one.
 - Signing in to an account that is already there refreshes its sign-in and adds nothing. The answer
   says so, and the page reads "That's nightowl, which is already here", suggesting a private window.
   The desktop app's sign-in window is already private.
-- **Sign in** on an existing account accepts only that user. If someone else signed in, nothing is
-  saved and the page says who it was. An account whose user is not known yet accepts anyone **(call)**.
+- **Sign in** on an existing account accepts only that user. If someone else signed in, or the
+  platform cannot say who did, nothing is saved and the page says why. An account whose user is not
+  known yet accepts anyone **(call)**.
+- A sign-in that names no account, such as `auth twitch browser-login`, goes to the account of that
+  user. If there is none, and exactly one account on the platform has no known user, it goes there
+  **(call)**. Accounts from before the update start that way, so an expired one can be signed back in.
+  Otherwise it adds an account.
 - Adding a second account on a platform shows the warning from the mockup: the platform can see that
   the accounts farm from the same connection and could act against them, and Lurkloot does nothing
   to hide it. It informs; it does not block.
 - A new account starts from the defaults or from a one-time copy of another account's per-account
   settings, on the same platform. Nothing links the two afterwards. It starts on.
 - There is no limit on the number of accounts.
-- If the platform cannot be reached to say who signed in, the sign-in is kept, shown as "Twitch
-  account" or "Kick account", and named at its first healthy check **(call)**.
+- When *adding* an account, if the platform cannot be reached to say who signed in, the sign-in is
+  kept, shown as "Twitch account" or "Kick account", and named at its first healthy check **(call)**.
 - Two accounts can turn out to be the same user, through an environment variable or a late name.
-  The one with the older id farms. The other does not, and its row says which account it repeats
-  **(call)**.
+  The one with the older id farms. The other does not, and its row says which account it repeats.
+  Pausing the older one does not start the other, so pause still means paused. Only when the older
+  one is signed out or its sign-in is rejected does the other take over **(call)**.
+- If an `SA_*` token changes to another user, the account becomes that user and keeps its settings
+  and history, as today.
 
 ### Signing out and removing
 
@@ -88,7 +96,8 @@ manage each one.
 ### Alerts, logs and diagnostics
 
 - OS alerts, Discord messages and activity lines in the log name the account.
-- A diagnostics export covers one account: the one shown, or `--account`. It refers to the account by
+- A diagnostics export from the app covers the account shown. `lurkloot diagnostics export` covers
+  every account, or one with `--account`. It refers to accounts by
   id and never contains the username or platform user id of any account **(call)**, because exports
   are pasted into public issues.
 
@@ -177,9 +186,17 @@ for an account being added.
 user id and, unless signed out, its credentials. The file keeps its `0600` mode and atomic, serialized
 writes are required now that several engines can write it.
 
-- The first account on a platform takes the bare id (`twitch`). Later ones take the next number above
-  the highest in use in the registry or config. Ids never change and contain no username, so a rename
-  on the platform breaks nothing.
+- The first account ever added on a platform takes the bare id (`twitch`), the next ones `twitch-2`,
+  `twitch-3` and so on. Ids never change and contain no username, so a rename on the platform breaks
+  nothing.
+- **An id is never used again after its account is removed.** The registry remembers which ids were
+  given out, so leftover settings or state can never reach another person's account. The one
+  exception is `twitch` or `kick` recreated by an `SA_*` variable, which starts empty.
+- An account does pick up settings already written for its id. Someone can write `config.json`
+  first and sign in later, as with Docker today.
+- Removal deletes the sign-in and the config entry at once. State the command cannot find, because
+  `--state` pointed elsewhere, is deleted when a process next opens that state and sees the id was
+  removed. If the config file cannot be written, the command warns and names the entry to delete.
 - The current file (one `twitch` and one `kick` entry) reads as accounts `twitch` and `kick`. It
   is rewritten in the new form at the first write, without a backup, since it holds secrets.
 - `SA_TWITCH_*` and `SA_KICK_*` apply to the accounts `twitch` and `kick` only, with today's
@@ -194,7 +211,7 @@ writes are required now that several engines can write it.
   "transport": "impersonate",
   "authDir": "auth",
   // Applies to every account.
-  "settings": { "schemaVersion": 11, "pollIntervalMinutes": 1 },
+  "settings": { "schemaVersion": 14, "pollIntervalMinutes": 1 },
   // One entry per account id. Run "lurkloot auth status" to see which is which.
   "accounts": {
     "twitch": { "enabled": true, "priorityMode": "ending_soonest", "watchlistChannels": ["a"] },
@@ -224,7 +241,8 @@ preferences and the pause-all memory exist once.
 - First start after the update: accounts `twitch` and `kick` each get a copy of the old state,
   activity and diagnostics, reduced to their platform. Activity with no platform goes to both. The
   old documents stay untouched, so going back to the previous version still finds its history. A
-  copy that fails leaves nothing half-written and is retried at the next start.
+  copy that fails leaves nothing half-written and is retried at the next start. A finished copy is
+  recorded and never repeated, and a removed account is never given one.
 
 ### Control plane
 
@@ -244,11 +262,19 @@ preferences and the pause-all memory exist once.
 
 - `auth twitch|kick …` and `auth import` add an account or refresh the matching one, and say which.
 - `auth status` lists every account with id, platform and username.
-- New: `auth remove <id>`. New `--account <id>` on `auth … logout`, `config export|import`,
-  `diagnostics export` and `discover`. It is optional while the choice is obvious, meaning one
-  matching account, or for `discover` all of them. Otherwise the command stops and lists the ids.
-- `config export` writes one account's composed settings in today's format, which the extension can
-  import. `config import` puts per-account keys in the chosen account and the rest in `settings`.
+- New: `auth remove <id>`, and `--account <id>` on the sign-in commands, `auth … logout`,
+  `config export|import`, `diagnostics export` and `discover`.
+- `auth … logout` needs `--account` only when the platform has several accounts. `discover` and
+  `diagnostics export` cover every account without it.
+- With at most one account per platform, `config export` and `config import` work as today, on both
+  platforms and in today's format, which the extension shares. Existing backups keep importing: each
+  platform's half goes to its account, and `autoClaim` and the other per-account keys outside
+  `platform` go to both.
+- With several accounts on a platform, or when the two accounts differ in one of those keys, which
+  today's format holds once, `--account` is required **(call)**. The file then holds one account's
+  settings, is marked as such, and imports only into an account on the same platform in the CLI. The
+  extension refuses it. To back up everything, copy `config.json`.
+- When `--account` is required and missing, the command stops and lists the ids.
 - `validate-config` prints both blocks.
 
 ## Risks
@@ -264,6 +290,8 @@ preferences and the pause-all memory exist once.
 
 - Two engines on one platform: one's rejected sign-in, crash at start, pause and removal leave the
   other farming.
+- Adding an account after removing one: no settings, state or history carried over.
+- An expired sign-in from before the update, signed in again from the command line: no second account.
 - Old config, credentials and state, for both storage backends: same accounts, settings and history.
 - Scope table completeness; a global change reaching all engines; concurrent saves both landing.
 - Config examples round-trip through the settings store, comments and unknown ids included.
@@ -276,12 +304,14 @@ preferences and the pause-all memory exist once.
 ## Delivery
 
 1. **Engines and storage.** Registry, per-account credentials and state, supervisor, username in the
-   sign-in check, `/v1/accounts` with the app moved onto it.
-2. **Settings.** Scope table, config layout, commands, settings store.
-3. **UI.** Switcher, Accounts page, Settings switch, tray items, guide and translations.
+   sign-in check, `/v1/accounts` with the app moved onto it, `auth remove`.
+2. **Settings.** Scope table, config layout, settings store, `config` commands, and the Settings
+   page's switch, so nobody edits a per-account setting without seeing its scope.
+3. **UI.** Switcher, Accounts page, pause all, tray items, guide and translations.
 
-Stages 1 and 2 ship with at most one account per platform: adding another is refused in the app, the
-API and the commands until stage 3 lifts it. Each stage is releasable on its own.
+Stages 1 and 2 ship with at most one account per platform, in the app, the API and the commands.
+Until stage 3 lifts that, signing in as a different user replaces the login and keeps the settings
+and history, exactly as today. Each stage is releasable on its own.
 
 Documentation in the stage that changes the behaviour: `docs/architecture.md`, `packages/cli/README.md`,
 and the guide pages `accounts/multiple-accounts`, `headless/{app,config,docker,sign-in}`,
