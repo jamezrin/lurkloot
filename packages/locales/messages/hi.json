@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "देखना रुका है। Drops फ़ार्मिंग फिर शुरू करने के लिए टॉगल करें।"
   },
+  "platformSwitchTitle": {
+    "message": "Twitch और Kick स्विच दिखाएँ"
+  },
+  "platformSwitchDescription": {
+    "message": "खाता मेनू के अलावा, Twitch और Kick के बीच का स्विच साइडबार के ऊपर भी रखें।"
+  },
   "hideTipsTitle": {
     "message": "सुझाव छिपाएँ"
   },

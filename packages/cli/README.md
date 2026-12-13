@@ -1070,6 +1070,11 @@ docker run --rm -v "$PWD/data:/data" lurkloot-cli
 docker run --rm -v "$PWD/data:/data" lurkloot-cli discover --config /data/config.json
 ```
 
+Published tags: `latest` and `main` are the newest release, `vX` and `vX.Y` are
+the newest in that line, `vX.Y.Z` is one release, `latest-rc` and `vX.Y.Z-rc`
+are release candidates, and `develop` is built from every push to the `develop`
+branch.
+
 Authenticate first — `auth twitch browser-login` (paste the address from any
 browser) and `auth twitch device-login` / `auth kick device-login` all work
 inside the container, or run them on any host and mount the resulting

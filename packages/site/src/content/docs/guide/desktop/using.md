@@ -7,7 +7,7 @@ sidebar:
 
 The desktop app has the views you know from the extension's popup, in the [larger window](/guide/popup/larger-window): **Queue**, **Games**, **Watchlist**, **Extensions**, **Activity** and **Settings** all work the same.
 
-The sidebar starts expanded. Choose **Collapse sidebar** at the bottom to show just the icons. When you quit and reopen the app, it remembers how you left the sidebar, along with your [theme](/guide/settings/themes), language and selected platform.
+The sidebar starts expanded. Choose **Collapse sidebar** at the bottom to show just the icons. When you quit and reopen the app, it remembers how you left the sidebar, along with your [theme](/guide/settings/themes), language, selected platform and **Show the Twitch and Kick switch**.
 
 You can [choose JSON files or a SQLite database](/guide/headless/config#runtime-storage) for these preferences, your farming progress and history.
 
