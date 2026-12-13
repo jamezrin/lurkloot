@@ -93,6 +93,7 @@ export function WindowFrame({
   hostView,
   onHostViewChange,
   accountAuthOf,
+  platformSwitch,
   children,
   ...root
 }: FrameProps & {
@@ -105,6 +106,8 @@ export function WindowFrame({
   hostView?: string;
   onHostViewChange(id: string): void;
   accountAuthOf(platform: Platform): PlatformAuthHealth | undefined;
+  // Show the platform switch beside the account block too.
+  platformSwitch?: boolean;
 }): React.ReactElement {
   const [collapsed, toggleCollapsed] = useSidebarCollapsed(
     windowFrame.initialSidebar ? windowFrame.initialSidebar === "expanded" : wide,
@@ -122,6 +125,7 @@ export function WindowFrame({
         hostView={hostView}
         onHostViewChange={onHostViewChange}
         combineDropViews={combineDropViews}
+        platformSwitch={platformSwitch}
         account={
           accountsView ? (
             <AccountSwitcher

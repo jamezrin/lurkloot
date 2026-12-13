@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Просмотр приостановлен. Включите переключатель, чтобы продолжить фарм drops."
   },
+  "platformSwitchTitle": {
+    "message": "Показывать переключатель Twitch и Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Показывает переключатель между Twitch и Kick также вверху боковой панели, а не только в меню аккаунта."
+  },
   "hideTipsTitle": {
     "message": "Скрыть советы"
   },

@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Перегляд призупинено. Увімкніть перемикач, щоб продовжити фарм дропів."
   },
+  "platformSwitchTitle": {
+    "message": "Показувати перемикач Twitch і Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Показує перемикач між Twitch і Kick також угорі бічної панелі, а не лише в меню облікового запису."
+  },
   "hideTipsTitle": {
     "message": "Приховати поради"
   },
