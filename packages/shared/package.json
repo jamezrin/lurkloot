@@ -23,6 +23,7 @@
     "./watchlistStatus": "./src/watchlistStatus.ts",
     "./settingsSchema": "./src/settingsSchema.ts",
     "./settingsExport": "./src/settingsExport.ts",
+    "./settingScopes": "./src/settingScopes.ts",
     "./i18n": "./src/i18n.ts",
     "./logging": "./src/logging.ts",
     "./rewards": "./src/rewards.ts",
