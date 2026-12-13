@@ -2415,7 +2415,7 @@
     "message": "Você não segue nenhum destes canais."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "O Lurkloot ainda não verificou quais destes canais você segue. A verificação acontece em alguns minutos."
+    "message": "O Lurkloot não consegue determinar se você segue alguns destes canais, por isso eles estão ocultos. Desmarque “Apenas canais que você segue” para vê-los."
   },
   "watchStreakCount": {
     "message": "Sequência Twitch: $1"

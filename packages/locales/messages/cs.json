@@ -2415,7 +2415,7 @@
     "message": "Nesledujete žádný z těchto kanálů."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot zatím nezjistil, které z těchto kanálů sledujete. Stane se tak během několika minut."
+    "message": "Lurkloot neumí zjistit, zda některé z těchto kanálů sledujete, proto jsou skryté. Chcete-li je zobrazit, vypněte možnost Jen sledované kanály."
   },
   "watchStreakCount": {
     "message": "Série Twitch: $1"

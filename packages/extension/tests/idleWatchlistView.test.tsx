@@ -308,6 +308,18 @@ describe("watchlist watch-streak controls (#897)", () => {
       expect(unknown.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
         "watchStreaksFollowsUnknown",
       );
+      act(() => root?.unmount());
+
+      // One known not followed, one unknown: the unknown one may be followed,
+      // so the list cannot say none is.
+      const mixed = mountStreaks(
+        streaks({ rows: [row("alpha", { followed: false }), row("beta")] }),
+      );
+      showStreaks(mixed);
+      act(() => followedOnly(mixed).click());
+      expect(mixed.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
+        "watchStreaksFollowsUnknown",
+      );
     });
 
     it("keeps the choice with the host's UI preferences", async () => {
@@ -347,6 +359,49 @@ describe("watchlist watch-streak controls (#897)", () => {
         [WATCH_STREAK_VIEW_KEY, { sort: "due" }],
       ]);
       expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+    });
+
+    // The host answers with the old value until a save lands. The narrow
+    // popup's tab switch mounts the Streaks tab again, and it must show the
+    // choice just made, not read back the stale one and keep it.
+    it("keeps a choice whose save has not landed when the tab mounts again", async () => {
+      const getStorage = vi.fn(async () => ({ [WATCH_STREAK_VIEW_KEY]: { sort: "count" } }));
+      const patchStorage = vi.fn(() => new Promise<void>(() => {}));
+      const adapter = { getStorage, patchStorage } as unknown as PopupAdapter;
+      document.body.innerHTML = "<div id=app></div>";
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.getElementById("app")!;
+      const mountWithHost = async () => {
+        act(() => {
+          root = createRoot(container);
+          root.render(
+            <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+              <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+                <IdleWatchlistPanel
+                  platform="twitch"
+                  streamers={[streamer("alpha"), streamer("beta")]}
+                  onChange={vi.fn()}
+                  streaks={listed()}
+                />
+              </I18nContext.Provider>
+            </PopupRuntimeContext.Provider>,
+          );
+        });
+        showStreaks(container);
+        await act(async () => {});
+      };
+
+      await mountWithHost();
+      expect(shown(container)).toEqual(["other", "gamma", "beta", "alpha"]);
+      sortBy(container, "due");
+      act(() => root?.unmount());
+
+      await mountWithHost();
+      expect(getStorage).toHaveBeenCalledTimes(2);
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+      expect(
+        container.querySelector(`[data-watch-streaks-sort="due"]`)?.getAttribute("aria-pressed"),
+      ).toBe("true");
     });
   });
 

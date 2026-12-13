@@ -2415,7 +2415,7 @@
     "message": "Bu kanalların hiçbirini takip etmiyorsunuz."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot, takip ettiğiniz kanalları henüz kontrol etmedi. Birkaç dakika içinde kontrol eder."
+    "message": "Lurkloot, takip ettiğiniz bazı kanalları belirleyemediği için bu kanallar gizlendi. Bunları görmek için «Yalnızca takip ettiğiniz kanallar» seçeneğini kapatın."
   },
   "watchStreakCount": {
     "message": "Twitch serisi: $1"

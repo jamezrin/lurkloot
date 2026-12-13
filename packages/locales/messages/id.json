@@ -2415,7 +2415,7 @@
     "message": "Kamu tidak mengikuti satu pun saluran ini."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot belum memeriksa saluran mana saja yang kamu ikuti. Pemeriksaan dilakukan dalam beberapa menit."
+    "message": "Lurkloot tidak dapat mengetahui apakah kamu mengikuti beberapa saluran ini, sehingga saluran tersebut disembunyikan. Nonaktifkan «Hanya saluran yang diikuti» untuk melihatnya."
   },
   "watchStreakCount": {
     "message": "Streak Twitch: $1"

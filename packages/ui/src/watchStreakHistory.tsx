@@ -154,7 +154,9 @@ export function WatchStreaksTab({
             <EmptyPanel>
               <span data-watch-streaks-none-followed>
                 {t(
-                  rows.some(({ followed }) => followed !== undefined)
+                  // "None followed" only when that is known of every row: a row
+                  // whose follow is unknown may be one the account follows.
+                  rows.every(({ followed }) => followed !== undefined)
                     ? "watchStreaksNoneFollowed"
                     : "watchStreaksFollowsUnknown",
                 )}

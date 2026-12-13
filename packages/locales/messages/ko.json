@@ -2415,7 +2415,7 @@
     "message": "이 채널들 중 팔로우한 채널이 없습니다."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot은 아직 이 채널들 중 팔로우한 채널을 확인하지 않았습니다. 몇 분 안에 확인합니다."
+    "message": "Lurkloot은 이 채널들 중 일부를 팔로우하고 있는지 확인할 수 없어 숨겨져 있습니다. 보려면 \"팔로우한 채널만 보기\" 옵션을 끄세요."
   },
   "watchStreakCount": {
     "message": "Twitch 연속 기록: $1"

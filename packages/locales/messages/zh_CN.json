@@ -2415,7 +2415,7 @@
     "message": "你没有关注这些频道中的任何一个。"
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot 尚未检查你关注了这些频道中的哪些。将在几分钟内完成检查。"
+    "message": "Lurkloot 无法确定你是否关注了其中部分频道，因此这些频道已被隐藏。要查看它们，请关闭“仅显示我关注的频道”。"
   },
   "watchStreakCount": {
     "message": "Twitch 连续记录：$1"

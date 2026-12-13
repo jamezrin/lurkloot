@@ -2415,7 +2415,7 @@
     "message": "Nie obserwujesz żadnego z tych kanałów."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot jeszcze nie sprawdził, które z tych kanałów obserwujesz. Zrobi to w ciągu kilku minut."
+    "message": "Lurkloot nie może sprawdzić, czy obserwujesz niektóre z tych kanałów, dlatego są ukryte. Aby je zobaczyć, wyłącz opcję „Tylko obserwowane kanały”."
   },
   "watchStreakCount": {
     "message": "Seria Twitch: $1"

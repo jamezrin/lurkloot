@@ -2415,7 +2415,7 @@
     "message": "You don't follow any of these channels."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot hasn't checked yet which of these channels you follow. It checks within a few minutes."
+    "message": "Lurkloot doesn't know whether you follow some of these channels, so they are hidden. Turn off Only channels I follow to see them."
   },
   "watchStreakCount": {
     "message": "Twitch streak: $1"

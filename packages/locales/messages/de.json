@@ -2415,7 +2415,7 @@
     "message": "Du folgst keinem dieser Kanäle."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot hat noch nicht geprüft, welchen dieser Kanäle du folgst. Das passiert innerhalb weniger Minuten."
+    "message": "Lurkloot kann nicht feststellen, ob du manchen dieser Kanäle folgst, daher sind sie ausgeblendet. Deaktiviere „Nur Kanäle, denen ich folge“, um sie anzuzeigen."
   },
   "watchStreakCount": {
     "message": "Twitch-Watch-Streak: $1"

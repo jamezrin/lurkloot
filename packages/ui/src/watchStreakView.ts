@@ -16,16 +16,24 @@ function readView(value: unknown): WatchStreakView {
   };
 }
 
+// The choices made on this page, per host, outlive the tab that made them. A
+// host answers with the old value until a save lands, so a tab mounted again
+// meanwhile (the narrow popup's tab switch) would otherwise read the stale one
+// and keep it.
+const changedThisVisit = new WeakMap<object, WatchStreakView>();
+
 /** How the Streaks tab filters and orders its rows, kept with the host's UI
- * preferences. A change shows at once; a failed save only loses it on reload.
- * Outside a popup runtime (a preview, or the panel on its own) it is kept for
- * the visit only. */
+ * preferences. A change shows at once and for the rest of the visit; a failed
+ * save only loses it on reload. Outside a popup runtime (a preview, or the
+ * panel on its own) it is kept by the mounted tab only. */
 export function useWatchStreakView(): [WatchStreakView, (change: WatchStreakView) => void] {
   const runtime = useContext(PopupRuntimeContext);
   const adapter = runtime?.adapter;
   const preview = !adapter || runtime.preview;
   const [stored, setStored] = useState<WatchStreakView>({});
-  const [changed, setChanged] = useState<WatchStreakView>({});
+  const [changed, setChanged] = useState<WatchStreakView>(
+    () => (adapter && !preview && changedThisVisit.get(adapter)) || {},
+  );
 
   useEffect(() => {
     if (!adapter || preview) return;
@@ -46,6 +54,7 @@ export function useWatchStreakView(): [WatchStreakView, (change: WatchStreakView
     () => (change: WatchStreakView) => {
       setChanged((current) => ({ ...current, ...change }));
       if (!adapter || preview) return;
+      changedThisVisit.set(adapter, { ...changedThisVisit.get(adapter), ...change });
       void adapter.patchStorage(WATCH_STREAK_VIEW_KEY, { ...change }).catch(() => {});
     },
     [adapter, preview],

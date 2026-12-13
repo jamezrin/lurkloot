@@ -2415,7 +2415,7 @@
     "message": "Vous ne suivez aucune de ces chaînes."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot n’a pas encore vérifié lesquelles de ces chaînes vous suivez. Cela prendra quelques minutes."
+    "message": "Lurkloot ne peut pas déterminer si vous suivez certaines de ces chaînes, elles sont donc masquées. Décochez « Uniquement les chaînes suivies » pour les afficher."
   },
   "watchStreakCount": {
     "message": "Série Twitch : $1"

@@ -2415,7 +2415,7 @@
     "message": "No sigues ninguno de estos canales."
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot aún no ha comprobado cuáles de estos canales sigues. Lo comprobará en unos minutos."
+    "message": "Lurkloot no puede saber si sigues algunos de estos canales, así que están ocultos. Desmarca «Solo canales que sigo» para verlos."
   },
   "watchStreakCount": {
     "message": "Racha de Twitch: $1"

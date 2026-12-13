@@ -2415,7 +2415,7 @@
     "message": "これらのチャンネルはどれもフォローしていません。"
   },
   "watchStreaksFollowsUnknown": {
-    "message": "Lurkloot はまだ、これらのチャンネルのうちフォローしているものを確認していません。数分以内に確認します。"
+    "message": "Lurkloot はこれらのチャンネルの一部をフォローしているかどうか判断できないため、非表示になっています。表示するには「フォロー中のチャンネルのみ」をオフにしてください。"
   },
   "watchStreakCount": {
     "message": "Twitch ストリーク: $1"
