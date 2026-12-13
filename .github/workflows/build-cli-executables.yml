@@ -31,6 +31,9 @@ on:
       - packages/ui/**
       - packages/shared/**
       - pnpm-lock.yaml
+      - scripts/release.mjs
+      - scripts/release/cli.mjs
+      - scripts/release/main-module.mjs
       - scripts/release/pipeline.mjs
       - .github/workflows/build-cli-executables.yml
   workflow_dispatch:
@@ -83,11 +86,15 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # Pull requests overlay a made-up version, so a runner where the overlay breaks shows up here
+      # and not while a release candidate is being published.
       - name: Set the release version
-        if: steps.support.outputs.available == 'true' && inputs.version != ''
+        if: steps.support.outputs.available == 'true' && (inputs.version != '' || github.event_name == 'pull_request')
         env:
-          VERSION: ${{ inputs.version }}
-        run: node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          VERSION: ${{ inputs.version || '99.0.0' }}
+        run: |
+          node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
       # Only the CLI's workspace subtree, as the Docker build installs it. app-ui is a dev
       # dependency of the CLI, so its build inputs come along.
       - run: pnpm install --frozen-lockfile --filter @lurkloot/cli...
