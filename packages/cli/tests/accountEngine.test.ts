@@ -1,0 +1,297 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import type { EngineEvent } from "@lurkloot/shared/events";
+import { createLogger, type Logger } from "../src/logger";
+import { type AccountEngineOptions, createAccountEngine } from "../src/runtime/accountEngine";
+import { runLoop, type SettingsStore } from "../src/runtime/run";
+import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
+import { deferred } from "./helpers/deferred";
+import { idleTransport, memoryStateStore, testStorage } from "./helpers/fakeFarming";
+
+function settingsStore(): SettingsStore & { current: EngineSettings } {
+  const initial = structuredClone(DEFAULT_CLI_SETTINGS);
+  initial.pollIntervalMinutes = 1;
+  initial.platform.twitch.enabled = true;
+  initial.platform.kick.enabled = true;
+  const store = {
+    current: toEngineSettings(initial),
+    load: async () => store.current,
+    save: async (next: EngineSettings) => {
+      store.current = next;
+    },
+    applyPatch: (
+      current: EngineSettings,
+      patch: Parameters<NonNullable<SettingsStore["applyPatch"]>>[1],
+    ) =>
+      ({
+        ...current,
+        ...patch,
+        platform: current.platform,
+        twitchExtensions: { ...current.twitchExtensions, ...patch.twitchExtensions },
+      }) as EngineSettings,
+  };
+  return store;
+}
+
+function quietLogger(): Logger {
+  const logger = createLogger("error");
+  logger.log = vi.fn();
+  logger.info = vi.fn();
+  logger.warn = vi.fn();
+  logger.error = vi.fn();
+  return logger;
+}
+
+function setup(overrides: Partial<AccountEngineOptions> = {}) {
+  const transport = idleTransport();
+  const logger = quietLogger();
+  const refresh = {
+    twitch: vi.spyOn(transport.adapters.twitch, "refreshCampaigns"),
+    kick: vi.spyOn(transport.adapters.kick, "refreshCampaigns"),
+  };
+  const engine = createAccountEngine({
+    platforms: ["twitch", "kick"],
+    settings: settingsStore(),
+    storage: testStorage(),
+    transport,
+    logger,
+    notificationEnv: [],
+    checkCredentialAvailability: async () => ({ status: "available" }),
+    ...overrides,
+  });
+  return { engine, transport, logger, refresh };
+}
+
+const MINUTE = 60_000;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("createAccountEngine", () => {
+  it("stops while its tick is blocked, leaving another engine's next tick running", async () => {
+    const blocked = setup();
+    const other = setup();
+    const pending = deferred<[]>();
+    blocked.refresh.twitch.mockImplementation(() => pending.promise);
+    for (const { engine } of [blocked, other]) {
+      await engine.open();
+      await engine.start();
+    }
+    await vi.waitFor(() => {
+      expect(blocked.refresh.twitch).toHaveBeenCalledTimes(1);
+      expect(other.refresh.twitch).toHaveBeenCalledTimes(1);
+    });
+
+    const stopping = blocked.engine.stop();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    await stopping;
+    expect(blocked.transport.dispose).toHaveBeenCalledTimes(1);
+    expect(blocked.refresh.twitch).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(other.refresh.twitch).toHaveBeenCalledTimes(2));
+    expect(other.transport.dispose).not.toHaveBeenCalled();
+
+    await expect(blocked.engine.stop()).resolves.toBeUndefined();
+    expect(blocked.transport.dispose).toHaveBeenCalledTimes(1);
+    pending.resolve([]);
+    await other.engine.stop();
+  });
+
+  it("runs one teardown for two stops at once", async () => {
+    const { engine, transport } = setup();
+    await engine.open();
+    await engine.start();
+    await Promise.all([engine.stop(), engine.stop()]);
+    expect(transport.dispose).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["before open", "between open and start"])("stops %s, and never starts", async (when) => {
+    const read = vi.fn(async () => undefined);
+    const storage = testStorage({ diagnostics: { read, write: async () => {} } });
+    const settings = settingsStore();
+    const { engine, transport, refresh } = setup({ settings, storage });
+    if (when !== "before open") await engine.open();
+    await engine.stop();
+    const reads = read.mock.calls.length;
+    const load = vi.spyOn(settings, "load");
+    await engine.open();
+    await engine.start();
+    await engine.runOnce();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(transport.dispose).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(reads);
+    expect(load).not.toHaveBeenCalled();
+    expect(refresh.twitch).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("waits for an open in progress and keeps what the teardown reports", async () => {
+    const reading = deferred<undefined>();
+    const write = vi.fn(async (_value: unknown) => {});
+    const storage = testStorage({ diagnostics: { read: () => reading.promise, write } });
+    const { engine, transport } = setup({ storage });
+    vi.mocked(transport.dispose).mockImplementation(async () => {
+      await engine.controller.reportEvents([
+        { category: "diagnostic", level: "info", message: "Transport closed" },
+      ]);
+    });
+    const opening = engine.open();
+    const stopping = engine.stop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transport.dispose).not.toHaveBeenCalled();
+    reading.resolve(undefined);
+    await Promise.all([opening, stopping]);
+    expect(engine.recentDiagnostics().map(({ message }) => message)).toContain("Transport closed");
+    expect(JSON.stringify(write.mock.calls.at(-1))).toContain("Transport closed");
+  });
+
+  it("waits for startup reconciliation, then runs no first job", async () => {
+    // Held before reconciliation has written anything, so only joining it, not
+    // draining writes, can keep its save ahead of the teardown.
+    const loading = deferred<void>();
+    const settings = settingsStore();
+    const state = memoryStateStore();
+    const initial = structuredClone(await state.load());
+    // A watch the previous process left running, which reconciliation pauses.
+    initial.sessions.twitch = { ...initial.sessions.twitch, status: "watching" };
+    await state.save(initial);
+    const { engine, transport, refresh } = setup({ settings, storage: testStorage({ state }) });
+    await engine.open();
+    const load = vi.spyOn(settings, "load").mockImplementationOnce(async () => {
+      await loading.promise;
+      return settings.current;
+    });
+    const starting = engine.start();
+    expect(load).toHaveBeenCalledTimes(1);
+    const stopping = engine.stop();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(transport.dispose).not.toHaveBeenCalled();
+    loading.resolve();
+    await Promise.all([starting, stopping]);
+    expect(transport.dispose).toHaveBeenCalledTimes(1);
+    expect((await state.load()).sessions.twitch.status).not.toBe("watching");
+    expect(refresh.twitch).not.toHaveBeenCalled();
+    expect(refresh.kick).not.toHaveBeenCalled();
+  });
+
+  it("runs no job after stopJobs but still answers messages until it stops", async () => {
+    const { engine, transport, refresh } = setup();
+    await engine.open();
+    await engine.start();
+    await vi.waitFor(() => expect(refresh.twitch).toHaveBeenCalledTimes(1));
+    engine.stopJobs();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(refresh.twitch).toHaveBeenCalledTimes(1);
+    expect(transport.dispose).not.toHaveBeenCalled();
+    await expect(engine.controller.handleMessage({ type: "getSnapshot" })).resolves.toHaveProperty(
+      "state",
+    );
+    await engine.stop();
+    expect(transport.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["start", "twitch", "kick"],
+    ["runOnce", "kick", "twitch"],
+  ] as const)("%s first ticks only its own platforms", async (entry, platform, other) => {
+    const { engine, refresh } = setup({ platforms: [platform as Platform] });
+    await engine.open();
+    await engine[entry]();
+    await vi.waitFor(() => expect(refresh[platform]).toHaveBeenCalledTimes(1));
+    expect(refresh[other]).not.toHaveBeenCalled();
+    await engine.stop();
+  });
+
+  it("leaves shared storage and the process's signals alone", async () => {
+    const close = vi.fn();
+    const signals = () => [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")];
+    const before = signals();
+    const { engine } = setup({ storage: testStorage({ close }) });
+    await engine.open();
+    await engine.start();
+    expect(signals()).toEqual(before);
+    await engine.stop();
+    expect(close).not.toHaveBeenCalled();
+    const source = readFileSync(
+      new URL("../src/runtime/accountEngine.ts", import.meta.url),
+      "utf8",
+    );
+    expect(source).not.toMatch(/\bprocess\.\w/);
+    expect(source).not.toMatch(/from\s+["'][^"']*(controlPlane|settingsStore|node:http)["']/);
+  });
+
+  it.each([
+    [undefined, "twitch"],
+    ["twitch-2", "twitch-2"],
+  ])(
+    "with label %s, logs platform events under %s and keeps other scopes",
+    async (label, scope) => {
+      const { engine, logger } = setup(label ? { label } : {});
+      const events: EngineEvent[] = [
+        { category: "diagnostic", level: "info", platform: "twitch", message: "About Twitch" },
+        { category: "diagnostic", level: "info", message: "About no platform" },
+      ];
+      await engine.open();
+      await engine.controller.reportEvents(events);
+      expect(logger.log).toHaveBeenCalledWith("info", "About Twitch", scope);
+      expect(logger.log).toHaveBeenCalledWith("info", "About no platform", "diagnostic");
+      await engine.stop();
+    },
+  );
+
+  it("saves a Twitch Extension switch through the injected function only", async () => {
+    const settings = settingsStore();
+    const saveExtensionSettings = vi.fn((send: () => Promise<void>) => send());
+    const { engine } = setup({ settings, saveExtensionSettings });
+    await engine.open();
+    const toggle = {
+      type: "setTwitchExtensionEnabled",
+      provider: "nopixel",
+      enabled: false,
+    } as const;
+    await expect(engine.controller.handleMessage(toggle)).resolves.toEqual({ enabled: false });
+    expect(saveExtensionSettings).toHaveBeenCalledTimes(1);
+    expect(settings.current.twitchExtensions.nopixel.enabled).toBe(false);
+    await engine.controller.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false },
+    });
+    expect(saveExtensionSettings).toHaveBeenCalledTimes(1);
+    await engine.stop();
+  });
+});
+
+describe("runLoop", () => {
+  it("fires no job while the host is closing", async () => {
+    const transport = idleTransport();
+    const refresh = vi.spyOn(transport.adapters.twitch, "refreshCampaigns");
+    const closing = deferred<void>();
+    const close = vi.fn(() => closing.promise);
+    const stop = new AbortController();
+    const running = runLoop({
+      settings: DEFAULT_CLI_SETTINGS,
+      statePath: "unused",
+      settingsStore: settingsStore(),
+      storage: testStorage(),
+      transport,
+      logger: quietLogger(),
+      stopSignal: stop.signal,
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      startHost: async () => ({ close }),
+    });
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    stop.abort();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(transport.dispose).not.toHaveBeenCalled();
+    closing.resolve();
+    await running;
+    expect(transport.dispose).toHaveBeenCalledTimes(1);
+  });
+});

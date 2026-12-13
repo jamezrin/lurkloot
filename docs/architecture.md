@@ -791,7 +791,27 @@ let heartbeat recovery resume the previous watch from its persisted cadence.
 reconciliation, and the loop closes it first on shutdown; `run` passes none and starts no server
 (`packages/cli/tests/runNoServer.test.ts`). The control plane only forwards the popup's
 `RuntimeMessage` contract to `controller.handleMessage`, behind an explicit allow-list of
-messages the CLI host supports. `serve.ts` handles activity through the shared history handler
+messages the CLI host supports.
+
+The loop has two parts:
+
+- **The account engine**, `createAccountEngine` (`packages/cli/src/runtime/accountEngine.ts`), is one
+  controller with its jobs, Twitch Extension lane, diagnostics ring, subscription-wait reporter and
+  transport. `open` restores diagnostics, `start` runs startup reconciliation and then the first
+  jobs, and `stop` runs the teardown below once. `stop` is safe at any point, including during
+  `open` or `start`, and nothing starts after it. `stopJobs` stops the timers alone, so the loop can
+  close the host while messages are still answered. An engine never assumes it is the only one: it
+  registers no process-wide handler, and it leaves the storage behind its documents open.
+- **`run.ts`** owns what exists once per process: signals, the host, opening and closing storage,
+  and laying the notification environment over the base settings store. It builds one engine for both
+  platforms.
+
+The lane saves a provider switch with a `saveSettings` message from inside
+`setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
+`saveExtensionSettings`, so that inner save goes through the hub. The outer message must not, or it
+would wait for itself. `packages/cli/tests/accountEngine.test.ts` guards the engine's side of this.
+
+`serve.ts` handles activity through the shared history handler
 and answers `exportDiagnostics` from the CLI diagnostics ring before forwarding core messages.
 The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its settings patch
 to the controller through the same config store as other settings. `testNotificationChannel` goes to the
@@ -809,7 +829,7 @@ The loop has one shutdown. SIGINT, SIGTERM and the loop's optional `stopSignal` 
 all run it. Shutdown stops timers and closes the host first, waiting for it to finish binding if
 necessary. It then waits for any startup reconciliation in progress, which can begin a state save
 after shutdown starts. Once the controller shuts down, including closing the Hermes socket,
-`runLoop` unsubscribes the Twitch Extensions commit hook and closes the lane, including its
+the engine unsubscribes the Twitch Extensions commit hook and closes the lane, including its
 drivers, sockets and queued writes. It gives in-flight jobs and detached background work a shared
 five-second window to report commits. Watcher cleanup waits for any reserved heartbeat result
 commit, including one still reading the latest state before its save. It then closes storage
@@ -2657,7 +2677,7 @@ Supplemental sessions carry their own watch identity and `tablessOnly` marker. T
 
 The GQL session source takes a Client-ID from its host and delegates authentication to the supplied transport. The extension passes the Twitch adapter's existing web Client-ID and its normal authenticated background fetcher. Privileged provider drivers send channel-scoped viewer authorization directly to their own optional backends. JWTs and vendor session/device properties remain in memory; only validated bounded outcomes and counters reach transient popup snapshots. Provider sessions are not restored after a worker restart. The lane's completion and cooldown deadlines are (#594): the host stores them under `twitchExtensionLane` whenever they change, as provider ids, epoch deadlines and channel logins only, and restores them on the next start after validating each entry and dropping expired ones. Without that, an MV3 worker that is stopped between alarms would forget a finished provider and probe it again on every wake. The memory is tied to the signed-in Twitch login, read from Twitch's `login` cookie (a username, not a credential). It is restored only for the same login, and a change of Twitch's auth cookie stops the providers at once but forgets what the lane learned only if the login changed: Twitch re-sets that cookie on ordinary page loads. A restore never brings back what the host has already cleared (an account change, a disable, an ordinary invalidation), and reset clears the key with the rest of local storage. Disable, revocation, logout, channel changes and manual pause invalidate authority and cancel resources, including late results. Every report and every piece of driver activity (a pack opened, a giveaway joined, a sprite captured, each reported as `reward_obtained`, and a takeover started, logged as a diagnostic) is published through the provider's runtime session, which drops it once the session is no longer the provider's current one or was aborted. Each of those transitions stops or replaces the session first, so the lane meets #585's rule that stale work publishes nothing, without going through the controller's commits (#594). The lane follows the controller's accepted commits through an after-commit hook, not storage events or alarms. A change to its authority (Twitch enabled, a provider's settings, auth, the session's status or channel, a manual pause or watch) stops the providers synchronously, then a reconcile brings them back in line. The hook never waits on that reconcile, so a Twitch tick or auth refresh that settles its commit hooks never waits on provider session reads. Reconciles run one at a time. A tabless-only session commits a heartbeat result every minute, which keeps the driver refresh and session renewal cadence the every-alarm reconcile used to give.
 
-The CLI binds the shared lane in `runtime/run.ts` (#1087). A provider's `enabled` setting
+The CLI binds the shared lane in `runtime/accountEngine.ts` (#1087). A provider's `enabled` setting
 authorizes contact with its backend. `serve` validates provider toggles and persists them to
 `config.json`. The CLI uses Node fetch for NoPixelV and the existing Twitch chat observer when
 NoPixelV holds the watch slot. Fortnite uses Node `ws` for its declared

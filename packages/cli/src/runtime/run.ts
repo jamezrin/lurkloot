@@ -1,19 +1,12 @@
-import { withTimeout } from "@lurkloot/core/abort";
+import type { CredentialAvailability } from "@lurkloot/core/controller";
 import type { ActivityHistoryRepository } from "@lurkloot/shared/activityHistory";
-import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
-import { createDiagnosticsHistory } from "./diagnostics";
-import type { CoreRuntimeMessage, RuntimeMessage } from "@lurkloot/shared/messages";
-import { createCliTwitchExtensionLane } from "./twitchExtensions";
-import {
-  CLI_CAPABILITIES,
-  createBackgroundController,
-  KICK_ALARM_NAME,
-  TWITCH_ALARM_NAME,
-  WATCH_ALARM_NAME,
-  type CredentialAvailability,
-} from "@lurkloot/core/controller";
-import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import type { DiagnosticRecord, DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
+import { errorMessage } from "@lurkloot/shared/errors";
+import { type EngineSettings, type Platform, PLATFORMS } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
+import { createActivityHistory, type CliActivityHistory } from "../activityStore";
+import type { Logger } from "../logger";
+import { type NotificationEnvValue, withNotificationEnvOverride } from "../notificationEnv";
 import {
   openRuntimeStorage,
   type DocumentStore,
@@ -22,24 +15,9 @@ import {
 } from "../runtimeStorage";
 import { toEngineSettings, type CliSettings } from "../settings";
 import type { TransportHandle } from "../transport";
-import type { Logger } from "../logger";
-import { reportCliEvents } from "../events";
-import { createActivityHistory, type CliActivityHistory } from "../activityStore";
-import { subscriptionWaitKeys } from "./status";
-import { createNodeJobScheduler } from "./jobs";
-import { errorMessage } from "@lurkloot/shared/errors";
-import {
-  type NotificationEnvValue,
-  withNotificationEnvOverride,
-  withoutNotificationEnv,
-} from "../notificationEnv";
+import { createAccountEngine, type FarmingController } from "./accountEngine";
 
-// The controller the loop builds, as handed to a host started beside it.
-type EngineController = ReturnType<typeof createBackgroundController<EngineSettings>>;
-type ExtensionToggle = Extract<RuntimeMessage, { type: "setTwitchExtensionEnabled" }>;
-export type FarmingController = Omit<EngineController, "handleMessage"> & {
-  handleMessage(message: CoreRuntimeMessage | ExtensionToggle): Promise<unknown>;
-};
+export { createSubscriptionWaitReporter, type FarmingController } from "./accountEngine";
 
 // Something long-lived that runs beside the farming loop, such as the `serve`
 // control plane. The loop starts it before the first tick and closes it first
@@ -90,7 +68,7 @@ export interface RunOptions {
   // first ticks. `run` passes none, so it starts no server. Ignored with `once`.
   startHost?: (
     controller: FarmingController,
-    diagnostics: Pick<Awaited<ReturnType<typeof createDiagnosticsHistory>>, "recent">,
+    diagnostics: { recent(): readonly DiagnosticRecord[] },
     activityHistory: ActivityHistoryRepository,
     preferences: DocumentStore,
   ) => Promise<FarmingHost>;
@@ -105,8 +83,6 @@ export interface RunOptions {
   stopSignal?: AbortSignal;
 }
 
-const SHUTDOWN_DRAIN_MS = 5_000;
-
 const nextTurn = () => new Promise<void>((resolveTurn) => setImmediate(resolveTurn));
 
 // The persisted activity history, with its failures reported to the log:
@@ -117,23 +93,6 @@ function createCliActivityHistory(store: DocumentStore, logger: Logger): CliActi
     onSaveError: (error) =>
       logger.warn(`Could not save the activity history: ${errorMessage(error)}`, "activity"),
   });
-}
-
-// Logs each campaign reward newly waiting on a subscription once, and forgets
-// the ones that stopped waiting, so a reward that waits again is logged again.
-export function createSubscriptionWaitReporter(logger: Logger): (state: SchedulerState) => void {
-  const seen = new Set<string>();
-  return (state) => {
-    const waits = subscriptionWaitKeys([...state.campaigns.twitch, ...state.campaigns.kick]);
-    for (const key of seen) {
-      if (!waits.has(key)) seen.delete(key);
-    }
-    for (const [key, message] of waits) {
-      if (seen.has(key)) continue;
-      seen.add(key);
-      logger.info(message, key.slice(0, key.indexOf(":")) as Platform);
-    }
-  };
 }
 
 // Headless farming loop. Reuses the engine's background controller — the same
@@ -169,217 +128,34 @@ export async function runLoop(options: RunOptions): Promise<void> {
 }
 
 async function runWithStorage(options: RunOptions, storage: LoopStorage): Promise<void> {
-  const { settings, transport, logger } = options;
-  let diagnostics: Awaited<ReturnType<typeof createDiagnosticsHistory>> | undefined;
-  const restoreDiagnostics = async () => {
-    diagnostics = await createDiagnosticsHistory(
-      storage.diagnostics,
-      logger,
-      options.diagnosticSecrets,
-    );
-    return diagnostics;
-  };
+  const { settings, logger } = options;
   // The shared engine works on the EngineSettings contract; expand the CLI's
   // schema once, pinning the headless invariants (always running, always tabless).
   const engineSettings = toEngineSettings(settings);
-  const { state, activityHistory } = storage;
-  const loadRuntimeState = () => state.load();
   const configStore: SettingsStore = options.settingsStore ?? {
     load: async () => engineSettings,
     // Settings come from the config file; the run loop never mutates them.
     save: async () => {},
   };
   const notificationEnv = options.notificationEnv ?? [];
-  const settingsStore = withNotificationEnvOverride(configStore, notificationEnv);
-  const writeRuntimeState = (next: SchedulerState) => state.save(next);
-  const storageWrites = new Set<Promise<void>>();
-  let storageClosed = false;
-  const trackStorageWrite = async (save: () => Promise<void>): Promise<void> => {
-    if (storageClosed) throw new Error("Farming storage is closed");
-    const write = Promise.resolve().then(save);
-    const forget = () => {
-      storageWrites.delete(write);
-    };
-    // The controller gets the write itself, and with it any failure.
-    write.then(forget, forget);
-    storageWrites.add(write);
-    return write;
-  };
-
-  // Timers fire into the controller once it exists.
-  let dispatchJob: (name: string) => void = () => undefined;
-  const jobs = createNodeJobScheduler((name) => dispatchJob(name));
-  const controller = createBackgroundController({
-    // No browser tabs or integrity capture.
-    capabilities: CLI_CAPABILITIES,
-    // Node's fetch, for the notification channels. Each channel's adapter
-    // builds the URL and the request options (core/src/notifications/),
-    // redirect: "error" included.
-    notifications: { fetch: (url, init) => fetch(url, init) },
-    storage: {
-      loadSettings: () => settingsStore.load(),
-      saveSettings: (next) => trackStorageWrite(() => settingsStore.save(next)),
-      ...(settingsStore.applyPatch
-        ? { applySettingsPatch: settingsStore.applyPatch.bind(settingsStore) }
-        : {}),
-      loadState: loadRuntimeState,
-      saveState: (state) => trackStorageWrite(() => writeRuntimeState(state)),
-    },
-    events: {
-      report: async (events) => {
-        diagnostics?.append(events);
-        await Promise.all([activityHistory.append(events), reportCliEvents(events, logger)]);
-      },
-      notify: async ({ title, message }) => logger.info(`${title}: ${message}`, "notify"),
-    },
-    jobs,
-    adapters: {
-      createAdapter: (platform, emit, currentSettings) =>
-        transport.createAdapter(platform, emit, currentSettings),
-      createAdapters: (emit, currentSettings) => transport.createAdapters(emit, currentSettings),
-    },
-    ...(options.checkCredentialAvailability
-      ? { credentials: { checkAvailability: options.checkCredentialAvailability } }
-      : {}),
-    twitch: {
-      supplementalSources: {
-        select: (state, settings, signal, source) =>
-          extensionLane.select(state, settings, signal, source),
-        refreshNow: (provider, channelId) => extensionLane.refreshNow(provider, channelId),
-        broadcastToken: (provider, channelId) => extensionLane.broadcastToken(provider, channelId),
-      },
-    },
+  const engine = createAccountEngine({
+    platforms: PLATFORMS,
+    settings: withNotificationEnvOverride(configStore, notificationEnv),
+    storage,
+    transport: options.transport,
+    logger,
+    notificationEnv,
+    diagnosticSecrets: options.diagnosticSecrets,
+    checkCredentialAvailability: options.checkCredentialAvailability,
   });
-
-  const extensionLane = createCliTwitchExtensionLane({
-    memoryStore: storage.lane,
-    transport,
-    loadSettings: () => settingsStore.load(),
-    loadState: loadRuntimeState,
-    savePatch: async (settingsPatch) => {
-      await controller.handleMessage({ type: "saveSettings", settingsPatch });
-    },
-    publish: (events) => {
-      void controller.reportEvents(events);
-    },
-    requestTick: () => {
-      void controller.tick(["twitch"], "tabless_fallback").catch(() => undefined);
-    },
-    onSessionReady: () => {
-      void controller.reconcileTwitchObservers().catch(() => undefined);
-    },
-  });
-  const stopExtensionCommits = controller.onCommit(extensionLane.onCommit);
-  const farmingController: FarmingController = {
-    ...controller,
-    async handleMessage(message) {
-      if (message.type === "setTwitchExtensionEnabled") {
-        const result = await extensionLane.setEnabled(message.provider, message.enabled);
-        void controller.tick(["twitch"], "manual_tick").catch(() => undefined);
-        return result;
-      }
-      const result = await controller.handleMessage(message);
-      if (result && "settings" in result && "state" in result) {
-        return {
-          ...result,
-          // The environment's fields stay in the process; the session view
-          // tells the app which fields the environment sets instead.
-          settings: withoutNotificationEnv(result.settings, notificationEnv),
-          state: { ...result.state, twitchExtensions: extensionLane.snapshot() },
-        };
-      }
-      return result;
-    },
-  };
-
-  const runningJobs = new Set<Promise<void>>();
-  let startupReconciliation: Promise<EngineSettings | void> | undefined;
-  // Reconciliation can still start a save after a stop arrives. Join it before
-  // shutting down the controller and draining writes, then dispose the transport.
-  const stopFarming = async () => {
-    if (startupReconciliation) await startupReconciliation;
-    try {
-      await controller.shutdown();
-      stopExtensionCommits();
-      await extensionLane.close();
-      // A job can report a successful claim after its state commit, even
-      // after the controller aborts its tick. Keep the activity sink open
-      // through that report, but do not wait indefinitely on an adapter.
-      const settled = await withTimeout(
-        (async () => {
-          await Promise.allSettled(runningJobs);
-          await controller.settleBackgroundWork();
-          return true;
-        })(),
-        SHUTDOWN_DRAIN_MS,
-      );
-      if (!settled) logger.warn("Timed out waiting for farming work to settle", "run");
-      // A stopped job can still be between its last abort check and its save.
-      // Close admission before draining so it cannot start an untracked write;
-      // writes accepted before this point still land.
-      storageClosed = true;
-      await Promise.allSettled([...storageWrites]);
-      await transport.dispose();
-    } finally {
-      // Disposal can emit transport diagnostics that are still being reported.
-      try {
-        await withTimeout(controller.settleBackgroundWork(), SHUTDOWN_DRAIN_MS);
-      } finally {
-        await activityHistory.close().finally(() => diagnostics?.close());
-      }
-    }
-  };
-
-  // The CLI's own view of committed state: subscription waits it has not
-  // logged yet. The engine decides everything else.
-  const reportSubscriptionWaits = createSubscriptionWaitReporter(logger);
-  controller.onCommit((change) => {
-    if (change.kind === "state") reportSubscriptionWaits(change.state);
-  });
-
-  const executeJob = async (name: string) => {
-    try {
-      await controller.runJob(name);
-    } catch (error) {
-      const scope =
-        name === WATCH_ALARM_NAME
-          ? "heartbeat"
-          : name === TWITCH_ALARM_NAME || name === KICK_ALARM_NAME
-            ? "tick"
-            : "job";
-      logger.error(errorMessage(error), scope);
-    }
-  };
-  const runJob = (name: string): Promise<void> => {
-    const run = executeJob(name);
-    const forget = () => {
-      runningJobs.delete(run);
-    };
-    run.then(forget, forget);
-    runningJobs.add(run);
-    return run;
-  };
-  // The engine's jobs, fired by the Node scheduler: the same jobs the
-  // extension's alarms fire, tick jobs included (#591).
-  dispatchJob = (name) => {
-    void runJob(name);
-  };
 
   logger.info("Starting farming loop", "run");
   if (options.once) {
-    jobs.dispose();
     try {
-      await restoreDiagnostics();
-      await Promise.all([runJob(TWITCH_ALARM_NAME), runJob(KICK_ALARM_NAME)]);
-      await controller.settleBackgroundWork();
-      // A tick that changed nothing commits nothing, so report stored waits too.
-      try {
-        reportSubscriptionWaits(await loadRuntimeState());
-      } catch (error) {
-        logger.error(errorMessage(error), "run");
-      }
+      await engine.open();
+      await engine.runOnce();
     } finally {
-      await stopFarming();
+      await engine.stop();
     }
     return;
   }
@@ -394,8 +170,9 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
     const stopSignal = options.stopSignal;
     const handleStop = () =>
       void shutdown(typeof stopSignal?.reason === "string" ? stopSignal.reason : "Stop requested");
+    // No timer fires while the host closes.
     const stopJobs = () => {
-      jobs.dispose();
+      engine.stopJobs();
       process.removeListener("SIGINT", handleSigint);
       process.removeListener("SIGTERM", handleSigterm);
       stopSignal?.removeEventListener("abort", handleStop);
@@ -416,7 +193,7 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
         }
       }
       try {
-        await stopFarming();
+        await engine.stop();
         resolveLoop();
       } catch (error) {
         rejectLoop(error);
@@ -434,12 +211,12 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
       try {
         // Record the promise before running host code, with signal handlers
         // already installed while the sidecar loads.
-        startingHost = restoreDiagnostics().then((history) => {
+        startingHost = engine.open().then(() => {
           if (!stopped)
             return options.startHost?.(
-              farmingController,
-              history,
-              activityHistory,
+              engine.controller,
+              { recent: engine.recentDiagnostics },
+              engine.activityHistory,
               storage.preferences,
             );
         });
@@ -449,7 +226,7 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
         stopped = true;
         stopJobs();
         try {
-          await stopFarming();
+          await engine.stop();
         } catch (teardownError) {
           logger.error(errorMessage(teardownError), "run");
         }
@@ -467,29 +244,7 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
         if (stopped) return;
         started.ready?.();
       }
-      // The restart reconciliation the extension runs on browser startup
-      // (#593): register the jobs again (Node timers end with the process),
-      // release heartbeat ownership held by the previous process, and pause
-      // the sessions it left watching. The CLI's own ticks then resume them.
-      startupReconciliation = controller.reconcileStartup().catch((error: unknown) => {
-        logger.error(errorMessage(error), "run");
-      });
-      await startupReconciliation;
-      startupReconciliation = undefined;
-      if (stopped) return;
-      // Recovery and shutdown must not wait for initial discovery. A persisted
-      // cadence may already be due while the first campaign refresh is slow or
-      // blocked, and signal handlers need to be live for that entire interval.
-      // Waits already stored are logged once, even when no tick changes them.
-      try {
-        reportSubscriptionWaits(await loadRuntimeState());
-      } catch (error) {
-        logger.error(errorMessage(error), "run");
-      }
-      if (stopped) return;
-      void runJob(WATCH_ALARM_NAME);
-      void runJob(TWITCH_ALARM_NAME);
-      void runJob(KICK_ALARM_NAME);
+      await engine.start();
     })();
   });
 }
