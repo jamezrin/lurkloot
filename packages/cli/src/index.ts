@@ -49,11 +49,11 @@ import {
 import { assertTransportLoads, createAccountTransport, signInBackendOf } from "./transport";
 import { discoverAccounts } from "./runtime/discover";
 import { runLoop, type RunOptions } from "./runtime/run";
+import { diagnosticCredentialValues } from "./runtime/diagnostics";
 import {
-  diagnosticCredentialValues,
-  exportCliDiagnostics,
-  loadDiagnostics,
-} from "./runtime/diagnostics";
+  exportAccountDiagnostics,
+  UnknownDiagnosticsAccountError,
+} from "./runtime/diagnosticsExport";
 import { deleteAccountDocuments, openRuntimeReader } from "./runtimeStorage";
 import { serveLoop } from "./runtime/serve";
 import {
@@ -299,6 +299,10 @@ const diagnosticsCommand: CommandModule = {
               default: "-",
               describe: 'New output file, or "-" for stdout',
             })
+            .option("account", {
+              type: "string",
+              describe: "Report this account only (default: every account)",
+            })
             .option("state", {
               type: "string",
               describe: "State file used by run or serve (default: <configDir>/state.json)",
@@ -317,16 +321,25 @@ const diagnosticsCommand: CommandModule = {
             path,
             config.configPath,
           );
-          const [state, { events, savedAt }] = await Promise.all([
-            storage.state.load(),
-            loadDiagnostics(storage.diagnostics, secrets),
-          ]).finally(() => storage.close());
-          const { report } = exportCliDiagnostics({
-            snapshot: { state, settings: toEngineSettings(config.settings) },
-            events,
-            secrets,
-            history: { source: storage.diagnosticSource, savedAt },
-          });
+          let result: Awaited<ReturnType<typeof exportAccountDiagnostics>>;
+          try {
+            result = await exportAccountDiagnostics({
+              reading: readAccounts(config.authDir),
+              storage,
+              removedAt: (id) => removedAt(config.authDir, id),
+              settings: toEngineSettings(config.settings),
+              secrets,
+              accountId: argv.account,
+            });
+          } catch (error) {
+            if (!(error instanceof UnknownDiagnosticsAccountError)) throw error;
+            refuseToStart(error);
+            return;
+          } finally {
+            await storage.close();
+          }
+          for (const warning of result.warnings) process.stderr.write(`${warning}\n`);
+          const report = result.text;
           if (argv.out === "-") {
             process.stdout.write(report);
           } else {

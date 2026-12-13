@@ -34,13 +34,30 @@ export async function seedAccount(
 
 // A damaged marker still says that the copy finished. Copying again would
 // replace the account's history, so only the marker is written anew.
-async function readMarker(seeded: DocumentStore): Promise<"present" | "missing" | "damaged"> {
+export async function readMarker(
+  seeded: DocumentStore,
+): Promise<"present" | "missing" | "damaged"> {
   try {
     return (await seeded.read()) ? "present" : "missing";
   } catch (error) {
     if (error instanceof SyntaxError) return "damaged";
     throw error;
   }
+}
+
+// When the marker says the copy finished. Undefined for a marker that is
+// missing or damaged.
+export async function readSeededAt(
+  seeded: Pick<DocumentStore, "read">,
+): Promise<number | undefined> {
+  let value: unknown;
+  try {
+    value = (await seeded.read())?.value;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  const time = isRecord(value) && typeof value.at === "string" ? Date.parse(value.at) : Number.NaN;
+  return Number.isNaN(time) ? undefined : time;
 }
 
 async function copyOldDocuments(

@@ -348,7 +348,11 @@ describe("control plane message allow-list", () => {
     expect(reply.json).toMatchObject({
       result: { events: [], report: expect.stringContaining("Lurkloot diagnostics log") },
     });
-    expect(handleMessage.mock.calls).toEqual([[{ type: "getSnapshot" }]]);
+    // The shown account's snapshot, and the other account's for its names.
+    expect(handleMessage.mock.calls).toEqual([
+      [{ type: "getSnapshot" }],
+      [{ type: "getSnapshot" }],
+    ]);
   });
 
   it.each([

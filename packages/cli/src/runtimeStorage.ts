@@ -76,17 +76,18 @@ export async function openRuntimeStorage(
   return openStorage(backend, path, configPath, false);
 }
 
-// Export must work on a read-only mount and must never initialize a store.
+// What a report reads. It must work on a read-only mount and never initialize a
+// store, so it can only read.
+export type RuntimeReader = Pick<
+  RuntimeStorage,
+  "close" | "diagnosticSource" | "state" | "storedState" | "diagnostics" | "accountIds" | "account"
+>;
+
 export async function openRuntimeReader(
   backend: StorageBackend,
   path: string,
   configPath: string,
-): Promise<
-  Pick<RuntimeStorage, "close" | "diagnosticSource"> & {
-    state: Pick<StateStore, "load">;
-    diagnostics: Pick<DocumentStore, "read">;
-  }
-> {
+): Promise<RuntimeReader> {
   return openStorage(backend, path, configPath, true);
 }
 

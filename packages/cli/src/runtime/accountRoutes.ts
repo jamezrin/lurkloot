@@ -22,7 +22,7 @@ import {
   parseControlPlaneMessage,
   RequestError,
 } from "./controlPlane";
-import { exportCliDiagnostics } from "./diagnostics";
+import { exportCliDiagnostics, knownNames } from "./diagnostics";
 import {
   AccountUnavailableError,
   type SupervisedAccount,
@@ -98,14 +98,40 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
   const readSnapshot = async (id: string) =>
     (await send(id, { type: "getSnapshot" })) as RuntimeSnapshot<EngineSettings>;
 
+  // The names of every account, not only the one shown: the registry's and
+  // each running engine's own authHealth.
+  const namesOfAccounts = async (
+    shownId: string,
+    shown: RuntimeSnapshot<EngineSettings>,
+  ): Promise<Account[]> => {
+    const entries = supervisor.accounts();
+    const states = await Promise.all(
+      entries.map(async ({ account, engine }) => {
+        if (account.id === shownId) return { account, state: shown.state };
+        if (!engine) return undefined;
+        try {
+          return { account, state: (await readSnapshot(account.id)).state };
+        } catch {
+          return undefined;
+        }
+      }),
+    );
+    return knownNames(
+      entries.map(({ account }) => account),
+      states.flatMap((entry) => entry ?? []),
+    );
+  };
+
   const answer = async (
     { account, engine }: SupervisedAccount,
     message: ControlPlaneMessage,
   ): Promise<unknown> => {
     if (!engine) throw unavailable();
     if (message.type === "exportDiagnostics") {
+      const snapshot = await readSnapshot(account.id);
       return exportCliDiagnostics({
-        snapshot: await readSnapshot(account.id),
+        snapshot,
+        names: await namesOfAccounts(account.id, snapshot),
         events: engine.recentDiagnostics(),
         platform: message.platform,
         secrets: options.diagnosticSecrets?.(),

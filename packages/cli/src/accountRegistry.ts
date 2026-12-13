@@ -438,7 +438,7 @@ function parseId(id: unknown): { platform: Platform; number: number } | undefine
   return { platform: match[1] as Platform, number };
 }
 
-function platformOf(id: string): Platform {
+export function platformOf(id: string): Platform {
   const parsed = parseId(id);
   if (!parsed) throw new Error(`"${id}" is not an account id`);
   return parsed.platform;
