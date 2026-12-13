@@ -77,7 +77,7 @@ own documents only. `diagnostics export` reads each account's documents, and the
 account that was never seeded. `runtimeStorage.test.ts`,
 `accountSeed.test.ts` and the extension's `platformState.test.ts` guard this.
 
-State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
 
 ### Scheduler admission
 
@@ -260,7 +260,7 @@ with shared fixtures in `tests/helpers/backgroundController.ts`. Every test keep
 Everything below is created once per controller instance. "In memory" means it is lost on an MV3
 service-worker restart or a CLI process restart. "Persisted" means it is part of `SchedulerState`
 or settings, loaded and saved through the host's storage port (`storage.local` on the extension,
-`state.json` on the CLI).
+each account's `state.json` in its folder on the CLI).
 
 | State group | Where it lives | Written by | Invalidated by | Commit boundary | Restart | Hosts |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -278,7 +278,7 @@ or settings, loaded and saved through the host's storage port (`storage.local` o
 | Twitch integrity (the token, the persisted token, the lifecycle generation) | The integrity service's own state (#589). The token has one in-memory copy, in the tab registry, with the capture waiters and in-flight acquisition; the service is its only writer; the token is also persisted through `saveTwitchIntegrity` | Header capture, refresh, and Twitch's enabled flag from any settings save (#589): a save that disables Twitch cancels a mint in flight and holds off integrity work until it ends, and a serialized reconcile after it follows the stored flag, so a failed save needs no rollback | A newer lifecycle generation, and for persistence a host reset | The service's own lanes, no controller lock (#589): token bookkeeping, then the refresh alarm. A schedule re-checks it owns the lifecycle inside the alarm lane, where a disable's clear also runs | Token reloaded from storage | Extension only |
 | Compatibility reporting (`reportedCompatibility`, route reports) and `campaignEvaluationFingerprints` | In memory | Adapter construction, ticks | Never, within a process | None | Reported again | Both |
 | Host jobs | The job scheduler port: `browser.alarms` (extension), Node timers (CLI) | `ensureCadenceJobs`, `rescheduleTickJobs`, each service's reconcile and reschedule, integrity scheduling | Settings changes, disable | After the settings lock is released, from the latest stored settings; the integrity alarm has its own lane (#589) | Alarms survive a service-worker restart; the CLI re-ensures its cadence jobs on start | Both; jobs whose capability a host lacks are inert (#593) |
-| Twitch Extensions host (`generation`, `knownComplete`, `completedUntil`, `unavailableUntil`, summaries) | In memory in `packages/core/src/extensions/host/host.ts`; deadlines in extension local storage (`twitchExtensionLane`, #594) or CLI `twitch-extension-lane.json` | The host's reconcile loop | Accepted Twitch state commits and settings commits that affect the lane, through `packages/core/src/extensions/host/commitHook.ts` (#594) | Outside the controller | The memory port restores validated, unexpired deadlines; summaries and sessions are re-acquired | Core implementation, wired in both hosts |
+| Twitch Extensions host (`generation`, `knownComplete`, `completedUntil`, `unavailableUntil`, summaries) | In memory in `packages/core/src/extensions/host/host.ts`; deadlines in extension local storage (`twitchExtensionLane`, #594) or CLI per-account `lane` document | The host's reconcile loop | Accepted Twitch state commits and settings commits that affect the lane, through `packages/core/src/extensions/host/commitHook.ts` (#594) | Outside the controller | The memory port restores validated, unexpired deadlines; summaries and sessions are re-acquired | Core implementation, wired in both hosts |
 
 ### Locks and queues
 
@@ -882,15 +882,16 @@ A message that names the other platform is a 400 `invalid_message`, because the 
 
 `accountRoutes.ts` answers activity through the shared history handler, from the account's own history,
 and `exportDiagnostics` from its diagnostics ring, before forwarding core messages to its engine.
-Log lines from an engine carry its account id as their scope (`[twitch-2]`, `[twitch-2/run]`), never a
-username. `diagnostics export` (`packages/cli/src/runtime/diagnosticsExport.ts`) reads the accounts the
-registry and the `SA_*` variables give and writes one report per account, with every stored username and
-platform user id replaced by its account id. It cannot remove a percent-encoded name, or one that nothing
-stores any more, so the CLI documentation tells the user to check the report first.
-The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its settings patch
-to the controller through the same config store as other settings. `testNotificationChannel` goes to the
-controller like any core message (see "Notification Channels"). Snapshot replies attach the
-lane's transient provider summaries. Core stays free of HTTP.
+Log lines from an engine carry its account id as their scope (`[twitch-2]`, `[twitch-2/run]`), never
+a username. `diagnostics export` (`packages/cli/src/runtime/diagnosticsExport.ts`) reads the
+accounts the registry and the `SA_*` variables give and writes one report per account, with every
+stored username and platform user id replaced by its account id. It cannot remove a percent-encoded
+name, or one that nothing stores any more, so the CLI documentation tells the user to check the
+report first. The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its
+settings patch to the controller through the same config store as other settings.
+`testNotificationChannel` goes to the controller like any core message (see "Notification
+Channels"). Snapshot replies attach the lane's transient provider summaries. Core stays free of
+HTTP.
 
 What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the accounts and
 sign-in answers, the message envelope and the error body with its codes. It holds types only. The
@@ -1214,7 +1215,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   the fragment.
 - **Data.** `config.json` lives in the OS's app-data folder for the bundle identifier
   `name.jamezrin.lurkloot`. Beside it, serve keeps `auth/` and either the JSON documents
-  (including `state.json` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier fixes
+  (including `state.json.accounts/` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier fixes
   that path, so it must never change (#1028 updates keep it).
 - **Window and tray.** Closing the window hides it and farming continues; the tray has Open and
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
@@ -2679,8 +2680,8 @@ The CLI's output is already English, so it logs mirrored diagnostics at `debug` 
 
 The CLI reporter queues each batch for the activity store and sends the batch to the logger.
 Both `run` and `serve` use `packages/cli/src/activityStore.ts`. JSON uses
-`state.json.activity.json` beside `state.json`. SQLite stores the same snapshot in the
-`activity` row and recent diagnostics in the `diagnostics` row. The store retains structured timeline
+`activity.json` in the account's folder, `<state path>.accounts/<id>/`. SQLite stores the same
+snapshot in the `account/<id>/activity` document and recent diagnostics in `account/<id>/diagnostics`. The store retains structured timeline
 events and session summaries.
 Both backends use the shared batch filter and stored event conversion. Stored timeline
 rows keep stable interruption reasons and details. The shared diagnostic redactor
@@ -2696,9 +2697,10 @@ a bounded timeline and complete session totals for the new events, and adds both
 history once a read succeeds (`mergeSessionDelta`). Timeline retention never lowers a session
 total. A snapshot that is oversized or not valid history counts as empty, so the next write
 replaces it. Diagnostics combine the
-live ring with the previous records. Neither history overwrites unread data on shutdown. With JSON, both histories resolve sidecar paths through
-`stateSidecarPath` in `packages/cli/src/storage.ts`, appending `.activity.json` or
-`.diagnostics.json` to the full state filename. Both use `readJsonSidecar` with a 4 MiB
+live ring with the previous records. Neither history overwrites unread data on shutdown. With JSON, each account's histories are `activity.json` and
+`diagnostics.json` in its folder. `stateSidecarPath` in `packages/cli/src/storage.ts`, which appends
+`.activity.json` or `.diagnostics.json` to the full state filename, names the previous version's
+files, which `seedAccount` and an export of an account not yet copied still read. Both use `readJsonSidecar` with a 4 MiB
 limit and the same atomic JSON writer. An unsupported activity file version leaves the
 disk snapshot intact and keeps new history in memory.
 The same store answers the three activity messages in `serve`. Clear joins the initial
@@ -2724,7 +2726,7 @@ The CLI reporter also sends diagnostics to the host-owned ring in `runtime/diagn
 before stderr filtering. It projects and redacts rows before retention, caps the ring at
 500 entries and caps the length of each message. Startup restores that bounded history
 from the sidecar after reapplying current redaction. One writer coalesces compact atomic
-snapshots beside the chosen state file at least five seconds apart during farming. An
+snapshots in each account's own storage at least five seconds apart during farming. An
 unref'd timer publishes pending rows at the end of that interval, including when no new
 batch arrives. Writes run outside the controller's locks and the reporter does not wait
 for them. A failed snapshot leaves the previous file intact and keeps the buffer dirty for
@@ -2813,7 +2815,8 @@ a different account or sign-out. An explicit non-web client refusal parks that p
 lifetime of the credential revision. The lane emits one English warning, yields to other watch sources
 and leaves auth health to the regular probe. Reloading credentials aborts stale provider
 sessions and discovery, then permits a new probe. The CLI stores cooldowns in the SQLite
-`twitch-extension-lane` row or the atomic JSON file `twitch-extension-lane.json` beside `state.json`. Both backends limit cooldown reads and writes to 8 KiB.
+`account/<id>/lane` document or the atomic JSON file `lane.json` in the account's folder. The
+previous version's `twitch-extension-lane` row or file is copied once by `seedAccount`. Both backends limit cooldown reads and writes to 8 KiB.
 Core validates provider and channel keys and expiry, and restores only deadlines belonging
 to the authenticated login. The CLI lane and socket tests cover selection, NoPixelV chat and
 pack logging, restart, refusal across hours of ticks, socket admission and shutdown.

@@ -325,9 +325,10 @@ captures. `allowTakeovers` opts in to eligible takeover actions. Alienware Arena
 reports the Arena points (ARP) earned today against the daily cap; link your
 Twitch account on alienwarearena.com and share your Twitch identity with the
 Arena Rewards Tracker first. After the cap it waits until the next UTC day. The CLI logs
-confirmed rewards and saves completion and cooldown deadlines to
-`twitch-extension-lane.json` beside `state.json`, keyed to the Twitch login.
-A custom `--state` file gets its own companion file. Lane memory contains no credentials.
+confirmed rewards and saves completion and cooldown deadlines to `lane.json` in the
+account's folder, `<state file>.accounts/<id>/` (see [Runtime storage](#runtime-storage)),
+keyed to the Twitch login. The first run of the account copies the previous version's
+`twitch-extension-lane.json` beside the state file. Lane memory contains no credentials.
 
 Every provider uses the Client-ID of the sign-in on file, on either CLI
 transport. Some providers require you to share your Twitch identity with
@@ -358,7 +359,7 @@ these notifications remain unverified for CLI sign-ins. See
 | `http` | ✅ plain Node fetch | ⚠️ Cloudflare WAF may refuse it (403) | Lightest; Twitch-only in practice. |
 | `impersonate` | ✅ | ✅ **impit Chrome 124 TLS/HTTP-2** | Recommended default. Reaches both with no browser. Names the default library, impit today. |
 | `impit` | ✅ | ✅ **impit Chrome 124 TLS/HTTP-2** | impit by name, in process (a native add-on). |
-| `cycletls` | ✅ | ✅ **cycletls Chrome 124 JA3/HTTP-2** | The previous default, kept as a fallback. Runs CycleTLS's Go binary as a separate process, one per CLI, ended when the CLI exits. |
+| `cycletls` | ✅ | ✅ **cycletls Chrome 124 JA3/HTTP-2** | The previous default, kept as a fallback. Runs CycleTLS's Go binary as a separate process, one per account, ended when the CLI exits. |
 
 New Twitch device logins use the **SMARTBOX (Smart TV) client**. Previously
 issued Android tokens retain their recorded client ID. Twitch may hide its
@@ -425,13 +426,14 @@ pnpm cli auth remove twitch-2        # remove an account and its stored data
 
 - `id` is Lurkloot's own name for the account: `twitch` and `kick` for the first
   on each platform. An id is never reused for another account.
+- `platform` is `twitch` or `kick`.
 - `login` is the username. It is left out when it is not known yet, and when an
   `SA_*` variable signs the account in.
 - `credentials` says which values are present, never the values. A Kick account
   has only `sessionToken`.
 - `source` is `stored`, `environment` (an `SA_*` variable) or `none`.
 - `status` is `checking` when there is a credential, which only `run` and
-  `serve` verify, and otherwise `missing_credentials` with a `reasonCode`.
+  `serve` verify, and otherwise `missing_credentials`, with a `reasonCode` saying why.
 
 An account that was signed out stays in the list. With no accounts the list is
 empty. If the file cannot be read, the command names it and exits with code 1.
@@ -916,19 +918,21 @@ never written to `config.json`, and makes the field read-only in the app
 The farming engine reports typed activity and diagnostic batches directly to
 the CLI. The CLI preserves their causal order, formats activity records into
 human-readable lines, and passes diagnostic messages through unchanged. Lines
-go to stderr and are filtered only by `--log`; `state.json` contains scheduler
-state. A line from an account's engine names the account in its bracket, as
-`[twitch-2]` or `[twitch-2/run]`, never its username. Use Docker logs, systemd/journald, Loki, or another external collector
-when long-term retention is needed. Loading and saving an old
+go to stderr and are filtered only by `--log`; each account's `state.json` in its
+folder contains scheduler state. A line from an account's engine names the account
+in its bracket, as `[twitch-2]` or `[twitch-2/run]`, never its username. Use Docker
+logs, systemd/journald, Loki, or another external collector when long-term
+retention is needed. Loading and saving an old
 state file also removes any legacy embedded `events` field.
 
 ### Activity history
 
 `run` and `serve` also keep the activity the extension's Activity view shows
 (claims, farming starts and stops, interruptions, obtained rewards and each
-farming session's point and reward totals) in `state.json.activity.json`, beside
-`state.json` in the data directory. The CLI appends `.activity.json` to the
-full state filename, including when you set `--state`. History keeps up to 2,000
+farming session's point and reward totals) for each account, in `activity.json` in
+the account's folder, `<state file>.accounts/<id>/` (with SQLite, a document in the
+database). A new account starts from a copy of the previous version's
+`state.json.activity.json`, which stays where it is. History keeps up to 2,000
 events from the last 30 days and up to 200 session summaries per platform,
 including open sessions and ones that ended in the last 30 days.
 The app localizes the structured records. Activity snapshots contain structured
@@ -983,7 +987,9 @@ The command writes one report per account, each after a line `Account: <id>`. Pa
 
 The command works while farming or after shutdown. It reads the local config,
 each account's last saved scheduler state, and up to 500 recent engine diagnostics from
-its saved sidecar (`<state file>.accounts/<id>/diagnostics.json`, or the SQLite document). The report identifies its source and includes the sidecar's last
+its saved sidecar (`<state file>.accounts/<id>/diagnostics.json`, or the SQLite
+document). For an account that has not run yet, it reads the previous version's
+files instead. The report identifies its source and includes the sidecar's last
 write time when available. The loop keeps diagnostics across restarts regardless
 of `--log`. It writes a private atomic snapshot per account at most once every five seconds
 during farming. It publishes pending rows when the interval ends, even if

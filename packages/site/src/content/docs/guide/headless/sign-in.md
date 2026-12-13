@@ -64,7 +64,7 @@ See what is signed in:
 lurkloot auth status
 ```
 
-It lists each account with its id (`twitch` and `kick`), its username, and whether a sign-in is stored. The username is missing if Lurkloot has not learned it yet.
+It lists each account with its id (`twitch` and `kick`), its platform and its username. It also shows which sign-in values are stored, where the sign-in comes from (`stored`, or `environment` for the variables below) and a status. The username is missing if Lurkloot has not learned it yet, or if a variable below signs the account in.
 
 Sign out of Twitch (use `kick` instead of `twitch` for Kick):
 
