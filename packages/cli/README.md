@@ -38,8 +38,11 @@ they are in `<state file>.accounts/<id>/` (`state.json.accounts/twitch/` by defa
 SQLite they are separate documents in the same database. The first time an account runs, it
 gets a copy of what the previous version stored for its platform. The previous version's
 files (`state.json` and the files beside it, or its SQLite documents) are only read, never
-changed or deleted, so an older version still finds them. `auth remove <id>` deletes an
-account's folder or documents.
+changed or deleted, so an older version still finds them. If one of them is damaged, or an
+old history cannot be read, the account starts without it and the log names the file. An old
+state that cannot be read stops the account, and it is tried again every minute.
+`auth remove <id>` deletes an account's folder or documents, and not the previous version's
+files.
 
 Switching backends leaves the old data in place. Each backend resumes its own history.
 The JSON file descriptions below apply to the default backend.
@@ -435,6 +438,13 @@ pnpm cli auth remove twitch-2        # remove an account and its stored data
 - `status` is `checking` when there is a credential, which only `run` and
   `serve` verify, and otherwise `missing_credentials`, with a `reasonCode` saying why.
 
+- `idle` is `true` for an account that is not farmed, and is left out otherwise.
+
+Lurkloot farms one account per platform, the first in this list. If an `SA_*` variable
+supplies `twitch` while `twitch-2` is stored, `twitch` is farmed and `twitch-2` is idle:
+its sign-in and data stay, and `run`, `serve` and `discover` log which account they
+leave out.
+
 An account that was signed out stays in the list. With no accounts the list is
 empty. If the file cannot be read, the command names it and exits with code 1.
 
@@ -442,6 +452,10 @@ empty. If the file cannot be read, the command names it and exits with code 1.
 [Runtime storage](#runtime-storage)). It leaves your settings in `config.json` as they
 are, and refuses an account that an `SA_*` variable supplies. An unknown id exits with
 code 1 and lists the ids there are.
+
+The previous version's files are left as they are. They may still have the history and
+the platform user id of `twitch` or `kick`, so the command names those it finds. Delete them
+yourself if you do not need them.
 
 ### The credentials file
 
@@ -473,7 +487,14 @@ Every write replaces the file with a new one, which a single file mounted into a
 container cannot survive: mount the folder that holds it, not the file. A file that
 is damaged, or from a newer version, is never overwritten. `run`, `serve` and
 `discover` stop at startup and name it, and sign-in commands and routes refuse
-without changing it. Fix or restore the file, or move it away to sign in again.
+without changing it. Fix or restore the file, or move it away to sign in again. An
+empty file counts as no accounts. If the file breaks while Lurkloot runs, farming goes
+on with the sign-ins it had.
+
+You can run `auth` commands while `run` or `serve` is running. For a moment each change
+keeps a folder named `credentials.json.lock` beside the file, so that two processes never
+undo each other's changes. One left by a crash is cleared after ten seconds. If a
+command says that the lock is in the way, try again.
 
 ### Signing in
 
