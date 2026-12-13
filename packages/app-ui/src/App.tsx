@@ -202,23 +202,32 @@ export function App({
           {t("appConnectionLost")}
         </div>
       ) : null}
-      {update ? <UpdateBar update={update} t={t} /> : null}
-      {notice ? (
+      {/* One corner for both, at the end of the window: the start holds the sidebar, whose account
+          switcher an update left for later would otherwise cover (#1028). */}
+      {update || notice ? (
         <div
-          key={notice.id}
-          role="alert"
-          data-app-notice
-          className="fixed bottom-4 end-4 z-50 flex max-w-[28rem] items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+          data-app-notices
+          className="pointer-events-none fixed bottom-4 end-4 z-50 flex max-w-[min(28rem,calc(100vw-5.5rem))] flex-col items-end gap-2 *:pointer-events-auto"
         >
-          <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
-          <button
-            type="button"
-            aria-label={t("appDismiss")}
-            onClick={() => setNotice(undefined)}
-            className="shrink-0 rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-          >
-            <X size={14} />
-          </button>
+          {notice ? (
+            <div
+              key={notice.id}
+              role="alert"
+              data-app-notice
+              className="flex max-w-full items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+            >
+              <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
+              <button
+                type="button"
+                aria-label={t("appDismiss")}
+                onClick={() => setNotice(undefined)}
+                className="shrink-0 rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ) : null}
+          {update ? <UpdateBar update={update} t={t} /> : null}
         </div>
       ) : null}
       {tokenRequest ? <TokenDialog request={tokenRequest} t={t} /> : null}
@@ -244,7 +253,7 @@ function UpdateBar({
     <div
       role="status"
       data-desktop-update={update.status}
-      className="fixed bottom-4 start-4 z-50 flex max-w-[28rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+      className="flex max-w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
     >
       <span className="min-w-0 flex-1 leading-relaxed">{text}</span>
       {update.status === "installing" ? null : (
