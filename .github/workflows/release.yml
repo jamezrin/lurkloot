@@ -295,6 +295,8 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/lurkloot-cli
         run: |
+          major="${VERSION%%.*}"
+          minor="${VERSION%.*}"
           existing=$(docker buildx imagetools inspect "$IMAGE:v$VERSION" --format '{{.Manifest.Digest}}' 2>/dev/null || true)
           if [ -n "$CANDIDATE_DIGEST" ]; then
             # The normal path. The candidate manifest is the one the required checks passed
@@ -326,7 +328,8 @@ jobs:
             desired=""
           fi
           docker buildx imagetools create \
-            --tag "$IMAGE:v$VERSION" --tag "$IMAGE:latest" --tag "$IMAGE:main" \
+            --tag "$IMAGE:v$VERSION" --tag "$IMAGE:v$minor" --tag "$IMAGE:v$major" \
+            --tag "$IMAGE:latest" --tag "$IMAGE:main" \
             "${sources[@]}"
           published=$(docker buildx imagetools inspect "$IMAGE:v$VERSION" --format '{{.Manifest.Digest}}')
           test "$published" = "${desired:-$published}"

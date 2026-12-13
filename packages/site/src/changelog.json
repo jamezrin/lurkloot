@@ -92,7 +92,7 @@
       },
       {
         "kind": "improved",
-        "text": "The Docker image has new tags. latest and main are the newest release, v2.0.0 is one release, latest-rc and v2.0.0-rc are release candidates, and develop is the newest development build. Tags without the v, such as 1 or 1.25, no longer update, so switch to latest if you use one."
+        "text": "The Docker image has new tags. latest and main are the newest release, v2 and v2.0 are the newest release in that line, v2.0.0 is one release, latest-rc and v2.0.0-rc are release candidates, and develop is the newest development build. Tags without the v, such as 1 or 1.25, no longer update, so switch to latest or v2 if you use one."
       },
       {
         "kind": "fixed",

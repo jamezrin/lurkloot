@@ -103,6 +103,7 @@ These are the only tags to point people at on `ghcr.io/jamezrin/lurkloot-cli`:
 | Tag | Moves when | Set by |
 | --- | --- | --- |
 | `latest`, `main` | a release is published | `release.yml`, after `production` approval |
+| `vX.Y`, `vX` | a release in that minor or major line is published | `release.yml`, after `production` approval |
 | `vX.Y.Z` | never | `release.yml`, after `production` approval |
 | `latest-rc` | any candidate is built | `build-release-candidate.yml` |
 | `vX.Y.Z-rc` | that version's candidate is rebuilt | `build-release-candidate.yml` |
@@ -143,7 +144,7 @@ Stable publication operates on the exact merged commit and is idempotent:
   (`lurkloot-desktop-X.Y.Z-<target>…`, see below), and checksums are uploaded to the stable GitHub
   release.
 - The GHCR `vX.Y.Z-rc` manifest built during candidacy is promoted by digest: the approved
-  production job retags that exact manifest as `vX.Y.Z`, `latest` and `main`, so the published
+  production job retags that exact manifest as `vX.Y.Z`, `vX.Y`, `vX`, `latest` and `main`, so the published
   image is the one the required checks passed against. Nothing is rebuilt on the normal path, and an
   existing `vX.Y.Z` digest is never replaced.
 - If that candidate image no longer exists, the approved job falls back to rebuilding checksummed

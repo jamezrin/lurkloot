@@ -126,8 +126,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       # Only pre-release tags are set here (`vX.Y.Z-rc`, `latest-rc`, `develop`). The stable tags
-      # `vX.Y.Z`, `latest` and `main` are deliberately left alone: release.yml's publish job sets
-      # them after the single human approval, so an unapproved build can never move them.
+      # `vX.Y.Z`, `vX.Y`, `vX`, `latest` and `main` are deliberately left alone: release.yml's
+      # publish job sets them after the single human approval, so an unapproved build can never
+      # move them.
       # The per-arch tags stay because ghcr-retention.yml prunes untagged versions without looking
       # at which manifest lists refer to them.
       - id: publish

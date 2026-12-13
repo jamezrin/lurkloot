@@ -70,6 +70,8 @@ The part after the colon in the image name, the tag, decides which version you g
 | Tag | What you get |
 | --- | --- |
 | `latest` or `main` | The newest release. Use this unless you have a reason not to. |
+| `v2` | The newest 2.x release. It never moves to version 3. |
+| `v2.0` | The newest 2.0.x release, so only fixes. |
 | `v2.0.0` | That release, and nothing newer. |
 | `latest-rc` | The newest release candidate: the next release while it is still being tested. |
 | `v2.0.0-rc` | The candidate for that release. |
