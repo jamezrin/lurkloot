@@ -384,6 +384,18 @@ describe("desktop app updates (#1028)", () => {
     );
   });
 
+  it("keeps the update out of the sidebar's corner, stacked with the app's notices", async () => {
+    const { container } = await mountApp();
+    report({ status: "ready", version: "2.1.0" });
+    const bar = container.querySelector("[data-desktop-update]");
+    const corner = container.querySelector("[data-app-notices]");
+    expect(corner?.contains(bar)).toBe(true);
+    // The sidebar and its account switcher are at the window's start.
+    expect(corner?.className).toContain("end-4");
+    expect(corner?.className).not.toContain("start-4");
+    expect(bar?.className).not.toContain("fixed");
+  });
+
   it("shows an update the desktop app reported before the app mounted", async () => {
     Reflect.set(window, DESKTOP_UPDATE_PROPERTY, { status: "ready", version: "2.1.0" });
     try {
