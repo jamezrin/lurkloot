@@ -1,4 +1,4 @@
-import { testStorage } from "./helpers/fakeFarming";
+import { accountFile, accountsOn, loopStorage } from "./helpers/fakeFarming";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -35,7 +35,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 let dir: string;
 let path: string;
-const readsOfState = () => io.reads.filter((read) => read === path).length;
+const readsOfState = (of = path) => io.reads.filter((read) => read === of).length;
 
 beforeEach(async () => {
   dir = await fs.mkdtemp(join(tmpdir(), "lurkloot-state-cache-"));
@@ -196,23 +196,23 @@ describe("run loop state I/O", () => {
     await runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath: path,
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
       once: true,
-      storage: testStorage({ state: { load: spy, save: (state) => counting.save(state) } }),
+      storage: loopStorage({ state: { load: spy, save: (state) => counting.save(state) } }),
     });
     const injectedReads = readsOfState();
     io.reads = [];
     await runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath: path,
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
       once: true,
     });
 
     expect(loads).toBeGreaterThan(3);
     expect(injectedReads).toBeLessThanOrEqual(1);
-    expect(readsOfState()).toBeLessThanOrEqual(1);
+    expect(readsOfState(accountFile(path, "twitch", "state"))).toBeLessThanOrEqual(1);
   });
 });

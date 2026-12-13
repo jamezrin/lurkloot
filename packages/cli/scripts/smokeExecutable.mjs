@@ -4,7 +4,7 @@
 //
 //   node scripts/smokeExecutable.mjs <archive or directory> [--require-kick | --sqlite-only]
 //
-// - `serve` on a free loopback port must answer 200 on /v1/session and serve
+// - `serve` on a free loopback port must answer 200 on /v1/accounts and serve
 //   the app at /. Its default transport (impersonate) loads impit from the
 //   impit/ folder beside the executable.
 // - `discover` with only Kick enabled and no credentials then makes a Kick
@@ -178,7 +178,7 @@ async function smoke(scratch) {
   delete env.LURKLOOT_SERVE_INSECURE;
   delete env.NODE_OPTIONS;
 
-  /** Starts serve on one transport and reports whether its session endpoint answered. */
+  /** Starts serve on one transport and reports whether its accounts endpoint answered. */
   async function serveAnswers(transport) {
     const port = await freePort();
     const serve = start(
@@ -189,16 +189,16 @@ async function smoke(scratch) {
     );
     try {
       const base = `http://127.0.0.1:${port}`;
-      const session = await waitFor(() => get(`${base}/v1/session`), {
+      const accounts = await waitFor(() => get(`${base}/v1/accounts`), {
         timeoutMs: 60_000,
         exited: serve.exited,
       });
-      if (session.status !== 200) fail(`/v1/session answered ${session.status} on ${transport}`);
+      if (accounts.status !== 200) fail(`/v1/accounts answered ${accounts.status} on ${transport}`);
       const app = await get(`${base}/`);
       if (app.status !== 200 || !app.type.startsWith("text/html"))
         fail(`/ answered ${app.status} ${app.type} on ${transport}`);
       process.stdout.write(
-        `smoke: ${transport}: /v1/session ${session.status}, / ${app.status} ${app.type}\n`,
+        `smoke: ${transport}: /v1/accounts ${accounts.status}, / ${app.status} ${app.type}\n`,
       );
     } catch (error) {
       fail(`serve on ${transport}: ${error.message}`);

@@ -80,7 +80,7 @@ export function notificationEnvSecrets(env: Environment = process.env): string[]
   });
 }
 
-// The fields the environment sets, by channel, for the session view.
+// The fields the environment sets, by channel, for the list of accounts.
 export function environmentManagedFields(
   values: readonly NotificationEnvValue[],
 ): Partial<Record<NotificationChannelId, string[]>> {

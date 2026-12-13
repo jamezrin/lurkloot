@@ -12,13 +12,15 @@ import type { DiagnosticRecord, DiagnosticSecrets } from "@lurkloot/shared/diagn
 import { errorMessage } from "@lurkloot/shared/errors";
 import type { CoreRuntimeMessage, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import type { CliActivityHistory } from "../activityStore";
 import { reportCliEvents } from "../events";
 import type { Logger } from "../logger";
 import { type NotificationEnvValue, withoutNotificationEnv } from "../notificationEnv";
 import type { TransportHandle } from "../transport";
 import { createDiagnosticsHistory } from "./diagnostics";
 import { createNodeJobScheduler } from "./jobs";
-import type { LoopStorage, SettingsStore } from "./run";
+import type { AccountDocuments } from "../runtimeStorage";
+import type { SettingsStore } from "./run";
 import { subscriptionWaitKeys } from "./status";
 import { createCliTwitchExtensionLane } from "./twitchExtensions";
 
@@ -33,7 +35,8 @@ export interface AccountEngineOptions {
   // Says in the log which engine wrote a line: it takes the platform's place as
   // a scope, and goes before the engine's own scopes, as in "twitch-2/tick".
   label?: string;
-  // Whose first ticks `start` and `runOnce` run.
+  // The ones it farms: whose first ticks `start` and `runOnce` run, and whose
+  // events it reports.
   platforms: readonly Platform[];
   // The caller lays the environment's notification fields over it
   // (withNotificationEnvOverride); `notificationEnv` only takes them out of answers.
@@ -41,7 +44,9 @@ export interface AccountEngineOptions {
   // The documents this engine reads and writes. Whoever opened the storage
   // behind them closes it, after `stop`. `activityHistory` belongs to this
   // engine alone, and `stop` closes it.
-  storage: Pick<LoopStorage, "state" | "diagnostics" | "lane" | "activityHistory">;
+  storage: Pick<AccountDocuments, "state" | "diagnostics" | "lane"> & {
+    activityHistory: CliActivityHistory;
+  };
   // The engine's own: `stop` disposes it.
   transport: TransportHandle;
   logger: Logger;
@@ -144,7 +149,13 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
       saveState: (state) => trackStorageWrite(() => writeRuntimeState(state)),
     },
     events: {
-      report: async (events) => {
+      report: async (all) => {
+        // The controller also ticks the platform this engine does not farm,
+        // switched off in its settings. Nothing about that is the account's.
+        const events = all.filter(
+          ({ platform }) => platform === undefined || options.platforms.includes(platform),
+        );
+        if (events.length === 0) return;
         diagnostics?.append(events);
         await Promise.all([
           activityHistory.append(events),
@@ -205,7 +216,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
       if (result && "settings" in result && "state" in result) {
         return {
           ...result,
-          // The environment's fields stay in the process; the session view
+          // The environment's fields stay in the process; the list of accounts
           // tells the app which fields the environment sets instead.
           settings: withoutNotificationEnv(result.settings, notificationEnv),
           state: { ...result.state, twitchExtensions: extensionLane.snapshot() },

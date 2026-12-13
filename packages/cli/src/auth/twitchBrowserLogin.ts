@@ -111,20 +111,23 @@ async function readRedirectInput(): Promise<string> {
 
 // Reads, validates and saves the token from a pasted redirect address: the one
 // path both `auth twitch browser-login` and `serve` take. Nothing is written
-// unless Twitch confirms the token, and the return value carries no token.
+// unless Twitch confirms the token, and the return value carries no token. It
+// names the account the sign-in went to.
 export async function completeTwitchBrowserLogin(
   authDir: string,
   address: string,
   fetchImpl: typeof fetch = fetch,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<ValidatedTwitchToken> {
+): Promise<ValidatedTwitchToken & { accountId: string }> {
   const token = parseTwitchRedirect(address);
   const validated = await validateTwitchAndroidToken(token, fetchImpl);
   const { clientId, userId, login } = validated;
+  let accountId: string;
   try {
+    accountId = accountIdFor(authDir, "twitch", env);
     signInAccount(
       authDir,
-      accountIdFor(authDir, "twitch", env),
+      accountId,
       "twitch",
       { twitch: { authToken: token, clientId } },
       { userId, login },
@@ -133,7 +136,7 @@ export async function completeTwitchBrowserLogin(
   } catch (error) {
     throw new SignInNotSavedError(errorMessage(error));
   }
-  return validated;
+  return { ...validated, accountId };
 }
 
 export async function twitchBrowserLogin(

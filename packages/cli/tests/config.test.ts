@@ -3,7 +3,16 @@ import { toEngineSettings } from "../src/settings";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,7 +21,9 @@ import { defaultConfigJsonc, loadConfig, parseConfig } from "../src/config";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import { signInAccount, signOutAccount } from "../src/accountRegistry";
+import { openRuntimeStorage } from "../src/runtimeStorage";
 import { signIn } from "./helpers/accounts";
+import { accountFile } from "./helpers/fakeFarming";
 
 const CONFIG_PATH = "/tmp/lurkloot/config.json";
 const CLI_PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -597,6 +608,11 @@ describe("auth commands", () => {
     ["status", ["auth", "status"]],
     ["logout", ["auth", "kick", "logout"]],
     ["import", ["auth", "import", "export.json"]],
+    ["remove", ["auth", "remove", "twitch"]],
+    ["run", ["run"]],
+    ["run --once", ["run", "--once"]],
+    ["serve", ["serve", "--port", "0"]],
+    ["discover", ["discover"]],
   ])("%s stops and names a credentials file it cannot use", (_name, args) => {
     const path = join(authDir, "credentials.json");
     mkdirSync(authDir);
@@ -613,6 +629,150 @@ describe("auth commands", () => {
     expect(result.stderr.trimEnd().split("\n").at(-1)).toBe(`${path} is not valid JSON`);
     expect(result.stderr).not.toContain("    at ");
     expect(readFileSync(path, "utf8")).toBe("{broken");
+    // It stopped before it created any state.
+    expect(readdirSync(dir).sort()).toEqual(["auth", "config.json", "export.json"]);
+  });
+
+  describe("remove", () => {
+    const runOnce = (...args: string[]) => {
+      const result = runCli(configPath, ["run", "--once", "--log", "error", ...args]);
+      expect(result.status, result.stderr).toBe(0);
+    };
+    const ids = (env?: NodeJS.ProcessEnv) =>
+      (status(env).accounts as Array<{ id: string }>).map(({ id }) => id);
+    const useSqlite = () => {
+      const config = JSON.parse(readFileSync(configPath, "utf8")) as object;
+      writeFileSync(configPath, JSON.stringify({ ...config, storage: "sqlite" }));
+    };
+
+    it.each([
+      ["the default state path", []],
+      ["--state", ["--state", "custom.json"]],
+    ])("deletes the sign-in and the stored data at %s", (_name, stateArgs) => {
+      const args = stateArgs.map((arg) => (arg === "custom.json" ? join(dir, arg) : arg));
+      const statePath = args[1] ?? join(dir, "state.json");
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      // The previous version's history, which `twitch` takes over.
+      const old = JSON.stringify({
+        version: 1,
+        events: [
+          {
+            id: "old",
+            at: "2026-11-19T00:00:00.000Z",
+            category: "activity",
+            level: "info",
+            platform: "twitch",
+            code: "reward_claimed",
+            data: { campaignName: "OLDCAMPAIGN", rewardName: "Hat" },
+          },
+        ],
+        sessions: [],
+      });
+      const oldPath = `${statePath}.activity.json`;
+      writeFileSync(oldPath, old);
+      runOnce(...args);
+      const activityOf = (id: string) =>
+        readFileSync(accountFile(statePath, id, "activity"), "utf8");
+      expect(activityOf("twitch")).toContain("OLDCAMPAIGN");
+
+      const result = runCli(configPath, ["auth", "remove", "twitch", ...args]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("Removed the account twitch");
+      expect(result.stderr).toContain(`The settings in ${configPath} stay`);
+      expect(ids()).toEqual(["kick"]);
+      expect(readdirSync(`${statePath}.accounts`)).toEqual(["kick"]);
+      expect(readFileSync(oldPath, "utf8")).toBe(old);
+
+      // The next sign-in is a new account, with no history.
+      signIn(authDir, { twitch: { authToken: "c" } });
+      expect(ids()).toEqual(["twitch-2", "kick"]);
+      runOnce(...args);
+      expect(existsSync(accountFile(statePath, "twitch-2", "state"))).toBe(true);
+      for (const name of readdirSync(join(`${statePath}.accounts`, "twitch-2")))
+        expect(readFileSync(join(`${statePath}.accounts`, "twitch-2", name), "utf8")).not.toContain(
+          "OLDCAMPAIGN",
+        );
+    });
+
+    it("deletes the stored data in a SQLite store", async () => {
+      useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" } });
+      runOnce();
+      const stored = async () => {
+        const storage = await openRuntimeStorage("sqlite", join(dir, "state.json"), configPath);
+        return storage.accountIds().finally(() => storage.close());
+      };
+      expect(await stored()).toEqual(["kick", "twitch"]);
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(await stored()).toEqual(["kick"]);
+    });
+
+    it.each(["json", "sqlite"])("creates no %s store where there is none", (backend) => {
+      if (backend === "sqlite") useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" } });
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("no stored data");
+      expect(readdirSync(dir).sort()).toEqual(["auth", "config.json"]);
+    });
+
+    it("removes the sign-in even when the stored data cannot be deleted", () => {
+      useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" } });
+      const database = join(dir, "state.json.sqlite");
+      writeFileSync(database, "not a database, but long enough to look at");
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("Could not delete the stored data");
+      expect(result.stderr).toContain(database);
+      expect(ids()).toEqual([]);
+    });
+
+    it("lists the accounts for an unknown id, and changes nothing", () => {
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      const before = readFileSync(join(authDir, "credentials.json"), "utf8");
+      for (const id of ["twitch-2", "youtube", "../kick"]) {
+        const result = runCli(configPath, ["auth", "remove", id]);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("twitch, kick");
+      }
+      expect(readFileSync(join(authDir, "credentials.json"), "utf8")).toBe(before);
+    });
+
+    it("says that there are no accounts when there are none", () => {
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("no accounts");
+    });
+
+    it.each([
+      ["twitch", "SA_TWITCH_AUTH_TOKEN"],
+      ["kick", "SA_KICK_SESSION_TOKEN"],
+    ])("leaves %s alone while %s supplies it", (id, variable) => {
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      runOnce();
+      const before = readFileSync(join(authDir, "credentials.json"), "utf8");
+      const result = runCli(configPath, ["auth", "remove", id], { [variable]: "env-secret" });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(variable);
+      expect(result.stderr).not.toContain("env-secret");
+      expect(readFileSync(join(authDir, "credentials.json"), "utf8")).toBe(before);
+      expect(existsSync(accountFile(join(dir, "state.json"), id, "state"))).toBe(true);
+    });
+  });
+
+  it("discover covers every account", () => {
+    signInAccount(authDir, "twitch", "twitch", { twitch: { authToken: "a" } });
+    signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
+    const result = runCli(configPath, ["discover"]);
+    expect(result.status, result.stderr).toBe(0);
+    const skipped = result.stderr.split("\n").filter((line) => line.includes("skipping"));
+    expect(skipped.map((line) => /\[([a-z0-9-]+)\] disabled/.exec(line)?.[1])).toEqual([
+      "twitch",
+      "twitch-2",
+      "kick",
+    ]);
   });
 });
 
@@ -731,13 +891,18 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
     );
     expect(readFileSync(outputPath, "utf8")).toBe(report);
 
+    // Each account starts with a copy of the previous version's history.
     const ran = runCli(configPath, ["run", "--once", "--log", "error", ...stateArgs], env);
     expect(ran.status, ran.stderr).toBe(0);
-    const restored = readFileSync(sidecar, "utf8");
-    expectRedacted(restored);
-    expect(JSON.parse(restored).length).toBeGreaterThan(secrets.length + 1);
-
+    const before = readFileSync(sidecar, "utf8");
+    for (const id of PLATFORMS) {
+      const restored = readFileSync(accountFile(statePath, id, "diagnostics"), "utf8");
+      expectRedacted(restored);
+      expect(JSON.parse(restored).length).toBeGreaterThan(secrets.length + 1);
+    }
     seedSidecar();
+    expect(readFileSync(sidecar, "utf8")).toBe(before);
+
     const child = spawn(
       process.execPath,
       [CLI_PATH, "serve", "--port", "0", "--config", configPath, ...stateArgs],
@@ -757,7 +922,7 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
         },
         { timeout: 5_000 },
       );
-      const response = await fetch(`${url}/v1/session/messages`, {
+      const response = await fetch(`${url}/v1/accounts/kick/messages`, {
         method: "POST",
         headers: { authorization: `Bearer ${serveToken}`, "content-type": "application/json" },
         body: JSON.stringify({ type: "exportDiagnostics", platform: "kick" }),

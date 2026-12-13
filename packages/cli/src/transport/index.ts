@@ -1,5 +1,13 @@
 import type { Transport } from "../config";
-import type { PlatformCredentials } from "../accountRegistry";
+import { errorMessage } from "@lurkloot/shared/errors";
+import {
+  type Account,
+  loadAccountCredentials,
+  type PlatformCredentials,
+  refreshAccountCredentials,
+  updateSessionCookie,
+} from "../accountRegistry";
+import type { Logger } from "../logger";
 import { TwitchWebIntegrityManager } from "../auth/twitchWebIntegrity";
 import { TWITCH_WEB_CLIENT_ID } from "../twitch";
 import { createHttpTransport } from "./http";
@@ -50,12 +58,7 @@ export async function createTransport(
           authToken: twitch.authToken,
           deviceId: twitch.deviceId ?? "",
           kasadaSessionCookie: twitch.kasadaSessionCookie,
-          // A sign-in since start may have replaced the web session; its
-          // rotated cookie must not be written to the new login.
-          onSessionCookie: (value) => {
-            if (credentials.twitch?.clientId !== TWITCH_WEB_CLIENT_ID) return;
-            options.saveSessionCookie?.(value);
-          },
+          onSessionCookie: options.saveSessionCookie,
         })
       : undefined;
   const backend = impersonationBackendOf(transport);
@@ -64,6 +67,37 @@ export async function createTransport(
     return createHttpTransport(credentials, enabled, webIntegrity);
   }
   return createImpersonateTransport(credentials, enabled, { backend }, webIntegrity);
+}
+
+// The transport of one account, and the credentials object it reads. It has
+// that account's credentials and platform only. The registry is reloaded into
+// the object before each adapter is built, so a sign-in or sign-out made while
+// this runs reaches the engine without a restart.
+export async function createAccountTransport(
+  transport: Transport,
+  authDir: string,
+  { id, platform, signedInAt }: Account,
+  logger: Logger,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ handle: TransportHandle; credentials: PlatformCredentials }> {
+  const credentials = loadAccountCredentials(authDir, id, env);
+  const enabled = { twitch: platform === "twitch", kick: platform === "kick" };
+  const handle = await createTransport(transport, credentials, enabled, {
+    saveSessionCookie: (value) => {
+      try {
+        updateSessionCookie(authDir, id, value, signedInAt);
+      } catch (error) {
+        // The running session keeps the new cookie; only a restart would miss it.
+        logger.warn(`Could not save Twitch's renewed session cookie: ${errorMessage(error)}`, id);
+      }
+    },
+  });
+  return {
+    handle: createCredentialRefreshingTransport(handle, () =>
+      refreshAccountCredentials(credentials, authDir, id, env),
+    ),
+    credentials,
+  };
 }
 
 // Calls `refresh`, which reloads the stored sign-in into the transport's

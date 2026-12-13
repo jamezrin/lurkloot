@@ -3,16 +3,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  accountCredentialHealth,
   credentialAvailabilityOf,
-  readAccounts,
-  removeAccount,
+  loadAccountCredentials,
+  refreshAccountCredentials,
   signOutAccount,
 } from "../src/accountRegistry";
-import {
-  farmCredentialHealth,
-  loadFarmCredentials,
-  refreshFarmCredentials,
-} from "../src/farmTransport";
 import { createCredentialRefreshingTransport } from "../src/transport";
 import { signIn } from "./helpers/accounts";
 import { createHttpTransport } from "../src/transport/http";
@@ -63,10 +59,10 @@ async function probeTwitch(transport: ReturnType<typeof createHttpTransport>) {
 describe("live credentials", () => {
   it("sends a login made after start with its own Client-ID, and drops it after logout", async () => {
     const requests = gqlCapture();
-    const creds = loadFarmCredentials(dir, {});
+    const creds = loadAccountCredentials(dir, "twitch", {});
     const transport = createCredentialRefreshingTransport(
       createHttpTransport(creds, { twitch: true, kick: false }),
-      () => refreshFarmCredentials(creds, dir, {}),
+      () => refreshAccountCredentials(creds, dir, "twitch", {}),
     );
 
     signIn(dir, {
@@ -85,31 +81,16 @@ describe("live credentials", () => {
 
   it("keeps the last good credentials when the store cannot be read", async () => {
     signIn(dir, { kick: { sessionToken: "kick-good" } });
-    const creds = loadFarmCredentials(dir, {});
+    const creds = loadAccountCredentials(dir, "kick", {});
     await writeFile(join(dir, "credentials.json"), "{not json");
-    refreshFarmCredentials(creds, dir, {});
+    refreshAccountCredentials(creds, dir, "kick", {});
     expect(creds.kick?.sessionToken).toBe("kick-good");
   });
 
-  it("follows an account that was removed and signed in again under a new id", () => {
-    signIn(dir, { twitch: { authToken: "old" }, kick: { sessionToken: "kick" } });
-    const creds = loadFarmCredentials(dir, {});
-    removeAccount(dir, "twitch");
-    refreshFarmCredentials(creds, dir, {});
-    expect(creds.twitch?.authToken).toBeUndefined();
-    expect(farmCredentialHealth(dir, {}).twitch.status).toBe("missing_credentials");
-
-    signIn(dir, { twitch: { authToken: "new" } });
-    expect(readAccounts(dir, {}).accounts.map(({ id }) => id)).toEqual(["twitch-2", "kick"]);
-    refreshFarmCredentials(creds, dir, {});
-    expect(creds).toMatchObject({ twitch: { authToken: "new" }, kick: { sessionToken: "kick" } });
-    expect(farmCredentialHealth(dir, {}).twitch).toMatchObject({ present: true, source: "stored" });
-  });
-
   it("lets an SA_* override win over a refreshed store", () => {
-    const creds = loadFarmCredentials(dir, {});
+    const creds = loadAccountCredentials(dir, "twitch", {});
     signIn(dir, { twitch: { authToken: "stored", clientId: TWITCH_SMARTBOX_CLIENT_ID } });
-    refreshFarmCredentials(creds, dir, { SA_TWITCH_AUTH_TOKEN: "fromenv" });
+    refreshAccountCredentials(creds, dir, "twitch", { SA_TWITCH_AUTH_TOKEN: "fromenv" });
     expect(creds.twitch?.authToken).toBe("fromenv");
   });
 
@@ -117,7 +98,7 @@ describe("live credentials", () => {
     signIn(dir, {
       twitch: { authToken: "webtoken", clientId: TWITCH_WEB_CLIENT_ID, deviceId: "d" },
     });
-    const creds = loadFarmCredentials(dir, {});
+    const creds = loadAccountCredentials(dir, "twitch", {});
     const integrity = {
       current: vi.fn(() => undefined),
       ensure: vi.fn(async () => false),
@@ -125,7 +106,7 @@ describe("live credentials", () => {
     gqlCapture();
     const transport = createCredentialRefreshingTransport(
       createHttpTransport(creds, { twitch: true, kick: false }, integrity),
-      () => refreshFarmCredentials(creds, dir, {}),
+      () => refreshAccountCredentials(creds, dir, "twitch", {}),
     );
     signOutAccount(dir, "twitch");
     signIn(dir, {
@@ -136,10 +117,10 @@ describe("live credentials", () => {
     expect(integrity.current).not.toHaveBeenCalled();
   });
 
-  // The engine's pre-probe gate (index.ts, runCredentialAvailability) reads
+  // The engine's pre-probe gate (index.ts) reads
   // the store on every probe.
   it("reports availability from the store as it is now", () => {
-    const availability = () => credentialAvailabilityOf(farmCredentialHealth(dir, {}).kick);
+    const availability = () => credentialAvailabilityOf(accountCredentialHealth(dir, "kick", {}));
     expect(availability()).toEqual({ status: "missing" });
     signIn(dir, { kick: { sessionToken: "k" } });
     expect(availability()).toEqual({ status: "available" });

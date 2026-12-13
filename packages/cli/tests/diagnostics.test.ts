@@ -7,7 +7,6 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { EngineEvent, EventEmitter } from "@lurkloot/shared/events";
-import { farmCredentialHealth } from "../src/farmTransport";
 import { createLogger } from "../src/logger";
 import {
   createDiagnosticsHistory,
@@ -20,7 +19,13 @@ import {
 import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
-import { idleTransport, testStorage } from "./helpers/fakeFarming";
+import {
+  accountFile,
+  accountsOn,
+  idleTransport,
+  loopStorage,
+  noCredentials,
+} from "./helpers/fakeFarming";
 
 let dir: string;
 let statePath: string;
@@ -111,13 +116,17 @@ describe("CLI diagnostics", () => {
     await runLoop({
       statePath,
       settings: DEFAULT_CLI_SETTINGS,
-      transport: idleTransport(),
+      ...accountsOn(idleTransport()),
       logger,
       once: true,
     });
-    const { events } = await loadDiagnostics(historyStore());
+    const { events } = await loadDiagnostics(
+      jsonDocument(accountFile(statePath, "twitch", "diagnostics")),
+    );
     expect(events.some((event) => event.level === "debug")).toBe(true);
-    expect(await readFile(statePath, "utf8")).not.toContain('"events"');
+    expect(await readFile(accountFile(statePath, "twitch", "state"), "utf8")).not.toContain(
+      '"events"',
+    );
   });
 
   it.each(["SIGTERM", "stdin EOF"])("persists the last teardown diagnostic on %s", async (stop) => {
@@ -138,14 +147,14 @@ describe("CLI diagnostics", () => {
     });
     const running = serveLoop({
       binding: { host: "127.0.0.1", port: 0 },
-      describeCredentials: () => farmCredentialHealth(dir, {}),
+      describeCredentials: noCredentials,
       appRoot: null,
       exitWithInput: input,
       settings: DEFAULT_CLI_SETTINGS,
       statePath,
-      storage: testStorage({ diagnostics: historyStore() }),
+      storage: loopStorage({ diagnostics: historyStore() }, "kick"),
       checkCredentialAvailability: async () => ({ status: "available" }),
-      transport,
+      ...accountsOn(transport, ["kick"]),
       logger,
     });
     try {

@@ -4,9 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import yargs, { type Argv, type ArgumentsCamelCase, type CommandModule } from "yargs";
 import { hideBin } from "yargs/helpers";
-import { PLATFORMS, type DropCampaign, type Platform } from "@lurkloot/shared/models";
-import type { EngineEvent } from "@lurkloot/shared/events";
-import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
+import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 import {
   assertExportOutputPath,
   loadConfig,
@@ -35,22 +33,28 @@ import {
   accountIdFor,
   assertAccountsReadable,
   credentialAvailabilityOf,
+  farmAccounts,
   hasKickAuth,
   hasTwitchAuth,
   loadAccountCredentials,
   readAccounts,
+  recordIdentity,
+  removeAccount,
+  removedAt,
   signOutAccount,
+  supplyingVariable,
   type Account,
+  type PlatformCredentials,
 } from "./accountRegistry";
-import { createFarmTransport, farmCredentialHealth, loadFarmCredentials } from "./farmTransport";
-import { signInBackendOf, type EnabledPlatforms } from "./transport";
-import { runLoop } from "./runtime/run";
+import { createAccountTransport, signInBackendOf } from "./transport";
+import { discoverAccounts } from "./runtime/discover";
+import { runLoop, type RunOptions } from "./runtime/run";
 import {
   diagnosticCredentialValues,
   exportCliDiagnostics,
   loadDiagnostics,
 } from "./runtime/diagnostics";
-import { openRuntimeReader } from "./runtimeStorage";
+import { deleteAccountDocuments, openRuntimeReader } from "./runtimeStorage";
 import { serveLoop } from "./runtime/serve";
 import {
   DEFAULT_SERVE_HOST,
@@ -59,13 +63,11 @@ import {
   SERVE_TOKEN_ENV,
   ServeConfigError,
 } from "./runtime/controlPlane";
-import { formatDiscoveredCampaign } from "./runtime/status";
 import { importCredentials } from "./auth/importCredentials";
 import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
 import { createLogger, tolerateClosedReader } from "./logger";
-import { reportCliEvents } from "./events";
 import { toEngineSettings } from "./settings";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -85,13 +87,6 @@ function resolveTransport(config: CliConfig, override?: string): Transport {
   // yargs `choices` already rejects bad values, but discover/run can also fall
   // back to the configured transport when none is passed.
   return (override as Transport | undefined) ?? config.transport;
-}
-
-function enabledPlatforms(config: CliConfig): EnabledPlatforms {
-  return {
-    twitch: config.settings.platform.twitch.enabled,
-    kick: config.settings.platform.kick.enabled,
-  };
 }
 
 // The notification channel fields the environment sets (such as
@@ -124,13 +119,61 @@ function statePath(stateArg: string | undefined, config: CliConfig): string {
   return join(dirname(config.configPath), "state.json");
 }
 
-// Re-reads the file/env credential store on each probe and reports
-// availability to the engine's pre-probe gate. The transport reads the same
-// store again before each adapter is built (createCredentialRefreshingTransport),
-// so a login mid-run is used, not only noticed. Never
-// inspects browser cookies and never returns a credential value.
-function runCredentialAvailability(authDir: string, platform: Platform) {
-  return credentialAvailabilityOf(farmCredentialHealth(authDir)[platform]);
+// Whether the sign-ins can be read; false after printing why not, so a command
+// stops with exit code 1 before it opens or starts anything.
+function accountsReadableOrExit(authDir: string): boolean {
+  try {
+    assertAccountsReadable(authDir);
+    return true;
+  } catch (error) {
+    process.stderr.write(`${errorMessage(error)}\n`);
+    process.exitCode = 1;
+    return false;
+  }
+}
+
+// What `run` and `serve` farm: every account of the registry, each with a
+// transport of its own credentials.
+function accountOptions(
+  { authDir }: CliConfig,
+  transport: Transport,
+  logger: ReturnType<typeof createLogger>,
+): {
+  options: Pick<
+    RunOptions,
+    | "readAccounts"
+    | "removedAt"
+    | "recordIdentity"
+    | "createTransport"
+    | "checkCredentialAvailability"
+  >;
+  credentialValues: () => Array<string | undefined>;
+} {
+  // Every account's credentials, and the object its transport keeps current. A
+  // diagnostic of one account must not show another's either.
+  const credentials = new Map<string, PlatformCredentials>();
+  for (const { id } of farmAccounts(authDir).accounts)
+    credentials.set(id, loadAccountCredentials(authDir, id));
+  return {
+    options: {
+      readAccounts: () => farmAccounts(authDir),
+      removedAt: (id) => removedAt(authDir, id),
+      recordIdentity: (id, identity) => recordIdentity(authDir, id, identity),
+      createTransport: async (account) => {
+        const made = await createAccountTransport(transport, authDir, account, logger);
+        credentials.set(account.id, made.credentials);
+        return made.handle;
+      },
+      // Re-reads the file/env credential store on each probe and reports
+      // availability to the engine's pre-probe gate. The transport reads the
+      // same store again before each adapter is built, so a login mid-run is
+      // used, not only noticed. Never inspects browser cookies and never
+      // returns a credential value.
+      checkCredentialAvailability: async ({ id }) =>
+        credentialAvailabilityOf(accountCredentialHealth(authDir, id)),
+    },
+    credentialValues: () => [...credentials.values()].flatMap(diagnosticCredentialValues),
+  };
 }
 
 const validateConfigCommand: CommandModule = {
@@ -217,6 +260,14 @@ const configCommand: CommandModule = {
   },
 };
 
+// The credentials of every account, and of the bare ids, which the SA_*
+// variables still supply after a failed lookup.
+function storedCredentialValues(authDir: string): Array<string | undefined> {
+  const ids = new Set<string>(PLATFORMS);
+  for (const { id } of readAccounts(authDir).accounts) ids.add(id);
+  return [...ids].flatMap((id) => diagnosticCredentialValues(loadAccountCredentials(authDir, id)));
+}
+
 const diagnosticsCommand: CommandModule = {
   command: "diagnostics",
   describe: "Export recent farming diagnostics",
@@ -241,7 +292,7 @@ const diagnosticsCommand: CommandModule = {
           const path = statePath(argv.state, config);
           const secrets = [
             process.env[SERVE_TOKEN_ENV]?.trim(),
-            ...diagnosticCredentialValues(loadFarmCredentials(config.authDir)),
+            ...storedCredentialValues(config.authDir),
             ...notificationSecrets(config.settings.notifications),
             ...notificationEnvSecrets(),
           ];
@@ -284,7 +335,7 @@ const diagnosticsCommand: CommandModule = {
 
 const discoverCommand: CommandModule = {
   command: "discover",
-  describe: "Run one discovery pass per enabled platform",
+  describe: "Run one discovery pass per account of the enabled platforms",
   builder: (y) =>
     y.option("transport", {
       type: "string",
@@ -295,32 +346,15 @@ const discoverCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const enabled = enabledPlatforms(config);
-    const { handle } = await createFarmTransport(transport, config.authDir, enabled, logger);
-    try {
-      for (const platform of PLATFORMS) {
-        if (!enabled[platform]) {
-          logger.info("disabled in config — skipping", platform);
-          continue;
-        }
-        const events: EngineEvent[] = [];
-        const emit = (event: EngineEvent) => events.push(event);
-        const { adapter } = handle.createAdapter(platform, emit, toEngineSettings(config.settings));
-        try {
-          await discoverPlatform(
-            platform,
-            adapter,
-            logger,
-            config.settings.platform[platform].subscribedRewardMarks ?? [],
-          );
-        } finally {
-          adapter.flushRouteDiagnostics?.(emit);
-          await reportCliEvents(events, logger);
-        }
-      }
-    } finally {
-      await handle.dispose();
-    }
+    if (!accountsReadableOrExit(config.authDir)) return;
+    const complete = await discoverAccounts({
+      accounts: farmAccounts(config.authDir).accounts,
+      settings: config.settings,
+      logger,
+      createTransport: async (account) =>
+        (await createAccountTransport(transport, config.authDir, account, logger)).handle,
+    });
+    if (!complete) process.exitCode = 1;
   },
 };
 
@@ -346,28 +380,22 @@ const runCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const { handle, credentials } = await createFarmTransport(
-      transport,
-      config.authDir,
-      enabledPlatforms(config),
-      logger,
-    );
+    if (!accountsReadableOrExit(config.authDir)) return;
+    const { options, credentialValues } = accountOptions(config, transport, logger);
     await runLoop({
       notificationEnv,
       configPath: config.configPath,
       settings: config.settings,
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
-      transport: handle,
+      ...options,
       logger,
       once: Boolean(argv.once),
       diagnosticSecrets: () => [
         process.env[SERVE_TOKEN_ENV]?.trim(),
-        ...diagnosticCredentialValues(credentials),
+        ...credentialValues(),
         ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
-      checkCredentialAvailability: async (platform) =>
-        runCredentialAvailability(config.authDir, platform),
     });
   },
 };
@@ -435,28 +463,22 @@ const serveCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const { handle, credentials } = await createFarmTransport(
-      transport,
-      config.authDir,
-      enabledPlatforms(config),
-      logger,
-    );
+    if (!accountsReadableOrExit(config.authDir)) return;
+    const { options, credentialValues } = accountOptions(config, transport, logger);
     await serveLoop({
       binding,
       configPath: config.configPath,
       settings: config.settings,
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
-      transport: handle,
+      ...options,
       logger,
-      checkCredentialAvailability: async (platform) =>
-        runCredentialAvailability(config.authDir, platform),
       diagnosticSecrets: () => [
-        ...diagnosticCredentialValues(credentials),
+        ...credentialValues(),
         ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
       notificationEnv,
-      describeCredentials: () => farmCredentialHealth(config.authDir),
+      describeCredentials: ({ id }) => accountCredentialHealth(config.authDir, id),
       auth: { authDir: config.authDir, kickSignInBackend: signInBackendOf(transport) },
       serverPreferences: argv.serverPreferences === true || config.uiPreferences === "server",
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
@@ -563,6 +585,68 @@ function describeAccount(authDir: string, { id, platform, login }: Account) {
   };
 }
 
+const authRemoveCommand: CommandModule = {
+  command: "remove <id>",
+  describe: "Remove an account: its sign-in and its stored data",
+  builder: (y) =>
+    y
+      .positional("id", {
+        type: "string",
+        describe: "Account id, as `auth status` prints it",
+        demandOption: true,
+      })
+      .option("state", {
+        type: "string",
+        describe: "State file used by run or serve (default: <configDir>/state.json)",
+      }),
+  handler: async (argv) => {
+    const logger = loggerOf(argv);
+    const config = configOf(argv, logger);
+    const { authDir, configPath } = config;
+    const id = String(argv.id);
+    const refuse = (message: string) => {
+      process.stderr.write(`${message}\n`);
+      process.exitCode = 1;
+    };
+    if (!accountsReadableOrExit(authDir)) return;
+    const ids = readAccounts(authDir).accounts.map((account) => account.id);
+    if (!ids.includes(id)) {
+      refuse(
+        ids.length > 0
+          ? `There is no account ${id}. The accounts are: ${ids.join(", ")}`
+          : `There is no account ${id}: there are no accounts`,
+      );
+      return;
+    }
+    const variable = supplyingVariable(id);
+    if (variable) {
+      refuse(
+        `${variable} supplies the account ${id}, so it cannot be removed. Unset the variable first`,
+      );
+      return;
+    }
+    // First, so no failure below leaves the account signed in.
+    removeAccount(authDir, id);
+    const path = statePath(argv.state as string | undefined, config);
+    try {
+      const deleted = await deleteAccountDocuments(config.storage ?? "json", path, configPath, id);
+      logger.info(
+        deleted
+          ? `Removed the account ${id} and the data stored for it beside ${path}`
+          : `Removed the account ${id}; there was no stored data for it beside ${path}`,
+        "auth",
+      );
+    } catch (error) {
+      logger.info(`Removed the account ${id}`, "auth");
+      logger.warn(
+        `Could not delete the stored data of ${id}: ${errorMessage(error)}. Lurkloot deletes it when it next runs with this state file`,
+        "auth",
+      );
+    }
+    logger.info(`The settings in ${configPath} stay as they are`, "auth");
+  },
+};
+
 const authCommand: CommandModule = {
   command: "auth",
   describe: "Manage stored credentials",
@@ -609,37 +693,13 @@ const authCommand: CommandModule = {
           process.stdout.write(`${JSON.stringify({ authDir, accounts }, null, 2)}\n`);
         },
       })
-      .demandCommand(1, "Specify an auth subcommand (import | twitch | kick | status)")
+      .command(authRemoveCommand)
+      .demandCommand(1, "Specify an auth subcommand (import | twitch | kick | status | remove)")
       .strict(),
   handler: () => {
     /* a subcommand always runs; see demandCommand above */
   },
 };
-
-async function discoverPlatform(
-  platform: Platform,
-  adapter: { refreshCampaigns(): Promise<DropCampaign[]> },
-  logger: ReturnType<typeof createLogger>,
-  subscriptionMarks: readonly string[],
-): Promise<void> {
-  try {
-    const campaigns = await adapter.refreshCampaigns();
-    logger.info(`discovered ${campaigns.length} campaign(s)`, platform);
-    for (const campaign of campaigns.slice(0, 20)) {
-      for (const line of formatDiscoveredCampaign(campaign, subscriptionMarks))
-        logger.info(line, platform);
-    }
-  } catch (error) {
-    if (error instanceof KickWafBlockedError) {
-      logger.warn(
-        `Cloudflare WAF blocked the request. Use the "impersonate" transport to reach Kick without a browser. (${error.message})`,
-        platform,
-      );
-      return;
-    }
-    logger.error(errorMessage(error), platform);
-  }
-}
 
 function buildCli(argv: string[]): Argv {
   return yargs(argv)

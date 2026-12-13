@@ -1,0 +1,70 @@
+import type { EngineEvent } from "@lurkloot/shared/events";
+import { errorMessage } from "@lurkloot/shared/errors";
+import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
+import type { Account } from "../accountRegistry";
+import { reportCliEvents } from "../events";
+import type { Logger } from "../logger";
+import { type CliSettings, toEngineSettings } from "../settings";
+import type { TransportHandle } from "../transport";
+import { formatDiscoveredCampaign } from "./status";
+
+// `lurkloot discover`: one discovery pass per account, one after another, with
+// each account's lines logged under its id. Resolves with whether every account
+// could try; a pass that finds nothing or is refused is only logged.
+export async function discoverAccounts(options: {
+  accounts: readonly Account[];
+  settings: CliSettings;
+  logger: Logger;
+  createTransport(account: Account): Promise<TransportHandle>;
+}): Promise<boolean> {
+  const { accounts, settings, logger } = options;
+  let complete = true;
+  for (const account of accounts) {
+    const { id, platform } = account;
+    if (!settings.platform[platform].enabled) {
+      logger.info("disabled in config — skipping", id);
+      continue;
+    }
+    try {
+      const transport = await options.createTransport(account);
+      try {
+        await discoverAccount(account, transport, settings, logger);
+      } finally {
+        await transport.dispose();
+      }
+    } catch (error) {
+      logger.error(errorMessage(error), id);
+      complete = false;
+    }
+  }
+  return complete;
+}
+
+async function discoverAccount(
+  { id, platform }: Account,
+  transport: TransportHandle,
+  settings: CliSettings,
+  logger: Logger,
+): Promise<void> {
+  const events: EngineEvent[] = [];
+  const emit = (event: EngineEvent) => events.push(event);
+  const { adapter } = transport.createAdapter(platform, emit, toEngineSettings(settings));
+  try {
+    const campaigns = await adapter.refreshCampaigns();
+    logger.info(`discovered ${campaigns.length} campaign(s)`, id);
+    const marks = settings.platform[platform].subscribedRewardMarks ?? [];
+    for (const campaign of campaigns.slice(0, 20)) {
+      for (const line of formatDiscoveredCampaign(campaign, marks)) logger.info(line, id);
+    }
+  } catch (error) {
+    if (error instanceof KickWafBlockedError) {
+      logger.warn(
+        `Cloudflare WAF blocked the request. Use the "impersonate" transport to reach Kick without a browser. (${error.message})`,
+        id,
+      );
+    } else logger.error(errorMessage(error), id);
+  } finally {
+    adapter.flushRouteDiagnostics?.(emit);
+    await reportCliEvents(events, logger, id);
+  }
+}

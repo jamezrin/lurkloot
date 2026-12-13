@@ -1,4 +1,3 @@
-import { createActivityHistory } from "../src/activityStore";
 import { jsonDocument } from "../src/jsonStorage";
 import { stateSidecarPath } from "../src/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,8 +28,9 @@ import {
 } from "../src/settingsStore";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { createLogger } from "../src/logger";
-import { runLoop, type FarmingController } from "../src/runtime/run";
-import { idleTransport, testStorage } from "./helpers/fakeFarming";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
+import { accountsOn, controllerOf, idleTransport, loopStorage } from "./helpers/fakeFarming";
 
 // One changed value for every key the CLI schema holds. The completeness test
 // below fails when a CLI key is added without an entry here.
@@ -714,18 +714,16 @@ describe("store boundaries", () => {
     const running = runLoop({
       settings: loadConfig(configPath).settings,
       statePath: join(dir, "state.json"),
-      storage: testStorage({
-        activityHistory: createActivityHistory(
-          jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),
-        ),
+      storage: loopStorage({
+        activity: jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),
         diagnostics: jsonDocument(stateSidecarPath(join(dir, "state.json"), "diagnostics")),
       }),
-      transport: idleTransport(),
+      ...accountsOn(idleTransport()),
       logger: { ...createLogger("error"), log: () => {}, error: () => {} },
       checkCredentialAvailability: async () => ({ status: "available" }),
       // Only to reach the controller; `run` itself starts no host.
       startHost: async (started) => {
-        controller = started;
+        controller = controllerOf(started);
         return { close: async () => {} };
       },
     });
@@ -735,7 +733,11 @@ describe("store boundaries", () => {
         controller!.handleMessage({ type: "saveSettings", settingsPatch: { autoClaim: false } }),
       ).rejects.toThrow(/applySettingsPatch/);
       await expect(
-        controller!.handleMessage({ type: "setPlatformEnabled", platform: "kick", enabled: false }),
+        controller!.handleMessage({
+          type: "setPlatformEnabled",
+          platform: "twitch",
+          enabled: false,
+        }),
       ).rejects.toThrow(/applySettingsPatch/);
     } finally {
       process.emit("SIGTERM");

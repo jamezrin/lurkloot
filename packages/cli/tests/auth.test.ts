@@ -4,8 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { importCredentials, readCredentialBlob } from "../src/auth/importCredentials";
 import { readAccounts, removeAccount } from "../src/accountRegistry";
-import { loadFarmCredentials } from "../src/farmTransport";
-import { signIn } from "./helpers/accounts";
+import { signIn, storedCredentials } from "./helpers/accounts";
 import {
   parseTwitchRedirect,
   twitchAndroidAuthorizeUrl,
@@ -86,11 +85,11 @@ describe("importCredentials", () => {
     signIn(dir, { twitch: { authToken: "keep" } });
     const blob = await writeExport({ twitch: { deviceId: "d" }, kick: { sessionToken: "kk" } });
     importCredentials(dir, blob, {});
-    expect(loadFarmCredentials(dir, {})).toMatchObject({
+    expect(storedCredentials(dir, {})).toMatchObject({
       twitch: { authToken: "keep" },
       kick: { sessionToken: "kk" },
     });
-    expect(loadFarmCredentials(dir, {}).twitch?.deviceId).toBeUndefined();
+    expect(storedCredentials(dir, {}).twitch?.deviceId).toBeUndefined();
   });
 
   it("refuses a credential that is not text, which would spoil the file", async () => {
@@ -110,7 +109,7 @@ describe("importCredentials", () => {
   it("loads a rotated Kasada cookie even when an old environment seed is present", () => {
     signIn(dir, { twitch: { kasadaSessionCookie: "rotated-seed" } });
     expect(
-      loadFarmCredentials(dir, { SA_TWITCH_KASADA_SESSION_COOKIE: "stale-seed" }).twitch
+      storedCredentials(dir, { SA_TWITCH_KASADA_SESSION_COOKIE: "stale-seed" }).twitch
         ?.kasadaSessionCookie,
     ).toBe("rotated-seed");
   });
@@ -131,7 +130,7 @@ describe("importCredentials", () => {
       }),
     );
     const result = importCredentials(dir, blob);
-    const creds = loadFarmCredentials(dir, {});
+    const creds = storedCredentials(dir, {});
     expect(result.ignoredTwitch).toBe(false);
     expect(creds.twitch).toEqual({
       authToken: "web-token",
@@ -151,7 +150,7 @@ describe("importCredentials", () => {
       }),
     );
     const result = importCredentials(dir, blob);
-    const creds = loadFarmCredentials(dir, {});
+    const creds = storedCredentials(dir, {});
     expect(creds.twitch?.authToken).toBeUndefined();
     expect(creds.kick?.sessionToken).toBe("kk");
     expect(result.ignoredTwitch).toBe(true);
@@ -448,7 +447,7 @@ describe("twitch browser login", () => {
       fetchImpl,
     );
 
-    const stored = loadFarmCredentials(dir, {});
+    const stored = storedCredentials(dir, {});
     expect(stored.twitch).toEqual({ authToken: "newtoken123", clientId: ANDROID });
     expect(stored.kick).toEqual({ sessionToken: "kick-token" });
     expect(readAccounts(dir, {}).accounts[0]).toMatchObject({
@@ -478,6 +477,6 @@ describe("twitch browser login", () => {
       ),
     ).rejects.toThrow(/HTTP 401/);
 
-    expect(loadFarmCredentials(dir, {}).twitch?.authToken).toBe("keep-me");
+    expect(storedCredentials(dir, {}).twitch?.authToken).toBe("keep-me");
   });
 });

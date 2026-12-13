@@ -7,23 +7,15 @@ import {
 } from "node:http";
 import { isIP, isIPv4, isIPv6, type AddressInfo } from "node:net";
 import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
-import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import { InvalidActivityCursorError } from "@lurkloot/shared/activityHistory";
-import { PLATFORMS, type EngineSettings, type Platform } from "@lurkloot/shared/models";
-import type {
-  ControlPlaneErrorBody,
-  ControlPlaneErrorCode,
-  MessageAnswer,
-  SessionPlatformView,
-  SessionView,
-} from "@lurkloot/shared/controlPlane";
+import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
+import type { ControlPlaneErrorBody, ControlPlaneErrorCode } from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
-  type NotificationChannelId,
 } from "@lurkloot/shared/notificationChannels";
-import type { LocalCredentialHealth } from "../accountRegistry";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
@@ -34,10 +26,10 @@ import {
   type TrustedNetworks,
 } from "./trustedNetworks";
 
-// `lurkloot serve`'s local HTTP control plane (#975). It carries the popup's
-// own RuntimeMessage contract to the farming controller, behind a loopback
-// bind, an optional bearer token and a Host check. It never reads credentials:
-// the session view is built from safe health fields only.
+// `lurkloot serve`'s local HTTP control plane (#975): the binding, the Host,
+// Origin and token checks, the routing, and the checks of the popup's own
+// RuntimeMessage contract. What a route answers belongs to its module:
+// accountRoutes.ts, controlPlaneAuth.ts and preferences.ts.
 
 export const SERVE_TOKEN_ENV = "LURKLOOT_SERVE_TOKEN";
 export const SERVE_TRUSTED_NETWORKS_ENV = "LURKLOOT_SERVE_TRUSTED_NETWORKS";
@@ -47,9 +39,6 @@ export const DEFAULT_SERVE_PORT = 8420;
 // A token guarding a non-loopback bind must not be guessable.
 const MIN_SERVE_TOKEN_LENGTH = 16;
 const MAX_REQUEST_BODY_BYTES = 64 * 1024;
-// One process serves one account; the id lets a later multi-account host add
-// sessions without changing the protocol.
-const DEFAULT_SESSION_ID = "default";
 
 interface MessageTraits {
   // Names a platform, which must be twitch or kick.
@@ -209,65 +198,22 @@ export function resolveServeBinding(input: {
   return { host, port, ...(token ? { token } : {}), ...(trusted ? { trustedNetworks } : {}) };
 }
 
-export type NotificationEnvironmentFields = Partial<
-  Record<NotificationChannelId, readonly string[]>
->;
-
-// Picks named safe fields only, so nothing added to the snapshot or the
-// credential reading later can leak through the session view.
-export function buildSessionView(input: {
-  id?: string;
-  version: string;
-  snapshot: RuntimeSnapshot<EngineSettings>;
-  credentials: Record<Platform, LocalCredentialHealth>;
-  notificationEnvironmentFields?: NotificationEnvironmentFields;
-}): SessionView {
-  const view = (platform: Platform): SessionPlatformView => {
-    const live = input.snapshot.state.authHealth[platform];
-    const local = input.credentials[platform];
-    return {
-      enabled: input.snapshot.settings.platform[platform].enabled,
-      auth: {
-        status: live.status,
-        ...(live.reasonCode ? { reasonCode: live.reasonCode } : {}),
-        ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
-        credential: { present: local.present, source: local.source, status: local.status },
-      },
-    };
-  };
-  return {
-    id: input.id ?? DEFAULT_SESSION_ID,
-    version: input.version,
-    platforms: { twitch: view("twitch"), kick: view("kick") },
-    notificationChannels: Object.fromEntries(
-      NOTIFICATION_CHANNEL_IDS.map((id) => [
-        id,
-        { environmentFields: [...(input.notificationEnvironmentFields?.[id] ?? [])] },
-      ]),
-    ) as SessionView["notificationChannels"],
-  };
-}
-
-// A route a feature module adds beside the built-in ones, such as the sign-in
-// routes. It runs behind the same Host, Origin and token guard; a POST body is
-// read with the same content-type requirement and size limit before the
-// handler runs (an empty body reads as {}).
+// A route a feature module adds, such as the sign-in routes. It runs behind the
+// same Host, Origin and token guard; a POST body is read with the same
+// content-type requirement and size limit before the handler runs (an empty
+// body reads as {}). A path segment written `:name` takes any value, and `params`
+// has it decoded. The first route whose path matches wins, so one with a fixed
+// segment goes before one with a `:name` in its place.
 export interface ControlPlaneRoute {
   method: "GET" | "POST" | "DELETE";
   path: string;
-  handle(body: unknown): Promise<{ status?: number; body: unknown }>;
+  handle(
+    body: unknown,
+    params: Readonly<Record<string, string>>,
+  ): Promise<{ status?: number; body: unknown }>;
 }
 
 export interface ControlPlaneOptions extends ServeBinding {
-  // True when handleMessage answers the activity messages from a history. A
-  // host without one refuses them as unsupported.
-  activityHistory?: boolean;
-  // True when the settings store applies and saves a patch (serve's config-file
-  // store, #1000). A host without one refuses the settings messages with
-  // settings_read_only.
-  settingsWritable?: boolean;
-  handleMessage(message: ControlPlaneMessage): Promise<unknown>;
-  describeSession(): Promise<SessionView>;
   logger: Logger;
   maxBodyBytes?: number;
   routes?: readonly ControlPlaneRoute[];
@@ -406,11 +352,33 @@ function sendError(response: ServerResponse, error: RequestError): void {
   sendJson(response, error.status, body, error.headers);
 }
 
-const ROUTES: Record<string, "GET" | "POST"> = {
-  "/v1/health": "GET",
-  "/v1/session": "GET",
-  "/v1/session/messages": "POST",
+const HEALTH_ROUTE: ControlPlaneRoute = {
+  method: "GET",
+  path: "/v1/health",
+  handle: async () => ({ body: { status: "ok" } }),
 };
+
+// The `:name` segments of a path, or undefined when it does not match.
+function matchPath(pattern: string, path: string): Record<string, string> | undefined {
+  const names = pattern.split("/");
+  const segments = path.split("/");
+  if (names.length !== segments.length) return undefined;
+  const params: Array<[string, string]> = [];
+  for (const [index, name] of names.entries()) {
+    const segment = segments[index]!;
+    if (!name.startsWith(":")) {
+      if (name !== segment) return undefined;
+      continue;
+    }
+    if (!segment) return undefined;
+    try {
+      params.push([name.slice(1), decodeURIComponent(segment)]);
+    } catch {
+      return undefined;
+    }
+  }
+  return Object.fromEntries(params);
+}
 
 function requestPath(request: IncomingMessage): string {
   try {
@@ -462,16 +430,12 @@ function readBody(request: IncomingMessage, limit: number): Promise<string> {
 
 // A JSON content type forces a CORS preflight, which fails with no CORS
 // headers, so a cross-site form or text/plain POST never gets here.
-async function readJsonBody(
-  request: IncomingMessage,
-  limit: number,
-  allowEmpty = false,
-): Promise<unknown> {
+async function readJsonBody(request: IncomingMessage, limit: number): Promise<unknown> {
   const contentType = request.headers["content-type"] ?? "";
   if (!/^application\/json\s*(;|$)/i.test(contentType))
     throw new RequestError(415, "unsupported_media_type", "Send application/json");
   const text = await readBody(request, limit);
-  if (allowEmpty && !text.trim()) return {};
+  if (!text.trim()) return {};
   try {
     return JSON.parse(text);
   } catch {
@@ -539,10 +503,10 @@ function messageFieldError(
   }
 }
 
-function parseControlPlaneMessage(
+// Throws a RequestError that says what is wrong.
+export function parseControlPlaneMessage(
   value: unknown,
-  settingsWritable = false,
-  activityHistory = false,
+  settingsWritable: boolean,
 ): ControlPlaneMessage {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new RequestError(400, "invalid_message", "The body must be a JSON object");
@@ -560,12 +524,6 @@ function parseControlPlaneMessage(
     if (typeof platform !== "string" || !PLATFORMS.includes(platform as Platform))
       throw new RequestError(400, "invalid_message", `${type} needs platform twitch or kick`);
   }
-  if ("activityHistory" in SUPPORTED_MESSAGES[type] && !activityHistory)
-    throw new RequestError(
-      422,
-      "unsupported_message",
-      `Message type ${JSON.stringify(type)} needs an activity history, which this host does not keep`,
-    );
   const fieldError = messageFieldError(type, value as Record<string, unknown>);
   if (fieldError) throw new RequestError(400, "invalid_message", fieldError);
   if (SUPPORTED_MESSAGES[type].writesSettings && !settingsWritable)
@@ -583,6 +541,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
   const expectedToken = options.token ? digest(options.token) : undefined;
   const trustedNetworks = options.trustedNetworks ?? NO_TRUSTED_NETWORKS;
   const maxBodyBytes = options.maxBodyBytes ?? MAX_REQUEST_BODY_BYTES;
+  const routes = [HEALTH_ROUTE, ...(options.routes ?? [])];
   let closing = false;
 
   // The app's files are what a browser loads before it can ask for the
@@ -643,44 +602,27 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       return;
     }
     guard(request);
-    const extra = options.routes?.filter((candidate) => candidate.path === path) ?? [];
-    if (extra.length > 0) {
-      const match = extra.find((candidate) => candidate.method === request.method);
-      if (!match) {
-        const allowed = extra.map((candidate) => candidate.method).join(", ");
-        throw new RequestError(405, "method_not_allowed", `This endpoint allows ${allowed}`, {
-          allow: allowed,
-        });
-      }
-      const body =
-        match.method === "POST" ? await readJsonBody(request, maxBodyBytes, true) : undefined;
-      const result = await match.handle(body);
-      sendJson(response, result.status ?? 200, result.body);
-      return;
-    }
-    const method = ROUTES[path];
-    if (!method) throw new RequestError(404, "not_found", "No such endpoint");
-    if (request.method !== method)
-      throw new RequestError(405, "method_not_allowed", `This endpoint requires ${method}`, {
-        allow: method,
-      });
-    if (path === "/v1/health") {
-      sendJson(response, 200, { status: "ok" });
-      return;
-    }
-    if (path === "/v1/session") {
-      sendJson(response, 200, await options.describeSession());
-      return;
-    }
-    const body = await readJsonBody(request, maxBodyBytes);
-    const message = parseControlPlaneMessage(
-      body,
-      options.settingsWritable ?? false,
-      options.activityHistory ?? false,
+    const matches = routes.flatMap((candidate) => {
+      const params = matchPath(candidate.path, path);
+      return params ? [{ candidate, params }] : [];
+    });
+    // The methods of the first path that matches, and not of a later one too.
+    const allowed = matches.filter(
+      ({ candidate }) => candidate.path === matches[0]!.candidate.path,
     );
-    const result = await options.handleMessage(message);
-    const answer: MessageAnswer<unknown> = { result: result ?? null };
-    sendJson(response, 200, answer);
+    if (allowed.length === 0) throw new RequestError(404, "not_found", "No such endpoint");
+    const match = allowed.find(({ candidate }) => candidate.method === request.method);
+    if (!match) {
+      const methods = allowed.map(({ candidate }) => candidate.method).join(", ");
+      throw new RequestError(405, "method_not_allowed", `This endpoint allows ${methods}`, {
+        allow: methods,
+      });
+    }
+    const { candidate, params } = match;
+    const body =
+      candidate.method === "POST" ? await readJsonBody(request, maxBodyBytes) : undefined;
+    const result = await candidate.handle(body, params);
+    sendJson(response, result.status ?? 200, result.body);
   };
 
   const server = createServer((request, response) => {

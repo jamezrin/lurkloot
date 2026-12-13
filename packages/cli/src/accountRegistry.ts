@@ -100,19 +100,33 @@ export function readAccounts(
 
 // The known accounts, plus a signed-out stand-in for a platform with none. It
 // has the id a sign-in would get. A failed lookup adds no stand-in, because it
-// does not say that the platform has no account.
+// does not say that the platform has no account. An account signed in by an SA_*
+// variable comes without the stored name, which may be another user's.
 export function farmAccounts(
   authDir: string,
   env: NodeJS.ProcessEnv = process.env,
 ): AccountsReading {
   const { registry, ...lookup } = lookUp(authDir);
-  const accounts = knownAccounts(registry, env);
+  const accounts = knownAccounts(registry, env).map((account) =>
+    supplyingVariable(account.id, env) === undefined
+      ? account
+      : { ...account, login: undefined, userId: undefined },
+  );
   if (lookup.lookupFailed) return { accounts, ...lookup };
   for (const platform of PLATFORMS) {
     if (accounts.some((account) => account.platform === platform)) continue;
     accounts.push({ id: nextId(registry, platform), platform, recorded: false });
   }
   return { accounts: accounts.sort(byPlatformAndNumber), ...lookup };
+}
+
+// The SA_* variable that signs the account in, if one does.
+export function supplyingVariable(
+  id: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const name = PRIMARY_ENV_KEY[platformOf(id)];
+  return accountEnvironment(id, env)[name] ? name : undefined;
 }
 
 // Throws when the file cannot be used, with a message that names it and says
@@ -193,12 +207,19 @@ export function signInAccount(
   write(authDir, registry);
 }
 
-// Stores Twitch's rotated Kasada cookie. A signed-out account takes none, so a
-// late rotation cannot bring part of the sign-in back.
-export function updateSessionCookie(authDir: string, id: string, value: string): void {
+// Stores Twitch's rotated Kasada cookie, unless the account signed in again
+// since `signedInAt`: the cookie belongs to the earlier sign-in. A signed-out
+// account takes none, so a late rotation cannot bring part of it back.
+export function updateSessionCookie(
+  authDir: string,
+  id: string,
+  value: string,
+  signedInAt?: string,
+): void {
   const registry = readRegistry(authDir);
   const account = registry.accounts.find((candidate) => candidate.id === id);
   if (account?.platform !== "twitch" || !account.credentials) return;
+  if (account.signedInAt !== signedInAt) return;
   if (account.credentials.kasadaSessionCookie === value) return;
   account.credentials.kasadaSessionCookie = value;
   write(authDir, registry);

@@ -10,12 +10,18 @@ import { once } from "node:events";
 import { PassThrough, type Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import type { SchedulerState } from "@lurkloot/shared/models";
-import { farmCredentialHealth } from "../src/farmTransport";
+import { PLATFORMS, type SchedulerState } from "@lurkloot/shared/models";
 import { createLogger } from "../src/logger";
 import { readyLine, serveLoop, type ServeOptions } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
-import { idleTransport, memoryStateStore, testStorage } from "./helpers/fakeFarming";
+import {
+  accountFile,
+  accountsOn,
+  idleTransport,
+  loopStorage,
+  memoryStateStore,
+  noCredentials,
+} from "./helpers/fakeFarming";
 
 // `serve --ready-json` and `serve --exit-with-stdin`, the options a launcher
 // such as the desktop app runs `serve` with (#1023).
@@ -60,19 +66,22 @@ function startServe(overrides: Partial<ServeOptions>) {
   const stateStore = memoryStateStore();
   const save = vi.fn(async (state: SchedulerState) => stateStore.save(state));
   const transport = idleTransport();
+  const accounts = accountsOn(transport);
+  const createTransport = vi.fn(accounts.createTransport);
   const running = serveLoop({
     binding: { host: "127.0.0.1", port: 0 },
     settings: DEFAULT_CLI_SETTINGS,
     statePath: "/nonexistent-lurkloot-state.json",
-    storage: testStorage({ state: { load: stateStore.load, save } }),
-    transport,
+    storage: loopStorage({ state: { load: stateStore.load, save } }),
+    ...accounts,
+    createTransport,
     logger: quiet,
     checkCredentialAvailability: async () => ({ status: "available" }),
-    describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
+    describeCredentials: noCredentials,
     appRoot: null,
     ...overrides,
   });
-  return { running, save, transport };
+  return { running, save, transport, createTransport };
 }
 
 describe("serve launcher options", () => {
@@ -262,7 +271,7 @@ describe("serve launcher options", () => {
     const output = new PassThrough();
     const written = collect(output);
     let port = 0;
-    const { running, transport } = startServe({
+    const { running, createTransport } = startServe({
       readyOutput: output,
       exitWithInput: input,
       onListening: (address) => {
@@ -270,7 +279,8 @@ describe("serve launcher options", () => {
       },
     });
     await running;
-    expect(transport.dispose).toHaveBeenCalledTimes(1);
+    // It stops before any account gets a transport.
+    expect(createTransport).not.toHaveBeenCalled();
     expect(written.text()).toBe("");
     expect(port).toBe(0);
   });
@@ -286,7 +296,7 @@ describe("serve launcher options", () => {
     const stateStore = memoryStateStore();
     const { running, transport } = startServe({
       exitWithInput: input,
-      storage: testStorage({
+      storage: loopStorage({
         state: {
           load: stateStore.load,
           save: async (state) => {
@@ -337,7 +347,7 @@ describe("serve launcher options", () => {
     const order: string[] = [];
     const { running, transport } = startServe({
       exitWithInput: input,
-      storage: testStorage({
+      storage: loopStorage({
         state: {
           load,
           save: async (next) => {
@@ -506,10 +516,17 @@ async function spawnServe(
   return { child, dir, stdout: collect(child.stdout), stderr: collect(child.stderr), exited, stop };
 }
 
-// The state file is whole: it parses, and no temporary write is left behind.
+// With no sign-in, each platform has a stand-in account with its own state.
+const savedState = (dir: string, id: string) => accountFile(join(dir, "state.json"), id, "state");
+
+// The state files are whole: they parse, and no temporary write is left behind.
 function expectStateSaved(dir: string): void {
-  expect(() => JSON.parse(readFileSync(join(dir, "state.json"), "utf8"))).not.toThrow();
-  expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+  for (const id of PLATFORMS) {
+    const text = readFileSync(savedState(dir, id), "utf8");
+    expect(() => JSON.parse(text)).not.toThrow();
+  }
+  const names = readdirSync(dir, { recursive: true, encoding: "utf8" });
+  expect(names.filter((name) => name.endsWith(".tmp"))).toEqual([]);
 }
 
 describe("lurkloot serve under a launcher", () => {
@@ -520,7 +537,7 @@ describe("lurkloot serve under a launcher", () => {
       try {
         await vi.waitFor(() => expect(readyUrl(stdout.text())).toBeDefined(), { timeout: 10000 });
         const url = readyUrl(stdout.text())!;
-        expect(await (await fetch(new URL("v1/session", url))).json()).not.toHaveProperty(
+        expect(await (await fetch(new URL("v1/accounts", url))).json()).not.toHaveProperty(
           "serverPreferences",
         );
         expect((await fetch(new URL("v1/preferences", url))).status).toBe(404);
@@ -535,7 +552,7 @@ describe("lurkloot serve under a launcher", () => {
     try {
       await vi.waitFor(() => expect(readyUrl(stdout.text())).toBeDefined(), { timeout: 10000 });
       const url = readyUrl(stdout.text())!;
-      const session = await fetch(new URL("v1/session", url));
+      const session = await fetch(new URL("v1/accounts", url));
       expect(await session.json()).toMatchObject({ serverPreferences: true });
       const changes = [{ language: "es" }, { sidebar: "collapsed" }];
       const replies = await Promise.all(
@@ -562,7 +579,8 @@ describe("lurkloot serve under a launcher", () => {
         expect((await store.preferences.read())?.value).toEqual(
           Object.assign({ version: 1 }, ...changes),
         );
-        expect((await store.state.load()).sessions.twitch).toBeDefined();
+        expect(await store.accountIds()).toEqual(["kick", "twitch"]);
+        expect(await store.account("twitch").state.load()).toHaveProperty("sessions.twitch");
       } finally {
         await store.close();
       }
@@ -580,9 +598,12 @@ describe("lurkloot serve under a launcher", () => {
       const url = readyUrl(stdout.text())!;
       expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
       expect(await getStatus(url)).toBe(200);
-      await vi.waitFor(() => expect(existsSync(join(dir, "state.json"))).toBe(true), {
-        timeout: 5_000,
-      });
+      await vi.waitFor(
+        () => expect(PLATFORMS.every((id) => existsSync(savedState(dir, id)))).toBe(true),
+        {
+          timeout: 5_000,
+        },
+      );
       child.stdin!.end();
       expect(await within(exited, 10_000, "exit")).toEqual({ code: 0, signal: null });
       expectStateSaved(dir);
@@ -603,9 +624,12 @@ describe("lurkloot serve under a launcher", () => {
       await vi.waitFor(() => expect(readyUrl(stdout.text())).toBeDefined(), {
         timeout: 10_000,
       });
-      await vi.waitFor(() => expect(existsSync(join(dir, "state.json"))).toBe(true), {
-        timeout: 5_000,
-      });
+      await vi.waitFor(
+        () => expect(PLATFORMS.every((id) => existsSync(savedState(dir, id)))).toBe(true),
+        {
+          timeout: 5_000,
+        },
+      );
       child.stdout.destroy();
       child.stderr.destroy();
       child.stdin!.end();

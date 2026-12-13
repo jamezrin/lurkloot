@@ -6,12 +6,10 @@ import type {
   DeviceLoginStatus,
   DeviceLoginView,
   LogoutAnswer,
-  PlatformAuthView,
-  SessionAuthAnswer,
-  SessionView,
 } from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
+  type Account,
   accountCredentialHealth,
   accountIdFor,
   signInAccount,
@@ -35,7 +33,9 @@ import {
 } from "../auth/twitchBrowserLogin";
 import { startTwitchDeviceLogin } from "../auth/twitchDeviceFlow";
 import type { Logger } from "../logger";
+import { requireAccount } from "./accountRoutes";
 import { RequestError, type ControlPlaneRoute } from "./controlPlane";
+import type { Supervisor } from "./supervisor";
 
 // `serve`'s sign-in routes (#978). They run the CLI's own login flows (the
 // modules in src/auth/), never a new credential path, and write the same
@@ -60,8 +60,9 @@ export interface AuthFlowsOptions {
   startDeviceLogin?: Partial<Record<Platform, (signal: AbortSignal) => Promise<DeviceLoginFlow>>>;
   sleep?: Sleep;
   now?: () => number;
-  // Called after the store changed (sign-in or logout), e.g. to request a tick.
-  onCredentialsChanged?: (platform: Platform) => void;
+  // Called after the store changed (sign-in or logout), with the account it
+  // changed for, e.g. to have that account ticked.
+  onCredentialsChanged?: (accountId: string) => void;
 }
 
 interface FlowRecord {
@@ -75,7 +76,7 @@ export interface AuthFlows {
   startDeviceLogin(platform: Platform): Promise<DeviceLoginView>;
   cancelDeviceLogin(platform: Platform): Promise<DeviceLoginView | null>;
   completeTwitchBrowserLogin(address: string): Promise<BrowserLoginAnswer>;
-  logout(platform: Platform): Promise<LogoutAnswer>;
+  logout(account: Pick<Account, "id" | "platform">): Promise<LogoutAnswer>;
   close(): Promise<void>;
 }
 
@@ -99,9 +100,8 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       ?? (() => startKickDeviceLogin({ backend: options.kickSignInBackend })),
   };
 
-  const environmentOverride = (platform: Platform) =>
-    // The SA_* variables belong to the account with the bare id.
-    accountCredentialHealth(authDir, platform, env).source === "environment";
+  const environmentOverride = (accountId: string) =>
+    accountCredentialHealth(authDir, accountId, env).source === "environment";
 
   // The cause names a file on the host, so it goes to the log only.
   const storeError = (message: string, error: unknown): RequestError => {
@@ -109,9 +109,9 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
     return new RequestError(500, "internal_error", message);
   };
 
-  const changed = (platform: Platform) => {
+  const changed = (accountId: string) => {
     try {
-      options.onCredentialsChanged?.(platform);
+      options.onCredentialsChanged?.(accountId);
     } catch (error) {
       logger.warn(errorMessage(error), "serve");
     }
@@ -147,17 +147,18 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         finish(record, "cancelled");
         return;
       }
+      let accountId: string;
       try {
         // The account is looked up now, not when the flow started: it may have
         // been removed since.
-        const id = accountIdFor(authDir, platform, env);
-        signInAccount(authDir, id, platform, flow.credentials(token), undefined, env);
+        accountId = accountIdFor(authDir, platform, env);
+        signInAccount(authDir, accountId, platform, flow.credentials(token), undefined, env);
       } catch (error) {
         throw storeError(SIGN_IN_NOT_SAVED, error);
       }
       finish(record, "approved");
       logger.info(`${PLATFORM_LABEL[platform]} device login complete; token saved`, "serve");
-      changed(platform);
+      changed(accountId);
     } catch (error) {
       if (signal.aborted) finish(record, "cancelled");
       else if (error instanceof DeviceLoginExpiredError) {
@@ -275,30 +276,28 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       // must not overwrite it when it is approved later.
       await cancel("twitch");
       logger.info("Twitch browser login complete; token saved", "serve");
-      changed("twitch");
+      changed(validated.accountId);
       return {
         platform: "twitch",
-        environmentOverride: environmentOverride("twitch"),
+        environmentOverride: environmentOverride(validated.accountId),
         ...(validated.login ? { login: validated.login } : {}),
       };
     },
 
-    async logout(platform) {
+    async logout({ id, platform }) {
       await cancel(platform);
       let forgotten: boolean;
       try {
-        forgotten = signOutAccount(authDir, accountIdFor(authDir, platform, env));
+        forgotten = signOutAccount(authDir, id);
       } catch (error) {
         throw storeError("The stored sign-in could not be removed; the log says why", error);
       }
       logger.info(
-        forgotten
-          ? `Forgot stored ${platform} credentials`
-          : `No stored ${platform} credentials to forget`,
+        forgotten ? `Forgot stored ${id} credentials` : `No stored ${id} credentials to forget`,
         "serve",
       );
-      if (forgotten) changed(platform);
-      return { platform, forgotten, environmentOverride: environmentOverride(platform) };
+      if (forgotten) changed(id);
+      return { platform, forgotten, environmentOverride: environmentOverride(id) };
     },
 
     async close() {
@@ -314,17 +313,17 @@ function parseObjectBody(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
-// The sign-in routes, all under the session:
-//   GET    /v1/session/auth                         both platforms' masked status
-//   GET    /v1/session/auth/twitch/browser-login    the sign-in link to open
-//   POST   /v1/session/auth/twitch/browser-login    { address } the page Twitch ended on
-//   POST   /v1/session/auth/:platform/device-login  start (replaces one in flight)
-//   GET    /v1/session/auth/:platform/device-login  its status
-//   DELETE /v1/session/auth/:platform/device-login  cancel it
-//   POST   /v1/session/auth/:platform/logout        forget the stored credential
+// The sign-in routes. A sign-in names a platform, and goes to its first account
+// or to a new one; `sign-in` can never be an account id.
+//   GET    /v1/accounts/sign-in/twitch/browser-login    the sign-in link to open
+//   POST   /v1/accounts/sign-in/twitch/browser-login    { address } the page Twitch ended on
+//   POST   /v1/accounts/sign-in/:platform/device-login  start (replaces one in flight)
+//   GET    /v1/accounts/sign-in/:platform/device-login  its status
+//   DELETE /v1/accounts/sign-in/:platform/device-login  cancel it
+//   POST   /v1/accounts/:id/logout                      forget the stored credential
 export function createAuthRoutes(
   flows: AuthFlows,
-  describeSession: () => Promise<SessionView>,
+  supervisor: Pick<Supervisor, "accounts">,
 ): ControlPlaneRoute[] {
   const deviceLoginAnswer = <Login extends DeviceLoginView | null>(deviceLogin: Login) => ({
     body: { deviceLogin } satisfies DeviceLoginAnswer<Login>,
@@ -332,22 +331,7 @@ export function createAuthRoutes(
   const routes: ControlPlaneRoute[] = [
     {
       method: "GET",
-      path: "/v1/session/auth",
-      handle: async () => {
-        const session = await describeSession();
-        const view = (platform: Platform): PlatformAuthView => ({
-          auth: session.platforms[platform].auth,
-          deviceLogin: flows.deviceLogin(platform),
-        });
-        const body: SessionAuthAnswer = {
-          platforms: { twitch: view("twitch"), kick: view("kick") },
-        };
-        return { body };
-      },
-    },
-    {
-      method: "GET",
-      path: "/v1/session/auth/twitch/browser-login",
+      path: "/v1/accounts/sign-in/twitch/browser-login",
       handle: async () => ({
         body: {
           platform: "twitch",
@@ -358,7 +342,7 @@ export function createAuthRoutes(
     },
     {
       method: "POST",
-      path: "/v1/session/auth/twitch/browser-login",
+      path: "/v1/accounts/sign-in/twitch/browser-login",
       handle: async (body) => {
         const address = parseObjectBody(body).address;
         if (typeof address !== "string")
@@ -372,29 +356,31 @@ export function createAuthRoutes(
     },
   ];
   for (const platform of PLATFORMS) {
-    const base = `/v1/session/auth/${platform}`;
+    const path = `/v1/accounts/sign-in/${platform}/device-login`;
     routes.push(
       {
         method: "POST",
-        path: `${base}/device-login`,
+        path,
         handle: async () => deviceLoginAnswer(await flows.startDeviceLogin(platform)),
       },
       {
         method: "GET",
-        path: `${base}/device-login`,
+        path,
         handle: async () => deviceLoginAnswer(flows.deviceLogin(platform)),
       },
       {
         method: "DELETE",
-        path: `${base}/device-login`,
+        path,
         handle: async () => deviceLoginAnswer(await flows.cancelDeviceLogin(platform)),
-      },
-      {
-        method: "POST",
-        path: `${base}/logout`,
-        handle: async () => ({ body: await flows.logout(platform) }),
       },
     );
   }
+  routes.push({
+    method: "POST",
+    path: "/v1/accounts/:id/logout",
+    handle: async (_body, { id }) => ({
+      body: await flows.logout(requireAccount(supervisor, id).account),
+    }),
+  });
   return routes;
 }

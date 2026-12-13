@@ -156,7 +156,7 @@ describe("@lurkloot/desktop contract with serve and the app UI", () => {
   it("posts to serve's browser-login route and stops at its redirect URI (#1026)", () => {
     const shell = rust("twitch_sign_in.rs");
     const path = rustConst(shell, "BROWSER_LOGIN_PATH");
-    expect(path).toBe("/v1/session/auth/twitch/browser-login");
+    expect(path).toBe("/v1/accounts/sign-in/twitch/browser-login");
     const routes = ts("cli/src/runtime/controlPlaneAuth.ts");
     expect(routes).toContain(`method: "POST",\n      path: "${path}"`);
     expect(routes).toContain(`method: "GET",\n      path: "${path}"`);

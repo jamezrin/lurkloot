@@ -1,27 +1,28 @@
 import type { CredentialAvailability } from "@lurkloot/core/controller";
-import type { ActivityHistoryRepository } from "@lurkloot/shared/activityHistory";
-import type { DiagnosticRecord, DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
+import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { type EngineSettings, type Platform, PLATFORMS } from "@lurkloot/shared/models";
+import type { EngineSettings, Platform } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
+import type { Account, AccountsReading, CheckedIdentity } from "../accountRegistry";
 import { createActivityHistory, type CliActivityHistory } from "../activityStore";
 import type { Logger } from "../logger";
 import { type NotificationEnvValue, withNotificationEnvOverride } from "../notificationEnv";
 import {
   openRuntimeStorage,
+  type AccountDocuments,
   type DocumentStore,
   type RuntimeStorage,
   type StorageBackend,
 } from "../runtimeStorage";
 import { toEngineSettings, type CliSettings } from "../settings";
 import type { TransportHandle } from "../transport";
-import { createAccountEngine, type FarmingController } from "./accountEngine";
-
-export { createSubscriptionWaitReporter, type FarmingController } from "./accountEngine";
+import { type AccountEngine, createAccountEngine } from "./accountEngine";
+import { createSettingsHub, type SettingsHub } from "./settingsHub";
+import { createSupervisor, type Supervisor } from "./supervisor";
 
 // Something long-lived that runs beside the farming loop, such as the `serve`
 // control plane. The loop starts it before the first tick and closes it first
-// on shutdown, before the controller and transport go.
+// on shutdown, before the engines and their transports go.
 export interface FarmingHost {
   close(): Promise<void>;
   // Called once the loop has taken the host and yielded to pending I/O, if
@@ -40,38 +41,34 @@ export interface SettingsStore {
   applyPatch?(current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 
-export type LoopStorage = Pick<
-  RuntimeStorage,
-  "state" | "diagnostics" | "preferences" | "lane" | "close"
-> & {
-  activityHistory: CliActivityHistory;
-};
-
 export interface RunOptions {
   settings: CliSettings;
   statePath: string;
-  storage?: StorageBackend | LoopStorage;
+  storage?: StorageBackend | RuntimeStorage;
   // The JSON adapter keeps UI preferences beside the editable config.
   configPath?: string;
-  transport: TransportHandle;
+  // The accounts to farm, read again while the loop runs, and what the
+  // supervisor asks and tells the registry about them (accountRegistry.ts).
+  readAccounts(): AccountsReading;
+  removedAt(id: string): string | undefined;
+  recordIdentity(id: string, identity: CheckedIdentity): void;
+  // A transport with the account's credentials and platform only. Its engine
+  // disposes it.
+  createTransport(account: Account): Promise<TransportHandle>;
   logger: Logger;
   // Run a single tick and return (used by smoke checks); otherwise loop until a
   // termination signal.
   once?: boolean;
-  // Reports whether a platform has a credential available before each live probe,
+  // Reports whether an account has a credential available before each live probe,
   // so the shared engine can distinguish missing_credentials from a rejected or
   // transiently unavailable one. Stays independent of any browser cookie
   // observation — it reads only the CLI's file/env credential store.
-  checkCredentialAvailability?: (platform: Platform) => Promise<CredentialAvailability>;
+  checkCredentialAvailability?: (account: Account) => Promise<CredentialAvailability>;
   settingsStore?: SettingsStore;
-  // Started once the controller exists, before startup reconciliation and the
-  // first ticks. `run` passes none, so it starts no server. Ignored with `once`.
-  startHost?: (
-    controller: FarmingController,
-    diagnostics: { recent(): readonly DiagnosticRecord[] },
-    activityHistory: ActivityHistoryRepository,
-    preferences: DocumentStore,
-  ) => Promise<FarmingHost>;
+  // Started once every account has an engine or failed to get one, before
+  // startup reconciliation and the first ticks. `run` passes none, so it starts
+  // no server. Ignored with `once`.
+  startHost?: (supervisor: Supervisor, preferences: DocumentStore) => Promise<FarmingHost>;
   diagnosticSecrets?: () => DiagnosticSecrets;
   // The notification channel fields the environment sets, such as
   // LURKLOOT_DISCORD_WEBHOOK_URL, already validated (notificationEnv.ts). They
@@ -87,39 +84,34 @@ const nextTurn = () => new Promise<void>((resolveTurn) => setImmediate(resolveTu
 
 // The persisted activity history, with its failures reported to the log:
 // farming goes on without it.
-function createCliActivityHistory(store: DocumentStore, logger: Logger): CliActivityHistory {
+function createCliActivityHistory(
+  store: DocumentStore,
+  logger: Logger,
+  accountId: string,
+): CliActivityHistory {
+  const scope = `${accountId}/activity`;
   return createActivityHistory(store, {
-    onLoadError: () => logger.warn("Could not load the saved activity history", "activity"),
+    onLoadError: () => logger.warn("Could not load the saved activity history", scope),
     onSaveError: (error) =>
-      logger.warn(`Could not save the activity history: ${errorMessage(error)}`, "activity"),
+      logger.warn(`Could not save the activity history: ${errorMessage(error)}`, scope),
   });
 }
 
 // Headless farming loop. Reuses the engine's background controller — the same
 // tick (discovery → watch decisions → claims → state persistence) the extension
-// runs — backed by the selected runtime store and Node timers instead of the extension's
-// alarms (runtime/jobs.ts). Persists scheduler state every tick and shuts down cleanly on
-// SIGINT/SIGTERM, disposing the transport.
+// runs — once per account, backed by the selected runtime store and Node timers
+// instead of the extension's alarms (runtime/jobs.ts). The supervisor owns the
+// engines; this owns what exists once per process. Shuts down cleanly on
+// SIGINT/SIGTERM, disposing every transport.
 export async function runLoop(options: RunOptions): Promise<void> {
-  let storage: LoopStorage;
-  try {
-    if (typeof options.storage === "object") {
-      storage = options.storage;
-    } else {
-      const backend = await openRuntimeStorage(
-        options.storage ?? "json",
-        options.statePath,
-        options.configPath ?? options.statePath,
-      );
-      storage = {
-        ...backend,
-        activityHistory: createCliActivityHistory(backend.activity, options.logger),
-      };
-    }
-  } catch (error) {
-    await options.transport.dispose();
-    throw error;
-  }
+  const storage =
+    typeof options.storage === "object"
+      ? options.storage
+      : await openRuntimeStorage(
+          options.storage ?? "json",
+          options.statePath,
+          options.configPath ?? options.statePath,
+        );
   try {
     await runWithStorage(options, storage);
   } finally {
@@ -127,7 +119,59 @@ export async function runLoop(options: RunOptions): Promise<void> {
   }
 }
 
-async function runWithStorage(options: RunOptions, storage: LoopStorage): Promise<void> {
+// Builds an account's engine and everything that belongs to it. What was built
+// is released when the engine cannot be.
+async function createEngine(
+  options: RunOptions,
+  account: Account,
+  settings: SettingsStore,
+  documents: AccountDocuments,
+  hub: SettingsHub,
+): Promise<AccountEngine> {
+  const { logger } = options;
+  const { id, platform } = account;
+  const transport = await options.createTransport(account);
+  const activityHistory = createCliActivityHistory(documents.activity, logger, id);
+  const checkAvailability = options.checkCredentialAvailability;
+  try {
+    return createAccountEngine({
+      label: id,
+      platforms: [platform],
+      settings,
+      storage: { ...documents, activityHistory },
+      transport,
+      logger,
+      notificationEnv: options.notificationEnv ?? [],
+      diagnosticSecrets: options.diagnosticSecrets,
+      ...(checkAvailability
+        ? {
+            // The account has no credentials for the other platform.
+            checkCredentialAvailability: async (asked: Platform) =>
+              asked === platform ? checkAvailability(account) : { status: "missing" },
+          }
+        : {}),
+      saveExtensionSettings: (send) => hub.write(id, send),
+    });
+  } catch (error) {
+    await Promise.allSettled([transport.dispose(), activityHistory.close()]);
+    throw error;
+  }
+}
+
+// One tick per account. An engine that cannot be created is not retried here,
+// so it fails the run, once the others are done.
+async function runOnce(supervisor: Supervisor): Promise<void> {
+  let failed: string[];
+  try {
+    await supervisor.open();
+    failed = await supervisor.runOnce();
+  } finally {
+    await supervisor.stop();
+  }
+  if (failed.length > 0) throw new Error(`Could not start ${failed.join(", ")}`);
+}
+
+async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Promise<void> {
   const { settings, logger } = options;
   // The shared engine works on the EngineSettings contract; expand the CLI's
   // schema once, pinning the headless invariants (always running, always tabless).
@@ -137,33 +181,31 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
     // Settings come from the config file; the run loop never mutates them.
     save: async () => {},
   };
-  const notificationEnv = options.notificationEnv ?? [];
-  const engine = createAccountEngine({
-    platforms: PLATFORMS,
-    settings: withNotificationEnvOverride(configStore, notificationEnv),
-    storage,
-    transport: options.transport,
+  const hub = createSettingsHub(
+    withNotificationEnvOverride(configStore, options.notificationEnv ?? []),
     logger,
-    notificationEnv,
-    diagnosticSecrets: options.diagnosticSecrets,
-    checkCredentialAvailability: options.checkCredentialAvailability,
+  );
+  const supervisor = createSupervisor({
+    readAccounts: options.readAccounts,
+    removedAt: options.removedAt,
+    recordIdentity: options.recordIdentity,
+    storage,
+    settings: hub,
+    createEngine: (account, view, documents) =>
+      createEngine(options, account, view, documents, hub),
+    logger,
   });
 
   logger.info("Starting farming loop", "run");
   if (options.once) {
-    try {
-      await engine.open();
-      await engine.runOnce();
-    } finally {
-      await engine.stop();
-    }
+    await runOnce(supervisor);
     return;
   }
 
   await new Promise<void>((resolveLoop, rejectLoop) => {
     let stopped = false;
     let host: FarmingHost | undefined;
-    // Shutdown joins diagnostics restoration and any host bind in progress.
+    // Shutdown joins any host bind in progress.
     let startingHost: Promise<FarmingHost | undefined> | undefined;
     const handleSigint = () => void shutdown("Received SIGINT");
     const handleSigterm = () => void shutdown("Received SIGTERM");
@@ -172,7 +214,7 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
       void shutdown(typeof stopSignal?.reason === "string" ? stopSignal.reason : "Stop requested");
     // No timer fires while the host closes.
     const stopJobs = () => {
-      engine.stopJobs();
+      supervisor.stopJobs();
       process.removeListener("SIGINT", handleSigint);
       process.removeListener("SIGTERM", handleSigterm);
       stopSignal?.removeEventListener("abort", handleStop);
@@ -182,7 +224,7 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
       stopped = true;
       logger.info(`${reason}; shutting down`, "run");
       stopJobs();
-      // The host goes first, so nothing reaches the controller while it stops.
+      // The host goes first, so nothing reaches an engine while it stops.
       const current =
         host ?? (startingHost ? await startingHost.catch(() => undefined) : undefined);
       if (current) {
@@ -193,7 +235,7 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
         }
       }
       try {
-        await engine.stop();
+        await supervisor.stop();
         resolveLoop();
       } catch (error) {
         rejectLoop(error);
@@ -209,24 +251,20 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
     void (async () => {
       let started: FarmingHost | undefined;
       try {
-        // Record the promise before running host code, with signal handlers
-        // already installed while the sidecar loads.
-        startingHost = engine.open().then(() => {
-          if (!stopped)
-            return options.startHost?.(
-              engine.controller,
-              { recent: engine.recentDiagnostics },
-              engine.activityHistory,
-              storage.preferences,
-            );
-        });
+        // The signal handlers are already installed while the engines come up.
+        await supervisor.open();
+        if (stopped) return;
+        // Record the promise before running host code.
+        startingHost = Promise.resolve().then(() =>
+          options.startHost?.(supervisor, storage.preferences),
+        );
         started = await startingHost;
       } catch (error) {
         if (stopped) return;
         stopped = true;
         stopJobs();
         try {
-          await engine.stop();
+          await supervisor.stop();
         } catch (teardownError) {
           logger.error(errorMessage(teardownError), "run");
         }
@@ -244,7 +282,7 @@ async function runWithStorage(options: RunOptions, storage: LoopStorage): Promis
         if (stopped) return;
         started.ready?.();
       }
-      await engine.start();
+      await supervisor.start();
     })();
   });
 }

@@ -90,6 +90,23 @@ export async function openRuntimeReader(
   return openStorage(backend, path, configPath, true);
 }
 
+// Deletes what is stored for an account, for a command that runs beside or
+// without the farming loop. Resolves with whether there was anything. It never
+// initializes a store.
+export async function deleteAccountDocuments(
+  backend: StorageBackend,
+  path: string,
+  configPath: string,
+  id: string,
+): Promise<boolean> {
+  const reader = await openStorage(backend, path, configPath, true);
+  const stored = await reader.accountIds().finally(() => reader.close());
+  if (!stored.includes(id)) return false;
+  const storage = await openRuntimeStorage(backend, path, configPath);
+  await storage.removeAccount(id).finally(() => storage.close());
+  return true;
+}
+
 async function openStorage(
   backend: StorageBackend,
   path: string,

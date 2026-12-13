@@ -71,8 +71,9 @@ read or write rejects and leaves it missing. An old document that is damaged, or
 newer version, is left out with a warning, because a retry would not help. The old documents are only read,
 so the previous version still finds its history. `@lurkloot/shared/platformState` splits a scheduler
 state by platform (`pickPlatformState`) and joins the parts again (`mergePlatformStates`). Its table names every
-`SchedulerState` key, so a new field must be classified before it compiles. Nothing in the run loop
-calls these yet: it still farms both platforms from the old documents. `runtimeStorage.test.ts`,
+`SchedulerState` key, so a new field must be classified before it compiles. The
+supervisor seeds an account before it creates its engine, so `run` and `serve` farm from the accounts'
+own documents only. `diagnostics export` still reads the old ones. `runtimeStorage.test.ts`,
 `accountSeed.test.ts` and the extension's `platformState.test.ts` guard this.
 
 State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
@@ -791,13 +792,13 @@ let heartbeat recovery resume the previous watch from its persisted cadence.
 
 `lurkloot run` and `lurkloot serve` share one loop, `runLoop` (`packages/cli/src/runtime/run.ts`).
 `serve` passes a `startHost` hook that starts the HTTP control plane
-(`packages/cli/src/runtime/controlPlane.ts`) once the controller exists, before startup
-reconciliation, and the loop closes it first on shutdown; `run` passes none and starts no server
-(`packages/cli/tests/runNoServer.test.ts`). The control plane only forwards the popup's
-`RuntimeMessage` contract to `controller.handleMessage`, behind an explicit allow-list of
-messages the CLI host supports.
+(`packages/cli/src/runtime/controlPlane.ts`) once every account has an engine or failed to get one,
+before startup reconciliation, and the loop closes it first on shutdown; `run` passes none and starts
+no server (`packages/cli/tests/runNoServer.test.ts`). The control plane only forwards the popup's
+`RuntimeMessage` contract to the engine of the account a request names, behind an explicit
+allow-list of messages the CLI host supports.
 
-The loop has two parts:
+The loop has three parts:
 
 - **The account engine**, `createAccountEngine` (`packages/cli/src/runtime/accountEngine.ts`), is one
   controller with its jobs, Twitch Extension lane, diagnostics ring, subscription-wait reporter and
@@ -806,14 +807,23 @@ The loop has two parts:
   `open` or `start`, and nothing starts after it. `stopJobs` stops the timers alone, so the loop can
   close the host while messages are still answered. An engine never assumes it is the only one: it
   registers no process-wide handler, and it leaves the storage behind its documents open.
-- **`run.ts`** owns what exists once per process: signals, the host, opening and closing storage,
-  and laying the notification environment over the base settings store. It builds one engine for both
-  platforms.
+  Its controller also ticks the platform the account is not on, switched off by the settings view, so
+  the engine drops every event about that platform.
+- **The supervisor**, `createSupervisor` (`packages/cli/src/runtime/supervisor.ts`), runs one engine per
+  account and follows the account list, which it reads again every five seconds and on `reconcile`.
+- **`run.ts`** owns what exists once per process: signals, the host, opening and closing storage, and
+  the settings hub, with the notification environment laid over the base settings store under it. It
+  also builds each engine, with the account's id as its log label and a transport that has that
+  account's credentials and platform only. What it built is released when the engine cannot be
+  (`packages/cli/tests/runAccounts.test.ts`).
 
-The **supervisor**, `createSupervisor` (`packages/cli/src/runtime/supervisor.ts`), will take the place
-of that one engine. `run.ts` does not use it yet. It runs one engine per account and follows the account
-list, which it reads again every five seconds and on `reconcile`. Its invariants, which
-`packages/cli/tests/supervisor.test.ts` guards:
+The accounts are `farmAccounts` (see the credential store below): those of the registry, one an
+`SA_*` variable supplies, and a signed-out stand-in for a platform with none. `run`, `serve` and
+`discover` refuse to start, before any file is created, when the registry cannot be read. `run --once`
+ticks every account once, and exits 1 when one of them could not. `discover` runs one pass per account
+(`packages/cli/src/runtime/discover.ts`).
+
+The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guards:
 
 - **One engine per id.** A failed engine is stopped before its successor is created, 60 seconds later. If
   it cannot stop, the account stays off. An id that left the list gets no new engine until the old one
@@ -846,14 +856,33 @@ The lane saves a provider switch with a `saveSettings` message from inside
 `saveExtensionSettings`, so that inner save goes through the hub. The outer message must not, or it
 would wait for itself. `packages/cli/tests/accountEngine.test.ts` guards the engine's side of this.
 
-`serve.ts` handles activity through the shared history handler
-and answers `exportDiagnostics` from the CLI diagnostics ring before forwarding core messages.
+The routes live in modules of their own and reach `controlPlane.ts` through its `routes` option. It
+keeps the request guard, body handling, dispatch and the checks of a message's shape. A path may hold
+`:name` segments, and the first path that matches wins.
+
+| Route | Answered by |
+| --- | --- |
+| `GET /v1/health` | `controlPlane.ts` |
+| `GET /v1/accounts`, `POST /v1/accounts/:id/messages` | `accountRoutes.ts` |
+| `POST /v1/accounts/:id/logout` | `controlPlaneAuth.ts` |
+| `GET`, `POST /v1/accounts/sign-in/twitch/browser-login` | `controlPlaneAuth.ts` |
+| `POST`, `GET`, `DELETE /v1/accounts/sign-in/:platform/device-login` | `controlPlaneAuth.ts` |
+| `GET`, `POST /v1/preferences` | `preferences.ts` |
+
+A sign-in names a platform, not an account, and `sign-in` can never be an account id. An unknown id is a
+404 `unknown_account`, and an account whose engine failed or is not there yet a 503
+`account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
+A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it
+(`packages/cli/tests/serve.test.ts`).
+
+`accountRoutes.ts` answers activity through the shared history handler, from the account's own history,
+and `exportDiagnostics` from its diagnostics ring, before forwarding core messages to its engine.
 The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its settings patch
 to the controller through the same config store as other settings. `testNotificationChannel` goes to the
 controller like any core message (see "Notification Channels"). Snapshot replies attach the
 lane's transient provider summaries. Core stays free of HTTP.
 
-What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the session and
+What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the accounts and
 sign-in answers, the message envelope and the error body with its codes. It holds types only. The
 CLI's serializers, the app UI's client and the app UI's fixture are all checked against it, so a
 changed field or error code fails the typecheck on each side. HTTP handling and the sign-in flows
@@ -862,7 +891,8 @@ stay in the CLI, `fetch` and browser storage in the app UI
 
 The loop has one shutdown. SIGINT, SIGTERM and the loop's optional `stopSignal` (an `AbortSignal`)
 all run it. Shutdown stops timers and closes the host first, waiting for it to finish binding if
-necessary. It then waits for any startup reconciliation in progress, which can begin a state save
+necessary. The supervisor then stops every engine side by side, and the storage closes after the last
+one. Each engine first waits for any startup reconciliation in progress, which can begin a state save
 after shutdown starts. Once the controller shuts down, including closing the Hermes socket,
 the engine unsubscribes the Twitch Extensions commit hook and closes the lane, including its
 drivers, sockets and queued writes. It gives in-flight jobs and detached background work a shared
@@ -905,8 +935,7 @@ offending settings `paths`, `config_unreadable` a 503 and `verification_failed` 
 details go to the log only.
 
 Sign-in over the control plane (#978) lives in `packages/cli/src/runtime/controlPlaneAuth.ts`,
-added through the control plane's `routes` option, so `controlPlane.ts` keeps only the request
-guard, body handling and dispatch. It runs the CLI's own login modules and adds no credential path.
+which runs the CLI's own login modules and adds no credential path.
 The Twitch device-code flow and the Kick TV link share one start/poll shape
 (`packages/cli/src/auth/deviceLogin.ts`: a `DeviceLoginFlow` started by `startTwitchDeviceLogin` or
 `startKickDeviceLogin`, driven by `waitForDeviceApproval`), and the `auth … device-login` commands
@@ -914,8 +943,9 @@ and `serve` both drive that shape. The browser login's parse-validate-replace pa
 `completeTwitchBrowserLogin`, used the same way. `serve` keeps one device login per platform. A new
 start, a browser login, a logout or shutdown aborts the old flow's sleep and poll, and it releases the
 flow's resources (Kick's cycletls process). A start claims the platform's slot before it awaits anything, so racing starts leave one flow. A poll that ignores the abort, such as a hung cycletls request, is raced against the signal, so a cancel never waits on it. A flow aborted after approval saves nothing. The routes write only
-the auth store. Auth health stays the probe's: after a change, `serve` sends `tickNow` and the probe
-reports the result.
+the auth store. Auth health stays the probe's: after a change, `serve` has the supervisor read the
+account list again, so a new account gets its engine, and then sends that account `tickNow`, and the
+probe reports the result. The answer waits for neither, and a failure of either is only logged.
 
 The credential store is the CLI's account registry, `packages/cli/src/accountRegistry.ts`, and its file
 is `<authDir>/credentials.json`. It keeps these invariants, which
@@ -934,10 +964,17 @@ is `<authDir>/credentials.json`. It keeps these invariants, which
   not when the flow starts, because the account may be removed in between.
 
 A sign-in or logout that cannot use the file stops the `auth` command with the reason, and gives a 500 over
-the control plane, with the reason in the log only. One engine still farms both platforms, so
-`packages/cli/src/farmTransport.ts` builds one transport from the first account of each platform.
-Twitch's rotated Kasada cookie is saved to the account the transport started with, and a failure to save
-it is a warning.
+the control plane, with the reason in the log only.
+
+`createAccountTransport` (`packages/cli/src/transport/index.ts`) builds an account's transport.
+Twitch's rotated Kasada cookie is saved only while the stored sign-in is the one the transport started
+with (`signedInAt`), so a later sign-in never gets the earlier one's cookie. A failure to save it is a
+warning (`packages/cli/tests/accountTransport.test.ts`).
+
+`auth remove <id>` drops the account's record first and then deletes its documents
+(`deleteAccountDocuments`). It refuses an account that an `SA_*` variable supplies. When the documents
+cannot be deleted, or a running process writes them again, the supervisor deletes them: when it sees
+that the id left the list, or the next time it opens that store.
 
 The store is live for both `run` and `serve`. The transports read credentials through one
 object at request time, and `createCredentialRefreshingTransport`
@@ -952,9 +989,10 @@ The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETW
 `LURKLOOT_SERVE_INSECURE` is set; a token, when set, is required on every request that does not come
 from a trusted network; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
-never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and `GET /v1/session` is assembled from named fields of the snapshot's auth
-health and the credential store's presence reading, never by spreading objects, so it carries no
-account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
+never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and
+`GET /v1/accounts` is assembled from named fields of the registry's account, the snapshot's auth health
+and the credential store's presence reading, never by spreading objects. It names a user by login, never
+by the platform's user id. A `getSnapshot` answer is the popup's full snapshot, that user id included.
 
 Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
 in `controlPlane.ts` decides, from three things: the socket peer's address is in the list, no
@@ -1146,7 +1184,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   (`{ twitchSignInWindow: true }`), and the app UI's Twitch card then shows one **Sign in to
   Twitch** button (`packages/app-ui/src/desktopHost.ts`). It opens the sign-in link marked with
   `#lurkloot-sign-in-window`; the shell catches that in `on_new_window`, takes the link from
-  serve's `GET /v1/session/auth/twitch/browser-login` itself (never the page's), adds a fresh
+  serve's `GET /v1/accounts/sign-in/twitch/browser-login` itself (never the page's), adds a fresh
   `state`, and opens it in a second, incognito window with no token script, whose web data is
   discarded when it closes. That window may load any https page and `about:blank` frames, since
   Twitch's sign-in spans several hosts. Every navigation to the redirect URI,
@@ -2071,8 +2109,8 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
   It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it
   over the settings store, so loads report it, saves keep the file's value, and a patch that would
-  change or clear it is `unrepresentable` (400). Snapshot replies reset it to the default, and the
-  session view lists only the field names per channel (`notificationChannels.<id>.environmentFields`),
+  change or clear it is `unrepresentable` (400). Snapshot replies reset it to the default, and
+  `GET /v1/accounts` lists only the field names per channel (`notificationChannels.<id>.environmentFields`),
   which the app passes to the popup as `hostManagedNotificationFields`.
 - **UI.** The settings registry adds `general.notifications.<id>` for each channel, guarded by
   the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: a

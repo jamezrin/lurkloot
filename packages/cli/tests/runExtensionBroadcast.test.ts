@@ -1,4 +1,4 @@
-import { testStorage } from "./helpers/fakeFarming";
+import { accountsOn, controllerOf, loopStorage } from "./helpers/fakeFarming";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,8 @@ import type {
 } from "@lurkloot/shared/models";
 import type { PlatformCredentials } from "../src/accountRegistry";
 import { createLogger } from "../src/logger";
-import { runLoop, type FarmingController } from "../src/runtime/run";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import type { TransportHandle } from "../src/transport";
 import { createCliAdapters } from "../src/transport/common";
@@ -318,13 +319,13 @@ describe("runLoop and the Twitch Extension broadcast topic", () => {
       const done = runLoop({
         statePath: join(dir, "state.json"),
         settings: settings(),
-        transport,
+        ...accountsOn(transport),
         logger,
         stopSignal: stop.signal,
-        storage: testStorage(),
+        storage: loopStorage(),
         checkCredentialAvailability: async () => ({ status: "available" }),
         startHost: async (running) => {
-          controller = running;
+          controller = controllerOf(running);
           return { close: async () => {} };
         },
       });

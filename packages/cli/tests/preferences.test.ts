@@ -10,8 +10,8 @@ function fixture(initial: Record<string, unknown>) {
     },
   });
   return {
-    read: async () => (await routes.find((r) => r.method === "GET")!.handle(undefined)).body,
-    save: (patch: unknown) => routes.find((r) => r.method === "POST")!.handle(patch),
+    read: async () => (await routes.find((r) => r.method === "GET")!.handle(undefined, {})).body,
+    save: (patch: unknown) => routes.find((r) => r.method === "POST")!.handle(patch, {}),
     disk: () => disk,
   };
 }

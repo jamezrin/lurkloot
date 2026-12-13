@@ -1,4 +1,4 @@
-import { testStorage } from "./helpers/fakeFarming";
+import { accountFile, accountsOn, loopStorage } from "./helpers/fakeFarming";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,7 +24,8 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import { createTransport } from "../src/transport";
 import type { TransportHandle } from "../src/transport";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
-import { createSubscriptionWaitReporter, runLoop } from "../src/runtime/run";
+import { createSubscriptionWaitReporter } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { createLogger } from "../src/logger";
 import type { Logger } from "../src/logger";
 import { deferred } from "./helpers/deferred";
@@ -99,8 +100,11 @@ async function fakeTransport(
 const HEALTHY: PlatformAuthHealth = { status: "healthy", message: { key: "authHealthy" } };
 
 async function readAuthHealth(statePath: string): Promise<SchedulerState["authHealth"]> {
-  const state = JSON.parse(await readFile(statePath, "utf8")) as SchedulerState;
-  return state.authHealth;
+  const health = async (platform: Platform) => {
+    const text = await readFile(accountFile(statePath, platform, "state"), "utf8");
+    return (JSON.parse(text) as SchedulerState).authHealth[platform];
+  };
+  return { twitch: await health("twitch"), kick: await health("kick") };
 }
 
 let dir: string;
@@ -120,10 +124,10 @@ async function runOnce(
   await runLoop({
     settings: DEFAULT_CLI_SETTINGS,
     statePath,
-    transport: await fakeTransport(health),
+    ...accountsOn(await fakeTransport(health), PLATFORMS),
     logger: createLogger("error"),
     once: true,
-    checkCredentialAvailability: async (platform) => availability(platform),
+    checkCredentialAvailability: async ({ platform }) => availability(platform),
   });
   return statePath;
 }
@@ -178,15 +182,17 @@ describe("CLI subscription wait reporting", () => {
     await runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(dir, "state.json"),
-      transport: await fakeTransport({
-        twitch: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
-        kick: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
-      }),
+      ...accountsOn(
+        await fakeTransport({
+          twitch: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
+          kick: { status: "healthy", checkedAt: "2026-09-01T20:00:00.000Z" },
+        }),
+      ),
       logger,
       once: true,
       // Storage refuses every write, so no tick commits and no commit hook
       // runs; only the run's own report can log the stored wait.
-      storage: testStorage({
+      storage: loopStorage({
         state: {
           load: async () => stateWithSubscriptionWait("stored"),
           save: async () => {
@@ -298,11 +304,12 @@ describe("CLI scheduler tick baseline", () => {
         // channel-points observer, as the extension's startup does. Since #590
         // the one-minute channel-points job fires in this window too. Since
         // #591 the CLI runs both tick jobs, like the extension, so the disabled
-        // platform's ticks construct its adapter as well. This watcher has no
+        // platform's ticks construct its adapter as well, except for the first
+        // one: an account starts with its own platform's only. This watcher has no
         // poll between health commits, so the watch job keeps its one-minute
         // period and adds no wake of its own. The account-progress job builds
         // the enabled platform's adapter once to learn whether it reads any.
-        adapterConstructions: platform === "twitch" ? 11 : 9,
+        adapterConstructions: platform === "twitch" ? 10 : 8,
         watcherReconciliations: 1,
       });
       expect(result.durationsMs).toEqual({
@@ -326,22 +333,16 @@ describe("CLI scheduler tick baseline", () => {
     reportBaseline(result);
 
     // The stacked controller performs five shared-engine loads in both hosts.
-    // Since #591 a one-shot run fires both tick jobs, like every poll: the
-    // disabled platform's tick adds four loads and saves its disabled state
-    // once, and the run reads the state once more to report stored
-    // subscription waits. The two ticks run concurrently, and a tick reuses
-    // its own read when nothing was saved since (`loadLatest` in tickRun.ts),
-    // so whether the other tick's save lands in between decides one load.
-    // The first reported batch also reads the state once to learn the open
-    // farming sessions it stamps (farmingSessions.ts).
-    const stateLoads = "stateLoads" in result ? result.stateLoads : undefined;
-    expect([10, 11]).toContain(stateLoads);
+    // An account's one-shot run ticks its own platform only, and reads the
+    // state once more to report stored subscription waits. The first reported
+    // batch also reads the state once to learn the open farming sessions it
+    // stamps (farmingSessions.ts).
     expect(result).toEqual({
       host: "cli",
       platform,
       scenario: "idle",
-      stateLoads,
-      stateSaves: 3,
+      stateLoads: 7,
+      stateSaves: 2,
       counts: {
         adapterOperations: 2,
         campaignDiscovery: 1,
@@ -350,8 +351,8 @@ describe("CLI scheduler tick baseline", () => {
         heartbeatAttempts: 0,
         heartbeatBlockedByDiscovery: 0,
         discoveryBlockedByHeartbeat: 0,
-        // One per tick job: the disabled platform ticks too (#591).
-        adapterConstructions: 2,
+        // One per tick job, and an account has one.
+        adapterConstructions: 1,
         watcherReconciliations: 0,
       },
       durationsMs: {
@@ -379,8 +380,8 @@ describe("CLI scheduler tick baseline", () => {
       campaignDiscovery: 1,
       candidateListings: 1,
       channelChecks: 1,
-      // One per tick job: the disabled platform ticks too (#591).
-      adapterConstructions: 2,
+      // One per tick job, and an account has one.
+      adapterConstructions: 1,
       watcherReconciliations: 1,
     });
     expect(result.outcomeCampaignId).toBe(`${platform}-campaign`);
@@ -428,8 +429,8 @@ describe("CLI scheduler tick baseline", () => {
       campaignDiscovery: 1,
       candidateListings: scenario === "higherPriorityUnavailable" ? 2 : 1,
       channelChecks: scenario === "higherPriorityUnavailable" ? 2 : 1,
-      // One per tick job: the disabled platform ticks too (#591).
-      adapterConstructions: 2,
+      // One per tick job, and an account has one.
+      adapterConstructions: 1,
       watcherReconciliations: 1,
     });
     expect(result.durationsMs).toEqual({
@@ -513,17 +514,20 @@ describe("runLoop disabled platform cleanup", () => {
     await runLoop({
       settings,
       statePath,
-      transport: await fakeTransport({ twitch: HEALTHY, kick: HEALTHY }),
+      ...accountsOn(await fakeTransport({ twitch: HEALTHY, kick: HEALTHY }), PLATFORMS),
       logger: createLogger("error"),
       once: true,
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
 
-    const state = JSON.parse(await readFile(statePath, "utf8")) as SchedulerState;
+    const state = JSON.parse(
+      await readFile(accountFile(statePath, "kick", "state"), "utf8"),
+    ) as SchedulerState;
     expect(state.campaigns.kick).toEqual([]);
     expect(state.sessions.kick).toMatchObject({
       status: "paused",
-      reasonCode: "platform_disabled",
+      // The account's engine has no other platform, so all of it is off.
+      reasonCode: "automation_disabled",
     });
     expect(state.sessions.kick.channel).toBeUndefined();
   });
@@ -547,9 +551,9 @@ describe("runLoop interval baseline", () => {
         },
       },
       statePath: join(dir, "disabled-state.json"),
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
-      storage: testStorage({
+      storage: loopStorage({
         state: {
           load: async () => state,
           save: async (next) => {
@@ -611,7 +615,7 @@ describe("runLoop interval baseline", () => {
     const running = runLoop({
       settings,
       statePath: join(dir, "interval-state.json"),
-      storage: testStorage({
+      storage: loopStorage({
         state: {
           load: async () => state,
           save: async (next) => {
@@ -619,7 +623,7 @@ describe("runLoop interval baseline", () => {
           },
         },
       }),
-      transport,
+      ...accountsOn(transport, PLATFORMS),
       logger,
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
@@ -804,7 +808,7 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
   const running = runLoop({
     settings,
     statePath,
-    storage: testStorage({
+    storage: loopStorage({
       state: {
         load: async () => {
           await options.beforeLoadState?.();
@@ -816,7 +820,7 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
         },
       },
     }),
-    transport,
+    ...accountsOn(transport),
     logger: options.logger ?? createLogger("error"),
     checkCredentialAvailability: async () => ({ status: "available" }),
     ...(options.once ? { once: true } : {}),
@@ -1016,13 +1020,13 @@ describe("runLoop heartbeat driver", () => {
     try {
       failAdapterCreation = true;
       await vi.advanceTimersByTimeAsync(60_000);
-      expect(logger.error).toHaveBeenCalledWith("heartbeat adapter failed", "heartbeat");
+      expect(logger.error).toHaveBeenCalledWith("heartbeat adapter failed", "twitch/heartbeat");
       expect(watcher.tick).not.toHaveBeenCalled();
 
       failAdapterCreation = false;
       await vi.advanceTimersByTimeAsync(6 * 60_000);
       expect(twitch.refreshCampaigns).toHaveBeenCalledTimes(2);
-      expect(logger.error).not.toHaveBeenCalledWith(expect.any(String), "tick");
+      expect(logger.error).not.toHaveBeenCalledWith(expect.any(String), "twitch/tick");
     } finally {
       process.emit("SIGTERM");
       await running;

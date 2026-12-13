@@ -9,7 +9,8 @@ import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
 import { createLogger } from "../src/logger";
-import { runLoop, type FarmingController } from "../src/runtime/run";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { createCliTwitchExtensionLane } from "../src/runtime/twitchExtensions";
 import { createTwitchExtensionMemory } from "../src/runtime/twitchExtensionMemory";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
@@ -19,7 +20,7 @@ import {
   TWITCH_SMARTBOX_CLIENT_ID,
   TWITCH_WEB_CLIENT_ID,
 } from "../src/twitch";
-import { idleTransport, testStorage } from "./helpers/fakeFarming";
+import { accountsOn, controllerOf, idleTransport, loopStorage } from "./helpers/fakeFarming";
 
 const login = "sample_viewer";
 const channelId = "123";
@@ -195,12 +196,12 @@ it("farms a NoPixel lane with chat, publishes a pack, snapshots completion and r
   const done = runLoop({
     statePath,
     settings,
-    transport,
+    ...accountsOn(transport),
     logger,
     stopSignal: stop.signal,
-    storage: testStorage({ lane: laneDocument(statePath) }),
+    storage: loopStorage({ lane: laneDocument(statePath) }),
     startHost: async (running) => {
-      controller = running;
+      controller = controllerOf(running);
       return { close: async () => {} };
     },
   });

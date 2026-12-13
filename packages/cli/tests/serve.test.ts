@@ -11,6 +11,7 @@ import {
   InvalidActivityCursorError,
 } from "@lurkloot/shared/activityHistory";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
+import type { AccountsAnswer } from "@lurkloot/shared/controlPlane";
 import type { EngineSettings } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import {
@@ -27,14 +28,28 @@ import {
   tokenlessRefusal,
 } from "../src/runtime/controlPlane";
 import { parseTrustedNetworks } from "../src/runtime/trustedNetworks";
-import { serveLoop, startControllerControlPlane } from "../src/runtime/serve";
-import { farmCredentialHealth } from "../src/farmTransport";
+import { serveLoop, startAccountControlPlane } from "../src/runtime/serve";
+import {
+  accountCredentialHealth,
+  farmAccounts,
+  removeAccount,
+  removedAt,
+  signInAccount,
+} from "../src/accountRegistry";
 import { loadConfig } from "../src/config";
 import { createLogger } from "../src/logger";
 import { createCliSettingsStore, type CliSettingsStoreOptions } from "../src/settingsStore";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
+import { TWITCH_ANDROID_CLIENT_ID } from "../src/twitch";
 import { CLI_VERSION } from "../src/version";
-import { idleTransport, testStorage } from "./helpers/fakeFarming";
+import {
+  accountsOn,
+  fakeSupervisor,
+  idleTransport,
+  loopStorage,
+  memoryRuntimeStorage,
+  noCredentials,
+} from "./helpers/fakeFarming";
 
 const TOKEN = "serve-token-sentinel-0123456789";
 const TWITCH_SECRET = "twitch-secret-sentinel-abcdef";
@@ -91,10 +106,24 @@ function send(
   });
 }
 
-function postMessage(port: number, message: unknown, headers: Record<string, string> = {}) {
+// The account a message is for: the one of the platform it names, else twitch.
+function accountOf(message: unknown): string {
+  const { platform, settingsPatch } = (message ?? {}) as {
+    platform?: unknown;
+    settingsPatch?: { platform?: object } | null;
+  };
+  return platform === "kick" || "kick" in (settingsPatch?.platform ?? {}) ? "kick" : "twitch";
+}
+
+function postMessage(
+  port: number,
+  message: unknown,
+  headers: Record<string, string> = {},
+  id = accountOf(message),
+) {
   return send(port, {
     method: "POST",
-    path: "/v1/session/messages",
+    path: `/v1/accounts/${id}/messages`,
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(message),
   });
@@ -134,30 +163,33 @@ async function start(
     insecure?: true;
     settingsWritable?: boolean;
     activityHistory?: ActivityHistoryRepository;
+    accounts?: Parameters<typeof fakeSupervisor>[1];
   } = {},
 ) {
   const handleMessage = vi.fn(async (message: ControlPlaneMessage) =>
     message.type === "getSnapshot" ? snapshot() : undefined,
   );
-  const plane = await startControllerControlPlane(
-    { handleMessage: handleMessage as never },
-    {
-      binding: {
-        host: options.host ?? "127.0.0.1",
-        port: 0,
-        ...(options.token ? { token: options.token } : {}),
-        ...(options.trusted ? { trustedNetworks: parseTrustedNetworks(options.trusted) } : {}),
-        ...(options.insecure ? { insecure: true } : {}),
-      },
-      logger: quiet,
-      settingsWritable: options.settingsWritable ?? false,
-      ...(options.activityHistory ? { activityHistory: options.activityHistory } : {}),
-      describeCredentials: () =>
-        farmCredentialHealth("/nonexistent-lurkloot-auth", {
-          SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET,
-        }),
-    },
+  const { activityHistory } = options;
+  const supervisor = fakeSupervisor(
+    handleMessage,
+    options.accounts ?? ["twitch", "kick"].map((id) => ({ id, activityHistory })),
   );
+  const plane = await startAccountControlPlane(supervisor, {
+    binding: {
+      host: options.host ?? "127.0.0.1",
+      port: 0,
+      ...(options.token ? { token: options.token } : {}),
+      ...(options.trusted ? { trustedNetworks: parseTrustedNetworks(options.trusted) } : {}),
+      ...(options.insecure ? { insecure: true } : {}),
+    },
+    logger: quiet,
+    settingsWritable: options.settingsWritable ?? false,
+    loadSettings: async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
+    describeCredentials: ({ id }) =>
+      accountCredentialHealth("/nonexistent-lurkloot-auth", id, {
+        SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET,
+      }),
+  });
   planes.push(plane as ControlPlane);
   return { port: (plane as ControlPlane).port, handleMessage };
 }
@@ -396,18 +428,6 @@ describe("control plane message allow-list", () => {
     expect(handleMessage).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { type: "getActivity", category: "activity" },
-    { type: "getActivitySessions", platform: "twitch" },
-    { type: "clearActivity" },
-  ])("refuses $type without a history", async (message) => {
-    const { port, handleMessage } = await start();
-    const reply = await postMessage(port, message);
-    expect(reply.status).toBe(422);
-    expect(errorCode(reply)).toBe("unsupported_message");
-    expect(handleMessage).not.toHaveBeenCalled();
-  });
-
   it("refuses malformed activity messages before the history", async () => {
     const activityHistory = memoryHistory();
     const { port } = await start({ activityHistory });
@@ -494,7 +514,7 @@ describe("control plane message allow-list", () => {
     for (const [body, status, code] of cases) {
       const reply = await send(port, {
         method: "POST",
-        path: "/v1/session/messages",
+        path: "/v1/accounts/twitch/messages",
         headers: { "content-type": "application/json" },
         body,
       });
@@ -507,7 +527,7 @@ describe("control plane message allow-list", () => {
     const { port, handleMessage } = await start();
     const reply = await send(port, {
       method: "POST",
-      path: "/v1/session/messages",
+      path: "/v1/accounts/twitch/messages",
       headers: { "content-type": "text/plain" },
       body: '{"type":"tickNow"}',
     });
@@ -540,7 +560,7 @@ describe("control plane message allow-list", () => {
   it("routes only known endpoints and methods", async () => {
     const { port } = await start();
     expect((await send(port, { path: "/v1/nope" })).status).toBe(404);
-    const wrongMethod = await send(port, { path: "/v1/session/messages" });
+    const wrongMethod = await send(port, { path: "/v1/accounts/twitch/messages" });
     expect(wrongMethod.status).toBe(405);
     expect(wrongMethod.headers.allow).toBe("POST");
     expect((await send(port, { method: "POST", path: "/v1/health" })).status).toBe(405);
@@ -581,7 +601,7 @@ describe("control plane access", () => {
 
   it("requires the bearer token on every endpoint once one is configured", async () => {
     const { port, handleMessage } = await start({ token: TOKEN });
-    for (const path of ["/v1/health", "/v1/session"]) {
+    for (const path of ["/v1/health", "/v1/accounts"]) {
       const missing = await send(port, { path });
       expect(missing.status).toBe(401);
       expect(errorCode(missing)).toBe("unauthorized");
@@ -610,16 +630,7 @@ describe("control plane access", () => {
   });
 
   it("refuses connections once closed", async () => {
-    const handleMessage = vi.fn();
-    const plane = await startControlPlane({
-      host: "127.0.0.1",
-      port: 0,
-      logger: quiet,
-      handleMessage,
-      describeSession: async () => {
-        throw new Error("unused");
-      },
-    });
+    const plane = await startControlPlane({ host: "127.0.0.1", port: 0, logger: quiet });
     await plane.close();
     await expect(send(plane.port)).rejects.toThrow();
   });
@@ -746,36 +757,252 @@ describe("insecure switch", () => {
   });
 });
 
-describe("session view", () => {
-  it("reports version, platforms and masked auth health", async () => {
-    const { port } = await start();
-    const reply = await send(port, { path: "/v1/session" });
+describe("the list of accounts", () => {
+  it("reports version, accounts and masked auth health", async () => {
+    const { port } = await start({
+      accounts: [
+        { id: "twitch", login: "owl", userId: ACCOUNT_SECRET, signedInAt: "2026-11-02" },
+        { id: "kick" },
+      ],
+    });
+    const reply = await send(port, { path: "/v1/accounts" });
     expect(reply.status).toBe(200);
     expect(reply.json).toEqual({
-      id: "default",
       version: CLI_VERSION,
-      platforms: {
-        twitch: {
+      accounts: [
+        {
+          id: "twitch",
+          platform: "twitch",
+          login: "owl",
           enabled: true,
+          running: true,
           auth: {
             status: "healthy",
             checkedAt: "2026-11-03T00:00:00.000Z",
             credential: { present: true, source: "environment", status: "checking" },
           },
         },
-        kick: {
+        {
+          id: "kick",
+          platform: "kick",
           enabled: true,
+          running: true,
           auth: {
             status: "checking",
             credential: { present: false, source: "none", status: "missing_credentials" },
           },
         },
-      },
+      ],
       notificationChannels: { discord: { environmentFields: [] } },
+      deviceLogins: { twitch: null, kick: null },
     });
-    // The session view picks safe fields only, never the account id.
+    // It picks safe fields only, never the platform's user id.
     expect(reply.text).not.toContain(ACCOUNT_SECRET);
     expect(CLI_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+  });
+});
+
+describe("accounts of their own", () => {
+  const healthy = (userId: string) => async (message: ControlPlaneMessage) => {
+    if (message.type !== "getSnapshot") return { from: userId };
+    const answer = snapshot();
+    answer.state.authHealth.twitch.accountId = userId;
+    return answer;
+  };
+
+  it("sends a message to the account it addresses only", async () => {
+    const first = vi.fn(healthy("first"));
+    const second = vi.fn(healthy("second"));
+    const { port } = await start({
+      accounts: [
+        { id: "twitch", handleMessage: first },
+        { id: "twitch-2", handleMessage: second },
+      ],
+    });
+    const reply = await postMessage(port, { type: "tickNow" }, {}, "twitch-2");
+    expect(reply.json).toEqual({ result: { from: "second" } });
+    expect(second).toHaveBeenCalledWith({ type: "tickNow" });
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it("answers activity from the addressed account's own history", async () => {
+    const history = (id: string): ActivityHistoryRepository => ({
+      load: async () => ({ events: [], nextCursor: id }),
+      loadSessions: async () => [],
+      clear: async () => undefined,
+    });
+    const { port } = await start({
+      accounts: ["twitch", "twitch-2"].map((id) => ({ id, activityHistory: history(id) })),
+    });
+    const message = { type: "getActivity", category: "activity" };
+    for (const id of ["twitch", "twitch-2"])
+      expect((await postMessage(port, message, {}, id)).json).toEqual({
+        result: { events: [], nextCursor: id },
+      });
+  });
+
+  it.each(["twitch-9", "sign-in", "default", "..%2f..%2fetc", "%00", "__proto__"])(
+    "answers 404 for the unknown id %s",
+    async (id) => {
+      const { port, handleMessage } = await start();
+      const reply = await postMessage(port, { type: "tickNow" }, {}, id);
+      expect(reply.status).toBe(404);
+      expect(errorCode(reply)).toBe("unknown_account");
+      expect(handleMessage).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["%2e%2e", "%zz", ""])("has no route for the id %j", async (id) => {
+    const { port, handleMessage } = await start();
+    const reply = await postMessage(port, { type: "tickNow" }, {}, id);
+    expect(reply.status).toBe(404);
+    expect(errorCode(reply)).toBe("not_found");
+    expect(handleMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["failed", { failed: true }],
+    ["still being created", { running: false }],
+  ])("answers 503 for every message while the engine is %s", async (_name, engine) => {
+    const { port } = await start({
+      settingsWritable: true,
+      accounts: [{ id: "twitch" }, { id: "kick", ...engine }],
+    });
+    for (const message of [
+      { type: "tickNow" },
+      { type: "getSnapshot" },
+      { type: "exportDiagnostics", platform: "kick" },
+      { type: "getActivity", category: "activity" },
+      { type: "clearActivity" },
+      { type: "saveSettings", settingsPatch: { autoClaim: false } },
+    ]) {
+      const reply = await postMessage(port, message, {}, "kick");
+      expect([message.type, reply.status, errorCode(reply)]).toEqual([
+        message.type,
+        503,
+        "account_unavailable",
+      ]);
+    }
+    expect((await postMessage(port, { type: "tickNow" }, {}, "twitch")).status).toBe(200);
+  });
+
+  it("lists every account when one failed, is being created, or does not answer", async () => {
+    const { port } = await start({
+      accounts: [
+        { id: "twitch", userId: ACCOUNT_SECRET },
+        { id: "twitch-2", failed: true, userId: ACCOUNT_SECRET },
+        { id: "twitch-3", running: false },
+        {
+          id: "kick",
+          handleMessage: async () => {
+            throw new Error(`boom ${TWITCH_SECRET}`);
+          },
+        },
+      ],
+    });
+    const reply = await send(port, { path: "/v1/accounts" });
+    expect(reply.status).toBe(200);
+    const { accounts } = reply.json as AccountsAnswer;
+    expect(accounts.map(({ id, running, auth }) => [id, running, auth.status])).toEqual([
+      ["twitch", true, "healthy"],
+      ["twitch-2", false, "unavailable"],
+      ["twitch-3", false, "checking"],
+      ["kick", true, "unavailable"],
+    ]);
+    expect(reply.text).not.toContain(ACCOUNT_SECRET);
+  });
+
+  it("refuses a message that names the other platform", async () => {
+    const { port, handleMessage } = await start({ settingsWritable: true });
+    const messages: Array<[string, RuntimeMessage]> = [
+      ["kick", { type: "setPlatformEnabled", platform: "twitch", enabled: false }],
+      ["twitch", { type: "claimReward", platform: "kick", campaignId: "c", rewardId: "r" }],
+      ["twitch", { type: "exportDiagnostics", platform: "kick" }],
+      ["twitch", { type: "getActivity", category: "activity", platform: "kick" }],
+      ["twitch", { type: "getActivitySessions", platform: "kick" }],
+      ["kick", { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true }],
+      ["twitch", { type: "clearActivity", platform: "kick" } as never],
+      [
+        "twitch",
+        {
+          type: "saveSettings",
+          settingsPatch: { autoClaim: false },
+          tickAfterSavePlatforms: ["kick"],
+        },
+      ],
+    ];
+    for (const [id, message] of messages) {
+      const reply = await postMessage(port, message, {}, id);
+      expect([message.type, reply.status, errorCode(reply)]).toEqual([
+        message.type,
+        400,
+        "invalid_message",
+      ]);
+    }
+    expect(handleMessage).not.toHaveBeenCalled();
+  });
+
+  it("answers the removed session routes with a JSON 404", async () => {
+    const { port } = await start();
+    const removed: Array<[string, string]> = [
+      ["GET", "/v1/session"],
+      ["POST", "/v1/session/messages"],
+      ["GET", "/v1/session/auth"],
+      ["GET", "/v1/session/auth/twitch/browser-login"],
+      ["POST", "/v1/session/auth/twitch/browser-login"],
+      ["POST", "/v1/session/auth/twitch/device-login"],
+      ["GET", "/v1/session/auth/kick/device-login"],
+      ["DELETE", "/v1/session/auth/kick/device-login"],
+      ["POST", "/v1/session/auth/kick/logout"],
+    ];
+    for (const [method, path] of removed) {
+      const reply = await send(port, { method, path });
+      expect([path, reply.status, errorCode(reply)]).toEqual([path, 404, "not_found"]);
+    }
+  });
+
+  const routes: Array<[string, string]> = [
+    ["GET", "/v1/accounts"],
+    ["POST", "/v1/accounts/twitch/messages"],
+    ["POST", "/v1/accounts/%2e%2e/messages"],
+    ["POST", "/v1/accounts/..%2ftwitch/messages"],
+    ["POST", "/v1/accounts/twitch/logout"],
+    ["GET", "/v1/accounts/sign-in/twitch/browser-login"],
+    ["POST", "/v1/accounts/sign-in/twitch/browser-login"],
+    ["POST", "/v1/accounts/sign-in/kick/device-login"],
+    ["GET", "/v1/accounts/sign-in/kick/device-login"],
+    ["DELETE", "/v1/accounts/sign-in/kick/device-login"],
+  ];
+
+  it.each(routes)("guards %s %s", async (method, path) => {
+    const refusal = async (port: number, headers: Record<string, string> = {}) => {
+      const reply = await send(port, {
+        method,
+        path,
+        headers: { "content-type": "application/json", ...headers },
+        ...(method === "POST" ? { body: '{"type":"tickNow"}' } : {}),
+      });
+      return [reply.status, errorCode(reply)];
+    };
+    const withToken = await start({ token: TOKEN });
+    expect(await refusal(withToken.port)).toEqual([401, "unauthorized"]);
+    expect(await refusal(withToken.port, { authorization: `Bearer ${TOKEN}x` })).toEqual([
+      401,
+      "unauthorized",
+    ]);
+    const open = await start();
+    expect(await refusal(open.port, { host: "evil.example" })).toEqual([403, "forbidden_host"]);
+    expect(await refusal(open.port, { origin: "https://evil.example" })).toEqual([
+      403,
+      "forbidden_origin",
+    ]);
+    const network = await start({ host: "0.0.0.0", trusted: "10.0.0.0/8" });
+    expect(await refusal(network.port, { "x-forwarded-for": "10.0.0.1" })).toEqual([
+      403,
+      "forbidden_client",
+    ]);
+    for (const { handleMessage } of [withToken, open, network])
+      expect(handleMessage).not.toHaveBeenCalled();
   });
 });
 
@@ -798,12 +1025,12 @@ describe("serveLoop", () => {
       binding: { host: "127.0.0.1", port: 0, token: TOKEN },
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(tempDir, "state.json"),
-      storage: testStorage(),
-      transport,
+      storage: loopStorage(),
+      ...accountsOn(transport),
       logger: quiet,
       checkCredentialAvailability: async () => ({ status: "available" }),
-      describeCredentials: () =>
-        farmCredentialHealth(tempDir!, { SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET }),
+      describeCredentials: ({ id }) =>
+        accountCredentialHealth(tempDir!, id, { SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET }),
       onListening: (address) => {
         port = address.port;
       },
@@ -811,17 +1038,15 @@ describe("serveLoop", () => {
     try {
       await vi.waitFor(() => expect(port).not.toBe(0));
       const headers = { authorization: `Bearer ${TOKEN}` };
-      const session = await send(port, { path: "/v1/session", headers });
+      const session = await send(port, { path: "/v1/accounts", headers });
       expect(session.status).toBe(200);
       expect((session.json as { version: string }).version).toBe(CLI_VERSION);
       const snap = await postMessage(port, { type: "getSnapshot" }, headers);
       expect(snap.status).toBe(200);
       expect((snap.json as { result: { state: unknown } }).result.state).toBeDefined();
       await vi.waitFor(async () => {
-        const reply = await send(port, { path: "/v1/session", headers });
-        const auth = (reply.json as { platforms: { twitch: { auth: { status: string } } } })
-          .platforms.twitch.auth;
-        expect(auth.status).toBe("healthy");
+        const reply = await send(port, { path: "/v1/accounts", headers });
+        expect((reply.json as AccountsAnswer).accounts[0]?.auth.status).toBe("healthy");
       });
       const message = { type: "exportDiagnostics", platform: "twitch" };
       expect((await postMessage(port, message)).status).toBe(401);
@@ -858,15 +1083,15 @@ describe("serveLoop", () => {
       binding: { host: "127.0.0.1", port: 0 },
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(tempDir, "state.json"),
-      storage: testStorage(),
+      storage: loopStorage(),
       settingsStore: {
         load: async () => stored,
         save,
         applyPatch: (current, patch) => ({ ...current, ...patch }) as EngineSettings,
       },
-      transport: idleTransport(),
+      ...accountsOn(idleTransport()),
       logger: quiet,
-      describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
+      describeCredentials: noCredentials,
       onListening: (address) => {
         port = address.port;
       },
@@ -888,6 +1113,72 @@ describe("serveLoop", () => {
     }
   });
 
+  it("follows the account list: shared settings, a removal and a new sign-in", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
+    const authDir = join(tempDir, "auth");
+    const configPath = join(tempDir, "config.json");
+    writeFileSync(configPath, SERVE_CONFIG, "utf8");
+    for (const id of ["twitch", "twitch-2"])
+      signInAccount(authDir, id, "twitch", { twitch: { authToken: TWITCH_SECRET } });
+    const storage = memoryRuntimeStorage();
+    let port = 0;
+    const running = serveLoop({
+      binding: { host: "127.0.0.1", port: 0 },
+      configPath,
+      settings: loadConfig(configPath).settings,
+      statePath: join(tempDir, "state.json"),
+      storage,
+      ...accountsOn(idleTransport()),
+      readAccounts: () => farmAccounts(authDir, {}),
+      removedAt: (id) => removedAt(authDir, id),
+      logger: quiet,
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      describeCredentials: ({ id }) => accountCredentialHealth(authDir, id, {}),
+      auth: {
+        authDir,
+        env: {},
+        fetchImpl: async () =>
+          Response.json({ client_id: TWITCH_ANDROID_CLIENT_ID, login: "owl", user_id: "1" }),
+      },
+      onListening: (address) => {
+        port = address.port;
+      },
+    });
+    const list = async () =>
+      ((await send(port, { path: "/v1/accounts" })).json as AccountsAnswer).accounts;
+    try {
+      await vi.waitFor(() => expect(port).not.toBe(0));
+      expect((await list()).map(({ id }) => id)).toEqual(["twitch", "twitch-2", "kick"]);
+      // A shared setting changed through one account reaches the others.
+      const patch = { type: "saveSettings", settingsPatch: { autoClaim: false } };
+      expect((await postMessage(port, patch, {}, "twitch-2")).status).toBe(200);
+      for (const id of ["twitch", "twitch-2", "kick"])
+        expect((await currentSettings(port, id)).autoClaim).toBe(false);
+
+      removeAccount(authDir, "twitch");
+      removeAccount(authDir, "twitch-2");
+      const address = `https://www.twitch.tv/#access_token=${TWITCH_SECRET.replaceAll("-", "")}&token_type=bearer`;
+      const signedIn = await send(port, {
+        method: "POST",
+        path: "/v1/accounts/sign-in/twitch/browser-login",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address }),
+      });
+      expect(signedIn.status).toBe(200);
+      // Its engine starts without waiting for the next look at the list.
+      await vi.waitFor(async () =>
+        expect(await list()).toMatchObject([
+          { id: "twitch-3", login: "owl", running: true, auth: { status: "healthy" } },
+          { id: "kick" },
+        ]),
+      );
+      await vi.waitFor(async () => expect(await storage.accountIds()).not.toContain("twitch-2"));
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
   it("stops the loop and rejects when the port is taken", async () => {
     const blocker: Server = createServer();
     await new Promise<void>((resolveListen) => blocker.listen(0, "127.0.0.1", resolveListen));
@@ -899,10 +1190,10 @@ describe("serveLoop", () => {
           binding: { host: "127.0.0.1", port: taken },
           settings: DEFAULT_CLI_SETTINGS,
           statePath: "/nonexistent-lurkloot-state.json",
-          storage: testStorage(),
-          transport,
+          storage: loopStorage(),
+          ...accountsOn(transport),
           logger: quiet,
-          describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
+          describeCredentials: noCredentials,
         }),
       ).rejects.toThrow(/EADDRINUSE/);
       expect(transport.dispose).toHaveBeenCalledTimes(1);
@@ -955,11 +1246,11 @@ async function serveConfig(
       : {}),
     settings: loadConfig(configPath).settings,
     statePath: join(tempDir, "state.json"),
-    storage: testStorage(),
-    transport: idleTransport(),
+    storage: loopStorage(),
+    ...accountsOn(idleTransport(), ["twitch", "kick"]),
     logger: quiet,
     checkCredentialAvailability: async () => ({ status: "available" }),
-    describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
+    describeCredentials: noCredentials,
     onListening: (address) => {
       port = address.port;
     },
@@ -967,10 +1258,9 @@ async function serveConfig(
   await vi.waitFor(() => expect(port).not.toBe(0));
   // Past startup reconciliation and the first ticks.
   await vi.waitFor(async () => {
-    const reply = await send(port, { path: "/v1/session" });
-    const auth = (reply.json as { platforms: { twitch: { auth: { status: string } } } }).platforms
-      .twitch.auth;
-    expect(auth.status).toBe("healthy");
+    const reply = await send(port, { path: "/v1/accounts" });
+    const { accounts } = reply.json as AccountsAnswer;
+    expect(accounts.map(({ auth }) => auth.status)).toEqual(["healthy", "healthy"]);
   });
   return {
     port,
@@ -982,8 +1272,8 @@ async function serveConfig(
   };
 }
 
-async function currentSettings(port: number): Promise<EngineSettings> {
-  const reply = await postMessage(port, { type: "getSnapshot" });
+async function currentSettings(port: number, id = "twitch"): Promise<EngineSettings> {
+  const reply = await postMessage(port, { type: "getSnapshot" }, {}, id);
   return (reply.json as { result: { settings: EngineSettings } }).result.settings;
 }
 
@@ -1042,7 +1332,7 @@ describe("serve saves settings to config.json", () => {
       const reply = await postMessage(serving.port, message);
       expect(reply.status).toBe(200);
       check((reply.json as { result: { settings: EngineSettings } }).result.settings);
-      check(await currentSettings(serving.port));
+      check(await currentSettings(serving.port, accountOf(message)));
       const text = readFileSync(serving.configPath, "utf8");
       expect(text).not.toBe(SERVE_CONFIG);
       check(toEngineSettings(loadConfig(serving.configPath).settings));

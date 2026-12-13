@@ -22,7 +22,7 @@ pub const TWITCH_SIGN_IN_EVENT: &str = "lurkloot:twitch-sign-in";
 
 /// The route that gives the sign-in link and takes the address back
 /// (packages/cli/src/runtime/controlPlaneAuth.ts).
-pub const BROWSER_LOGIN_PATH: &str = "/v1/session/auth/twitch/browser-login";
+pub const BROWSER_LOGIN_PATH: &str = "/v1/accounts/sign-in/twitch/browser-login";
 
 /// The fragment the app UI adds to the sign-in link to ask for the sign-in
 /// window (`SIGN_IN_WINDOW_FRAGMENT` in packages/app-ui/src/desktopHost.ts).

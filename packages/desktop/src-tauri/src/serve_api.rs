@@ -164,7 +164,7 @@ mod tests {
             "https://id.twitch.tv/oauth2/authorize?client_id=x"
         );
         let (line, headers, _) = got.recv().unwrap();
-        assert_eq!(line, "GET /v1/session/auth/twitch/browser-login HTTP/1.1");
+        assert_eq!(line, "GET /v1/accounts/sign-in/twitch/browser-login HTTP/1.1");
         assert!(headers
             .iter()
             .any(|h| h == "authorization: Bearer launch-token"));
@@ -200,7 +200,7 @@ mod tests {
             }
         );
         let (line, headers, body) = got.recv().unwrap();
-        assert_eq!(line, "POST /v1/session/auth/twitch/browser-login HTTP/1.1");
+        assert_eq!(line, "POST /v1/accounts/sign-in/twitch/browser-login HTTP/1.1");
         assert!(headers
             .iter()
             .any(|h| h == "content-type: application/json"));

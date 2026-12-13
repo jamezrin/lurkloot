@@ -362,6 +362,17 @@ it("tells the engine whether an account can be probed", () => {
 });
 
 describe("farmAccounts", () => {
+  it("leaves out whose sign-in is stored while an SA_* variable supplies another", () => {
+    const identity = { userId: "1", login: "owl" };
+    for (const id of ["twitch", "twitch-2"])
+      signInAccount(dir, id, "twitch", { twitch: { authToken: "a" } }, identity);
+    const [first, second] = farmAccounts(dir, { SA_TWITCH_AUTH_TOKEN: "env" }).accounts;
+    expect(first).toMatchObject({ id: "twitch", signedInAt: expect.any(String) });
+    expect(first?.login).toBeUndefined();
+    expect(first?.userId).toBeUndefined();
+    expect(second).toMatchObject({ id: "twitch-2", ...identity });
+  });
+
   it("stands in for a platform with no account", () => {
     const accounts: Account[] = [
       { id: "twitch", platform: "twitch", recorded: false },

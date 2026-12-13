@@ -9,8 +9,7 @@ import type { PlatformAdapter } from "@lurkloot/core/adapter";
 import type { ActivityHistoryRecord, EventEmitter } from "@lurkloot/shared/events";
 import type { ActivityPage, ActivitySessionsPage } from "@lurkloot/shared/messages";
 import type { DropCampaign } from "@lurkloot/shared/models";
-import { createActivityHistory } from "../src/activityStore";
-import { farmCredentialHealth } from "../src/farmTransport";
+import { type CliActivityHistory, createActivityHistory } from "../src/activityStore";
 import { createLogger } from "../src/logger";
 import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
@@ -18,7 +17,24 @@ import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { loadState, saveState, stateSidecarPath } from "../src/storage";
 import type { TransportHandle } from "../src/transport";
 import { deferred } from "./helpers/deferred";
-import { idleAdapter, idleTransport, testStorage } from "./helpers/fakeFarming";
+import {
+  accountsOn,
+  idleAdapter,
+  idleTransport,
+  loopStorage,
+  noCredentials,
+} from "./helpers/fakeFarming";
+
+// Lets a test put its own history in place of the one an engine is given.
+const made = vi.hoisted(() => ({ history: undefined as unknown }));
+vi.mock("../src/activityStore", async (load) => {
+  const actual = await load<typeof import("../src/activityStore")>();
+  return {
+    ...actual,
+    createActivityHistory: (...args: Parameters<typeof actual.createActivityHistory>) =>
+      (made.history as CliActivityHistory | undefined) ?? actual.createActivityHistory(...args),
+  };
+});
 
 // `serve` keeps the activity the farming loop reports (#1088): a claim made
 // by the loop is answered over the control plane, survives a restart, and
@@ -39,6 +55,7 @@ let dir: string | undefined;
 afterEach(async () => {
   if (dir) await rm(dir, { recursive: true, force: true });
   dir = undefined;
+  made.history = undefined;
 });
 
 function claimableCampaign(): DropCampaign {
@@ -100,7 +117,7 @@ function claimingTransport(beforeClaim?: (signal?: AbortSignal) => Promise<void>
 }
 
 async function message<T>(port: number, body: unknown): Promise<{ status: number; result: T }> {
-  const response = await fetch(`http://127.0.0.1:${port}/v1/session/messages`, {
+  const response = await fetch(`http://127.0.0.1:${port}/v1/accounts/twitch/messages`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -115,15 +132,15 @@ async function serve(statePath: string, transport: TransportHandle) {
     binding: { host: "127.0.0.1", port: 0 },
     settings: DEFAULT_CLI_SETTINGS,
     statePath,
-    storage: testStorage({
-      activityHistory: createActivityHistory(jsonDocument(stateSidecarPath(statePath, "activity"))),
+    storage: loopStorage({
+      activity: jsonDocument(stateSidecarPath(statePath, "activity")),
       diagnostics: jsonDocument(stateSidecarPath(statePath, "diagnostics")),
     }),
-    transport,
+    ...accountsOn(transport),
     logger: quiet,
     appRoot: null,
     checkCredentialAvailability: async () => ({ status: "available" }),
-    describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
+    describeCredentials: noCredentials,
     onListening: (address) => {
       port = address.port;
     },
@@ -214,13 +231,11 @@ describe("serve activity history", () => {
     await runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(dir, "state.json"),
-      storage: testStorage({
-        activityHistory: createActivityHistory(
-          jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),
-        ),
+      storage: loopStorage({
+        activity: jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),
         diagnostics: jsonDocument(stateSidecarPath(join(dir, "state.json"), "diagnostics")),
       }),
-      transport: claimingTransport(),
+      ...accountsOn(claimingTransport()),
       logger: quiet,
       once: true,
       checkCredentialAvailability: async () => ({ status: "available" }),
@@ -247,10 +262,22 @@ describe("serve activity history", () => {
     const { promise: pendingReport, resolve: finishReport } = deferred<void>();
     const path = stateSidecarPath(statePath, "activity");
     const history = createActivityHistory(jsonDocument(path));
+    made.history = {
+      ...history,
+      append: async (events) => {
+        if (
+          events.some((event) => event.category === "activity" && event.code === "reward_claimed")
+        ) {
+          reportStarted();
+          await pendingReport;
+        }
+        await history.append(events);
+      },
+    } satisfies CliActivityHistory;
     const running = runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath,
-      storage: testStorage({
+      storage: loopStorage({
         state: {
           load: () => loadState(statePath),
           save: async (state) => {
@@ -261,23 +288,9 @@ describe("serve activity history", () => {
             await saveState(statePath, state);
           },
         },
-        activityHistory: {
-          ...history,
-          append: async (events) => {
-            if (
-              events.some(
-                (event) => event.category === "activity" && event.code === "reward_claimed",
-              )
-            ) {
-              reportStarted();
-              await pendingReport;
-            }
-            await history.append(events);
-          },
-        },
         diagnostics: jsonDocument(stateSidecarPath(statePath, "diagnostics")),
       }),
-      transport: { ...transport, dispose },
+      ...accountsOn({ ...transport, dispose }),
       logger: quiet,
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
@@ -308,6 +321,7 @@ describe("serve activity history", () => {
       const statePath = join(dir, "state.json");
       const path = stateSidecarPath(statePath, "activity");
       const history = createActivityHistory(jsonDocument(path));
+      made.history = history;
       await history.clear(); // Put subsequent appends inside the write interval.
       const diagnostics = join(dir, "state.json.diagnostics.json");
       const { promise: pendingClaim, resolve: finishClaim } = deferred<void>();
@@ -317,20 +331,19 @@ describe("serve activity history", () => {
         binding: { host: "127.0.0.1", port: 0 },
         settings: DEFAULT_CLI_SETTINGS,
         statePath,
-        storage: testStorage({
-          activityHistory: history,
+        storage: loopStorage({
           diagnostics: jsonDocument(stateSidecarPath(statePath, "diagnostics")),
         }),
-        transport: {
+        ...accountsOn({
           ...claimingTransport(() => pendingClaim),
           dispose: async () => {
             throw new Error("Transport disposal failed");
           },
-        },
+        }),
         logger: quiet,
         appRoot: null,
         exitWithInput: input,
-        describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
+        describeCredentials: noCredentials,
         checkCredentialAvailability: async () => ({ status: "available" }),
         onListening: (address) => {
           port = address.port;

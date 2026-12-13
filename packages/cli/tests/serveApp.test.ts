@@ -11,13 +11,23 @@ import {
   defaultAppRoot,
   resolveAppAsset,
 } from "../src/runtime/appAssets";
-import { type ControlPlane, startControlPlane } from "../src/runtime/controlPlane";
+import {
+  type ControlPlane,
+  type ControlPlaneRoute,
+  startControlPlane,
+} from "../src/runtime/controlPlane";
 import { createLogger } from "../src/logger";
 
 const TOKEN = "serve-token-sentinel-0123456789";
 const SECRET = "secret-outside-the-app-root";
 const INDEX = '<!doctype html><script type="module" src="./assets/index-abc123.js"></script>';
 const quiet = { ...createLogger("error"), log: () => {}, error: () => {} };
+
+// Stand-ins for the API's own, which serve.test.ts covers.
+const ROUTES: ControlPlaneRoute[] = [
+  { method: "GET", path: "/v1/accounts", handle: async () => ({ body: {} }) },
+  { method: "POST", path: "/v1/accounts/:id/messages", handle: async () => ({ body: {} }) },
+];
 
 interface Reply {
   status: number;
@@ -100,13 +110,7 @@ async function start(
         : {}
       : { appRoot: root }),
     logger: quiet,
-    handleMessage: async () => null,
-    describeSession: async () => ({
-      id: "default",
-      version: "test",
-      platforms: {} as never,
-      notificationChannels: { discord: { environmentFields: [] } },
-    }),
+    routes: ROUTES,
   });
   return plane.port;
 }
@@ -240,9 +244,9 @@ describe("serve's app UI", () => {
     const port = await start({ token: TOKEN });
     expect((await send(port, "/")).status).toBe(200);
     expect((await send(port, "/assets/index-abc123.js")).status).toBe(200);
-    expect((await send(port, "/v1/session")).status).toBe(401);
+    expect((await send(port, "/v1/accounts")).status).toBe(401);
     expect(
-      (await send(port, "/v1/session", { headers: { authorization: `Bearer ${TOKEN}` } })).status,
+      (await send(port, "/v1/accounts", { headers: { authorization: `Bearer ${TOKEN}` } })).status,
     ).toBe(200);
   });
 
@@ -270,13 +274,7 @@ describe("serve's app UI", () => {
       token: TOKEN,
       appRoot: root,
       logger: quiet,
-      handleMessage: async () => null,
-      describeSession: async () => ({
-        id: "default",
-        version: "test",
-        platforms: {} as never,
-        notificationChannels: { discord: { environmentFields: [] } },
-      }),
+      routes: ROUTES,
     });
     const post = (host: string) =>
       new Promise<number>((resolveStatus, rejectStatus) => {
@@ -285,7 +283,7 @@ describe("serve's app UI", () => {
             host: "127.0.0.1",
             port: plane!.port,
             method: "POST",
-            path: "/v1/session/messages",
+            path: "/v1/accounts/twitch/messages",
             headers: {
               host,
               origin: "https://lurkloot.example",

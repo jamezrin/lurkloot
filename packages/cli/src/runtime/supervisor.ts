@@ -18,7 +18,7 @@ export const REGISTRY_CHECK_MS = 5_000;
 // How long after a failure an engine is created again.
 export const ENGINE_RETRY_MS = 60_000;
 
-interface SupervisedAccount {
+export interface SupervisedAccount {
   // As in the registry, with the user the engine's healthy check found.
   account: Account;
   // Absent while it is being created, and after a failure.
@@ -37,8 +37,9 @@ export interface Supervisor {
   // Resolves once every current engine has started or failed. From then on the
   // account list is followed.
   start(): Promise<void>;
-  // A single tick per account, with no recurring jobs.
-  runOnce(): Promise<void>;
+  // A single tick per account, with no recurring jobs. Resolves with the ids of
+  // the accounts that could not run one.
+  runOnce(): Promise<string[]>;
   // In the registry's order.
   accounts(): SupervisedAccount[];
   // For the messages an engine answers. Activity and diagnostics are the
@@ -232,24 +233,27 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     logger.info(`Trying again in ${ENGINE_RETRY_MS / 1_000} s`, id);
   }
 
-  // Runs `action` on the entry's engine at its turn. Never rejects.
+  // Runs `action` on the entry's engine at its turn. Resolves with whether it
+  // ran to its end, and never rejects.
   async function launch(
     entry: Entry,
     action: (engine: AccountEngine) => Promise<void>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { signal } = entry.gone;
     await entry.ready;
     const { platform } = entry.account;
-    if (!entry.engine || entry.failed || signal.aborted || halted.signal.aborted) return;
+    if (!entry.engine || entry.failed || signal.aborted || halted.signal.aborted) return false;
     const now = performance.now();
     const turn = Math.max(now, nextStart[platform] ?? 0);
     nextStart[platform] = turn + ENGINE_START_OFFSET_MS;
     if (turn > now) await abortableDelay(turn - now, AbortSignal.any([signal, halted.signal]));
-    if (signal.aborted || halted.signal.aborted) return;
+    if (signal.aborted || halted.signal.aborted) return false;
     try {
       await withAbortSignal(action(entry.engine), signal);
+      return true;
     } catch (error) {
       fail(entry, signal, error);
+      return false;
     }
   }
 
@@ -439,9 +443,12 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         );
       })()),
     async runOnce() {
-      await Promise.all(
-        [...entries.values()].map((entry) => launch(entry, (engine) => engine.runOnce())),
+      const ran = await Promise.all(
+        [...entries].map(async ([id, entry]) =>
+          (await launch(entry, (engine) => engine.runOnce())) ? [] : [id],
+        ),
       );
+      return ran.flat();
     },
     accounts: () =>
       order.flatMap((id) => {

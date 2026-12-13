@@ -23,9 +23,13 @@ import type {
   Platform,
   PlatformAuthHealth,
 } from "@lurkloot/shared/models";
-import type { PlatformCredentials } from "../src/accountRegistry";
-import { loadFarmCredentials, refreshFarmCredentials } from "../src/farmTransport";
+import {
+  loadAccountCredentials,
+  refreshAccountCredentials,
+  type PlatformCredentials,
+} from "../src/accountRegistry";
 import { signIn } from "./helpers/accounts";
+import { accountsOn } from "./helpers/fakeFarming";
 import { createLogger } from "../src/logger";
 import { runLoop } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings, type CliSettings } from "../src/settings";
@@ -340,7 +344,7 @@ describe("runLoop and the Twitch Hermes socket", () => {
     await runLoop({
       settings: SETTINGS,
       statePath: join(dir, "state.json"),
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
       once: true,
       checkCredentialAvailability: async () => ({ status: "available" }),
@@ -366,7 +370,7 @@ describe("runLoop and the Twitch Hermes socket", () => {
     const running = runLoop({
       settings: SETTINGS,
       statePath: join(dir, "state.json"),
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
       stopSignal: stop.signal,
       checkCredentialAvailability: async () => ({ status: "available" }),
@@ -404,10 +408,12 @@ describe("runLoop and the Twitch Hermes socket", () => {
     { name: "web to Android", initial: WEB, next: ANDROID, userId: "123" },
   ])("follows the new credentials on reload ($name)", async ({ initial, next, userId }) => {
     signIn(dir, initial);
-    const creds = loadFarmCredentials(dir, {});
+    const creds = loadAccountCredentials(dir, "twitch", {});
     const { transport, sockets } = hermesTransport(creds);
     const { controller } = controllerFor(
-      createCredentialRefreshingTransport(transport, () => refreshFarmCredentials(creds, dir, {})),
+      createCredentialRefreshingTransport(transport, () =>
+        refreshAccountCredentials(creds, dir, "twitch", {}),
+      ),
     );
     try {
       await controller.tick(["twitch"]);

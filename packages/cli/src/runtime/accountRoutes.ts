@@ -1,0 +1,194 @@
+import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
+import { createActivityMessageHandler } from "@lurkloot/shared/activityHistory";
+import type {
+  AccountsAnswer,
+  AccountView,
+  DeviceLoginView,
+  MessageAnswer,
+  PlatformAuthHealthView,
+} from "@lurkloot/shared/controlPlane";
+import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
+import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import {
+  NOTIFICATION_CHANNEL_IDS,
+  type NotificationChannelId,
+} from "@lurkloot/shared/notificationChannels";
+import type { Account, LocalCredentialHealth } from "../accountRegistry";
+import { CLI_VERSION } from "../version";
+import {
+  type ControlPlaneMessage,
+  type ControlPlaneRoute,
+  isActivityHistoryMessage,
+  parseControlPlaneMessage,
+  RequestError,
+} from "./controlPlane";
+import { exportCliDiagnostics } from "./diagnostics";
+import {
+  AccountUnavailableError,
+  type SupervisedAccount,
+  type Supervisor,
+  UnknownAccountError,
+} from "./supervisor";
+
+// `serve`'s routes for the accounts it farms: the list of them, and the
+// messages each account's engine answers.
+
+type NotificationEnvironmentFields = Partial<Record<NotificationChannelId, readonly string[]>>;
+
+export interface AccountRoutesOptions {
+  supervisor: Pick<Supervisor, "accounts" | "send">;
+  // The settings every account shares.
+  loadSettings(): Promise<EngineSettings>;
+  // The network-free credential reading `auth status` reports.
+  describeCredentials(account: Account): LocalCredentialHealth;
+  deviceLogin(platform: Platform): DeviceLoginView | null;
+  // Whether the settings store applies and saves a patch (serve's config-file
+  // store, #1000). Without one, settings messages get settings_read_only.
+  settingsWritable: boolean;
+  serverPreferences: boolean;
+  // The notification channel fields the environment sets, by channel.
+  notificationEnvironmentFields: NotificationEnvironmentFields;
+  diagnosticSecrets?: () => DiagnosticSecrets;
+}
+
+// Its answers for an id the supervisor does not have, and for one with no
+// engine to ask.
+const unknownAccount = () => new RequestError(404, "unknown_account", "There is no such account");
+const unavailable = () =>
+  new RequestError(503, "account_unavailable", "The account is not running; the log says why");
+
+export function requireAccount(
+  supervisor: Pick<Supervisor, "accounts">,
+  id: string | undefined,
+): SupervisedAccount {
+  const found = supervisor.accounts().find(({ account }) => account.id === id);
+  if (!found) throw unknownAccount();
+  return found;
+}
+
+// An account's engine farms its own platform only, so a message about the other
+// one is a mistake, not something to ignore. The settings store refuses a patch
+// with the other platform's settings itself.
+function refuseOtherPlatform(message: ControlPlaneMessage, { platform }: Account): void {
+  const named = [
+    ...("platform" in message && message.platform !== undefined ? [message.platform] : []),
+    ...(message.type === "saveSettings" ? (message.tickAfterSavePlatforms ?? []) : []),
+    ...(message.type === "setTwitchExtensionEnabled" ? ["twitch"] : []),
+  ];
+  if (named.some((name) => name !== platform))
+    throw new RequestError(
+      400,
+      "invalid_message",
+      `${message.type} is not about ${platform}, the platform of this account`,
+    );
+}
+
+export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[] {
+  const { supervisor } = options;
+
+  const send = async (id: string, message: ControlPlaneMessage): Promise<unknown> => {
+    try {
+      return await supervisor.send(id, message);
+    } catch (error) {
+      if (error instanceof UnknownAccountError) throw unknownAccount();
+      if (error instanceof AccountUnavailableError) throw unavailable();
+      throw error;
+    }
+  };
+  const readSnapshot = async (id: string) =>
+    (await send(id, { type: "getSnapshot" })) as RuntimeSnapshot<EngineSettings>;
+
+  const answer = async (
+    { account, engine }: SupervisedAccount,
+    message: ControlPlaneMessage,
+  ): Promise<unknown> => {
+    if (!engine) throw unavailable();
+    if (message.type === "exportDiagnostics") {
+      return exportCliDiagnostics({
+        snapshot: await readSnapshot(account.id),
+        events: engine.recentDiagnostics(),
+        platform: message.platform,
+        secrets: options.diagnosticSecrets?.(),
+        history: { source: "live buffer" },
+      });
+    }
+    if (isActivityHistoryMessage(message))
+      return createActivityMessageHandler(engine.activityHistory)(message);
+    return send(account.id, message);
+  };
+
+  // Picks named safe fields only, so nothing added to the account, the snapshot
+  // or the credential reading later can leak through the list.
+  const describeHealth = async ({
+    account,
+    engine,
+    failed,
+  }: SupervisedAccount): Promise<PlatformAuthHealthView> => {
+    const { present, source, status } = options.describeCredentials(account);
+    const credential = { present, source, status };
+    if (!engine) return { status: failed ? "unavailable" : "checking", credential };
+    try {
+      const { state } = await readSnapshot(account.id);
+      const live = state.authHealth[account.platform];
+      return {
+        status: live.status,
+        ...(live.reasonCode ? { reasonCode: live.reasonCode } : {}),
+        ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
+        credential,
+      };
+    } catch {
+      // One account that does not answer must not hide the others.
+      return { status: "unavailable", credential };
+    }
+  };
+
+  return [
+    {
+      method: "GET",
+      path: "/v1/accounts",
+      handle: async () => {
+        const settings = await options.loadSettings();
+        const accounts = await Promise.all(
+          supervisor.accounts().map(async (entry): Promise<AccountView> => {
+            const { id, platform, login } = entry.account;
+            return {
+              id,
+              platform,
+              ...(login ? { login } : {}),
+              enabled: settings.platform[platform].enabled,
+              running: entry.engine !== undefined,
+              auth: await describeHealth(entry),
+            };
+          }),
+        );
+        const body: AccountsAnswer = {
+          version: CLI_VERSION,
+          ...(options.serverPreferences ? { serverPreferences: true } : {}),
+          notificationChannels: Object.fromEntries(
+            NOTIFICATION_CHANNEL_IDS.map((id) => [
+              id,
+              { environmentFields: [...(options.notificationEnvironmentFields[id] ?? [])] },
+            ]),
+          ) as AccountsAnswer["notificationChannels"],
+          accounts,
+          deviceLogins: {
+            twitch: options.deviceLogin("twitch"),
+            kick: options.deviceLogin("kick"),
+          },
+        };
+        return { body };
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/accounts/:id/messages",
+      handle: async (body, { id }) => {
+        const found = requireAccount(supervisor, id);
+        const message = parseControlPlaneMessage(body, options.settingsWritable);
+        refuseOtherPlatform(message, found.account);
+        const result = await answer(found, message);
+        return { body: { result: result ?? null } satisfies MessageAnswer<unknown> };
+      },
+    },
+  ];
+}

@@ -7,7 +7,13 @@ import { type AccountEngineOptions, createAccountEngine } from "../src/runtime/a
 import { runLoop, type SettingsStore } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { deferred } from "./helpers/deferred";
-import { idleTransport, memoryStateStore, testStorage } from "./helpers/fakeFarming";
+import {
+  accountsOn,
+  idleTransport,
+  loopStorage,
+  memoryStateStore,
+  testStorage,
+} from "./helpers/fakeFarming";
 
 function settingsStore(): SettingsStore & { current: EngineSettings } {
   const initial = structuredClone(DEFAULT_CLI_SETTINGS);
@@ -207,11 +213,38 @@ describe("createAccountEngine", () => {
     await engine.stop();
   });
 
+  // Its controller still ticks the other platform, switched off by the settings.
+  it("reports nothing about a platform it does not farm", async () => {
+    const append = vi.fn(async (_events: readonly EngineEvent[]) => undefined);
+    const log = vi.fn();
+    const activityHistory = { ...testStorage().activityHistory, append };
+    const { engine } = setup({
+      label: "kick",
+      platforms: ["kick"],
+      logger: { ...createLogger("error"), log },
+      storage: testStorage({ activityHistory }),
+    });
+    await engine.open();
+    const about = (platform?: Platform) =>
+      ({ category: "diagnostic", level: "info", message: `about ${platform}`, platform }) as const;
+    await engine.controller.reportEvents([about("twitch"), about("kick"), about()]);
+    await engine.controller.reportEvents([about("twitch")]);
+    const abouts = (messages: (string | undefined)[]) =>
+      messages.filter((line) => line?.startsWith("about "));
+    const expected = ["about kick", "about undefined"];
+    const recent = engine.recentDiagnostics().map(({ message }) => message);
+    expect(abouts(recent).sort()).toEqual(expected);
+    expect(abouts(log.mock.calls.map(([, message]) => message))).toEqual(expected);
+    const kept = append.mock.calls.flatMap(([events]) => events.map(({ message }) => message));
+    expect(abouts(kept)).toEqual(expected);
+    await engine.stop();
+  });
+
   it("leaves shared storage and the process's signals alone", async () => {
     const close = vi.fn();
     const signals = () => [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")];
     const before = signals();
-    const { engine } = setup({ storage: testStorage({ close }) });
+    const { engine } = setup({ storage: Object.assign(testStorage(), { close }) });
     await engine.open();
     await engine.start();
     expect(signals()).toEqual(before);
@@ -322,8 +355,8 @@ describe("runLoop", () => {
       settings: DEFAULT_CLI_SETTINGS,
       statePath: "unused",
       settingsStore: settingsStore(),
-      storage: testStorage(),
-      transport,
+      storage: loopStorage(),
+      ...accountsOn(transport),
       logger: quietLogger(),
       stopSignal: stop.signal,
       checkCredentialAvailability: async () => ({ status: "available" }),
