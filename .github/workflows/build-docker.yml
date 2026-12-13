@@ -14,6 +14,10 @@ on:
         description: Optional registry tag, independent from the committed root package version
         type: string
         default: ""
+      aliases:
+        description: Space-separated moving tags to point at the same pushed image
+        type: string
+        default: ""
       artifact_prefix:
         type: string
         default: docker-digest
@@ -76,8 +80,8 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.platform }},ignore-error=true
           push: false
-          # Candidate images use a mutable candidate-X.Y.Z tag without overlaying the committed
-          # root package version. Stable builds default the registry tag to the supplied version.
+          # Candidate images use a mutable vX.Y.Z-rc tag without overlaying the committed
+          # root package version.
           tags: ${{ env.IMAGE_NAME }}:${{ inputs.image_tag || inputs.version || 'validation' }}-${{ matrix.arch }}
           outputs: type=docker,dest=/tmp/image-${{ matrix.arch }}.tar
       - name: Checksum OCI artifact
@@ -121,20 +125,25 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Only the immutable version-specific tags are set here. The moving aliases `X.Y`, `X` and
-      # `latest` are deliberately left alone: release.yml's publish job sets them after the single
-      # human approval, so an unapproved build can never move `latest`.
+      # Only pre-release tags are set here (`vX.Y.Z-rc`, `latest-rc`, `develop`). The stable tags
+      # `vX.Y.Z`, `latest` and `main` are deliberately left alone: release.yml's publish job sets
+      # them after the single human approval, so an unapproved build can never move them.
+      # The per-arch tags stay because ghcr-retention.yml prunes untagged versions without looking
+      # at which manifest lists refer to them.
       - id: publish
-        name: Push the version tags
+        name: Push the image tags
         env:
           IMAGE_TAG: ${{ inputs.image_tag || inputs.version }}
+          ALIASES: ${{ inputs.aliases }}
         run: |
           test -n "$IMAGE_TAG"
           docker load --input images/image-amd64.tar
           docker push "$IMAGE_NAME:$IMAGE_TAG-amd64"
           docker load --input images/image-arm64.tar
           docker push "$IMAGE_NAME:$IMAGE_TAG-arm64"
-          docker buildx imagetools create --tag "$IMAGE_NAME:$IMAGE_TAG" \
+          tags=(--tag "$IMAGE_NAME:$IMAGE_TAG")
+          for alias in $ALIASES; do tags+=(--tag "$IMAGE_NAME:$alias"); done
+          docker buildx imagetools create "${tags[@]}" \
             "$IMAGE_NAME:$IMAGE_TAG-amd64" "$IMAGE_NAME:$IMAGE_TAG-arm64"
           echo "image_tag=$IMAGE_NAME:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
           # The manifest digest is what provenance is attested against, and what stable publication

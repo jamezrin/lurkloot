@@ -1,0 +1,26 @@
+name: Publish develop image
+
+# Keeps the CLI image's `develop` tag on the branch's newest commit. Release candidates are tagged
+# `vX.Y.Z-rc` and `latest-rc` by build-release-candidate.yml instead.
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# A superseded build must not finish last and move `develop` back.
+concurrency:
+  group: develop-image
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build-docker.yml
+    with:
+      image_tag: develop
+      artifact_prefix: develop-docker-${{ github.run_id }}-${{ github.run_attempt }}
+      push: true

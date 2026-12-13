@@ -27,7 +27,7 @@ empty entry. That intentionally permits build-only releases, but produces an emp
 2. Apply exactly one of `release/patch`, `release/minor`, or `release/major`. The label validates the
    version and builds a candidate. It does not modify the pull request it is applied to.
 3. Candidate automation verifies the labelled head, publishes the signed extension artifacts and the
-   standalone CLI archives and the unsigned desktop installers as the mutable `vX.Y.Z` GitHub **prerelease**, pushes GHCR `candidate-X.Y.Z`, and deploys the site to
+   standalone CLI archives and the unsigned desktop installers as the mutable `vX.Y.Z` GitHub **prerelease**, pushes GHCR `vX.Y.Z-rc` and `latest-rc`, and deploys the site to
    `next.lurkloot.pages.dev`.
 4. Review and merge that pull request normally, with a **merge commit**.
 5. Prepare release then cuts `release/X.Y.Z` from the resulting merge commit on `main`, commits the
@@ -40,7 +40,7 @@ empty entry. That intentionally permits build-only releases, but produces an emp
    rebase are blocked on `main`; the original `develop` commit SHAs remain in `main` history.
 7. Release runs from the merged `main` commit. Approve its `production` publication job. It promotes
    the `vX.Y.Z` prerelease to the latest release, publishing the extension artifacts it already
-   carries rather than rebuilding them, retags the verified `candidate-X.Y.Z` GHCR manifest by
+   carries rather than rebuilding them, retags the verified `vX.Y.Z-rc` GHCR manifest by
    digest, then publishes the Chrome Web Store, Firefox Add-ons and the production site.
 8. A separate `sync` job then merges `main` directly into `develop` with the dedicated
    synchronization App, after verifying the merged tree. It is also gated on `production`, so it
@@ -70,7 +70,7 @@ not require a manual dispatch.
 Candidate pointers are deliberately mutable:
 
 - GitHub tag/release: `vX.Y.Z`, published as a prerelease
-- GHCR image: `candidate-X.Y.Z`
+- GHCR image: `vX.Y.Z-rc`, also tagged `latest-rc`
 - Site: `https://next.lurkloot.pages.dev`
 
 Every push to a labelled head rebuilds and refreshes those targets, as does every generated
@@ -93,7 +93,25 @@ the four build/verification contexts plus `release candidate / ready`. This is n
 GitHub intentionally suppresses new workflow events caused by the `GITHUB_TOKEN` that opens the PR.
 
 Only the most recently completed site candidate matters. Concurrent candidates therefore share the
-`next` deployment and the last successful deployment wins.
+`next` deployment and the last successful deployment wins. The `latest-rc` image tag works the same
+way.
+
+## CLI image tags
+
+These are the only tags to point people at on `ghcr.io/jamezrin/lurkloot-cli`:
+
+| Tag | Moves when | Set by |
+| --- | --- | --- |
+| `latest`, `main` | a release is published | `release.yml`, after `production` approval |
+| `vX.Y.Z` | never | `release.yml`, after `production` approval |
+| `latest-rc` | any candidate is built | `build-release-candidate.yml` |
+| `vX.Y.Z-rc` | that version's candidate is rebuilt | `build-release-candidate.yml` |
+| `develop` | `develop` is pushed to | `develop-image.yml` |
+
+Each multi-arch image also has `-amd64` and `-arm64` tags, which `ghcr-retention.yml` needs: it
+deletes untagged versions, and an image's per-arch manifests would otherwise be among them.
+Releases before 2.0.0 used `X.Y.Z`, `X.Y`, `X` and `candidate-X.Y.Z`. Those tags stay in the
+registry and no longer move.
 
 ## Parallel hotfix and normal candidates
 
@@ -124,17 +142,17 @@ Stable publication operates on the exact merged commit and is idempotent:
   (`lurkloot-cli-X.Y.Z-<target>`, see below), the eight desktop installers
   (`lurkloot-desktop-X.Y.Z-<target>…`, see below), and checksums are uploaded to the stable GitHub
   release.
-- The GHCR `candidate-X.Y.Z` manifest built during candidacy is promoted by digest: the approved
-  production job retags that exact manifest as `X.Y.Z`, `X.Y`, `X`, and `latest`, so the published
+- The GHCR `vX.Y.Z-rc` manifest built during candidacy is promoted by digest: the approved
+  production job retags that exact manifest as `vX.Y.Z`, `latest` and `main`, so the published
   image is the one the required checks passed against. Nothing is rebuilt on the normal path, and an
-  existing `X.Y.Z` digest is never replaced.
+  existing `vX.Y.Z` digest is never replaced.
 - If that candidate image no longer exists, the approved job falls back to rebuilding checksummed
-  OCI archives from the merged commit. A rebuild is not bit-identical, so when `X.Y.Z` is already
+  OCI archives from the merged commit. A rebuild is not bit-identical, so when `vX.Y.Z` is already
   published the published digest stays authoritative and only the moving aliases are re-pointed.
 - Build provenance is attested during candidacy, for the signed extension assets, the CLI archives,
   the desktop installers and the CLI image digest, and stable publication ships those same bytes. Verify a downloaded asset with
   `gh attestation verify <file> --repo jamezrin/lurkloot`, and the image with
-  `gh attestation verify oci://ghcr.io/jamezrin/lurkloot-cli:X.Y.Z --repo jamezrin/lurkloot`.
+  `gh attestation verify oci://ghcr.io/jamezrin/lurkloot-cli:vX.Y.Z --repo jamezrin/lurkloot`.
 - Chrome Web Store receives the Chrome ZIP with `DEFAULT_PUBLISH`; Google publishes it automatically
   after review approval.
 - Firefox Add-ons receives the Firefox ZIP on the listed channel, with the Firefox source ZIP, the
