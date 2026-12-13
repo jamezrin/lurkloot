@@ -701,20 +701,42 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         || (webLogin !== undefined && (await webLogin.session(request.headers.cookie)).valid);
       sendJson(response, 200, {
         available: webLogin !== undefined,
-        passwordSet: webLogin ? await webLogin.passwordSet() : false,
+        method: webLogin ? await webLogin.method() : null,
         signedIn,
       });
       return true;
     }
     if (!webLogin) throw new RequestError(404, "not_found", "This server has no sign-in");
     if (path === "/v1/logout") {
-      sendJson(response, 200, { signedIn: false }, { "set-cookie": webLogin.signOutCookie() });
+      const cleared = await webLogin.signOutCookie();
+      sendJson(response, 200, { signedIn: false }, cleared ? { "set-cookie": cleared } : {});
       return true;
     }
     const body = await readJsonBody(request, maxBodyBytes);
     const fields = typeof body === "object" && body !== null && !Array.isArray(body) ? body : {};
-    const { password, current } = fields as { password?: unknown; current?: unknown };
+    const { password, current, method, firstChoice } = fields as {
+      password?: unknown;
+      current?: unknown;
+      method?: unknown;
+      firstChoice?: unknown;
+    };
     const address = request.socket.remoteAddress;
+    if (path === "/v1/login/method") {
+      // Only the access token is chosen here: a password is chosen by setting
+      // one (/v1/login/setup).
+      if (method !== "token")
+        throw new RequestError(400, "invalid_request", 'Send { method: "token" }');
+      await guardAccess(request);
+      try {
+        const cleared = await webLogin.useToken({ firstChoice: firstChoice === true });
+        logger.info("Web sign-in set to the access token alone", "serve");
+        sendJson(response, 200, { method: "token" }, cleared ? { "set-cookie": cleared } : {});
+      } catch (error) {
+        if (error instanceof WebLoginError) throw webLoginRefusal(error);
+        throw error;
+      }
+      return true;
+    }
     try {
       let cookie: string;
       if (path === "/v1/login") {
@@ -727,11 +749,9 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         }
         logger.info(`Web sign-in from ${address ?? "an unknown address"}`, "serve");
       } else if (path === "/v1/login/setup") {
-        // The first password is the token holder's to choose.
-        if (!bearerMatches(request))
-          throw new RequestError(401, "unauthorized", "A valid bearer token is required", {
-            "www-authenticate": "Bearer",
-          });
+        // The first password is for whoever is let in without one to choose:
+        // the token holder, or a trusted network. No session exists yet.
+        await guardAccess(request);
         cookie = await webLogin.setUp(password);
         logger.info("Web sign-in password set", "serve");
       } else if (path === "/v1/login/password") {
@@ -739,7 +759,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
         // The token is the key to everything; a session must know the password.
         cookie = await webLogin.changePassword(
           password,
-          bearerMatches(request) ? { tokenHolder: true } : { tokenHolder: false, current },
+          bearerMatches(request) ? { tokenHolder: true } : { tokenHolder: false, current, address },
         );
         logger.info("Web sign-in password changed; other browsers signed out", "serve");
       } else {

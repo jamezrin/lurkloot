@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "تسجيل الدخول إلى هذه الصفحة"
   },
-  "appWebSignInBody": {
-    "message": "تطلب هذه الصفحة كلمة مرور، ويبقى كل متصفح مسجَّل الدخول حتى يسجّل الخروج. تغيير كلمة المرور يسجّل خروج كل المتصفحات الأخرى."
-  },
-  "appWebSignInNoPassword": {
-    "message": "ليس لهذه الصفحة كلمة مرور بعد، لذلك تطلب رمز الوصول. أنشئ كلمة مرور لتسجّل الدخول بها بدلًا من ذلك."
-  },
   "appChangePasswordSubmit": {
     "message": "تغيير كلمة المرور"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "تسجيل الخروج"
+  },
+  "appChooseTitle": {
+    "message": "كيف تريد تسجيل الدخول؟"
+  },
+  "appChooseBody": {
+    "message": "اختر مرة واحدة لهذا Lurkloot. يمكنك تغيير ذلك لاحقًا في الإعدادات."
+  },
+  "appChoosePassword": {
+    "message": "إنشاء كلمة مرور لتسجيل الدخول"
+  },
+  "appChoosePasswordHint": {
+    "message": "الصق رمز الوصول مرة واحدة، ثم سجّل الدخول بكلمة مرور. يبقى كل متصفح مسجَّل الدخول حتى يسجّل الخروج."
+  },
+  "appChooseToken": {
+    "message": "استخدام رمز الوصول لتسجيل الدخول"
+  },
+  "appChooseTokenHint": {
+    "message": "الصق رمز الوصول في كل تبويب جديد، كما كان من قبل."
+  },
+  "appSignInSettingsDescription": {
+    "message": "كيفية دخول المتصفحات إلى هذه الصفحة. رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env، يعمل دائمًا أيضًا."
+  },
+  "appSignInMethodTitle": {
+    "message": "طريقة تسجيل الدخول"
+  },
+  "appSignInMethodDescription": {
+    "message": "مع كلمة المرور، يسجّل كل متصفح الدخول مرة واحدة ويبقى مسجَّل الدخول. مع رمز الوصول، يطلبه كل تبويب جديد."
+  },
+  "appSignInMethodPassword": {
+    "message": "كلمة المرور"
+  },
+  "appSignInMethodToken": {
+    "message": "رمز الوصول"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "اختر كلمة مرور. يبقى هذا المتصفح مسجَّل الدخول، وتسجّل المتصفحات الأخرى الدخول بها مرة واحدة."
+  },
+  "appSwitchToTokenBody": {
+    "message": "سيؤدي هذا إلى حذف كلمة المرور وتسجيل خروج كل المتصفحات. ستطلب الصفحة بعد ذلك رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "التبديل إلى رمز الوصول"
+  },
+  "appSignInCancel": {
+    "message": "إلغاء"
+  },
+  "appChangePasswordTitle": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appChangePasswordDescription": {
+    "message": "تغييرها يسجّل خروج كل المتصفحات الأخرى. مسجَّل الدخول برمز الوصول؟ اترك حقل كلمة المرور الحالية فارغًا."
+  },
+  "appSignOutTitle": {
+    "message": "تسجيل الخروج من هذا المتصفح"
+  },
+  "appSignOutDescription": {
+    "message": "ستطلب الصفحة كلمة المرور أو رمز الوصول مرة أخرى."
   },
   "watchPauseTitle": {
     "message": "إيقاف المشاهدة اليومي"

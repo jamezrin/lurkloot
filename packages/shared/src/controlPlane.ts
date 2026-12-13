@@ -40,11 +40,15 @@ export type ControlPlaneErrorCode =
   | "password_already_set"
   | "invalid_password";
 
-/** `GET /v1/login`: whether the app can sign in with a password, whether one
- * is set yet, and whether this request is already let in. */
+/** How the app's page lets a browser in: a password it signs in with once,
+ * or the access token pasted into each tab. */
+export type WebLoginMethod = "password" | "token";
+
+/** `GET /v1/login`: whether the app has its own sign-in, the method chosen
+ * (null before anyone chose), and whether this request is already let in. */
 export interface WebLoginStatus {
   available: boolean;
-  passwordSet: boolean;
+  method: WebLoginMethod | null;
   signedIn: boolean;
 }
 

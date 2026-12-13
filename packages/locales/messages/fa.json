@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "ورود به این صفحه"
   },
-  "appWebSignInBody": {
-    "message": "این صفحه گذرواژه می‌خواهد و هر مرورگر تا زمان خروج وارد باقی می‌ماند. تغییر گذرواژه، همه مرورگرهای دیگر را خارج می‌کند."
-  },
-  "appWebSignInNoPassword": {
-    "message": "این صفحه هنوز گذرواژه ندارد، پس توکن دسترسی می‌خواهد. برای ورود با آن، یک گذرواژه بسازید."
-  },
   "appChangePasswordSubmit": {
     "message": "تغییر گذرواژه"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "خروج"
+  },
+  "appChooseTitle": {
+    "message": "چطور می‌خواهید وارد شوید؟"
+  },
+  "appChooseBody": {
+    "message": "برای این Lurkloot یک بار انتخاب کنید. بعداً می‌توانید آن را در تنظیمات تغییر دهید."
+  },
+  "appChoosePassword": {
+    "message": "ایجاد گذرواژه برای ورود"
+  },
+  "appChoosePasswordHint": {
+    "message": "توکن دسترسی را یک بار وارد کنید و سپس با گذرواژه وارد شوید. هر مرورگر تا زمان خروج وارد باقی می‌ماند."
+  },
+  "appChooseToken": {
+    "message": "استفاده از توکن دسترسی برای ورود"
+  },
+  "appChooseTokenHint": {
+    "message": "مانند قبل، توکن دسترسی را در هر برگهٔ جدید وارد کنید."
+  },
+  "appSignInSettingsDescription": {
+    "message": "مرورگرها چگونه به این صفحه دسترسی پیدا می‌کنند. توکن دسترسی، یعنی LURKLOOT_SERVE_TOKEN در فایل .env، همیشه همچنان کار می‌کند."
+  },
+  "appSignInMethodTitle": {
+    "message": "روش ورود"
+  },
+  "appSignInMethodDescription": {
+    "message": "با گذرواژه، هر مرورگر یک بار وارد می‌شود و وارد باقی می‌ماند. با توکن دسترسی، هر برگهٔ جدید آن را می‌خواهد."
+  },
+  "appSignInMethodPassword": {
+    "message": "گذرواژه"
+  },
+  "appSignInMethodToken": {
+    "message": "توکن دسترسی"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "یک گذرواژه انتخاب کنید. این مرورگر وارد باقی می‌ماند و مرورگرهای دیگر یک بار با آن وارد می‌شوند."
+  },
+  "appSwitchToTokenBody": {
+    "message": "با این کار گذرواژه حذف می‌شود و از همهٔ مرورگرها خارج می‌شوید. سپس این صفحه توکن دسترسی، یعنی LURKLOOT_SERVE_TOKEN در فایل .env، را می‌خواهد."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "تغییر به توکن دسترسی"
+  },
+  "appSignInCancel": {
+    "message": "لغو"
+  },
+  "appChangePasswordTitle": {
+    "message": "تغییر گذرواژه"
+  },
+  "appChangePasswordDescription": {
+    "message": "با تغییر آن، از همهٔ مرورگرهای دیگر خارج می‌شوید. با توکن دسترسی وارد شده‌اید؟ گذرواژهٔ فعلی را خالی بگذارید."
+  },
+  "appSignOutTitle": {
+    "message": "خروج از این مرورگر"
+  },
+  "appSignOutDescription": {
+    "message": "این صفحه دوباره گذرواژه یا توکن دسترسی را می‌خواهد."
   },
   "watchPauseTitle": {
     "message": "توقف روزانه تماشا"

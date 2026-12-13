@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "此页面的登录"
   },
-  "appWebSignInBody": {
-    "message": "此页面需要密码，每个浏览器将保持登录状态，直到退出。更改密码会让所有其他浏览器退出登录。"
-  },
-  "appWebSignInNoPassword": {
-    "message": "此页面尚未设置密码，因此需要访问令牌。设置密码后，即可改用密码登录。"
-  },
   "appChangePasswordSubmit": {
     "message": "更改密码"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "退出登录"
+  },
+  "appChooseTitle": {
+    "message": "您想如何登录？"
+  },
+  "appChooseBody": {
+    "message": "为此 Lurkloot 选择一次即可。之后可以在设置中更改。"
+  },
+  "appChoosePassword": {
+    "message": "创建登录密码"
+  },
+  "appChoosePasswordHint": {
+    "message": "粘贴一次访问令牌，之后使用密码登录。每个浏览器将保持登录状态，直到退出登录。"
+  },
+  "appChooseToken": {
+    "message": "登录时使用访问令牌"
+  },
+  "appChooseTokenHint": {
+    "message": "和以前一样，在每个新标签页中粘贴访问令牌。"
+  },
+  "appSignInSettingsDescription": {
+    "message": "浏览器如何进入此页面。访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN）始终可用。"
+  },
+  "appSignInMethodTitle": {
+    "message": "登录方式"
+  },
+  "appSignInMethodDescription": {
+    "message": "使用密码时，每个浏览器只需登录一次并保持登录状态。使用访问令牌时，每个新标签页都会要求输入。"
+  },
+  "appSignInMethodPassword": {
+    "message": "密码"
+  },
+  "appSignInMethodToken": {
+    "message": "访问令牌"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "请设置一个密码。此浏览器将保持登录状态，其他浏览器只需用它登录一次。"
+  },
+  "appSwitchToTokenBody": {
+    "message": "这将删除密码，并让所有浏览器退出登录。之后页面将要求输入访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN）。"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "切换为访问令牌"
+  },
+  "appSignInCancel": {
+    "message": "取消"
+  },
+  "appChangePasswordTitle": {
+    "message": "更改密码"
+  },
+  "appChangePasswordDescription": {
+    "message": "更改后将使所有其他浏览器退出登录。使用访问令牌登录？请将当前密码留空。"
+  },
+  "appSignOutTitle": {
+    "message": "退出此浏览器的登录"
+  },
+  "appSignOutDescription": {
+    "message": "页面将再次要求输入密码或访问令牌。"
   },
   "watchPauseTitle": {
     "message": "每日观看暂停"

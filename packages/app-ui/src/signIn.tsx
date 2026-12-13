@@ -1,22 +1,24 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { LogOut } from "lucide-react";
-import { useT } from "@lurkloot/ui";
-import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
+import { type PopupHostSettingsGroup, SelectSettingRow, useT } from "@lurkloot/ui";
+import type { WebLoginMethod, WebLoginStatus } from "@lurkloot/shared/controlPlane";
 import { MAX_WEB_PASSWORD_LENGTH, MIN_WEB_PASSWORD_LENGTH } from "@lurkloot/shared/webLogin";
 import { type ControlPlaneClient, isControlPlaneError } from "./api";
-import { CARD, INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./accounts";
+import { INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./accounts";
 import type { Translate } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
 import type { WebLoginApi, WebLoginResult } from "./webLogin";
 
-// The page that lets a browser in: the password once one is set, the access
-// token once to set the first password, or the token alone where serve has no
-// sign-in (an older serve, or no place to keep a password).
+// The page that lets a browser in, and the settings that choose how. Each
+// install picks once: a password (the access token once, to set it), or the
+// access token alone, pasted into each tab as before the password existed.
+// Where serve has no sign-in (no place to keep a password), the token alone.
 
-type Mode = "loading" | "password" | "setup" | "token";
+type Mode = "loading" | "choose" | "tokenChoice" | "password" | "setup" | "token";
 
 const FIELD = `${INPUT} w-full font-sans`;
+const LINK = "text-label text-zinc-500 underline-offset-2 hover:underline";
 
 // A password manager files a password under a user name; there is one user.
 const USERNAME = "lurkloot";
@@ -55,17 +57,38 @@ function describeRefusal(
   }
 }
 
+const describeError = (t: Translate, error: unknown): string =>
+  describeRefusal(t, { code: isControlPlaneError(error) ? error.code : "unknown" });
+
+function modeFor(status: WebLoginStatus): Mode {
+  if (!status.available) return "token";
+  if (status.method === "password") return "password";
+  if (status.method === "token") return "token";
+  return "choose";
+}
+
+/** The hidden user name a password manager files the password under. */
+function UsernameField(): React.ReactElement {
+  return (
+    <input type="text" name="username" autoComplete="username" value={USERNAME} readOnly hidden />
+  );
+}
+
 export function SignInDialog({
   request,
   api,
   t,
+  tokenOnly = false,
 }: {
   request: TokenRequest;
   api: WebLoginApi;
   t: Translate;
+  // Asks for the access token alone and never offers a password: the desktop
+  // window, which its launch token lets in.
+  tokenOnly?: boolean;
 }): React.ReactElement {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [mode, setMode] = useState<Mode>("loading");
+  const [mode, setMode] = useState<Mode>(tokenOnly ? "token" : "loading");
   const [status, setStatus] = useState<WebLoginStatus | undefined>();
   const [error, setError] = useState<string | undefined>(
     request.reason === "rejected" ? t("appTokenRejected") : undefined,
@@ -78,33 +101,35 @@ export function SignInDialog({
   }, []);
 
   useEffect(() => {
+    if (tokenOnly) return;
     let current = true;
     void api.status().then((next) => {
       if (!current) return;
       setStatus(next);
-      setMode(!next.available ? "token" : next.passwordSet ? "password" : "setup");
+      setMode(modeFor(next));
     });
     return () => {
       current = false;
     };
-  }, [api]);
+  }, [api, tokenOnly]);
 
   const show = (next: Mode) => {
     setError(undefined);
     setMode(next);
   };
 
-  const run = async (task: () => Promise<WebLoginResult>) => {
+  const run = async (task: () => Promise<WebLoginResult>, onOk: () => void) => {
     setBusy(true);
     setError(undefined);
     const result = await task();
     setBusy(false);
     if (result.ok) {
-      request.submit({});
+      onOk();
       return;
     }
-    // Another browser set the first password meanwhile: sign in with it.
+    // Another browser chose a password meanwhile: sign in with it.
     if (result.code === "password_already_set") {
+      if (status) setStatus({ ...status, method: "password" });
       setMode("password");
       return;
     }
@@ -116,12 +141,31 @@ export function SignInDialog({
     return input instanceof HTMLInputElement ? input.value : "";
   };
 
-  const title =
-    mode === "password"
-      ? t("appSignInTitle")
-      : mode === "setup"
-        ? t("appSetupTitle")
-        : t("appTokenTitle");
+  const title = {
+    loading: t("appTokenTitle"),
+    choose: t("appChooseTitle"),
+    tokenChoice: t("appTokenTitle"),
+    password: t("appSignInTitle"),
+    setup: t("appSetupTitle"),
+    token: t("appTokenTitle"),
+  }[mode];
+
+  const back =
+    mode === "password" ? (
+      <button type="button" data-use-token onClick={() => show("token")} className={LINK}>
+        {t("appSignInUseToken")}
+      </button>
+    ) : mode === "token" && status?.method === "password" ? (
+      <button type="button" data-use-password onClick={() => show("password")} className={LINK}>
+        {t("appSignInUsePassword")}
+      </button>
+    ) : (mode === "setup" || mode === "tokenChoice") && status?.method === null ? (
+      <button type="button" data-sign-in-back onClick={() => show("choose")} className={LINK}>
+        {t("back")}
+      </button>
+    ) : (
+      <span />
+    );
 
   return (
     <dialog
@@ -136,6 +180,33 @@ export function SignInDialog({
       </h2>
       {mode === "loading" ? (
         <p className="text-label text-zinc-500">{t("appConnecting")}</p>
+      ) : mode === "choose" ? (
+        <div className="space-y-3">
+          <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
+            {t("appChooseBody")}
+          </p>
+          {(
+            [
+              ["setup", "password", "appChoosePassword", "appChoosePasswordHint"],
+              ["tokenChoice", "token", "appChooseToken", "appChooseTokenHint"],
+            ] as const
+          ).map(([next, choice, label, hint]) => (
+            <button
+              key={next}
+              type="button"
+              data-choose={choice}
+              onClick={() => show(next)}
+              className="block w-full rounded-xl border border-zinc-200 px-3.5 py-3 text-start outline-none hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:border-zinc-800 dark:hover:bg-zinc-800/60"
+            >
+              <span className="block text-label font-semibold text-zinc-900 dark:text-zinc-50">
+                {t(label)}
+              </span>
+              <span className="mt-0.5 block text-label leading-snug text-zinc-500 dark:text-zinc-400">
+                {t(hint)}
+              </span>
+            </button>
+          ))}
+        </div>
       ) : (
         <form
           key={mode}
@@ -143,23 +214,38 @@ export function SignInDialog({
           onSubmit={(event) => {
             event.preventDefault();
             const form = event.currentTarget;
+            const token = field(form, "token").trim();
             if (mode === "token") {
-              const token = field(form, "token").trim();
               if (token) request.submit({ token });
+              return;
+            }
+            if (mode === "tokenChoice") {
+              // Recorded for every browser, so the next one goes straight to
+              // the token; the token itself stays in this tab.
+              if (token)
+                void run(
+                  () => api.chooseToken(token),
+                  () => request.submit({ token }),
+                );
               return;
             }
             const password = field(form, "password");
             if (mode === "password") {
-              void run(() => api.signIn(password));
+              void run(
+                () => api.signIn(password),
+                () => request.submit({}),
+              );
               return;
             }
-            const token = field(form, "token").trim();
             const problem = passwordProblem(t, password, field(form, "confirm"));
             if (problem) {
               setError(problem);
               return;
             }
-            void run(() => api.setUp(token, password));
+            void run(
+              () => api.setUp(token, password),
+              () => request.submit({}),
+            );
           }}
         >
           <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
@@ -169,17 +255,8 @@ export function SignInDialog({
                 ? t("appSetupBody")
                 : t("appTokenBody")}
           </p>
-          {mode === "password" || mode === "setup" ? (
-            <input
-              type="text"
-              name="username"
-              autoComplete="username"
-              value={USERNAME}
-              readOnly
-              hidden
-            />
-          ) : null}
-          {mode === "token" || mode === "setup" ? (
+          {mode === "password" || mode === "setup" ? <UsernameField /> : null}
+          {mode === "token" || mode === "tokenChoice" || mode === "setup" ? (
             <input
               name="token"
               data-token-input
@@ -227,27 +304,7 @@ export function SignInDialog({
             </p>
           ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {mode === "password" ? (
-              <button
-                type="button"
-                data-use-token
-                onClick={() => show("token")}
-                className="text-label text-zinc-500 underline-offset-2 hover:underline"
-              >
-                {t("appSignInUseToken")}
-              </button>
-            ) : mode === "token" && status?.available ? (
-              <button
-                type="button"
-                data-use-password
-                onClick={() => show(status.passwordSet ? "password" : "setup")}
-                className="text-label text-zinc-500 underline-offset-2 hover:underline"
-              >
-                {status.passwordSet ? t("appSignInUsePassword") : t("appSetupTitle")}
-              </button>
-            ) : (
-              <span />
-            )}
+            {back}
             <button type="submit" data-sign-in-submit disabled={busy} className={PRIMARY_BUTTON}>
               {mode === "password"
                 ? t("appSignInSubmit")
@@ -262,45 +319,196 @@ export function SignInDialog({
   );
 }
 
-/** The Accounts page's card for this page's own sign-in: change or create
- * the password, and sign this browser out. Not shown in the desktop app,
- * whose window is let in by the token it was launched with. */
-export function WebSignInCard({
-  api,
+// Settings ------------------------------------------------------------------
+
+const ROW_TITLE = "text-label font-semibold text-zinc-800 dark:text-zinc-100";
+const ROW_DESCRIPTION = "mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400";
+
+type Notice = { tone: "ok" | "error"; text: string } | undefined;
+
+function NoticeLine({ notice }: { notice: Notice }): React.ReactElement | null {
+  if (!notice) return null;
+  return (
+    <p
+      role={notice.tone === "error" ? "alert" : "status"}
+      data-sign-in-notice={notice.tone}
+      className={
+        notice.tone === "error"
+          ? "text-label text-amber-700 dark:text-amber-400"
+          : "text-label text-emerald-700 dark:text-emerald-400"
+      }
+    >
+      {notice.text}
+    </p>
+  );
+}
+
+const formValue = (form: HTMLFormElement | null, name: string): string => {
+  const input = form?.elements.namedItem(name);
+  return input instanceof HTMLInputElement ? input.value : "";
+};
+
+/** The sign-in method, and what switching asks for: a new password, or
+ * agreeing that switching to the token removes the password. */
+function SignInMethodSetting({
+  status,
   client,
-  onSignOut,
+  onStatusChange,
+  onReload,
 }: {
-  api: WebLoginApi;
+  status: WebLoginStatus;
   client: ControlPlaneClient;
-  onSignOut(): void;
-}): React.ReactElement | null {
+  onStatusChange(next: WebLoginStatus): void;
+  onReload(): void;
+}): React.ReactElement {
   const t = useT();
-  const [status, setStatus] = useState<WebLoginStatus | undefined>();
-  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | undefined>();
+  const current: WebLoginMethod = status.method === "password" ? "password" : "token";
+  const [pending, setPending] = useState<WebLoginMethod | undefined>();
+  const [notice, setNotice] = useState<Notice>();
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  useEffect(() => {
-    let current = true;
-    void api.status().then((next) => {
-      if (current) setStatus(next);
-    });
-    return () => {
-      current = false;
-    };
-  }, [api]);
-
-  if (!status?.available) return null;
-  const { passwordSet } = status;
-
-  const value = (name: string): string => {
-    const input = formRef.current?.elements.namedItem(name);
-    return input instanceof HTMLInputElement ? input.value : "";
+  const attempt = async (task: () => Promise<void>) => {
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      await task();
+    } catch (error) {
+      setNotice({ tone: "error", text: describeError(t, error) });
+    } finally {
+      setBusy(false);
+    }
   };
 
+  const createPassword = () => {
+    const password = formValue(formRef.current, "password");
+    const problem = passwordProblem(t, password, formValue(formRef.current, "confirm"));
+    if (problem) {
+      setNotice({ tone: "error", text: problem });
+      return;
+    }
+    void attempt(async () => {
+      await client.request("POST", "/v1/login/setup", { password });
+      setPending(undefined);
+      onStatusChange({ ...status, method: "password", signedIn: true });
+      setNotice({ tone: "ok", text: t("appPasswordCreated") });
+    });
+  };
+
+  const switchToToken = () =>
+    void attempt(async () => {
+      await client.request("POST", "/v1/login/method", { method: "token" });
+      // The page asks for the token now, unless this tab already has it.
+      onReload();
+    });
+
+  return (
+    <div data-sign-in-method={current} className="space-y-2">
+      <SelectSettingRow<WebLoginMethod>
+        title={t("appSignInMethodTitle")}
+        description={t("appSignInMethodDescription")}
+        value={pending ?? current}
+        options={[
+          { value: "token", label: t("appSignInMethodToken") },
+          { value: "password", label: t("appSignInMethodPassword") },
+        ]}
+        onChange={(next) => {
+          setNotice(undefined);
+          setPending(next === current ? undefined : next);
+        }}
+      />
+      {pending === "password" ? (
+        <form
+          ref={formRef}
+          data-sign-in-create
+          className="space-y-2 pb-2.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            createPassword();
+          }}
+        >
+          <p className={ROW_DESCRIPTION}>{t("appSwitchToPasswordBody")}</p>
+          <UsernameField />
+          <input
+            name="password"
+            data-new-password
+            type="password"
+            autoComplete="new-password"
+            required
+            aria-label={t("appNewPasswordLabel")}
+            placeholder={t("appNewPasswordLabel")}
+            className={FIELD}
+          />
+          <input
+            name="confirm"
+            data-confirm-password
+            type="password"
+            autoComplete="new-password"
+            required
+            aria-label={t("appConfirmPasswordLabel")}
+            placeholder={t("appConfirmPasswordLabel")}
+            className={FIELD}
+          />
+          <NoticeLine notice={notice} />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPending(undefined)}
+              className={SECONDARY_BUTTON}
+            >
+              {t("appSignInCancel")}
+            </button>
+            <button
+              type="submit"
+              data-sign-in-method-save
+              disabled={busy}
+              className={PRIMARY_BUTTON}
+            >
+              {t("appSetupSubmit")}
+            </button>
+          </div>
+        </form>
+      ) : pending === "token" ? (
+        <div data-sign-in-switch-token className="space-y-2 pb-2.5">
+          <p className={ROW_DESCRIPTION}>{t("appSwitchToTokenBody")}</p>
+          <NoticeLine notice={notice} />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setPending(undefined)}
+              className={SECONDARY_BUTTON}
+            >
+              {t("appSignInCancel")}
+            </button>
+            <button
+              type="button"
+              data-sign-in-method-save
+              disabled={busy}
+              onClick={switchToToken}
+              className={PRIMARY_BUTTON}
+            >
+              {t("appSwitchToTokenSubmit")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <NoticeLine notice={notice} />
+      )}
+    </div>
+  );
+}
+
+/** A new password, with the current one unless this browser holds the token. */
+function ChangePasswordSetting({ client }: { client: ControlPlaneClient }): React.ReactElement {
+  const t = useT();
+  const [notice, setNotice] = useState<Notice>();
+  const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
   const save = async () => {
-    const password = value("password");
-    const problem = passwordProblem(t, password, value("confirm"));
+    const form = formRef.current;
+    const password = formValue(form, "password");
+    const problem = passwordProblem(t, password, formValue(form, "confirm"));
     if (problem) {
       setNotice({ tone: "error", text: problem });
       return;
@@ -308,71 +516,45 @@ export function WebSignInCard({
     setBusy(true);
     setNotice(undefined);
     try {
-      if (passwordSet)
-        await client.request("POST", "/v1/login/password", { current: value("current"), password });
-      else await client.request("POST", "/v1/login/setup", { password });
-      formRef.current?.reset();
-      setStatus({ ...status, passwordSet: true });
-      setNotice({
-        tone: "ok",
-        text: passwordSet ? t("appPasswordChanged") : t("appPasswordCreated"),
+      const current = formValue(form, "current");
+      await client.request("POST", "/v1/login/password", {
+        password,
+        ...(current ? { current } : {}),
       });
+      form?.reset();
+      setNotice({ tone: "ok", text: t("appPasswordChanged") });
     } catch (error) {
-      setNotice({
-        tone: "error",
-        text: describeRefusal(t, {
-          code: isControlPlaneError(error) ? error.code : "unknown",
-        }),
-      });
+      setNotice({ tone: "error", text: describeError(t, error) });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <section data-web-sign-in className={`${CARD} space-y-3`}>
-      <header className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">
-            {t("appWebSignInTitle")}
-          </h2>
-          <p className="max-w-[60ch] text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
-            {passwordSet ? t("appWebSignInBody") : t("appWebSignInNoPassword")}
-          </p>
-        </div>
-        <button type="button" data-web-sign-out onClick={onSignOut} className={SECONDARY_BUTTON}>
-          <LogOut size={14} />
-          {t("appWebSignOut")}
-        </button>
-      </header>
-      <form
-        ref={formRef}
-        className="grid gap-2 @[560px]:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))_auto] @[560px]:items-center"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
+    <form
+      ref={formRef}
+      data-change-password
+      className="space-y-2 py-2.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <div>
+        <div className={ROW_TITLE}>{t("appChangePasswordTitle")}</div>
+        <div className={ROW_DESCRIPTION}>{t("appChangePasswordDescription")}</div>
+      </div>
+      <UsernameField />
+      <div className="grid gap-2 @[560px]:grid-cols-3">
         <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          value={USERNAME}
-          readOnly
-          hidden
+          name="current"
+          data-current-password
+          type="password"
+          autoComplete="current-password"
+          aria-label={t("appCurrentPasswordLabel")}
+          placeholder={t("appCurrentPasswordLabel")}
+          className={FIELD}
         />
-        {passwordSet ? (
-          <input
-            name="current"
-            data-current-password
-            type="password"
-            autoComplete="current-password"
-            required
-            aria-label={t("appCurrentPasswordLabel")}
-            placeholder={t("appCurrentPasswordLabel")}
-            className={FIELD}
-          />
-        ) : null}
         <input
           name="password"
           data-new-password
@@ -393,23 +575,85 @@ export function WebSignInCard({
           placeholder={t("appConfirmPasswordLabel")}
           className={FIELD}
         />
-        <button type="submit" data-web-password-save disabled={busy} className={PRIMARY_BUTTON}>
-          {passwordSet ? t("appChangePasswordSubmit") : t("appSetupSubmit")}
+      </div>
+      <NoticeLine notice={notice} />
+      <div className="flex justify-end">
+        <button type="submit" data-change-password-save disabled={busy} className={PRIMARY_BUTTON}>
+          {t("appChangePasswordSubmit")}
         </button>
-      </form>
-      {notice ? (
-        <p
-          role={notice.tone === "error" ? "alert" : "status"}
-          data-web-sign-in-notice={notice.tone}
-          className={
-            notice.tone === "error"
-              ? "text-label text-amber-700 dark:text-amber-400"
-              : "text-label text-emerald-700 dark:text-emerald-400"
-          }
-        >
-          {notice.text}
-        </p>
-      ) : null}
-    </section>
+      </div>
+    </form>
   );
+}
+
+function SignOutSetting({ onSignOut }: { onSignOut(): void }): React.ReactElement {
+  const t = useT();
+  return (
+    <div className="flex items-center gap-4 py-2.5">
+      <div className="min-w-0 flex-1">
+        <div className={ROW_TITLE}>{t("appSignOutTitle")}</div>
+        <div className={ROW_DESCRIPTION}>{t("appSignOutDescription")}</div>
+      </div>
+      <button type="button" data-sign-out onClick={onSignOut} className={SECONDARY_BUTTON}>
+        <LogOut size={14} />
+        {t("appWebSignOut")}
+      </button>
+    </div>
+  );
+}
+
+/** Settings → General → "Sign-in for this page": the method, with a password
+ * changing it, and signing this browser out. For a serve that has a
+ * sign-in; the desktop app, let in by its launch token, does not show it. */
+export function signInSettingsGroup({
+  status,
+  client,
+  onStatusChange,
+  onSignOut,
+  onReload,
+}: {
+  status: WebLoginStatus;
+  client: ControlPlaneClient;
+  onStatusChange(next: WebLoginStatus): void;
+  onSignOut(): void;
+  onReload(): void;
+}): PopupHostSettingsGroup {
+  const password = status.method === "password";
+  return {
+    id: "general.signIn",
+    titleKey: "appWebSignInTitle",
+    descriptionKey: "appSignInSettingsDescription",
+    entries: [
+      {
+        id: "general.signIn.method",
+        titleKey: "appSignInMethodTitle",
+        descriptionKey: "appSignInMethodDescription",
+        searchKeys: ["appSignInMethodToken", "appSignInMethodPassword"],
+        render: () => (
+          <SignInMethodSetting
+            status={status}
+            client={client}
+            onStatusChange={onStatusChange}
+            onReload={onReload}
+          />
+        ),
+      },
+      ...(password
+        ? [
+            {
+              id: "general.signIn.changePassword",
+              titleKey: "appChangePasswordTitle",
+              descriptionKey: "appChangePasswordDescription",
+              render: () => <ChangePasswordSetting client={client} />,
+            },
+          ]
+        : []),
+      {
+        id: "general.signIn.signOut",
+        titleKey: "appSignOutTitle",
+        descriptionKey: "appSignOutDescription",
+        render: () => <SignOutSetting onSignOut={onSignOut} />,
+      },
+    ],
+  };
 }

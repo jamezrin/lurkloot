@@ -1912,6 +1912,7 @@ export function PopupFrame({
               changeView("games");
             }}
             version={adapter.version}
+            hostSettingsGroups={windowFrame?.settingsGroups}
             focusGroupId={
               preview && variantShowsPopup(initialVariant) && initialVariant.view === "settings"
                 ? "general.drops"

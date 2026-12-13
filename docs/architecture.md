@@ -842,19 +842,30 @@ health and the credential store's presence reading, never by spreading objects, 
 account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
 
 The app's own sign-in (`src/runtime/webLogin.ts`) lets a browser in without handing it the token.
-It exists only when a token is set and serve has an auth directory. `POST /v1/login/setup` sets the
-first password and needs the bearer token; `POST /v1/login` checks the password; `POST
-/v1/login/password` changes it, with the current password unless the caller holds the token, which
-is how a forgotten one is replaced; `POST /v1/logout` clears the cookie; `GET /v1/login` says
-whether a password is set. These answer before the access check, behind the Host and Origin checks.
-`web-login.json` in the auth directory keeps a scrypt hash (N=2^14, r=8, p=1, 16-byte salt) and the
-key that signs session cookies, never the password; a file that does not parse counts as no password,
-so the token can set one. A session cookie is `<issued>.<HMAC-SHA256>`, `HttpOnly`,
-`SameSite=Strict`, named by port so two servers on one host keep apart, and not `Secure`, since serve
-is plain HTTP. It has no expiry or idle timeout: the server re-sends it once it is a week old,
+It exists only when a token is set and serve has an auth directory. Each install chooses its method
+once, for every browser: `password`, or `token`, the token alone pasted into each tab as before;
+until someone chooses, `GET /v1/login` reports `method: null` and the page asks. `POST
+/v1/login/setup` sets a password, so chooses `password`, for a caller the access check lets in
+without one: the token holder, a trusted network, or insecure mode. `POST /v1/login/method` with
+`{method: "token"}` chooses the token, for any caller let in; it removes a password, which signs out
+every browser, except that a first-visit choice (`firstChoice: true`) is refused with
+`password_already_set` where another browser set one meanwhile. `POST /v1/login` checks the
+password; `POST /v1/login/password` changes it, with the current password unless the caller holds
+the token, which is how a forgotten one is replaced; `POST /v1/logout` clears the cookie. These
+answer before the access check, behind the Host and Origin checks. `web-login.json` in the auth
+directory keeps the method and, for a password, a scrypt hash (N=2^14, r=8, p=1, 16-byte salt) and
+the key that signs session cookies, never the password; no file, or one that does not parse, counts
+as nothing chosen, so the token can choose again. With `token` chosen no cookie passes. A session cookie is `<issued>.<HMAC-SHA256>`, `HttpOnly`,
+`SameSite=Strict`, and not `Secure`, since serve is plain HTTP. It is named by a random id kept
+with the password, not by the port, which every container shares, so two installs on one host keep
+apart. It has no expiry or idle timeout: the server re-sends it once it is a week old,
 whenever the browser next calls, so the browser's own cookie cap (400 days) is never reached.
 Changing the password draws a new signing key, which signs out every browser. Five wrong passwords
-from one address are free; then that address waits 30 s, doubling to 15 minutes, until a success.
+from one address, at sign-in or as the current one when changing it, are free; then that address
+waits 30 s, doubling to 15 minutes, until a success. Behind a reverse proxy every browser shares the
+proxy's address, so they wait together; the token still lets one in. The desktop app's serve has a
+token and an auth directory too, but its window is let in by the launch token, asks for that alone if
+it is ever refused, and shows no sign-in settings, so no method is ever chosen there.
 `packages/cli/tests/serveWebLogin.test.ts` covers it.
 
 Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
@@ -2409,13 +2420,18 @@ same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts
 `RuntimeMessage` to `/v1/session/messages` and returns its `result`, and the Accounts view
 (`src/accounts.tsx`) drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
 sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
-`src/signIn.tsx`). With a password set it asks for that; without one, for the access token and a new
-password; where serve offers no sign-in, for the token alone, which it keeps in `sessionStorage` and
-sends as `Authorization: Bearer` (a refused token is cleared and asked for again). Every request is
+`src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
+one) or the access token (recorded for every browser); with a password chosen it asks for that;
+with the token chosen, or where serve offers no sign-in, for the token alone, which it keeps in
+`sessionStorage` and sends as `Authorization: Bearer` (a refused token is cleared and asked for
+again). Every request is
 sent with `credentials: "same-origin"`, so the session cookie rides along. Another 401, such as
-`wrong_password`, is the caller's to show and never opens the prompt. The Accounts page's
-`WebSignInCard` changes or creates the password and signs the browser out; the desktop app, let in
-by its launch token, does not show it. Typed errors become
+`wrong_password`, is the caller's to show and never opens the prompt. Settings carries a
+**Sign-in for this page** group after Appearance (`signInSettingsGroup`, passed as the window
+frame's `settingsGroups`, which the shared registry places and searches like its own): the method,
+switching to a password by setting one and to the token after a warning; changing the password; and
+signing this browser out. In the desktop app's window (`DESKTOP_HOST_PROPERTY`), let in by its launch
+token, the group is not shown and the prompt asks for the token alone (`tokenOnly`), as before. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
 connection as one warning rather than per request. An account card shows either the ways to sign in
 or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth

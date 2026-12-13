@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "Login para esta página"
   },
-  "appWebSignInBody": {
-    "message": "Esta página pede uma senha, e cada navegador continua conectado até sair. Trocar a senha desconecta todos os outros navegadores."
-  },
-  "appWebSignInNoPassword": {
-    "message": "Esta página ainda não tem senha, então pede o token de acesso. Crie uma senha para entrar com ela."
-  },
   "appChangePasswordSubmit": {
     "message": "Trocar senha"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "Sair"
+  },
+  "appChooseTitle": {
+    "message": "Como você quer entrar?"
+  },
+  "appChooseBody": {
+    "message": "Escolha uma vez para este Lurkloot. Você pode mudar depois em Configurações."
+  },
+  "appChoosePassword": {
+    "message": "Criar uma senha para entrar"
+  },
+  "appChoosePasswordHint": {
+    "message": "Cole o token de acesso uma vez e depois entre com uma senha. Cada navegador permanece conectado até sair."
+  },
+  "appChooseToken": {
+    "message": "Usar o token de acesso para entrar"
+  },
+  "appChooseTokenHint": {
+    "message": "Cole o token de acesso em cada nova aba, como antes."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Como os navegadores acessam esta página. O token de acesso, LURKLOOT_SERVE_TOKEN no .env, sempre funciona também."
+  },
+  "appSignInMethodTitle": {
+    "message": "Método de login"
+  },
+  "appSignInMethodDescription": {
+    "message": "Com uma senha, cada navegador entra uma vez e permanece conectado. Com o token de acesso, cada nova aba pede o token."
+  },
+  "appSignInMethodPassword": {
+    "message": "Senha"
+  },
+  "appSignInMethodToken": {
+    "message": "Token de acesso"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Escolha uma senha. Este navegador permanece conectado, e os outros navegadores entram com ela uma vez."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Isto remove a senha e desconecta todos os navegadores. A página então pede o token de acesso, LURKLOOT_SERVE_TOKEN no .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Mudar para o token de acesso"
+  },
+  "appSignInCancel": {
+    "message": "Cancelar"
+  },
+  "appChangePasswordTitle": {
+    "message": "Trocar senha"
+  },
+  "appChangePasswordDescription": {
+    "message": "Ao trocar, todos os outros navegadores são desconectados. Entrou com o token de acesso? Deixe a senha atual em branco."
+  },
+  "appSignOutTitle": {
+    "message": "Sair deste navegador"
+  },
+  "appSignOutDescription": {
+    "message": "A página pede a senha ou o token de acesso novamente."
   },
   "watchPauseTitle": {
     "message": "Pausa diária de visualização"

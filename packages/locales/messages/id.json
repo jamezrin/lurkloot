@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "Masuk untuk halaman ini"
   },
-  "appWebSignInBody": {
-    "message": "Halaman ini meminta kata sandi, dan setiap browser tetap masuk sampai keluar. Mengubah kata sandi akan mengeluarkan semua browser lain."
-  },
-  "appWebSignInNoPassword": {
-    "message": "Halaman ini belum punya kata sandi, jadi halaman ini meminta token akses. Buat kata sandi untuk masuk dengan kata sandi."
-  },
   "appChangePasswordSubmit": {
     "message": "Ubah kata sandi"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "Keluar"
+  },
+  "appChooseTitle": {
+    "message": "Bagaimana cara masuk?"
+  },
+  "appChooseBody": {
+    "message": "Pilih sekali untuk Lurkloot ini. Pilihan ini dapat diubah nanti di Pengaturan."
+  },
+  "appChoosePassword": {
+    "message": "Buat kata sandi untuk masuk"
+  },
+  "appChoosePasswordHint": {
+    "message": "Tempel token akses sekali, lalu masuk dengan kata sandi. Setiap browser tetap masuk sampai keluar."
+  },
+  "appChooseToken": {
+    "message": "Gunakan token akses untuk masuk"
+  },
+  "appChooseTokenHint": {
+    "message": "Tempel token akses di setiap tab baru, seperti sebelumnya."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Cara browser masuk ke halaman ini. Token akses, yaitu LURKLOOT_SERVE_TOKEN di .env, selalu berfungsi juga."
+  },
+  "appSignInMethodTitle": {
+    "message": "Metode masuk"
+  },
+  "appSignInMethodDescription": {
+    "message": "Dengan kata sandi, setiap browser masuk sekali dan tetap masuk. Dengan token akses, setiap tab baru akan memintanya."
+  },
+  "appSignInMethodPassword": {
+    "message": "Kata sandi"
+  },
+  "appSignInMethodToken": {
+    "message": "Token akses"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Pilih kata sandi. Browser ini tetap masuk, dan browser lain masuk dengan kata sandi itu sekali."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Ini menghapus kata sandi dan membuat semua browser keluar. Halaman kemudian meminta token akses, yaitu LURKLOOT_SERVE_TOKEN di .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Beralih ke token akses"
+  },
+  "appSignInCancel": {
+    "message": "Batal"
+  },
+  "appChangePasswordTitle": {
+    "message": "Ubah kata sandi"
+  },
+  "appChangePasswordDescription": {
+    "message": "Mengubahnya membuat semua browser lain keluar. Masuk dengan token akses? Kosongkan kata sandi saat ini."
+  },
+  "appSignOutTitle": {
+    "message": "Keluar dari browser ini"
+  },
+  "appSignOutDescription": {
+    "message": "Halaman akan meminta kata sandi atau token akses lagi."
   },
   "watchPauseTitle": {
     "message": "Jeda menonton harian"

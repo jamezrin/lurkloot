@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "Anmeldung für diese Seite"
   },
-  "appWebSignInBody": {
-    "message": "Diese Seite fragt nach einem Passwort, und jeder Browser bleibt angemeldet, bis er sich abmeldet. Wenn du das Passwort änderst, werden alle anderen Browser abgemeldet."
-  },
-  "appWebSignInNoPassword": {
-    "message": "Diese Seite hat noch kein Passwort und fragt daher nach dem Zugriffstoken. Erstelle ein Passwort, um dich stattdessen damit anzumelden."
-  },
   "appChangePasswordSubmit": {
     "message": "Passwort ändern"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "Abmelden"
+  },
+  "appChooseTitle": {
+    "message": "Wie möchtest du dich anmelden?"
+  },
+  "appChooseBody": {
+    "message": "Wähle einmal für dieses Lurkloot. Du kannst es später in den Einstellungen ändern."
+  },
+  "appChoosePassword": {
+    "message": "Passwort für die Anmeldung erstellen"
+  },
+  "appChoosePasswordHint": {
+    "message": "Füge das Zugriffstoken einmal ein und melde dich dann mit einem Passwort an. Jeder Browser bleibt angemeldet, bis er sich abmeldet."
+  },
+  "appChooseToken": {
+    "message": "Zugriffstoken für die Anmeldung verwenden"
+  },
+  "appChooseTokenHint": {
+    "message": "Füge das Zugriffstoken wie bisher in jedem neuen Tab ein."
+  },
+  "appSignInSettingsDescription": {
+    "message": "So gelangen Browser auf diese Seite. Das Zugriffstoken, also LURKLOOT_SERVE_TOKEN in .env, funktioniert immer ebenfalls."
+  },
+  "appSignInMethodTitle": {
+    "message": "Anmeldemethode"
+  },
+  "appSignInMethodDescription": {
+    "message": "Mit einem Passwort meldet sich jeder Browser einmal an und bleibt angemeldet. Mit dem Zugriffstoken fragt jeder neue Tab danach."
+  },
+  "appSignInMethodPassword": {
+    "message": "Passwort"
+  },
+  "appSignInMethodToken": {
+    "message": "Zugriffstoken"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Wähle ein Passwort. Dieser Browser bleibt angemeldet, und andere Browser melden sich einmal damit an."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Dadurch wird das Passwort entfernt und jeder Browser abgemeldet. Die Seite fragt danach nach dem Zugriffstoken, also LURKLOOT_SERVE_TOKEN in .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Zum Zugriffstoken wechseln"
+  },
+  "appSignInCancel": {
+    "message": "Abbrechen"
+  },
+  "appChangePasswordTitle": {
+    "message": "Passwort ändern"
+  },
+  "appChangePasswordDescription": {
+    "message": "Beim Ändern werden alle anderen Browser abgemeldet. Mit dem Zugriffstoken angemeldet? Lass das aktuelle Passwort leer."
+  },
+  "appSignOutTitle": {
+    "message": "Von diesem Browser abmelden"
+  },
+  "appSignOutDescription": {
+    "message": "Die Seite fragt erneut nach dem Passwort oder dem Zugriffstoken."
   },
   "watchPauseTitle": {
     "message": "Tägliche Schau-Pause"

@@ -8,6 +8,7 @@ import type { EngineSettings } from "@lurkloot/shared/models";
 import { describeCredentialHealth } from "../src/authStore";
 import type { ControlPlaneMessage } from "../src/runtime/controlPlane";
 import { startControllerControlPlane } from "../src/runtime/serve";
+import { parseTrustedNetworks } from "../src/runtime/trustedNetworks";
 import { createWebLogin, WEB_LOGIN_FILE } from "../src/runtime/webLogin";
 import type { Logger } from "../src/logger";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
@@ -98,7 +99,7 @@ function cookieOf(reply: Reply): string {
   return value.split(";")[0]!;
 }
 
-async function start(token: string | null = TOKEN) {
+async function start(token: string | null = TOKEN, trusted?: string) {
   const handleMessage = vi.fn(async (message: ControlPlaneMessage) =>
     message.type === "getSnapshot"
       ? {
@@ -110,7 +111,12 @@ async function start(token: string | null = TOKEN) {
   const host = await startControllerControlPlane(
     { handleMessage: handleMessage as never },
     {
-      binding: { host: "127.0.0.1", port: 0, ...(token ? { token } : {}) },
+      binding: {
+        host: trusted ? "0.0.0.0" : "127.0.0.1",
+        port: 0,
+        ...(token ? { token } : {}),
+        ...(trusted ? { trustedNetworks: parseTrustedNetworks(trusted) } : {}),
+      },
       logger,
       describeCredentials: () => describeCredentialHealth(dir, {}),
       auth: { authDir: dir, env: {} },
@@ -134,7 +140,7 @@ describe("serve: the app's sign-in", () => {
   it("has no password until the token holder sets one", async () => {
     const port = await start();
     const status = await send(port, "GET", "/v1/login");
-    expect(status.json).toEqual({ available: true, passwordSet: false, signedIn: false });
+    expect(status.json).toEqual({ available: true, method: null, signedIn: false });
 
     const signIn = await send(port, "POST", "/v1/login", { body: { password: PASSWORD } });
     expect(signIn.status).toBe(409);
@@ -147,16 +153,16 @@ describe("serve: the app's sign-in", () => {
       body: { password: PASSWORD },
     });
     expect(wrongToken.status).toBe(401);
-    expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ passwordSet: false });
+    expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ method: null });
   });
 
   it("sets the first password with the token, and lets that browser in", async () => {
     const port = await start();
     const cookie = await setUp(port);
-    expect(cookie).toMatch(/^lurkloot_session_\d+=\d+\..+/);
+    expect(cookie).toMatch(/^lurkloot_session_[0-9a-f]{16}=\d+\..+/);
     expect((await send(port, "GET", "/v1/login", { cookie })).json).toEqual({
       available: true,
-      passwordSet: true,
+      method: "password",
       signedIn: true,
     });
     expect((await send(port, "GET", "/v1/session", { cookie })).status).toBe(200);
@@ -279,7 +285,9 @@ describe("serve: the app's sign-in", () => {
     await setUp(port);
     const reply = await send(port, "POST", "/v1/logout");
     expect(reply.status).toBe(200);
-    expect(String(reply.headers["set-cookie"])).toMatch(/^lurkloot_session_\d+=; .*Max-Age=0/);
+    expect(String(reply.headers["set-cookie"])).toMatch(
+      /^lurkloot_session_[0-9a-f]{16}=; .*Max-Age=0/,
+    );
   });
 
   it("changes the password and signs every other browser out", async () => {
@@ -323,6 +331,119 @@ describe("serve: the app's sign-in", () => {
     ).toBe(200);
   });
 
+  it("lets a trusted network set the first password, and nobody else without the token", async () => {
+    const port = await start(TOKEN, "127.0.0.0/8");
+    const reply = await send(port, "POST", "/v1/login/setup", { body: { password: PASSWORD } });
+    expect(reply.status).toBe(200);
+    expect(cookieOf(reply)).toMatch(/^lurkloot_session_[0-9a-f]{16}=\d+\./);
+    // Once set, it is changed only with the current password.
+    const noCurrent = await send(port, "POST", "/v1/login/password", {
+      body: { password: "a new password" },
+    });
+    expect(errorCode(noCurrent)).toBe("wrong_password");
+
+    const elsewhere = await start(TOKEN, "10.0.0.0/8");
+    const refused = await send(elsewhere, "POST", "/v1/login/setup", {
+      body: { password: PASSWORD },
+    });
+    expect(refused.status).toBe(401);
+    expect(errorCode(refused)).toBe("unauthorized");
+  });
+
+  it("makes an address wait after five wrong current passwords, as at sign-in", async () => {
+    const port = await start();
+    const cookie = await setUp(port);
+    const change = (current: string) =>
+      send(port, "POST", "/v1/login/password", {
+        cookie,
+        body: { current, password: "a new password" },
+      });
+    for (let attempt = 0; attempt < 5; attempt += 1)
+      expect(errorCode(await change("nope nope"))).toBe("wrong_password");
+    const locked = await change(PASSWORD);
+    expect(locked.status).toBe(429);
+    expect(errorCode(locked)).toBe("too_many_attempts");
+    // The token holder is not counted.
+    expect(
+      (
+        await send(port, "POST", "/v1/login/password", {
+          token: TOKEN,
+          body: { password: "a new password" },
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it("records the access token as the first choice, and asks for it alone from then on", async () => {
+    const port = await start();
+    const choose = (options: { token?: string; firstChoice?: boolean } = {}) =>
+      send(port, "POST", "/v1/login/method", {
+        ...(options.token ? { token: options.token } : {}),
+        body: { method: "token", firstChoice: options.firstChoice ?? true },
+      });
+    expect((await choose()).status).toBe(401);
+    expect((await choose({ token: "not-the-token-0123456789" })).status).toBe(401);
+    const chosen = await choose({ token: TOKEN });
+    expect(chosen.status).toBe(200);
+    expect(chosen.headers["set-cookie"]).toBeUndefined();
+    expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ method: "token" });
+    expect(JSON.parse(await readFile(join(dir, WEB_LOGIN_FILE), "utf8"))).toMatchObject({
+      method: "token",
+    });
+    // No password to sign in with, and the token still lets a script in.
+    const signIn = await send(port, "POST", "/v1/login", { body: { password: PASSWORD } });
+    expect(errorCode(signIn)).toBe("password_not_set");
+    expect((await send(port, "GET", "/v1/session", { token: TOKEN })).status).toBe(200);
+    expect(
+      (await send(port, "POST", "/v1/login/method", { token: TOKEN, body: { method: "password" } }))
+        .status,
+    ).toBe(400);
+  });
+
+  it("switches from the token to a password, and back, which removes it and signs browsers out", async () => {
+    const port = await start();
+    await send(port, "POST", "/v1/login/method", {
+      token: TOKEN,
+      body: { method: "token", firstChoice: true },
+    });
+    // The token holder picks a password in Settings.
+    const cookie = await setUp(port);
+    expect((await send(port, "GET", "/v1/login", { cookie })).json).toMatchObject({
+      method: "password",
+      signedIn: true,
+    });
+
+    // A first-visit choice in another browser cannot remove that password.
+    const late = await send(port, "POST", "/v1/login/method", {
+      token: TOKEN,
+      body: { method: "token", firstChoice: true },
+    });
+    expect(late.status).toBe(409);
+    expect(errorCode(late)).toBe("password_already_set");
+
+    // Back to the token from Settings, with the session alone.
+    const back = await send(port, "POST", "/v1/login/method", {
+      cookie,
+      body: { method: "token" },
+    });
+    expect(back.status).toBe(200);
+    expect(String(back.headers["set-cookie"])).toMatch(
+      /^lurkloot_session_[0-9a-f]{16}=; .*Max-Age=0/,
+    );
+    expect((await send(port, "GET", "/v1/session", { cookie })).status).toBe(401);
+    const stored = await readFile(join(dir, WEB_LOGIN_FILE), "utf8");
+    expect(stored).not.toContain("scrypt");
+    expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ method: "token" });
+  });
+
+  it("does not let a browser that is not let in choose the method", async () => {
+    const port = await start();
+    await setUp(port);
+    const reply = await send(port, "POST", "/v1/login/method", { body: { method: "token" } });
+    expect(reply.status).toBe(401);
+    expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ method: "password" });
+  });
+
   it("does not change the password for a browser that is not let in", async () => {
     const port = await start();
     await setUp(port);
@@ -349,7 +470,7 @@ describe("serve: the app's sign-in", () => {
   it("treats a file that is not its own as no password, so the token can set one", async () => {
     const port = await start();
     await writeFile(join(dir, WEB_LOGIN_FILE), "not json");
-    expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ passwordSet: false });
+    expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ method: null });
     await setUp(port);
   });
 
@@ -357,7 +478,7 @@ describe("serve: the app's sign-in", () => {
     const port = await start(null);
     expect((await send(port, "GET", "/v1/login")).json).toEqual({
       available: false,
-      passwordSet: false,
+      method: null,
       signedIn: false,
     });
     const reply = await send(port, "POST", "/v1/login", { body: { password: PASSWORD } });
@@ -366,11 +487,36 @@ describe("serve: the app's sign-in", () => {
 });
 
 describe("createWebLogin", () => {
-  it("keeps two servers' cookies apart by port", async () => {
-    const one = createWebLogin({ authDir: dir, port: 8420 });
-    const other = createWebLogin({ authDir: dir, port: 8421 });
-    const cookie = (await one.setUp(PASSWORD)).split(";")[0]!;
-    expect((await one.session(cookie)).valid).toBe(true);
-    expect((await other.session(cookie)).valid).toBe(false);
+  it("names each install's cookie apart, so two containers on one host keep their sessions", async () => {
+    const otherDir = await mkdtemp(join(tmpdir(), "lurkloot-web-login-other-"));
+    try {
+      const one = createWebLogin({ authDir: dir });
+      const other = createWebLogin({ authDir: otherDir });
+      const first = (await one.setUp(PASSWORD)).split(";")[0]!;
+      const second = (await other.setUp(PASSWORD)).split(";")[0]!;
+      expect(first.split("=")[0]).not.toBe(second.split("=")[0]);
+      // A browser sends both cookies to the same host name: each server
+      // reads its own and ignores the other's.
+      const both = `${first}; ${second}`;
+      expect((await one.session(both)).valid).toBe(true);
+      expect((await other.session(both)).valid).toBe(true);
+      expect((await one.session(second)).valid).toBe(false);
+      expect(await one.signOutCookie()).toMatch(new RegExp(`^${first.split("=")[0]}=;`));
+    } finally {
+      await rm(otherDir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the cookie's name through a password change", async () => {
+    const login = createWebLogin({ authDir: dir });
+    const before = (await login.setUp(PASSWORD)).split("=")[0];
+    const after = (await login.changePassword("a new password", { tokenHolder: true })).split(
+      "=",
+    )[0];
+    expect(after).toBe(before);
+  });
+
+  it("sets no cookie to clear when no password is set", async () => {
+    expect(await createWebLogin({ authDir: dir }).signOutCookie()).toBeUndefined();
   });
 });

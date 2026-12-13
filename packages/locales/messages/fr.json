@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "Connexion à cette page"
   },
-  "appWebSignInBody": {
-    "message": "Cette page demande un mot de passe, et chaque navigateur reste connecté jusqu’à ce qu’il se déconnecte. Modifier le mot de passe déconnecte tous les autres navigateurs."
-  },
-  "appWebSignInNoPassword": {
-    "message": "Cette page n’a pas encore de mot de passe, elle demande donc le jeton d’accès. Créez un mot de passe pour vous connecter avec à la place."
-  },
   "appChangePasswordSubmit": {
     "message": "Modifier le mot de passe"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "Se déconnecter"
+  },
+  "appChooseTitle": {
+    "message": "Comment souhaitez-vous vous connecter ?"
+  },
+  "appChooseBody": {
+    "message": "Choisissez une fois pour ce Lurkloot. Vous pourrez le modifier plus tard dans Paramètres."
+  },
+  "appChoosePassword": {
+    "message": "Créer un mot de passe pour la connexion"
+  },
+  "appChoosePasswordHint": {
+    "message": "Collez le jeton d’accès une fois, puis connectez-vous avec un mot de passe. Chaque navigateur reste connecté jusqu’à ce qu’il se déconnecte."
+  },
+  "appChooseToken": {
+    "message": "Utiliser le jeton d’accès pour la connexion"
+  },
+  "appChooseTokenHint": {
+    "message": "Collez le jeton d’accès dans chaque nouvel onglet, comme avant."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Comment les navigateurs accèdent à cette page. Le jeton d’accès, LURKLOOT_SERVE_TOKEN dans .env, fonctionne toujours aussi."
+  },
+  "appSignInMethodTitle": {
+    "message": "Méthode de connexion"
+  },
+  "appSignInMethodDescription": {
+    "message": "Avec un mot de passe, chaque navigateur se connecte une fois et reste connecté. Avec le jeton d’accès, chaque nouvel onglet le demande."
+  },
+  "appSignInMethodPassword": {
+    "message": "Mot de passe"
+  },
+  "appSignInMethodToken": {
+    "message": "Jeton d’accès"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Choisissez un mot de passe. Ce navigateur reste connecté, et les autres navigateurs se connectent une fois avec celui-ci."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Cela supprime le mot de passe et déconnecte tous les navigateurs. La page demande ensuite le jeton d’accès, LURKLOOT_SERVE_TOKEN dans .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Passer au jeton d’accès"
+  },
+  "appSignInCancel": {
+    "message": "Annuler"
+  },
+  "appChangePasswordTitle": {
+    "message": "Modifier le mot de passe"
+  },
+  "appChangePasswordDescription": {
+    "message": "La modification déconnecte tous les autres navigateurs. Connecté avec le jeton d’accès ? Laissez le mot de passe actuel vide."
+  },
+  "appSignOutTitle": {
+    "message": "Se déconnecter de ce navigateur"
+  },
+  "appSignOutDescription": {
+    "message": "La page demande à nouveau le mot de passe ou le jeton d’accès."
   },
   "watchPauseTitle": {
     "message": "Pause quotidienne du visionnage"

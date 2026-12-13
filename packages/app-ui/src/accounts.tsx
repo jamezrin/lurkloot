@@ -22,7 +22,7 @@ export const DEVICE_LOGIN_POLL_MS = 2000;
 
 const PLATFORM_LABEL: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
 
-export const CARD = "rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)] p-4";
+const CARD = "rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)] p-4";
 export const PRIMARY_BUTTON =
   "inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-label leading-4 font-semibold text-[var(--ink-contrast)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:opacity-40";
 export const SECONDARY_BUTTON =

@@ -17,15 +17,25 @@ If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setu
 
 ## Signing in
 
-The first time, the page asks for the access token once and for a password of your choice (8 to 256 characters). Choose **Create password**. From then on it asks for the password only.
+The first time, the page asks how you want to sign in. The choice is for every browser that opens this Lurkloot:
 
-- A browser stays signed in until you sign out. There is no time limit and nothing to renew.
-- To sign out, open the **Accounts** page and choose **Sign out** under **Sign-in for this page**.
-- To change the password, use the same card. Changing it signs out every other browser.
-- Forgot the password? Choose **Use the access token instead**, paste the token, then set a new password on the **Accounts** page without the old one.
+- **Create a password for sign-in.** Paste the access token once and choose a password (8 to 256 characters). From then on the page asks for the password only, and a browser stays signed in until you sign out. There is no time limit and nothing to renew.
+- **Use the access token for sign-in.** The page asks for the access token, as it did before passwords existed. It keeps the token for that browser tab only, so each new tab asks again.
+
+To change your choice later, open **Settings** and find **Sign-in for this page**, after **Appearance**:
+
+- **Sign-in method** switches between **Password** and **Access token**. Switching to a password asks for the new one. Switching to the access token removes the password and signs out every browser.
+- **Change password** sets a new one, and signs out every other browser. Signed in with the access token? Leave the current password empty.
+- **Sign out of this browser** ends the sign-in here.
+
+With a password:
+
+- Forgot it? Choose **Use the access token instead**, paste the token, then set a new password in **Settings** without the old one.
 - After five wrong passwords, the page makes you wait before the next try, longer each time, up to 15 minutes.
 
-The password is kept as a scrypt hash in `web-login.json`, in the folder that holds the CLI's sign-ins (`./data/auth` with Docker), never the password itself. Delete that file to remove the password; the page then asks for the token again to set a new one.
+On a [trusted network](#skipping-the-token-on-your-own-network), the page lets you in without asking. To sign in from other devices with a password, choose **Password** under **Sign-in method**.
+
+The choice, and the password as a scrypt hash (never the password itself), are kept in `web-login.json`, in the folder that holds the CLI's sign-ins (`./data/auth` with Docker). Delete that file to start over: the page then asks how you want to sign in again.
 
 The access token still works as before for scripts, which send it as `Authorization: Bearer`, and the desktop app uses it without asking. Without a token there is nothing to sign in to, and the page does not ask.
 

@@ -174,7 +174,7 @@ export async function startControllerControlPlane(
       // The password lives beside the CLI's own sign-ins, in its private store.
       ...(options.auth && options.binding.token
         ? {
-            webLogin: createWebLogin({ authDir: options.auth.authDir, port: options.binding.port }),
+            webLogin: createWebLogin({ authDir: options.auth.authDir }),
           }
         : {}),
     });

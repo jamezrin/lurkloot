@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "Přihlášení na tuto stránku"
   },
-  "appWebSignInBody": {
-    "message": "Tato stránka žádá heslo a každý prohlížeč zůstane přihlášen, dokud se neodhlásí. Změna hesla odhlásí všechny ostatní prohlížeče."
-  },
-  "appWebSignInNoPassword": {
-    "message": "Tato stránka zatím nemá heslo, proto žádá přístupový token. Pro přihlášení vytvořte heslo."
-  },
   "appChangePasswordSubmit": {
     "message": "Změnit heslo"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "Odhlásit"
+  },
+  "appChooseTitle": {
+    "message": "Jak se chcete přihlásit?"
+  },
+  "appChooseBody": {
+    "message": "Zvolte jednou pro tento Lurkloot. Později to můžete změnit v Nastavení."
+  },
+  "appChoosePassword": {
+    "message": "Vytvořte heslo pro přihlášení"
+  },
+  "appChoosePasswordHint": {
+    "message": "Vložte přístupový token jednou a poté se přihlaste heslem. Každý prohlížeč zůstane přihlášen, dokud se neodhlásí."
+  },
+  "appChooseToken": {
+    "message": "Použít přístupový token pro přihlášení"
+  },
+  "appChooseTokenHint": {
+    "message": "Vložte přístupový token do každé nové záložky, jako dříve."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Jak se prohlížeče dostanou na tuto stránku. Přístupový token, tedy LURKLOOT_SERVE_TOKEN v .env, funguje vždy také."
+  },
+  "appSignInMethodTitle": {
+    "message": "Způsob přihlášení"
+  },
+  "appSignInMethodDescription": {
+    "message": "S heslem se každý prohlížeč přihlásí jednou a zůstane přihlášen. S přístupovým tokenem jej každá nová záložka vyžaduje."
+  },
+  "appSignInMethodPassword": {
+    "message": "Heslo"
+  },
+  "appSignInMethodToken": {
+    "message": "Přístupový token"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Zvolte heslo. Tento prohlížeč zůstane přihlášen a ostatní prohlížeče se s ním přihlásí jednou."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Tím se heslo odstraní a odhlásí se všechny prohlížeče. Stránka pak bude žádat přístupový token, tedy LURKLOOT_SERVE_TOKEN v .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Přepnout na přístupový token"
+  },
+  "appSignInCancel": {
+    "message": "Zrušit"
+  },
+  "appChangePasswordTitle": {
+    "message": "Změnit heslo"
+  },
+  "appChangePasswordDescription": {
+    "message": "Změnou se odhlásí všechny ostatní prohlížeče. Přihlášeni přístupovým tokenem? Ponechte stávající heslo prázdné."
+  },
+  "appSignOutTitle": {
+    "message": "Odhlásit tento prohlížeč"
+  },
+  "appSignOutDescription": {
+    "message": "Stránka znovu požádá o heslo nebo přístupový token."
   },
   "watchPauseTitle": {
     "message": "Denní pauza sledování"

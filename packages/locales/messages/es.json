@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "Inicio de sesión para esta página"
   },
-  "appWebSignInBody": {
-    "message": "Esta página pide una contraseña, y cada navegador sigue con la sesión iniciada hasta que cierra sesión. Al cambiar la contraseña se cierra la sesión de todos los demás navegadores."
-  },
-  "appWebSignInNoPassword": {
-    "message": "Esta página aún no tiene contraseña, así que pide el token de acceso. Crea una contraseña para iniciar sesión con ella."
-  },
   "appChangePasswordSubmit": {
     "message": "Cambiar contraseña"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "Cerrar sesión"
+  },
+  "appChooseTitle": {
+    "message": "¿Cómo quieres iniciar sesión?"
+  },
+  "appChooseBody": {
+    "message": "Elige una vez para este Lurkloot. Más adelante puedes cambiarlo en Ajustes."
+  },
+  "appChoosePassword": {
+    "message": "Crea una contraseña para iniciar sesión"
+  },
+  "appChoosePasswordHint": {
+    "message": "Pega el token de acceso una vez y luego inicia sesión con una contraseña. Cada navegador sigue con la sesión iniciada hasta que cierra sesión."
+  },
+  "appChooseToken": {
+    "message": "Usa el token de acceso para iniciar sesión"
+  },
+  "appChooseTokenHint": {
+    "message": "Pega el token de acceso en cada pestaña nueva, como antes."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Cómo entran los navegadores en esta página. El token de acceso, LURKLOOT_SERVE_TOKEN en .env, siempre funciona también."
+  },
+  "appSignInMethodTitle": {
+    "message": "Método de inicio de sesión"
+  },
+  "appSignInMethodDescription": {
+    "message": "Con una contraseña, cada navegador inicia sesión una vez y sigue con la sesión iniciada. Con el token de acceso, cada pestaña nueva lo pide."
+  },
+  "appSignInMethodPassword": {
+    "message": "Contraseña"
+  },
+  "appSignInMethodToken": {
+    "message": "Token de acceso"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Elige una contraseña. Este navegador seguirá con la sesión iniciada, y los demás navegadores iniciarán sesión con ella una vez."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Esto elimina la contraseña y cierra la sesión de todos los navegadores. Después, la página pedirá el token de acceso, LURKLOOT_SERVE_TOKEN en .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Cambiar al token de acceso"
+  },
+  "appSignInCancel": {
+    "message": "Cancelar"
+  },
+  "appChangePasswordTitle": {
+    "message": "Cambiar contraseña"
+  },
+  "appChangePasswordDescription": {
+    "message": "Al cambiarla, se cierra la sesión de todos los demás navegadores. ¿Has iniciado sesión con el token de acceso? Deja vacía la contraseña actual."
+  },
+  "appSignOutTitle": {
+    "message": "Cerrar sesión en este navegador"
+  },
+  "appSignOutDescription": {
+    "message": "La página volverá a pedir la contraseña o el token de acceso."
   },
   "watchPauseTitle": {
     "message": "Pausa diaria de visionado"

@@ -2831,12 +2831,6 @@
   "appWebSignInTitle": {
     "message": "Вход на эту страницу"
   },
-  "appWebSignInBody": {
-    "message": "Эта страница запрашивает пароль, и каждый браузер остаётся в системе, пока не выйдет. Смена пароля выводит из системы все остальные браузеры."
-  },
-  "appWebSignInNoPassword": {
-    "message": "У этой страницы пока нет пароля, поэтому она запрашивает токен доступа. Создайте пароль, чтобы входить по нему."
-  },
   "appChangePasswordSubmit": {
     "message": "Сменить пароль"
   },
@@ -2848,6 +2842,63 @@
   },
   "appWebSignOut": {
     "message": "Выйти"
+  },
+  "appChooseTitle": {
+    "message": "Как вы хотите войти?"
+  },
+  "appChooseBody": {
+    "message": "Выберите один раз для этого Lurkloot. Позже можно изменить в настройках."
+  },
+  "appChoosePassword": {
+    "message": "Создать пароль для входа"
+  },
+  "appChoosePasswordHint": {
+    "message": "Вставьте токен доступа один раз, затем входите по паролю. Каждый браузер остаётся в системе, пока не выйдет из неё."
+  },
+  "appChooseToken": {
+    "message": "Использовать токен доступа для входа"
+  },
+  "appChooseTokenHint": {
+    "message": "Вставляйте токен доступа в каждую новую вкладку, как и раньше."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Как браузеры получают доступ к этой странице. Токен доступа, LURKLOOT_SERVE_TOKEN в .env, тоже всегда работает."
+  },
+  "appSignInMethodTitle": {
+    "message": "Способ входа"
+  },
+  "appSignInMethodDescription": {
+    "message": "С паролем каждый браузер входит один раз и остаётся в системе. С токеном доступа каждая новая вкладка запрашивает его."
+  },
+  "appSignInMethodPassword": {
+    "message": "Пароль"
+  },
+  "appSignInMethodToken": {
+    "message": "Токен доступа"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Придумайте пароль. Этот браузер останется в системе, а остальные браузеры один раз войдут с ним."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Пароль будет удалён, и все браузеры выйдут из системы. Затем страница будет запрашивать токен доступа, LURKLOOT_SERVE_TOKEN в .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Перейти на токен доступа"
+  },
+  "appSignInCancel": {
+    "message": "Отмена"
+  },
+  "appChangePasswordTitle": {
+    "message": "Сменить пароль"
+  },
+  "appChangePasswordDescription": {
+    "message": "После смены все остальные браузеры выйдут из системы. Вошли с токеном доступа? Оставьте поле текущего пароля пустым."
+  },
+  "appSignOutTitle": {
+    "message": "Выйти из этого браузера"
+  },
+  "appSignOutDescription": {
+    "message": "Страница снова запросит пароль или токен доступа."
   },
   "watchPauseTitle": {
     "message": "Ежедневная пауза просмотра"

@@ -1,4 +1,4 @@
-import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
+import type { WebLoginMethod, WebLoginStatus } from "@lurkloot/shared/controlPlane";
 import { errorFrom } from "./api";
 
 // The app's own sign-in (serve's webLogin.ts): a password, then a session
@@ -13,10 +13,14 @@ export interface WebLoginApi {
   signIn(password: string): Promise<WebLoginResult>;
   // The first password, which the access token sets.
   setUp(token: string, password: string): Promise<WebLoginResult>;
+  // The first visit's choice of the access token alone, for every browser.
+  // Refused (password_already_set) where another browser set a password.
+  chooseToken(token: string): Promise<WebLoginResult>;
   signOut(): Promise<WebLoginResult>;
 }
 
-const UNAVAILABLE: WebLoginStatus = { available: false, passwordSet: false, signedIn: false };
+const UNAVAILABLE: WebLoginStatus = { available: false, method: null, signedIn: false };
+const METHODS: readonly WebLoginMethod[] = ["password", "token"];
 
 export function createWebLoginApi(
   fetchImpl: typeof fetch = (input, init) => fetch(input, init),
@@ -62,7 +66,7 @@ export function createWebLoginApi(
         const body = (await response.json()) as Partial<WebLoginStatus>;
         return {
           available: body.available === true,
-          passwordSet: body.passwordSet === true,
+          method: METHODS.find((method) => method === body.method) ?? null,
           signedIn: body.signedIn === true,
         };
       } catch {
@@ -71,6 +75,7 @@ export function createWebLoginApi(
     },
     signIn: (password) => post("/v1/login", { password }),
     setUp: (token, password) => post("/v1/login/setup", { password }, token),
+    chooseToken: (token) => post("/v1/login/method", { method: "token", firstChoice: true }, token),
     signOut: () => post("/v1/logout", {}),
   };
 }

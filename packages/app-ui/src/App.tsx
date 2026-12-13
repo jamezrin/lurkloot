@@ -27,8 +27,9 @@ import { createAuthApi } from "./auth";
 import { describeMessageError, isConnectionFailure } from "./errors";
 import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
-import { SignInDialog, WebSignInCard } from "./signIn";
+import { SignInDialog, signInSettingsGroup } from "./signIn";
 import { createWebLoginApi, type WebLoginApi } from "./webLogin";
+import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
 
 type Phase =
   | { kind: "connecting" }
@@ -51,6 +52,7 @@ function openExternal(url: string): void {
 }
 
 const defaultWebLogin = createWebLoginApi();
+const reloadPage = () => window.location.reload();
 
 export function App({
   client,
@@ -59,7 +61,8 @@ export function App({
   preferences: localPreferences,
   uiLanguage,
   webLogin = defaultWebLogin,
-  onSignOut = () => window.location.reload(),
+  onSignOut = reloadPage,
+  onReload = reloadPage,
 }: {
   client: ControlPlaneClient;
   subscribeTokenRequests(listener: (request: TokenRequest | null) => void): () => void;
@@ -70,8 +73,13 @@ export function App({
   webLogin?: WebLoginApi;
   // Ends this browser's sign-in: the cookie, and a token it was given.
   onSignOut?: () => void;
+  // Starts the page over, as after switching the sign-in to the token.
+  onReload?: () => void;
 }): React.ReactElement {
   const [catalogs, setCatalogs] = useState(initialCatalogs);
+  // The desktop app's window, which its launch token lets in: it keeps the
+  // token prompt and never offers the page's own password.
+  const inDesktop = DESKTOP_HOST_PROPERTY in window;
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
   const [tokenRequest, setTokenRequest] = useState<TokenRequest | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
@@ -82,6 +90,8 @@ export function App({
   const tRef = useRef(t);
   tRef.current = t;
   const api = useMemo(() => createAuthApi(client), [client]);
+  // The page's own sign-in, for its settings. Never read in the desktop app.
+  const [signIn, setSignIn] = useState<WebLoginStatus | undefined>();
 
   useEffect(() => subscribeTokenRequests(setTokenRequest), [subscribeTokenRequests]);
   // The desktop app says when an update is ready (#1028); nothing else does.
@@ -127,6 +137,18 @@ export function App({
   useEffect(() => {
     void connect();
   }, [connect]);
+
+  const ready = phase.kind === "ready";
+  useEffect(() => {
+    if (!ready || inDesktop) return;
+    let current = true;
+    void webLogin.status().then((next) => {
+      if (current) setSignIn(next);
+    });
+    return () => {
+      current = false;
+    };
+  }, [ready, inDesktop, webLogin]);
 
   useEffect(() => {
     if (!notice) return;
@@ -209,23 +231,28 @@ export function App({
           id: "accounts",
           labelKey: "appNavAccounts",
           icon: UserRound,
-          render: () => (
-            <div className="space-y-3">
-              <AccountsView api={api} />
-              {/* The desktop window is let in by its launch token alone. */}
-              {DESKTOP_HOST_PROPERTY in window ? null : (
-                <WebSignInCard api={webLogin} client={client} onSignOut={onSignOut} />
-              )}
-            </div>
-          ),
+          render: () => <AccountsView api={api} />,
         },
       ],
       signInView: "accounts",
       accountsView: "accounts",
       combineDropViews: true,
       initialSidebar,
+      ...(signIn?.available
+        ? {
+            settingsGroups: [
+              signInSettingsGroup({
+                status: signIn,
+                client,
+                onStatusChange: setSignIn,
+                onSignOut,
+                onReload,
+              }),
+            ],
+          }
+        : {}),
     }),
-    [api, client, initialSidebar, onSignOut, webLogin],
+    [api, client, initialSidebar, onReload, onSignOut, signIn],
   );
 
   return (
@@ -272,7 +299,9 @@ export function App({
           {update ? <UpdateBar update={update} t={t} /> : null}
         </div>
       ) : null}
-      {tokenRequest ? <SignInDialog request={tokenRequest} api={webLogin} t={t} /> : null}
+      {tokenRequest ? (
+        <SignInDialog request={tokenRequest} api={webLogin} t={t} tokenOnly={inDesktop} />
+      ) : null}
     </div>
   );
 }
