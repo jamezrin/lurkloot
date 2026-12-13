@@ -2,6 +2,7 @@
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
+import { isMainModule } from "./release/main-module.mjs";
 import { parseManifestVersion as parseVersion } from "./release/version.mjs";
 
 // The application version is declared once, in the root manifest (#184). The
@@ -189,7 +190,7 @@ async function main() {
   throw new Error("usage: release.mjs <check | prepare VERSION [--date YYYY-MM-DD]>");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   main().catch((error) => {
     console.error(`release: ${error.message}`);
     process.exitCode = 1;
