@@ -132,6 +132,10 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
   // Accounts that left the list, until their engine and documents are gone. The
   // id gets no new engine before that.
   const removing = new Map<string, Promise<void>>();
+  // Accounts that left the list, whose engine could not stop. It may still hold
+  // its transport and documents, so an id that comes back gets this entry again
+  // and no new engine.
+  const stuck = new Map<string, Entry>();
   let order: string[] = [];
   const nextStart: Partial<Record<Platform, number>> = {};
   const halted = new AbortController();
@@ -274,6 +278,16 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     const { id } = entry.account;
     try {
       await close(entry);
+    } catch (error) {
+      entry.failed = true;
+      stuck.set(id, entry);
+      logger.error(
+        `Could not stop the removed account, so its data is kept and it stays off until Lurkloot restarts: ${errorMessage(error)}`,
+        id,
+      );
+      return;
+    }
+    try {
       // No time is no removal: the lookup may have failed.
       await discardRemoved(id, options.removedAt(id));
     } catch (error) {
@@ -306,6 +320,14 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       }
       // A later pass creates it.
       if (removing.has(account.id)) continue;
+      const left = stuck.get(account.id);
+      if (left) {
+        left.account = account;
+        left.identity = undefined;
+        entries.set(account.id, left);
+        stuck.delete(account.id);
+        continue;
+      }
       const entry: Entry = {
         account,
         failed: false,
@@ -417,7 +439,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     stopJobs();
     const results = await Promise.allSettled([
       ...[...entries.values()].map(close),
-      ...removing.values(),
+      // One of these may end up stuck.
+      Promise.all(removing.values()).then(() => Promise.all([...stuck.values()].map(close))),
       // Its failure is for the caller of `open`.
       discarding?.catch(() => undefined),
     ]);

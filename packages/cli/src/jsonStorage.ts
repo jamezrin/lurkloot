@@ -90,8 +90,13 @@ export function openJsonStorage(path: string, configPath: string): RuntimeDocume
       const ids: string[] = [];
       for (const id of await namesIn(accounts)) {
         // A write that was cut off leaves only a temporary file, ending in .tmp.
-        const names = await namesIn(join(accounts, id));
-        if (names.some((name) => name.endsWith(".json"))) ids.push(id);
+        // A folder that cannot be read counts, so that it fails for whoever
+        // uses that account's documents and for no other account.
+        const stored = await namesIn(join(accounts, id)).then(
+          (names) => names.some((name) => name.endsWith(".json")),
+          () => true,
+        );
+        if (stored) ids.push(id);
       }
       return ids;
     },

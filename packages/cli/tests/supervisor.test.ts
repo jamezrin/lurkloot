@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineSettings, Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
 import { overlaySettingsPatch } from "@lurkloot/shared/settings";
@@ -15,7 +18,11 @@ import {
   REGISTRY_CHECK_MS,
   UnknownAccountError,
 } from "../src/runtime/supervisor";
-import type { AccountDocuments } from "../src/runtimeStorage";
+import {
+  type AccountDocuments,
+  openRuntimeStorage,
+  type RuntimeStorage,
+} from "../src/runtimeStorage";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { deferred } from "./helpers/deferred";
 import { idleTransport, memoryRuntimeStorage } from "./helpers/fakeFarming";
@@ -71,7 +78,7 @@ interface Built {
   health: { current: Partial<PlatformAuthHealth> };
 }
 
-function setup(ids: string[] = ["twitch", "twitch-2", "kick"]) {
+function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: RuntimeStorage) {
   const registry = {
     accounts: ids.map((id) => account(id)),
     removed: {} as Record<string, string>,
@@ -92,7 +99,7 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"]) {
   const { memory, store } = settingsMemory();
   const hub = createSettingsHub(store, log.logger);
   const write = vi.spyOn(hub, "write");
-  const storage = memoryRuntimeStorage();
+  const storage = Object.assign(memoryRuntimeStorage(), backing);
   const steps: string[] = [];
   const removeAccount = storage.removeAccount;
   storage.removeAccount = vi.fn(async (id: string) => {
@@ -500,6 +507,49 @@ describe("a changing account list", () => {
     expect(farm.steps).toEqual([]);
   });
 
+  it("gives an id whose engine did not stop no second one, shows it as failed and still ends", async () => {
+    const farm = setup(["twitch", "kick"]);
+    await farm.run();
+    const stop = vi.fn(async () => {
+      throw new Error("Helper still running");
+    });
+    farm.last("twitch").engine.stop = stop;
+    farm.remove("twitch");
+    await vi.advanceTimersByTimeAsync(REGISTRY_CHECK_MS);
+    expect(farm.supervisor.accounts().map((each) => each.account.id)).toEqual(["kick"]);
+
+    // A new sign-in takes the id.
+    farm.registry.accounts.push(account("twitch", { signedInAt: new Date().toISOString() }));
+    await farm.supervisor.reconcile();
+    await vi.advanceTimersByTimeAsync(2 * ENGINE_RETRY_MS);
+    expect(farm.count("twitch")).toBe(1);
+    expect(farm.supervisor.accounts()).toMatchObject([
+      { account: { id: "kick" }, failed: false },
+      { account: { id: "twitch" }, failed: true, engine: undefined },
+    ]);
+    await expect(farm.supervisor.send("twitch", { type: "getSnapshot" })).rejects.toThrow(
+      AccountUnavailableError,
+    );
+    expect(farm.steps).toEqual([]);
+
+    const tries = stop.mock.calls.length;
+    await expect(farm.supervisor.stop()).rejects.toThrow("Helper still running");
+    expect(stop.mock.calls.length).toBeGreaterThan(tries);
+    expect(farm.steps).toEqual(["stopped kick"]);
+  });
+
+  it("reports an engine that did not stop, even if its account is gone", async () => {
+    const farm = setup(["twitch", "kick"]);
+    await farm.run();
+    farm.last("twitch").engine.stop = async () => {
+      throw new Error("Helper still running");
+    };
+    farm.remove("twitch");
+    await vi.advanceTimersByTimeAsync(REGISTRY_CHECK_MS);
+    await expect(farm.supervisor.stop()).rejects.toThrow("Helper still running");
+    expect(farm.steps).toEqual(["stopped kick"]);
+  });
+
   it("deletes what it prepared for an account removed at that moment", async () => {
     const farm = setup(["twitch"]);
     await farm.run();
@@ -564,6 +614,31 @@ describe("documents left from an earlier run", () => {
     await farm.supervisor.open();
     expect(farm.steps).toEqual(deleted ? ["delete twitch-2"] : []);
     expect(farm.storage.stored.has("account/twitch-2/lane")).toBe(!deleted);
+  });
+
+  it("that cannot be read stop their own account only", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "lurkloot-supervisor-"));
+    const path = join(dir, "state.json");
+    await mkdir(`${path}.accounts`);
+    // Folders that lead to themselves: every read of them fails.
+    for (const id of ["twitch-2", "twitch-3", "twitch-4"])
+      await symlink(id, join(`${path}.accounts`, id));
+    const storage = await openRuntimeStorage("json", path, join(dir, "config.json"));
+    const farm = setup(["twitch-2", "kick"], storage);
+    farm.registry.removed["twitch-3"] = at(-1);
+    try {
+      await farm.supervisor.open();
+      expect(farm.supervisor.accounts()).toMatchObject([
+        { account: { id: "twitch-2" }, failed: true },
+        { account: { id: "kick" }, failed: false },
+      ]);
+      expect(farm.about(/^error .*twitch-2.*ELOOP/)).toHaveLength(1);
+      expect(farm.about(/^warn .*removed account twitch-3.*ELOOP/)).toHaveLength(1);
+      expect(farm.about(/^warn .*Kept the stored data of twitch-4/)).toHaveLength(1);
+      await farm.supervisor.stop();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("are emptied once for an id the environment brought back", async () => {
