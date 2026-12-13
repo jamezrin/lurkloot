@@ -70,6 +70,14 @@ function windows() {
   return JSON.parse(listed);
 }
 
+/** Whether the app has a Dock icon: 0 is NSApplicationActivationPolicyRegular, 1 is Accessory. */
+const inDock = () =>
+  jxa(`
+    ObjC.import("AppKit");
+    const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("${ID}");
+    String(apps.js.length > 0 && Number(apps.js[0].activationPolicy) === 0);
+  `) === "true";
+
 const log = () => (existsSync(SERVE_LOG) ? readFileSync(SERVE_LOG, "utf8") : "");
 /** serve's port from its ready line; the log starts afresh on each launch. */
 const servePort = () => /"event":"ready".*?:(\d+)\//.exec(log())?.[1];
@@ -95,10 +103,11 @@ function screenshot(name) {
 
 const tray = `tell application "System Events" to tell (first process whose bundle identifier is "${ID}")`;
 async function clickTray(item) {
-  // The icon has no menu until it is clicked, so it takes a real right-click where it sits.
+  // The icon has no menu until it is clicked, so it takes a real right-click where it sits. It is in
+  // the app's last menu bar: the only one when the app has no Dock icon and so no menus of its own.
   const [x, y, width, height] = appleScript(`${tray}
-    set {x, y} to position of menu bar item 1 of menu bar 2
-    set {w, h} to size of menu bar item 1 of menu bar 2
+    set {x, y} to position of menu bar item 1 of last menu bar
+    set {w, h} to size of menu bar item 1 of last menu bar
     return (x as text) & " " & y & " " & w & " " & h
   end tell`)
     .split(" ")
@@ -115,7 +124,7 @@ async function clickTray(item) {
   screenshot(`tray-${item.toLowerCase().replaceAll(" ", "-")}`);
   try {
     appleScript(`with timeout of 10 seconds
-      ${tray} to click menu item "${item}" of menu 1 of menu bar item 1 of menu bar 2
+      ${tray} to click menu item "${item}" of menu 1 of menu bar item 1 of last menu bar
     end timeout`);
   } catch (error) {
     // Typing an item's name selects it in an open menu.
@@ -195,6 +204,7 @@ await step("starts, opens its window and loads the app from serve", async () => 
   run("open", "-a", APP);
   await started();
   await until("cycletls to start", cycletls);
+  if (!inDock()) throw new Error("there is no Dock icon");
   await sleep(3000);
   screenshot("window");
 });
@@ -209,6 +219,7 @@ await step("a second launch keeps one copy", async () => {
 await step("closing the window keeps farming", async () => {
   appleScript(`${tray} to click (first button of window 1 whose subrole is "AXCloseButton")`);
   await until("the window to go", () => windows().length === 0, 15);
+  await until("the Dock icon to go", () => !inDock(), 15);
   await sleep(3000);
   if (!shell() || !serve()) throw new Error("the app stopped");
 });
@@ -216,6 +227,7 @@ await step("closing the window keeps farming", async () => {
 await step("opening the app again brings the window back", async () => {
   run("open", "-a", APP);
   await until("a window", () => windows().length > 0, 15);
+  await until("the Dock icon", inDock, 15);
 });
 
 await step("Launch at startup adds the login item", async () => {
@@ -238,11 +250,13 @@ await step("the login item starts it in the tray with no window", async () => {
   await started({ hidden: true });
   await sleep(5000);
   if (windows().length > 0) throw new Error("a window opened");
+  if (inDock()) throw new Error("there is a Dock icon");
 });
 
 await step("Open Lurkloot in the tray opens the window", async () => {
   await clickTray("Open Lurkloot");
   await until("a window", () => windows().length > 0, 15);
+  await until("the Dock icon", inDock, 15);
 });
 
 await step("turning Launch at startup off removes the login item", async () => {
