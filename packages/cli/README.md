@@ -1003,7 +1003,8 @@ Attach the resulting text file under **Additional context** in your bug report.
 Omit `--out` (or pass `--out -`) for stdout. A file specified with `--out` must be new.
 
 The command writes one report per account, each after a line `Account: <id>`. Pass
-`--account <id>` for one account; an unknown id exits with code 1 and lists the ids. With
+`--account <id>` for one account; an unknown id exits with code 1 and lists the ids. An
+account that is not farmed says `(idle)` after its id. With
 `--out`, one file holds all the reports. With no accounts it prints a "No accounts" note.
 
 The command works while farming or after shutdown. It reads the local config,
