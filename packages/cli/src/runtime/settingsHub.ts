@@ -30,19 +30,26 @@ export interface SettingsHub {
   // `send` or an `adopt`: it would wait for itself. A message that outlasts its
   // turn is still answered, but what it saves from then on counts as a change
   // made directly in the store, which other engines see at their next load.
-  write<T>(id: string, send: () => Promise<T>): Promise<T>;
+  //
+  // `tick` is for a message that has its engine tick once it is saved: unless
+  // it fails, the other engines adopt with `tick` too, even those with nothing
+  // to adopt.
+  write<T>(id: string, send: () => Promise<T>, options?: { tick?: boolean }): Promise<T>;
   // `adopt` applies a patch to the engine, normally as a `saveSettings`
   // message. The engine's view shows the old values until it does, since the
   // controller works out its reactions by comparing the patch with them. A
   // patch not applied within the turn is refused afterwards, because the store
-  // may have moved on. Unregister an engine as soon as it stops.
-  register(id: string, adopt: (patch: SettingsPatch) => Promise<void>): () => void;
+  // may have moved on. With `tick` the engine is to tick as well, for the
+  // reason that patch gives, which may be empty. What the patch holds is in the
+  // store already, so saving it writes none of it: the store may have moved on
+  // here too. Unregister an engine as soon as it stops.
+  register(id: string, adopt: (patch: SettingsPatch, tick: boolean) => Promise<void>): () => void;
 }
 
 export const SETTINGS_TURN_MS = 10_000;
 
 interface Adopter {
-  adopt(patch: SettingsPatch): Promise<void>;
+  adopt(patch: SettingsPatch, tick: boolean): Promise<void>;
   gone: AbortController;
 }
 
@@ -111,6 +118,8 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
   const adopters = new Map<string, Adopter>();
   // Patches whose adoption ran out of time.
   const expired = new WeakSet<SettingsPatch>();
+  // The patches given to engines to adopt, and the settings made with them.
+  const adoptions = new WeakSet<SettingsPatch | EngineSettings>();
   // Per engine, the old values of shared keys it has not adopted yet. Only the
   // engine of the message in progress creates them, and they end with that
   // message's adoptions.
@@ -141,15 +150,16 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
     }
   }
 
-  async function adoptHeld(id: string, { adopt, gone }: Adopter) {
-    if (!held.has(id)) return;
+  async function adoptHeld(id: string, { adopt, gone }: Adopter, tick: boolean) {
+    if (!tick && !held.has(id)) return;
     let keys = "";
     try {
       const stored = await withDocument(() => store.load());
       const patch = structuredClone(sharedChanges(shownTo(id, stored), stored));
       keys = Object.keys(patch).join(", ");
-      if (!keys) return;
-      const adoption = (async () => adopt(patch))();
+      if (!tick && !keys) return;
+      adoptions.add(patch);
+      const adoption = (async () => adopt(patch, tick))();
       if (await turnOf(adoption, gone.signal)) await adoption;
       else {
         expired.add(patch);
@@ -187,11 +197,13 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
           const changes = settingsChanges(base ?? shownTo(id, previous), sent);
           if (changes.platform) for (const other of others) delete changes.platform[other];
           const next = overlaySettingsPatch(previous, changes);
-          await store.save(next);
+          const adopted = adoptions.has(settings);
+          // An adoption alone has nothing to write.
+          if (!adopted || !isDeepStrictEqual(next, previous)) await store.save(next);
           lastSeen = sent;
-          // The engine knows what it just saved. Values held for it that this
-          // save did not touch stay held.
-          hold(id, next, overlaySettingsPatch(shownTo(id, previous), changes));
+          // The engine knows what it just saved or adopted. Values held for it
+          // that this save did not touch stay held.
+          hold(id, next, adopted ? next : overlaySettingsPatch(shownTo(id, previous), changes));
           if (writer !== id) return;
           for (const other of adopters.keys()) {
             if (other !== id) hold(other, next, shownTo(other, previous));
@@ -212,7 +224,9 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
                 );
               }
               const result = withOnlyPlatform(applyPatch.call(store, current, patch), platform);
-              patchedFrom.set(result, structuredClone(current));
+              if (adoptions.has(patch)) adoptions.add(result);
+              // What the engine adopts is no change of its own.
+              patchedFrom.set(result, structuredClone(adoptions.has(patch) ? result : current));
               return result;
             },
           }
@@ -222,12 +236,16 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
 
   return {
     view,
-    async write<T>(id: string, send: () => Promise<T>) {
+    async write<T>(id: string, send: () => Promise<T>, { tick = false } = {}) {
       let message!: Promise<T>;
       await inWriteOrder(async () => {
         const gone = adopters.get(id)?.gone.signal;
         writer = id;
         message = (async () => send())();
+        let failed = false;
+        message.catch(() => {
+          failed = true;
+        });
         const settled = await turnOf(message, gone);
         writer = undefined;
         if (!settled && !gone?.aborted) {
@@ -235,7 +253,7 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
         }
         await Promise.all(
           [...adopters].map(([other, adopter]) =>
-            other === id ? undefined : adoptHeld(other, adopter),
+            other === id ? undefined : adoptHeld(other, adopter, tick && !failed),
           ),
         );
       });

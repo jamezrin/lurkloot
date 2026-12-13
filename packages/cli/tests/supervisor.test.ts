@@ -1018,6 +1018,33 @@ describe("messages", () => {
     expect(farm.memory.current.pollIntervalMinutes).toBe(3);
   });
 
+  it("that ask for a tick tick the other engines too, unless they name platforms", async () => {
+    const farm = setup(["twitch", "kick"]);
+    const { started } = await farm.run();
+    await started;
+    const handled = vi.spyOn(farm.last("kick").engine.controller, "handleMessage");
+    const ticks = farm.ticks("kick");
+    await farm.supervisor.send("twitch", {
+      type: "saveSettings",
+      settingsPatch: { tablessMode: false },
+      tickAfterSave: true,
+      tickAfterSavePlatforms: ["twitch"],
+    });
+    await flush();
+    expect(farm.ticks("kick")).toBe(ticks);
+    await farm.supervisor.send("twitch", {
+      type: "saveSettings",
+      settingsPatch: { tablessMode: true },
+      tickAfterSave: true,
+    });
+    await flush();
+    expect(farm.ticks("kick")).toBe(ticks + 1);
+    expect(handled.mock.calls).toEqual([
+      [{ type: "saveSettings", settingsPatch: { tablessMode: false } }],
+      [{ type: "saveSettings", settingsPatch: { tablessMode: true }, tickAfterSave: true }],
+    ]);
+  });
+
   it("never reach an account removed while they waited for their turn", async () => {
     const farm = setup(["twitch", "kick"]);
     await farm.run();

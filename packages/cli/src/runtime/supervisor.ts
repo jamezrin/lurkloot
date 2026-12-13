@@ -191,8 +191,12 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       if (change.kind !== "state" || signal.aborted) return;
       noteIdentity(entry, change.state.authHealth[platform]);
     });
-    entry.unregister = settings.register(id, async (settingsPatch) => {
-      await engine.controller.handleMessage({ type: "saveSettings", settingsPatch });
+    entry.unregister = settings.register(id, async (settingsPatch, tick) => {
+      await engine.controller.handleMessage({
+        type: "saveSettings",
+        settingsPatch,
+        ...(tick ? { tickAfterSave: true } : {}),
+      });
     });
   }
 
@@ -505,8 +509,13 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
           message as Parameters<FarmingController["handleMessage"]>[0],
         );
       };
+      // A save that names no platform asks every account to tick.
+      const tick =
+        message.type === "saveSettings"
+        && message.tickAfterSave === true
+        && message.tickAfterSavePlatforms === undefined;
       return withAbortSignal(
-        SETTINGS_MESSAGES.has(message.type) ? settings.write(id, deliver) : deliver(),
+        SETTINGS_MESSAGES.has(message.type) ? settings.write(id, deliver, { tick }) : deliver(),
         gone.signal,
       );
     },

@@ -250,8 +250,8 @@ describe("a settings hub write", () => {
       priorityMode: "lowest_availability",
       platform: { twitch: { enabled: true }, kick: { enabled: true } },
     });
-    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }]]);
-    expect(twitch.adopt.mock.calls).toEqual([[{ priorityMode: "lowest_availability" }]]);
+    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
+    expect(twitch.adopt.mock.calls).toEqual([[{ priorityMode: "lowest_availability" }, false]]);
 
     const { platform: twitchPlatform, ...twitchShared } = await twitch.view.load();
     const { platform: kickPlatform, ...kickShared } = await kick.view.load();
@@ -294,7 +294,7 @@ describe("a settings hub write", () => {
       // Between the save and the adoption, a tick of the other engine reads.
       seen.push((await view.load()).autoClaim);
     });
-    expect(adopt.mock.calls).toEqual([[{ autoClaim: false }]]);
+    expect(adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
     expect(seen).toEqual([true, true, true, false]);
     expect((await view.load()).autoClaim).toBe(false);
     expect(memory.current.autoClaim).toBe(false);
@@ -338,8 +338,46 @@ describe("a settings hub write", () => {
       platform: { twitch: { alwaysEnterChat: true } },
     });
     expect(kick.adopt.mock.calls).toEqual([
-      [{ twitchExtensions: { fortnite: { enabled: true } } }],
+      [{ twitchExtensions: { fortnite: { enabled: true } } }, false],
     ]);
+  });
+
+  it("does not undo an edit of the same key made while an engine adopts", async () => {
+    const { memory, twitch, kick } = setup({ pollIntervalMinutes: 5, autoClaim: true });
+    kick.adopt.mockImplementationOnce(async (patch) => {
+      const after = kick.view.applyPatch!(await kick.view.load(), patch);
+      memory.edit({ pollIntervalMinutes: 9 });
+      // What the engine changes besides is still its own to save.
+      after.autoClaim = false;
+      await kick.view.save(after);
+    });
+    await twitch.write({ pollIntervalMinutes: 3 });
+    expect(kick.adopt.mock.calls[0]?.[0]).toEqual({ pollIntervalMinutes: 3 });
+    expect(memory.current).toMatchObject({ pollIntervalMinutes: 9, autoClaim: false });
+    expect(await kick.view.load()).toMatchObject({ pollIntervalMinutes: 9, autoClaim: false });
+  });
+
+  it("passes on a tick with the changed keys, or alone when there are none", async () => {
+    const { hub, twitch, kick } = setup();
+    const save = (patch: SettingsPatch) => () => twitch.commit(patch);
+    await hub.write("twitch", save({ pollIntervalMinutes: 3 }), { tick: true });
+    await hub.write("twitch", save({ platform: { twitch: { enabled: false } } }), { tick: true });
+    await hub.write("twitch", save({ platform: { twitch: { enabled: true } } }));
+    const failing = hub.write(
+      "twitch",
+      async () => {
+        await twitch.commit({ pollIntervalMinutes: 4 });
+        throw new Error("after the save");
+      },
+      { tick: true },
+    );
+    await expect(failing).rejects.toThrow("after the save");
+    expect(kick.adopt.mock.calls).toEqual([
+      [{ pollIntervalMinutes: 3 }, true],
+      [{}, true],
+      [{ pollIntervalMinutes: 4 }, false],
+    ]);
+    expect(twitch.adopt).not.toHaveBeenCalled();
   });
 
   it("asks nobody to adopt a change of one platform, or no change", async () => {
@@ -395,9 +433,9 @@ describe("a settings hub write", () => {
         throw new Error("reschedule failed");
       }),
     ).rejects.toThrow("reschedule failed");
-    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }]]);
+    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
     await twitch.write({ autoClaim: true });
-    expect(kick.adopt).toHaveBeenLastCalledWith({ autoClaim: true });
+    expect(kick.adopt).toHaveBeenLastCalledWith({ autoClaim: true }, false);
   });
 });
 
@@ -492,7 +530,7 @@ describe("a settings hub over config.json", () => {
       priorityMode: "lowest_availability",
       platform: { twitch: { enabled: true }, kick: { enabled: true } },
     });
-    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }]]);
+    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
     expect(lines).toEqual([]);
   });
 });
