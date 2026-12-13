@@ -154,6 +154,24 @@ describe("stampObtainedRewards", () => {
     expect(rewardsOf(stamped, "a")[0]!.obtainedAt).toBe(T1);
   });
 
+  it("records the times of state stored before the record when the update's first commit empties the list", () => {
+    const stored = stateWith([
+      campaign("a", [badge({ obtainedAt: T1 })]),
+      campaign("b", [badge({ obtainedAt: T2 })]),
+    ]);
+    const emptied = stampObtainedRewards(stored, stateWith([]), "2026-12-12T10:00:00.000Z");
+    expect(emptied.obtainedRewardTimes).toEqual({
+      twitch: { a: { badge: T1 }, b: { badge: T2 } },
+    });
+    const refreshed = stampObtainedRewards(
+      emptied,
+      stateWith([campaign("a", [badge()]), campaign("b", [badge()])]),
+      "2026-12-13T10:00:00.000Z",
+    );
+    expect(rewardsOf(refreshed, "a")[0]!.obtainedAt).toBe(T1);
+    expect(rewardsOf(refreshed, "b")[0]!.obtainedAt).toBe(T2);
+  });
+
   it("keeps the times while the campaigns are emptied, and gives them back after", () => {
     // The scheduler empties a platform's campaigns while its sign-in is
     // unavailable (a restart checks it again) or the platform is paused.

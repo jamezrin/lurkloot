@@ -44,6 +44,16 @@ export function stampObtainedRewards(
     const replaced = timesOnCampaigns(previous, platform);
     const times: PlatformTimes = { ...earlier, ...stored };
     let recordChanged = Object.keys(times).length !== Object.keys(stored).length;
+    // State stored before the record existed carries its times only on the
+    // rewards. Record them all now, the campaigns this commit drops too: the
+    // first commit after an update may be one that empties the list.
+    for (const [campaignId, rewardTimes] of replaced) {
+      for (const [rewardId, time] of rewardTimes) {
+        if (times[campaignId]?.[rewardId] !== undefined) continue;
+        times[campaignId] = { ...times[campaignId], [rewardId]: time };
+        recordChanged = true;
+      }
+    }
     let campaignsChanged = false;
     const stamped = campaigns.map((campaign) => {
       let campaignTimes = times[campaign.id];
