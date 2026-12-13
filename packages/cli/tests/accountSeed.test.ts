@@ -1,11 +1,21 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  type FileHandle,
+  mkdtemp,
+  open,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import type { Platform, SchedulerState } from "@lurkloot/shared/models";
-import { seedAccount } from "../src/accountSeed";
+import { pickPlatformState } from "@lurkloot/shared/platformState";
+import { documentOwner, seedAccount } from "../src/accountSeed";
 import type { Logger } from "../src/logger";
 import { openRuntimeStorage, type RuntimeStorage } from "../src/runtimeStorage";
 
@@ -216,7 +226,11 @@ describe.each(BACKENDS)("seedAccount on %s storage", (backend) => {
     expect((await account.state.load()).sessions.twitch.status).toBe("idle");
     for (const name of ["activity", "diagnostics", "lane"] as const)
       expect(await account[name].read()).toBeUndefined();
-    expect((await account.seeded.read())?.value).toEqual({ version: 1, at: expect.any(String) });
+    expect((await account.seeded.read())?.value).toEqual({
+      version: 1,
+      at: expect.any(String),
+      removedAt,
+    });
   });
 
   it("marks a first account when there is nothing to copy", async () => {
@@ -230,18 +244,17 @@ describe.each(BACKENDS)("seedAccount on %s storage", (backend) => {
   });
 
   it.each([
-    ["state", "{bad"],
-    ["state", "[]"],
-    ["state", '{"campaigns":{"twitch":[null]}}'],
-    ["activity", "{bad"],
-    ["activity", '{"events":[]}'],
-    ["activity", '{"version":2,"events":[]}'],
-    ["diagnostics", "{bad"],
-    ["diagnostics", "{}"],
-    ["lane", "{bad"],
-    ["lane", "{}"],
-    ["lane", JSON.stringify("x".repeat(10_000))],
-  ] as const)("starts without an unusable %s document: %.40s", async (name, body) => {
+    ["state", "{bad", "is not valid JSON"],
+    ["state", "[]", "does not have the expected form"],
+    ["activity", "{bad", "is not valid JSON"],
+    ["activity", '{"events":[]}', "does not have the expected form"],
+    ["activity", '{"version":2,"events":[]}', "is from a newer version of Lurkloot"],
+    ["diagnostics", "{bad", "is not valid JSON"],
+    ["diagnostics", "{}", "does not have the expected form"],
+    ["lane", "{bad", "is not valid JSON"],
+    ["lane", "{}", "does not have the expected form"],
+    ["lane", JSON.stringify("x".repeat(10_000)), "is larger than its limit"],
+  ] as const)("starts without an unusable %s document: %.40s", async (name, body, cause) => {
     await fill(storage);
     await overwriteOld(backend, name, body);
     const before = await oldDocuments(backend);
@@ -264,9 +277,122 @@ describe.each(BACKENDS)("seedAccount on %s storage", (backend) => {
     });
     expect(await account.seeded.read()).toBeDefined();
     expect(logger.warn).toHaveBeenCalledTimes(1);
-    expect(logger.warn.mock.calls[0]?.[0]).toContain(name === "lane" ? "extension" : name);
+    const warning = logger.warn.mock.calls[0]?.[0];
+    expect(warning).toContain(name === "lane" ? "extension" : name);
+    // The file and the cause, but none of the text.
+    expect(warning).toContain(backend === "json" ? join(dir, OLD_FILES[name]) : `${path}.sqlite`);
+    expect(warning).toContain(cause);
+    expect(warning).not.toContain("bad");
     expect(await oldDocuments(backend)).toEqual(before);
   });
+
+  it.each([
+    ["sessions", { sessions: { twitch: null } }],
+    ["sessions", { sessions: "x" }],
+    ["sessions", { sessions: { twitch: { platform: "twitch" } } }],
+    [
+      "sessions",
+      {
+        sessions: {
+          twitch: { platform: "twitch", status: "watching", offlineChecks: 0, channel: "x" },
+        },
+      },
+    ],
+    [
+      "sessions",
+      {
+        sessions: {
+          twitch: { platform: "twitch", status: "watching", offlineChecks: 0, startedAt: "soon" },
+        },
+      },
+    ],
+    ["campaigns", { campaigns: null }],
+    ["campaigns", { campaigns: { twitch: {} } }],
+    ["campaigns", { campaigns: { twitch: [null] } }],
+    ["campaigns", { campaigns: { twitch: [{ id: "1", name: "n" }] } }],
+    ["watchlistStatus", { watchlistStatus: { twitch: { lastCheckedAt: AT } } }],
+    ["farmingSessions", { farmingSessions: { twitch: 1 } }],
+    ["deadlineInfeasibleRewardIds", { deadlineInfeasibleRewardIds: { twitch: 5 } }],
+    ["lastTickAt", { lastTickAt: 5 }],
+  ])("uses the default for a damaged part of the state: %s %j", async (part, change) => {
+    await fill(storage);
+    const damaged = { ...oldState(), ...change };
+    await overwriteOld(backend, "state", JSON.stringify(damaged));
+    const logger = recordingLogger();
+    await seedAccount(storage, { id: "twitch", platform: "twitch" }, { logger });
+    const empty = mergeSchedulerState(undefined);
+    const state = await storage.account("twitch").state.load();
+    const expected = pickPlatformState(oldState(), "twitch", empty);
+    const absent = change[part as keyof typeof change] === null;
+    expect(state).toEqual({
+      ...mergeSchedulerState(expected),
+      [part]: empty[part as keyof SchedulerState],
+    });
+    // Nothing is missing from a part that is not there.
+    expect(logger.warn).toHaveBeenCalledTimes(absent ? 0 : 1);
+    if (!absent) expect(logger.warn.mock.calls[0]?.[0]).toMatch(new RegExp(`damaged.*${part}`));
+  });
+
+  it("does not warn about the other platform's damaged part, and keeps it out", async () => {
+    await fill(storage);
+    await overwriteOld(
+      backend,
+      "state",
+      JSON.stringify({ ...oldState(), campaigns: { kick: [null] } }),
+    );
+    const logger = recordingLogger();
+    await seedAccount(storage, { id: "twitch", platform: "twitch" }, { logger });
+    expect((await storage.account("twitch").state.load()).sessions.twitch.status).toBe("watching");
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it("leaves out only the campaigns that are damaged", async () => {
+    await fill(storage);
+    const reward = {
+      id: "r",
+      name: "Reward",
+      status: "claimed",
+      requiredMinutes: 60,
+      watchedMinutes: 60,
+      // As an earlier version stored it.
+      benefitType: "BADGE",
+    };
+    const good = { id: "good", platform: "twitch", name: "g", status: "active", rewards: [reward] };
+    const bad = { ...good, id: "bad", rewards: [{ id: 5 }] };
+    await overwriteOld(
+      backend,
+      "state",
+      JSON.stringify({ ...oldState(), campaigns: { twitch: [bad, good] } }),
+    );
+    const logger = recordingLogger();
+    await seedAccount(storage, { id: "twitch", platform: "twitch" }, { logger });
+    const { campaigns } = await storage.account("twitch").state.load();
+    expect(campaigns.twitch).toMatchObject([
+      { id: "good", rewards: [{ status: "claimed", benefits: [{ type: "badge" }] }] },
+    ]);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["activity", "diagnostics", "lane"] as const)(
+    "farms without an old %s document that cannot be read",
+    async (name) => {
+      await fill(storage);
+      const logger = recordingLogger();
+      await seedAccount(
+        failingToRead(storage, name, "EACCES"),
+        { id: "twitch", platform: "twitch" },
+        { logger },
+      );
+      const account = storage.account("twitch");
+      expect(await account[name].read()).toBeUndefined();
+      expect((await account.state.load()).sessions.twitch.status).toBe("watching");
+      expect(await account.seeded.read()).toBeDefined();
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      const warning = logger.warn.mock.calls[0]?.[0];
+      expect(warning).toContain(backend === "json" ? OLD_FILES[name] : `${path}.sqlite`);
+      expect(warning).toContain("EACCES");
+    },
+  );
 
   it.each(["state", "activity", "diagnostics", "lane", "seeded"] as const)(
     "rejects without a marker when writing the %s document fails, and then succeeds",
@@ -297,46 +423,151 @@ describe.each(BACKENDS)("seedAccount on %s storage", (backend) => {
     },
   );
 
-  it("rejects without a marker when an old document cannot be read", async () => {
+  it.each([
+    ["state", "EACCES"],
+    ["activity", "EMFILE"],
+    ["diagnostics", "EBUSY"],
+  ] as const)("rejects without a marker when the old %s cannot be read: %s", async (name, code) => {
     await fill(storage);
-    const unreadable: RuntimeStorage = {
-      ...storage,
-      activity: {
-        ...storage.activity,
-        read: async () => {
-          throw Object.assign(new Error("permission denied"), { code: "EACCES" });
-        },
-      },
-    };
     const logger = recordingLogger();
-    await expect(
-      seedAccount(unreadable, { id: "twitch", platform: "twitch" }, { logger }),
-    ).rejects.toThrow("permission denied");
+    const seeding = seedAccount(
+      failingToRead(storage, name, code),
+      { id: "twitch", platform: "twitch" },
+      { logger },
+    );
+    await expect(seeding).rejects.toThrow(code);
+    await expect(seeding).rejects.toThrow(
+      backend === "json" ? join(dir, OLD_FILES[name]) : `${path}.sqlite`,
+    );
     expect(await storage.account("twitch").seeded.read()).toBeUndefined();
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it("never copies over an account whose marker is damaged", async () => {
+  it("puts the copies on the disk before the marker", async () => {
+    await fill(storage);
+    const synced = new Set<number>();
+    const probe = await open(dir);
+    const handles = Object.getPrototypeOf(probe) as FileHandle;
+    await probe.close();
+    const sync = handles.sync;
+    vi.spyOn(handles, "sync").mockImplementation(async function (this: FileHandle) {
+      synced.add((await this.stat()).ino);
+      return sync.call(this);
+    });
+    let before: Set<number> | undefined;
+    const watched: RuntimeStorage = {
+      ...storage,
+      account: (id) => {
+        const account = storage.account(id);
+        return {
+          ...account,
+          seeded: {
+            ...account.seeded,
+            write: async (value) => {
+              before = new Set(synced);
+              await account.seeded.write(value);
+            },
+          },
+        };
+      },
+    };
+    try {
+      await seedAccount(
+        watched,
+        { id: "twitch", platform: "twitch" },
+        { logger: recordingLogger() },
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+    if (backend === "sqlite") {
+      // Each write is a transaction of its own, on the disk once it is
+      // committed: SQLite's defaults, which this must not change.
+      const db = new DatabaseSync(`${path}.sqlite`);
+      expect(db.prepare("PRAGMA synchronous").get()).toEqual({ synchronous: 2 });
+      expect(db.prepare("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
+      db.close();
+      return;
+    }
+    const account = join(`${path}.accounts`, "twitch");
+    const files = ["state", "activity", "diagnostics", "lane"].map((name) => `${name}.json`);
+    for (const file of [
+      ...files.map((name) => join(account, name)),
+      account,
+      dirname(account),
+      dir,
+    ])
+      expect(before?.has((await stat(file)).ino), file).toBe(true);
+  });
+
+  it.each([
+    "{bad",
+    "{}",
+    "[]",
+    JSON.stringify({ version: 2, at: AT }),
+    JSON.stringify({ version: 1 }),
+    JSON.stringify({ version: 1, at: "soon" }),
+    JSON.stringify({ version: 1, at: AT, removedAt: 5 }),
+  ])("never copies over an account whose marker is damaged: %s", async (body) => {
     await fill(storage);
     const twitch = { id: "twitch", platform: "twitch" } as const;
     await seedAccount(storage, twitch, { logger: recordingLogger() });
     const account = storage.account("twitch");
     await account.state.save(mergeSchedulerState(undefined));
     if (backend === "json") {
-      await writeFile(join(`${path}.accounts`, "twitch", "seeded.json"), "{bad");
+      await writeFile(join(`${path}.accounts`, "twitch", "seeded.json"), body);
     } else {
       const db = new DatabaseSync(`${path}.sqlite`);
       try {
-        db.exec("UPDATE documents SET body = '{bad' WHERE name = 'account/twitch/seeded'");
+        db.prepare("UPDATE documents SET body = ? WHERE name = 'account/twitch/seeded'").run(body);
       } finally {
         db.close();
       }
     }
     await seedAccount(storage, twitch, { logger: recordingLogger() });
     expect((await account.state.load()).sessions.twitch.status).toBe("idle");
-    expect((await account.seeded.read())?.value).toEqual({ version: 1, at: expect.any(String) });
+    const marker = (await account.seeded.read())?.value as { at: string };
+    expect(marker).toEqual({ version: 1, at: expect.any(String) });
+    expect(Date.parse(marker.at)).not.toBeNaN();
+  });
+
+  it("tells whose documents they are by the removal known when their copy began", async () => {
+    const removed = "2026-12-01T00:00:00.000Z";
+    const later = "2026-12-02T00:00:00.000Z";
+    const twitch = { id: "twitch", platform: "twitch" } as const;
+    const { seeded } = storage.account("twitch");
+    expect(await documentOwner(seeded, undefined)).toBe("current");
+    expect(await documentOwner(seeded, removed)).toBe("removed");
+    // The marker's own time is after both removals.
+    await seedAccount(storage, twitch, { logger: recordingLogger() });
+    expect(await documentOwner(seeded, undefined)).toBe("current");
+    expect(await documentOwner(seeded, removed)).toBe("removed");
+    expect(await documentOwner(seeded, "yesterday")).toBe("unknown");
+
+    await storage.removeAccount("twitch");
+    await seedAccount(storage, twitch, { removedAt: removed, logger: recordingLogger() });
+    expect(await documentOwner(seeded, removed)).toBe("current");
+    expect(await documentOwner(seeded, later)).toBe("removed");
   });
 });
+
+// The storage with one old document whose reads fail.
+function failingToRead(
+  store: RuntimeStorage,
+  name: keyof typeof OLD_FILES,
+  code: string,
+): RuntimeStorage {
+  const key = name === "state" ? "storedState" : name;
+  return {
+    ...store,
+    [key]: {
+      ...store[key],
+      read: async () => {
+        throw Object.assign(new Error(`${code}: not now`), { code });
+      },
+    },
+  };
+}
 
 it("leaves no temporary files behind", async () => {
   storage = await openRuntimeStorage("json", path, join(dir, "config.json"));

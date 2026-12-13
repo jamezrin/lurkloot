@@ -27,6 +27,9 @@ export interface AccountDocuments {
   lane: DocumentStore;
   // Written once the account's first documents are in place (accountSeed.ts).
   seeded: DocumentStore;
+  // Resolves once what was written is on the disk and survives a power cut.
+  // Writes alone do not promise that, and most need not.
+  flush(): Promise<void>;
 }
 
 type RawAccountDocuments = Omit<AccountDocuments, "state"> & { state: DocumentStore };

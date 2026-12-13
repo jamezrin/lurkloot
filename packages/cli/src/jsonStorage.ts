@@ -1,5 +1,5 @@
 import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
-import { readdir, rm } from "node:fs/promises";
+import { open, readdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import {
   cachedStateDocument,
@@ -46,6 +46,25 @@ async function namesIn(directory: string): Promise<string[]> {
   }
 }
 
+// Puts every document in an account's folder on the disk, then the folders that
+// lead to them. Not every platform can sync a folder, so that may fail.
+async function flushAccount(folder: string): Promise<void> {
+  const sync = async (path: string, flags: string) => {
+    const file = await open(path, flags);
+    try {
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+  };
+  for (const name of await namesIn(folder)) {
+    // Windows syncs only a file that is open for writing.
+    if (name.endsWith(".json")) await sync(join(folder, name), "r+");
+  }
+  for (const directory of [folder, dirname(folder), dirname(dirname(folder))])
+    await sync(directory, "r").catch(() => undefined);
+}
+
 export function openJsonStorage(path: string, configPath: string): RuntimeDocuments {
   const accounts = `${path}.accounts`;
   return {
@@ -63,6 +82,7 @@ export function openJsonStorage(path: string, configPath: string): RuntimeDocume
         diagnostics: jsonDocument(file("diagnostics")),
         lane: jsonDocument(file("lane"), LANE_BYTES),
         seeded: jsonDocument(file("seeded")),
+        flush: () => flushAccount(join(accounts, id)),
       };
     },
     removeAccount: (id) => rm(join(accounts, id), { recursive: true, force: true }),

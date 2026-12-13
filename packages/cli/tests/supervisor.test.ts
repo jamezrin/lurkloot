@@ -162,7 +162,7 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"]) {
       registry.accounts = registry.accounts.filter((each) => each.id !== id);
       registry.removed[id] = new Date().toISOString();
     },
-    seed(id: string, text = JSON.stringify({ version: 1, at: at(0) })) {
+    seed(id: string, text = marker(0, registry.removed[id])) {
       storage.stored.set(`account/${id}/seeded`, text);
       storage.stored.set(`account/${id}/lane`, '"kept"');
     },
@@ -174,6 +174,17 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"]) {
     },
   };
 }
+
+const laneMemory = () => ({
+  version: 1,
+  knownComplete: {},
+  completedUntil: { nopixel: Date.now() + 60 * MINUTE },
+  unavailableUntil: {},
+  identityRequiredUntil: {},
+});
+
+const marker = (ms: number, removedAt?: string) =>
+  JSON.stringify({ version: 1, at: at(ms), removedAt });
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
 const supervisors: { stop(): Promise<void> }[] = [];
@@ -536,14 +547,15 @@ describe("a changing account list", () => {
 });
 
 describe("documents left from an earlier run", () => {
-  const marker = (ms: number) => JSON.stringify({ version: 1, at: at(ms) });
-
   it.each([
-    ["older than the removal", marker(-2), true],
+    ["that knows of no removal", marker(-2), true],
+    // The copy began before the removal and ended after it.
+    ["that knows of no removal, but is newer", marker(0), true],
+    ["of an earlier removal", marker(0, at(-3)), true],
     ["damaged", "{", true],
     ["without a time", JSON.stringify({ version: 1 }), true],
     ["missing", undefined, true],
-    ["newer than the removal", marker(0), false],
+    ["written after the removal", marker(0, at(-1)), false],
   ])("of a removed id, with a marker %s", async (_name, text, deleted) => {
     const farm = setup(["twitch", "kick"]);
     farm.registry.removed["twitch-2"] = at(-1);
@@ -574,6 +586,59 @@ describe("documents left from an earlier run", () => {
     expect(again.steps).toEqual([]);
     expect(again.storage.stored.get("account/twitch/lane")).toBe('"new"');
   });
+
+  it("do not reach a new sign-in when their account was removed while they were copied", async () => {
+    const farm = setup(["twitch"]);
+    farm.storage.stored.set("twitch-extension-lane", JSON.stringify(laneMemory()));
+    const copying = deferred<void>();
+    const { account: documents } = farm.storage;
+    farm.storage.account = (id) => {
+      const own = documents(id);
+      const write: typeof own.lane.write = async (value) => {
+        await copying.promise;
+        await own.lane.write(value);
+      };
+      return { ...own, lane: { ...own.lane, write } };
+    };
+    const opening = farm.supervisor.open();
+    await vi.advanceTimersByTimeAsync(1_000);
+    // By another process, and this one stops before it sees that.
+    farm.remove("twitch");
+    await vi.advanceTimersByTimeAsync(1_000);
+    const stopping = farm.supervisor.stop();
+    copying.resolve();
+    await Promise.all([opening, stopping]);
+    expect(farm.storage.stored.has("account/twitch/lane")).toBe(true);
+
+    const again = setup(["twitch"]);
+    again.registry.removed = farm.registry.removed;
+    for (const [name, text] of farm.storage.stored) again.storage.stored.set(name, text);
+    await again.supervisor.open();
+    expect(again.steps).toEqual(["delete twitch"]);
+    expect(again.storage.stored.has("account/twitch/lane")).toBe(false);
+    await again.supervisor.stop();
+
+    // What the new sign-in stores is its own, at every later start.
+    again.storage.stored.set("account/twitch/lane", '"new"');
+    const third = setup(["twitch"]);
+    third.registry.removed = farm.registry.removed;
+    for (const [name, text] of again.storage.stored) third.storage.stored.set(name, text);
+    await third.supervisor.open();
+    expect(third.steps).toEqual([]);
+    expect(third.storage.stored.get("account/twitch/lane")).toBe('"new"');
+  });
+
+  it.each(["twitch", "twitch-2"])(
+    "are kept when the time their id was removed cannot be read: %s",
+    async (id) => {
+      const farm = setup(["twitch"]);
+      farm.registry.removed[id] = "yesterday";
+      farm.seed(id, marker(0));
+      await farm.supervisor.open();
+      expect(farm.steps).toEqual([]);
+      expect(farm.storage.stored.get(`account/${id}/lane`)).toBe('"kept"');
+    },
+  );
 
   it.each([["missing"], ["damaged"]])(
     "are kept for an id never removed, with a marker %s",

@@ -8,7 +8,7 @@ import {
   type CheckedIdentity,
   describeIdle,
 } from "../accountRegistry";
-import { seededAfter, seedAccount } from "../accountSeed";
+import { documentOwner, seedAccount } from "../accountSeed";
 import type { Logger } from "../logger";
 import type { AccountDocuments, RuntimeStorage } from "../runtimeStorage";
 import type { AccountEngine, FarmingController } from "./accountEngine";
@@ -118,8 +118,6 @@ interface Entry {
   ready: Promise<void>;
   unregister?: () => void;
   retry?: ReturnType<typeof setTimeout>;
-  // When the id was last removed, as known when its documents were prepared.
-  removedAt?: string;
   identity?: CheckedIdentity;
   // What recordIdentity last accepted, the check it last failed to save, and
   // whether a failure since it last accepted one was logged.
@@ -146,20 +144,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
   let starting: Promise<void> | undefined;
   let stopping: Promise<void> | undefined;
 
-  // Deletes the documents an id had before it was removed. The marker says when
-  // they were begun. `removedAt` alone does not mean that they are old: it
-  // stays set after an SA_* variable brought the id back. Only for an id with
-  // no engine.
+  // Deletes the documents an id had before it was removed. `removedAt` alone
+  // does not mean that there are any: it stays set after a new sign-in or an
+  // SA_* variable brought the id back. Only for an id with no engine.
   async function discardRemoved(id: string, removedAt: string | undefined): Promise<void> {
-    if (removedAt === undefined) return;
-    if (!(await seededAfter(storage.account(id).seeded, removedAt)))
-      await storage.removeAccount(id);
+    const owner = await documentOwner(storage.account(id).seeded, removedAt);
+    if (owner === "removed") await storage.removeAccount(id);
   }
 
   // When the id was removed, if ever. A failed lookup reads as "never", and an
   // account may be removed at any moment. Reading the list again afterwards
   // rules out the first and shows that any removal of this account is still to
-  // come, so `remove` can tell it by its time.
+  // come, so the marker written next does not name it.
   function readRemoval(id: string): string | undefined {
     const removedAt = options.removedAt(id);
     const { accounts, lookupFailed } = options.readAccounts();
@@ -173,10 +169,10 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     const { account, gone } = entry;
     const { id, platform } = account;
     const { signal } = gone;
-    entry.removedAt = readRemoval(id);
-    await discardRemoved(id, entry.removedAt);
+    const removedAt = readRemoval(id);
+    await discardRemoved(id, removedAt);
     if (signal.aborted) return;
-    await seedAccount(storage, account, { removedAt: entry.removedAt, logger });
+    await seedAccount(storage, account, { removedAt, logger });
     if (signal.aborted) return;
     const engine = await options.createEngine(
       account,
@@ -278,11 +274,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     const { id } = entry.account;
     try {
       await close(entry);
-      const removedAt = options.removedAt(id);
-      // Removed since its documents were prepared, whatever their marker says. No
-      // time is no removal: the lookup may have failed.
-      if (removedAt !== undefined && removedAt !== entry.removedAt) await storage.removeAccount(id);
-      else await discardRemoved(id, removedAt);
+      // No time is no removal: the lookup may have failed.
+      await discardRemoved(id, options.removedAt(id));
     } catch (error) {
       logger.error(
         `The account was removed, but its data could not be deleted: ${errorMessage(error)}`,

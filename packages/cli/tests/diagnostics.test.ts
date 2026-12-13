@@ -479,6 +479,46 @@ describe("diagnostics export per account", () => {
     expect(second.text).not.toContain("stale");
   });
 
+  it.each([
+    // The copy began before the removal, and its marker came after it.
+    ["its copy began before the removal", "2026-12-01T00:00:00.000Z"],
+    ["the time of the removal cannot be read", "yesterday"],
+  ])("reports nothing of a removed account when %s", async (_name, removed) => {
+    const storage = await openRuntimeStorage("json", statePath, join(dir, "config.json"));
+    const stale = storage.account("twitch-2");
+    await stale.diagnostics.write([row("stale", "twitch")]);
+    await stale.seeded.write({ version: 1, at: "2026-12-10T00:00:00.000Z" });
+    await storage.close();
+    const removedAt = { "twitch-2": removed };
+    expect((await exportWith("json", [], { removedAt })).text).toMatch(/No accounts/);
+    const { text } = await exportWith("json", [account("twitch-2")], { removedAt });
+    expect(text).not.toContain("stale");
+  });
+
+  it.each([
+    ["before the copy", false],
+    ["with the accounts already copied", true],
+  ])("reads past damaged parts of the old state %s", async (_name, seeded) => {
+    await writeOld("json");
+    const old = JSON.parse(await readFile(statePath, "utf8")) as Record<string, unknown>;
+    old.sessions = { twitch: null, kick: 5 };
+    old.campaigns = { twitch: [null], kick: {} };
+    await writeFile(statePath, JSON.stringify(old));
+    if (seeded) {
+      const storage = await openRuntimeStorage("json", statePath, join(dir, "config.json"));
+      for (const id of ["twitch", "kick"])
+        await storage.account(id).seeded.write({ version: 1, at });
+      await storage.close();
+    }
+    const { text } = await exportWith("json", [account("twitch"), account("kick")]);
+    expect(text).toContain("Account: twitch\n");
+    expect(text).toContain("Account: kick\n");
+    // The undamaged part still gives the names to take out.
+    for (const name of ["nightowl", "kickslug", "4711", "99099"])
+      expect(text.toLowerCase()).not.toContain(name);
+    if (!seeded) expect(text).toContain("Watching twitch");
+  });
+
   it("covers stored accounts the registry lacks, and says so when there are none", async () => {
     const storage = await openRuntimeStorage("json", statePath, join(dir, "config.json"));
     const own = storage.account("kick");

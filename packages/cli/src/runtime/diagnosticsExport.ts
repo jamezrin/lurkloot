@@ -1,10 +1,8 @@
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import type { DiagnosticRecord, DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
-import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
+import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import { PLATFORMS } from "@lurkloot/shared/models";
-import { pickPlatformState } from "@lurkloot/shared/platformState";
-import { isRecord } from "@lurkloot/shared/records";
-import { readMarker, seededAfter } from "../accountSeed";
+import { documentOwner, readMarker } from "../accountSeed";
 import {
   type Account,
   type AccountsReading,
@@ -12,6 +10,7 @@ import {
   byPlatformAndNumber,
   platformOf,
 } from "../accountRegistry";
+import { readOldState } from "../oldState";
 import type { RuntimeReader } from "../runtimeStorage";
 import { exportCliDiagnostics, knownNames, loadDiagnostics, parseDiagnostics } from "./diagnostics";
 
@@ -37,7 +36,7 @@ interface AccountData {
 // anything is stored, even if it cannot be read.
 interface OldDocuments {
   present: boolean;
-  state?: SchedulerState;
+  states?: Record<Platform, SchedulerState>;
   history?: { value: unknown; savedAt: string };
 }
 
@@ -85,8 +84,11 @@ export async function exportAccountDiagnostics(options: {
   // accounts they are given to.
   const names = knownNames(accounts, [
     ...accounts.map((account) => ({ account, state: data.get(account.id)!.state })),
-    ...(old.state
-      ? PLATFORMS.map((platform) => ({ account: { id: platform, platform }, state: old.state! }))
+    ...(old.states
+      ? PLATFORMS.map((platform) => ({
+          account: { id: platform, platform },
+          state: old.states![platform],
+        }))
       : []),
   ]);
 
@@ -112,11 +114,15 @@ export async function exportAccountDiagnostics(options: {
 
 async function readOldDocuments(storage: RuntimeReader): Promise<OldDocuments> {
   let present = false;
-  let state: SchedulerState | undefined;
+  let states: OldDocuments["states"];
   try {
     const stored = await storage.storedState.read();
     present ||= stored !== undefined;
-    if (isRecord(stored?.value)) state = mergeSchedulerState(stored.value);
+    if (stored)
+      states = {
+        twitch: readOldState(stored.value, "twitch").state,
+        kick: readOldState(stored.value, "kick").state,
+      };
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
     present = true;
@@ -129,12 +135,12 @@ async function readOldDocuments(storage: RuntimeReader): Promise<OldDocuments> {
   } catch {
     present = true;
   }
-  return { present, state, history };
+  return { present, states, history };
 }
 
 // The accounts of the registry and the variables, and those with stored
-// documents that were not removed. A removed account's documents are only kept
-// if a new sign-in began them after the removal (see discardRemoved). A
+// documents that were not removed. Documents that are, or may be, what a removed
+// account left (see documentOwner) are never reported. A
 // platform with no account `run` would seed (a signed-out stand-in, or any
 // platform when the registry cannot be read) is covered while the old documents
 // are there for it.
@@ -148,10 +154,8 @@ async function coveredAccounts(
 ): Promise<Account[]> {
   const { storage, removedAt } = options;
   const accounts = [...options.reading.accounts];
-  const survives = async (id: string) => {
-    const removed = removedAt(id);
-    return removed === undefined || (await seededAfter(storage.account(id).seeded, removed));
-  };
+  const survives = async (id: string) =>
+    (await documentOwner(storage.account(id).seeded, removedAt(id))) === "current";
   for (const id of await storage.accountIds()) {
     if (accounts.some((account) => account.id === id) || !(await survives(id))) continue;
     accounts.push({ id, platform: platformOf(id), recorded: false });
@@ -180,7 +184,7 @@ async function readAccountData(
   const own = storage.account(id);
   const empty: AccountData = { state: mergeSchedulerState(undefined), events: [] };
   if ((await readMarker(own.seeded)) !== "missing") {
-    if (removedAt !== undefined && !(await seededAfter(own.seeded, removedAt))) return empty;
+    if ((await documentOwner(own.seeded, removedAt)) !== "current") return empty;
     return {
       state: await own.state.load().catch(syntaxErrorAs(empty.state)),
       ...(await loadDiagnostics(own.diagnostics, secrets)),
@@ -188,7 +192,7 @@ async function readAccountData(
   }
   if (id !== platform || removedAt !== undefined) return empty;
   return {
-    state: old.state ? pickPlatformState(old.state, platform, empty.state) : empty.state,
+    state: old.states?.[platform] ?? empty.state,
     events: old.history ? readOld(old.history.value, platform, secrets) : [],
     savedAt: old.history?.savedAt,
   };

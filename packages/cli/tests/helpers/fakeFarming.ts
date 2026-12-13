@@ -211,6 +211,7 @@ export function memoryRuntimeStorage(): RuntimeStorage & { stored: Map<string, s
       diagnostics: document(`account/${id}/diagnostics`),
       lane: document(`account/${id}/lane`),
       seeded: document(`account/${id}/seeded`),
+      flush: async () => undefined,
     }),
     async removeAccount(id) {
       for (const name of stored.keys()) {
