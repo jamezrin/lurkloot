@@ -534,6 +534,24 @@ describe("diagnostics export per account", () => {
     expect(none.text).toMatch(/No accounts/);
   });
 
+  it("warns when only the removals could not be read", async () => {
+    await writeOld("json");
+    const storage = await openRuntimeReader("json", statePath, join(dir, "config.json"));
+    const result = await exportAccountDiagnostics({
+      reading: reading(account("twitch")),
+      storage,
+      removedAt: () => {
+        throw new Error("Could not read credentials.json (EMFILE)");
+      },
+      settings,
+      secrets: [],
+    });
+    await storage.close();
+    expect(result.text).toContain("Account: twitch\n");
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(/may include an account that was removed/);
+  });
+
   it("warns once when the registry could not be read", async () => {
     const storage = await openRuntimeReader("json", statePath, join(dir, "config.json"));
     const result = await exportAccountDiagnostics({

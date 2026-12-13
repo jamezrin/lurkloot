@@ -321,10 +321,11 @@ export function removeAccount(authDir: string, id: string): boolean {
   });
 }
 
-// The ISO time the id was last removed. Undefined after a failed lookup too, so
-// a caller that acts on "never removed" checks lookupFailed first.
+// The ISO time the id was last removed, or undefined if it never was. Throws when
+// the file cannot be read: taken as "never removed", a failure that passes would
+// open a removed user's data to whoever has the id now.
 export function removedAt(authDir: string, id: string): string | undefined {
-  const { removed } = lookUp(authDir).registry;
+  const { removed } = readRegistry(authDir);
   return Object.hasOwn(removed, id) ? removed[id] : undefined;
 }
 

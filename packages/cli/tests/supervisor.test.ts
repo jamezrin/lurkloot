@@ -83,6 +83,8 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: Runtime
     accounts: ids.map((id) => account(id)),
     removed: {} as Record<string, string>,
     failure: undefined as string | undefined,
+    // Fails the reading of the removals only, as a passing failure can.
+    removalsFailure: undefined as string | undefined,
     idle: [] as Account[],
   };
   const readAccounts = vi.fn(
@@ -143,7 +145,11 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: Runtime
   const recordIdentity = vi.fn((_id: string, _identity: CheckedIdentity) => undefined);
   const supervisor = createSupervisor({
     readAccounts,
-    removedAt: (id) => (registry.failure ? undefined : registry.removed[id]),
+    removedAt: (id) => {
+      if (registry.failure || registry.removalsFailure)
+        throw new Error(registry.failure ?? registry.removalsFailure);
+      return registry.removed[id];
+    },
     recordIdentity,
     storage,
     settings: hub,
@@ -732,6 +738,30 @@ describe("documents left from an earlier run", () => {
       expect(farm.lines).toHaveLength(1);
     },
   );
+
+  it("of a removed user are not opened when only the removals cannot be read", async () => {
+    const farm = setup(["twitch"]);
+    farm.seed("twitch");
+    farm.registry.removed.twitch = at(-1);
+    farm.registry.removalsFailure = "Could not read credentials.json (EMFILE)";
+    await farm.run();
+    expect(farm.createEngine).not.toHaveBeenCalled();
+    expect(farm.storage.stored.get("account/twitch/lane")).toBe('"kept"');
+
+    farm.registry.removalsFailure = undefined;
+    await vi.advanceTimersByTimeAsync(ENGINE_RETRY_MS);
+    expect(farm.steps).toEqual(["delete twitch"]);
+    expect(farm.count("twitch")).toBe(1);
+  });
+
+  it("without an account are kept, and the others start, when the removals cannot be read", async () => {
+    const farm = setup(["kick"]);
+    farm.seed("twitch");
+    farm.registry.removed.twitch = at(-1);
+    farm.registry.removalsFailure = "Could not read credentials.json (EMFILE)";
+    await expect(farm.supervisor.open()).resolves.toBeUndefined();
+    expect(farm.steps).toEqual([]);
+  });
 
   it("are not touched, nor is an engine created, when the removals cannot be read", async () => {
     const farm = setup(["twitch"]);

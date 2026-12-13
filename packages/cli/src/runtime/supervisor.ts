@@ -63,6 +63,7 @@ export interface Supervisor {
 
 interface SupervisorOptions {
   readAccounts(): AccountsReading;
+  // Undefined for an id that was never removed. Throws when it cannot tell.
   removedAt(id: string): string | undefined;
   recordIdentity(id: string, identity: CheckedIdentity): void;
   storage: RuntimeStorage;
@@ -156,10 +157,9 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     if (owner === "removed") await storage.removeAccount(id);
   }
 
-  // When the id was removed, if ever. A failed lookup reads as "never", and an
-  // account may be removed at any moment. Reading the list again afterwards
-  // rules out the first and shows that any removal of this account is still to
-  // come, so the marker written next does not name it.
+  // When the id was removed, if ever. An account may be removed at any moment.
+  // Reading the list again afterwards shows that any removal of this account is
+  // still to come, so the marker written next does not name it.
   function readRemoval(id: string): string | undefined {
     const removedAt = options.removedAt(id);
     const { accounts, lookupFailed } = options.readAccounts();
@@ -292,7 +292,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       return;
     }
     try {
-      // No time is no removal: the lookup may have failed.
+      // No time is no removal: the account may only have left the list.
       await discardRemoved(id, options.removedAt(id));
     } catch (error) {
       logger.error(
@@ -380,9 +380,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     for (const id of await storage.accountIds()) {
       if (halted.signal.aborted) return;
       if (accounts.some((account) => account.id === id)) continue;
-      const removedAt = options.removedAt(id);
+      let removedAt: string | undefined;
+      let unread = "";
+      try {
+        removedAt = options.removedAt(id);
+      } catch (error) {
+        unread = `: ${errorMessage(error)}`;
+      }
       if (removedAt === undefined) {
-        logger.warn(`Kept the stored data of ${id}, which is not a known account`, "storage");
+        logger.warn(
+          `Kept the stored data of ${id}, which is not a known account${unread}`,
+          "storage",
+        );
         continue;
       }
       try {

@@ -44,6 +44,7 @@ export async function exportAccountDiagnostics(options: {
   // The accounts the registry and the SA_* variables give.
   reading: AccountsReading;
   storage: RuntimeReader;
+  // Throws when it cannot tell.
   removedAt(id: string): string | undefined;
   settings: EngineSettings;
   secrets: DiagnosticSecrets;
@@ -51,25 +52,37 @@ export async function exportAccountDiagnostics(options: {
   accountId?: string;
 }): Promise<{ text: string; warnings: string[] }> {
   const { reading, storage, settings, secrets } = options;
-  const warnings = reading.lookupFailed
-    ? [
-        "The accounts could not be read, so the usernames of the accounts could not all be removed, and the report may include an account that was removed. Check the report before sharing it.",
-      ]
-    : [];
+  let { lookupFailed } = reading;
+  // A report is needed most when something is broken, so a removal that cannot
+  // be read becomes a warning.
+  const removedAt = (id: string) => {
+    try {
+      return options.removedAt(id);
+    } catch {
+      lookupFailed = true;
+      return undefined;
+    }
+  };
+  const warnings = () =>
+    lookupFailed
+      ? [
+          "The accounts could not be read, so the usernames of the accounts could not all be removed, and the report may include an account that was removed. Check the report before sharing it.",
+        ]
+      : [];
   const old = await readOldDocuments(storage);
-  const accounts = await coveredAccounts(options, old);
+  const accounts = await coveredAccounts({ reading, storage, removedAt }, old);
   if (options.accountId !== undefined && !accounts.some(({ id }) => id === options.accountId)) {
     throw new UnknownDiagnosticsAccountError(
       accounts.length > 0
         ? `There is no account ${options.accountId}. The accounts are: ${accounts.map(({ id }) => id).join(", ")}`
         : `There is no account ${options.accountId}: there are no accounts`,
-      warnings,
+      warnings(),
     );
   }
   if (accounts.length === 0) {
     return {
       text: "No accounts: nothing to report. Sign in with `lurkloot auth twitch` or `lurkloot auth kick` first.\n",
-      warnings,
+      warnings: warnings(),
     };
   }
 
@@ -77,7 +90,7 @@ export async function exportAccountDiagnostics(options: {
   for (const account of accounts)
     data.set(
       account.id,
-      await readAccountData(storage, account, options.removedAt(account.id), old, secrets),
+      await readAccountData(storage, account, removedAt(account.id), old, secrets),
     );
   // Every name goes, not only those of the account the report is about: the
   // covered accounts', and both platforms' in the old documents, whatever
@@ -109,7 +122,7 @@ export async function exportAccountDiagnostics(options: {
       });
       return `Account: ${account.id}${isIdle(account) ? " (idle)" : ""}\n${report}`;
     });
-  return { text: reports.join("\n"), warnings };
+  return { text: reports.join("\n"), warnings: warnings() };
 }
 
 async function readOldDocuments(storage: RuntimeReader): Promise<OldDocuments> {

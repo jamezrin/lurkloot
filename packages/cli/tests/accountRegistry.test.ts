@@ -221,6 +221,11 @@ describe("signing in and out", () => {
     expect(removedAt(dir, "twitch")).toBe("2026-12-13T10:00:00.000Z");
     expect(removeAccount(dir, "twitch")).toBe(false);
   });
+
+  it("does not answer that an id was never removed when the file cannot be read", () => {
+    writeFileAs("{ broken");
+    expect(() => removedAt(dir, "twitch")).toThrow(/credentials\.json/);
+  });
 });
 
 describe("updates from a running engine", () => {
