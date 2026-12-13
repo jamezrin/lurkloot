@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   utimesSync,
   writeFileSync,
@@ -18,6 +19,7 @@ import {
   accountCredentialHealth,
   accountIdFor,
   assertAccountsReadable,
+  createAvailabilityCheck,
   credentialAvailabilityOf,
   farmAccounts,
   loadAccountCredentials,
@@ -36,7 +38,12 @@ import {
 // The real functions, recorded so a test can see the order of the calls.
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
-  return { ...fs, fsyncSync: vi.fn(fs.fsyncSync), renameSync: vi.fn(fs.renameSync) };
+  return {
+    ...fs,
+    fsyncSync: vi.fn(fs.fsyncSync),
+    renameSync: vi.fn(fs.renameSync),
+    rmSync: vi.fn(fs.rmSync),
+  };
 });
 
 const OLD_FILE = { twitch: { authToken: "a" }, kick: { sessionToken: "b" } };
@@ -361,16 +368,45 @@ it("tells the engine whether an account can be probed", () => {
   expect(availability()).toEqual({ status: "unavailable" });
 });
 
+describe("createAvailabilityCheck", () => {
+  it("keeps the last answer while the file cannot be read", () => {
+    writeFileAs(OLD_FILE);
+    const check = createAvailabilityCheck(dir, {});
+    expect(check("twitch")).toEqual({ status: "available" });
+    writeFileAs("{ broken");
+    expect(check("twitch")).toEqual({ status: "available" });
+    // It never had one for this account.
+    expect(check("kick")).toEqual({ status: "unavailable" });
+    writeFileAs({ kick: { sessionToken: "b" } });
+    expect(check("twitch")).toEqual({ status: "missing" });
+    writeFileAs("{ broken");
+    expect(check("twitch")).toEqual({ status: "missing" });
+  });
+});
+
 describe("farmAccounts", () => {
+  it("farms the first account of a platform and names the ones left idle", () => {
+    signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "a" } });
+    expect(farmAccounts(dir, {}).accounts.map(({ id }) => id)).toEqual(["twitch-2", "kick"]);
+    expect(farmAccounts(dir, {}).idle).toBeUndefined();
+    const env = { SA_TWITCH_AUTH_TOKEN: "env" };
+    const reading = farmAccounts(dir, env);
+    expect(reading.accounts.map(({ id }) => id)).toEqual(["twitch", "kick"]);
+    expect(reading.idle?.map(({ id }) => id)).toEqual(["twitch-2"]);
+    // Both are still known, and the idle one keeps its sign-in.
+    expect(ids(readAccounts(dir, env))).toEqual(["twitch", "twitch-2"]);
+    expect(loadAccountCredentials(dir, "twitch-2", env)).toEqual({ twitch: { authToken: "a" } });
+  });
+
   it("leaves out whose sign-in is stored while an SA_* variable supplies another", () => {
     const identity = { userId: "1", login: "owl" };
-    for (const id of ["twitch", "twitch-2"])
-      signInAccount(dir, id, "twitch", { twitch: { authToken: "a" } }, identity);
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } }, identity);
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } }, identity);
     const [first, second] = farmAccounts(dir, { SA_TWITCH_AUTH_TOKEN: "env" }).accounts;
     expect(first).toMatchObject({ id: "twitch", signedInAt: expect.any(String) });
     expect(first?.login).toBeUndefined();
     expect(first?.userId).toBeUndefined();
-    expect(second).toMatchObject({ id: "twitch-2", ...identity });
+    expect(second).toMatchObject({ id: "kick", ...identity });
   });
 
   it("stands in for a platform with no account", () => {
@@ -407,11 +443,34 @@ describe("refreshAccountCredentials", () => {
   });
 });
 
+// The previous version wrote the file in place, so a crash could leave it blank.
+it.each(["", " \n"])("a blank file (%j) is one with no accounts", (text) => {
+  writeFileAs(text);
+  expect(readAccounts(dir, {})).toEqual({ accounts: [], lookupFailed: false });
+  expect(farmAccounts(dir, {}).accounts.map(({ id }) => id)).toEqual(["twitch", "kick"]);
+  expect(() => assertAccountsReadable(dir)).not.toThrow();
+  signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } });
+  expect(ids()).toEqual(["twitch"]);
+});
+
+it("is never written in a form that could not be read again", () => {
+  const text = writeFileAs(OLD_FILE);
+  // What a platform answered, where the types say it is text.
+  const userId = 42 as unknown as string;
+  const credentials = { twitch: { authToken: "new" } };
+  for (const write of [
+    () => signInAccount(dir, "twitch", "twitch", credentials, { userId }),
+    () => recordIdentity(dir, "twitch", { userId, checkedAt: CHECKED_LATER }, {}),
+  ])
+    expect(write).toThrow(path);
+  expect(readFileSync(path, "utf8")).toBe(text);
+  expect(readdirSync(dir)).toEqual(["credentials.json"]);
+});
+
 describe("a file that cannot be used", () => {
   const account = { id: "twitch", platform: "twitch", credentials: { authToken: "secret" } };
   it.each([
     ["is not JSON", 'secret { "twitch"'],
-    ["is empty", ""],
     ["is not an object", "[]"],
     ["is the old form with a broken platform", { twitch: "secret" }],
     ["lost its version", { issued: { twitch: 1 }, removed: {}, accounts: [account] }],
@@ -502,18 +561,23 @@ describe("writing", () => {
     vi.mocked(renameSync).mockClear();
     signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
     expect(fsyncSync).toHaveBeenCalledOnce();
-    expect(renameSync).toHaveBeenCalledOnce();
+    const { calls, invocationCallOrder } = vi.mocked(renameSync).mock;
+    const replacing = calls.findIndex(([, to]) => to === path);
+    expect(calls.filter(([, to]) => to === path)).toHaveLength(1);
     expect(vi.mocked(fsyncSync).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(renameSync).mock.invocationCallOrder[0],
+      invocationCallOrder[replacing]!,
     );
   });
 
   it("leaves the file and no temporary file when it fails", () => {
     const text = writeFileAs(OLD_FILE);
-    vi.mocked(renameSync).mockImplementationOnce(() => {
-      throw new Error("disk trouble");
+    const rename = vi.mocked(renameSync).getMockImplementation()!;
+    vi.mocked(renameSync).mockImplementation((from, to) => {
+      if (to === path) throw new Error("disk trouble");
+      rename(from, to);
     });
     expect(() => signOutAccount(dir, "twitch")).toThrow("disk trouble");
+    vi.mocked(renameSync).mockImplementation(rename);
     expect(readFileSync(path, "utf8")).toBe(text);
     expect(readdirSync(dir)).toEqual(["credentials.json"]);
   });
@@ -529,13 +593,20 @@ describe("writing", () => {
   });
 
   it("succeeds when a stale temporary file cannot be removed", () => {
-    // A folder stands for a file the system refuses to delete.
     const [stuck, stale] = [temporaryName("a"), temporaryName("b")];
     mkdirSync(join(dir, stuck));
-    writeFileSync(join(dir, stale), "secret");
+    for (const name of [join(stuck, "x"), stale]) writeFileSync(join(dir, name), "secret");
+    const remove = vi.mocked(rmSync).getMockImplementation()!;
+    vi.mocked(rmSync).mockImplementation((target, options) => {
+      if (target === join(dir, stuck)) throw new Error("EPERM");
+      remove(target, options);
+    });
     age(join(dir, stuck), 61);
     age(join(dir, stale), 61);
     signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
     expect(readdirSync(dir).sort()).toEqual([stuck, "credentials.json"].sort());
+    vi.mocked(rmSync).mockImplementation(remove);
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
+    expect(readdirSync(dir)).toEqual(["credentials.json"]);
   });
 });

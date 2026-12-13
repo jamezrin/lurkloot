@@ -328,6 +328,12 @@ describe("withoutUsernames", () => {
     expect(withoutUsernames("twitch-2 and nightowl", swapped)).toBe("twitch and twitch-2");
   });
 
+  it("takes the user id out of a claim instance id", () => {
+    expect(withoutUsernames("claimed 12345#campaign#drop", [account("twitch", "o", "12345")])).toBe(
+      "claimed twitch#campaign#drop",
+    );
+  });
+
   it("escapes regex characters and takes hyphenated slugs", () => {
     const names = [account("kick", "a.b+c(d)"), account("kick-2", "my-slug")];
     expect(withoutUsernames("a.b+c(d) axb+c(d) my-slug", names)).toBe("kick axb+c(d) kick-2");
@@ -336,18 +342,18 @@ describe("withoutUsernames", () => {
 
   it("gathers names from the registry and from every stored authHealth", () => {
     const state = mergeSchedulerState(undefined);
-    state.authHealth.kick = { status: "healthy", login: "slug", accountId: "99" };
+    state.authHealth.kick = { status: "healthy", login: "slug", accountId: "99099" };
     const names = knownNames(
       [account("twitch", "nightowl")],
       [{ account: account("kick"), state }],
     );
-    expect(withoutUsernames("nightowl slug 99", names)).toBe("twitch kick kick");
+    expect(withoutUsernames("nightowl slug 99099", names)).toBe("twitch kick kick");
   });
 });
 
 describe("diagnostics export per account", () => {
   const owl = account("twitch", "nightowl", "4711");
-  const slug = account("kick", "kickslug", "99");
+  const slug = account("kick", "kickslug", "99099");
   const settings = toEngineSettings(DEFAULT_CLI_SETTINGS);
   const row = (message: string, platform?: "twitch" | "kick") => ({
     id: message,
@@ -383,7 +389,7 @@ describe("diagnostics export per account", () => {
     const storage = await openRuntimeStorage(backend, statePath, join(dir, "config.json"));
     const state = mergeSchedulerState(undefined);
     state.authHealth.twitch = { status: "healthy", login: "nightowl", accountId: "4711" };
-    state.authHealth.kick = { status: "healthy", login: "kickslug", accountId: "99" };
+    state.authHealth.kick = { status: "healthy", login: "kickslug", accountId: "99099" };
     await storage.state.save(state);
     await storage.diagnostics.write([
       row("kick said kickslug", "kick"),
@@ -402,7 +408,7 @@ describe("diagnostics export per account", () => {
     expect(twitchPart).toContain("Watching twitch");
     expect(twitchPart).not.toContain("kick said");
     expect(kickPart).toContain("kick said kick");
-    for (const name of ["nightowl", "kickslug", "4711", "99"])
+    for (const name of ["nightowl", "kickslug", "4711", "99099"])
       expect(text.toLowerCase()).not.toContain(name);
   });
 
@@ -525,7 +531,7 @@ describe("diagnostics export per account", () => {
         // An SA_* Twitch account alone: Kick's name still goes.
         const only = await run([account("twitch")]);
         expect(only.text.split("Account: kick")[0]).not.toContain("kick said");
-        for (const name of ["nightowl", "kickslug", "4711", "99"])
+        for (const name of ["nightowl", "kickslug", "4711", "99099"])
           expect(only.text.toLowerCase()).not.toContain(name);
         const failure = await run([], "nope").catch((e) => e);
         expect(failure).toBeInstanceOf(UnknownDiagnosticsAccountError);
@@ -589,7 +595,7 @@ describe("diagnostics export per account", () => {
     const owlState = mergeSchedulerState(undefined);
     owlState.authHealth.twitch = { status: "healthy", login: "nightowl", accountId: "4711" };
     const kickState = mergeSchedulerState(undefined);
-    kickState.authHealth.kick = { status: "healthy", login: "kickslug", accountId: "99" };
+    kickState.authHealth.kick = { status: "healthy", login: "kickslug", accountId: "99099" };
     const supervisor = fakeSupervisor(
       async () => ({ state: owlState, settings }),
       [

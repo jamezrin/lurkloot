@@ -8,6 +8,7 @@ import { readMarker, seededAfter } from "../accountSeed";
 import {
   type Account,
   type AccountsReading,
+  accountsInUse,
   byPlatformAndNumber,
   platformOf,
 } from "../accountRegistry";
@@ -89,6 +90,9 @@ export async function exportAccountDiagnostics(options: {
       : []),
   ]);
 
+  const inUse = accountsInUse(reading.accounts);
+  const isIdle = ({ id, platform }: Account) =>
+    inUse.some((other) => other.platform === platform && other.id !== id);
   const reports = accounts
     .filter(({ id }) => options.accountId === undefined || id === options.accountId)
     .map((account) => {
@@ -101,7 +105,7 @@ export async function exportAccountDiagnostics(options: {
         history: { source: storage.diagnosticSource, savedAt },
         names,
       });
-      return `Account: ${account.id}\n${report}`;
+      return `Account: ${account.id}${isIdle(account) ? " (idle)" : ""}\n${report}`;
     });
   return { text: reports.join("\n"), warnings };
 }

@@ -11,6 +11,7 @@ import type { DocumentStore, RuntimeDocuments } from "./runtimeStorage";
 
 export function jsonDocument(path: string, limit?: number): DocumentStore {
   return {
+    location: path,
     async read() {
       try {
         return await readJsonSidecar(path, limit);

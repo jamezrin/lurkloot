@@ -74,6 +74,7 @@ export async function openSqliteStorage(
         );
     function document(name: string, limit = Number.MAX_SAFE_INTEGER): DocumentStore {
       return {
+        location: path,
         async read() {
           const row = await retryBusy(() => get?.get(limit, name));
           if (!row) return undefined;

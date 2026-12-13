@@ -48,6 +48,7 @@ export function cachedStateDocument(path: string): DocumentStore {
   let cached: { version: string; text: string } | undefined;
 
   return {
+    location: path,
     async read() {
       // Stat first so a racing rename forces a fresh read on the next tick.
       try {

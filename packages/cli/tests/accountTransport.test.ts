@@ -176,9 +176,11 @@ describe("the rotated session cookie", () => {
     const path = join(dir, "credentials.json");
     await writeFile(path, "{broken");
     expect(() => rotate("rotated-secret")).not.toThrow();
-    expect(warnings).toEqual([
-      `Could not save Twitch's renewed session cookie: ${path} is not valid JSON`,
-    ]);
+    await vi.waitFor(() =>
+      expect(warnings).toEqual([
+        `Could not save Twitch's renewed session cookie: ${path} is not valid JSON`,
+      ]),
+    );
     expect(await readFile(path, "utf8")).toBe("{broken");
   });
 });

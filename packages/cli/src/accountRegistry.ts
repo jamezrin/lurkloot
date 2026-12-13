@@ -7,11 +7,13 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmdirSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import type { CredentialSource, LocalCredentialStatus } from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -51,6 +53,8 @@ export interface AccountsReading {
   lookupFailed: boolean;
   // Why the lookup failed. Names the file, and quotes nothing of it.
   failure?: string;
+  // Known accounts that are not farmed (see farmAccounts).
+  idle?: Account[];
 }
 
 export interface CheckedIdentity {
@@ -79,6 +83,11 @@ const VERSION = 2;
 const TEMPORARY_FILE = /^\.credentials\.json\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
 // A write takes far less, so an older temporary file was left by a crash.
 const STALE_TEMPORARY_MS = 60_000;
+// See takeLock.
+const ABANDONED_LOCK_MS = 10_000;
+// Longer than it takes for a lock to count as abandoned.
+export const LOCK_WAIT_MS = 12_000;
+const LOCK_RETRY_MS = 25;
 const CREDENTIAL_FIELDS: Record<Platform, readonly (keyof StoredCredentials)[]> = {
   twitch: ["authToken", "deviceId", "clientId", "kasadaSessionCookie"],
   kick: ["sessionToken"],
@@ -101,7 +110,8 @@ export function readAccounts(
 // The known accounts, plus a signed-out stand-in for a platform with none. It
 // has the id a sign-in would get. A failed lookup adds no stand-in, because it
 // does not say that the platform has no account. An account signed in by an SA_*
-// variable comes without the stored name, which may be another user's.
+// variable comes without the stored name, which may be another user's. One
+// account per platform is farmed, and `idle` has the others.
 export function farmAccounts(
   authDir: string,
   env: NodeJS.ProcessEnv = process.env,
@@ -113,11 +123,32 @@ export function farmAccounts(
       : { ...account, login: undefined, userId: undefined },
   );
   if (lookup.lookupFailed) return { accounts, ...lookup };
+  const inUse = accountsInUse(accounts);
+  const idle = accounts.filter((account) => !inUse.includes(account));
   for (const platform of PLATFORMS) {
-    if (accounts.some((account) => account.platform === platform)) continue;
-    accounts.push({ id: nextId(registry, platform), platform, recorded: false });
+    if (inUse.some((account) => account.platform === platform)) continue;
+    inUse.push({ id: nextId(registry, platform), platform, recorded: false });
   }
-  return { accounts: accounts.sort(byPlatformAndNumber), ...lookup };
+  return {
+    accounts: inUse.sort(byPlatformAndNumber),
+    ...lookup,
+    ...(idle.length > 0 ? { idle } : {}),
+  };
+}
+
+// The account in use on each platform: its first. An account an SA_* variable
+// supplies has the bare id, so it goes before any other, as the variable goes
+// before a stored sign-in. Takes the known accounts, in their order.
+export function accountsInUse<T extends Pick<Account, "platform">>(accounts: readonly T[]): T[] {
+  return PLATFORMS.flatMap(
+    (platform) => accounts.find((account) => account.platform === platform) ?? [],
+  );
+}
+
+// The warning for an account that is left idle.
+export function describeIdle({ id, platform }: Account, accounts: readonly Account[]): string {
+  const inUse = accounts.find((account) => account.platform === platform);
+  return `The account ${id} is not farmed, because ${inUse?.id ?? "another"} is in use and Lurkloot farms one account per platform. Its sign-in and data are kept`;
 }
 
 // The SA_* variable that signs the account in, if one does.
@@ -201,24 +232,25 @@ export function signInAccount(
 ): void {
   const parsed = parseId(id);
   if (parsed?.platform !== platform) throw new Error(`"${id}" is not a ${platform} account id`);
-  const registry = readRegistry(authDir);
-  const existing = registry.accounts.find((account) => account.id === id);
-  // A login can finish after its account was removed. Only an SA_* variable
-  // brings a removed id back, and only a bare one.
-  const suppliedByEnvironment = Boolean(accountEnvironment(id, env)[PRIMARY_ENV_KEY[platform]]);
-  if (!existing && Object.hasOwn(registry.removed, id) && !suppliedByEnvironment)
-    throw new Error(`The account ${id} was removed and its id cannot be used again`);
-  registry.accounts = registry.accounts.filter((account) => account !== existing);
-  registry.accounts.push({
-    id,
-    platform,
-    login: identity?.login,
-    userId: identity?.userId,
-    signedInAt: new Date().toISOString(),
-    credentials: ownFields(platform, credentials[platform] ?? {}),
+  update(authDir, (registry) => {
+    const existing = registry.accounts.find((account) => account.id === id);
+    // A login can finish after its account was removed. Only an SA_* variable
+    // brings a removed id back, and only a bare one.
+    const suppliedByEnvironment = Boolean(accountEnvironment(id, env)[PRIMARY_ENV_KEY[platform]]);
+    if (!existing && Object.hasOwn(registry.removed, id) && !suppliedByEnvironment)
+      throw new Error(`The account ${id} was removed and its id cannot be used again`);
+    registry.accounts = registry.accounts.filter((account) => account !== existing);
+    registry.accounts.push({
+      id,
+      platform,
+      login: identity?.login,
+      userId: identity?.userId,
+      signedInAt: new Date().toISOString(),
+      credentials: ownFields(platform, credentials[platform] ?? {}),
+    });
+    markIssued(registry, id);
+    return true;
   });
-  markIssued(registry, id);
-  write(authDir, registry);
 }
 
 // Stores Twitch's rotated Kasada cookie, unless the account signed in again
@@ -230,13 +262,14 @@ export function updateSessionCookie(
   value: string,
   signedInAt?: string,
 ): void {
-  const registry = readRegistry(authDir);
-  const account = registry.accounts.find((candidate) => candidate.id === id);
-  if (account?.platform !== "twitch" || !account.credentials) return;
-  if (account.signedInAt !== signedInAt) return;
-  if (account.credentials.kasadaSessionCookie === value) return;
-  account.credentials.kasadaSessionCookie = value;
-  write(authDir, registry);
+  update(authDir, (registry) => {
+    const account = registry.accounts.find((candidate) => candidate.id === id);
+    if (account?.platform !== "twitch" || !account.credentials) return false;
+    if (account.signedInAt !== signedInAt) return false;
+    if (account.credentials.kasadaSessionCookie === value) return false;
+    account.credentials.kasadaSessionCookie = value;
+    return true;
+  });
 }
 
 // Stores who a sign-in check found. A check older than the stored sign-in, or
@@ -248,42 +281,44 @@ export function recordIdentity(
   identity: CheckedIdentity,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
-  const registry = readRegistry(authDir);
-  const account = registry.accounts.find((candidate) => candidate.id === id);
-  if (!account) return;
-  if (accountEnvironment(id, env)[PRIMARY_ENV_KEY[account.platform]] != null) return;
-  if (account.signedInAt && Date.parse(identity.checkedAt) < Date.parse(account.signedInAt)) return;
-  // A check that could not tell the name keeps the known one, unless that
-  // belongs to another user. A record with no user id got its name at sign-in.
-  const sameUser = account.userId === undefined || account.userId === identity.userId;
-  const login = identity.login ?? (sameUser ? account.login : undefined);
-  if (account.userId === identity.userId && account.login === login) return;
-  account.userId = identity.userId;
-  account.login = login;
-  write(authDir, registry);
+  update(authDir, (registry) => {
+    const account = registry.accounts.find((candidate) => candidate.id === id);
+    if (!account) return false;
+    if (accountEnvironment(id, env)[PRIMARY_ENV_KEY[account.platform]] != null) return false;
+    if (account.signedInAt && Date.parse(identity.checkedAt) < Date.parse(account.signedInAt))
+      return false;
+    // A check that could not tell the name keeps the known one, unless that
+    // belongs to another user. A record with no user id got its name at sign-in.
+    const sameUser = account.userId === undefined || account.userId === identity.userId;
+    const login = identity.login ?? (sameUser ? account.login : undefined);
+    if (account.userId === identity.userId && account.login === login) return false;
+    account.userId = identity.userId;
+    account.login = login;
+    return true;
+  });
 }
 
 // Forgets the stored sign-in and keeps the account. Returns whether there was
 // one. An SA_* variable still signs the account in, so a caller may want to say
 // so.
 export function signOutAccount(authDir: string, id: string): boolean {
-  const registry = readRegistry(authDir);
-  const account = registry.accounts.find((candidate) => candidate.id === id);
-  if (!account?.credentials) return false;
-  account.credentials = undefined;
-  write(authDir, registry);
-  return true;
+  return update(authDir, (registry) => {
+    const account = registry.accounts.find((candidate) => candidate.id === id);
+    if (!account?.credentials) return false;
+    account.credentials = undefined;
+    return true;
+  });
 }
 
 // Drops the account's record. Returns whether there was one.
 export function removeAccount(authDir: string, id: string): boolean {
-  const registry = readRegistry(authDir);
-  const remaining = registry.accounts.filter((account) => account.id !== id);
-  if (remaining.length === registry.accounts.length) return false;
-  registry.accounts = remaining;
-  registry.removed[id] = new Date().toISOString();
-  write(authDir, registry);
-  return true;
+  return update(authDir, (registry) => {
+    const remaining = registry.accounts.filter((account) => account.id !== id);
+    if (remaining.length === registry.accounts.length) return false;
+    registry.accounts = remaining;
+    registry.removed[id] = new Date().toISOString();
+    return true;
+  });
 }
 
 // The ISO time the id was last removed. Undefined after a failed lookup too, so
@@ -357,6 +392,23 @@ export function credentialAvailabilityOf(health: LocalCredentialHealth): Credent
   if (health.status === "unavailable") return { status: "unavailable" };
   if (!health.present) return { status: "missing" };
   return { status: "available" };
+}
+
+// Answers credentialAvailabilityOf for the accounts of a process that keeps
+// running. While the file cannot be read it repeats what the last readable one
+// said, because the transports keep the credentials they loaded from that one
+// (refreshAccountCredentials) and an engine can go on with them.
+export function createAvailabilityCheck(
+  authDir: string,
+  env: NodeJS.ProcessEnv = process.env,
+): (id: string) => CredentialAvailability {
+  const last = new Map<string, CredentialAvailability>();
+  return (id) => {
+    const availability = credentialAvailabilityOf(accountCredentialHealth(authDir, id, env));
+    if (availability.status === "unavailable") return last.get(id) ?? availability;
+    last.set(id, availability);
+    return availability;
+  };
 }
 
 // Layers the SA_* variables over stored credentials, so Docker secrets and CI
@@ -485,6 +537,9 @@ function readRegistry(authDir: string): Registry {
     if (code === "ENOENT") return emptyRegistry();
     throw new Error(`Could not read ${path}${code ? ` (${code})` : ""}`);
   }
+  // Nothing in it to protect. The previous version wrote the file in place, so a
+  // crash could leave it blank.
+  if (raw.trim() === "") return emptyRegistry();
   let value: unknown;
   try {
     value = JSON.parse(raw);
@@ -588,33 +643,154 @@ function isOptionalString(value: unknown): value is string | undefined {
   return value === undefined || typeof value === "string";
 }
 
-// Replaces the file in one step, so a crash or a concurrent reader never sees
-// half of it. The text reaches the disk before the rename, or a power cut could
-// leave an empty file in place of every sign-in.
-function write(authDir: string, registry: Registry): void {
-  const path = join(authDir, CREDENTIALS_FILE);
-  mkdirSync(authDir, { recursive: true });
-  removeStaleTemporaries(authDir);
-  const temporary = join(authDir, `.${CREDENTIALS_FILE}.${randomUUID()}.tmp`);
-  const { issued, removed, accounts } = registry;
-  const value = { version: VERSION, issued, removed, accounts: accounts.sort(byPlatformAndNumber) };
-  try {
-    const file = openSync(temporary, "wx", 0o600);
-    try {
-      writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
-      fsyncSync(file);
-    } finally {
-      closeSync(file);
-    }
-    renameSync(temporary, path);
-  } catch (error) {
-    rmSync(temporary, { force: true });
-    throw error;
+// Another process is writing the registry, or stopped in the middle of it.
+export class RegistryLockedError extends Error {
+  constructor(lock: string) {
+    super(
+      `Another Lurkloot process is changing the accounts: ${lock} is in the way. Try again, and delete it if no other Lurkloot is running`,
+    );
+    this.name = "RegistryLockedError";
   }
 }
 
-// Temporary files hold credentials, so one left by a crash must not stay. A
-// file that cannot be removed is left for the next write.
+// Runs a change of the registry, and again while another process is writing it,
+// for LOCK_WAIT_MS at most. It waits between the tries instead of blocking, as
+// engines may run in this process. A change that can be skipped, because it is
+// made again later, needs none of this.
+export async function retryWhileLocked<T>(change: () => T): Promise<T> {
+  const deadline = performance.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      return change();
+    } catch (error) {
+      if (!(error instanceof RegistryLockedError) || performance.now() >= deadline) throw error;
+    }
+    await delay(LOCK_RETRY_MS);
+  }
+}
+
+// The only way the file is written. `change` says whether it changed the
+// registry, and so does this. The lock covers the reading too, or a process
+// could write back what another one has changed since. A change that turns out
+// to be none takes no lock, so it also works in a folder that is read-only.
+function update(authDir: string, change: (registry: Registry) => boolean): boolean {
+  if (!change(readRegistry(authDir))) return false;
+  mkdirSync(authDir, { recursive: true });
+  removeStaleTemporaries(authDir);
+  const lock = takeLock(authDir);
+  try {
+    const registry = readRegistry(authDir);
+    if (!change(registry)) return false;
+    lock.replaceFile(serialize(registry, join(authDir, CREDENTIALS_FILE)));
+    return true;
+  } finally {
+    lock.release();
+  }
+}
+
+// Refuses a registry that could not be read back, such as one with a number
+// where a platform usually answers text. It would make every account unusable.
+function serialize({ issued, removed, accounts }: Registry, path: string): string {
+  const value = { version: VERSION, issued, removed, accounts: accounts.sort(byPlatformAndNumber) };
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  if (!parseRegistry(JSON.parse(text)))
+    throw new Error(`Did not write ${path}, because the result would not be a valid file`);
+  return text;
+}
+
+interface RegistryLock {
+  // Replaces the file in one step, so a crash or a concurrent reader never sees
+  // half of it. Throws RegistryLockedError if this is no longer the holder.
+  replaceFile(text: string): void;
+  release(): void;
+}
+
+// Throws RegistryLockedError when another process has the lock.
+//
+// The lock is the folder credentials.json.lock with one file in it, named for
+// its holder. It is made under another name and renamed into place, which fails
+// while the folder has a file in it, so only one process can have it. The
+// holder writes the new registry into its file and renames that onto
+// credentials.json: what replaces the registry is what holds the lock.
+//
+// A crash can leave it behind. A process id would not tell, since a container
+// and its host do not share them. A change takes milliseconds, so a holder's
+// file not touched for ABANDONED_LOCK_MS is taken as left by a crash, and
+// whoever wants the lock deletes it. That is safe even if its process was only
+// stopped for that long: without its file it can replace nothing, and it has to
+// take the lock and read the registry again. The names are never used twice, so
+// deleting an abandoned file cannot hit the lock someone else took meanwhile.
+// Both times compared come from the file system, so clocks of different
+// machines do not matter. A file from the future means that the clock was set
+// back, and counts as abandoned too.
+function takeLock(authDir: string): RegistryLock {
+  const lock = join(authDir, `${CREDENTIALS_FILE}.lock`);
+  const name = `${randomUUID()}.json`;
+  const file = join(lock, name);
+  const prepared = join(authDir, `.${CREDENTIALS_FILE}.${randomUUID()}.tmp`);
+  mkdirSync(prepared, { mode: 0o700 });
+  try {
+    closeSync(openSync(join(prepared, name), "wx", 0o600));
+    removeAbandonedLock(lock, statSync(join(prepared, name)).mtimeMs);
+    try {
+      renameSync(prepared, lock);
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code && LOCK_TAKEN_CODES.has(code)) throw new RegistryLockedError(lock);
+      throw error;
+    }
+  } catch (error) {
+    rmSync(prepared, { recursive: true, force: true });
+    throw error;
+  }
+  return {
+    replaceFile(text) {
+      try {
+        const opened = openSync(file, "r+");
+        try {
+          writeFileSync(opened, text);
+          // Or a power cut could leave an empty file in place of every sign-in.
+          fsyncSync(opened);
+        } finally {
+          closeSync(opened);
+        }
+        renameSync(file, join(authDir, CREDENTIALS_FILE));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new RegistryLockedError(lock);
+        throw error;
+      }
+    },
+    release() {
+      // What is left here is taken as abandoned later.
+      try {
+        rmSync(file, { force: true });
+        rmdirSync(lock);
+      } catch {
+        // Usually the next holder's, whose file keeps the folder.
+      }
+    },
+  };
+}
+
+// How the systems say that the folder is there and not empty. The last three
+// are Windows', where a missing permission would have shown before.
+const LOCK_TAKEN_CODES = new Set(["ENOTEMPTY", "EEXIST", "ENOTDIR", "EPERM", "EACCES", "EBUSY"]);
+
+function removeAbandonedLock(lock: string, now: number): void {
+  try {
+    for (const name of readdirSync(lock)) {
+      const file = join(lock, name);
+      if (Math.abs(now - statSync(file).mtimeMs) > ABANDONED_LOCK_MS) rmSync(file, { force: true });
+    }
+    // Fails while there is a holder's file in it.
+    rmdirSync(lock);
+  } catch {
+    // There is none, or it is someone's.
+  }
+}
+
+// Temporary files may hold credentials, so one left by a crash must not stay.
+// One that cannot be removed is left for the next write.
 function removeStaleTemporaries(authDir: string): void {
   let names: string[];
   try {
@@ -626,7 +802,8 @@ function removeStaleTemporaries(authDir: string): void {
     if (!TEMPORARY_FILE.test(name)) continue;
     const path = join(authDir, name);
     try {
-      if (Date.now() - statSync(path).mtimeMs > STALE_TEMPORARY_MS) rmSync(path);
+      if (Date.now() - statSync(path).mtimeMs > STALE_TEMPORARY_MS)
+        rmSync(path, { recursive: true, force: true });
     } catch {
       // Another process may have removed it first.
     }

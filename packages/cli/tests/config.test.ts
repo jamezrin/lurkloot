@@ -593,6 +593,37 @@ describe("auth commands", () => {
     expect(account).not.toHaveProperty("login");
   });
 
+  it("every command agrees on the account in use beside an SA_* variable", async () => {
+    signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "secret-token" } });
+    const env = { SA_TWITCH_AUTH_TOKEN: "env" };
+    const idle = (accounts: Array<{ id: string; idle?: boolean }>) =>
+      accounts.filter((account) => account.idle).map(({ id }) => id);
+    expect(status(env).accounts.map(({ id }: { id: string }) => id)).toEqual([
+      "twitch",
+      "twitch-2",
+    ]);
+    expect(idle(status(env).accounts)).toEqual(["twitch-2"]);
+    expect(idle(status().accounts)).toEqual([]);
+
+    const discover = runCli(configPath, ["discover"], env);
+    expect(discover.status, discover.stderr).toBe(0);
+    expect(discover.stderr).toContain("[twitch] disabled in config");
+    expect(discover.stderr).not.toContain("[twitch-2]");
+    expect(discover.stderr.match(/The account twitch-2 is not farmed/g)).toHaveLength(1);
+
+    const run = runCli(configPath, ["run", "--once"], env);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stderr.match(/The account twitch-2 is not farmed/g)).toHaveLength(1);
+    expect(readdirSync(join(dir, "state.json.accounts")).sort()).toEqual(["kick", "twitch"]);
+
+    const report = runCli(configPath, ["diagnostics", "export"], env);
+    expect(report.stdout.match(/^Account: .*$/gm)).toEqual([
+      "Account: twitch",
+      "Account: twitch-2 (idle)",
+      "Account: kick",
+    ]);
+  });
+
   it("logout keeps the account and warns while the environment signs it in", () => {
     signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
     const result = runCli(configPath, ["auth", "kick", "logout"], { SA_KICK_SESSION_TOKEN: "env" });
@@ -684,6 +715,8 @@ describe("auth commands", () => {
       expect(ids()).toEqual(["kick"]);
       expect(readdirSync(`${statePath}.accounts`)).toEqual(["kick"]);
       expect(readFileSync(oldPath, "utf8")).toBe(old);
+      // It only ever names what is there.
+      expect(result.stderr).toContain(`Not deleted: ${oldPath}.`);
 
       // The next sign-in is a new account, with no history.
       signIn(authDir, { twitch: { authToken: "c" } });
@@ -710,12 +743,33 @@ describe("auth commands", () => {
       expect(await stored()).toEqual(["kick"]);
     });
 
+    it("names the previous version's data that stays in a SQLite store", async () => {
+      useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      const storage = await openRuntimeStorage("sqlite", join(dir, "state.json"), configPath);
+      await storage.state.save(await storage.state.load());
+      await storage.diagnostics.write([]);
+      await storage.close();
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain(`Not deleted: ${join(dir, "state.json.sqlite")}.`);
+    });
+
+    it("names no old data for an account that never had any", () => {
+      signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "a" } });
+      writeFileSync(join(dir, "state.json"), "{}");
+      const result = runCli(configPath, ["auth", "remove", "twitch-2"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).not.toContain("Not deleted");
+    });
+
     it.each(["json", "sqlite"])("creates no %s store where there is none", (backend) => {
       if (backend === "sqlite") useSqlite();
       signIn(authDir, { twitch: { authToken: "a" } });
       const result = runCli(configPath, ["auth", "remove", "twitch"]);
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toContain("no stored data");
+      expect(result.stderr).not.toContain("Not deleted");
       expect(readdirSync(dir).sort()).toEqual(["auth", "config.json"]);
     });
 
@@ -765,13 +819,12 @@ describe("auth commands", () => {
   });
 
   it("discover covers every account", () => {
-    signInAccount(authDir, "twitch", "twitch", { twitch: { authToken: "a" } });
     signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
+    signInAccount(authDir, "kick", "kick", { kick: { sessionToken: "a" } });
     const result = runCli(configPath, ["discover"]);
     expect(result.status, result.stderr).toBe(0);
     const skipped = result.stderr.split("\n").filter((line) => line.includes("skipping"));
     expect(skipped.map((line) => /\[([a-z0-9-]+)\] disabled/.exec(line)?.[1])).toEqual([
-      "twitch",
       "twitch-2",
       "kick",
     ]);

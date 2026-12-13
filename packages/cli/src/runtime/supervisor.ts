@@ -2,7 +2,12 @@ import { abortableDelay, withAbortSignal } from "@lurkloot/core/abort";
 import { errorMessage } from "@lurkloot/shared/errors";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
-import type { Account, AccountsReading, CheckedIdentity } from "../accountRegistry";
+import {
+  type Account,
+  type AccountsReading,
+  type CheckedIdentity,
+  describeIdle,
+} from "../accountRegistry";
 import { seededAfter, seedAccount } from "../accountSeed";
 import type { Logger } from "../logger";
 import type { AccountDocuments, RuntimeStorage } from "../runtimeStorage";
@@ -135,6 +140,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
   let opened = false;
   let farming = false;
   let warnedLookup = false;
+  const warnedIdle = new Set<string>();
   let poll: ReturnType<typeof setInterval> | undefined;
   let discarding: Promise<void> | undefined;
   let starting: Promise<void> | undefined;
@@ -323,6 +329,14 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     return added;
   }
 
+  function warnIdle({ accounts, idle = [] }: AccountsReading): void {
+    for (const account of idle) {
+      if (warnedIdle.has(account.id)) continue;
+      warnedIdle.add(account.id);
+      logger.warn(describeIdle(account, accounts), "run");
+    }
+  }
+
   async function reconcile(): Promise<void> {
     if (!opened || halted.signal.aborted) return;
     const reading = options.readAccounts();
@@ -338,6 +352,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       return;
     }
     warnedLookup = false;
+    warnIdle(reading);
     await Promise.all(apply(reading.accounts).map((entry) => entry.ready));
   }
 
@@ -424,7 +439,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     async open() {
       const reading = options.readAccounts();
       if (reading.lookupFailed) throw new Error(describeFailure(reading));
-      discarding = discardLeftovers(reading.accounts);
+      warnIdle(reading);
+      discarding = discardLeftovers([...reading.accounts, ...(reading.idle ?? [])]);
       await discarding;
       if (halted.signal.aborted) return;
       opened = true;

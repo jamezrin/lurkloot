@@ -1,4 +1,5 @@
 import type { SchedulerState } from "@lurkloot/shared/models";
+import type { Platform } from "@lurkloot/shared/models";
 import { isAccountId } from "./accountRegistry";
 import { schedulerStore } from "./storage";
 import { openJsonStorage } from "./jsonStorage";
@@ -7,6 +8,8 @@ import { openSqliteStorage } from "./sqliteStorage";
 // A missing document is distinct from a failed read. Owners validate the
 // untrusted value, handle schema changes and decide how to recover.
 export interface DocumentStore {
+  // The file it is in, for messages.
+  readonly location?: string;
   write(value: unknown): Promise<void>;
   read(): Promise<{ value: unknown; savedAt: string } | undefined>;
 }
@@ -49,7 +52,7 @@ export type RuntimeStorage = Omit<RuntimeDocuments, "state" | "account"> & {
   state: StateStore;
   // The document behind `state` as it is stored. `state` reads a missing one as
   // the default state, which a copy has to tell apart.
-  storedState: Pick<DocumentStore, "read">;
+  storedState: Pick<DocumentStore, "read" | "location">;
   account(id: string): AccountDocuments;
 };
 
@@ -106,6 +109,33 @@ export async function deleteAccountDocuments(
   const storage = await openRuntimeStorage(backend, path, configPath);
   await storage.removeAccount(id).finally(() => storage.close());
   return true;
+}
+
+// The files that have documents of both platforms, from before accounts had
+// their own. Nothing here deletes those. One that cannot be read counts.
+export async function oldDocumentFiles(
+  backend: StorageBackend,
+  path: string,
+  configPath: string,
+  platform: Platform,
+): Promise<string[]> {
+  const reader = await openStorage(backend, path, configPath, true);
+  try {
+    const { storedState, activity, diagnostics, lane } = reader;
+    const files = new Set<string>();
+    for (const document of [
+      storedState,
+      activity,
+      diagnostics,
+      ...(platform === "twitch" ? [lane] : []),
+    ]) {
+      const exists = await document.read().then(Boolean, () => true);
+      if (exists && document.location) files.add(document.location);
+    }
+    return [...files];
+  } finally {
+    await reader.close();
+  }
 }
 
 async function openStorage(

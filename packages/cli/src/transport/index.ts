@@ -5,6 +5,7 @@ import {
   loadSignIn,
   type PlatformCredentials,
   refreshAccountCredentials,
+  retryWhileLocked,
   updateSessionCookie,
 } from "../accountRegistry";
 import type { Logger } from "../logger";
@@ -80,7 +81,10 @@ export async function createTransport(
 // The transport of one account, and the credentials object it reads. It has
 // that account's credentials and platform only. The registry is reloaded into
 // the object before each adapter is built, so a sign-in or sign-out made while
-// this runs reaches the engine without a restart.
+// this runs reaches the engine without a restart. The manager that mints
+// Twitch's web integrity token does not follow: it is built once, here, from
+// the credentials of this moment, so a later sign-in with the web client needs
+// a restart.
 export async function createAccountTransport(
   transport: Transport,
   authDir: string,
@@ -90,14 +94,18 @@ export async function createAccountTransport(
 ): Promise<{ handle: TransportHandle; credentials: PlatformCredentials }> {
   const { credentials, signedInAt } = loadSignIn(authDir, id, env);
   const enabled = { twitch: platform === "twitch", kick: platform === "kick" };
+  let newestCookie: string | undefined;
   const handle = await createTransport(transport, credentials, enabled, {
     saveSessionCookie: (value) => {
-      try {
-        updateSessionCookie(authDir, id, value, signedInAt);
-      } catch (error) {
+      newestCookie = value;
+      retryWhileLocked(() => {
+        // One that had to wait must not replace a later one.
+        if (value === newestCookie) updateSessionCookie(authDir, id, value, signedInAt);
+      }).catch(
         // The running session keeps the new cookie; only a restart would miss it.
-        logger.warn(`Could not save Twitch's renewed session cookie: ${errorMessage(error)}`, id);
-      }
+        (error: unknown) =>
+          logger.warn(`Could not save Twitch's renewed session cookie: ${errorMessage(error)}`, id),
+      );
     },
   });
   return {

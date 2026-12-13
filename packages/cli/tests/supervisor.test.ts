@@ -76,12 +76,17 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"]) {
     accounts: ids.map((id) => account(id)),
     removed: {} as Record<string, string>,
     failure: undefined as string | undefined,
+    idle: [] as Account[],
   };
   const readAccounts = vi.fn(
     (): AccountsReading =>
       registry.failure
         ? { accounts: [], lookupFailed: true, failure: registry.failure }
-        : { accounts: registry.accounts.map((each) => ({ ...each })), lookupFailed: false },
+        : {
+            accounts: registry.accounts.map((each) => ({ ...each })),
+            lookupFailed: false,
+            idle: registry.idle,
+          },
   );
   const log = recordingLogger();
   const { memory, store } = settingsMemory();
@@ -324,6 +329,19 @@ describe("farming several accounts", () => {
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     for (const id of ["twitch", "twitch-2", "kick"]) expect(farm.ticks(id)).toBe(1);
   });
+});
+
+it("names an account left idle once, and keeps its data", async () => {
+  const farm = setup(["twitch", "kick"]);
+  farm.registry.idle = [account("twitch-2")];
+  farm.seed("twitch-2");
+  await farm.run();
+  await vi.advanceTimersByTimeAsync(5 * MINUTE);
+  expect(farm.about("twitch-2")).toEqual([
+    expect.stringContaining("The account twitch-2 is not farmed, because twitch is in use"),
+  ]);
+  expect(farm.count("twitch-2")).toBe(0);
+  expect(farm.storage.stored.get("account/twitch-2/lane")).toBe('"kept"');
 });
 
 describe("a changing account list", () => {

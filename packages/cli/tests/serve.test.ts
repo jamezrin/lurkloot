@@ -1129,8 +1129,7 @@ describe("serveLoop", () => {
     const authDir = join(tempDir, "auth");
     const configPath = join(tempDir, "config.json");
     writeFileSync(configPath, SERVE_CONFIG, "utf8");
-    for (const id of ["twitch", "twitch-2"])
-      signInAccount(authDir, id, "twitch", { twitch: { authToken: TWITCH_SECRET } });
+    signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: TWITCH_SECRET } });
     const storage = memoryRuntimeStorage();
     let port = 0;
     const running = serveLoop({
@@ -1159,14 +1158,13 @@ describe("serveLoop", () => {
       ((await send(port, { path: "/v1/accounts" })).json as AccountsAnswer).accounts;
     try {
       await vi.waitFor(() => expect(port).not.toBe(0));
-      expect((await list()).map(({ id }) => id)).toEqual(["twitch", "twitch-2", "kick"]);
+      expect((await list()).map(({ id }) => id)).toEqual(["twitch-2", "kick"]);
       // A shared setting changed through one account reaches the others.
       const patch = { type: "saveSettings", settingsPatch: { autoClaim: false } };
       expect((await postMessage(port, patch, {}, "twitch-2")).status).toBe(200);
-      for (const id of ["twitch", "twitch-2", "kick"])
+      for (const id of ["twitch-2", "kick"])
         expect((await currentSettings(port, id)).autoClaim).toBe(false);
 
-      removeAccount(authDir, "twitch");
       removeAccount(authDir, "twitch-2");
       const address = `https://www.twitch.tv/#access_token=${TWITCH_SECRET.replaceAll("-", "")}&token_type=bearer`;
       const signedIn = await send(port, {
