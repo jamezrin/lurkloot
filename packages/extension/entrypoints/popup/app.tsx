@@ -1,3 +1,4 @@
+import { readStoredSettings } from "../../src/core/storedSettings";
 import { browser } from "wxt/browser";
 import type React from "react";
 import { lazy, Suspense } from "react";
@@ -29,6 +30,10 @@ export function createExtensionPopupAdapter(): PopupAdapter {
   return {
     ...createExtensionPageAdapter(),
     getPendingOnboarding: loadPendingOnboarding,
+    async getOnboardingLanguage() {
+      const { settings } = await browser.storage.local.get("settings");
+      return readStoredSettings(settings).settings.languageOverride;
+    },
     dismissPendingOnboarding,
     // A tab already active in this window would leave the popup open over it.
     openInTab: () => void openAppTab(browser as AppTabBrowserApi).then(() => window.close()),

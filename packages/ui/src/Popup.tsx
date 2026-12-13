@@ -249,13 +249,8 @@ function OnboardingTourHost({
     };
     const storedOverride = () =>
       Promise.resolve()
-        .then(() => pendingAdapterRef.current.getStorage("settings"))
-        .then(
-          (stored) =>
-            mergeSettings(stored.settings as Partial<ExtensionSettings> | undefined)
-              .languageOverride,
-          () => undefined,
-        );
+        .then(() => pendingAdapterRef.current.getOnboardingLanguage?.())
+        .catch(() => undefined);
     Promise.resolve()
       .then(() => pendingAdapterRef.current.getPendingOnboarding!())
       .then(
@@ -942,7 +937,8 @@ export function PopupFrame({
     // Extensions are Twitch-only: switching to Kick while standing in that view
     // would leave the rail pointing at a destination it no longer lists.
     setView((current: PopupView) => viewForPlatform(current, nextPlatform));
-    if (!preview) void adapter.setStorage({ [SELECTED_PLATFORM_KEY]: nextPlatform });
+    if (!preview)
+      void adapter.setStorage({ [SELECTED_PLATFORM_KEY]: nextPlatform }).catch(() => {});
   }
 
   // The tour drives the frame: platform first, since switching platform can

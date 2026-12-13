@@ -1,3 +1,4 @@
+import { jsonDocument } from "../src/jsonStorage";
 import { stateSidecarPath } from "../src/storage";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,10 +20,11 @@ import {
 import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
-import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { idleTransport, testStorage } from "./helpers/fakeFarming";
 
 let dir: string;
 let statePath: string;
+const historyStore = () => jsonDocument(stateSidecarPath(statePath, "diagnostics"));
 const logger = createLogger("error");
 const at = "2026-11-19T00:00:00.000Z";
 const diagnostic = (message: string): Extract<EngineEvent, { category: "diagnostic" }> => ({
@@ -51,11 +53,11 @@ describe("CLI diagnostics", () => {
   });
 
   it("exports a bounded buffer in order and keeps it beside a custom state file", async () => {
-    const history = await createDiagnosticsHistory(statePath, logger);
+    const history = await createDiagnosticsHistory(historyStore(), logger);
     history.append(Array.from({ length: DIAGNOSTICS_LIMIT }, (_, i) => diagnostic(`record ${i}`)));
     history.append([diagnostic("next"), diagnostic("newest")]);
     await history.close();
-    const { events: persisted } = await loadDiagnostics(statePath);
+    const { events: persisted } = await loadDiagnostics(historyStore());
     expect(persisted).toEqual(history.recent());
     expect(persisted).toHaveLength(DIAGNOSTICS_LIMIT);
     expect(persisted[0].message).toBe("newest");
@@ -66,12 +68,12 @@ describe("CLI diagnostics", () => {
   });
 
   it("drains pending writes and ignores a late report after closing", async () => {
-    const history = await createDiagnosticsHistory(statePath, logger);
+    const history = await createDiagnosticsHistory(historyStore(), logger);
     history.append([diagnostic("before shutdown")]);
     const closed = history.close();
     history.append([diagnostic("late report")]);
     await closed;
-    expect((await loadDiagnostics(statePath)).events.map((event) => event.message)).toEqual([
+    expect((await loadDiagnostics(historyStore())).events.map((event) => event.message)).toEqual([
       "before shutdown",
     ]);
   });
@@ -79,9 +81,9 @@ describe("CLI diagnostics", () => {
   it("coalesces updates within the write interval and flushes pending rows on close", async () => {
     vi.useFakeTimers();
     try {
-      const history = await createDiagnosticsHistory(statePath, logger);
+      const history = await createDiagnosticsHistory(historyStore(), logger);
       const messagesOnDisk = async () =>
-        (await loadDiagnostics(statePath)).events.map((event) => event.message);
+        (await loadDiagnostics(historyStore())).events.map((event) => event.message);
       history.append([diagnostic("first")]);
       await vi.waitFor(async () => expect(await messagesOnDisk()).toEqual(["first"]));
       history.append([diagnostic("second")]);
@@ -113,7 +115,7 @@ describe("CLI diagnostics", () => {
       logger,
       once: true,
     });
-    const { events } = await loadDiagnostics(statePath);
+    const { events } = await loadDiagnostics(historyStore());
     expect(events.some((event) => event.level === "debug")).toBe(true);
     expect(await readFile(statePath, "utf8")).not.toContain('"events"');
   });
@@ -141,7 +143,7 @@ describe("CLI diagnostics", () => {
       exitWithInput: input,
       settings: DEFAULT_CLI_SETTINGS,
       statePath,
-      stateStore: memoryStateStore(),
+      storage: testStorage({ diagnostics: historyStore() }),
       checkCredentialAvailability: async () => ({ status: "available" }),
       transport,
       logger,
@@ -154,34 +156,34 @@ describe("CLI diagnostics", () => {
       await running;
       input.destroy();
     }
-    const { events } = await loadDiagnostics(statePath);
+    const { events } = await loadDiagnostics(historyStore());
     expect(events[0]?.message).toBe("Final teardown report");
   });
 
   it("uses a readable report when the diagnostics file is missing or corrupt", async () => {
-    expect(await loadDiagnostics(statePath)).toEqual({ events: [] });
+    expect(await loadDiagnostics(historyStore())).toEqual({ events: [] });
     await writeFile(stateSidecarPath(statePath, "diagnostics"), "{broken");
-    expect(await loadDiagnostics(statePath)).toEqual({ events: [] });
+    expect(await loadDiagnostics(historyStore())).toEqual({ events: [] });
   });
 
   it("retries a failed snapshot on close without another append", async () => {
     const path = stateSidecarPath(statePath, "diagnostics");
     await mkdir(path);
     const onWarn = vi.fn();
-    const history = await createDiagnosticsHistory(statePath, { ...logger, warn: onWarn });
+    const history = await createDiagnosticsHistory(historyStore(), { ...logger, warn: onWarn });
     history.append([diagnostic("before recovery")]);
     await vi.waitFor(() => expect(onWarn).toHaveBeenCalledOnce());
     expect(history.recent().map((event) => event.message)).toEqual(["before recovery"]);
 
     await rm(path, { recursive: true });
     await history.close();
-    expect((await loadDiagnostics(statePath)).events.map((event) => event.message)).toEqual([
+    expect((await loadDiagnostics(historyStore())).events.map((event) => event.message)).toEqual([
       "before recovery",
     ]);
   });
 
   it("includes global diagnostics and filters the other platform in a serve export", async () => {
-    const history = await createDiagnosticsHistory(statePath, logger);
+    const history = await createDiagnosticsHistory(historyStore(), logger);
     history.append([
       { ...diagnostic("global event"), platform: undefined },
       { ...diagnostic("kick event"), platform: "kick" },
@@ -209,7 +211,7 @@ describe("CLI diagnostics", () => {
       "test-serve-access-6767",
     ];
     const [twitch, kick, kasada, serve] = secrets;
-    const history = await createDiagnosticsHistory(statePath, logger, () => secrets);
+    const history = await createDiagnosticsHistory(historyStore(), logger, () => secrets);
     history.append([
       diagnostic("Discovery completed"),
       {
@@ -239,7 +241,7 @@ describe("CLI diagnostics", () => {
     const settings = toEngineSettings(DEFAULT_CLI_SETTINGS);
     Object.assign(settings, { serveToken: serve, authorization: twitch });
     settings.platform.twitch.watchlistChannels = [kick];
-    const { events } = await loadDiagnostics(statePath);
+    const { events } = await loadDiagnostics(historyStore());
     const result = exportCliDiagnostics({
       snapshot: { state, settings },
       events,
@@ -265,4 +267,16 @@ describe("CLI diagnostics", () => {
     expect(result.report).toContain("status: watching");
     expect(result.report).toContain(`farming started at: ${at}`);
   });
+});
+
+it("never writes an empty base over diagnostics it could not read", async () => {
+  const doc = historyStore();
+  const old = await createDiagnosticsHistory(doc, logger);
+  old.append([diagnostic("old")]);
+  await old.close();
+  vi.spyOn(doc, "read").mockRejectedValueOnce(new Error("locked"));
+  const next = await createDiagnosticsHistory(doc, logger);
+  next.append([diagnostic("new")]);
+  await next.close();
+  expect((await loadDiagnostics(doc)).events.map((e) => e.message)).toEqual(["new", "old"]);
 });

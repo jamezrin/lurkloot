@@ -14,8 +14,10 @@ export const PLATFORM_INVENTORY_URLS: Record<Platform, string> = {
   kick: "https://kick.com/drops/inventory",
 };
 
-export const SELECTED_PLATFORM_KEY = "popup:selectedPlatform";
-export const COLLAPSED_SETTINGS_SECTIONS_KEY = "popup:collapsedSettingsSections";
+export {
+  SELECTED_PLATFORM_KEY,
+  COLLAPSED_SETTINGS_SECTIONS_KEY,
+} from "@lurkloot/shared/preferences";
 // Chrome Web Store listing for the rate/review nudge. Single source of truth for
 // the store id so the reviews URL stays correct if the listing slug changes.
 const CHROME_WEB_STORE_ID = "aobaackpofkghaejdnnmpmeaiaoibhdn";

@@ -94,7 +94,7 @@ describe("the window frame's hosts", () => {
   });
 
   it("combines the drops views in both", () => {
-    expect(appTabWindowFrame(localStorageStub).combineDropViews).toBe(true);
+    expect(appTabWindowFrame().combineDropViews).toBe(true);
     expect(read("app-ui/src/App.tsx")).toMatch(/combineDropViews: true/);
   });
 });
@@ -151,5 +151,3 @@ describe("the frames' boundary", () => {
     }
   });
 });
-
-const localStorageStub = { getItem: () => null, setItem: () => undefined };

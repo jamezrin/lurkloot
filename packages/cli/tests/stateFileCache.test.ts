@@ -1,3 +1,4 @@
+import { testStorage } from "./helpers/fakeFarming";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -198,7 +199,7 @@ describe("run loop state I/O", () => {
       transport,
       logger: createLogger("error"),
       once: true,
-      stateStore: { load: spy, save: (state) => counting.save(state) },
+      storage: testStorage({ state: { load: spy, save: (state) => counting.save(state) } }),
     });
     const injectedReads = readsOfState();
     io.reads = [];

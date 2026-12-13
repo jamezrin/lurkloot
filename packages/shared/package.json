@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./preferences": "./src/preferences.ts",
     "./models": "./src/models.ts",
     "./controlPlane": "./src/controlPlane.ts",
     "./categories": "./src/categories.ts",

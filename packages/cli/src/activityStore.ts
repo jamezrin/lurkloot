@@ -20,10 +20,10 @@ import { isActivityTimelineEvent } from "@lurkloot/shared/farmingSessions";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type { ActivityPage, ActivityQuery } from "@lurkloot/shared/messages";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
-import { readJsonSidecar, writeJsonAtomically } from "./storage";
+import type { DocumentStore } from "./runtimeStorage";
 
-// The CLI's activity history (#1088): the extension's history, kept in one
-// bounded JSON file beside state.json instead of IndexedDB. Retention, the
+// The CLI's activity history (#1088): one bounded document in the
+// selected runtime store. Retention, the
 // record format, the session fold and page selection are the shared ones
 // (@lurkloot/shared/activityHistory). The whole history is held in memory;
 // every change is pruned to the shared bounds and written back atomically.
@@ -45,7 +45,7 @@ export interface CliActivityHistory extends ActivityHistoryRepository {
   close(): Promise<void>;
 }
 
-export interface FileActivityHistoryOptions {
+export interface ActivityHistoryOptions {
   // A write that failed; the history stays in memory and the next change
   // writes it again.
   onSaveError?(error: unknown): void;
@@ -127,9 +127,9 @@ function prune(file: ActivityFile, now: number): ActivityFile {
   return { version: FILE_VERSION, events, sessions };
 }
 
-export function createFileActivityHistory(
-  path: string,
-  options: FileActivityHistoryOptions = {},
+export function createActivityHistory(
+  store: DocumentStore,
+  options: ActivityHistoryOptions = {},
 ): CliActivityHistory {
   const now = options.now ?? Date.now;
   const randomId = options.randomId ?? randomUUID;
@@ -147,14 +147,58 @@ export function createFileActivityHistory(
   let clearing = false;
   let closing: Promise<void> | undefined;
 
+  // Keep the original events for replay: a session may have started before
+  // the failed read, so its tallies must be folded against the recovered base.
+  let unread: StoredEngineEvent[] | undefined;
+  function fold(current: ActivityFile, stored: StoredEngineEvent[]): ActivityFile {
+    const byId = new Map(current.sessions.map((session) => [session.id, session]));
+    const { records, sessions } = foldActivityBatch(stored, {
+      get: (id) => byId.get(id),
+      startedBefore: (platform, startedAt) =>
+        current.sessions.filter(
+          (session) => session.platform === platform && session.startedAt < startedAt,
+        ),
+    });
+    for (const session of sessions) byId.set(session.id, session);
+    return prune(
+      {
+        version: FILE_VERSION,
+        events: [...current.events, ...records.filter(isStoredEvent)],
+        sessions: [...byId.values()],
+      },
+      now(),
+    );
+  }
+
+  async function restore(): Promise<ActivityFile> {
+    const snapshot = await store.read();
+    return snapshot ? prune(parseActivityFile(snapshot.value), now()) : emptyFile();
+  }
+
+  // Runs only in the change queue or after it drains. Never publish a partial
+  // history, even on shutdown, if storage still cannot tell us what was there.
+  async function recover(): Promise<void> {
+    if (!unread || unsupportedVersion) return;
+    try {
+      const prior = await restore();
+      file = fold(prior, unread);
+      dirty = unread.length > 0;
+      unread = undefined;
+    } catch (error) {
+      if (error instanceof UnsupportedActivityVersionError) unsupportedVersion = error;
+      options.onSaveError?.(error);
+    }
+  }
+
   const load = (): Promise<ActivityFile> => {
     if (file) return Promise.resolve(file);
     loading ??= (async () => {
       try {
-        file = prune(parseActivityFile((await readJsonSidecar(path)).value), now());
+        file = await restore();
       } catch (error) {
         if (error instanceof UnsupportedActivityVersionError) unsupportedVersion = error;
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") options.onLoadError?.(error);
+        else if (!(error instanceof SyntaxError)) unread = [];
+        options.onLoadError?.(error);
         file = emptyFile();
       }
       return file;
@@ -164,7 +208,7 @@ export function createFileActivityHistory(
 
   const persist = async (snapshot: ActivityFile): Promise<void> => {
     nextWriteAt = performance.now() + ACTIVITY_WRITE_INTERVAL_MS;
-    await writeJsonAtomically(path, snapshot, 0o600, 0);
+    await store.write(snapshot);
   };
 
   const persistBestEffort = async (snapshot: ActivityFile): Promise<void> => {
@@ -219,24 +263,13 @@ export function createFileActivityHistory(
       return change(async () => {
         const current = await load();
         const stored = toStoredActivityEvents(activity, new Date(now()).toISOString(), randomId);
-        const byId = new Map(current.sessions.map((session) => [session.id, session]));
-        const { records, sessions } = foldActivityBatch(stored, {
-          get: (id) => byId.get(id),
-          startedBefore: (platform, startedAt) =>
-            current.sessions.filter(
-              (session) => session.platform === platform && session.startedAt < startedAt,
-            ),
-        });
-        for (const session of sessions) byId.set(session.id, session);
-        file = prune(
-          {
-            version: FILE_VERSION,
-            events: [...current.events, ...records.filter(isStoredEvent)],
-            sessions: [...byId.values()],
-          },
-          now(),
-        );
-        dirty = !unsupportedVersion;
+        file = fold(current, stored);
+        if (unread) {
+          // Bound the replay buffer just like the live history.
+          unread = [...unread, ...stored].slice(-MAX_ACTIVITY_RECORDS_PER_CATEGORY);
+          await recover();
+        }
+        dirty = !unsupportedVersion && !unread;
         scheduleWrite();
       });
     },
@@ -281,7 +314,9 @@ export function createFileActivityHistory(
       if (closing) return Promise.reject(new Error("The activity history is closed"));
       return change(async () => {
         await load();
+        await recover();
         if (unsupportedVersion) throw unsupportedVersion;
+        if (unread) throw new Error("Cannot clear unread activity history");
         clearing = true;
         cancelTimer();
         try {
@@ -302,6 +337,7 @@ export function createFileActivityHistory(
       cancelTimer();
       closing ??= (async () => {
         await changes;
+        await recover();
         await writing;
         if (file && (dirty || saveFailed)) await persistBestEffort(file);
       })();

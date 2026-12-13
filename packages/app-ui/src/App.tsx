@@ -10,10 +10,17 @@ import {
 } from "@lurkloot/ui";
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
+import { readSidebar } from "@lurkloot/shared/preferences";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import { AccountsView } from "./accounts";
-import { type DesktopUpdate, INSTALL_UPDATE_LINK, onDesktopUpdate } from "./desktopHost";
+import { serverPreferences, type AppPreferences } from "./preferences";
+import {
+  DESKTOP_HOST_PROPERTY,
+  type DesktopUpdate,
+  INSTALL_UPDATE_LINK,
+  onDesktopUpdate,
+} from "./desktopHost";
 import { createHttpPopupAdapter } from "./adapter";
 import type { ControlPlaneClient } from "./api";
 import { createAuthApi } from "./auth";
@@ -27,6 +34,8 @@ type Phase =
   | {
       kind: "ready";
       version: string;
+      preferences: AppPreferences;
+      initialSidebar?: PopupWindowFrame["initialSidebar"];
       hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
     };
 
@@ -43,13 +52,13 @@ export function App({
   client,
   subscribeTokenRequests,
   initialCatalogs,
-  storage,
+  preferences: localPreferences,
   uiLanguage,
 }: {
   client: ControlPlaneClient;
   subscribeTokenRequests(listener: (request: TokenRequest | null) => void): () => void;
   initialCatalogs: AppCatalogs;
-  storage: Storage;
+  preferences: AppPreferences;
   uiLanguage: string;
 }): React.ReactElement {
   const [catalogs, setCatalogs] = useState(initialCatalogs);
@@ -74,9 +83,22 @@ export function App({
     setPhase({ kind: "connecting" });
     try {
       const session = await api.session();
+      // The token prompt is mounted before the first authenticated read.
+      const preferences = session.serverPreferences
+        ? await serverPreferences(client, (code) => {
+            setNotice({ id: ++noticeId.current, text: tRef.current("appErrorGeneric", code) });
+          })
+        : localPreferences;
+      if (session.serverPreferences)
+        setCatalogs(await loadAppCatalogs(preferences.language(), uiLanguage));
+      const initialSidebar =
+        (await readSidebar(preferences))
+        ?? (DESKTOP_HOST_PROPERTY in window ? "expanded" : undefined);
       setPhase({
         kind: "ready",
         version: session.version,
+        preferences,
+        initialSidebar,
         // Fixed for the life of the serve process, like the variable itself.
         hostManagedNotificationFields: Object.fromEntries(
           Object.entries(session.notificationChannels ?? {}).map(([id, channel]) => [
@@ -90,7 +112,7 @@ export function App({
       // on the retry screen: the frame would only wait on a snapshot forever.
       setPhase({ kind: "unreachable" });
     }
-  }, [api]);
+  }, [api, client, localPreferences, uiLanguage]);
 
   useEffect(() => {
     void connect();
@@ -120,6 +142,8 @@ export function App({
     document.documentElement.dir = catalogs.dir;
   }, [catalogs.locale, catalogs.dir]);
 
+  const preferences = phase.kind === "ready" ? phase.preferences : localPreferences;
+  const initialSidebar = phase.kind === "ready" ? phase.initialSidebar : undefined;
   const version = phase.kind === "ready" ? phase.version : undefined;
   const hostManagedNotificationFields =
     phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
@@ -131,7 +155,7 @@ export function App({
             ...createHttpPopupAdapter({
               client,
               version,
-              storage,
+              preferences,
               getMessage: initialCatalogs.browserMessage,
               uiLanguage,
               openLink: openExternal,
@@ -162,7 +186,7 @@ export function App({
       hostManagedNotificationFields,
       initialCatalogs.browserMessage,
       onLanguageChange,
-      storage,
+      preferences,
       uiLanguage,
       version,
     ],
@@ -181,9 +205,9 @@ export function App({
       signInView: "accounts",
       accountsView: "accounts",
       combineDropViews: true,
-      storage,
+      initialSidebar,
     }),
-    [api, storage],
+    [api, initialSidebar],
   );
 
   return (
