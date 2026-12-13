@@ -689,6 +689,24 @@ patch rules, the rejections, the atomic write and the run boundary, including a 
 receives settings messages and never writes the file; `packages/cli/tests/serve.test.ts` drives
 each settings message over HTTP.
 
+`createSettingsHub` (`packages/cli/src/runtime/settingsHub.ts`) lets several engines, one per
+account, share one settings store. Nothing uses it yet. `platform.<p>` belongs to that platform's
+engines and every other key is shared. It keeps these invariants, which
+`packages/cli/tests/settingsHub.test.ts` guards:
+
+- **Views.** Each controller gets `view(id, platform)`, which shows the other platform switched off,
+  refuses a patch to it, and never writes its block.
+- **A save writes only what its engine changed**, compared with the settings it patched or last
+  loaded, so it never puts back another engine's older shared value.
+- **One message at a time.** `write` runs a message that may save settings, then gives the changed
+  shared keys to every other registered engine through `adopt`. Until an engine saves them, its view
+  shows the old values, because `commitSettings` works out its reactions from that difference. The
+  adoptions save through the views too, but start no further round. An engine that fails to adopt is
+  logged by key name, never by value, and loads the new values from then on.
+- **No waiting on itself.** A view's loads and saves queue only behind other reads and saves of the
+  document, never behind `write`, so an engine can use its store inside a message or an adoption.
+  Calling `write` from inside either would wait for itself.
+
 Each host passes a static `capabilities` object (`EXTENSION_CAPABILITIES`, `CLI_CAPABILITIES`),
 written by hand. `createBackgroundController` throws `HostCapabilityMismatchError` when a
 capability's ports are present without the capability or the other way round, so a missing port
