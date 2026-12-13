@@ -1,0 +1,66 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start;cursor:pointer}
+h2{font-size:15px;font-weight:650;margin:0 0 4px}.sub{font-size:13px;color:var(--muted-foreground);margin:0 0 14px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:20px;margin-bottom:32px}.col{width:220px}
+.col h3{font-size:13.5px;margin:0 0 3px;font-weight:650}.col p{font-size:12.5px;line-height:1.4;margin:0 0 10px;color:var(--muted-foreground);min-height:53px}
+.states .col p{min-height:18px}
+.rail{width:220px;background:#0f0f10;color:#a1a1aa;border:1px solid #262626;border-radius:10px;overflow:hidden;font-size:13.5px;display:flex;flex-direction:column;position:relative}
+.main .rail{height:486px}.states .rail{height:262px}
+.brand{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #262626;color:#fff;font-weight:700;font-size:15px;flex:none}
+.mark{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#a855f7,#4f7cf5);flex:none;display:grid;place-items:center;color:#fff;font-size:9px}
+.in{padding:8px;display:flex;flex-direction:column;gap:3px}
+.sw,.opt{display:flex;align-items:center;gap:9px;width:100%;border-radius:8px;padding:6px}
+.sw{border:1px solid #2a2a2c;background:#171718}.sw:hover,.opt:hover,.sw[aria-expanded=true]{background:#202022}
+button:focus-visible{outline:2px solid #ffffff80;outline-offset:1px}
+.av{width:32px;height:32px;border-radius:8px;flex:none;display:grid;place-items:center;font-weight:700;font-size:13px;position:relative}
+.tw{background:color-mix(in srgb,#9147ff 24%,#18181b);color:color-mix(in srgb,#9147ff 60%,white)}
+.ki{background:color-mix(in srgb,#53fc18 24%,#18181b);color:color-mix(in srgb,#53fc18 60%,white)}
+.t{flex:1;min-width:0;line-height:1.25}.n{display:block;color:#fff;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#a1a1aa;margin-top:2px;white-space:nowrap}
+.d{width:6px;height:6px;border-radius:9px;flex:none}.ok{background:#10b981}.off{background:#71717a}.warn{background:#f59e0b}
+.s.w{color:#fbbf24}.badge{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:9px;background:#f59e0b;border:2px solid #171718}
+.ic{color:#8a8a93;flex:none}.menu{position:absolute;left:8px;right:8px;z-index:2;background:#18181b;border:1px solid #303034;border-radius:10px;padding:4px;box-shadow:0 12px 28px #000a}
+.menu[hidden]{display:none}.gh{font-size:11.5px;color:#8a8a93;padding:6px 6px 3px}.hr{height:1px;background:#2c2c30;margin:4px -4px}
+.act{display:flex;gap:8px;align-items:center;width:100%;padding:7px 6px;border-radius:7px;color:#e4e4e7;font-weight:500}.act:hover{background:#27272a}
+.nav{display:flex;align-items:center;gap:9px;padding:8px;border-radius:8px}.nav.on{background:#222224;color:#fff;font-weight:600}.nav b{margin-inline-start:auto;font-size:12px;font-weight:600}
+.sel{background:#222224}.seg{display:flex;background:#171718;border:1px solid #2a2a2c;border-radius:9px;padding:3px;gap:2px}
+.seg button{flex:1;text-align:center;padding:5px;border-radius:6px;font-weight:600;font-size:13px}.seg button[aria-pressed=true]{background:#fff;color:#111}
+.col .rail.mini{width:60px;align-items:stretch}.mini .brand{justify-content:center;padding:0}.mini .in{align-items:center}.mini .nav{justify-content:center}.mini .sw{justify-content:center;padding:5px;border-color:transparent;background:none}
+.mw{display:flex;gap:8px}.mw .menu{position:static;width:152px;height:max-content;margin-top:60px;color:#a1a1aa;font-size:13px}
+</style></head><body>
+<h2>Where the accounts go</h2><p class="sub">Click them: the dropdowns open and the accounts switch.</p>
+<div class="row main">
+<div class="col"><h3>A. One dropdown</h3><p>Takes one row however many accounts you have.</p><div class="rail" id="a"></div></div>
+<div class="col"><h3>B. Always listed</h3><p>Every account and its state in view, one click to switch. Grows with each account.</p><div class="rail" id="b"></div></div>
+<div class="col"><h3>C. Toggle, then account</h3><p>Keeps the extension’s toggle. Switching across platforms can take two steps.</p><div class="rail" id="c"></div></div>
+</div>
+<h2>Option A in other situations</h2><p class="sub">Names are sample data.</p>
+<div class="row states">
+<div class="col"><h3>Another account needs you</h3><p>Amber mark on the closed switcher.</p><div class="rail" id="s1"></div></div>
+<div class="col"><h3>No accounts yet</h3><p>The switcher becomes the way in.</p><div class="rail" id="s2"></div></div>
+<div class="col"><h3>Collapsed sidebar</h3><p>Avatar only, menu opens beside it.</p><div class="mw"><div class="rail mini" id="s3"></div><div class="menu" id="s3m"></div></div></div>
+</div>
+<script>
+const A=[{id:0,p:'tw',P:'Twitch',n:'nightowl',s:'Farming',c:'ok'},{id:1,p:'tw',P:'Twitch',n:'nightowl_alt',s:'Sign in again',c:'warn'},{id:2,p:'tw',P:'Twitch',n:'couch_gamer',s:'Paused',c:'off'},{id:3,p:'ki',P:'Kick',n:'nightowl',s:'Farming',c:'ok'}];
+const $=i=>document.getElementById(i),brand=m=>`<div class="brand"><span class="mark">▶</span>${m?'':'Lurkloot'}</div>`;
+const av=(x,b)=>`<span class="av ${x.p}">${x.n[0].toUpperCase()}${b?'<span class="badge"></span>':''}</span>`;
+const st=(x,pl)=>`<span class="s ${x.c=='warn'?'w':''}"><span class="d ${x.c}"></span>${pl?x.P+' · ':''}${x.s}</span>`;
+const opt=(x,on,pl)=>`<button class="opt ${on?'sel':''}" data-pick="${x.id}" ${on?'aria-current="true"':''}>${av(x)}<span class="t"><span class="n">${x.n}</span>${st(x,pl)}</span>${on?'<span class="ic">✓</span>':''}</button>`;
+const sw=(x,open,b,pl=true)=>`<button class="sw" data-open aria-expanded="${open}">${av(x,b)}<span class="t"><span class="n">${x.n}</span>${st(x,pl)}</span><span class="ic">⌄</span></button>`;
+const nav=(k)=>`<div class="in"><div class="nav on">Drops<b>${k?2:4}</b></div><div class="nav">Watchlist<b>3</b></div></div><div style="flex:1"></div><div class="in"><div class="nav">Activity</div><div class="nav">Settings</div></div>`;
+const foot='<div class="hr"></div><button class="act">＋ Add account</button><button class="act">Manage accounts</button>';
+const groups=c=>['Twitch','Kick'].map(P=>`<div class="gh">${P}</div>`+A.filter(x=>x.P==P).map(x=>opt(x,x.id==c)).join('')).join('');
+const S={a:{c:0,o:true},b:{c:0},c:{c:0,o:false,l:{Twitch:0,Kick:3}},s1:{c:0,o:false}};
+function draw(){
+ let x=A[S.a.c];$('a').innerHTML=brand()+`<div class="in">${sw(x,S.a.o,x.id!=1)}</div><div class="menu" style="top:113px" ${S.a.o?'':'hidden'}>${groups(x.id)}${foot}</div>`+nav(x.p=='ki');
+ x=A[S.b.c];$('b').innerHTML=brand()+`<div class="in" style="border-bottom:1px solid #262626">${A.map(y=>opt(y,y.id==x.id,true)).join('')}<button class="act">＋ Add account</button></div>`+nav(x.p=='ki').replace('<div class="nav">Activity</div>','<div class="nav">Activity</div><div class="nav">Accounts</div>');
+ x=A[S.c.c];const own=A.filter(y=>y.P==x.P);$('c').innerHTML=brand()+`<div class="in"><div class="seg">${['Twitch','Kick'].map(P=>`<button data-plat="${P}" aria-pressed="${P==x.P}">${P}</button>`).join('')}</div><div style="height:3px"></div>${sw(x,S.c.o,x.id!=1,false)}</div><div class="menu" style="top:153px" ${S.c.o?'':'hidden'}>${own.map(y=>opt(y,y.id==x.id)).join('')}${foot}</div>`+nav(x.p=='ki');
+ x=A[S.s1.c];$('s1').innerHTML=brand()+`<div class="in">${sw(x,false,true)}</div>`+nav().split('<div style="flex:1">')[0];
+ $('s2').innerHTML=brand()+`<div class="in"><button class="sw"><span class="av" style="background:#27272a;color:#e4e4e7">＋</span><span class="t"><span class="n">Add an account</span><span class="s">Twitch or Kick</span></span></button></div>`;
+ $('s3').innerHTML=brand(1)+`<div class="in"><span class="sw">${av(A[0],true)}</span><div class="nav on">D</div><div class="nav">W</div></div>`;
+ $('s3m').innerHTML=A.map(y=>opt(y,y.id==0)).join('');
+}
+document.addEventListener('click',e=>{const r=e.target.closest('.rail');const k=r&&r.id;const b=e.target.closest('button');if(!S[k]||!b){S.a.o=S.c.o=false;return draw()}
+ if('open'in b.dataset)S[k].o=!S[k].o;else if(b.dataset.pick){S[k].c=+b.dataset.pick;S[k].o=false;if(k=='c')S.c.l[A[S.c.c].P]=S.c.c}else if(b.dataset.plat){S.c.c=S.c.l[b.dataset.plat];S.c.o=false}draw()});
+draw();
+</script></body></html>

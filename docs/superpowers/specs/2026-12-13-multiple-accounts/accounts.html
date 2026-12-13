@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}button,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:start}
+h2{font-size:15px;font-weight:650;margin:0 0 4px}.sub{font-size:13px;color:var(--muted-foreground);margin:0 0 12px;line-height:1.45}
+.pg{background:#0a0a0b;color:#e4e4e7;border:1px solid #262626;border-radius:10px;padding:16px;font-size:13.5px;margin-bottom:32px}
+.hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}.hd h3{font-size:19px;margin:0;margin-inline-end:auto;color:#fff;font-weight:700}
+.b{border:1px solid #303034;background:#171718;border-radius:8px;padding:6px 11px;font-weight:600;font-size:13px}.b:hover{background:#232326}.b.p{background:#fff;color:#111;border-color:#fff}.b.x{color:#fca5a5;border-color:#7f1d1d}
+button:focus-visible,select:focus-visible{outline:2px solid #ffffff80;outline-offset:1px}
+.gh{font-size:12.5px;color:#a1a1aa;font-weight:600;margin:14px 0 6px}.card{background:#111;border:1px solid #262626;border-radius:12px;overflow:hidden}
+.r+.r{border-top:1px solid #262626}.top{display:flex;align-items:center;gap:11px;padding:10px 12px}
+.ex{display:flex;align-items:center;gap:11px;flex:1;min-width:0}
+.av{width:36px;height:36px;border-radius:9px;flex:none;display:grid;place-items:center;font-weight:700}
+.tw{background:color-mix(in srgb,#9147ff 24%,#18181b);color:color-mix(in srgb,#9147ff 60%,white)}.ki{background:color-mix(in srgb,#53fc18 24%,#18181b);color:color-mix(in srgb,#53fc18 60%,white)}
+.t{flex:1;min-width:0;line-height:1.3}.n{display:block;font-weight:650;color:#fff}.s{display:flex;align-items:center;gap:6px;font-size:12px;color:#a1a1aa;margin-top:1px}.s.w{color:#fbbf24}
+.d{width:6px;height:6px;border-radius:9px;flex:none}.ok{background:#10b981}.off{background:#71717a}.warn{background:#f59e0b}
+.pp{display:flex;border:1px solid #2a2a2c;border-radius:9px;padding:3px;gap:2px;flex:none}.pp button{width:28px;height:24px;border-radius:6px;display:grid;place-items:center;color:#85858d}.pp [aria-pressed=true]{background:#fff;color:#111}
+.pp svg{width:11px;height:11px;fill:currentColor}
+.det{padding:2px 12px 13px 59px;font-size:12.5px;color:#a1a1aa;line-height:1.5}.acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.warnbox{border:1px solid #78500f;background:#1f1708;color:#fcd68a;border-radius:9px;padding:9px 11px;font-size:12.5px;line-height:1.45;margin:12px 0}
+.add{border:1px solid #3a3a3e;border-radius:12px;background:#131314;padding:14px;margin-bottom:6px}.add b{color:#fff}
+.seg{display:inline-flex;background:#171718;border:1px solid #2a2a2c;border-radius:9px;padding:3px;gap:2px}.seg button{padding:5px 14px;border-radius:6px;font-weight:600;font-size:13px}.seg [aria-pressed=true]{background:#fff;color:#111}
+.f{display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap}.f>span{width:96px;color:#a1a1aa;font-size:12.5px}select{background:#171718;border:1px solid #303034;border-radius:8px;padding:6px 9px;font-size:13px}
+.set{display:flex;justify-content:space-between;gap:12px;padding:10px 13px}.set+.set{border-top:1px solid #262626}.set span{color:#85858d;font-size:12.5px}
+</style></head><body>
+<h2>Accounts page</h2><p class="sub">Click a name to open it, and try Add account and Remove.</p><div class="pg" id="p"></div>
+<h2>Settings page</h2><p class="sub">Split by what a setting applies to. Switch between the two.</p><div class="pg" id="q"></div>
+<script>
+let A=[{id:0,p:'tw',P:'Twitch',n:'nightowl',on:1,d:'Watching RivalsPilot for Marathon Legends Launch Drops.'},{id:1,p:'tw',P:'Twitch',n:'nightowl_alt',on:1,bad:1,d:'Twitch no longer accepts this sign-in, so this account has stopped farming. Its settings and history are kept.'},{id:2,p:'tw',P:'Twitch',n:'couch_gamer',on:0,d:'Paused. Nothing is watched or claimed until you resume it.'},{id:3,p:'ki',P:'Kick',n:'nightowl',on:1,d:'Watching for Starfall Arena Season Drops.'}];
+let open=1,rm=null,add=null,scope='acc';const $=i=>document.getElementById(i);
+const PLAY='<svg viewBox="0 0 10 10"><path d="M2 1l7 4-7 4z"/></svg>',PAUSE='<svg viewBox="0 0 10 10"><path d="M2 1h2v8H2zM6 1h2v8H6z"/></svg>';
+const st=x=>x.bad?['warn','Sign in again','w']:x.on?['ok','Farming','']:['off','Paused',''];
+function row(x){const s=st(x),o=open===x.id;
+ const ctl=x.bad?`<button class="b p" data-a="fix" data-i="${x.id}">Sign in</button>`:`<span class="pp"><button data-a="on" data-i="${x.id}" aria-label="Resume ${x.n}" aria-pressed="${!!x.on}">${PLAY}</button><button data-a="off" data-i="${x.id}" aria-label="Pause ${x.n}" aria-pressed="${!x.on}">${PAUSE}</button></span>`;
+ const ask=`Remove ${x.n}? This deletes its sign-in, settings and history from Lurkloot. Your ${x.P} account isn't affected.<div class="acts"><button class="b x" data-a="rmyes" data-i="${x.id}">Remove account</button><button class="b" data-a="rmno">Cancel</button></div>`;
+ const info=`${x.d}<div class="acts"><button class="b">View drops</button><button class="b">Account settings</button>${x.bad?'':'<button class="b">Sign out</button>'}<button class="b x" data-a="rm" data-i="${x.id}">Remove</button></div>`;
+ return `<div class="r"><div class="top"><button class="ex" data-a="open" data-i="${x.id}" aria-expanded="${o}"><span class="av ${x.p}">${x.n[0].toUpperCase()}</span><span class="t"><span class="n">${x.n}</span><span class="s ${s[2]}"><span class="d ${s[0]}"></span>${s[1]}</span></span></button>${ctl}</div>${o?`<div class="det">${rm===x.id?ask:info}</div>`:''}</div>`}
+function draw(){const any=A.some(x=>x.on&&!x.bad);
+ const form=add?`<div class="add"><b>Add an account</b><div class="f"><span>Platform</span><div class="seg">${['Twitch','Kick'].map(P=>`<button data-a="plat" data-i="${P}" aria-pressed="${add===P}">${P}</button>`).join('')}</div></div><div class="f"><span>Settings</span><select aria-label="Starting settings"><option>Start with the defaults</option>${A.filter(x=>x.P===add).map(x=>`<option>Copy from ${x.n}</option>`).join('')}</select></div>${A.some(x=>x.P===add)?`<div class="warnbox">You already have a ${add} account here. ${add} can see that your accounts farm from the same connection, and could act against them. Lurkloot does nothing to hide it.</div>`:''}<div class="acts"><button class="b p">${add==='Twitch'?'Sign in to Twitch':'Get a code'}</button><button class="b" data-a="addno">Cancel</button></div></div>`:'';
+ $('p').innerHTML=`<div class="hd"><h3>Accounts</h3><button class="b" data-a="all">${any?'Pause all':'Resume all'}</button><button class="b p" data-a="add">Add account</button></div>`+form+['Twitch','Kick'].filter(P=>A.some(x=>x.P===P)).map(P=>`<div class="gh">${P}</div><div class="card">${A.filter(x=>x.P===P).map(row).join('')}</div>`).join('');
+ const L=scope==='acc'?[['Claim drops automatically','On'],['Campaign order','Ending soonest'],['Rewards to farm','All'],['Channel points','On'],['Watch streaks','On'],['Twitch extensions','NoPixel V']]:[['Language','Browser default'],['Theme','Dark'],['Alerts','Rewards, no drops left'],['Daily watch pause','23:00 to 07:00'],['Check for campaigns','Every minute'],['Compatibility','Automatic']];
+ $('q').innerHTML=`<div class="hd"><h3>Settings</h3><div class="seg"><button data-a="sc" data-i="acc" aria-pressed="${scope==='acc'}">nightowl</button><button data-a="sc" data-i="all" aria-pressed="${scope==='all'}">All accounts</button></div></div><p class="sub" style="color:#a1a1aa">${scope==='acc'?'Only for nightowl on Twitch.':'For Lurkloot itself and every account.'}</p><div class="card">${L.map(x=>`<div class="set">${x[0]}<span>${x[1]}</span></div>`).join('')}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=b.dataset.i,x=A.find(y=>y.id==i);
+ if(a==='open'){open=open==i?null:+i;rm=null}if(a==='on')x.on=1;if(a==='off')x.on=0;if(a==='fix'){x.bad=0;x.on=1;x.d='Looking for a campaign to farm.'}
+ if(a==='all'){const v=A.some(y=>y.on&&!y.bad)?0:1;A.forEach(y=>y.on=v)}if(a==='add')add='Twitch';if(a==='addno')add=null;if(a==='plat')add=i;
+ if(a==='rm')rm=+i;if(a==='rmno')rm=null;if(a==='rmyes'){A=A.filter(y=>y.id!=i);rm=null}if(a==='sc')scope=i;draw()});
+draw();
+</script></body></html>
