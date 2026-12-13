@@ -824,7 +824,29 @@ flow's resources (Kick's cycletls process). A start claims the platform's slot b
 the auth store. Auth health stays the probe's: after a change, `serve` sends `tickNow` and the probe
 reports the result.
 
-The credential store is live for both `run` and `serve`. The transports read credentials through one
+The credential store is the CLI's account registry, `packages/cli/src/accountRegistry.ts`, and its file
+is `<authDir>/credentials.json`. It keeps these invariants, which
+`packages/cli/tests/accountRegistry.test.ts` guards:
+
+- The module is the file's only reader and writer. Everything else names an account by its id.
+- A write goes to a temporary file of mode `0600`, which is synced and renamed over the old one. The file
+  is read again before each write, and the whole change is synchronous, so writes in one process
+  cannot interleave. A file that is damaged or from a newer version is never written over.
+- Ids are `twitch` and `kick`, then `twitch-2` and so on. The file remembers the highest number given out
+  and the removed ids, so an id is never given to another account. Only an `SA_*` variable brings
+  a removed `twitch` or `kick` back.
+- The `SA_*` variables apply to the accounts `twitch` and `kick` only. They are layered over what is read
+  and never stored, so a sign-in stores only what the platform just issued.
+- A sign-in replaces the account's credentials and name whole. Its id is looked up when it is stored,
+  not when the flow starts, because the account may be removed in between.
+
+A sign-in or logout that cannot use the file stops the `auth` command with the reason, and gives a 500 over
+the control plane, with the reason in the log only. One engine still farms both platforms, so
+`packages/cli/src/farmTransport.ts` builds one transport from the first account of each platform.
+Twitch's rotated Kasada cookie is saved to the account the transport started with, and a failure to save
+it is a warning.
+
+The store is live for both `run` and `serve`. The transports read credentials through one
 object at request time, and `createCredentialRefreshingTransport`
 (`packages/cli/src/transport/index.ts`) reloads the store into that object before each adapter is
 built. It has to run before the adapter, not in the availability check, because the adapter fixes

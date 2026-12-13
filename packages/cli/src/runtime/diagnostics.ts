@@ -9,7 +9,7 @@ import {
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { EngineSettings, Platform } from "@lurkloot/shared/models";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import type { Logger } from "../logger";
 import type { DocumentStore } from "../runtimeStorage";
 import { CLI_VERSION } from "../version";

@@ -7,7 +7,7 @@ import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { EngineEvent, EventEmitter } from "@lurkloot/shared/events";
-import { describeCredentialHealth } from "../src/authStore";
+import { farmCredentialHealth } from "../src/farmTransport";
 import { createLogger } from "../src/logger";
 import {
   createDiagnosticsHistory,
@@ -138,7 +138,7 @@ describe("CLI diagnostics", () => {
     });
     const running = serveLoop({
       binding: { host: "127.0.0.1", port: 0 },
-      describeCredentials: () => describeCredentialHealth(dir, {}),
+      describeCredentials: () => farmCredentialHealth(dir, {}),
       appRoot: null,
       exitWithInput: input,
       settings: DEFAULT_CLI_SETTINGS,

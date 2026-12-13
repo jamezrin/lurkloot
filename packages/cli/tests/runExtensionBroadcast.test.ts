@@ -13,7 +13,7 @@ import type {
   EngineSettings,
   Platform,
 } from "@lurkloot/shared/models";
-import type { PlatformCredentials } from "../src/authStore";
+import type { PlatformCredentials } from "../src/accountRegistry";
 import { createLogger } from "../src/logger";
 import { runLoop, type FarmingController } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";

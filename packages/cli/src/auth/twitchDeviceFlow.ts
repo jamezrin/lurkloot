@@ -1,4 +1,4 @@
-import { saveCredentials } from "../authStore";
+import { accountIdFor, signInAccount } from "../accountRegistry";
 import { TWITCH_SMARTBOX_CLIENT_ID } from "../twitch";
 import type { Logger } from "../logger";
 import { waitForDeviceApproval, type DeviceLoginFlow, type DevicePoll } from "./deviceLogin";
@@ -101,7 +101,12 @@ export async function twitchDeviceLogin(
       "login",
     );
     const accessToken = await waitForDeviceApproval(flow);
-    saveCredentials(authDir, flow.credentials(accessToken));
+    signInAccount(
+      authDir,
+      accountIdFor(authDir, "twitch"),
+      "twitch",
+      flow.credentials(accessToken),
+    );
     logger.info("Twitch device login complete; token saved", "login");
   } finally {
     await flow.dispose();

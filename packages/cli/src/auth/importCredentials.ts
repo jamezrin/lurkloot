@@ -1,8 +1,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { saveCredentials, type PlatformCredentials } from "../authStore";
+import {
+  accountIdFor,
+  hasKickAuth,
+  hasTwitchAuth,
+  signInAccount,
+  type PlatformCredentials,
+} from "../accountRegistry";
 import { TWITCH_WEB_CLIENT_ID } from "../twitch";
 import { errorMessage } from "@lurkloot/shared/errors";
+import { PLATFORMS } from "@lurkloot/shared/models";
 
 interface CredentialBlob {
   // The canonical extension export: { version, credentials: { twitch, kick } }.
@@ -30,6 +37,12 @@ export function readCredentialBlob(source: string): PlatformCredentials {
   if (!creds.twitch?.authToken && !creds.kick?.sessionToken) {
     throw new Error("Credential blob has no Twitch auth token or Kick session token");
   }
+  // The registry accepts only text, so anything else would make the whole file
+  // unreadable.
+  const values = [...Object.values(creds.twitch ?? {}), ...Object.values(creds.kick ?? {})];
+  if (values.some((value) => value != null && typeof value !== "string")) {
+    throw new Error("Credential blob has a credential that is not text");
+  }
   return {
     twitch: creds.twitch ? { ...creds.twitch } : undefined,
     kick: creds.kick ? { ...creds.kick } : undefined,
@@ -39,6 +52,7 @@ export function readCredentialBlob(source: string): PlatformCredentials {
 export function importCredentials(
   authDir: string,
   source: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): { credentials: PlatformCredentials; ignoredTwitch: boolean } {
   const creds = readCredentialBlob(source);
   // Extension exports use Twitch's web identity. They are importable once the
@@ -61,6 +75,11 @@ export function importCredentials(
         ? { ...creds.twitch, clientId: TWITCH_WEB_CLIENT_ID }
         : creds.twitch,
   };
-  saveCredentials(authDir, credentials);
+  const signedIn = { twitch: hasTwitchAuth(credentials), kick: hasKickAuth(credentials) };
+  for (const platform of PLATFORMS) {
+    if (!signedIn[platform]) continue;
+    const id = accountIdFor(authDir, platform, env);
+    signInAccount(authDir, id, platform, credentials, undefined, env);
+  }
   return { credentials, ignoredTwitch };
 }

@@ -62,10 +62,14 @@ function fakeAdapter(platform: Platform, health: PlatformAuthHealth): PlatformAd
 async function fakeTransport(
   health: Record<Platform, PlatformAuthHealth>,
 ): Promise<TransportHandle> {
-  const real = await createTransport("http", {}, "/tmp/lurkloot-run-compat", {
-    twitch: true,
-    kick: true,
-  });
+  const real = await createTransport(
+    "http",
+    {},
+    {
+      twitch: true,
+      kick: true,
+    },
+  );
   const build = (_emit: EventEmitter, settings: EngineSettings) => {
     const { compatibility, warnings } = real.createAdapters(() => {}, settings);
     return {

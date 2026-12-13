@@ -28,7 +28,7 @@ import {
 } from "../src/runtime/controlPlane";
 import { parseTrustedNetworks } from "../src/runtime/trustedNetworks";
 import { serveLoop, startControllerControlPlane } from "../src/runtime/serve";
-import { describeCredentialHealth } from "../src/authStore";
+import { farmCredentialHealth } from "../src/farmTransport";
 import { loadConfig } from "../src/config";
 import { createLogger } from "../src/logger";
 import { createCliSettingsStore, type CliSettingsStoreOptions } from "../src/settingsStore";
@@ -153,7 +153,7 @@ async function start(
       settingsWritable: options.settingsWritable ?? false,
       ...(options.activityHistory ? { activityHistory: options.activityHistory } : {}),
       describeCredentials: () =>
-        describeCredentialHealth("/nonexistent-lurkloot-auth", {
+        farmCredentialHealth("/nonexistent-lurkloot-auth", {
           SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET,
         }),
     },
@@ -803,7 +803,7 @@ describe("serveLoop", () => {
       logger: quiet,
       checkCredentialAvailability: async () => ({ status: "available" }),
       describeCredentials: () =>
-        describeCredentialHealth(tempDir!, { SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET }),
+        farmCredentialHealth(tempDir!, { SA_TWITCH_AUTH_TOKEN: TWITCH_SECRET }),
       onListening: (address) => {
         port = address.port;
       },
@@ -866,7 +866,7 @@ describe("serveLoop", () => {
       },
       transport: idleTransport(),
       logger: quiet,
-      describeCredentials: () => describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
+      describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
       onListening: (address) => {
         port = address.port;
       },
@@ -902,7 +902,7 @@ describe("serveLoop", () => {
           storage: testStorage(),
           transport,
           logger: quiet,
-          describeCredentials: () => describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
+          describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
         }),
       ).rejects.toThrow(/EADDRINUSE/);
       expect(transport.dispose).toHaveBeenCalledTimes(1);
@@ -959,7 +959,7 @@ async function serveConfig(
     transport: idleTransport(),
     logger: quiet,
     checkCredentialAvailability: async () => ({ status: "available" }),
-    describeCredentials: () => describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
+    describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
     onListening: (address) => {
       port = address.port;
     },

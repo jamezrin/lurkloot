@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { saveCredentials } from "../authStore";
+import { accountIdFor, signInAccount } from "../accountRegistry";
 import { createTvLinkAuthenticator } from "../transport/kick";
 import { createImpersonatingClient, type ImpersonationBackend } from "../transport/impersonation";
 import type { Logger } from "../logger";
@@ -113,7 +113,7 @@ export async function kickDeviceLogin(
       "login",
     );
     const sessionToken = await waitForDeviceApproval(flow);
-    saveCredentials(authDir, flow.credentials(sessionToken));
+    signInAccount(authDir, accountIdFor(authDir, "kick"), "kick", flow.credentials(sessionToken));
     logger.info("Kick device login complete; token saved", "login");
   } finally {
     await flow.dispose();

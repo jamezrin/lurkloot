@@ -1,5 +1,5 @@
 import type { Platform } from "@lurkloot/shared/models";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 
 // The start/poll shape both device-style logins share (Twitch's device-code
 // OAuth and Kick's smart-TV link): a started flow carries what the user must

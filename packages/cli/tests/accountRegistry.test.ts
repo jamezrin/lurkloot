@@ -12,10 +12,13 @@ import {
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   accountCredentialHealth,
   accountIdFor,
+  assertAccountsReadable,
+  credentialAvailabilityOf,
   farmAccounts,
   loadAccountCredentials,
   readAccounts,
@@ -316,7 +319,16 @@ describe("environment variables", () => {
   });
 
   it("do not make an account when the token is empty", () => {
-    expect(ids(readAccounts(dir, { SA_TWITCH_AUTH_TOKEN: "" }))).toEqual([]);
+    const empty = { SA_TWITCH_AUTH_TOKEN: "" };
+    expect(ids(readAccounts(dir, empty))).toEqual([]);
+    // The empty value still wins over a stored token, so nothing is usable.
+    writeFileAs(OLD_FILE);
+    expect(accountCredentialHealth(dir, "twitch", empty)).toEqual({
+      present: false,
+      source: "none",
+      status: "missing_credentials",
+      reasonCode: "credentials_missing",
+    });
   });
 
   it("layer over the stored credentials of the bare id, except the session cookie", () => {
@@ -338,6 +350,15 @@ describe("environment variables", () => {
     signOutAccount(dir, "twitch-2");
     expect(accountCredentialHealth(dir, "twitch-2", env).present).toBe(false);
   });
+});
+
+it("tells the engine whether an account can be probed", () => {
+  const availability = () => credentialAvailabilityOf(accountCredentialHealth(dir, "twitch", {}));
+  expect(availability()).toEqual({ status: "missing" });
+  writeFileAs(OLD_FILE);
+  expect(availability()).toEqual({ status: "available" });
+  writeFileAs("{ broken");
+  expect(availability()).toEqual({ status: "unavailable" });
 });
 
 describe("farmAccounts", () => {
@@ -401,6 +422,7 @@ describe("a file that cannot be used", () => {
       reasonCode: "credential_lookup_failed",
     });
     const refused = [
+      () => assertAccountsReadable(dir),
       () => accountIdFor(dir, "twitch", {}),
       () => signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "new" } }),
       () => updateSessionCookie(dir, "twitch", "cookie"),
@@ -440,6 +462,17 @@ describe("a file that cannot be used", () => {
     writeFileAs({ version: 2, removed: { "twitch-3": CHECKED_LATER }, accounts: [] });
     expect(accountIdFor(dir, "twitch", {})).toBe("twitch-4");
   });
+});
+
+it("is the only module that names the credentials file", () => {
+  const src = fileURLToPath(new URL("../src", import.meta.url));
+  const modules = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((name) =>
+    name.endsWith(".ts"),
+  );
+  const naming = modules.filter((name) =>
+    /["'`/]credentials\.json["'`]/.test(readFileSync(join(src, name), "utf8")),
+  );
+  expect(naming).toEqual(["accountRegistry.ts"]);
 });
 
 describe("writing", () => {

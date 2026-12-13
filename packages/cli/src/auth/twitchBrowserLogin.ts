@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
-import { forgetCredentials, saveCredentials } from "../authStore";
+import { errorMessage } from "@lurkloot/shared/errors";
+import { accountIdFor, signInAccount } from "../accountRegistry";
 import type { Logger } from "../logger";
 import { TWITCH_ANDROID_CLIENT_ID } from "../twitch";
 
@@ -32,6 +33,9 @@ export class TwitchRedirectError extends Error {}
 
 // Twitch answered the validation and refused the token.
 export class TwitchTokenRejectedError extends Error {}
+
+// Twitch accepted the token, but it could not be stored.
+export class SignInNotSavedError extends Error {}
 
 // Reads the access token from the pasted redirect address. Accepts the whole
 // address (`https://www.twitch.tv/#access_token=…&scope=…`) or just its
@@ -112,13 +116,23 @@ export async function completeTwitchBrowserLogin(
   authDir: string,
   address: string,
   fetchImpl: typeof fetch = fetch,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<ValidatedTwitchToken> {
   const token = parseTwitchRedirect(address);
   const validated = await validateTwitchAndroidToken(token, fetchImpl);
-  // Replace the stored Twitch login whole: fields left over from a web import
-  // (device ID, Kasada cookie) belong to another session and must not linger.
-  forgetCredentials(authDir, "twitch");
-  saveCredentials(authDir, { twitch: { authToken: token, clientId: validated.clientId } });
+  const { clientId, userId, login } = validated;
+  try {
+    signInAccount(
+      authDir,
+      accountIdFor(authDir, "twitch", env),
+      "twitch",
+      { twitch: { authToken: token, clientId } },
+      { userId, login },
+      env,
+    );
+  } catch (error) {
+    throw new SignInNotSavedError(errorMessage(error));
+  }
   return validated;
 }
 

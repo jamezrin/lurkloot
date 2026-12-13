@@ -20,7 +20,7 @@ import {
 } from "@lurkloot/core/twitch/heartbeat";
 import { resolveCompatibility, type CompatibilityResolution } from "@lurkloot/core";
 import { createTwitchExtensionAccessReader, type TwitchExtensionAccess } from "./twitchExtensions";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import { TWITCH_WEB_CLIENT_ID, twitchClientIdentity } from "../twitch";
 import { createNodeTwitchHermesWebSocketFactory } from "./twitchHermes";
 import type { TwitchIntegrity, TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";

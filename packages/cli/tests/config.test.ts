@@ -1,9 +1,9 @@
 import { PLATFORMS } from "@lurkloot/shared/models";
 import { toEngineSettings } from "../src/settings";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,7 +11,8 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { defaultConfigJsonc, loadConfig, parseConfig } from "../src/config";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
-import { saveCredentials } from "../src/authStore";
+import { signInAccount, signOutAccount } from "../src/accountRegistry";
+import { signIn } from "./helpers/accounts";
 
 const CONFIG_PATH = "/tmp/lurkloot/config.json";
 const CLI_PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -524,6 +525,97 @@ describe("CLI config warning integration", () => {
   });
 });
 
+describe("auth commands", () => {
+  let dir: string;
+  let configPath: string;
+  let authDir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
+    configPath = writeLegacyConfig(dir);
+    authDir = join(dir, "auth");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const status = (env?: NodeJS.ProcessEnv) => {
+    const result = runCli(configPath, ["auth", "status"], env);
+    expect(result.status, result.stderr).toBe(0);
+    return JSON.parse(result.stdout);
+  };
+
+  it("status lists each account, without credentials or user ids", () => {
+    expect(status()).toEqual({ authDir, accounts: [] });
+
+    const twitch = { authToken: "secret-token", clientId: "client" };
+    const identity = { userId: "4242", login: "nightowl" };
+    signInAccount(authDir, "twitch", "twitch", { twitch }, identity);
+    signIn(authDir, { kick: { sessionToken: "secret-session" } });
+    signOutAccount(authDir, "kick");
+    expect(status()).toEqual({
+      authDir,
+      accounts: [
+        {
+          id: "twitch",
+          platform: "twitch",
+          login: "nightowl",
+          credentials: { authToken: true, deviceId: false, kasadaSessionCookie: false },
+          source: "stored",
+          status: "checking",
+        },
+        {
+          id: "kick",
+          platform: "kick",
+          credentials: { sessionToken: false },
+          source: "none",
+          status: "missing_credentials",
+          reasonCode: "credentials_missing",
+        },
+      ],
+    });
+  });
+
+  it("status does not give an environment sign-in the stored name", () => {
+    signInAccount(authDir, "twitch", "twitch", { twitch: { authToken: "a" } }, { login: "owl" });
+    const [account] = status({ SA_TWITCH_AUTH_TOKEN: "env" }).accounts;
+    expect(account).toMatchObject({ id: "twitch", source: "environment" });
+    expect(account).not.toHaveProperty("login");
+  });
+
+  it("logout keeps the account and warns while the environment signs it in", () => {
+    signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+    const result = runCli(configPath, ["auth", "kick", "logout"], { SA_KICK_SESSION_TOKEN: "env" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("Forgot stored kick credentials");
+    expect(result.stderr).toContain("still authenticated via an SA_* env override");
+    const accounts = status().accounts as Array<{ id: string; source: string }>;
+    expect(accounts.map(({ id, source }) => [id, source])).toEqual([
+      ["twitch", "stored"],
+      ["kick", "none"],
+    ]);
+  });
+
+  it.each([
+    ["status", ["auth", "status"]],
+    ["logout", ["auth", "kick", "logout"]],
+    ["import", ["auth", "import", "export.json"]],
+  ])("%s stops and names a credentials file it cannot use", (_name, args) => {
+    const path = join(authDir, "credentials.json");
+    mkdirSync(authDir);
+    writeFileSync(path, "{broken");
+    const blob = join(dir, "export.json");
+    writeFileSync(blob, JSON.stringify({ credentials: { kick: { sessionToken: "kk" } } }));
+    const result = runCli(
+      configPath,
+      args.map((arg) => (arg === "export.json" ? blob : arg)),
+    );
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    // The message alone, with no stack trace.
+    expect(result.stderr.trimEnd().split("\n").at(-1)).toBe(`${path} is not valid JSON`);
+    expect(result.stderr).not.toContain("    at ");
+    expect(readFileSync(path, "utf8")).toBe("{broken");
+  });
+});
+
 describe("config export/import", () => {
   it("refuses to export over the active config file and leaves it untouched", () => {
     const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
@@ -589,7 +681,7 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
         },
       }),
     );
-    saveCredentials(join(dir, "auth"), { twitch, kick: { sessionToken } });
+    signIn(join(dir, "auth"), { twitch, kick: { sessionToken } });
     const seedSidecar = () =>
       writeFileSync(
         sidecar,

@@ -26,7 +26,7 @@ import {
 import { CliSettingsStoreError, createCliSettingsStore } from "../src/settingsStore";
 import { buildSessionView } from "../src/runtime/controlPlane";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
-import { describeCredentialHealth } from "../src/authStore";
+import { farmCredentialHealth } from "../src/farmTransport";
 import { createLogger } from "../src/logger";
 import { runLoop, type FarmingController } from "../src/runtime/run";
 import { idleTransport, testStorage } from "./helpers/fakeFarming";
@@ -299,7 +299,7 @@ describe("session view notification channels", () => {
         settings: { ...toEngineSettings(DEFAULT_CLI_SETTINGS), ...discord(webhookUrl) },
         state: structuredClone(DEFAULT_STATE),
       } as never,
-      credentials: describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
+      credentials: farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
       ...(fields === undefined ? {} : { notificationEnvironmentFields: fields }),
     });
 

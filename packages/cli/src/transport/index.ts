@@ -1,5 +1,5 @@
 import type { Transport } from "../config";
-import { refreshCredentials, saveCredentials, type PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import { TwitchWebIntegrityManager } from "../auth/twitchWebIntegrity";
 import { TWITCH_WEB_CLIENT_ID } from "../twitch";
 import { createHttpTransport } from "./http";
@@ -39,8 +39,9 @@ export function signInBackendOf(transport: Transport): ImpersonationBackend {
 export async function createTransport(
   transport: Transport,
   credentials: PlatformCredentials,
-  authDir: string,
   enabled: EnabledPlatforms,
+  // Stores Twitch's rotated Kasada cookie.
+  options: { saveSessionCookie?(value: string): void } = {},
 ): Promise<TransportHandle> {
   const twitch = credentials.twitch;
   const webIntegrity =
@@ -50,10 +51,10 @@ export async function createTransport(
           deviceId: twitch.deviceId ?? "",
           kasadaSessionCookie: twitch.kasadaSessionCookie,
           // A sign-in since start may have replaced the web session; its
-          // rotated cookie must not be merged into the new login.
+          // rotated cookie must not be written to the new login.
           onSessionCookie: (value) => {
             if (credentials.twitch?.clientId !== TWITCH_WEB_CLIENT_ID) return;
-            saveCredentials(authDir, { twitch: { kasadaSessionCookie: value } });
+            options.saveSessionCookie?.(value);
           },
         })
       : undefined;
@@ -65,19 +66,17 @@ export async function createTransport(
   return createImpersonateTransport(credentials, enabled, { backend }, webIntegrity);
 }
 
-// Reloads the credential store into the transport's credentials object before
-// each adapter is built, so `run` and `serve` pick up a login or logout made
-// while they run (from `auth …` in another terminal or the control plane's
-// sign-in routes) without a restart. Before the adapter, not in the
-// availability check: the adapter fixes the Twitch Client-ID when it is built,
-// and a new token sent with the previous login's Client-ID would be rejected.
+// Calls `refresh`, which reloads the stored sign-in into the transport's
+// credentials object, before each adapter is built. `run` and `serve` then pick
+// up a login or logout made while they run (from `auth …` in another terminal
+// or the control plane's sign-in routes) without a restart. Before the adapter,
+// not in the availability check: the adapter fixes the Twitch Client-ID when it
+// is built, and a new token sent with the previous login's Client-ID would be
+// rejected.
 export function createCredentialRefreshingTransport(
   handle: TransportHandle,
-  credentials: PlatformCredentials,
-  authDir: string,
-  env: NodeJS.ProcessEnv = process.env,
+  refresh: () => void,
 ): TransportHandle {
-  const refresh = () => refreshCredentials(credentials, authDir, env);
   return {
     adapters: handle.adapters,
     createAdapter: (platform, emit, settings) => {

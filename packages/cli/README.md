@@ -384,8 +384,8 @@ handshake.
 
 ## Auth
 
-Credentials live in `<authDir>/credentials.json`. The `auth` sub-commands write
-the store; `auth status` reports what is present.
+`<authDir>/credentials.json` lists your accounts and holds their credentials. The
+`auth` sub-commands write it; `auth status` lists what is there.
 
 ```bash
 pnpm cli auth twitch browser-login   # Twitch sign-in in a browser, full campaign list
@@ -395,6 +395,71 @@ pnpm cli auth import creds.json      # import an extension export ("-" = stdin)
 pnpm cli auth kick logout            # forget stored credentials for a platform
 pnpm cli auth status
 ```
+
+`auth status` prints one entry per account:
+
+```json
+{
+  "authDir": "/data/auth",
+  "accounts": [
+    {
+      "id": "twitch",
+      "platform": "twitch",
+      "login": "nightowl",
+      "credentials": { "authToken": true, "deviceId": false, "kasadaSessionCookie": false },
+      "source": "stored",
+      "status": "checking"
+    }
+  ]
+}
+```
+
+- `id` is Lurkloot's own name for the account: `twitch` and `kick` for the first
+  on each platform. An id is never reused for another account.
+- `login` is the username. It is left out when it is not known yet, and when an
+  `SA_*` variable signs the account in.
+- `credentials` says which values are present, never the values. A Kick account
+  has only `sessionToken`.
+- `source` is `stored`, `environment` (an `SA_*` variable) or `none`.
+- `status` is `checking` when there is a credential, which only `run` and
+  `serve` verify, and otherwise `missing_credentials` with a `reasonCode`.
+
+An account that was signed out stays in the list. With no accounts the list is
+empty. If the file cannot be read, the command names it and exits with code 1.
+
+### The credentials file
+
+`credentials.json` is readable by its owner only (mode `0600`):
+
+```jsonc
+{
+  "version": 2,
+  "issued": { "twitch": 1, "kick": 1 }, // the highest id number given out
+  "removed": {},                         // ids that must not be given out again
+  "accounts": [
+    {
+      "id": "twitch",
+      "platform": "twitch",
+      "login": "nightowl",
+      "userId": "1234567",
+      "signedInAt": "2026-12-13T10:00:00.000Z",
+      "credentials": { "authToken": "…", "clientId": "…" }
+    }
+  ]
+}
+```
+
+A file from an earlier version still works. The first change rewrites it in this
+form, without a backup, because it holds secrets. An earlier version cannot read
+the new form, so going back needs signing in again.
+
+Every write replaces the file with a new one. In a container, mount the folder
+that holds it, not the single file. Sign-in commands stop without changing a file
+they cannot read, or one from a newer version.
+
+### Signing in
+
+Signing in replaces everything stored for that account.
 
 - **`auth twitch browser-login`** is the recommended Twitch login. It prints a
   Twitch sign-in link. Open it in any browser and sign in; Twitch then sends you
@@ -430,7 +495,7 @@ pnpm cli auth status
 
 Env-var overrides (useful for Docker secrets) take precedence over the store:
 `SA_TWITCH_AUTH_TOKEN`, `SA_TWITCH_DEVICE_ID`, `SA_TWITCH_CLIENT_ID`,
-`SA_KICK_SESSION_TOKEN`. The rotating Kasada cookie is loaded only from the
+`SA_KICK_SESSION_TOKEN`. They apply to the accounts `twitch` and `kick` only. The rotating Kasada cookie is loaded only from the
 private auth store, so a stale environment value cannot override a refresh.
 
 ### Twitch push (Hermes)
@@ -490,7 +555,7 @@ Hermes socket to close. The socket is dropped if the peer takes more than
 - `auth kick device-login` — Kick smart-TV link flow (no browser).
 - `auth <platform> logout` — forget the stored `twitch` / `kick` credentials (an
   `SA_*` env override, if set, still applies — it warns when that's the case).
-- `auth status` — report which credentials are present.
+- `auth status` — list each account with its username and which credentials it has.
 
 The CLI is built on [yargs](https://yargs.js.org): every command and subcommand
 has `--help`, unknown flags/subcommands are rejected, and `--config` / `--log`
@@ -587,6 +652,7 @@ were. Sign-in errors use these codes:
 | 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`. |
 | 409 | `login_cancelled` | The device login was replaced or cancelled while it was starting. |
 | 422 | `login_rejected` | Twitch rejected the token, or it was not issued to the sign-in link's client. |
+| 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. Logout answers this too, and a device login ends as `failed`. |
 | 502 | `upstream_unavailable` | Twitch or Kick could not be reached to start a flow or check a token. |
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,

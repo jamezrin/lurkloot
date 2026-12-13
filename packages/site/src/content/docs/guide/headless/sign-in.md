@@ -64,6 +64,8 @@ See what is signed in:
 lurkloot auth status
 ```
 
+It lists each account with its username. The username is missing if Lurkloot has not learned it yet.
+
 Sign out of Twitch (use `kick` instead of `twitch` for Kick):
 
 ```bash

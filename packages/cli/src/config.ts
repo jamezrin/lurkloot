@@ -264,7 +264,7 @@ export function defaultConfigJsonc(): string {
 // are CLI-specific; `settings` is the CLI's own settings schema (see settings.ts)
 // — decoupled from the extension's ExtensionSettings and strict about unknown or
 // extension-only keys. Twitch and Kick credentials never live here (see
-// authStore); the only secrets it may hold are the optional notification
+// accountRegistry); the only secrets it may hold are the optional notification
 // channels' (settings.notifications).
 export function parseConfig(raw: unknown, configPath: string): CliConfig {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {

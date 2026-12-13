@@ -11,7 +11,7 @@ import { PassThrough, type Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import type { SchedulerState } from "@lurkloot/shared/models";
-import { describeCredentialHealth } from "../src/authStore";
+import { farmCredentialHealth } from "../src/farmTransport";
 import { createLogger } from "../src/logger";
 import { readyLine, serveLoop, type ServeOptions } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
@@ -68,7 +68,7 @@ function startServe(overrides: Partial<ServeOptions>) {
     transport,
     logger: quiet,
     checkCredentialAvailability: async () => ({ status: "available" }),
-    describeCredentials: () => describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
+    describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
     appRoot: null,
     ...overrides,
   });

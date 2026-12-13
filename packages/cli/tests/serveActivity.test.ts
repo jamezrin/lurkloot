@@ -10,7 +10,7 @@ import type { ActivityHistoryRecord, EventEmitter } from "@lurkloot/shared/event
 import type { ActivityPage, ActivitySessionsPage } from "@lurkloot/shared/messages";
 import type { DropCampaign } from "@lurkloot/shared/models";
 import { createActivityHistory } from "../src/activityStore";
-import { describeCredentialHealth } from "../src/authStore";
+import { farmCredentialHealth } from "../src/farmTransport";
 import { createLogger } from "../src/logger";
 import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
@@ -123,7 +123,7 @@ async function serve(statePath: string, transport: TransportHandle) {
     logger: quiet,
     appRoot: null,
     checkCredentialAvailability: async () => ({ status: "available" }),
-    describeCredentials: () => describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
+    describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
     onListening: (address) => {
       port = address.port;
     },
@@ -330,7 +330,7 @@ describe("serve activity history", () => {
         logger: quiet,
         appRoot: null,
         exitWithInput: input,
-        describeCredentials: () => describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
+        describeCredentials: () => farmCredentialHealth("/nonexistent-lurkloot-auth", {}),
         checkCredentialAvailability: async () => ({ status: "available" }),
         onListening: (address) => {
           port = address.port;

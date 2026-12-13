@@ -1,4 +1,4 @@
-import type { PlatformCredentials } from "./authStore";
+import type { PlatformCredentials } from "./accountRegistry";
 
 // The Android client no longer gets device codes, but `auth twitch
 // browser-login` still signs in with it (see auth/twitchBrowserLogin.ts). Its

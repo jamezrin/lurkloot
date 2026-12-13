@@ -1,16 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { importCredentials, readCredentialBlob } from "../src/auth/importCredentials";
-import { loadCredentials, saveCredentials } from "../src/authStore";
+import { readAccounts, removeAccount } from "../src/accountRegistry";
+import { loadFarmCredentials } from "../src/farmTransport";
+import { signIn } from "./helpers/accounts";
 import {
   parseTwitchRedirect,
   twitchAndroidAuthorizeUrl,
   twitchBrowserLogin,
   validateTwitchAndroidToken,
 } from "../src/auth/twitchBrowserLogin";
-import { requestDeviceCode, startTwitchDeviceLogin } from "../src/auth/twitchDeviceFlow";
+import {
+  requestDeviceCode,
+  startTwitchDeviceLogin,
+  twitchDeviceLogin,
+} from "../src/auth/twitchDeviceFlow";
 import {
   abortableSleep,
   DeviceLoginExpiredError,
@@ -18,10 +24,27 @@ import {
 } from "../src/auth/deviceLogin";
 import type { Logger } from "../src/logger";
 import {
+  kickDeviceLogin,
   requestTvLink,
   startKickDeviceLogin,
   type TvLinkAuthenticator,
 } from "../src/auth/kickDeviceFlow";
+
+const impersonatedFetch = vi.hoisted(() => vi.fn());
+vi.mock("../src/transport/impersonation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/transport/impersonation")>()),
+  createImpersonatingClient: async () => ({ request: impersonatedFetch, close: async () => {} }),
+}));
+
+const quiet = () => {};
+const silentLogger: Logger = {
+  level: "info",
+  log: quiet,
+  debug: quiet,
+  info: quiet,
+  warn: quiet,
+  error: quiet,
+};
 
 let dir: string;
 beforeEach(async () => {
@@ -30,13 +53,64 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
+// What the file holds, by account id, without the sign-in times.
+async function storedAccounts() {
+  const { accounts } = JSON.parse(await readFile(join(dir, "credentials.json"), "utf8"));
+  return (accounts as Array<Record<string, unknown>>).map(
+    ({ signedInAt: _signedInAt, ...account }) => account,
+  );
+}
+
 describe("importCredentials", () => {
+  const writeExport = async (credentials: unknown) => {
+    const blob = join(dir, "export.json");
+    await writeFile(blob, JSON.stringify({ version: 1, credentials }));
+    return blob;
+  };
+
+  it("writes one account per platform and replaces the earlier sign-ins whole", async () => {
+    signIn(dir, { twitch: { authToken: "old", deviceId: "old-device" } });
+    const twitch = { authToken: "android", clientId: "client" };
+    importCredentials(dir, await writeExport({ twitch, kick: { sessionToken: "kk" } }), {});
+    expect(await storedAccounts()).toEqual([
+      { id: "twitch", platform: "twitch", credentials: twitch },
+      { id: "kick", platform: "kick", credentials: { sessionToken: "kk" } },
+    ]);
+  });
+
+  it("leaves a platform the export has no sign-in for as it was", async () => {
+    signIn(dir, { twitch: { authToken: "keep" } });
+    const blob = await writeExport({ twitch: { deviceId: "d" }, kick: { sessionToken: "kk" } });
+    importCredentials(dir, blob, {});
+    expect(loadFarmCredentials(dir, {})).toMatchObject({
+      twitch: { authToken: "keep" },
+      kick: { sessionToken: "kk" },
+    });
+    expect(loadFarmCredentials(dir, {}).twitch?.deviceId).toBeUndefined();
+  });
+
+  it("refuses a credential that is not text, which would spoil the file", async () => {
+    const blob = await writeExport({ kick: { sessionToken: 123 } });
+    expect(() => importCredentials(dir, blob, {})).toThrow(/not text/);
+    expect(readAccounts(dir, {})).toEqual({ accounts: [], lookupFailed: false });
+  });
+
+  it("does not write over a credentials file it cannot use", async () => {
+    const path = join(dir, "credentials.json");
+    await writeFile(path, "{broken");
+    const blob = await writeExport({ kick: { sessionToken: "kk" } });
+    expect(() => importCredentials(dir, blob, {})).toThrow(path);
+    expect(await readFile(path, "utf8")).toBe("{broken");
+  });
+
   it("loads a rotated Kasada cookie even when an old environment seed is present", () => {
-    saveCredentials(dir, { twitch: { kasadaSessionCookie: "rotated-seed" } });
+    signIn(dir, { twitch: { kasadaSessionCookie: "rotated-seed" } });
     expect(
-      loadCredentials(dir, { SA_TWITCH_KASADA_SESSION_COOKIE: "stale-seed" }).twitch
+      loadFarmCredentials(dir, { SA_TWITCH_KASADA_SESSION_COOKIE: "stale-seed" }).twitch
         ?.kasadaSessionCookie,
     ).toBe("rotated-seed");
   });
@@ -57,7 +131,7 @@ describe("importCredentials", () => {
       }),
     );
     const result = importCredentials(dir, blob);
-    const creds = loadCredentials(dir, {});
+    const creds = loadFarmCredentials(dir, {});
     expect(result.ignoredTwitch).toBe(false);
     expect(creds.twitch).toEqual({
       authToken: "web-token",
@@ -77,7 +151,7 @@ describe("importCredentials", () => {
       }),
     );
     const result = importCredentials(dir, blob);
-    const creds = loadCredentials(dir, {});
+    const creds = loadFarmCredentials(dir, {});
     expect(creds.twitch?.authToken).toBeUndefined();
     expect(creds.kick?.sessionToken).toBe("kk");
     expect(result.ignoredTwitch).toBe(true);
@@ -252,6 +326,49 @@ describe("twitch device-flow polling", () => {
   });
 });
 
+describe("the device login commands", () => {
+  it("store the Twitch token in place of the whole earlier sign-in", async () => {
+    signIn(dir, {
+      twitch: { authToken: "old", deviceId: "old-device", kasadaSessionCookie: "old-cookie" },
+    });
+    const device = { device_code: "d", user_code: "u", verification_uri: "v" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.endsWith("/device")
+            ? { ...device, interval: 0, expires_in: 300 }
+            : { access_token: "device-token" },
+        ),
+      ),
+    );
+    await twitchDeviceLogin(dir, silentLogger, "client");
+    expect(await storedAccounts()).toEqual([
+      {
+        id: "twitch",
+        platform: "twitch",
+        credentials: { authToken: "device-token", clientId: "client" },
+      },
+    ]);
+  });
+
+  it("store the Kick token under the id free when it arrives", async () => {
+    signIn(dir, { kick: { sessionToken: "old" } });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    impersonatedFetch.mockImplementation(async () => {
+      // The account is removed while the user approves the link.
+      removeAccount(dir, "kick");
+      return { status: 200, body: JSON.stringify({ token: "kick-token" }) };
+    });
+    const login = kickDeviceLogin(dir, silentLogger);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await login;
+    expect(await storedAccounts()).toEqual([
+      { id: "kick-2", platform: "kick", credentials: { sessionToken: "kick-token" } },
+    ]);
+  });
+});
+
 describe("twitch browser login", () => {
   const ANDROID = "kd1unb4b3q4t58fwlpcbzcbnm76a8fp";
   const lines: string[] = [];
@@ -313,7 +430,7 @@ describe("twitch browser login", () => {
   });
 
   it("saves the token with the Android client and drops leftovers of a web import", async () => {
-    saveCredentials(dir, {
+    signIn(dir, {
       twitch: {
         authToken: "old-web",
         clientId: "kimne78kx3ncx6brgo4mv6wki5h1ko",
@@ -331,9 +448,14 @@ describe("twitch browser login", () => {
       fetchImpl,
     );
 
-    const stored = loadCredentials(dir, {});
+    const stored = loadFarmCredentials(dir, {});
     expect(stored.twitch).toEqual({ authToken: "newtoken123", clientId: ANDROID });
     expect(stored.kick).toEqual({ sessionToken: "kick-token" });
+    expect(readAccounts(dir, {}).accounts[0]).toMatchObject({
+      id: "twitch",
+      userId: "1",
+      login: "someone",
+    });
     expect((fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[1]).toMatchObject({
       headers: { authorization: "OAuth newtoken123" },
     });
@@ -343,7 +465,7 @@ describe("twitch browser login", () => {
   });
 
   it("keeps the stored login when validation fails", async () => {
-    saveCredentials(dir, {
+    signIn(dir, {
       twitch: { authToken: "keep-me", clientId: "ue6666qo983tsx6so1t0vnawi233wa" },
     });
 
@@ -356,6 +478,6 @@ describe("twitch browser login", () => {
       ),
     ).rejects.toThrow(/HTTP 401/);
 
-    expect(loadCredentials(dir, {}).twitch?.authToken).toBe("keep-me");
+    expect(loadFarmCredentials(dir, {}).twitch?.authToken).toBe("keep-me");
   });
 });

@@ -23,7 +23,9 @@ import type {
   Platform,
   PlatformAuthHealth,
 } from "@lurkloot/shared/models";
-import { loadCredentials, saveCredentials, type PlatformCredentials } from "../src/authStore";
+import type { PlatformCredentials } from "../src/accountRegistry";
+import { loadFarmCredentials, refreshFarmCredentials } from "../src/farmTransport";
+import { signIn } from "./helpers/accounts";
 import { createLogger } from "../src/logger";
 import { runLoop } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings, type CliSettings } from "../src/settings";
@@ -401,11 +403,11 @@ describe("runLoop and the Twitch Hermes socket", () => {
     },
     { name: "web to Android", initial: WEB, next: ANDROID, userId: "123" },
   ])("follows the new credentials on reload ($name)", async ({ initial, next, userId }) => {
-    saveCredentials(dir, initial);
-    const creds = loadCredentials(dir, {});
+    signIn(dir, initial);
+    const creds = loadFarmCredentials(dir, {});
     const { transport, sockets } = hermesTransport(creds);
     const { controller } = controllerFor(
-      createCredentialRefreshingTransport(transport, creds, dir, {}),
+      createCredentialRefreshingTransport(transport, () => refreshFarmCredentials(creds, dir, {})),
     );
     try {
       await controller.tick(["twitch"]);
@@ -415,7 +417,7 @@ describe("runLoop and the Twitch Hermes socket", () => {
       original.respondToSubscription("community-points-user-v1.");
       await controller.tick(["twitch"]);
       expect(sockets).toHaveLength(1);
-      saveCredentials(dir, next);
+      signIn(dir, next);
       await controller.tick(["twitch"]);
       expect(sockets).toHaveLength(2);
       expect(original.readyState).toBe(WebSocket.CLOSED);

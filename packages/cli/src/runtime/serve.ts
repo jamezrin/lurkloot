@@ -4,7 +4,7 @@ import type { DiagnosticRecord } from "@lurkloot/shared/diagnostics";
 import { exportCliDiagnostics } from "./diagnostics";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { EngineSettings, Platform } from "@lurkloot/shared/models";
-import type { LocalCredentialHealth } from "../authStore";
+import type { LocalCredentialHealth } from "../accountRegistry";
 import { createCliSettingsStore } from "../settingsStore";
 import { CLI_VERSION } from "../version";
 import { errorMessage } from "@lurkloot/shared/errors";

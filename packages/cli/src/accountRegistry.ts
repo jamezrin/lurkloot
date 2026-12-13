@@ -71,7 +71,7 @@ interface Registry {
   accounts: AccountRecord[];
 }
 
-export const CREDENTIALS_FILE = "credentials.json";
+const CREDENTIALS_FILE = "credentials.json";
 const VERSION = 2;
 const TEMPORARY_FILE = /^\.credentials\.json\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
 // A write takes far less, so an older temporary file was left by a crash.
@@ -111,6 +111,12 @@ export function farmAccounts(
     accounts.push({ id: nextId(registry, platform), platform, recorded: false });
   }
   return { accounts: accounts.sort(byPlatformAndNumber), lookupFailed };
+}
+
+// Throws when the file cannot be used, with a message that names it and says
+// why. For commands that must stop instead of reporting a failed lookup.
+export function assertAccountsReadable(authDir: string): void {
+  readRegistry(authDir);
 }
 
 // The platform's first account, else the next id, which no account ever had.
@@ -284,7 +290,7 @@ export interface LocalCredentialHealth {
 // session: absent credentials map to missing_credentials, an unreadable store
 // maps to the transient credential_lookup_failed, and a present credential
 // stays "checking" until a live probe (adapter.checkAuthHealth) confirms it.
-export function credentialHealth(
+function credentialHealth(
   platform: Platform,
   stored: PlatformCredentials,
   lookupFailed: boolean,
@@ -318,10 +324,7 @@ export function credentialAvailabilityOf(health: LocalCredentialHealth): Credent
 
 // Layers the SA_* variables over stored credentials, so Docker secrets and CI
 // win over the file.
-export function withEnvironment(
-  stored: PlatformCredentials,
-  env: NodeJS.ProcessEnv,
-): PlatformCredentials {
+function withEnvironment(stored: PlatformCredentials, env: NodeJS.ProcessEnv): PlatformCredentials {
   return {
     twitch: {
       authToken: env.SA_TWITCH_AUTH_TOKEN ?? stored.twitch?.authToken,

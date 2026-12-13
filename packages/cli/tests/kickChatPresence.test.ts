@@ -9,7 +9,7 @@ import type { WebSocketLike } from "@lurkloot/core/webSocket";
 import type { ChannelCandidate, DropCampaign } from "@lurkloot/shared/models";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ClientOptions } from "ws";
-import { describeCredentialHealth } from "../src/authStore";
+import { farmCredentialHealth, refreshFarmCredentials } from "../src/farmTransport";
 import { createLogger } from "../src/logger";
 import { type FarmingController, runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
@@ -148,13 +148,13 @@ async function refreshingImpersonate(client: CycleTlsClient) {
   const transport = await createImpersonateTransport(creds, ENABLED, {
     initClient: async () => client,
   });
-  return createCredentialRefreshingTransport(transport, creds, "/unused", {
-    SA_KICK_SESSION_TOKEN: "example-token",
-  });
+  return createCredentialRefreshingTransport(transport, () =>
+    refreshFarmCredentials(creds, "/unused", { SA_KICK_SESSION_TOKEN: "example-token" }),
+  );
 }
 
 it("does not offer a Kick chat client on HTTP", async () => {
-  const transport = await createTransport("http", {}, "/unused", ENABLED);
+  const transport = await createTransport("http", {}, ENABLED);
   try {
     expect(transport.adapters.kick.createChatPresenceClient).toBeUndefined();
     expect(transport.adapters.twitch.createChatPresenceClient).toBeDefined();
@@ -261,7 +261,7 @@ it.each([
           transport,
           binding: { host: "127.0.0.1", port: 0 },
           appRoot: null,
-          describeCredentials: () => describeCredentialHealth("/unused", {}),
+          describeCredentials: () => farmCredentialHealth("/unused", {}),
           exitWithInput: input,
         })
       : runLoop({

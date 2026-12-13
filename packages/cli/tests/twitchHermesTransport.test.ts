@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PlatformCredentials } from "../src/authStore";
+import type { PlatformCredentials } from "../src/accountRegistry";
 import { createHttpTransport } from "../src/transport/http";
 import { createImpersonateTransport } from "../src/transport/impersonate";
 import { fakeCycleTls } from "./helpers/fakeCycleTls";

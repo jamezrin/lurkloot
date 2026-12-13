@@ -31,19 +31,19 @@ import {
 } from "./notificationEnv";
 import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import {
+  accountCredentialHealth,
+  accountIdFor,
+  assertAccountsReadable,
   credentialAvailabilityOf,
-  describeCredentialHealth,
-  forgetCredentials,
   hasKickAuth,
   hasTwitchAuth,
-  loadCredentials,
-} from "./authStore";
-import {
-  createCredentialRefreshingTransport,
-  createTransport,
-  signInBackendOf,
-  type EnabledPlatforms,
-} from "./transport";
+  loadAccountCredentials,
+  readAccounts,
+  signOutAccount,
+  type Account,
+} from "./accountRegistry";
+import { createFarmTransport, farmCredentialHealth, loadFarmCredentials } from "./farmTransport";
+import { signInBackendOf, type EnabledPlatforms } from "./transport";
 import { runLoop } from "./runtime/run";
 import {
   diagnosticCredentialValues,
@@ -130,7 +130,7 @@ function statePath(stateArg: string | undefined, config: CliConfig): string {
 // so a login mid-run is used, not only noticed. Never
 // inspects browser cookies and never returns a credential value.
 function runCredentialAvailability(authDir: string, platform: Platform) {
-  return credentialAvailabilityOf(describeCredentialHealth(authDir)[platform]);
+  return credentialAvailabilityOf(farmCredentialHealth(authDir)[platform]);
 }
 
 const validateConfigCommand: CommandModule = {
@@ -241,7 +241,7 @@ const diagnosticsCommand: CommandModule = {
           const path = statePath(argv.state, config);
           const secrets = [
             process.env[SERVE_TOKEN_ENV]?.trim(),
-            ...diagnosticCredentialValues(loadCredentials(config.authDir)),
+            ...diagnosticCredentialValues(loadFarmCredentials(config.authDir)),
             ...notificationSecrets(config.settings.notifications),
             ...notificationEnvSecrets(),
           ];
@@ -295,9 +295,8 @@ const discoverCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const creds = loadCredentials(config.authDir);
     const enabled = enabledPlatforms(config);
-    const handle = await createTransport(transport, creds, config.authDir, enabled);
+    const { handle } = await createFarmTransport(transport, config.authDir, enabled, logger);
     try {
       for (const platform of PLATFORMS) {
         if (!enabled[platform]) {
@@ -347,13 +346,11 @@ const runCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const creds = loadCredentials(config.authDir);
-    // The store is reloaded before each adapter is built, so a login or logout
-    // made while this runs reaches the engine without a restart.
-    const handle = createCredentialRefreshingTransport(
-      await createTransport(transport, creds, config.authDir, enabledPlatforms(config)),
-      creds,
+    const { handle, credentials } = await createFarmTransport(
+      transport,
       config.authDir,
+      enabledPlatforms(config),
+      logger,
     );
     await runLoop({
       notificationEnv,
@@ -366,7 +363,7 @@ const runCommand: CommandModule = {
       once: Boolean(argv.once),
       diagnosticSecrets: () => [
         process.env[SERVE_TOKEN_ENV]?.trim(),
-        ...diagnosticCredentialValues(creds),
+        ...diagnosticCredentialValues(credentials),
         ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
       checkCredentialAvailability: async (platform) =>
@@ -438,13 +435,11 @@ const serveCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const creds = loadCredentials(config.authDir);
-    // The store is reloaded before each adapter is built, so a login or logout
-    // made while this runs reaches the engine without a restart.
-    const handle = createCredentialRefreshingTransport(
-      await createTransport(transport, creds, config.authDir, enabledPlatforms(config)),
-      creds,
+    const { handle, credentials } = await createFarmTransport(
+      transport,
       config.authDir,
+      enabledPlatforms(config),
+      logger,
     );
     await serveLoop({
       binding,
@@ -457,11 +452,11 @@ const serveCommand: CommandModule = {
       checkCredentialAvailability: async (platform) =>
         runCredentialAvailability(config.authDir, platform),
       diagnosticSecrets: () => [
-        ...diagnosticCredentialValues(creds),
+        ...diagnosticCredentialValues(credentials),
         ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
       notificationEnv,
-      describeCredentials: () => describeCredentialHealth(config.authDir),
+      describeCredentials: () => farmCredentialHealth(config.authDir),
       auth: { authDir: config.authDir, kickSignInBackend: signInBackendOf(transport) },
       serverPreferences: argv.serverPreferences === true || config.uiPreferences === "server",
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
@@ -513,17 +508,17 @@ function platformAuthCommand(platform: Platform): CommandModule {
           handler: (argv) => {
             const logger = loggerOf(argv);
             const { authDir } = configOf(argv, logger);
-            const forgotten = forgetCredentials(authDir, platform);
+            const id = accountIdFor(authDir, platform);
+            const forgotten = signOutAccount(authDir, id);
             logger.info(
               forgotten
                 ? `Forgot stored ${platform} credentials`
                 : `No stored ${platform} credentials to forget`,
               "auth",
             );
-            // The on-disk store is gone, but loadCredentials still layers SA_* env
-            // overrides on top — flag that so "logged out" is not misleading.
-            const remaining = loadCredentials(authDir);
-            if (platform === "twitch" ? hasTwitchAuth(remaining) : hasKickAuth(remaining)) {
+            // An SA_* variable still signs the account in. Say so, or "forgot"
+            // would mislead.
+            if (accountCredentialHealth(authDir, id).present) {
               logger.warn(
                 `${platform} is still authenticated via an SA_* env override; unset it to fully log out`,
                 "auth",
@@ -539,6 +534,32 @@ function platformAuthCommand(platform: Platform): CommandModule {
     handler: () => {
       /* a subcommand always runs; see demandCommand above */
     },
+  };
+}
+
+// One account as `auth status` prints it: presence, source and the shared safe
+// status and reason code, never a credential value or the platform user id.
+// "checking" means a credential is present but unverified; `run` performs the
+// live probe.
+function describeAccount(authDir: string, { id, platform, login }: Account) {
+  const creds = loadAccountCredentials(authDir, id);
+  const { source, status, reasonCode } = accountCredentialHealth(authDir, id);
+  return {
+    id,
+    platform,
+    // The stored name may not be the user an SA_* variable signs in.
+    ...(login && source !== "environment" ? { login } : {}),
+    credentials:
+      platform === "twitch"
+        ? {
+            authToken: hasTwitchAuth(creds),
+            deviceId: Boolean(creds.twitch?.deviceId),
+            kasadaSessionCookie: Boolean(creds.twitch?.kasadaSessionCookie),
+          }
+        : { sessionToken: hasKickAuth(creds) },
+    source,
+    status,
+    ...(reasonCode ? { reasonCode } : {}),
   };
 }
 
@@ -577,38 +598,15 @@ const authCommand: CommandModule = {
       .command(platformAuthCommand("kick"))
       .command({
         command: "status",
-        describe: "Report which credentials are available",
+        describe: "List the accounts and which credentials each has",
         handler: (argv) => {
           const logger = loggerOf(argv);
           const { authDir } = configOf(argv, logger);
-          const creds = loadCredentials(authDir);
-          const health = describeCredentialHealth(authDir);
-          // Reports presence, source, and the shared safe status/reason code — never
-          // the credential values themselves. "checking" here means a credential is
-          // present but unverified; `run` performs the live probe.
-          process.stdout.write(
-            `${JSON.stringify(
-              {
-                authDir,
-                twitch: {
-                  authToken: hasTwitchAuth(creds),
-                  deviceId: Boolean(creds.twitch?.deviceId),
-                  kasadaSessionCookie: Boolean(creds.twitch?.kasadaSessionCookie),
-                  source: health.twitch.source,
-                  status: health.twitch.status,
-                  ...(health.twitch.reasonCode ? { reasonCode: health.twitch.reasonCode } : {}),
-                },
-                kick: {
-                  sessionToken: hasKickAuth(creds),
-                  source: health.kick.source,
-                  status: health.kick.status,
-                  ...(health.kick.reasonCode ? { reasonCode: health.kick.reasonCode } : {}),
-                },
-              },
-              null,
-              2,
-            )}\n`,
+          assertAccountsReadable(authDir);
+          const accounts = readAccounts(authDir).accounts.map((account) =>
+            describeAccount(authDir, account),
           );
+          process.stdout.write(`${JSON.stringify({ authDir, accounts }, null, 2)}\n`);
         },
       })
       .demandCommand(1, "Specify an auth subcommand (import | twitch | kick | status)")
@@ -675,9 +673,12 @@ function buildCli(argv: string[]): Argv {
     .wrap(Math.min(110, process.stdout.columns ?? 110));
 }
 
-buildCli(hideBin(process.argv))
-  .parseAsync()
-  .catch((error) => {
-    process.stderr.write(`${errorMessage(error)}\n`);
-    process.exitCode = 1;
-  });
+// Async, so an error a command throws at once is reported like a rejection.
+async function main(): Promise<void> {
+  await buildCli(hideBin(process.argv)).parseAsync();
+}
+
+main().catch((error) => {
+  process.stderr.write(`${errorMessage(error)}\n`);
+  process.exitCode = 1;
+});

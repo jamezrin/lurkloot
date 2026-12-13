@@ -11,7 +11,12 @@ import type {
   SessionView,
 } from "@lurkloot/shared/controlPlane";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { describeCredentialHealth, forgetCredentials, saveCredentials } from "../authStore";
+import {
+  accountCredentialHealth,
+  accountIdFor,
+  signInAccount,
+  signOutAccount,
+} from "../accountRegistry";
 import {
   DeviceLoginExpiredError,
   waitForDeviceApproval,
@@ -22,6 +27,7 @@ import { startKickDeviceLogin } from "../auth/kickDeviceFlow";
 import type { ImpersonationBackend } from "../transport/impersonation";
 import {
   completeTwitchBrowserLogin,
+  SignInNotSavedError,
   TWITCH_BROWSER_LOGIN_REDIRECT_URI,
   TwitchRedirectError,
   TwitchTokenRejectedError,
@@ -41,6 +47,7 @@ import { RequestError, type ControlPlaneRoute } from "./controlPlane";
 const PLATFORM_LABEL: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
 // The redirect address is a URL; anything longer is not one.
 const MAX_ADDRESS_LENGTH = 8 * 1024;
+const SIGN_IN_NOT_SAVED = "The sign-in could not be saved; the log says why";
 
 export interface AuthFlowsOptions {
   authDir: string;
@@ -93,7 +100,14 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   };
 
   const environmentOverride = (platform: Platform) =>
-    describeCredentialHealth(authDir, env)[platform].source === "environment";
+    // The SA_* variables belong to the account with the bare id.
+    accountCredentialHealth(authDir, platform, env).source === "environment";
+
+  // The cause names a file on the host, so it goes to the log only.
+  const storeError = (message: string, error: unknown): RequestError => {
+    logger.error(errorMessage(error), "serve");
+    return new RequestError(500, "internal_error", message);
+  };
 
   const changed = (platform: Platform) => {
     try {
@@ -133,7 +147,14 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         finish(record, "cancelled");
         return;
       }
-      saveCredentials(authDir, flow.credentials(token));
+      try {
+        // The account is looked up now, not when the flow started: it may have
+        // been removed since.
+        const id = accountIdFor(authDir, platform, env);
+        signInAccount(authDir, id, platform, flow.credentials(token), undefined, env);
+      } catch (error) {
+        throw storeError(SIGN_IN_NOT_SAVED, error);
+      }
       finish(record, "approved");
       logger.info(`${PLATFORM_LABEL[platform]} device login complete; token saved`, "serve");
       changed(platform);
@@ -236,12 +257,13 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         throw new RequestError(400, "invalid_redirect", "That is not a Twitch redirect address");
       let validated: Awaited<ReturnType<typeof completeTwitchBrowserLogin>>;
       try {
-        validated = await completeTwitchBrowserLogin(authDir, address, options.fetchImpl);
+        validated = await completeTwitchBrowserLogin(authDir, address, options.fetchImpl, env);
       } catch (error) {
         if (error instanceof TwitchRedirectError)
           throw new RequestError(400, "invalid_redirect", error.message);
         if (error instanceof TwitchTokenRejectedError)
           throw new RequestError(422, "login_rejected", error.message);
+        if (error instanceof SignInNotSavedError) throw storeError(SIGN_IN_NOT_SAVED, error);
         logger.warn(`Twitch browser login: ${errorMessage(error)}`, "serve");
         throw new RequestError(
           502,
@@ -263,7 +285,12 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
 
     async logout(platform) {
       await cancel(platform);
-      const forgotten = forgetCredentials(authDir, platform);
+      let forgotten: boolean;
+      try {
+        forgotten = signOutAccount(authDir, accountIdFor(authDir, platform, env));
+      } catch (error) {
+        throw storeError("The stored sign-in could not be removed; the log says why", error);
+      }
       logger.info(
         forgotten
           ? `Forgot stored ${platform} credentials`

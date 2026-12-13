@@ -23,7 +23,7 @@ import {
   NOTIFICATION_CHANNEL_IDS,
   type NotificationChannelId,
 } from "@lurkloot/shared/notificationChannels";
-import type { LocalCredentialHealth } from "../authStore";
+import type { LocalCredentialHealth } from "../accountRegistry";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
