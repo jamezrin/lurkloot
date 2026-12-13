@@ -22,5 +22,6 @@ jobs:
     uses: ./.github/workflows/build-docker.yml
     with:
       image_tag: develop
+      require_head_of: develop
       artifact_prefix: develop-docker-${{ github.run_id }}-${{ github.run_attempt }}
       push: true

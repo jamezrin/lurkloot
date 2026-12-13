@@ -18,6 +18,10 @@ on:
         description: Space-separated moving tags to point at the same pushed image
         type: string
         default: ""
+      require_head_of:
+        description: Branch the built commit must still be the head of when it is pushed
+        type: string
+        default: ""
       artifact_prefix:
         type: string
         default: docker-digest
@@ -112,6 +116,19 @@ jobs:
       image_tag: ${{ steps.publish.outputs.image_tag }}
       image_digest: ${{ steps.publish.outputs.image_digest }}
     steps:
+      # Re-running an older run keeps its commit, and would move a branch's tag back to it.
+      - name: Refuse to publish a superseded commit
+        if: inputs.require_head_of != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.require_head_of }}
+          SHA: ${{ inputs.ref || github.sha }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" --jq .object.sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::$BRANCH is at $head, so $SHA is superseded and is not published"
+            exit 1
+          fi
       - uses: actions/download-artifact@v8
         with:
           pattern: ${{ inputs.artifact_prefix }}-oci-*
