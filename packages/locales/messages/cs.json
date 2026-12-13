@@ -420,7 +420,7 @@
     "message": "Twitch Extensions"
   },
   "tourExtensionsBody": {
-    "message": "Některé hry rozdávají odměny přes Twitch Extensions, například NoPixel. Zapněte každou z nich, aby se farmily i tyto odměny."
+    "message": "Některé hry rozdávají odměny přes Twitch Extensions, například NoPixel. Zapněte každou z nich, aby se farmily i tyto odměny. V postranním panelu zůstanou jen ty, které zapnete."
   },
   "tourKickProgressTitle": {
     "message": "Vaše úroveň na Kicku"
