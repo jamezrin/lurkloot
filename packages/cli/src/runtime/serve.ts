@@ -21,6 +21,8 @@ export interface ServeOptions extends Omit<RunOptions, "once" | "startHost"> {
   // The network-free credential reading `auth status` reports. Presence and
   // source only; never a credential value.
   describeCredentials: (account: Account) => LocalCredentialHealth;
+  // See AccountRoutesOptions.
+  registryAccounts?: () => readonly Account[];
   // Called with the bound address once the control plane listens (port 0 in tests).
   onListening?: (address: { host: string; port: number }) => void;
   // Enables the sign-in routes (controlPlaneAuth.ts) against this auth store.
@@ -81,6 +83,7 @@ export async function startAccountControlPlane(
     ServeOptions,
     | "binding"
     | "describeCredentials"
+    | "registryAccounts"
     | "logger"
     | "onListening"
     | "auth"
@@ -126,6 +129,7 @@ export async function startAccountControlPlane(
           supervisor,
           loadSettings: options.loadSettings,
           describeCredentials: options.describeCredentials,
+          registryAccounts: options.registryAccounts,
           deviceLogin: (platform) => flows?.deviceLogin(platform) ?? null,
           settingsWritable: options.settingsWritable ?? false,
           serverPreferences: options.preferences !== undefined,
@@ -179,6 +183,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
     configPath,
     serverPreferences,
     describeCredentials,
+    registryAccounts,
     onListening,
     auth,
     appRoot,
@@ -220,6 +225,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
         startAccountControlPlane(supervisor, {
           binding,
           describeCredentials,
+          registryAccounts,
           logger: runOptions.logger,
           ...(serverPreferences && configPath ? { preferences } : {}),
           settingsWritable: Boolean(runOptions.settingsStore?.applyPatch),

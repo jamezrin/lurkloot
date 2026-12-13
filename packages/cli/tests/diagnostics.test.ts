@@ -502,6 +502,89 @@ describe("diagnostics export per account", () => {
     expect(result.warnings[0]).toMatch(/could not all be removed/);
   });
 
+  it.each(["json", "sqlite"] as const)(
+    "reports never-seeded old documents when the registry is unreadable (%s)",
+    async (backend) => {
+      await writeOld(backend);
+      const storage = await openRuntimeReader(backend, statePath, join(dir, "config.json"));
+      const run = (accounts: Account[], accountId?: string) =>
+        exportAccountDiagnostics({
+          reading: { accounts, lookupFailed: true, failure: "broken" },
+          storage,
+          removedAt: () => undefined,
+          settings,
+          secrets: [],
+          accountId,
+        });
+      try {
+        const none = await run([]);
+        expect(none.text).toContain("Account: twitch\n");
+        expect(none.text).toContain("Account: kick\n");
+        expect(none.text).toContain("Watching twitch");
+        expect(none.warnings[0]).toMatch(/may include an account that was removed/);
+        // An SA_* Twitch account alone: Kick's name still goes.
+        const only = await run([account("twitch")]);
+        expect(only.text.split("Account: kick")[0]).not.toContain("kick said");
+        for (const name of ["nightowl", "kickslug", "4711", "99"])
+          expect(only.text.toLowerCase()).not.toContain(name);
+        const failure = await run([], "nope").catch((e) => e);
+        expect(failure).toBeInstanceOf(UnknownDiagnosticsAccountError);
+        expect(failure.warnings).toHaveLength(1);
+      } finally {
+        await storage.close();
+      }
+    },
+  );
+
+  it("covers a signed-out platform that still has old documents", async () => {
+    await writeOld("json");
+    const { text } = await exportWith("json", [owl]);
+    expect(text).toContain("Account: kick\n");
+    expect(text).toContain("kick said kick");
+  });
+
+  it("reads past any failure of the old diagnostics", async () => {
+    await writeOld("json");
+    await rm(stateSidecarPath(statePath, "diagnostics"));
+    await mkdir(stateSidecarPath(statePath, "diagnostics"));
+    const { text } = await exportWith("json", [owl]);
+    expect(text).toContain("Account: twitch\n");
+    expect(text).toContain("(no events)");
+  });
+
+  it("takes the registry's name of an account whose engine is not running", async () => {
+    const kickState = mergeSchedulerState(undefined);
+    const supervisor = fakeSupervisor(
+      async () => ({ state: kickState, settings }),
+      [{ id: "twitch", failed: true }, { id: "kick" }],
+    );
+    supervisor.accounts()[1]!.engine!.recentDiagnostics = () => [
+      row("saw nightowl", "kick") as never,
+    ];
+    const routes = (registryAccounts: () => readonly Account[]) =>
+      accountRoutes({
+        supervisor,
+        loadSettings: async () => settings,
+        describeCredentials: () => ({}) as never,
+        deviceLogin: () => null,
+        settingsWritable: false,
+        serverPreferences: false,
+        notificationEnvironmentFields: {},
+        registryAccounts,
+      });
+    const ask = async (registryAccounts: () => readonly Account[]) =>
+      (await routes(registryAccounts)[1]!.handle(
+        { type: "exportDiagnostics", platform: "kick" },
+        { id: "kick" },
+      )) as { body: { result: { report: string } } };
+    const named = await ask(() => [account("twitch", "nightowl", "4711")]);
+    expect(named.body.result.report).toContain("saw twitch");
+    const broken = await ask(() => {
+      throw new Error("unreadable");
+    });
+    expect(broken.body.result.report).toContain("saw nightowl");
+  });
+
   it("takes names out of the app's export too, from every account", async () => {
     const owlState = mergeSchedulerState(undefined);
     owlState.authHealth.twitch = { status: "healthy", login: "nightowl", accountId: "4711" };

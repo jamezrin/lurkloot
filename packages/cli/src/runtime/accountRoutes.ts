@@ -49,6 +49,10 @@ export interface AccountRoutesOptions {
   // The notification channel fields the environment sets, by channel.
   notificationEnvironmentFields: NotificationEnvironmentFields;
   diagnosticSecrets?: () => DiagnosticSecrets;
+  // The accounts as the registry holds them, names included. The supervisor's
+  // accounts have the name of one an SA_* variable signs in blanked, but the
+  // file still holds it, and an export must not print it.
+  registryAccounts?: () => readonly Account[];
 }
 
 // Its answers for an id the supervisor does not have, and for one with no
@@ -98,8 +102,8 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
   const readSnapshot = async (id: string) =>
     (await send(id, { type: "getSnapshot" })) as RuntimeSnapshot<EngineSettings>;
 
-  // The names of every account, not only the one shown: the registry's and
-  // each running engine's own authHealth.
+  // The names of every account, not only the one shown: the registry's, read
+  // now and never failing the export, and each running engine's authHealth.
   const namesOfAccounts = async (
     shownId: string,
     shown: RuntimeSnapshot<EngineSettings>,
@@ -116,8 +120,14 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
         }
       }),
     );
+    let registry: readonly Account[] = [];
+    try {
+      registry = options.registryAccounts?.() ?? [];
+    } catch {
+      // Nothing more is known of the names then.
+    }
     return knownNames(
-      entries.map(({ account }) => account),
+      [...entries.map(({ account }) => account), ...registry],
       states.flatMap((entry) => entry ?? []),
     );
   };

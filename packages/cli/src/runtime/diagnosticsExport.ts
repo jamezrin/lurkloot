@@ -4,20 +4,40 @@ import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
 import { PLATFORMS } from "@lurkloot/shared/models";
 import { pickPlatformState } from "@lurkloot/shared/platformState";
 import { isRecord } from "@lurkloot/shared/records";
-import { readMarker, readSeededAt } from "../accountSeed";
-import { type Account, type AccountsReading, platformOf } from "../accountRegistry";
-import type { DocumentStore, RuntimeReader } from "../runtimeStorage";
+import { readMarker, seededAfter } from "../accountSeed";
+import {
+  type Account,
+  type AccountsReading,
+  byPlatformAndNumber,
+  platformOf,
+} from "../accountRegistry";
+import type { RuntimeReader } from "../runtimeStorage";
 import { exportCliDiagnostics, knownNames, loadDiagnostics, parseDiagnostics } from "./diagnostics";
 
 // `lurkloot diagnostics export`: one report per account, read from what is
 // stored, without writing, creating or migrating anything.
 
-export class UnknownDiagnosticsAccountError extends Error {}
+export class UnknownDiagnosticsAccountError extends Error {
+  constructor(
+    message: string,
+    readonly warnings: readonly string[],
+  ) {
+    super(message);
+  }
+}
 
 interface AccountData {
   state: SchedulerState;
   events: DiagnosticRecord[];
   savedAt?: string;
+}
+
+// The previous version's documents, which hold both platforms. Present when
+// anything is stored, even if it cannot be read.
+interface OldDocuments {
+  present: boolean;
+  state?: SchedulerState;
+  history?: { value: unknown; savedAt: string };
 }
 
 export async function exportAccountDiagnostics(options: {
@@ -33,15 +53,17 @@ export async function exportAccountDiagnostics(options: {
   const { reading, storage, settings, secrets } = options;
   const warnings = reading.lookupFailed
     ? [
-        "The accounts could not be read, so the usernames of the accounts could not all be removed. Check the report before sharing it.",
+        "The accounts could not be read, so the usernames of the accounts could not all be removed, and the report may include an account that was removed. Check the report before sharing it.",
       ]
     : [];
-  const accounts = await coveredAccounts(options);
+  const old = await readOldDocuments(storage);
+  const accounts = await coveredAccounts(options, old);
   if (options.accountId !== undefined && !accounts.some(({ id }) => id === options.accountId)) {
     throw new UnknownDiagnosticsAccountError(
       accounts.length > 0
         ? `There is no account ${options.accountId}. The accounts are: ${accounts.map(({ id }) => id).join(", ")}`
         : `There is no account ${options.accountId}: there are no accounts`,
+      warnings,
     );
   }
   if (accounts.length === 0) {
@@ -55,13 +77,17 @@ export async function exportAccountDiagnostics(options: {
   for (const account of accounts)
     data.set(
       account.id,
-      await readAccountData(storage, account, options.removedAt(account.id), secrets),
+      await readAccountData(storage, account, options.removedAt(account.id), old, secrets),
     );
-  // Every account's names go, not only the one the report is about.
-  const names = knownNames(
-    accounts,
-    accounts.map((account) => ({ account, state: data.get(account.id)!.state })),
-  );
+  // Every name goes, not only those of the account the report is about: the
+  // covered accounts', and both platforms' in the old documents, whatever
+  // accounts they are given to.
+  const names = knownNames(accounts, [
+    ...accounts.map((account) => ({ account, state: data.get(account.id)!.state })),
+    ...(old.state
+      ? PLATFORMS.map((platform) => ({ account: { id: platform, platform }, state: old.state! }))
+      : []),
+  ]);
 
   const reports = accounts
     .filter(({ id }) => options.accountId === undefined || id === options.accountId)
@@ -80,35 +106,60 @@ export async function exportAccountDiagnostics(options: {
   return { text: reports.join("\n"), warnings };
 }
 
-// The accounts of the registry and the variables, and those with stored
-// documents that were not removed. A removed account's documents are only kept
-// if a new sign-in began them after the removal (see discardRemoved).
-async function coveredAccounts(options: {
-  reading: AccountsReading;
-  storage: RuntimeReader;
-  removedAt(id: string): string | undefined;
-}): Promise<Account[]> {
-  const accounts = [...options.reading.accounts];
-  for (const id of await options.storage.accountIds()) {
-    if (accounts.some((account) => account.id === id)) continue;
-    const removedAt = options.removedAt(id);
-    if (removedAt !== undefined && !(await isNewerThan(options.storage, id, removedAt))) continue;
-    accounts.push({ id, platform: platformOf(id), recorded: false });
+async function readOldDocuments(storage: RuntimeReader): Promise<OldDocuments> {
+  let present = false;
+  let state: SchedulerState | undefined;
+  try {
+    const stored = await storage.storedState.read();
+    present ||= stored !== undefined;
+    if (isRecord(stored?.value)) state = mergeSchedulerState(stored.value);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    present = true;
   }
-  return accounts.sort(
-    (a, b) => order(a) - order(b) || a.id.localeCompare(b.id, "en", { numeric: true }),
-  );
+  // Like a seeded account's history, one that cannot be read is an empty one.
+  let history: OldDocuments["history"];
+  try {
+    history = await storage.diagnostics.read();
+    present ||= history !== undefined;
+  } catch {
+    present = true;
+  }
+  return { present, state, history };
 }
 
-const order = ({ platform }: Account) => PLATFORMS.indexOf(platform);
-
-async function isNewerThan(
-  storage: RuntimeReader,
-  id: string,
-  removedAt: string,
-): Promise<boolean> {
-  const seededAt = await readSeededAt(storage.account(id).seeded);
-  return seededAt !== undefined && seededAt >= Date.parse(removedAt);
+// The accounts of the registry and the variables, and those with stored
+// documents that were not removed. A removed account's documents are only kept
+// if a new sign-in began them after the removal (see discardRemoved). A
+// platform with no account `run` would seed (a signed-out stand-in, or any
+// platform when the registry cannot be read) is covered while the old documents
+// are there for it.
+async function coveredAccounts(
+  options: {
+    reading: AccountsReading;
+    storage: RuntimeReader;
+    removedAt(id: string): string | undefined;
+  },
+  old: OldDocuments,
+): Promise<Account[]> {
+  const { storage, removedAt } = options;
+  const accounts = [...options.reading.accounts];
+  const survives = async (id: string) => {
+    const removed = removedAt(id);
+    return removed === undefined || (await seededAfter(storage.account(id).seeded, removed));
+  };
+  for (const id of await storage.accountIds()) {
+    if (accounts.some((account) => account.id === id) || !(await survives(id))) continue;
+    accounts.push({ id, platform: platformOf(id), recorded: false });
+  }
+  if (old.present) {
+    for (const platform of PLATFORMS) {
+      if (accounts.some(({ id }) => id === platform) || removedAt(platform) !== undefined) continue;
+      if ((await readMarker(storage.account(platform).seeded)) !== "missing") continue;
+      accounts.push({ id: platform, platform, recorded: false });
+    }
+  }
+  return accounts.sort(byPlatformAndNumber);
 }
 
 // The rules of seedAccount, without its writes: an account that was seeded has
@@ -119,40 +170,35 @@ async function readAccountData(
   storage: RuntimeReader,
   { id, platform }: Account,
   removedAt: string | undefined,
+  old: OldDocuments,
   secrets: DiagnosticSecrets,
 ): Promise<AccountData> {
   const own = storage.account(id);
   const empty: AccountData = { state: mergeSchedulerState(undefined), events: [] };
   if ((await readMarker(own.seeded)) !== "missing") {
-    if (removedAt !== undefined && !(await isNewerThan(storage, id, removedAt))) return empty;
+    if (removedAt !== undefined && !(await seededAfter(own.seeded, removedAt))) return empty;
     return {
       state: await own.state.load().catch(syntaxErrorAs(empty.state)),
       ...(await loadDiagnostics(own.diagnostics, secrets)),
     };
   }
   if (id !== platform || removedAt !== undefined) return empty;
-  const oldState = await storage.storedState.read().catch(syntaxErrorAs(undefined));
-  const oldHistory = await storage.diagnostics.read().catch(syntaxErrorAs(undefined));
   return {
-    state: isRecord(oldState?.value)
-      ? pickPlatformState(mergeSchedulerState(oldState.value), platform, empty.state)
-      : empty.state,
-    events: readOld(oldHistory, platform, secrets),
-    savedAt: oldHistory?.savedAt,
+    state: old.state ? pickPlatformState(old.state, platform, empty.state) : empty.state,
+    events: old.history ? readOld(old.history.value, platform, secrets) : [],
+    savedAt: old.history?.savedAt,
   };
 }
 
 function readOld(
-  stored: Awaited<ReturnType<DocumentStore["read"]>>,
+  value: unknown,
   platform: Account["platform"],
   secrets: DiagnosticSecrets,
 ): DiagnosticRecord[] {
-  if (!stored) return [];
   try {
-    return parseDiagnostics(stored.value, secrets, platform);
-  } catch (error) {
-    if (error instanceof SyntaxError) return [];
-    throw error;
+    return parseDiagnostics(value, secrets, platform);
+  } catch {
+    return [];
   }
 }
 

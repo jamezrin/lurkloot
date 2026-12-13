@@ -815,6 +815,56 @@ describe("config export/import", () => {
   });
 });
 
+it("exports diagnostics per account in the bundled CLI and writes nothing beside the state", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
+  try {
+    const configPath = join(dir, "config.json");
+    const statePath = join(dir, "state.json");
+    writeFileSync(configPath, JSON.stringify({ transport: "http" }));
+    signIn(join(dir, "auth"), {
+      twitch: { authToken: "test-auth-1", deviceId: "test-device-1" },
+      kick: { sessionToken: "test-session-1" },
+    });
+    writeFileSync(
+      `${statePath}.diagnostics.json`,
+      JSON.stringify([
+        {
+          id: "1",
+          at: "2026-11-19T00:00:00.000Z",
+          category: "diagnostic",
+          level: "info",
+          message: "Old line",
+        },
+      ]),
+    );
+    const listing = () => readdirSync(dir).sort();
+    const before = listing();
+    const args = ["diagnostics", "export", "--state", statePath];
+
+    const both = runCli(configPath, args);
+    expect(both.status, both.stderr).toBe(0);
+    expect(both.stdout).toMatch(/Account: twitch\n[\s\S]*Account: kick\n/);
+
+    const one = runCli(configPath, [...args, "--account", "kick"]);
+    expect(one.status, one.stderr).toBe(0);
+    expect(one.stdout).toContain("Account: kick\n");
+    expect(one.stdout).not.toContain("Account: twitch");
+
+    const unknown = runCli(configPath, [...args, "--account", "nope"]);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stdout).toBe("");
+    expect(unknown.stderr).toContain("There is no account nope. The accounts are: twitch, kick");
+
+    const out = join(dir, "report.txt");
+    const written = runCli(configPath, [...args, "--out", out]);
+    expect(written.status, written.stderr).toBe(0);
+    expect(readFileSync(out, "utf8")).toMatch(/Account: twitch\n[\s\S]*Account: kick\n/);
+    expect(listing()).toEqual([...before, "report.txt"].sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 it("exports redacted diagnostics from a custom state path in the bundled CLI", async () => {
   const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
   try {

@@ -47,9 +47,7 @@ export async function readMarker(
 
 // When the marker says the copy finished. Undefined for a marker that is
 // missing or damaged.
-export async function readSeededAt(
-  seeded: Pick<DocumentStore, "read">,
-): Promise<number | undefined> {
+async function readSeededAt(seeded: Pick<DocumentStore, "read">): Promise<number | undefined> {
   let value: unknown;
   try {
     value = (await seeded.read())?.value;
@@ -58,6 +56,16 @@ export async function readSeededAt(
   }
   const time = isRecord(value) && typeof value.at === "string" ? Date.parse(value.at) : Number.NaN;
   return Number.isNaN(time) ? undefined : time;
+}
+
+// Whether the account's documents were begun after it was removed, so they are
+// the new sign-in's and not those the removal left behind.
+export async function seededAfter(
+  seeded: Pick<DocumentStore, "read">,
+  removedAt: string,
+): Promise<boolean> {
+  const seededAt = await readSeededAt(seeded);
+  return seededAt !== undefined && seededAt >= Date.parse(removedAt);
 }
 
 async function copyOldDocuments(

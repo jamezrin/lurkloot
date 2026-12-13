@@ -333,6 +333,7 @@ const diagnosticsCommand: CommandModule = {
             });
           } catch (error) {
             if (!(error instanceof UnknownDiagnosticsAccountError)) throw error;
+            for (const warning of error.warnings) process.stderr.write(`${warning}\n`);
             refuseToStart(error);
             return;
           } finally {
@@ -510,6 +511,7 @@ const serveCommand: CommandModule = {
       ],
       notificationEnv,
       describeCredentials: ({ id }) => accountCredentialHealth(config.authDir, id),
+      registryAccounts: () => readAccounts(config.authDir).accounts,
       auth: { authDir: config.authDir, kickSignInBackend: signInBackendOf(transport) },
       serverPreferences: argv.serverPreferences === true || config.uiPreferences === "server",
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),

@@ -3,7 +3,7 @@ import { errorMessage } from "@lurkloot/shared/errors";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
 import type { Account, AccountsReading, CheckedIdentity } from "../accountRegistry";
-import { readSeededAt, seedAccount } from "../accountSeed";
+import { seededAfter, seedAccount } from "../accountSeed";
 import type { Logger } from "../logger";
 import type { AccountDocuments, RuntimeStorage } from "../runtimeStorage";
 import type { AccountEngine, FarmingController } from "./accountEngine";
@@ -146,8 +146,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
   // no engine.
   async function discardRemoved(id: string, removedAt: string | undefined): Promise<void> {
     if (removedAt === undefined) return;
-    const seededAt = await readSeededAt(storage.account(id).seeded);
-    if (seededAt === undefined || seededAt < Date.parse(removedAt)) await storage.removeAccount(id);
+    if (!(await seededAfter(storage.account(id).seeded, removedAt)))
+      await storage.removeAccount(id);
   }
 
   // When the id was removed, if ever. A failed lookup reads as "never", and an

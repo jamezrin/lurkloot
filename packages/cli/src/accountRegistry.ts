@@ -449,7 +449,7 @@ function nextId(registry: Registry, platform: Platform): string {
   return number === 1 ? platform : `${platform}-${number}`;
 }
 
-function byPlatformAndNumber(a: { id: string }, b: { id: string }): number {
+export function byPlatformAndNumber(a: { id: string }, b: { id: string }): number {
   const [left, right] = [parseId(a.id), parseId(b.id)];
   if (!left || !right) return 0;
   return (
