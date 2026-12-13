@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Continuar"
   },
+  "appSignInTitle": {
+    "message": "Entrar no Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Digite a senha deste Lurkloot. Este navegador continua conectado até você sair."
+  },
+  "appPasswordLabel": {
+    "message": "Senha"
+  },
+  "appSignInSubmit": {
+    "message": "Entrar"
+  },
+  "appSignInWrongPassword": {
+    "message": "Senha incorreta."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Senhas erradas demais. Tente de novo em $1 segundos."
+  },
+  "appSignInUseToken": {
+    "message": "Usar o token de acesso"
+  },
+  "appSignInUsePassword": {
+    "message": "Entrar com a senha"
+  },
+  "appSetupTitle": {
+    "message": "Criar uma senha"
+  },
+  "appSetupBody": {
+    "message": "Cole o token de acesso uma vez (LURKLOOT_SERVE_TOKEN no .env) e escolha uma senha. Depois disso, esta página pede a senha, e este navegador continua conectado."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nova senha"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Repita a senha"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Senha atual"
+  },
+  "appPasswordLength": {
+    "message": "Use de $1 a $2 caracteres."
+  },
+  "appPasswordMismatch": {
+    "message": "As duas senhas não são iguais."
+  },
+  "appSetupSubmit": {
+    "message": "Criar senha"
+  },
+  "appWebSignInTitle": {
+    "message": "Login para esta página"
+  },
+  "appWebSignInBody": {
+    "message": "Esta página pede uma senha, e cada navegador continua conectado até sair. Trocar a senha desconecta todos os outros navegadores."
+  },
+  "appWebSignInNoPassword": {
+    "message": "Esta página ainda não tem senha, então pede o token de acesso. Crie uma senha para entrar com ela."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Trocar senha"
+  },
+  "appPasswordChanged": {
+    "message": "Senha alterada. Todos os outros navegadores foram desconectados."
+  },
+  "appPasswordCreated": {
+    "message": "Senha criada. A partir de agora, entre com ela."
+  },
+  "appWebSignOut": {
+    "message": "Sair"
+  },
   "watchPauseTitle": {
     "message": "Pausa diária de visualização"
   },

@@ -24,6 +24,7 @@ import type { DocumentStore } from "../runtimeStorage";
 import { preferenceRoutes } from "./preferences";
 import { defaultAppRoot } from "./appAssets";
 import { createAuthFlows, createAuthRoutes, type AuthFlowsOptions } from "./controlPlaneAuth";
+import { createWebLogin } from "./webLogin";
 import { runLoop, type FarmingController, type FarmingHost, type RunOptions } from "./run";
 import { environmentManagedFields } from "../notificationEnv";
 
@@ -170,6 +171,12 @@ export async function startControllerControlPlane(
         ...(options.preferences ? preferenceRoutes(options.preferences) : []),
       ],
       ...(appRoot ? { appRoot } : {}),
+      // The password lives beside the CLI's own sign-ins, in its private store.
+      ...(options.auth && options.binding.token
+        ? {
+            webLogin: createWebLogin({ authDir: options.auth.authDir, port: options.binding.port }),
+          }
+        : {}),
     });
   } catch (error) {
     await flows?.close();

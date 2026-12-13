@@ -835,11 +835,27 @@ restart. `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the
 
 The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETWORKS` or
 `LURKLOOT_SERVE_INSECURE` is set; a token, when set, is required on every request that does not come
-from a trusted network; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
+from a trusted network or carry a session cookie of the app's own sign-in; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and `GET /v1/session` is assembled from named fields of the snapshot's auth
 health and the credential store's presence reading, never by spreading objects, so it carries no
 account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
+
+The app's own sign-in (`src/runtime/webLogin.ts`) lets a browser in without handing it the token.
+It exists only when a token is set and serve has an auth directory. `POST /v1/login/setup` sets the
+first password and needs the bearer token; `POST /v1/login` checks the password; `POST
+/v1/login/password` changes it, with the current password unless the caller holds the token, which
+is how a forgotten one is replaced; `POST /v1/logout` clears the cookie; `GET /v1/login` says
+whether a password is set. These answer before the access check, behind the Host and Origin checks.
+`web-login.json` in the auth directory keeps a scrypt hash (N=2^14, r=8, p=1, 16-byte salt) and the
+key that signs session cookies, never the password; a file that does not parse counts as no password,
+so the token can set one. A session cookie is `<issued>.<HMAC-SHA256>`, `HttpOnly`,
+`SameSite=Strict`, named by port so two servers on one host keep apart, and not `Secure`, since serve
+is plain HTTP. It has no expiry or idle timeout: the server re-sends it once it is a week old,
+whenever the browser next calls, so the browser's own cookie cap (400 days) is never reached.
+Changing the password draws a new signing key, which signs out every browser. Five wrong passwords
+from one address are free; then that address waits 30 s, doubling to 15 minutes, until a success.
+`packages/cli/tests/serveWebLogin.test.ts` covers it.
 
 Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
 in `controlPlane.ts` decides, from three things: the socket peer's address is in the list, no
@@ -2391,9 +2407,15 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each
 `RuntimeMessage` to `/v1/session/messages` and returns its `result`, and the Accounts view
-(`src/accounts.tsx`) drives the sign-in routes. On a 401 the client asks for the access token once,
-through one shared prompt however many requests are waiting, keeps it in `sessionStorage` and sends
-it as `Authorization: Bearer`; a refused token is cleared and asked for again. Typed errors become
+(`src/accounts.tsx`) drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
+sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
+`src/signIn.tsx`). With a password set it asks for that; without one, for the access token and a new
+password; where serve offers no sign-in, for the token alone, which it keeps in `sessionStorage` and
+sends as `Authorization: Bearer` (a refused token is cleared and asked for again). Every request is
+sent with `credentials: "same-origin"`, so the session cookie rides along. Another 401, such as
+`wrong_password`, is the caller's to show and never opens the prompt. The Accounts page's
+`WebSignInCard` changes or creates the password and signs the browser out; the desktop app, let in
+by its launch token, does not show it. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
 connection as one warning rather than per request. An account card shows either the ways to sign in
 or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth

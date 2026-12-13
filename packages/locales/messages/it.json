@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Continua"
   },
+  "appSignInTitle": {
+    "message": "Accedi a Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Inserisci la password di questo Lurkloot. Questo browser resta connesso finché non esci."
+  },
+  "appPasswordLabel": {
+    "message": "Password"
+  },
+  "appSignInSubmit": {
+    "message": "Accedi"
+  },
+  "appSignInWrongPassword": {
+    "message": "La password non è corretta."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Troppe password errate. Riprova tra $1 secondi."
+  },
+  "appSignInUseToken": {
+    "message": "Usa invece il token di accesso"
+  },
+  "appSignInUsePassword": {
+    "message": "Accedi con la password"
+  },
+  "appSetupTitle": {
+    "message": "Crea una password"
+  },
+  "appSetupBody": {
+    "message": "Incolla il token di accesso una volta (LURKLOOT_SERVE_TOKEN in .env) e scegli una password. Dopo, questa pagina chiede la password e questo browser resta connesso."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nuova password"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Ripeti la password"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Password attuale"
+  },
+  "appPasswordLength": {
+    "message": "Usa da $1 a $2 caratteri."
+  },
+  "appPasswordMismatch": {
+    "message": "Le due password non coincidono."
+  },
+  "appSetupSubmit": {
+    "message": "Crea password"
+  },
+  "appWebSignInTitle": {
+    "message": "Accesso a questa pagina"
+  },
+  "appWebSignInBody": {
+    "message": "Questa pagina chiede una password e ogni browser resta connesso finché non esce. Cambiare la password disconnette tutti gli altri browser."
+  },
+  "appWebSignInNoPassword": {
+    "message": "Questa pagina non ha ancora una password, quindi chiede il token di accesso. Crea una password per accedere con quella."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Cambia password"
+  },
+  "appPasswordChanged": {
+    "message": "Password cambiata. Tutti gli altri browser sono disconnessi."
+  },
+  "appPasswordCreated": {
+    "message": "Password creata. Accedi con questa da ora in poi."
+  },
+  "appWebSignOut": {
+    "message": "Esci"
+  },
   "watchPauseTitle": {
     "message": "Pausa giornaliera della visione"
   },

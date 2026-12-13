@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Devam et"
   },
+  "appSignInTitle": {
+    "message": "Lurkloot'a giriş yapın"
+  },
+  "appSignInBody": {
+    "message": "Bu Lurkloot için parolayı girin. Bu tarayıcı, oturumu kapatana kadar oturumda kalır."
+  },
+  "appPasswordLabel": {
+    "message": "Parola"
+  },
+  "appSignInSubmit": {
+    "message": "Giriş yap"
+  },
+  "appSignInWrongPassword": {
+    "message": "Parola doğru değil."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Çok fazla yanlış parola girildi. $1 saniye sonra tekrar deneyin."
+  },
+  "appSignInUseToken": {
+    "message": "Bunun yerine erişim belirteci kullanın"
+  },
+  "appSignInUsePassword": {
+    "message": "Parola ile giriş yap"
+  },
+  "appSetupTitle": {
+    "message": "Parola oluşturun"
+  },
+  "appSetupBody": {
+    "message": "Erişim belirtecini bir kez yapıştırın (.env dosyasındaki LURKLOOT_SERVE_TOKEN) ve bir parola seçin. Bundan sonra bu sayfa parola ister ve bu tarayıcı oturumda kalır."
+  },
+  "appNewPasswordLabel": {
+    "message": "Yeni parola"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Parolayı tekrarlayın"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Mevcut parola"
+  },
+  "appPasswordLength": {
+    "message": "$1 ile $2 arasında karakter kullanın."
+  },
+  "appPasswordMismatch": {
+    "message": "İki parola aynı değil."
+  },
+  "appSetupSubmit": {
+    "message": "Parola oluştur"
+  },
+  "appWebSignInTitle": {
+    "message": "Bu sayfa için giriş"
+  },
+  "appWebSignInBody": {
+    "message": "Bu sayfa bir parola ister ve her tarayıcı, oturumu kapatana kadar oturumda kalır. Parolayı değiştirmek diğer tüm tarayıcıların oturumunu kapatır."
+  },
+  "appWebSignInNoPassword": {
+    "message": "Bu sayfanın henüz parolası yok, bu yüzden erişim belirtecini ister. Onun yerine parolayla giriş yapmak için bir parola oluşturun."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Parolayı değiştir"
+  },
+  "appPasswordChanged": {
+    "message": "Parola değiştirildi. Diğer tüm tarayıcıların oturumu kapatıldı."
+  },
+  "appPasswordCreated": {
+    "message": "Parola oluşturuldu. Bundan sonra onunla giriş yapın."
+  },
+  "appWebSignOut": {
+    "message": "Oturumu kapat"
+  },
   "watchPauseTitle": {
     "message": "Günlük izleme duraklatma"
   },

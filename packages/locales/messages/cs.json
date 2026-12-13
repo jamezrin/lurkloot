@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Pokračovat"
   },
+  "appSignInTitle": {
+    "message": "Přihlášení do Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Zadejte heslo k tomuto Lurkloot. Tento prohlížeč zůstane přihlášen, dokud se neodhlásíte."
+  },
+  "appPasswordLabel": {
+    "message": "Heslo"
+  },
+  "appSignInSubmit": {
+    "message": "Přihlásit"
+  },
+  "appSignInWrongPassword": {
+    "message": "Heslo není správné."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Příliš mnoho špatných hesel. Zkuste to znovu za $1 s."
+  },
+  "appSignInUseToken": {
+    "message": "Použít místo toho přístupový token"
+  },
+  "appSignInUsePassword": {
+    "message": "Přihlásit se heslem"
+  },
+  "appSetupTitle": {
+    "message": "Vytvořte heslo"
+  },
+  "appSetupBody": {
+    "message": "Vložte přístupový token jednou (LURKLOOT_SERVE_TOKEN v .env) a zvolte heslo. Poté tato stránka bude žádat heslo a tento prohlížeč zůstane přihlášen."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nové heslo"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Zopakujte heslo"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Stávající heslo"
+  },
+  "appPasswordLength": {
+    "message": "Použijte $1 až $2 znaků."
+  },
+  "appPasswordMismatch": {
+    "message": "Obě hesla se neshodují."
+  },
+  "appSetupSubmit": {
+    "message": "Vytvořit heslo"
+  },
+  "appWebSignInTitle": {
+    "message": "Přihlášení na tuto stránku"
+  },
+  "appWebSignInBody": {
+    "message": "Tato stránka žádá heslo a každý prohlížeč zůstane přihlášen, dokud se neodhlásí. Změna hesla odhlásí všechny ostatní prohlížeče."
+  },
+  "appWebSignInNoPassword": {
+    "message": "Tato stránka zatím nemá heslo, proto žádá přístupový token. Pro přihlášení vytvořte heslo."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Změnit heslo"
+  },
+  "appPasswordChanged": {
+    "message": "Heslo bylo změněno. Všechny ostatní prohlížeče byly odhlášeny."
+  },
+  "appPasswordCreated": {
+    "message": "Heslo bylo vytvořeno. Od teď se přihlašujte pomocí něj."
+  },
+  "appWebSignOut": {
+    "message": "Odhlásit"
+  },
   "watchPauseTitle": {
     "message": "Denní pauza sledování"
   },

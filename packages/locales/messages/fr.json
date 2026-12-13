@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Continuer"
   },
+  "appSignInTitle": {
+    "message": "Connexion à Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Saisissez le mot de passe de ce Lurkloot. Ce navigateur reste connecté jusqu’à ce que vous vous déconnectiez."
+  },
+  "appPasswordLabel": {
+    "message": "Mot de passe"
+  },
+  "appSignInSubmit": {
+    "message": "Se connecter"
+  },
+  "appSignInWrongPassword": {
+    "message": "Ce mot de passe n’est pas correct."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Trop de mots de passe incorrects. Réessayez dans $1 secondes."
+  },
+  "appSignInUseToken": {
+    "message": "Utiliser plutôt le jeton d’accès"
+  },
+  "appSignInUsePassword": {
+    "message": "Se connecter avec le mot de passe"
+  },
+  "appSetupTitle": {
+    "message": "Créer un mot de passe"
+  },
+  "appSetupBody": {
+    "message": "Collez le jeton d’accès une fois (LURKLOOT_SERVE_TOKEN dans .env) et choisissez un mot de passe. Ensuite, cette page demandera le mot de passe, et ce navigateur restera connecté."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nouveau mot de passe"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Répétez le mot de passe"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Mot de passe actuel"
+  },
+  "appPasswordLength": {
+    "message": "Utilisez de $1 à $2 caractères."
+  },
+  "appPasswordMismatch": {
+    "message": "Les deux mots de passe ne sont pas identiques."
+  },
+  "appSetupSubmit": {
+    "message": "Créer le mot de passe"
+  },
+  "appWebSignInTitle": {
+    "message": "Connexion à cette page"
+  },
+  "appWebSignInBody": {
+    "message": "Cette page demande un mot de passe, et chaque navigateur reste connecté jusqu’à ce qu’il se déconnecte. Modifier le mot de passe déconnecte tous les autres navigateurs."
+  },
+  "appWebSignInNoPassword": {
+    "message": "Cette page n’a pas encore de mot de passe, elle demande donc le jeton d’accès. Créez un mot de passe pour vous connecter avec à la place."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Modifier le mot de passe"
+  },
+  "appPasswordChanged": {
+    "message": "Mot de passe modifié. Tous les autres navigateurs sont déconnectés."
+  },
+  "appPasswordCreated": {
+    "message": "Mot de passe créé. Connectez-vous avec lui désormais."
+  },
+  "appWebSignOut": {
+    "message": "Se déconnecter"
+  },
   "watchPauseTitle": {
     "message": "Pause quotidienne du visionnage"
   },

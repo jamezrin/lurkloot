@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Продовжити"
   },
+  "appSignInTitle": {
+    "message": "Вхід до Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Введіть пароль для цього Lurkloot. Цей браузер залишається ввійшовши, доки ви не вийдете."
+  },
+  "appPasswordLabel": {
+    "message": "Пароль"
+  },
+  "appSignInSubmit": {
+    "message": "Увійти"
+  },
+  "appSignInWrongPassword": {
+    "message": "Пароль неправильний."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Забагато неправильних паролів. Спробуйте знову через $1 с."
+  },
+  "appSignInUseToken": {
+    "message": "Натомість використати токен доступу"
+  },
+  "appSignInUsePassword": {
+    "message": "Увійти за паролем"
+  },
+  "appSetupTitle": {
+    "message": "Створіть пароль"
+  },
+  "appSetupBody": {
+    "message": "Вставте токен доступу один раз (LURKLOOT_SERVE_TOKEN у .env) і виберіть пароль. Після цього ця сторінка запитуватиме пароль, а цей браузер залишатиметься ввійшовши."
+  },
+  "appNewPasswordLabel": {
+    "message": "Новий пароль"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Повторіть пароль"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Поточний пароль"
+  },
+  "appPasswordLength": {
+    "message": "Використовуйте від $1 до $2 символів."
+  },
+  "appPasswordMismatch": {
+    "message": "Паролі не збігаються."
+  },
+  "appSetupSubmit": {
+    "message": "Створити пароль"
+  },
+  "appWebSignInTitle": {
+    "message": "Вхід для цієї сторінки"
+  },
+  "appWebSignInBody": {
+    "message": "Ця сторінка запитує пароль, і кожен браузер залишається ввійшовши, доки не вийде. Зміна пароля виводить з системи всі інші браузери."
+  },
+  "appWebSignInNoPassword": {
+    "message": "У цієї сторінки ще немає пароля, тож вона запитує токен доступу. Створіть пароль, щоб увійти з ним."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Змінити пароль"
+  },
+  "appPasswordChanged": {
+    "message": "Пароль змінено. Усі інші браузери виведено з системи."
+  },
+  "appPasswordCreated": {
+    "message": "Пароль створено. Відтепер входьте з ним."
+  },
+  "appWebSignOut": {
+    "message": "Вийти"
+  },
   "watchPauseTitle": {
     "message": "Щоденна пауза перегляду"
   },

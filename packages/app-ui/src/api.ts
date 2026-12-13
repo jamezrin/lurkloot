@@ -73,10 +73,11 @@ export function sessionTokenStore(storage: Storage = sessionStorage): TokenStore
   };
 }
 
-// Asks the user for the access token. "required" the first time serve answers
-// 401, "rejected" when the token it was sent was refused. Resolves null when
-// the user gives up.
-export type TokenPrompt = (reason: "required" | "rejected") => Promise<string | null>;
+// Asks the user to sign in. "required" the first time serve answers 401,
+// "rejected" when the token it was sent was refused. Resolves with the token
+// to send, with no token once serve set a session cookie (the password
+// sign-in), or null when the user gives up.
+export type TokenPrompt = (reason: "required" | "rejected") => Promise<{ token?: string } | null>;
 
 export interface ControlPlaneClient {
   request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T>;
@@ -93,9 +94,9 @@ export function createControlPlaneClient(options: {
   const { tokenStore } = options;
   // Every request that meets a 401 while the prompt is open waits on this one
   // prompt, so a poll, a save and a sign-in never stack dialogs.
-  let pendingPrompt: Promise<string | null> | undefined;
+  let pendingPrompt: Promise<{ token?: string } | null> | undefined;
 
-  const askForToken = (reason: "required" | "rejected"): Promise<string | null> => {
+  const askForToken = (reason: "required" | "rejected"): Promise<{ token?: string } | null> => {
     pendingPrompt ??= options.promptToken(reason).finally(() => {
       pendingPrompt = undefined;
     });
@@ -117,7 +118,9 @@ export function createControlPlaneClient(options: {
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         cache: "no-store",
-        credentials: "omit",
+        // The session cookie of the password sign-in. Same origin only, which
+        // is the only origin serve answers.
+        credentials: "same-origin",
       });
     } catch (error) {
       throw new ControlPlaneError(
@@ -133,17 +136,20 @@ export function createControlPlaneClient(options: {
       for (;;) {
         const token = tokenStore.get();
         const response = await send(method, path, body, token);
-        if (response.status === 401) {
+        // Only "not let in" asks: a wrong password is the caller's to show.
+        const error = response.status === 401 ? await errorFrom(response) : undefined;
+        if (error && error.code === "unauthorized") {
           const current = tokenStore.get();
           // Another request already replaced the token this one was sent
           // with: try again with the new one before asking anybody.
           if (current && current !== token) continue;
           if (token) tokenStore.clear();
           const next = await askForToken(token ? "rejected" : "required");
-          if (next === null) throw await errorFrom(response);
-          tokenStore.set(next);
+          if (next === null) throw error;
+          if (next.token) tokenStore.set(next.token);
           continue;
         }
+        if (error) throw error;
         if (!response.ok) throw await errorFrom(response);
         return (await response.json()) as T;
       }
@@ -151,7 +157,7 @@ export function createControlPlaneClient(options: {
   };
 }
 
-async function errorFrom(response: Response): Promise<ControlPlaneError> {
+export async function errorFrom(response: Response): Promise<ControlPlaneError> {
   let parsed: unknown;
   try {
     parsed = await response.json();

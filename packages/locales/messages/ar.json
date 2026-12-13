@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "متابعة"
   },
+  "appSignInTitle": {
+    "message": "تسجيل الدخول إلى Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "أدخل كلمة المرور الخاصة بهذا Lurkloot. يبقى هذا المتصفح مسجَّل الدخول حتى تسجّل الخروج."
+  },
+  "appPasswordLabel": {
+    "message": "كلمة المرور"
+  },
+  "appSignInSubmit": {
+    "message": "سجّل الدخول"
+  },
+  "appSignInWrongPassword": {
+    "message": "كلمة المرور غير صحيحة."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "محاولات كثيرة بكلمات مرور خاطئة. حاول مجددًا بعد $1 ثانية."
+  },
+  "appSignInUseToken": {
+    "message": "استخدم رمز الوصول بدلًا من ذلك"
+  },
+  "appSignInUsePassword": {
+    "message": "سجّل الدخول بكلمة المرور"
+  },
+  "appSetupTitle": {
+    "message": "إنشاء كلمة مرور"
+  },
+  "appSetupBody": {
+    "message": "الصق رمز الوصول مرة واحدة (LURKLOOT_SERVE_TOKEN في ملف .env) واختر كلمة مرور. بعد ذلك تطلب هذه الصفحة كلمة المرور، ويبقى هذا المتصفح مسجَّل الدخول."
+  },
+  "appNewPasswordLabel": {
+    "message": "كلمة المرور الجديدة"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "أعد كتابة كلمة المرور"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "كلمة المرور الحالية"
+  },
+  "appPasswordLength": {
+    "message": "استخدم من $1 إلى $2 حرفًا."
+  },
+  "appPasswordMismatch": {
+    "message": "كلمتا المرور غير متطابقتين."
+  },
+  "appSetupSubmit": {
+    "message": "إنشاء كلمة المرور"
+  },
+  "appWebSignInTitle": {
+    "message": "تسجيل الدخول إلى هذه الصفحة"
+  },
+  "appWebSignInBody": {
+    "message": "تطلب هذه الصفحة كلمة مرور، ويبقى كل متصفح مسجَّل الدخول حتى يسجّل الخروج. تغيير كلمة المرور يسجّل خروج كل المتصفحات الأخرى."
+  },
+  "appWebSignInNoPassword": {
+    "message": "ليس لهذه الصفحة كلمة مرور بعد، لذلك تطلب رمز الوصول. أنشئ كلمة مرور لتسجّل الدخول بها بدلًا من ذلك."
+  },
+  "appChangePasswordSubmit": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appPasswordChanged": {
+    "message": "تم تغيير كلمة المرور. تم تسجيل خروج كل المتصفحات الأخرى."
+  },
+  "appPasswordCreated": {
+    "message": "تم إنشاء كلمة المرور. من الآن فصاعدًا، سجّل الدخول بها."
+  },
+  "appWebSignOut": {
+    "message": "تسجيل الخروج"
+  },
   "watchPauseTitle": {
     "message": "إيقاف المشاهدة اليومي"
   },

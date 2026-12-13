@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Weiter"
   },
+  "appSignInTitle": {
+    "message": "Bei Lurkloot anmelden"
+  },
+  "appSignInBody": {
+    "message": "Gib das Passwort für dieses Lurkloot ein. Dieser Browser bleibt angemeldet, bis du dich abmeldest."
+  },
+  "appPasswordLabel": {
+    "message": "Passwort"
+  },
+  "appSignInSubmit": {
+    "message": "Anmelden"
+  },
+  "appSignInWrongPassword": {
+    "message": "Das Passwort ist nicht richtig."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Zu viele falsche Passwörter. Versuche es in $1 Sekunden erneut."
+  },
+  "appSignInUseToken": {
+    "message": "Stattdessen das Zugriffstoken verwenden"
+  },
+  "appSignInUsePassword": {
+    "message": "Mit dem Passwort anmelden"
+  },
+  "appSetupTitle": {
+    "message": "Passwort erstellen"
+  },
+  "appSetupBody": {
+    "message": "Füge das Zugriffstoken einmal ein (LURKLOOT_SERVE_TOKEN in .env) und wähle ein Passwort. Danach fragt diese Seite nach dem Passwort, und dieser Browser bleibt angemeldet."
+  },
+  "appNewPasswordLabel": {
+    "message": "Neues Passwort"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Passwort wiederholen"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Aktuelles Passwort"
+  },
+  "appPasswordLength": {
+    "message": "Verwende $1 bis $2 Zeichen."
+  },
+  "appPasswordMismatch": {
+    "message": "Die beiden Passwörter stimmen nicht überein."
+  },
+  "appSetupSubmit": {
+    "message": "Passwort erstellen"
+  },
+  "appWebSignInTitle": {
+    "message": "Anmeldung für diese Seite"
+  },
+  "appWebSignInBody": {
+    "message": "Diese Seite fragt nach einem Passwort, und jeder Browser bleibt angemeldet, bis er sich abmeldet. Wenn du das Passwort änderst, werden alle anderen Browser abgemeldet."
+  },
+  "appWebSignInNoPassword": {
+    "message": "Diese Seite hat noch kein Passwort und fragt daher nach dem Zugriffstoken. Erstelle ein Passwort, um dich stattdessen damit anzumelden."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Passwort ändern"
+  },
+  "appPasswordChanged": {
+    "message": "Passwort geändert. Alle anderen Browser wurden abgemeldet."
+  },
+  "appPasswordCreated": {
+    "message": "Passwort erstellt. Melde dich ab jetzt damit an."
+  },
+  "appWebSignOut": {
+    "message": "Abmelden"
+  },
   "watchPauseTitle": {
     "message": "Tägliche Schau-Pause"
   },

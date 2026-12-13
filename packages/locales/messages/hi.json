@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "जारी रखें"
   },
+  "appSignInTitle": {
+    "message": "Lurkloot में साइन इन करें"
+  },
+  "appSignInBody": {
+    "message": "इस Lurkloot का पासवर्ड डालें। साइन आउट करने तक यह ब्राउज़र साइन इन रहता है।"
+  },
+  "appPasswordLabel": {
+    "message": "पासवर्ड"
+  },
+  "appSignInSubmit": {
+    "message": "साइन इन करें"
+  },
+  "appSignInWrongPassword": {
+    "message": "पासवर्ड सही नहीं है।"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "गलत पासवर्ड बहुत बार डाले गए। $1 सेकंड बाद फिर कोशिश करें।"
+  },
+  "appSignInUseToken": {
+    "message": "इसके बजाय एक्सेस टोकन का उपयोग करें"
+  },
+  "appSignInUsePassword": {
+    "message": "पासवर्ड से साइन इन करें"
+  },
+  "appSetupTitle": {
+    "message": "पासवर्ड बनाएं"
+  },
+  "appSetupBody": {
+    "message": "एक्सेस टोकन एक बार चिपकाएं (.env में LURKLOOT_SERVE_TOKEN) और एक पासवर्ड चुनें। इसके बाद यह पेज पासवर्ड माँगेगा, और यह ब्राउज़र साइन इन रहेगा।"
+  },
+  "appNewPasswordLabel": {
+    "message": "नया पासवर्ड"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "पासवर्ड दोबारा डालें"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "मौजूदा पासवर्ड"
+  },
+  "appPasswordLength": {
+    "message": "$1 से $2 अक्षरों का पासवर्ड रखें।"
+  },
+  "appPasswordMismatch": {
+    "message": "दोनों पासवर्ड एक जैसे नहीं हैं।"
+  },
+  "appSetupSubmit": {
+    "message": "पासवर्ड बनाएं"
+  },
+  "appWebSignInTitle": {
+    "message": "इस पेज के लिए साइन इन"
+  },
+  "appWebSignInBody": {
+    "message": "यह पेज पासवर्ड माँगता है, और हर ब्राउज़र साइन आउट करने तक साइन इन रहता है। पासवर्ड बदलने पर बाकी सभी ब्राउज़र साइन आउट हो जाते हैं।"
+  },
+  "appWebSignInNoPassword": {
+    "message": "इस पेज का अभी कोई पासवर्ड नहीं है, इसलिए यह एक्सेस टोकन माँगता है। इसकी जगह साइन इन करने के लिए पासवर्ड बनाएं।"
+  },
+  "appChangePasswordSubmit": {
+    "message": "पासवर्ड बदलें"
+  },
+  "appPasswordChanged": {
+    "message": "पासवर्ड बदल गया। बाकी सभी ब्राउज़र साइन आउट हो गए हैं।"
+  },
+  "appPasswordCreated": {
+    "message": "पासवर्ड बन गया। अब से इसी से साइन इन करें।"
+  },
+  "appWebSignOut": {
+    "message": "साइन आउट"
+  },
   "watchPauseTitle": {
     "message": "रोज़ाना वॉच पॉज़"
   },

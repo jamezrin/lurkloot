@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "继续"
   },
+  "appSignInTitle": {
+    "message": "登录 Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "请输入此 Lurkloot 的密码。在您退出登录之前，此浏览器将保持登录状态。"
+  },
+  "appPasswordLabel": {
+    "message": "密码"
+  },
+  "appSignInSubmit": {
+    "message": "登录"
+  },
+  "appSignInWrongPassword": {
+    "message": "密码不正确。"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "输错密码次数过多。请在 $1 秒后重试。"
+  },
+  "appSignInUseToken": {
+    "message": "改用访问令牌"
+  },
+  "appSignInUsePassword": {
+    "message": "使用密码登录"
+  },
+  "appSetupTitle": {
+    "message": "设置密码"
+  },
+  "appSetupBody": {
+    "message": "请粘贴一次访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN），并设置一个密码。之后，此页面将要求输入密码，并且此浏览器将保持登录状态。"
+  },
+  "appNewPasswordLabel": {
+    "message": "新密码"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "重复密码"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "当前密码"
+  },
+  "appPasswordLength": {
+    "message": "请使用 $1 到 $2 个字符。"
+  },
+  "appPasswordMismatch": {
+    "message": "两次输入的密码不一致。"
+  },
+  "appSetupSubmit": {
+    "message": "设置密码"
+  },
+  "appWebSignInTitle": {
+    "message": "此页面的登录"
+  },
+  "appWebSignInBody": {
+    "message": "此页面需要密码，每个浏览器将保持登录状态，直到退出。更改密码会让所有其他浏览器退出登录。"
+  },
+  "appWebSignInNoPassword": {
+    "message": "此页面尚未设置密码，因此需要访问令牌。设置密码后，即可改用密码登录。"
+  },
+  "appChangePasswordSubmit": {
+    "message": "更改密码"
+  },
+  "appPasswordChanged": {
+    "message": "密码已更改。所有其他浏览器已退出登录。"
+  },
+  "appPasswordCreated": {
+    "message": "密码已设置。今后请使用密码登录。"
+  },
+  "appWebSignOut": {
+    "message": "退出登录"
+  },
   "watchPauseTitle": {
     "message": "每日观看暂停"
   },

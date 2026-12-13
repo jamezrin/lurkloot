@@ -27,6 +27,8 @@ import { createAuthApi } from "./auth";
 import { describeMessageError, isConnectionFailure } from "./errors";
 import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
+import { SignInDialog, WebSignInCard } from "./signIn";
+import { createWebLoginApi, type WebLoginApi } from "./webLogin";
 
 type Phase =
   | { kind: "connecting" }
@@ -48,18 +50,26 @@ function openExternal(url: string): void {
   });
 }
 
+const defaultWebLogin = createWebLoginApi();
+
 export function App({
   client,
   subscribeTokenRequests,
   initialCatalogs,
   preferences: localPreferences,
   uiLanguage,
+  webLogin = defaultWebLogin,
+  onSignOut = () => window.location.reload(),
 }: {
   client: ControlPlaneClient;
   subscribeTokenRequests(listener: (request: TokenRequest | null) => void): () => void;
   initialCatalogs: AppCatalogs;
   preferences: AppPreferences;
   uiLanguage: string;
+  // The page's own sign-in (password and session cookie).
+  webLogin?: WebLoginApi;
+  // Ends this browser's sign-in: the cookie, and a token it was given.
+  onSignOut?: () => void;
 }): React.ReactElement {
   const [catalogs, setCatalogs] = useState(initialCatalogs);
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
@@ -199,7 +209,15 @@ export function App({
           id: "accounts",
           labelKey: "appNavAccounts",
           icon: UserRound,
-          render: () => <AccountsView api={api} />,
+          render: () => (
+            <div className="space-y-3">
+              <AccountsView api={api} />
+              {/* The desktop window is let in by its launch token alone. */}
+              {DESKTOP_HOST_PROPERTY in window ? null : (
+                <WebSignInCard api={webLogin} client={client} onSignOut={onSignOut} />
+              )}
+            </div>
+          ),
         },
       ],
       signInView: "accounts",
@@ -207,7 +225,7 @@ export function App({
       combineDropViews: true,
       initialSidebar,
     }),
-    [api, initialSidebar],
+    [api, client, initialSidebar, onSignOut, webLogin],
   );
 
   return (
@@ -254,7 +272,7 @@ export function App({
           {update ? <UpdateBar update={update} t={t} /> : null}
         </div>
       ) : null}
-      {tokenRequest ? <TokenDialog request={tokenRequest} t={t} /> : null}
+      {tokenRequest ? <SignInDialog request={tokenRequest} api={webLogin} t={t} /> : null}
     </div>
   );
 }
@@ -322,75 +340,5 @@ function BootScreen({
         </button>
       </div>
     </main>
-  );
-}
-
-/** Asks for serve's access token once a request comes back 401. The token is
- * a password-style field that is never echoed back; the client keeps it in
- * sessionStorage. There is no way to dismiss it: nothing works without it. */
-function TokenDialog({
-  request,
-  t,
-}: {
-  request: TokenRequest;
-  t: AppCatalogs["t"];
-}): React.ReactElement {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal?.();
-    inputRef.current?.focus();
-  }, []);
-  return (
-    <dialog
-      ref={dialogRef}
-      data-token-dialog
-      aria-labelledby="token-dialog-title"
-      onCancel={(event) => event.preventDefault()}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-zinc-200 bg-white p-5 text-zinc-800 shadow-2xl backdrop:bg-black/50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
-    >
-      <form
-        method="dialog"
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = inputRef.current?.value.trim();
-          if (!value) return;
-          if (inputRef.current) inputRef.current.value = "";
-          request.submit(value);
-        }}
-      >
-        <h2 id="token-dialog-title" className="font-display text-base font-bold">
-          {t("appTokenTitle")}
-        </h2>
-        <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
-          {t("appTokenBody")}
-        </p>
-        {request.reason === "rejected" ? (
-          <p role="alert" className="text-label text-amber-700 dark:text-amber-400">
-            {t("appTokenRejected")}
-          </p>
-        ) : null}
-        <input
-          ref={inputRef}
-          data-token-input
-          type="password"
-          autoComplete="off"
-          aria-label={t("appTokenLabel")}
-          placeholder={t("appTokenLabel")}
-          className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-950"
-        />
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            data-token-submit
-            className="rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
-          >
-            {t("appTokenSubmit")}
-          </button>
-        </div>
-      </form>
-    </dialog>
   );
 }

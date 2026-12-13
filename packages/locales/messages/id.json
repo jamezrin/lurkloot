@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Lanjutkan"
   },
+  "appSignInTitle": {
+    "message": "Masuk ke Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Masukkan kata sandi untuk Lurkloot ini. Browser ini tetap masuk sampai Anda keluar."
+  },
+  "appPasswordLabel": {
+    "message": "Kata sandi"
+  },
+  "appSignInSubmit": {
+    "message": "Masuk"
+  },
+  "appSignInWrongPassword": {
+    "message": "Kata sandi itu salah."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Terlalu banyak kata sandi salah. Coba lagi dalam $1 detik."
+  },
+  "appSignInUseToken": {
+    "message": "Gunakan token akses saja"
+  },
+  "appSignInUsePassword": {
+    "message": "Masuk dengan kata sandi"
+  },
+  "appSetupTitle": {
+    "message": "Buat kata sandi"
+  },
+  "appSetupBody": {
+    "message": "Tempel token akses sekali saja (LURKLOOT_SERVE_TOKEN di .env) lalu pilih kata sandi. Setelah itu, halaman ini meminta kata sandi, dan browser ini tetap masuk."
+  },
+  "appNewPasswordLabel": {
+    "message": "Kata sandi baru"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Ulangi kata sandi"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Kata sandi saat ini"
+  },
+  "appPasswordLength": {
+    "message": "Gunakan $1 sampai $2 karakter."
+  },
+  "appPasswordMismatch": {
+    "message": "Kedua kata sandi tidak sama."
+  },
+  "appSetupSubmit": {
+    "message": "Buat kata sandi"
+  },
+  "appWebSignInTitle": {
+    "message": "Masuk untuk halaman ini"
+  },
+  "appWebSignInBody": {
+    "message": "Halaman ini meminta kata sandi, dan setiap browser tetap masuk sampai keluar. Mengubah kata sandi akan mengeluarkan semua browser lain."
+  },
+  "appWebSignInNoPassword": {
+    "message": "Halaman ini belum punya kata sandi, jadi halaman ini meminta token akses. Buat kata sandi untuk masuk dengan kata sandi."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Ubah kata sandi"
+  },
+  "appPasswordChanged": {
+    "message": "Kata sandi diubah. Semua browser lain sudah keluar."
+  },
+  "appPasswordCreated": {
+    "message": "Kata sandi dibuat. Mulai sekarang, masuk dengan kata sandi ini."
+  },
+  "appWebSignOut": {
+    "message": "Keluar"
+  },
   "watchPauseTitle": {
     "message": "Jeda menonton harian"
   },

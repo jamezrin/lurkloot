@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "Continue"
   },
+  "appSignInTitle": {
+    "message": "Sign in to Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Enter the password for this Lurkloot. This browser stays signed in until you sign out."
+  },
+  "appPasswordLabel": {
+    "message": "Password"
+  },
+  "appSignInSubmit": {
+    "message": "Sign in"
+  },
+  "appSignInWrongPassword": {
+    "message": "That password is not right."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Too many wrong passwords. Try again in $1 seconds."
+  },
+  "appSignInUseToken": {
+    "message": "Use the access token instead"
+  },
+  "appSignInUsePassword": {
+    "message": "Sign in with the password"
+  },
+  "appSetupTitle": {
+    "message": "Create a password"
+  },
+  "appSetupBody": {
+    "message": "Paste the access token once (LURKLOOT_SERVE_TOKEN in .env) and choose a password. After that, this page asks for the password, and this browser stays signed in."
+  },
+  "appNewPasswordLabel": {
+    "message": "New password"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Repeat the password"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Current password"
+  },
+  "appPasswordLength": {
+    "message": "Use $1 to $2 characters."
+  },
+  "appPasswordMismatch": {
+    "message": "The two passwords are not the same."
+  },
+  "appSetupSubmit": {
+    "message": "Create password"
+  },
+  "appWebSignInTitle": {
+    "message": "Sign-in for this page"
+  },
+  "appWebSignInBody": {
+    "message": "This page asks for a password, and each browser stays signed in until it signs out. Changing the password signs out every other browser."
+  },
+  "appWebSignInNoPassword": {
+    "message": "This page has no password yet, so it asks for the access token. Create a password to sign in with it instead."
+  },
+  "appChangePasswordSubmit": {
+    "message": "Change password"
+  },
+  "appPasswordChanged": {
+    "message": "Password changed. Every other browser is signed out."
+  },
+  "appPasswordCreated": {
+    "message": "Password created. Sign in with it from now on."
+  },
+  "appWebSignOut": {
+    "message": "Sign out"
+  },
   "watchPauseTitle": {
     "message": "Daily watch pause"
   },

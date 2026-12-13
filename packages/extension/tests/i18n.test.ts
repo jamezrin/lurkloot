@@ -412,6 +412,8 @@ describe("i18n", () => {
       tr: new Set(["rewardEditionNormal"]),
       // Czech keeps Twitch's "Extensions" product name, as navExtensions does.
       cs: new Set(["tourExtensionsTitle"]),
+      // Italian writes "password" as English does.
+      it: new Set(["appPasswordLabel"]),
     };
 
     // Case-insensitive, so a title-cased copy of the English ("Watchlist"

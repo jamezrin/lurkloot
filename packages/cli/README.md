@@ -512,8 +512,12 @@ pnpm cli serve                # App and control plane at http://127.0.0.1:8420/
 ```
 
 The app talks to the [control plane](#control-plane-serve) on the same origin.
-If `LURKLOOT_SERVE_TOKEN` is set, it asks for the token once and keeps it for
-that browser tab only. Settings changed in the app are saved to `config.json`.
+If `LURKLOOT_SERVE_TOKEN` is set, the app asks for the token once to create a
+password, then for the password only. A browser stays signed in, with no time
+limit, until it signs out; changing the password signs out every other browser.
+The password is kept as a scrypt hash in `web-login.json` in the auth
+directory. The token keeps working as a bearer token for scripts and replaces
+a forgotten password. Settings changed in the app are saved to `config.json`.
 
 With Docker, [`compose.yaml`](compose.yaml) runs `serve` from the published image:
 

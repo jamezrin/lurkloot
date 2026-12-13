@@ -27,6 +27,7 @@ import type { LocalCredentialHealth } from "../authStore";
 import type { Logger } from "../logger";
 import { CliSettingsStoreError } from "../settingsStore";
 import { serveAppAsset } from "./appAssets";
+import { type WebLogin, WebLoginError } from "./webLogin";
 import {
   normalizeAddress,
   NO_TRUSTED_NETWORKS,
@@ -274,6 +275,10 @@ export interface ControlPlaneOptions extends ServeBinding {
   // The app UI's built bundle (appAssets.ts), served at every path outside
   // /v1. Without one, those paths are 404s, as before.
   appRoot?: string;
+  // The app's own sign-in (webLogin.ts): a password, then a session cookie
+  // that passes the access check as the token does. Used only when a token is
+  // set, since without one there is nothing to sign in to.
+  webLogin?: WebLogin;
 }
 
 export interface ControlPlane {
@@ -595,8 +600,21 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       throw new RequestError(403, "forbidden_host", "Host header is not a loopback name");
   };
 
-  const guardAccess = (request: IncomingMessage): void => {
-    if (expectedToken && tokenMatches(request.headers.authorization, expectedToken)) return;
+  const webLogin = expectedToken ? options.webLogin : undefined;
+  const bearerMatches = (request: IncomingMessage): boolean =>
+    expectedToken !== undefined && tokenMatches(request.headers.authorization, expectedToken);
+
+  // A session cookie due for renewal gets a fresh one on the response.
+  const guardAccess = async (
+    request: IncomingMessage,
+    response?: ServerResponse,
+  ): Promise<void> => {
+    if (bearerMatches(request)) return;
+    if (webLogin) {
+      const session = await webLogin.session(request.headers.cookie);
+      if (session.renew) response?.setHeader("set-cookie", session.renew);
+      if (session.valid) return;
+    }
     if (options.insecure || (!expectedToken && loopbackBind)) return;
     const refusal = tokenlessRefusal(
       { remoteAddress: request.socket.remoteAddress, headers: request.headers },
@@ -613,7 +631,7 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     });
   };
 
-  const guard = (request: IncomingMessage): void => {
+  const guardOrigin = (request: IncomingMessage): void => {
     const hostHeader = request.headers.host;
     guardHost(request);
     // Cross-site requests from a browser: only a same-origin page may call.
@@ -629,7 +647,110 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
       if (!originHost || !hostHeader || originHost.toLowerCase() !== hostHeader.toLowerCase())
         throw new RequestError(403, "forbidden_origin", "Cross-origin requests are not allowed");
     }
-    guardAccess(request);
+  };
+
+  const guard = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+    guardOrigin(request);
+    await guardAccess(request, response);
+  };
+
+  // The sign-in routes answer before the access check: they are how a
+  // browser gets past it. Each still needs the Host and Origin checks.
+  const webLoginRefusal = (error: WebLoginError): RequestError => {
+    const { refusal } = error;
+    switch (refusal.kind) {
+      case "wrong_password":
+        return new RequestError(401, "wrong_password", "That password is not right");
+      case "too_many_attempts":
+        return new RequestError(
+          429,
+          "too_many_attempts",
+          `Too many wrong passwords; try again in ${refusal.retryAfterSeconds} s`,
+          { "retry-after": String(refusal.retryAfterSeconds) },
+        );
+      case "password_not_set":
+        return new RequestError(409, "password_not_set", "No password is set yet");
+      case "password_already_set":
+        return new RequestError(409, "password_already_set", "A password is already set");
+      case "invalid_password":
+        return new RequestError(400, "invalid_password", refusal.message);
+    }
+  };
+
+  const signInRoute = async (
+    path: string,
+    request: IncomingMessage,
+    response: ServerResponse,
+  ): Promise<boolean> => {
+    if (path !== "/v1/login" && !path.startsWith("/v1/login/") && path !== "/v1/logout")
+      return false;
+    guardOrigin(request);
+    const allowed = path === "/v1/login" ? ["GET", "POST"] : ["POST"];
+    if (!allowed.includes(request.method ?? ""))
+      throw new RequestError(
+        405,
+        "method_not_allowed",
+        `This endpoint allows ${allowed.join(", ")}`,
+        {
+          allow: allowed.join(", "),
+        },
+      );
+    if (path === "/v1/login" && request.method === "GET") {
+      const signedIn =
+        bearerMatches(request)
+        || (webLogin !== undefined && (await webLogin.session(request.headers.cookie)).valid);
+      sendJson(response, 200, {
+        available: webLogin !== undefined,
+        passwordSet: webLogin ? await webLogin.passwordSet() : false,
+        signedIn,
+      });
+      return true;
+    }
+    if (!webLogin) throw new RequestError(404, "not_found", "This server has no sign-in");
+    if (path === "/v1/logout") {
+      sendJson(response, 200, { signedIn: false }, { "set-cookie": webLogin.signOutCookie() });
+      return true;
+    }
+    const body = await readJsonBody(request, maxBodyBytes);
+    const fields = typeof body === "object" && body !== null && !Array.isArray(body) ? body : {};
+    const { password, current } = fields as { password?: unknown; current?: unknown };
+    const address = request.socket.remoteAddress;
+    try {
+      let cookie: string;
+      if (path === "/v1/login") {
+        try {
+          cookie = await webLogin.signIn(password, address);
+        } catch (error) {
+          if (error instanceof WebLoginError && error.refusal.kind !== "password_not_set")
+            logger.warn(`Web sign-in refused from ${address ?? "an unknown address"}`, "serve");
+          throw error;
+        }
+        logger.info(`Web sign-in from ${address ?? "an unknown address"}`, "serve");
+      } else if (path === "/v1/login/setup") {
+        // The first password is the token holder's to choose.
+        if (!bearerMatches(request))
+          throw new RequestError(401, "unauthorized", "A valid bearer token is required", {
+            "www-authenticate": "Bearer",
+          });
+        cookie = await webLogin.setUp(password);
+        logger.info("Web sign-in password set", "serve");
+      } else if (path === "/v1/login/password") {
+        await guardAccess(request);
+        // The token is the key to everything; a session must know the password.
+        cookie = await webLogin.changePassword(
+          password,
+          bearerMatches(request) ? { tokenHolder: true } : { tokenHolder: false, current },
+        );
+        logger.info("Web sign-in password changed; other browsers signed out", "serve");
+      } else {
+        throw new RequestError(404, "not_found", "No such endpoint");
+      }
+      sendJson(response, 200, { signedIn: true }, { "set-cookie": cookie });
+    } catch (error) {
+      if (error instanceof WebLoginError) throw webLoginRefusal(error);
+      throw error;
+    }
+    return true;
   };
 
   const route = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
@@ -638,11 +759,12 @@ export async function startControlPlane(options: ControlPlaneOptions): Promise<C
     if (options.appRoot && path !== "/v1" && !path.startsWith("/v1/")) {
       guardHost(request);
       // With no token to ask for, the app could only fail: say why instead.
-      if (!expectedToken) guardAccess(request);
+      if (!expectedToken) await guardAccess(request);
       await serveAppAsset(options.appRoot, request, response, path);
       return;
     }
-    guard(request);
+    if (await signInRoute(path, request, response)) return;
+    await guard(request, response);
     const extra = options.routes?.filter((candidate) => candidate.path === path) ?? [];
     if (extra.length > 0) {
       const match = extra.find((candidate) => candidate.method === request.method);

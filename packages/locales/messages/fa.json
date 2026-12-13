@@ -2780,6 +2780,75 @@
   "appTokenSubmit": {
     "message": "ادامه"
   },
+  "appSignInTitle": {
+    "message": "ورود به Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "گذرواژه این Lurkloot را وارد کنید. این مرورگر تا زمانی که خارج شوید وارد باقی می‌ماند."
+  },
+  "appPasswordLabel": {
+    "message": "گذرواژه"
+  },
+  "appSignInSubmit": {
+    "message": "ورود"
+  },
+  "appSignInWrongPassword": {
+    "message": "گذرواژه درست نیست."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "گذرواژه‌های نادرست زیاد بود. $1 ثانیه دیگر دوباره تلاش کنید."
+  },
+  "appSignInUseToken": {
+    "message": "به‌جای آن از توکن دسترسی استفاده کنید"
+  },
+  "appSignInUsePassword": {
+    "message": "ورود با گذرواژه"
+  },
+  "appSetupTitle": {
+    "message": "ایجاد گذرواژه"
+  },
+  "appSetupBody": {
+    "message": "توکن دسترسی را یک بار وارد کنید (LURKLOOT_SERVE_TOKEN در فایل .env) و یک گذرواژه انتخاب کنید. از این به بعد این صفحه گذرواژه را می‌خواهد و این مرورگر وارد باقی می‌ماند."
+  },
+  "appNewPasswordLabel": {
+    "message": "گذرواژه جدید"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "تکرار گذرواژه"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "گذرواژه فعلی"
+  },
+  "appPasswordLength": {
+    "message": "از $1 تا $2 نویسه استفاده کنید."
+  },
+  "appPasswordMismatch": {
+    "message": "دو گذرواژه یکسان نیستند."
+  },
+  "appSetupSubmit": {
+    "message": "ایجاد گذرواژه"
+  },
+  "appWebSignInTitle": {
+    "message": "ورود به این صفحه"
+  },
+  "appWebSignInBody": {
+    "message": "این صفحه گذرواژه می‌خواهد و هر مرورگر تا زمان خروج وارد باقی می‌ماند. تغییر گذرواژه، همه مرورگرهای دیگر را خارج می‌کند."
+  },
+  "appWebSignInNoPassword": {
+    "message": "این صفحه هنوز گذرواژه ندارد، پس توکن دسترسی می‌خواهد. برای ورود با آن، یک گذرواژه بسازید."
+  },
+  "appChangePasswordSubmit": {
+    "message": "تغییر گذرواژه"
+  },
+  "appPasswordChanged": {
+    "message": "گذرواژه تغییر کرد. همه مرورگرهای دیگر خارج شدند."
+  },
+  "appPasswordCreated": {
+    "message": "گذرواژه ساخته شد. از این به بعد با آن وارد شوید."
+  },
+  "appWebSignOut": {
+    "message": "خروج"
+  },
   "watchPauseTitle": {
     "message": "توقف روزانه تماشا"
   },
