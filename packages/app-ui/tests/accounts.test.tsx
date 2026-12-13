@@ -190,6 +190,19 @@ describe("Accounts", () => {
     expect(twitch.querySelector('[data-account-notice="ok"]')?.textContent).toBe(
       "appAccountSignedOutDone",
     );
+
+    // Signed in again, the card no longer says "Signed out."
+    await act(async () =>
+      type(
+        twitch.querySelector<HTMLInputElement>("[data-browser-login-address]")!,
+        "https://www.twitch.tv/#access_token=abc123def456",
+      ),
+    );
+    await act(async () =>
+      twitch.querySelector<HTMLButtonElement>("[data-browser-login-submit]")!.click(),
+    );
+    await vi.waitFor(() => expect(twitch.querySelector("[data-account-logout]")).not.toBeNull());
+    expect(twitch.querySelector("[data-account-notice]")).toBeNull();
   });
 
   it("signs out of the account the card shows, whatever its id", async () => {

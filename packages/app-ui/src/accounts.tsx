@@ -216,10 +216,17 @@ function SignOut({
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
-  if (view?.auth.credential.source !== "stored" && !notice) return null;
+  const stored = view?.auth.credential.source === "stored";
+  // What a sign-out said is over once the account is signed in again.
+  const wasStored = useRef(stored);
+  useEffect(() => {
+    if (stored && !wasStored.current) setNotice(undefined);
+    wasStored.current = stored;
+  }, [stored]);
+  if (!stored && !notice) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-[var(--surface-edge)] pt-3">
-      {view?.auth.credential.source === "stored" ? (
+      {stored ? (
         <button
           type="button"
           data-account-logout={platform}
