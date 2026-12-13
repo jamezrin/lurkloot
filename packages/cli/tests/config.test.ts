@@ -1,9 +1,10 @@
 import { PLATFORMS } from "@lurkloot/shared/models";
 import { toEngineSettings } from "../src/settings";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,6 +12,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -940,6 +942,66 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
     rmSync(dir, { recursive: true, force: true });
   }
 }, 15_000);
+
+// A copy of the built CLI with neither library beside it.
+describe("a transport whose library is missing", () => {
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "lurkloot-no-library-"));
+    cpSync(CLI_PATH, join(dir, "dist", "index.mjs"));
+    mkdirSync(join(dir, "node_modules"));
+    symlinkSync(
+      join(CLI_PACKAGE_DIR, "node_modules", "ws"),
+      join(dir, "node_modules", "ws"),
+      "dir",
+    );
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const start = (command: string[], transport: string) => {
+    const data = mkdtempSync(join(dir, "data-"));
+    const ran = spawnSync(
+      process.execPath,
+      [
+        join(dir, "dist", "index.mjs"),
+        ...command,
+        "--transport",
+        transport,
+        "--config",
+        writeLegacyConfig(data),
+      ],
+      { encoding: "utf8", env: cliEnv(), timeout: 10_000 },
+    );
+    return { ...ran, files: readdirSync(data) };
+  };
+  const commands = [["run"], ["run", "--once"], ["serve", "--port", "0"]];
+  const missing: Array<[string, RegExp]> = [
+    ["cycletls", /The cycletls binary is missing/],
+    ["impit", /Cannot find package 'impit'/],
+    ["impersonate", /Cannot find package 'impit'/],
+  ];
+
+  it.each(
+    commands.flatMap((command) =>
+      missing.map(([transport, message]) => [command.join(" "), transport, message, command]),
+    ) as Array<[string, string, RegExp, string[]]>,
+  )(
+    "stops %s on %s before anything starts",
+    (_name, transport, message, command) => {
+      const { status, stderr, files } = start(command, transport);
+      expect(stderr).toMatch(message);
+      expect(stderr).not.toContain("Starting farming loop");
+      expect(status).toBe(1);
+      expect(files).toEqual(["config.json"]);
+    },
+    15_000,
+  );
+
+  it("does not matter to the http transport", () => {
+    const { status, stderr } = start(["run", "--once"], "http");
+    expect(status, stderr).toBe(0);
+  }, 15_000);
+});
 
 it("round-trips Twitch Extension settings through the config and its engine mapping", () => {
   const twitchExtensions = {

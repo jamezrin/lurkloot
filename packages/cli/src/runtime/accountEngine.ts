@@ -18,6 +18,7 @@ import type { Logger } from "../logger";
 import { type NotificationEnvValue, withoutNotificationEnv } from "../notificationEnv";
 import type { TransportHandle } from "../transport";
 import { createDiagnosticsHistory } from "./diagnostics";
+import { createDisabledReason } from "./disabledReason";
 import { createNodeJobScheduler } from "./jobs";
 import type { AccountDocuments } from "../runtimeStorage";
 import type { SettingsStore } from "./run";
@@ -113,8 +114,9 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   const scoped = (scope: string) => (options.label ? `${options.label}/${scope}` : scope);
   const saveExtensionSettings = options.saveExtensionSettings ?? ((send) => send());
   let diagnostics: Awaited<ReturnType<typeof createDiagnosticsHistory>> | undefined;
-  const loadRuntimeState = () => state.load();
-  const writeRuntimeState = (next: SchedulerState) => state.save(next);
+  const disabledReason = createDisabledReason(options.platforms);
+  const loadRuntimeState = async () => disabledReason.incoming(await state.load());
+  const writeRuntimeState = (next: SchedulerState) => state.save(disabledReason.outgoing(next));
   const storageWrites = new Set<Promise<void>>();
   let storageClosed = false;
   const trackStorageWrite = async (save: () => Promise<void>): Promise<void> => {
@@ -152,9 +154,9 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
       report: async (all) => {
         // The controller also ticks the platform this engine does not farm,
         // switched off in its settings. Nothing about that is the account's.
-        const events = all.filter(
-          ({ platform }) => platform === undefined || options.platforms.includes(platform),
-        );
+        const events = all
+          .filter(({ platform }) => platform === undefined || options.platforms.includes(platform))
+          .map(disabledReason.event);
         if (events.length === 0) return;
         diagnostics?.append(events);
         await Promise.all([
@@ -219,7 +221,10 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
           // The environment's fields stay in the process; the list of accounts
           // tells the app which fields the environment sets instead.
           settings: withoutNotificationEnv(result.settings, notificationEnv),
-          state: { ...result.state, twitchExtensions: extensionLane.snapshot() },
+          state: {
+            ...disabledReason.outgoing(result.state),
+            twitchExtensions: extensionLane.snapshot(),
+          },
         };
       }
       return result;

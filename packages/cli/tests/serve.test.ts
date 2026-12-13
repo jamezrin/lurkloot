@@ -488,6 +488,13 @@ describe("control plane message allow-list", () => {
       ['{"type":"saveSettings"}', 400, "invalid_message"],
       ['{"type":"saveSettings","settingsPatch":null}', 400, "invalid_message"],
       ['{"type":"saveSettings","settingsPatch":[]}', 400, "invalid_message"],
+      ...["null", "true", "7", '"twitch"', '{"0":"twitch"}', '["youtube"]', "[null]"].map(
+        (platforms): [string, number, string] => [
+          `{"type":"saveSettings","settingsPatch":{},"tickAfterSavePlatforms":${platforms}}`,
+          400,
+          "invalid_message",
+        ],
+      ),
       ['{"type":"setPlatformEnabled","platform":"kick","enabled":"yes"}', 400, "invalid_message"],
       ['{"type":"setAutomation","platform":"kick"}', 400, "invalid_message"],
       ['{"type":"removeCompletedCampaigns","platform":"kick"}', 400, "invalid_message"],
@@ -1370,6 +1377,29 @@ describe("serve saves settings to config.json", () => {
           enabled,
         );
       }
+    } finally {
+      await serving.stop();
+    }
+  });
+
+  it.each([
+    ["twitch", "kick"],
+    ["kick", "twitch"],
+  ])("refuses, through %s, a patch with the %s settings", async (id, other) => {
+    const serving = await serveConfig();
+    try {
+      const settingsPatch = { autoClaim: false, platform: { [other]: { enabled: false } } };
+      const reply = await postMessage(
+        serving.port,
+        { type: "saveSettings", settingsPatch },
+        {},
+        id,
+      );
+      expect(reply.status).toBe(400);
+      expect(reply.json).toMatchObject({
+        error: { code: "settings_unrepresentable", paths: [`platform.${other}`] },
+      });
+      expect(readFileSync(serving.configPath, "utf8")).toBe(SERVE_CONFIG);
     } finally {
       await serving.stop();
     }

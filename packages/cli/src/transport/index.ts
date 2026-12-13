@@ -2,7 +2,7 @@ import type { Transport } from "../config";
 import { errorMessage } from "@lurkloot/shared/errors";
 import {
   type Account,
-  loadAccountCredentials,
+  loadSignIn,
   type PlatformCredentials,
   refreshAccountCredentials,
   updateSessionCookie,
@@ -13,7 +13,7 @@ import { TWITCH_WEB_CLIENT_ID } from "../twitch";
 import { createHttpTransport } from "./http";
 import { createImpersonateTransport } from "./impersonate";
 import type { EnabledPlatforms, TransportHandle } from "./common";
-import type { ImpersonationBackend } from "./impersonation";
+import { createImpersonatingClient, type ImpersonationBackend } from "./impersonation";
 
 export type { TransportHandle, EnabledPlatforms } from "./common";
 export type { ImpersonationBackend } from "./impersonation";
@@ -38,6 +38,14 @@ export function impersonationBackendOf(transport: Transport): ImpersonationBacke
 // the default impersonating backend.
 export function signInBackendOf(transport: Transport): ImpersonationBackend {
   return impersonationBackendOf(transport) ?? "impit";
+}
+
+// Rejects when the library of the transport cannot be loaded or started, with
+// the library's own error. For a command that has to stop then, because a
+// supervised engine would go on trying. Nothing it starts is left running.
+export async function assertTransportLoads(transport: Transport): Promise<void> {
+  const backend = impersonationBackendOf(transport);
+  if (backend) await (await createImpersonatingClient(backend)).close();
 }
 
 // Builds the adapter set for the configured transport. Returns a disposable
@@ -76,11 +84,11 @@ export async function createTransport(
 export async function createAccountTransport(
   transport: Transport,
   authDir: string,
-  { id, platform, signedInAt }: Account,
+  { id, platform }: Pick<Account, "id" | "platform">,
   logger: Logger,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ handle: TransportHandle; credentials: PlatformCredentials }> {
-  const credentials = loadAccountCredentials(authDir, id, env);
+  const { credentials, signedInAt } = loadSignIn(authDir, id, env);
   const enabled = { twitch: platform === "twitch", kick: platform === "kick" };
   const handle = await createTransport(transport, credentials, enabled, {
     saveSessionCookie: (value) => {

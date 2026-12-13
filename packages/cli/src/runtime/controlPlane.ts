@@ -454,10 +454,13 @@ function messageFieldError(
 ): string | undefined {
   switch (type) {
     case "saveSettings": {
-      const patch = value.settingsPatch;
-      return patch === null || typeof patch !== "object" || Array.isArray(patch)
-        ? "saveSettings needs a settingsPatch object"
-        : undefined;
+      const { settingsPatch: patch, tickAfterSavePlatforms: ticked } = value;
+      if (patch === null || typeof patch !== "object" || Array.isArray(patch))
+        return "saveSettings needs a settingsPatch object";
+      return ticked === undefined
+        || (Array.isArray(ticked) && ticked.every((platform) => PLATFORMS.includes(platform)))
+        ? undefined
+        : "saveSettings tickAfterSavePlatforms must be a list of twitch and kick";
     }
     case "setTwitchExtensionEnabled":
       return typeof value.provider === "string"

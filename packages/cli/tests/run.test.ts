@@ -526,8 +526,7 @@ describe("runLoop disabled platform cleanup", () => {
     expect(state.campaigns.kick).toEqual([]);
     expect(state.sessions.kick).toMatchObject({
       status: "paused",
-      // The account's engine has no other platform, so all of it is off.
-      reasonCode: "automation_disabled",
+      reasonCode: "platform_disabled",
     });
     expect(state.sessions.kick.channel).toBeUndefined();
   });

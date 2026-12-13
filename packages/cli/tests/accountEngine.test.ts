@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { createLogger, type Logger } from "../src/logger";
 import { type AccountEngineOptions, createAccountEngine } from "../src/runtime/accountEngine";
@@ -237,6 +237,69 @@ describe("createAccountEngine", () => {
     expect(abouts(log.mock.calls.map(([, message]) => message))).toEqual(expected);
     const kept = append.mock.calls.flatMap(([events]) => events.map(({ message }) => message));
     expect(abouts(kept)).toEqual(expected);
+    await engine.stop();
+  });
+
+  // It sees the other platform off too, so core takes all of farming to be off.
+  it("says everywhere that its own platform was turned off, and says it once", async () => {
+    const settings = settingsStore();
+    settings.current.platform.twitch.enabled = false;
+    settings.current.platform.kick.enabled = false;
+    const state = memoryStateStore();
+    const initial = structuredClone(await state.load());
+    const reward = { id: "r", name: "Reward", requiredMinutes: 60, watchedMinutes: 1 };
+    initial.campaigns.kick = [
+      {
+        id: "c",
+        platform: "kick",
+        name: "Campaign",
+        status: "active",
+        rewards: [{ ...reward, status: "in_progress" }],
+      },
+    ];
+    initial.sessions.kick = {
+      ...initial.sessions.kick,
+      status: "watching",
+      campaignId: "c",
+      rewardId: "r",
+      channel: { platform: "kick", username: "old", url: "https://kick.com/old" },
+    };
+    await state.save(initial);
+    const events: EngineEvent[] = [];
+    const log = vi.fn();
+    const activityHistory = {
+      ...testStorage().activityHistory,
+      append: async (added: readonly EngineEvent[]) => void events.push(...added),
+    };
+    const { engine } = setup({
+      label: "kick",
+      platforms: ["kick"],
+      settings,
+      logger: { ...createLogger("error"), log },
+      storage: testStorage({ state, activityHistory }),
+    });
+    await engine.open();
+    await engine.controller.tick(["kick"], "alarm");
+    await engine.controller.tick(["kick"], "alarm");
+
+    expect((await state.load()).sessions.kick.reasonCode).toBe("platform_disabled");
+    const snapshot = (await engine.controller.handleMessage({ type: "getSnapshot" })) as {
+      state: SchedulerState;
+    };
+    expect(snapshot.state.sessions.kick.reasonCode).toBe("platform_disabled");
+    expect(events.filter(({ category }) => category === "activity")).toEqual([
+      expect.objectContaining({
+        code: "farming_stopped",
+        data: expect.objectContaining({ reason: "platform_disabled" }),
+      }),
+    ]);
+    const lines = log.mock.calls.map(([, message]) => message as string);
+    expect(lines).toContain("Stopped farming Reward from Campaign: platform disabled");
+    expect(lines.filter((line) => line === "Platform disabled")).toHaveLength(1);
+    const shown = JSON.stringify([events, lines, engine.recentDiagnostics(), snapshot]);
+    expect(shown).toContain("reason=platform_disabled");
+    expect(shown).not.toMatch(/reason=automation_disabled|"automation_disabled"/);
+    expect(lines.join()).not.toMatch(/automation disabled/i);
     await engine.stop();
   });
 

@@ -808,7 +808,9 @@ The loop has three parts:
   close the host while messages are still answered. An engine never assumes it is the only one: it
   registers no process-wide handler, and it leaves the storage behind its documents open.
   Its controller also ticks the platform the account is not on, switched off by the settings view, so
-  the engine drops every event about that platform.
+  the engine drops every event about that platform. For the same reason core takes an engine's own
+  platform being off for all of farming being off; `disabledReason.ts` turns that `automation_disabled`
+  into `platform_disabled` in events, answers and the saved state, also when every platform is off.
 - **The supervisor**, `createSupervisor` (`packages/cli/src/runtime/supervisor.ts`), runs one engine per
   account and follows the account list, which it reads again every five seconds and on `reconcile`.
 - **`run.ts`** owns what exists once per process: signals, the host, opening and closing storage, and
@@ -819,7 +821,9 @@ The loop has three parts:
 
 The accounts are `farmAccounts` (see the credential store below): those of the registry, one an
 `SA_*` variable supplies, and a signed-out stand-in for a platform with none. `run`, `serve` and
-`discover` refuse to start, before any file is created, when the registry cannot be read. `run --once`
+`discover` refuse to start, before any file is created, when the registry cannot be read. `run` and
+`serve` also refuse when the transport's library cannot be loaded (`assertTransportLoads`), because an
+engine that fails is only tried again, which would make a broken install look like a running one. `run --once`
 ticks every account once, and exits 1 when one of them could not. `discover` runs one pass per account
 (`packages/cli/src/runtime/discover.ts`).
 

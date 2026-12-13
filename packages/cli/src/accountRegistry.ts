@@ -156,7 +156,21 @@ export function loadAccountCredentials(
   id: string,
   env: NodeJS.ProcessEnv = process.env,
 ): PlatformCredentials {
-  return effectiveCredentials(lookUp(authDir).registry, id, env);
+  return loadSignIn(authDir, id, env).credentials;
+}
+
+// The credentials with the time of the stored sign-in, from one lookup, so the
+// time is never that of another sign-in.
+export function loadSignIn(
+  authDir: string,
+  id: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { credentials: PlatformCredentials; signedInAt?: string } {
+  const { registry } = lookUp(authDir);
+  return {
+    credentials: effectiveCredentials(registry, id, env),
+    signedInAt: registry.accounts.find((account) => account.id === id)?.signedInAt,
+  };
 }
 
 // Reloads an account into an existing credentials object, in place. The

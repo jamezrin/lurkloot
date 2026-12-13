@@ -46,7 +46,7 @@ import {
   type Account,
   type PlatformCredentials,
 } from "./accountRegistry";
-import { createAccountTransport, signInBackendOf } from "./transport";
+import { assertTransportLoads, createAccountTransport, signInBackendOf } from "./transport";
 import { discoverAccounts } from "./runtime/discover";
 import { runLoop, type RunOptions } from "./runtime/run";
 import {
@@ -126,10 +126,26 @@ function accountsReadableOrExit(authDir: string): boolean {
     assertAccountsReadable(authDir);
     return true;
   } catch (error) {
-    process.stderr.write(`${errorMessage(error)}\n`);
-    process.exitCode = 1;
+    refuseToStart(error);
     return false;
   }
+}
+
+// The same for the transport's library. An engine that cannot load it is tried
+// again and again, which would make a broken install look like a running one.
+async function transportLoadsOrExit(transport: Transport): Promise<boolean> {
+  try {
+    await assertTransportLoads(transport);
+    return true;
+  } catch (error) {
+    refuseToStart(error);
+    return false;
+  }
+}
+
+function refuseToStart(error: unknown): void {
+  process.stderr.write(`${errorMessage(error)}\n`);
+  process.exitCode = 1;
 }
 
 // What `run` and `serve` farm: every account of the registry, each with a
@@ -381,6 +397,7 @@ const runCommand: CommandModule = {
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
     if (!accountsReadableOrExit(config.authDir)) return;
+    if (!(await transportLoadsOrExit(transport))) return;
     const { options, credentialValues } = accountOptions(config, transport, logger);
     await runLoop({
       notificationEnv,
@@ -464,6 +481,7 @@ const serveCommand: CommandModule = {
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
     if (!accountsReadableOrExit(config.authDir)) return;
+    if (!(await transportLoadsOrExit(transport))) return;
     const { options, credentialValues } = accountOptions(config, transport, logger);
     await serveLoop({
       binding,

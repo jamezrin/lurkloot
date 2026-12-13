@@ -124,6 +124,17 @@ describe("the rotated session cookie", () => {
     expect(storedCredentials(dir).twitch?.kasadaSessionCookie).toBe("seed");
   });
 
+  it("is stored for a sign-in made after the account list was read", async () => {
+    signIn(dir, WEB);
+    const account = readAccounts(dir, {}).accounts[0]!;
+    await delay(2);
+    const renewed = { ...WEB.twitch, authToken: "renewed" };
+    signIn(dir, { twitch: renewed });
+    await createAccountTransport("http", dir, account, logger, {});
+    (integrity.options as TwitchWebIntegrityOptions).onSessionCookie?.("rotated");
+    expect(storedCredentials(dir).twitch).toEqual({ ...renewed, kasadaSessionCookie: "rotated" });
+  });
+
   // The same client and even the same user: only the sign-in differs.
   it.each([
     ["with the same client", { ...WEB.twitch, authToken: "other", kasadaSessionCookie: "other" }],
