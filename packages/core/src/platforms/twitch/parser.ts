@@ -308,7 +308,7 @@ function parseTwitchCampaignSource(source: TwitchCampaignSource): DropCampaign[]
         earnedBenefitIds,
       ),
     );
-    const rewards = parsedRewards.map((reward) => ({
+    const rewards = orderTwitchRewards(parsedRewards).map((reward) => ({
       ...reward,
       preconditionsMet: (reward.preconditionRewardIds ?? []).every((id) =>
         parsedRewards.some((candidate) => candidate.id === id && candidate.status === "claimed"),
@@ -353,6 +353,51 @@ function parseTwitchCampaignSource(source: TwitchCampaignSource): DropCampaign[]
 // other than its own badges or emotes; isAccountConnected is false on those too
 // (EWC 2026, #94). The link URL plays no part: Kakele links through Twitch's
 // own OAuth page (#828).
+// Twitch sends a campaign's tiers in no fixed order: a nine-tier campaign has
+// arrived as 5, 6, 7, 8, 9, 1, 2, 3 and 4 hours. The popup's reward list, its
+// "Next reward" and the scheduler's watch target all read rewards in order, so
+// put them in the order they are earned. Watch tiers come first, by the minute
+// of watching at which each one can be claimed: its own minutes, after its
+// preconditions'. Subscription and action tiers follow, fewest subscriptions
+// first. Ties keep Twitch's order.
+function orderTwitchRewards<Reward extends DropReward>(rewards: readonly Reward[]): Reward[] {
+  const watch = new Map(
+    rewards.filter((reward) => isWatchReward(reward)).map((reward) => [reward.id, reward]),
+  );
+  const claimAt = new Map<string, number>();
+  function minuteClaimable(reward: Reward, seen: ReadonlySet<string>): number {
+    const known = claimAt.get(reward.id);
+    if (known !== undefined) return known;
+    // A cycle in the data would recurse forever; treat the repeat as free.
+    if (seen.has(reward.id)) return 0;
+    const inside = new Set(seen).add(reward.id);
+    const start = Math.max(
+      0,
+      ...(reward.preconditionRewardIds ?? []).flatMap((id) => {
+        const precondition = watch.get(id);
+        return precondition ? [minuteClaimable(precondition, inside)] : [];
+      }),
+    );
+    const minute = start + Math.max(0, reward.requiredMinutes);
+    claimAt.set(reward.id, minute);
+    return minute;
+  }
+  const keyed = rewards.map((reward, index) => {
+    const isWatch = watch.has(reward.id);
+    return {
+      reward,
+      index,
+      group: isWatch ? 0 : 1,
+      key: isWatch ? minuteClaimable(reward, new Set()) : (reward.requiredSubs ?? 0),
+    };
+  });
+  return keyed
+    .sort(
+      (left, right) => left.group - right.group || left.key - right.key || left.index - right.index,
+    )
+    .map(({ reward }) => reward);
+}
+
 function requiresTwitchAccountLink(campaign: TwitchCampaign): boolean {
   const types = (campaign.timeBasedDrops ?? []).flatMap((drop) =>
     (drop.benefitEdges ?? []).map((edge) => edge.benefit?.distributionType),
@@ -522,7 +567,8 @@ export function mergeTwitchCampaignProgress(
       earnedCounts?.get(campaign.id),
     );
     const earnedBenefitIds = new Set(earnedCounts?.get(campaign.id)?.keys() ?? []);
-    const rewards = campaign.rewards.map((reward) => {
+    // Details may be cached from before rewards were ordered on parse.
+    const rewards = orderTwitchRewards(campaign.rewards).map((reward) => {
       const progressReward = progress?.rewards.find((item) => item.id === reward.id);
       // A claim never reverts, and the details only report one from this user's
       // own self edge. A progress entry without that edge, as a subscription

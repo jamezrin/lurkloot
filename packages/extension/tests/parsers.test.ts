@@ -15,6 +15,8 @@ import {
   withCampaignStatus,
 } from "@lurkloot/core/twitch/parser";
 import { createTwitchInventory } from "@lurkloot/core/twitch";
+import type { DropCampaign, WatchSession } from "@lurkloot/shared/models";
+import { campaignStats, campaignViewFromCampaign } from "../../ui/src/viewModels";
 
 describe("Kick parsers", () => {
   it("normalizes campaigns and merges progress", () => {
@@ -2414,5 +2416,124 @@ describe("Twitch account linking reconciliation", () => {
       data: { currentUser: { inventory: { dropCampaignsInProgress: [{ id: "campaign" }] } } },
     });
     expect(merged[0].accountLinked).toBe(false);
+  });
+});
+
+// Twitch sends a campaign's tiers in no fixed order, and the popup's reward
+// list, its "Next reward" and the scheduler's watch target all read them in
+// order. A nine-tier campaign arrived as 5–9 hours, then 1–4 hours.
+describe("Twitch reward order", () => {
+  const HOURS_AS_SENT = [5, 6, 7, 8, 9, 1, 2, 3, 4];
+  const tier = (hours: number) => ({
+    id: `tier-${hours}h`,
+    name: `${hours} hours`,
+    requiredMinutesWatched: hours * 60,
+  });
+  const ids = (campaign: DropCampaign) => campaign.rewards.map((reward) => reward.id);
+  const idleSession: WatchSession = { platform: "twitch", offlineChecks: 0, status: "idle" };
+
+  it("lists watch tiers by the watch time they need", () => {
+    const [campaign] = parseTwitchCampaigns([
+      { id: "rotated", timeBasedDrops: HOURS_AS_SENT.map(tier) },
+    ]);
+
+    expect(ids(campaign)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((hours) => `tier-${hours}h`));
+  });
+
+  it("puts a tier after the tiers it waits for, counting their watch time", () => {
+    const [campaign] = parseTwitchCampaigns([
+      {
+        id: "chain",
+        timeBasedDrops: [
+          // Claimable at 3 hours: 2 hours after "first", which needs 1.
+          { ...tier(2), id: "second", preconditionDrops: [{ id: "first" }] },
+          { ...tier(1), id: "first" },
+          { ...tier(2.5), id: "alone" },
+        ],
+      },
+    ]);
+
+    expect(ids(campaign)).toEqual(["first", "alone", "second"]);
+  });
+
+  it("lists subscription tiers after watch tiers, fewest subscriptions first", () => {
+    const [campaign] = parseTwitchCampaigns([
+      {
+        id: "mixed",
+        timeBasedDrops: [
+          { id: "two-subs", requiredSubs: 2 },
+          { id: "one-sub", requiredSubs: 1 },
+          tier(2),
+          { id: "three-subs", requiredSubs: 3 },
+          tier(1),
+        ],
+      },
+    ]);
+
+    expect(ids(campaign)).toEqual(["tier-1h", "tier-2h", "one-sub", "two-subs", "three-subs"]);
+  });
+
+  it("keeps Twitch's order between tiers that need the same", () => {
+    const [campaign] = parseTwitchCampaigns([
+      {
+        id: "ties",
+        timeBasedDrops: [
+          { ...tier(1), id: "b" },
+          { ...tier(1), id: "a" },
+          { ...tier(1), id: "c" },
+        ],
+      },
+    ]);
+
+    expect(ids(campaign)).toEqual(["b", "a", "c"]);
+  });
+
+  it("orders cached details the progress is merged into", () => {
+    const [parsed] = parseTwitchCampaigns([
+      { id: "cached", timeBasedDrops: HOURS_AS_SENT.map(tier) },
+    ]);
+    // As details stored before rewards were ordered on parse.
+    const cached = { ...parsed, rewards: [...parsed.rewards].reverse() };
+
+    const [merged] = mergeTwitchCampaignProgress([cached], {
+      data: { currentUser: { id: "viewer", inventory: { dropCampaignsInProgress: [] } } },
+    });
+
+    expect(ids(merged)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((hours) => `tier-${hours}h`));
+  });
+
+  it("names the nearest unfinished tier as the next reward and the watch target", () => {
+    // 3h42m watched: the 1–3 hour tiers are claimed, the 4 hour tier is 18
+    // minutes away, and the 5 hour tier an hour and 18 minutes.
+    const watched = 222;
+    const [details] = parseTwitchCampaigns([
+      { id: "hold-the-point", timeBasedDrops: HOURS_AS_SENT.map(tier) },
+    ]);
+    const [campaign] = mergeTwitchCampaignProgress([details], {
+      data: {
+        currentUser: {
+          id: "viewer",
+          inventory: {
+            dropCampaignsInProgress: [
+              {
+                id: "hold-the-point",
+                timeBasedDrops: HOURS_AS_SENT.map((hours) => ({
+                  ...tier(hours),
+                  self: {
+                    currentMinutesWatched: Math.min(watched, hours * 60),
+                    isClaimed: hours <= 3,
+                  },
+                })),
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    const stats = campaignStats(campaignViewFromCampaign(campaign, idleSession, false));
+    expect(stats.nextReward?.id).toBe("tier-4h");
+    expect(stats.nextRewardRemaining).toBeCloseTo(18);
+    expect(campaign.rewards.find((reward) => reward.status === "in_progress")?.id).toBe("tier-4h");
   });
 });
