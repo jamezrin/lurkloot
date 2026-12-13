@@ -2577,11 +2577,14 @@ not compile without an entry:
 | `setTwitchExtensionEnabled` | Twitch | Unchanged |
 
 In a merged snapshot the state comes from `mergePlatformStates`, each `platform.<p>` block from its
-own account, because an engine shows the other platform off, and the shared settings from the first
-account that just answered. When a save asks for a tick, an account that got nothing to save is sent
-an empty patch with that tick. A save that fails halfway is reported, and the next snapshot shows
+own account, because an engine shows the other platform off, and the shared settings from the newest
+snapshot of either. Requests overlap, and a snapshot that may predate a change answered meanwhile
+never replaces what that change answered: a late poll is dropped, and any other late answer is
+followed by a fresh `getSnapshot`. When a save asks for a tick, an account that got nothing to save
+is sent the same shared keys with that tick, so its engine picks the same tick reason. A save that fails halfway is reported, and the next snapshot shows
 what was stored. An activity query without a platform is refused, since a cursor belongs to one
-history. An account that answers `account_unavailable`, or fails to read its own snapshot, keeps its last campaigns and shows
+history. An account that answers `account_unavailable`, or fails to read its own snapshot
+(`internal_error` to `getSnapshot`; a failed `tickNow` is reported), keeps its last campaigns and shows
 `authHealth` `unavailable` in the app only; nothing stores it, and the next answer replaces it. The
 snapshot fails only when both accounts do, or when serve cannot be reached. Messages use the
 account list last read (`knownAccounts` in `src/auth.ts`). It is read again after a 404

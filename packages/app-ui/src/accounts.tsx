@@ -132,33 +132,37 @@ function AccountHeader({
   const login = source === "none" ? undefined : view?.login;
   return (
     <header className="space-y-2">
-      <div className="flex items-center gap-2">
-        <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">
-          {PLATFORM_LABEL[platform]}
-        </h2>
-        {login ? (
+      {/* The name gives way to the source label, which takes a line of its own
+          once the card is too narrow for both. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex min-w-0 grow basis-48 items-center gap-2">
+          <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">
+            {PLATFORM_LABEL[platform]}
+          </h2>
+          {login ? (
+            <span
+              data-account-login
+              title={login}
+              className="min-w-0 truncate text-label text-zinc-600 dark:text-zinc-300"
+            >
+              {login}
+            </span>
+          ) : null}
           <span
-            data-account-login
-            title={login}
-            className="min-w-0 truncate text-label text-zinc-600 dark:text-zinc-300"
+            data-account-status={status ?? "loading"}
+            className={cn(
+              "shrink-0 rounded-full px-2 py-0.5 text-body font-semibold",
+              tone === "ok" && "bg-[var(--ink)] text-[var(--ink-contrast)]",
+              tone === "muted" && "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+              tone === "warning"
+                && "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+            )}
           >
-            {login}
+            {t(labelKey)}
           </span>
-        ) : null}
-        <span
-          data-account-status={status ?? "loading"}
-          className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-body font-semibold",
-            tone === "ok" && "bg-[var(--ink)] text-[var(--ink-contrast)]",
-            tone === "muted" && "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
-            tone === "warning"
-              && "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-          )}
-        >
-          {t(labelKey)}
-        </span>
+        </div>
         {source && source !== "none" ? (
-          <span className="ms-auto text-body text-zinc-500 dark:text-zinc-400">
+          <span className="text-body text-zinc-500 dark:text-zinc-400">
             {t(source === "environment" ? "appAccountSourceEnvironment" : "appAccountSourceStored")}
           </span>
         ) : null}

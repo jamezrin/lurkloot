@@ -18,7 +18,7 @@ type SaveSettings = Extract<RuntimeMessage, { type: "saveSettings" }>;
 // other account's; any other answer passes through unchanged.
 // - "platform": to the account of the platform it names.
 // - "twitch": to the Twitch account, as Twitch Extensions are Twitch's.
-// - "every": to every account. One that cannot answer shows as unavailable.
+// - "every": to every account. One that is not running shows as unavailable.
 // - "everyOrFail": to every account, and it fails if one of them does.
 // - "any": to one account, the first that is running. This includes what serve
 //   supports on no account, so that serve refuses it.
@@ -52,6 +52,21 @@ const ROUTES: Record<
   getTabId: "any",
 };
 
+// The messages that change settings or state a snapshot shows. `tickNow` is not
+// one: a tick takes nothing back that the user did.
+const CHANGES: ReadonlySet<RuntimeMessage["type"]> = new Set([
+  "saveSettings",
+  "setTwitchExtensionEnabled",
+  "setPlatformEnabled",
+  "setAutomation",
+  "updateIdleWatchlist",
+  "claimReward",
+  "removeCompletedCampaigns",
+  "selectRewardLane",
+  "dismissCriticalFailure",
+  "resumeAfterManualClose",
+]);
+
 export interface AccountRouter {
   send<T>(message: RuntimeMessage): Promise<T>;
 }
@@ -73,9 +88,12 @@ function hasCode(error: unknown, ...codes: ControlPlaneErrorCode[]): boolean {
 // The account has no running engine, so nothing happened to the message.
 const isNotRunning = (error: unknown) => hasCode(error, "account_unavailable", "unknown_account");
 
-// The failure is about one account. Any other one, such as a lost connection or
-// a refused token, is about serve.
-const isOfOneAccount = (error: unknown) => isNotRunning(error) || hasCode(error, "internal_error");
+// Whether one account's failure leaves the other's answer worth showing. An
+// account that fails to read its own snapshot has none to show, but a refresh
+// that fails is reported. Any other failure, such as a lost connection or a
+// refused token, is about serve.
+const isTolerated = (error: unknown, { type }: RuntimeMessage) =>
+  isNotRunning(error) || (type === "getSnapshot" && hasCode(error, "internal_error"));
 
 // The state to show for an account that cannot answer: what it last had, except
 // for what only a running engine can say.
@@ -98,8 +116,35 @@ export function createAccountRouter(options: {
 }): AccountRouter {
   // Each platform's last snapshot, and the account that answered it.
   const last: Partial<Record<Platform, { accountId: string; snapshot: RuntimeSnapshot }>> = {};
+  // The shared settings of the newest snapshot, whichever account sent it.
+  let sharedSettings: RuntimeSnapshot["settings"] | undefined;
   // The platforms whose account could not answer when last asked for a snapshot.
   const silent = new Set<Platform>();
+
+  // Requests overlap: the popup polls while the user changes things. A snapshot
+  // shows its account at some moment between the request and the answer, so only
+  // a request sent after a change was answered is sure to show that change.
+  // `clock` orders these moments.
+  let clock = 0;
+  // When a change was last answered, by any account, since settings are shared.
+  let changedAt = 0;
+  // When the newest request was sent whose outcome, a snapshot or a failure,
+  // counts for the platform.
+  const newest: Record<Platform, number> = { twitch: 0, kick: 0 };
+
+  function apply(platform: Platform, accountId: string, sent: number, snapshot: RuntimeSnapshot) {
+    last[platform] = { accountId, snapshot };
+    sharedSettings = snapshot.settings;
+    newest[platform] = Math.max(newest[platform], sent);
+    silent.delete(platform);
+  }
+
+  // The account could not answer a request made at `sent`.
+  function markSilent(platform: Platform, sent: number) {
+    if (sent < newest[platform]) return;
+    newest[platform] = sent;
+    silent.add(platform);
+  }
 
   async function accountOf(platform: Platform, reread?: boolean) {
     return (await options.accounts(reread)).find((account) => account.platform === platform);
@@ -107,11 +152,23 @@ export function createAccountRouter(options: {
 
   async function sendTo<T>(platform: Platform, message: RuntimeMessage): Promise<T> {
     const post = async ({ id }: AccountView): Promise<T> => {
-      const result = await options.post<T>(id, message);
-      if (isSnapshot(result)) {
-        last[platform] = { accountId: id, snapshot: result };
-        silent.delete(platform);
+      const isChange = CHANGES.has(message.type);
+      const sent = ++clock;
+      let overtaken: boolean;
+      let result: T;
+      try {
+        result = await options.post<T>(id, message);
+      } finally {
+        overtaken = sent < changedAt || (!isChange && sent < newest[platform]);
+        // Also after a failure, which may have come after the change was saved.
+        if (isChange) changedAt = ++clock;
       }
+      if (!isSnapshot(result)) return result;
+      if (!overtaken) apply(platform, id, sent, result);
+      // A poll that came late only repeats what is known. Any other answer has
+      // news, but may lack the change that overtook it.
+      else if (message.type !== "getSnapshot" || last[platform]?.accountId !== id)
+        await askAgain(platform, id, sent, result);
       return result;
     };
     const known = await accountOf(platform);
@@ -128,8 +185,25 @@ export function createAccountRouter(options: {
     return post(current);
   }
 
+  // Reads the account's snapshot until no change was answered meanwhile. Falls
+  // back on the answer that came late, since its message did succeed.
+  async function askAgain(platform: Platform, id: string, late: number, answer: RuntimeSnapshot) {
+    for (;;) {
+      const sent = ++clock;
+      let snapshot: RuntimeSnapshot;
+      try {
+        snapshot = await options.post<RuntimeSnapshot>(id, { type: "getSnapshot" });
+      } catch {
+        return apply(platform, id, late, answer);
+      }
+      if (sent < changedAt) continue;
+      if (sent > newest[platform]) apply(platform, id, sent, snapshot);
+      return;
+    }
+  }
+
   // One snapshot of both platforms. `answered` are the platforms whose accounts
-  // just sent theirs, at least one. The first has the current shared settings.
+  // just sent theirs, at least one.
   async function joined(answered: readonly Platform[]): Promise<RuntimeSnapshot> {
     const current = {} as Record<Platform, AccountView | undefined>;
     for (const platform of PLATFORMS) {
@@ -138,10 +212,11 @@ export function createAccountRouter(options: {
       current[platform] = await accountOf(platform).catch(() => undefined);
       if (answered.includes(platform) || silent.has(platform)) continue;
       if (last[platform] && last[platform].accountId === current[platform]?.id) continue;
-      await sendTo(platform, { type: "getSnapshot" }).catch(() => silent.add(platform));
+      const asked = ++clock;
+      await sendTo(platform, { type: "getSnapshot" }).catch(() => markSilent(platform, asked));
       current[platform] = await accountOf(platform).catch(() => undefined);
     }
-    const shared = last[answered[0]!]!.snapshot.settings;
+    const shared = sharedSettings!;
 
     const settingsOf = <P extends Platform>(platform: P) =>
       last[platform]?.snapshot.settings.platform[platform] ?? {
@@ -176,6 +251,7 @@ export function createAccountRouter(options: {
   }
 
   async function sendToEvery<T>(message: RuntimeMessage): Promise<T> {
+    const asked = ++clock;
     const results = await Promise.allSettled(
       PLATFORMS.map((platform) => sendTo<T>(platform, message)),
     );
@@ -183,9 +259,9 @@ export function createAccountRouter(options: {
     const failures = results.flatMap((result) =>
       result.status === "rejected" ? [result.reason as unknown] : [],
     );
-    if (answered.length === 0 || !failures.every(isOfOneAccount))
-      throw failures.find((failure) => !isOfOneAccount(failure)) ?? failures[0];
-    for (const platform of PLATFORMS) if (!answered.includes(platform)) silent.add(platform);
+    const reported = failures.find((failure) => !isTolerated(failure, message));
+    if (reported !== undefined || answered.length === 0) throw reported ?? failures[0];
+    for (const platform of PLATFORMS) if (!answered.includes(platform)) markSilent(platform, asked);
     return (await joined(answered)) as T;
   }
 
@@ -244,10 +320,14 @@ export function createAccountRouter(options: {
       result = answer.result;
     }
     // An account that got nothing to save still ticks when that was asked for.
-    // Everything is saved by now, and it ticks on its own later anyway.
+    // It gets the shared settings again, which changes nothing in the store, as
+    // its engine picks the tick's reason from what the patch is about.
     for (const platform of PLATFORMS) {
       if (saved.includes(platform) || !ticks(platform)) continue;
-      await sendTo(platform, saveTo(platform, {})).catch(() => undefined);
+      // Everything is saved by now, so a failure must not make the popup take
+      // the change back. The account ticks later on its own, and if serve is
+      // gone the popup's next poll shows the lost connection.
+      await sendTo(platform, saveTo(platform, shared)).catch(() => undefined);
     }
     return isSnapshot(result) ? ((await joined(saved)) as T) : (result as T);
   }

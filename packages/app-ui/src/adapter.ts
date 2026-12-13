@@ -42,9 +42,10 @@ export interface HttpPopupAdapterOptions {
 /** The popup's adapter over `lurkloot serve`'s control plane.
  *
  * `send` posts the popup's own RuntimeMessage to the accounts it is about
- * (accountRouting.ts) and returns their `result`. The language is the one setting the CLI config cannot
- * hold, so it is kept here: taken out of every settings save, stored in
- * app storage, and put back on every snapshot the server returns. */
+ * (accountRouting.ts) and returns their `result`. The language is the one
+ * setting the CLI config cannot hold, so it is kept here: taken out of every
+ * settings save, stored in app storage, and put back on every snapshot the
+ * server returns. */
 export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupAdapter {
   const { client, preferences } = options;
 
