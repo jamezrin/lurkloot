@@ -426,7 +426,7 @@
     "message": "Ekstensi Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan masing-masing untuk memfarm hadiah itu juga. Hanya yang kamu aktifkan yang tetap ada di bilah sisi."
+    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan penyedia di Pengaturan → Ekstensi Twitch. Hanya yang kamu aktifkan yang tetap ada di bilah sisi."
   },
   "tourKickProgressTitle": {
     "message": "Level Kick Anda"

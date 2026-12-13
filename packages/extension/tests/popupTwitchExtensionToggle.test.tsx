@@ -72,5 +72,13 @@ describe("popup Twitch extension toggle", () => {
     });
     expect(providerSwitch(container).getAttribute("aria-checked")).toBe(String(initial));
     expect(providerSwitch(container).disabled).toBe(false);
+
+    await act(async () => providerSwitch(container).click());
+    expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[data-view="queue"]')!.click(),
+    );
+    expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
+    expect(container.querySelector('button[data-view="alienware"]')).not.toBeNull();
   });
 });

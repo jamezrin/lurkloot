@@ -17,12 +17,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import type {
-  Platform,
-  TwitchExtensionProviderId,
-  TwitchExtensionsSettings,
-  WatchSourceId,
-} from "@lurkloot/shared/models";
+import type { Platform, TwitchExtensionsSettings, WatchSourceId } from "@lurkloot/shared/models";
 import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 import type { AutomationPresentation } from "./automationStatus";
 import { PLATFORMS } from "./constants";
@@ -73,7 +68,7 @@ const COMBINED_DROPS_ITEMS: NavItem[] = [
 // name and a badge each. They have a group of their own; the other watch
 // sources follow in another. Each group lists its entries in the user's watch
 // order.
-const EXTENSION_ITEMS: NavItem[] = (
+const EXTENSION_ITEMS = (
   [
     { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
     { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
@@ -246,9 +241,7 @@ export function WorkspaceRail({
   // NavGroup leaves the group out, heading included, once none is left.
   const extensionItems = EXTENSION_ITEMS.filter(
     (item) =>
-      !twitchExtensions
-      || twitchExtensions[item.view as TwitchExtensionProviderId]?.enabled
-      || item.view === currentView,
+      !twitchExtensions || twitchExtensions[item.view]?.enabled || item.view === currentView,
   );
   const othersGroup = (
     <NavGroup

@@ -426,7 +426,7 @@
     "message": "Twitch エクステンション"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。それぞれをオンにすると、それらの報酬もファームできます。オンにしたエクステンションだけがサイドバーに残ります。"
+    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。プロバイダーを有効にするには、設定 → Twitch 拡張機能を開いてください。オンにしたエクステンションだけがサイドバーに残ります。"
   },
   "tourKickProgressTitle": {
     "message": "Kick のレベル"

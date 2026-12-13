@@ -426,7 +426,7 @@
     "message": "Rozszerzenia Twitcha"
   },
   "tourExtensionsBody": {
-    "message": "Niektóre gry, jak NoPixel, rozdają nagrody przez rozszerzenia Twitcha. Włącz każde z nich, aby farmić także te nagrody. W panelu bocznym zostaną tylko te, które włączysz."
+    "message": "Niektóre gry, jak NoPixel, rozdają nagrody przez rozszerzenia Twitcha. Włącz dostawców w Ustawienia → Rozszerzenia Twitch. W panelu bocznym zostaną tylko te, które włączysz."
   },
   "tourKickProgressTitle": {
     "message": "Twój poziom na Kicku"
