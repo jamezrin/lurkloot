@@ -327,10 +327,10 @@
     "message": "Der tablose Modus spart Ressourcen und öffnet bei Bedarf einen stummgeschalteten Tab."
   },
   "tipCli": {
-    "message": "Lieber ohne Erweiterung? Lurkloot ist auch als Docker-CLI verfügbar."
+    "message": "Lieber ohne Erweiterung? Lurkloot gibt es auch als Desktop-App und als CLI für Server."
   },
   "tipCliAction": {
-    "message": "CLI-Anleitung lesen"
+    "message": "Optionen vergleichen"
   },
   "tipFeedback": {
     "message": "Fehler gefunden oder eine Idee?"

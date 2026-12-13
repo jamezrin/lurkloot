@@ -327,10 +327,10 @@
     "message": "无标签页模式占用更少资源，必要时会改用静音标签页。"
   },
   "tipCli": {
-    "message": "不想使用扩展？Lurkloot 也提供基于 Docker 的 CLI。"
+    "message": "不想使用扩展？Lurkloot 也提供桌面应用，以及面向服务器的 CLI。"
   },
   "tipCliAction": {
-    "message": "阅读 CLI 指南"
+    "message": "比较各种方式"
   },
   "tipFeedback": {
     "message": "发现错误或有建议？"

@@ -68,6 +68,7 @@ describe("TipsBanner", () => {
     );
 
     expect(html).toContain("tipCli");
+    expect(html).toContain("/guide/getting-started/ways-to-run");
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noreferrer"');
   });

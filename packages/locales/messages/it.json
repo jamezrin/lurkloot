@@ -327,10 +327,10 @@
     "message": "La modalità senza schede usa meno risorse e apre una scheda silenziata quando serve."
   },
   "tipCli": {
-    "message": "Preferisci non usare un’estensione? Lurkloot è disponibile anche come CLI Docker."
+    "message": "Preferisci non usare un’estensione? Lurkloot è disponibile anche come app desktop e come CLI per server."
   },
   "tipCliAction": {
-    "message": "Leggi la guida CLI"
+    "message": "Confronta le opzioni"
   },
   "tipFeedback": {
     "message": "Hai trovato un bug o hai un’idea?"
