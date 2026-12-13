@@ -12,6 +12,7 @@ import {
   type Account,
   accountCredentialHealth,
   accountIdFor,
+  retryWhileLocked,
   signInAccount,
   signOutAccount,
 } from "../accountRegistry";
@@ -80,15 +81,19 @@ export interface AuthFlows {
   close(): Promise<void>;
 }
 
-// One in-flight device login per platform. Starting another, a browser
-// sign-in, a logout or close() cancels it: its signal aborts the sleep and the
-// in-flight poll, and a late approval is dropped before anything is saved.
+// One in-flight device login per platform, and one browser sign-in. A logout, a
+// cancel, close() or starting another of either kind ends what is in flight: its
+// signal aborts the sleep and the request, and a late approval is dropped before
+// anything is saved. Only a browser sign-in waits with that until it is saved,
+// because the pasted address may be refused and the device login still works.
 export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   const { authDir, logger } = options;
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now;
   const iso = () => new Date(now()).toISOString();
   const records: Partial<Record<Platform, FlowRecord>> = {};
+  // Twitch's only. It ends as soon as it is aborted, so nothing waits for it.
+  let browserLogin: AbortController | undefined;
   let closed = false;
 
   const starters: Record<Platform, (signal: AbortSignal) => Promise<DeviceLoginFlow>> = {
@@ -117,7 +122,13 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
     }
   };
 
+  const cancelledError = () =>
+    closed
+      ? new RequestError(503, "shutting_down", "The server is shutting down")
+      : new RequestError(409, "login_cancelled", "The sign-in was cancelled");
+
   const cancel = async (platform: Platform): Promise<DeviceLoginView | null> => {
+    if (platform === "twitch") browserLogin?.abort();
     const record = records[platform];
     if (!record) return null;
     record.abort.abort();
@@ -149,11 +160,16 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       }
       let accountId: string;
       try {
-        // The account is looked up now, not when the flow started: it may have
-        // been removed since.
-        accountId = accountIdFor(authDir, platform, env);
-        signInAccount(authDir, accountId, platform, flow.credentials(token), undefined, env);
+        accountId = await retryWhileLocked(() => {
+          signal.throwIfAborted();
+          // The account is looked up now, not when the flow started: it may have
+          // been removed since.
+          const id = accountIdFor(authDir, platform, env);
+          signInAccount(authDir, id, platform, flow.credentials(token), undefined, env);
+          return id;
+        });
       } catch (error) {
+        signal.throwIfAborted();
         throw storeError(SIGN_IN_NOT_SAVED, error);
       }
       finish(record, "approved");
@@ -199,10 +215,7 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       // a start racing close()) can never leave a flow nobody can cancel.
       const previous = records[platform];
       records[platform] = record;
-      const cancelledError = () =>
-        closed
-          ? new RequestError(503, "shutting_down", "The server is shutting down")
-          : new RequestError(409, "login_cancelled", "The sign-in was cancelled");
+      if (platform === "twitch") browserLogin?.abort();
       if (previous) {
         previous.abort.abort();
         await previous.done;
@@ -212,10 +225,19 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         settle();
         throw cancelledError();
       }
-      let flow: DeviceLoginFlow;
+      let flow: DeviceLoginFlow | undefined;
+      let pending: DeviceLoginView;
       try {
         flow = await starters[platform](abort.signal);
+        pending = {
+          ...record.view,
+          status: "pending",
+          verificationUrl: flow.verificationUrl,
+          userCode: flow.userCode,
+          expiresAt: new Date(now() + flow.expiresInMs).toISOString(),
+        };
       } catch (error) {
+        await flow?.dispose().catch(() => undefined);
         settle();
         if (abort.signal.aborted) {
           finish(record, "cancelled");
@@ -238,13 +260,7 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         settle();
         throw cancelledError();
       }
-      record.view = {
-        ...record.view,
-        status: "pending",
-        verificationUrl: flow.verificationUrl,
-        userCode: flow.userCode,
-        expiresAt: new Date(now() + flow.expiresInMs).toISOString(),
-      };
+      record.view = pending;
       logger.info(`${PLATFORM_LABEL[platform]} device login started`, "serve");
       void drive(platform, record, flow).finally(settle);
       return { ...record.view };
@@ -256,10 +272,20 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       if (closed) throw new RequestError(503, "shutting_down", "The server is shutting down");
       if (address.length > MAX_ADDRESS_LENGTH)
         throw new RequestError(400, "invalid_redirect", "That is not a Twitch redirect address");
+      browserLogin?.abort();
+      const own = new AbortController();
+      browserLogin = own;
       let validated: Awaited<ReturnType<typeof completeTwitchBrowserLogin>>;
       try {
-        validated = await completeTwitchBrowserLogin(authDir, address, options.fetchImpl, env);
+        validated = await completeTwitchBrowserLogin(
+          authDir,
+          address,
+          options.fetchImpl,
+          env,
+          own.signal,
+        );
       } catch (error) {
+        if (own.signal.aborted) throw cancelledError();
         if (error instanceof TwitchRedirectError)
           throw new RequestError(400, "invalid_redirect", error.message);
         if (error instanceof TwitchTokenRejectedError)
@@ -271,6 +297,8 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
           "upstream_unavailable",
           "Could not reach Twitch to check the token",
         );
+      } finally {
+        if (browserLogin === own) browserLogin = undefined;
       }
       // The browser sign-in replaced the login; a device login still pending
       // must not overwrite it when it is approved later.
@@ -288,7 +316,7 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       await cancel(platform);
       let forgotten: boolean;
       try {
-        forgotten = signOutAccount(authDir, id);
+        forgotten = await retryWhileLocked(() => signOutAccount(authDir, id));
       } catch (error) {
         throw storeError("The stored sign-in could not be removed; the log says why", error);
       }

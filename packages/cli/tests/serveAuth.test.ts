@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { request as httpRequest } from "node:http";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
@@ -19,6 +19,7 @@ import type { Logger } from "../src/logger";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { TWITCH_ANDROID_CLIENT_ID } from "../src/twitch";
 import { signIn, storedCredentials } from "./helpers/accounts";
+import { deferred } from "./helpers/deferred";
 import { fakeSupervisor } from "./helpers/fakeFarming";
 
 // Sentinels: none may appear in a response or log line, except where the
@@ -143,11 +144,16 @@ function manualSleep() {
 function twitchFetch(options: {
   validate?: { status: number; body: Record<string, unknown> } | "network";
   tokenAnswers?: Array<Record<string, unknown>>;
+  // The validation answers once this does.
+  validateWhen?: Promise<void>;
+  // Laid over the answer with the device code.
+  device?: Record<string, unknown>;
 }) {
   const tokenAnswers = [...(options.tokenAnswers ?? [])];
   return vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/oauth2/validate")) {
+      await options.validateWhen;
       if (options.validate === "network") throw new TypeError("fetch failed");
       const validate = options.validate ?? {
         status: 200,
@@ -163,6 +169,7 @@ function twitchFetch(options: {
           verification_uri: "https://www.twitch.tv/activate",
           interval: 5,
           expires_in: 1800,
+          ...options.device,
         }),
         { status: 200 },
       );
@@ -352,6 +359,48 @@ describe("serve: Twitch browser login", () => {
     expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
   });
 
+  it("keeps the sign-in without an identity when Twitch's answer has none that is text", async () => {
+    const body = { client_id: TWITCH_ANDROID_CLIENT_ID, login: "someone", user_id: 42 };
+    const { port } = await start({ fetchImpl: twitchFetch({ validate: { status: 200, body } }) });
+    const reply = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
+      address: PASTED_ADDRESS,
+    });
+    expect(reply.status).toBe(200);
+    expect(readAccounts(dir, {})).toMatchObject({
+      accounts: [{ id: "twitch", login: "someone" }],
+      lookupFailed: false,
+    });
+    expect(readAccounts(dir, {}).accounts[0]?.userId).toBeUndefined();
+  });
+
+  it.each([
+    ["a sign-out", "POST", "/v1/accounts/twitch/logout", 409, "login_cancelled"],
+    ["a cancel", "DELETE", "/v1/accounts/sign-in/twitch/device-login", 409, "login_cancelled"],
+    ["a later sign-in", "POST", "/v1/accounts/sign-in/twitch/device-login", 409, "login_cancelled"],
+    ["the shutdown", "", "", undefined, undefined],
+  ])("stores nothing when Twitch answers after %s", async (_name, method, path, status, code) => {
+    signIn(dir, { twitch: { authToken: "earlier", clientId: "c" } });
+    const answered = deferred<void>();
+    const fetchImpl = twitchFetch({ validateWhen: answered.promise });
+    const { port, host, handleMessage } = await start({ fetchImpl, sleep: manualSleep().sleep });
+    const login = send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
+      address: PASTED_ADDRESS,
+    }).catch(() => undefined);
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    if (path) expect((await send(port, method, path)).status).toBe(200);
+    // Without waiting for an answer that may never come.
+    else await host.close();
+    const after = await storedFile();
+    answered.resolve();
+    const reply = await login;
+    expect(reply?.status).toBe(status);
+    expect(reply && errorCode(reply)).toBe(code);
+    await new Promise((resolveLater) => setTimeout(resolveLater, 10));
+    expect(await storedFile()).toBe(after);
+    expect(after).not.toContain(TWITCH_TOKEN);
+    if (!path) expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
+  });
+
   it("requires a JSON POST and allows only its methods", async () => {
     const { port } = await start({ fetchImpl: twitchFetch({}) });
     const plain = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", undefined, {
@@ -495,6 +544,63 @@ describe("serve: device logins", () => {
     expect(reply.status).toBe(502);
     expect(errorCode(reply)).toBe("upstream_unavailable");
     expect((await deviceLoginOf(port, "kick"))?.status).toBe("failed");
+  });
+
+  it.each([
+    ["no expires_in", { expires_in: undefined }],
+    ["an expires_in that is no number", { expires_in: "soon" }],
+    ["an expiry no date can hold", { expires_in: 1e300 }],
+    ["no device code", { device_code: undefined }],
+    ["a user code that is not text", { user_code: 42 }],
+    ["no address", { verification_uri: undefined }],
+    ["an interval that is no number", { interval: "often" }],
+  ])("fails a start whose answer has %s, and can start again", async (_name, device) => {
+    const { port, host } = await start({ fetchImpl: twitchFetch({ device }) });
+    const path = "/v1/accounts/sign-in/twitch/device-login";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const reply = await send(port, "POST", path);
+      expect(reply.status).toBe(502);
+      expect(errorCode(reply)).toBe("upstream_unavailable");
+      expect((await deviceLoginOf(port, "twitch"))?.status).toBe("failed");
+    }
+    expect((await send(port, "DELETE", path)).status).toBe(200);
+    await host.close();
+  });
+
+  it("polls every five seconds when Twitch names no interval", async () => {
+    const sleep = vi.fn(manualSleep().sleep);
+    const fetchImpl = twitchFetch({ device: { interval: undefined } });
+    const { port } = await start({ fetchImpl, sleep });
+    await send(port, "POST", "/v1/accounts/sign-in/twitch/device-login");
+    await vi.waitFor(() => expect(sleep.mock.calls[0]?.[0]).toBe(5_000));
+  });
+
+  it("stores no token that is not text", async () => {
+    const sleep = manualSleep();
+    const fetchImpl = twitchFetch({ tokenAnswers: [{ access_token: 42 }] });
+    const { port } = await start({ fetchImpl, sleep: sleep.sleep });
+    await send(port, "POST", "/v1/accounts/sign-in/twitch/device-login");
+    await vi.waitFor(() => expect(sleep.waiting).toBe(1));
+    sleep.release();
+    await vi.waitFor(async () =>
+      expect((await deviceLoginOf(port, "twitch"))?.status).toBe("failed"),
+    );
+    expect(await storedFile()).toBe("");
+  });
+
+  it("waits for another process that is writing the accounts, and holds up nothing", async () => {
+    const lock = join(dir, "credentials.json.lock");
+    await mkdir(lock);
+    await writeFile(join(lock, "someone.json"), "");
+    const { port } = await start({ fetchImpl: twitchFetch({}) });
+    const login = send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
+      address: PASTED_ADDRESS,
+    });
+    await new Promise((resolveLater) => setTimeout(resolveLater, 100));
+    expect((await send(port, "GET", "/v1/accounts")).status).toBe(200);
+    await rm(lock, { recursive: true });
+    expect((await login).status).toBe(200);
+    expect(await storedFile()).toContain(TWITCH_TOKEN);
   });
 
   it("replaces an in-flight flow; the old one never polls or saves again", async () => {

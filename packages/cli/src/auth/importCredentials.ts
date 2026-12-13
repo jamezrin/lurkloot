@@ -4,6 +4,7 @@ import {
   accountIdFor,
   hasKickAuth,
   hasTwitchAuth,
+  retryWhileLocked,
   signInAccount,
   type PlatformCredentials,
 } from "../accountRegistry";
@@ -49,11 +50,11 @@ export function readCredentialBlob(source: string): PlatformCredentials {
   };
 }
 
-export function importCredentials(
+export async function importCredentials(
   authDir: string,
   source: string,
   env: NodeJS.ProcessEnv = process.env,
-): { credentials: PlatformCredentials; ignoredTwitch: boolean } {
+): Promise<{ credentials: PlatformCredentials; ignoredTwitch: boolean }> {
   const creds = readCredentialBlob(source);
   // Extension exports use Twitch's web identity. They are importable once the
   // Kasada session cookie is present, because the CLI can now mint integrity.
@@ -78,8 +79,10 @@ export function importCredentials(
   const signedIn = { twitch: hasTwitchAuth(credentials), kick: hasKickAuth(credentials) };
   for (const platform of PLATFORMS) {
     if (!signedIn[platform]) continue;
-    const id = accountIdFor(authDir, platform, env);
-    signInAccount(authDir, id, platform, credentials, undefined, env);
+    await retryWhileLocked(() => {
+      const id = accountIdFor(authDir, platform, env);
+      signInAccount(authDir, id, platform, credentials, undefined, env);
+    });
   }
   return { credentials, ignoredTwitch };
 }

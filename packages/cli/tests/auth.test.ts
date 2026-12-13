@@ -74,7 +74,7 @@ describe("importCredentials", () => {
   it("writes one account per platform and replaces the earlier sign-ins whole", async () => {
     signIn(dir, { twitch: { authToken: "old", deviceId: "old-device" } });
     const twitch = { authToken: "android", clientId: "client" };
-    importCredentials(dir, await writeExport({ twitch, kick: { sessionToken: "kk" } }), {});
+    await importCredentials(dir, await writeExport({ twitch, kick: { sessionToken: "kk" } }), {});
     expect(await storedAccounts()).toEqual([
       { id: "twitch", platform: "twitch", credentials: twitch },
       { id: "kick", platform: "kick", credentials: { sessionToken: "kk" } },
@@ -84,7 +84,7 @@ describe("importCredentials", () => {
   it("leaves a platform the export has no sign-in for as it was", async () => {
     signIn(dir, { twitch: { authToken: "keep" } });
     const blob = await writeExport({ twitch: { deviceId: "d" }, kick: { sessionToken: "kk" } });
-    importCredentials(dir, blob, {});
+    await importCredentials(dir, blob, {});
     expect(storedCredentials(dir, {})).toMatchObject({
       twitch: { authToken: "keep" },
       kick: { sessionToken: "kk" },
@@ -94,7 +94,7 @@ describe("importCredentials", () => {
 
   it("refuses a credential that is not text, which would spoil the file", async () => {
     const blob = await writeExport({ kick: { sessionToken: 123 } });
-    expect(() => importCredentials(dir, blob, {})).toThrow(/not text/);
+    await expect(importCredentials(dir, blob, {})).rejects.toThrow(/not text/);
     expect(readAccounts(dir, {})).toEqual({ accounts: [], lookupFailed: false });
   });
 
@@ -102,7 +102,7 @@ describe("importCredentials", () => {
     const path = join(dir, "credentials.json");
     await writeFile(path, "{broken");
     const blob = await writeExport({ kick: { sessionToken: "kk" } });
-    expect(() => importCredentials(dir, blob, {})).toThrow(path);
+    await expect(importCredentials(dir, blob, {})).rejects.toThrow(path);
     expect(await readFile(path, "utf8")).toBe("{broken");
   });
 
@@ -129,7 +129,7 @@ describe("importCredentials", () => {
         },
       }),
     );
-    const result = importCredentials(dir, blob);
+    const result = await importCredentials(dir, blob);
     const creds = storedCredentials(dir, {});
     expect(result.ignoredTwitch).toBe(false);
     expect(creds.twitch).toEqual({
@@ -149,7 +149,7 @@ describe("importCredentials", () => {
         credentials: { twitch: { authToken: "tw" }, kick: { sessionToken: "kk" } },
       }),
     );
-    const result = importCredentials(dir, blob);
+    const result = await importCredentials(dir, blob);
     const creds = storedCredentials(dir, {});
     expect(creds.twitch?.authToken).toBeUndefined();
     expect(creds.kick?.sessionToken).toBe("kk");
@@ -162,7 +162,7 @@ describe("importCredentials", () => {
       blob,
       JSON.stringify({ version: 1, credentials: { twitch: { authToken: "tw" } } }),
     );
-    expect(() => importCredentials(dir, blob)).toThrow(/auth twitch browser-login/);
+    await expect(importCredentials(dir, blob)).rejects.toThrow(/auth twitch browser-login/);
   });
 
   it("rejects a bare { twitch, kick } blob (must be wrapped in credentials)", async () => {

@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
+import { withAbortSignal } from "@lurkloot/core/abort";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { accountIdFor, signInAccount } from "../accountRegistry";
+import { isRecord } from "@lurkloot/shared/records";
+import { accountIdFor, retryWhileLocked, signInAccount } from "../accountRegistry";
 import type { Logger } from "../logger";
 import { TWITCH_ANDROID_CLIENT_ID } from "../twitch";
 
@@ -67,27 +69,26 @@ export interface ValidatedTwitchToken {
   login?: string;
 }
 
-interface ValidateResponse {
-  client_id?: string;
-  user_id?: string;
-  login?: string;
-  status?: number;
-  message?: string;
-}
-
 // Confirms the token is live and was issued to the Android client: the GQL
-// Client-ID must match the token's client, or Twitch counts no watch time.
+// Client-ID must match the token's client, or Twitch counts no watch time. A
+// user id or name that is not text counts as none, and the first healthy check
+// of the sign-in finds it.
 export async function validateTwitchAndroidToken(
   token: string,
   fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<ValidatedTwitchToken> {
   const response = await fetchImpl(VALIDATE_ENDPOINT, {
     headers: { authorization: `OAuth ${token}` },
+    ...(signal ? { signal } : {}),
   });
-  const data = (await response.json().catch(() => ({}))) as ValidateResponse;
+  const answer: unknown = await response.json().catch(() => undefined);
+  const data = isRecord(answer) ? answer : {};
+  const textOf = (value: unknown) => (typeof value === "string" && value ? value : undefined);
   if (!response.ok) {
+    const message = textOf(data.message);
     throw new TwitchTokenRejectedError(
-      `Twitch rejected the token: HTTP ${response.status}${data.message ? ` ${data.message}` : ""}`,
+      `Twitch rejected the token: HTTP ${response.status}${message ? ` ${message}` : ""}`,
     );
   }
   if (data.client_id !== TWITCH_ANDROID_CLIENT_ID) {
@@ -95,7 +96,11 @@ export async function validateTwitchAndroidToken(
       "That token was not issued by the sign-in link this command printed; open that link and paste the address it ends on",
     );
   }
-  return { clientId: data.client_id, userId: data.user_id, login: data.login };
+  return {
+    clientId: TWITCH_ANDROID_CLIENT_ID,
+    userId: textOf(data.user_id),
+    login: textOf(data.login),
+  };
 }
 
 // Reads one line from an interactive terminal, or everything piped in.
@@ -112,31 +117,41 @@ async function readRedirectInput(): Promise<string> {
 // Reads, validates and saves the token from a pasted redirect address: the one
 // path both `auth twitch browser-login` and `serve` take. Nothing is written
 // unless Twitch confirms the token, and the return value carries no token. It
-// names the account the sign-in went to.
+// names the account the sign-in went to. Once `signal` aborts it stores nothing
+// and rejects, without waiting for an answer.
 export async function completeTwitchBrowserLogin(
   authDir: string,
   address: string,
   fetchImpl: typeof fetch = fetch,
   env: NodeJS.ProcessEnv = process.env,
+  signal?: AbortSignal,
 ): Promise<ValidatedTwitchToken & { accountId: string }> {
   const token = parseTwitchRedirect(address);
-  const validated = await validateTwitchAndroidToken(token, fetchImpl);
+  signal?.throwIfAborted();
+  const validated = await withAbortSignal(
+    validateTwitchAndroidToken(token, fetchImpl, signal),
+    signal,
+  );
   const { clientId, userId, login } = validated;
-  let accountId: string;
   try {
-    accountId = accountIdFor(authDir, "twitch", env);
-    signInAccount(
-      authDir,
-      accountId,
-      "twitch",
-      { twitch: { authToken: token, clientId } },
-      { userId, login },
-      env,
-    );
+    const accountId = await retryWhileLocked(() => {
+      signal?.throwIfAborted();
+      const id = accountIdFor(authDir, "twitch", env);
+      signInAccount(
+        authDir,
+        id,
+        "twitch",
+        { twitch: { authToken: token, clientId } },
+        { userId, login },
+        env,
+      );
+      return id;
+    });
+    return { ...validated, accountId };
   } catch (error) {
+    signal?.throwIfAborted();
     throw new SignInNotSavedError(errorMessage(error));
   }
-  return { ...validated, accountId };
 }
 
 export async function twitchBrowserLogin(
