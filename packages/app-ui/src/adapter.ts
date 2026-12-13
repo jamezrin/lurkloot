@@ -55,6 +55,17 @@ export interface HttpPopupAdapterOptions {
 export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupAdapter {
   const { client, preferences } = options;
 
+  // Every server write returns the committed snapshot. Even a sidebar
+  // save can recover a language that was unavailable during startup.
+  let currentLanguage = preferences.language();
+  async function savePreference(write: Promise<void>) {
+    await write;
+    const language = preferences.language();
+    if (language === currentLanguage) return;
+    currentLanguage = language;
+    options.onLanguageChange?.(language);
+  }
+
   const withLanguage = <T>(result: T): T => {
     if (!isSnapshot(result)) return result;
     return {
@@ -91,11 +102,11 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
         // A failed preference must not prevent a farming patch from landing.
         // Settle both before the popup refreshes its snapshot after an error.
         const [language, farming] = await Promise.allSettled([
-          languageOverride === undefined ? undefined : preferences.setLanguage(languageOverride),
+          languageOverride === undefined
+            ? undefined
+            : savePreference(preferences.setLanguage(languageOverride)),
           Object.keys(rest).length ? post<T>({ ...message, settingsPatch: rest }) : undefined,
         ]);
-        if (language.status === "fulfilled" && languageOverride !== undefined)
-          options.onLanguageChange?.(languageOverride);
         if (farming.status === "rejected") throw farming.reason;
         if (language.status === "rejected") throw language.reason;
         return farming.value === undefined
@@ -105,8 +116,8 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
       return post<T>(message);
     },
     getStorage: preferences.getStorage,
-    setStorage: preferences.setStorage,
-    patchStorage: preferences.patchStorage,
+    setStorage: (values) => savePreference(preferences.setStorage(values)),
+    patchStorage: (key, fields) => savePreference(preferences.patchStorage(key, fields)),
     getMessage: options.getMessage,
     getUiLanguage: () => options.uiLanguage,
     openLink: options.openLink,

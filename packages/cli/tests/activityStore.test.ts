@@ -361,6 +361,10 @@ describe("CLI activity history", () => {
     const store = track(createActivityHistory(jsonDocument(path), { onLoadError }));
     expect((await store.load({ category: "activity" })).events).toEqual([]);
     expect(onLoadError).toHaveBeenCalledOnce();
+    // It can never be read, so it must not block saving new activity.
+    await store.append([claimed("fresh", at(-1_000))]);
+    await store.close();
+    expect((await history().load({ category: "activity" })).events).toHaveLength(1);
   });
 
   it("leaves an unsupported version on disk after clear, append and close", async () => {
@@ -438,4 +442,65 @@ it("replays live activity over existing sessions after a transient read failure"
   expect((await restored.load({ category: "activity" })).events.map(rewardName)).toContain("old");
   expect(await restored.loadSessions("twitch")).toHaveLength(1);
   expect((await restored.load({ category: "activity" })).events.map(rewardName)).toContain("fresh");
+});
+
+it("can replace and clear an invalid snapshot even when the first read was locked", async () => {
+  await writeFile(path, "{}");
+  const doc = jsonDocument(path);
+  vi.spyOn(doc, "read").mockRejectedValueOnce(new Error("locked"));
+  const store = track(createActivityHistory(doc, { now: () => NOW }));
+  await store.append([claimed("fresh", at(-1))]);
+  await store.close();
+  expect((await history().load({ category: "activity" })).events.map(rewardName)).toEqual([
+    "fresh",
+  ]);
+  await writeFile(path, "{}");
+  await history().clear();
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+    version: 1,
+    events: [],
+    sessions: [],
+  });
+});
+
+it("recovers complete session totals independently of timeline retention", async () => {
+  const gain: EngineEvent = {
+    category: "activity",
+    code: "points_earned",
+    level: "info",
+    platform: "twitch",
+    sessionId: "s1",
+    data: { channelId: "42", reason: "WATCH", amount: 10 },
+    emittedAt: at(-3000),
+  };
+  const seed = history();
+  await seed.append([sessionStarted("s1", at(-5000)), claimed("old", at(-4000), "s1"), gain]);
+  await seed.close();
+  const doc = jsonDocument(path);
+  const read = doc.read;
+  let locked = true;
+  doc.read = async () => {
+    if (locked) throw new Error("locked");
+    return read();
+  };
+  const store = track(createActivityHistory(doc, { now: () => NOW }));
+  await store.append([claimed("new", at(-3500), "s1")]);
+  await store.append(Array.from({ length: MAX_ACTIVITY_RECORDS_PER_CATEGORY + 1 }, () => gain));
+  await store.append([sessionStarted("s2", at(-1000))]);
+  locked = false;
+  await store.close();
+  const reopened = history();
+  expect((await reopened.load({ category: "activity" })).events.map(rewardName)).toContain("new");
+  expect(await reopened.loadSessions("twitch")).toMatchObject([
+    { id: "s2" },
+    {
+      id: "s1",
+      startedAt: at(-5000),
+      endedAt: at(-1000),
+      rewardCounts: { drop: 2 },
+      tallies: {
+        "channel_points:42": { total: 20020, breakdown: { WATCH: { count: 2002, amount: 20020 } } },
+      },
+    },
+  ]);
 });

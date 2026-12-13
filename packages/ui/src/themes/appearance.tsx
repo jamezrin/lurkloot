@@ -25,6 +25,7 @@ export function ThemeProvider({
   const [media] = useState(() => globalThis.matchMedia?.("(prefers-color-scheme: dark)"));
   const [dark, setDark] = useState(media?.matches ?? false);
   const revision = React.useRef(0);
+  const unsaved = React.useRef<Partial<Preferences>>({});
   const saves = React.useRef(Promise.resolve());
   useEffect(() => {
     const update = () => setDark(media?.matches ?? false);
@@ -72,9 +73,15 @@ export function ThemeProvider({
     const next = { ...preferences, ...fields };
     const version = ++revision.current;
     setPreferences(next);
-    setFailed(false);
     saves.current = saves.current
-      .then(() => adapter.patchStorage(key, fields))
+      .then(async () => {
+        // Merge at execution time so even an edit queued during a failed
+        // write retries just this surface's unconfirmed fields.
+        unsaved.current = { ...unsaved.current, ...fields };
+        await adapter.patchStorage(key, unsaved.current);
+        unsaved.current = {};
+        if (version === revision.current) setFailed(false);
+      })
       .catch(() => {
         if (version === revision.current) setFailed(true);
       });

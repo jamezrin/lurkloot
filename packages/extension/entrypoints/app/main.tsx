@@ -11,7 +11,7 @@ import { createExtensionPageAdapter } from "../../src/core/extensionPageAdapter"
 // The app tab the toolbar popup's Open in tab action opens: the same views in
 // the window frame, filling a browser tab the user can size as they like.
 const adapter = createExtensionPageAdapter();
-void migrateSidebar(adapter).then(async () => {
+void migrateSidebar().then(async () => {
   const initialSidebar = await readSidebar(adapter);
   createRoot(document.getElementById("root")!).render(
     <Popup adapter={adapter} windowFrame={appTabWindowFrame(initialSidebar)} />,

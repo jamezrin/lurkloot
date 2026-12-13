@@ -16,8 +16,11 @@ import {
   toStoredActivityEvents,
 } from "@lurkloot/shared/activityHistory";
 import type { ActivityEvent, EngineEvent, StoredEngineEvent } from "@lurkloot/shared/events";
-import { isActivityTimelineEvent } from "@lurkloot/shared/farmingSessions";
-import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
+import {
+  type FarmingSessionSummary,
+  isActivityTimelineEvent,
+  mergeSessionDelta,
+} from "@lurkloot/shared/farmingSessions";
 import type { ActivityPage, ActivityQuery } from "@lurkloot/shared/messages";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 import type { DocumentStore } from "./runtimeStorage";
@@ -88,7 +91,7 @@ class UnsupportedActivityVersionError extends Error {}
 // Entries the CLI could not have written are dropped, not trusted.
 function parseActivityFile(parsed: unknown): ActivityFile {
   if (!isRecord(parsed) || !("version" in parsed)) {
-    throw new Error("Invalid activity history snapshot");
+    throw new SyntaxError("Invalid activity history snapshot");
   }
   if (parsed.version !== FILE_VERSION) {
     throw new UnsupportedActivityVersionError(
@@ -147,9 +150,12 @@ export function createActivityHistory(
   let clearing = false;
   let closing: Promise<void> | undefined;
 
-  // Keep the original events for replay: a session may have started before
-  // the failed read, so its tallies must be folded against the recovered base.
-  let unread: StoredEngineEvent[] | undefined;
+  // While storage is unavailable, file itself holds the bounded timeline
+  // and full session deltas. Keep the first start on each platform so it
+  // can close a pre-outage session even after the start leaves the timeline.
+  let unread = false;
+  const firstStarts = new Map<Platform, StoredEngineEvent>();
+
   function fold(current: ActivityFile, stored: StoredEngineEvent[]): ActivityFile {
     const byId = new Map(current.sessions.map((session) => [session.id, session]));
     const { records, sessions } = foldActivityBatch(stored, {
@@ -171,19 +177,48 @@ export function createActivityHistory(
   }
 
   async function restore(): Promise<ActivityFile> {
-    const snapshot = await store.read();
-    return snapshot ? prune(parseActivityFile(snapshot.value), now()) : emptyFile();
+    try {
+      const snapshot = await store.read();
+      return snapshot ? prune(parseActivityFile(snapshot.value), now()) : emptyFile();
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      options.onLoadError?.(error);
+      return emptyFile();
+    }
   }
 
   // Runs only in the change queue or after it drains. Never publish a partial
   // history, even on shutdown, if storage still cannot tell us what was there.
   async function recover(): Promise<void> {
-    if (!unread || unsupportedVersion) return;
+    if (!unread || !file || unsupportedVersion) return;
     try {
       const prior = await restore();
-      file = fold(prior, unread);
-      dirty = unread.length > 0;
-      unread = undefined;
+      const sessions = new Map(prior.sessions.map((session) => [session.id, session]));
+      const { sessions: changed } = foldActivityBatch([...firstStarts.values()], {
+        get: (id) => sessions.get(id),
+        startedBefore: (platform, at) =>
+          prior.sessions.filter(
+            (session) => session.platform === platform && session.startedAt < at,
+          ),
+      });
+      for (const session of changed) {
+        if (sessions.has(session.id)) sessions.set(session.id, session);
+      }
+      for (const delta of file.sessions) {
+        const base = sessions.get(delta.id);
+        sessions.set(delta.id, base ? mergeSessionDelta(base, delta) : delta);
+      }
+      dirty = file.events.length > 0 || file.sessions.length > 0;
+      file = prune(
+        {
+          version: FILE_VERSION,
+          events: [...prior.events, ...file.events],
+          sessions: [...sessions.values()],
+        },
+        now(),
+      );
+      firstStarts.clear();
+      unread = false;
     } catch (error) {
       if (error instanceof UnsupportedActivityVersionError) unsupportedVersion = error;
       options.onSaveError?.(error);
@@ -197,7 +232,7 @@ export function createActivityHistory(
         file = await restore();
       } catch (error) {
         if (error instanceof UnsupportedActivityVersionError) unsupportedVersion = error;
-        else if (!(error instanceof SyntaxError)) unread = [];
+        else unread = true;
         options.onLoadError?.(error);
         file = emptyFile();
       }
@@ -265,8 +300,15 @@ export function createActivityHistory(
         const stored = toStoredActivityEvents(activity, new Date(now()).toISOString(), randomId);
         file = fold(current, stored);
         if (unread) {
-          // Bound the replay buffer just like the live history.
-          unread = [...unread, ...stored].slice(-MAX_ACTIVITY_RECORDS_PER_CATEGORY);
+          for (const event of stored) {
+            if (
+              event.category === "activity"
+              && event.code === "session_started"
+              && event.platform
+              && !firstStarts.has(event.platform)
+            )
+              firstStarts.set(event.platform, event);
+          }
           await recover();
         }
         dirty = !unsupportedVersion && !unread;
