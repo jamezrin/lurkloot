@@ -988,7 +988,8 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
 - **UI preferences.** `PreferenceStore` in `@lurkloot/shared/preferences` provides reads,
   key writes and field patches. Extension surfaces use only the named display keys in
   `browser.storage.local`. They share a Web Lock for each object they patch. The app tab
-  migrates its old sidebar choice. The toolbar reads the tour language separately.
+  migrates its old sidebar choice under the lock sidebar saves take, so a second tab's
+  migration cannot replace a newer choice. The toolbar reads the tour language separately.
   The web app defaults to per-browser `localStorage`, independent of the runtime backend.
   Each desktop launch gets a fresh port, so the shell requests `--server-preferences`.
   This flag or `"uiPreferences": "server"` enables GET and POST at `/v1/preferences`
@@ -1148,6 +1149,8 @@ tested too (#598).
 | Only a user close of the watch tab pauses; the extension's own closes (finished campaign, restart) do not, and late playback from a closed tab is ignored | `controllerContract.test.ts` ("browser tabs", extension host) |
 | Runtime backends isolate documents, replace them atomically, distinguish missing data from errors and survive reopening | `packages/cli/tests/runtimeStorage.test.ts`, `packages/cli/scripts/smokeExecutable.mjs` |
 | The preference API preserves unknown stored keys and serializes object patches across clients | `packages/cli/tests/preferences.test.ts`, `packages/app-ui/tests/app.test.tsx` |
+| Extension surfaces order sidebar migration and saves under one lock | `preferenceStore.test.ts` |
+| Activity recovered after a storage outage keeps full session totals, and an invalid snapshot is replaced | `packages/cli/tests/activityStore.test.ts` |
 | The CLI's `state.json` save is atomic | `packages/cli/tests/storage.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
 | The popup reads the stored settings and state verbatim | `controllerContract.test.ts` ("runtime snapshot") |
@@ -2494,8 +2497,11 @@ summaries keep open sessions and recent ended sessions within the 200-per-platfo
 response limit.
 
 The CLI serializes in-memory mutations and writes compact snapshots through the selected store. Batches coalesce within a 30-second write interval.
-A failed write keeps the live history available. After a failed initial read, activity
-replays a bounded buffer of new events over the restored sessions. Diagnostics combine the
+A failed write keeps the live history available. After a failed initial read, activity keeps
+a bounded timeline and complete session totals for the new events, and adds both to the stored
+history once a read succeeds (`mergeSessionDelta`). Timeline retention never lowers a session
+total. A snapshot that is oversized or not valid history counts as empty, so the next write
+replaces it. Diagnostics combine the
 live ring with the previous records. Neither history overwrites unread data on shutdown. With JSON, both histories resolve sidecar paths through
 `stateSidecarPath` in `packages/cli/src/storage.ts`, appending `.activity.json` or
 `.diagnostics.json` to the full state filename. Both use `readJsonSidecar` with a 4 MiB

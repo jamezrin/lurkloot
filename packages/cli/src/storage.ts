@@ -96,7 +96,8 @@ export async function readJsonSidecar(
   try {
     const stat = await file.stat();
     if (!stat.isFile()) throw new Error("The sidecar is not a regular file");
-    if (stat.size > maxBytes) throw new Error("The sidecar exceeds its size limit");
+    // Like malformed JSON, a retry cannot fix this, so it is not a read failure.
+    if (stat.size > maxBytes) throw new SyntaxError("The sidecar exceeds its size limit");
 
     // Read at most the snapshot size plus a byte to detect concurrent growth.
     const buffer = Buffer.alloc(stat.size + 1);

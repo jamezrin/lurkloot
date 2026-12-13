@@ -481,7 +481,7 @@ it("mounts the frame and can still save when the preferences request fails", asy
     if (path === "/v1/preferences") {
       if (method === "GET") throw new ControlPlaneError(500, "internal_error", "unavailable");
       saves.push(body);
-      return {} as T;
+      return { language: "ar" } as T;
     }
     const result = await request<T>(method, path, body);
     return path === "/v1/session" ? { ...result, serverPreferences: true } : result;
@@ -490,6 +490,8 @@ it("mounts the frame and can still save when the preferences request fails", asy
   expect(container.querySelector("[data-app-notice]")).not.toBeNull();
   await click(container.querySelector("[data-sidebar-toggle]"));
   expect(saves).toHaveLength(1);
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe("ar"));
+  expect(document.documentElement.dir).toBe("rtl");
 });
 
 it("still saves farming settings when language persistence fails", async () => {

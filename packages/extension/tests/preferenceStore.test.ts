@@ -1,9 +1,18 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { SIDEBAR_STORAGE_KEY } from "@lurkloot/shared/preferences";
 import { extensionPreferences, migrateSidebar } from "../src/core/preferences";
 
 const local = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock("wxt/browser", () => ({ browser: { storage: { local } } }));
+
+beforeEach(() => {
+  let pending = Promise.resolve();
+  const request = vi.fn((_name: string, run: () => Promise<void>) => {
+    pending = pending.then(run);
+    return pending;
+  });
+  vi.stubGlobal("navigator", { locks: { request } });
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -14,12 +23,12 @@ it("uses the extension storage area and migrates an existing tab choice once", a
   const page = { getItem: vi.fn(() => "collapsed"), removeItem: vi.fn() };
   vi.stubGlobal("localStorage", page);
   local.get.mockResolvedValue({});
-  await migrateSidebar(extensionPreferences);
+  await migrateSidebar();
   expect(local.get).toHaveBeenCalledWith(SIDEBAR_STORAGE_KEY);
   expect(local.set).toHaveBeenCalledWith({ [SIDEBAR_STORAGE_KEY]: "collapsed" });
   expect(page.removeItem).toHaveBeenCalledWith(SIDEBAR_STORAGE_KEY);
   local.get.mockResolvedValue({ [SIDEBAR_STORAGE_KEY]: "expanded" });
-  await migrateSidebar(extensionPreferences);
+  await migrateSidebar();
   expect(local.set).toHaveBeenCalledTimes(1);
 });
 
@@ -28,7 +37,7 @@ it("leaves the old value available for retry when storage fails", async () => {
   vi.stubGlobal("localStorage", page);
   local.get.mockResolvedValue({});
   local.set.mockRejectedValue(new Error("quota"));
-  await migrateSidebar(extensionPreferences);
+  await migrateSidebar();
   expect(page.removeItem).not.toHaveBeenCalled();
 });
 
@@ -46,12 +55,7 @@ it("exposes only the named UI preferences", async () => {
 });
 
 it("merges fields under the same extension lock across surfaces", async () => {
-  let pending = Promise.resolve();
-  const request = vi.fn((_name: string, run: () => Promise<void>) => {
-    pending = pending.then(run);
-    return pending;
-  });
-  vi.stubGlobal("navigator", { locks: { request } });
+  const request = vi.mocked(navigator.locks.request);
   let disk = {};
   local.get.mockImplementation(async () => disk);
   local.set.mockImplementation(async (values) => {
@@ -66,4 +70,21 @@ it("merges fields under the same extension lock across surfaces", async () => {
     "lurkloot.preferences.popup:appearance",
   ]);
   expect(disk).toEqual({ "popup:appearance": { mode: "dark", dark: "vice-city" } });
+});
+
+it("orders a new sidebar choice after simultaneous tab migrations", async () => {
+  const page = { getItem: () => "collapsed", removeItem: vi.fn() };
+  vi.stubGlobal("localStorage", page);
+  let disk = {};
+  local.get.mockImplementation(async () => disk);
+  local.set.mockImplementation(async (values) => {
+    disk = values;
+  });
+  await Promise.all([
+    migrateSidebar(),
+    migrateSidebar(),
+    extensionPreferences.setStorage({ [SIDEBAR_STORAGE_KEY]: "expanded" }),
+  ]);
+  expect(disk).toEqual({ [SIDEBAR_STORAGE_KEY]: "expanded" });
+  expect(local.set).toHaveBeenCalledTimes(2);
 });
