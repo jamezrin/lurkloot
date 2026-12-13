@@ -666,6 +666,20 @@ describe("auth commands", () => {
     expect(readdirSync(dir).sort()).toEqual(["auth", "config.json", "export.json"]);
   });
 
+  it("run starts, and import signs in, with a credentials file a crash left blank", () => {
+    const path = join(authDir, "credentials.json");
+    mkdirSync(authDir);
+    writeFileSync(path, "");
+    const run = runCli(configPath, ["run", "--once", "--log", "error"]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(readFileSync(path, "utf8")).toBe("");
+    const blob = join(dir, "export.json");
+    writeFileSync(blob, JSON.stringify({ credentials: { kick: { sessionToken: "kk" } } }));
+    const imported = runCli(configPath, ["auth", "import", blob]);
+    expect(imported.status, imported.stderr).toBe(0);
+    expect(status().accounts).toMatchObject([{ id: "kick", source: "stored" }]);
+  });
+
   describe("remove", () => {
     const runOnce = (...args: string[]) => {
       const result = runCli(configPath, ["run", "--once", "--log", "error", ...args]);
