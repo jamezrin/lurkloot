@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "Kanály · $1 dní"
   },
+  "watchStreakHistorySort": {
+    "message": "Řadit kanály"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Nejvyšší série"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: potvrzeno $2"
   },

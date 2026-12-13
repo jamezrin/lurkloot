@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "Kanal · $1 hari"
   },
+  "watchStreakHistorySort": {
+    "message": "Urutkan kanal"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Streak tertinggi"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 terkonfirmasi"
   },

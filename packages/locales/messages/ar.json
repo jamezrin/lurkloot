@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "القنوات · $1 يومًا"
   },
+  "watchStreakHistorySort": {
+    "message": "ترتيب القنوات"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "أعلى سلسلة"
+  },
+  "watchStreakHistorySortName": {
+    "message": "أ–ي"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 مؤكدة"
   },

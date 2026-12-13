@@ -213,4 +213,45 @@ describe("watch-streak history card", () => {
     const container = mount(undefined);
     expect(container.textContent).toContain("watchStreakHistoryEmpty");
   });
+
+  describe("the order of the channel strips", () => {
+    const strips = (container: HTMLElement) =>
+      [...container.querySelectorAll("[data-watch-streak-channel]")].map((strip) =>
+        strip.getAttribute("data-watch-streak-channel"),
+      );
+    const history: WatchStreakHistory = {
+      alpha: { [day(-2)]: "credited", [day(-1)]: "credited" },
+      Charlie: { [day(-1)]: "credited" },
+      beta: { [day(-3)]: "credited", [day(-1)]: "missed" },
+      zed: { [day(-3)]: "credited", [day(-2)]: "credited", [day(-1)]: "credited" },
+    };
+
+    it("puts the longest run first, a tie by name whatever its case", () => {
+      const container = mount(history);
+      expect(strips(container)).toEqual(["zed", "alpha", "beta", "Charlie"]);
+      expect(
+        container
+          .querySelector('[data-watch-streak-strip-sort="run"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true");
+    });
+
+    it("sorts by name once A–Z is picked, and back", () => {
+      const container = mount(history);
+      act(() =>
+        container.querySelector<HTMLElement>('[data-watch-streak-strip-sort="name"]')!.click(),
+      );
+      expect(strips(container)).toEqual(["alpha", "beta", "Charlie", "zed"]);
+      act(() =>
+        container.querySelector<HTMLElement>('[data-watch-streak-strip-sort="run"]')!.click(),
+      );
+      expect(strips(container)).toEqual(["zed", "alpha", "beta", "Charlie"]);
+    });
+
+    it("offers no order for a single channel", () => {
+      const container = mount({ alpha: history.alpha! });
+      expect(strips(container)).toEqual(["alpha"]);
+      expect(container.querySelector("[data-watch-streak-strip-sort]")).toBeNull();
+    });
+  });
 });

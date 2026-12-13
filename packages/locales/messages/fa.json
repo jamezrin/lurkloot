@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "کانال‌ها · $1 روز"
   },
+  "watchStreakHistorySort": {
+    "message": "مرتب‌سازی کانال‌ها"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "بیشترین تداوم"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 تأییدشده"
   },

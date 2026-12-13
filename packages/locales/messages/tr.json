@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "Kanallar · $1 gün"
   },
+  "watchStreakHistorySort": {
+    "message": "Kanalları sırala"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "En yüksek seri önce"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 onaylandı"
   },

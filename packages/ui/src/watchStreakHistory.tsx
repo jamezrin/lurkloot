@@ -34,6 +34,9 @@ import { PageCard } from "./pageCard";
 const HEATMAP_WEEKS = 12;
 const STRIP_DAYS = 14;
 
+// How the channel strips are ordered: the longest run first, or by name.
+type StripSort = "run" | "name";
+
 export const WATCH_STREAK_DEFAULT_KEYS: Readonly<Record<WatchStreakDefault, string>> = {
   picked: "watchStreakDefaultPicked",
   watchlist: "watchStreakDefaultWatchlist",
@@ -229,14 +232,17 @@ export function WatchStreakHistoryCard({
     day: "numeric",
     month: "short",
   });
-  // The channels the strips have something to show for, the last one seen first.
+  // The channels the strips have something to show for: the longest run first,
+  // or by name. A tie on the run goes by name too.
+  const [sort, setSort] = React.useState<StripSort>("run");
   const firstDay = shiftDayKey(today, 1 - STRIP_DAYS);
+  const byName = new Intl.Collator(tag, { sensitivity: "base", numeric: true });
   const channels = Object.entries(history ?? {})
-    .map(([channel, days]) => ({ channel, last: Object.keys(days).sort().at(-1) ?? "" }))
-    .filter(({ last }) => last >= firstDay)
+    .filter(([, days]) => Object.keys(days).some((key) => key >= firstDay))
+    .map(([channel, days]) => ({ channel, run: channelStreakRun(days).run }))
     .sort(
       (left, right) =>
-        right.last.localeCompare(left.last) || left.channel.localeCompare(right.channel),
+        (sort === "run" ? right.run - left.run : 0) || byName.compare(left.channel, right.channel),
     )
     .map(({ channel }) => channel);
   const formatDay = (key: string) => dayFormat.format(dayKeyToDate(key));
@@ -292,8 +298,22 @@ export function WatchStreakHistoryCard({
 
       {channels.length > 0 ? (
         <div className="border-t border-[var(--surface-edge)] px-3 py-2">
-          <div className="mb-1.5 text-meta font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
-            {t("watchStreakHistoryChannels", String(STRIP_DAYS))}
+          <div className="mb-1.5 flex min-h-6 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="text-meta font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
+              {t("watchStreakHistoryChannels", String(STRIP_DAYS))}
+            </span>
+            {channels.length > 1 ? (
+              <Segmented<StripSort>
+                label={t("watchStreakHistorySort")}
+                value={sort}
+                onChange={setSort}
+                itemAttribute="data-watch-streak-strip-sort"
+                options={[
+                  { value: "run", label: t("watchStreakHistorySortRun") },
+                  { value: "name", label: t("watchStreakHistorySortName") },
+                ]}
+              />
+            ) : null}
           </div>
           <ul className="divide-y divide-[var(--surface-edge)]">
             {channels.map((channel) => (

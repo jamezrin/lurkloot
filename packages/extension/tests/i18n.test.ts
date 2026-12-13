@@ -333,6 +333,8 @@ describe("i18n", () => {
       "live",
       // "Offline" is the same word in several languages.
       "watchStreakOffline",
+      // "A–Z", the Latin alphabet's ends, as every Latin-script language writes it.
+      "watchStreakHistorySortName",
       "channelPlaceholder",
       "secondsSuffix",
       "notificationRewardFromCampaign",

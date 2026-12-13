@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "频道 · $1 天"
   },
+  "watchStreakHistorySort": {
+    "message": "排序频道"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "连续记录最多优先"
+  },
+  "watchStreakHistorySortName": {
+    "message": "名称"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1：已确认 $2"
   },

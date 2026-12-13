@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "チャンネル · $1日"
   },
+  "watchStreakHistorySort": {
+    "message": "チャンネルの並べ替え"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "連続数が多い順"
+  },
+  "watchStreakHistorySortName": {
+    "message": "名前順"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 確定"
   },

@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "Canais · $1 dias"
   },
+  "watchStreakHistorySort": {
+    "message": "Ordenar canais"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Maior sequência"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 confirmadas"
   },

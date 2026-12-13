@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "Chaînes · $1 jours"
   },
+  "watchStreakHistorySort": {
+    "message": "Trier les chaînes"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Série la plus longue"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1 : $2 confirmés"
   },

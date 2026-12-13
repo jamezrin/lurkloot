@@ -2420,6 +2420,15 @@
   "watchStreakHistoryChannels": {
     "message": "채널 · $1일"
   },
+  "watchStreakHistorySort": {
+    "message": "채널 정렬"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "연속 기록 높은 순"
+  },
+  "watchStreakHistorySortName": {
+    "message": "가나다순"
+  },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 확인됨"
   },
