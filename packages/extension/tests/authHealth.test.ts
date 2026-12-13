@@ -81,6 +81,17 @@ describe("authentication health normalization", () => {
     expect(normalizePlatformAuthHealth({ status: "healthy" })).toEqual({ status: "healthy" });
   });
 
+  it("keeps the username only of a healthy check, and only a well-formed one", () => {
+    expect(
+      normalizePlatformAuthHealth({ status: "healthy", accountId: "42", login: "nightowl" }),
+    ).toEqual({ status: "healthy", accountId: "42", login: "nightowl" });
+    for (const login of ["two words", "", "a".repeat(65), 42])
+      expect(normalizePlatformAuthHealth({ status: "healthy", login }).login).toBeUndefined();
+    expect(
+      normalizePlatformAuthHealth({ status: "invalid_credentials", login: "nightowl" }).login,
+    ).toBeUndefined();
+  });
+
   it("drops timestamps from in-progress checking results", () => {
     expect(
       normalizePlatformAuthHealth({

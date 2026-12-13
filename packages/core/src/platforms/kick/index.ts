@@ -52,6 +52,7 @@ import type { KickClaimState } from "./claim/v2";
 import { isSafeFetchError } from "../../core/fetchError";
 import { KickRouteCounts, KickRouteState, safeKickRouteHost } from "./routeDiagnostics";
 import { errorMessage } from "@lurkloot/shared/errors";
+import { isAuthIdentityValue } from "../../core/defaults";
 import { FollowedChannelsCache, followedChannelFailureCause } from "../followedChannels";
 
 export { createKickClaimCapability } from "./claim/factory";
@@ -156,6 +157,18 @@ interface KickIdentityResponse {
     id?: string | number;
     username?: string;
     slug?: string;
+  };
+}
+
+// The account's id and username, each only when usable. The slug stands in for
+// a missing username.
+function kickAccount(response: KickIdentityResponse): { accountId?: string; login?: string } {
+  const identity = response.user ?? response;
+  const accountId = typeof identity.id === "number" ? String(identity.id) : identity.id;
+  const login = [identity.username, identity.slug].find(isAuthIdentityValue);
+  return {
+    ...(isAuthIdentityValue(accountId) ? { accountId } : {}),
+    ...(login ? { login } : {}),
   };
 }
 
@@ -454,7 +467,8 @@ export class KickAdapter implements PlatformAdapter {
         signal ? { signal } : undefined,
         this.emit,
       );
-      if (hasKickIdentity(response)) return { status: "healthy", checkedAt };
+      if (hasKickIdentity(response))
+        return { status: "healthy", checkedAt, ...kickAccount(response) };
       // An empty/unrecognized body means the request went out without credentials, which
       // is a transport fault rather than proof of a signed-out session. Only an explicit
       // rejection below may suspend farming.

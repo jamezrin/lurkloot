@@ -15,6 +15,7 @@ import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "../../core/fetchError";
 import type { TwitchIntegrity, TwitchIntegrityRequest } from "../../core/twitchIntegrity";
+import { isAuthIdentityValue } from "../../core/defaults";
 import {
   PendingWatcherDiagnostics,
   type HeartbeatResult,
@@ -101,7 +102,7 @@ export { createTwitchInventory } from "./inventory/factory";
 export type { TwitchInventoryCapability } from "./inventory/types";
 
 // Inline query: the viewer's own user id, needed for the minute-watched event.
-const CURRENT_USER_QUERY = "query CurrentUser { currentUser { id } }";
+const CURRENT_USER_QUERY = "query CurrentUser { currentUser { id login } }";
 export const CURRENT_USER_LOGIN_QUERY = "query CurrentUserLogin { currentUser { id login } }";
 // Not yet checked against Twitch's live schema; a drift shows up as a GQL error
 // and the channel is shown by its id (CLAUDE.md, "Manually Reproducing Platform
@@ -1289,22 +1290,17 @@ export class TwitchAdapter implements PlatformAdapter {
   async checkAuthHealth(signal?: AbortSignal): Promise<PlatformAuthHealth> {
     const checkedAt = new Date().toISOString();
     try {
-      const response = await this.gqlWithIntegrityRetry<{ currentUser?: { id?: string } | null }>(
-        "CurrentUser",
-        "",
-        {},
-        CURRENT_USER_QUERY,
-        undefined,
-        this.emit,
-        signal,
-      );
+      const response = await this.gqlWithIntegrityRetry<{
+        currentUser?: { id?: string; login?: string } | null;
+      }>("CurrentUser", "", {}, CURRENT_USER_QUERY, undefined, this.emit, signal);
       if (response.data?.currentUser) {
-        const accountId = response.data.currentUser.id;
+        const { id: accountId, login } = response.data.currentUser;
         return {
           status: "healthy",
           checkedAt,
           message: { key: "authHealthy" },
           ...(typeof accountId === "string" && /^\d{1,20}$/.test(accountId) ? { accountId } : {}),
+          ...(isAuthIdentityValue(login) ? { login } : {}),
         };
       }
       return {

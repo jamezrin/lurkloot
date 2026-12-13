@@ -985,6 +985,25 @@ describe("background controller", () => {
       });
     });
 
+    // Kick's probe reports an account id too, but only Twitch has a push observer.
+    it("starts no push observer for a healthy Kick account with an id", async () => {
+      const env = harness(pushSettings());
+      env.state.authHealth = {
+        twitch: { status: "missing_credentials" },
+        kick: {
+          status: "healthy",
+          checkedAt: new Date().toISOString(),
+          accountId: "7",
+          login: "NightOwl",
+        },
+      };
+
+      await env.controller.ensureAlarm();
+      await env.rawController.settleBackgroundWork();
+
+      expect(env.channelPointsPushFactory).not.toHaveBeenCalled();
+    });
+
     // #759: the same observer follows the watched channel's playback topic.
     describe("playback topic", () => {
       afterEach(() => {

@@ -50,6 +50,9 @@ export interface PlatformAuthHealth {
   // healthy check. Only a healthy health carries it; it keys per-account
   // runtime records such as watch-streak attempts.
   accountId?: string;
+  // The signed-in account's username, read by the same probe to name the account
+  // to the user. Only a healthy health carries it.
+  login?: string;
 }
 
 export type CampaignStatus = "active" | "upcoming" | "expired" | "completed";
