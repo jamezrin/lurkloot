@@ -92,7 +92,7 @@ expect(normalizePlatformAuthHealth({ status: "invalid_credentials", login: "nigh
 
 ```ts
 export type PlatformCredentials; // moved unchanged from authStore.ts
-export interface Account { id: string; platform: Platform; login?: string; userId?: string; recorded: boolean }
+export interface Account { id: string; platform: Platform; login?: string; userId?: string; signedInAt?: string; recorded: boolean }
 export interface AccountsReading { accounts: Account[]; lookupFailed: boolean }
 
 export function readAccounts(authDir: string, env?): AccountsReading;          // known accounts only
@@ -172,7 +172,8 @@ export function createCredentialRefreshingTransport(handle: TransportHandle, ref
 - [ ] **Step 2: Run them. Expected: FAIL.**
 - [ ] **Step 3: Implement.** Until Task 8, `run` and `serve` still build one transport, from the credentials of the two accounts `accountIdFor` names. A device login that used to merge into old fields now replaces them.
 - [ ] **Step 4: Run `pnpm --filter @lurkloot/cli test` and `typecheck`. Expected: PASS.** Adjust the tests that asserted merging.
-- [ ] **Step 5: Commit:** `refactor(cli): sign in through the account registry`
+- [ ] **Step 5: Document it:** the new `auth status` output and file format in `packages/cli/README.md` (near lines 388 and 493), the registry in the credential store part of `docs/architecture.md`, and in `headless/sign-in.md` that `lurkloot auth status` lists each account with its username.
+- [ ] **Step 6: Commit:** `feat(cli)!: sign in through the account registry`, with a `BREAKING CHANGE:` footer for the `auth status` output and for going back a version, which needs signing in again.
 
 ### Task 4: Per-account storage and the one-time copy
 
@@ -293,7 +294,8 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
 - [ ] **Step 2: Run. Expected: FAIL.**
 - [ ] **Step 3: Move the code.** Keep every comment that explains an ordering. `stop()` called before `start()` finishes waits for startup reconciliation, as today.
 - [ ] **Step 4: Run the CLI suite. Expected: PASS, with no edits to existing tests.**
-- [ ] **Step 5: Commit:** `refactor(cli): extract one account's engine from the run loop`
+- [ ] **Step 5: Document** the split between `run.ts` and `accountEngine.ts` in the runtime backend part of `docs/architecture.md`.
+- [ ] **Step 6: Commit:** `refactor(cli): extract one account's engine from the run loop`
 
 ### Task 7: Supervisor
 
@@ -395,7 +397,7 @@ Sign-in names a platform, not an account: it is the spec's sign-in "that names n
 - [ ] **Step 4: Implement.** `ControlPlaneRoute.path` accepts `:name` segments, and `handle(body, params)` receives them decoded; `sign-in` is matched before `:id`. `RunOptions` loses `transport` and gains `readAccounts` and `createTransport(account: Account): Promise<TransportHandle>`, built with only that account's platform enabled. `startHost` receives the `Supervisor`. `deviceLogins` stay one per platform. A sign-in or sign-out calls `supervisor.reconcile()` and then sends that account `tickNow`. `--once` uses `runOnce`.
 - [ ] **Step 5: Keep the shutdown order** that `docs/architecture.md`, "CLI control plane", describes: host, then engines, then preferences and storage. The existing launcher and shutdown tests must pass with only their setup changed.
 - [ ] **Step 6: Run the CLI suite, the extension's `desktopBoundary` test, and `pnpm --filter @lurkloot/desktop test:rust`. Expected: PASS.** If Rust is not installed, say so in the pull request and rely on `build-desktop.yml`.
-- [ ] **Step 7: Commit:** `feat(cli)!: farm each account in its own engine`, with a `BREAKING CHANGE:` footer naming the removed `/v1/session` routes and the new `auth status` output.
+- [ ] **Step 7: Commit:** `feat(cli)!: farm each account in its own engine`, with a `BREAKING CHANGE:` footer naming the removed `/v1/session` routes.
 
 ### Task 9: App UI on `/v1/accounts`
 
@@ -454,8 +456,8 @@ export function createAccountRouter(options: {
 - Modify: `RELEASING.md` (the `/v1/session` mention near line 167), `docs/architecture.md` (runtime backend, "CLI control plane", credential store, "Window frame and the app UI"), `packages/cli/README.md` (routes, `auth`, `diagnostics`, files on disk), `packages/app-ui/README.md`, `packages/desktop/README.md` if it names a route, guide pages `headless/sign-in.md`, `headless/docker.md` and `troubleshooting/report-a-problem.md`
 - Test: `packages/cli/tests/accountBoundary.test.ts`
 
-- [ ] **Step 1: Write the guard test.** In `packages/cli/src`, only `accountRegistry.ts` names `credentials.json`, only `supervisor.ts` calls `createAccountEngine`'s factory and `removeAccount` on storage, and only `run.ts` registers `SIGINT` or `SIGTERM`. No file in `packages/core/src` contains `AccountEngine` or `accountRegistry`.
-- [ ] **Step 2: Write the documentation.** Keep `multiple-accounts.md` and the FAQ as they are: one CLI per account is still the way to farm a second one. Document that going back a version needs signing in again, and that the new state folder is `<state file>.accounts`.
+- [ ] **Step 1: Write the guard test.** In `packages/cli/src`, only `accountRegistry.ts` has the string literal `"credentials.json"`, only `run.ts` calls `createAccountEngine(`, and under `src/runtime/` only `run.ts` calls `process.once("SIGINT"` (`transport/cycleTlsClient.ts` has its own handlers to end its helper process, which stay). No file in `packages/core/src` contains `AccountEngine` or `accountRegistry`.
+- [ ] **Step 2: Write the documentation.** Keep `multiple-accounts.md` and the FAQ as they are: one CLI per account is still the way to farm a second one. Document that the new state folder is `<state file>.accounts`.
 - [ ] **Step 3: Run `pnpm verify`. Expected: PASS.**
 - [ ] **Step 4: Live run, with the maintainer's accounts.** Copy a real 2.0 data folder, start the new `serve` on the copy, and check: both platforms keep their progress and history, the Accounts page shows the usernames, and drops progress for 30 minutes. Then repeat the start with `"transport": "cycletls"` and check that two helper processes start and both stop on Ctrl+C. Never commit anything from the folder.
 - [ ] **Step 5: Measure** resident memory against 2.0 for both transports, and put the numbers in the pull request.
