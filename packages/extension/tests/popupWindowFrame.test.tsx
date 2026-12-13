@@ -661,6 +661,44 @@ describe("window shell", () => {
     },
   );
 
+  it("restores the saved switch and sidebar when a preference write fails", async () => {
+    stubWide(true);
+    const preferences = storedPreferences({ "popup:showPlatformSwitch": true });
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: SHELL,
+      preferences,
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    preferences.setStorage.mockRejectedValueOnce(new Error("offline"));
+    await click(platformSwitchToggle());
+    expect(platformSwitchToggle()!.getAttribute("aria-checked")).toBe("true");
+    expect(container.querySelectorAll('nav [data-tour="platform-switch"]')).toHaveLength(1);
+  });
+
+  it("ignores a delayed recovery read after newer switch edits", async () => {
+    stubWide(true);
+    const preferences = storedPreferences();
+    let resolveRecovery!: (values: Record<string, unknown>) => void;
+    const recovery = new Promise<Record<string, unknown>>((resolve) => {
+      resolveRecovery = resolve;
+    });
+    const getStorage = vi.fn(preferences.getStorage);
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: SHELL,
+      preferences: { ...preferences, getStorage },
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    preferences.setStorage.mockRejectedValueOnce(new Error("offline"));
+    getStorage.mockReturnValueOnce(recovery);
+    await click(platformSwitchToggle());
+    await click(platformSwitchToggle());
+    await click(platformSwitchToggle());
+    await act(async () => resolveRecovery({ "popup:showPlatformSwitch": false }));
+    expect(platformSwitchToggle()!.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("offers the platform switch in Settings beside an account block, and keeps the choice", async () => {
     stubWide(true);
     const preferences = storedPreferences();

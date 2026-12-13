@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PLATFORM_SWITCH_KEY, type PreferenceStore } from "@lurkloot/shared/preferences";
 
 /** The "Show the platform switch" preference. Only a window frame with an
@@ -18,28 +18,37 @@ export function usePlatformSwitchPreference(
 ): PlatformSwitchPreference {
   const [shown, setShownState] = useState(false);
 
+  const revision = useRef(0);
+  const readSaved = useCallback(
+    async (edit: number) => {
+      const values = await store.getStorage(PLATFORM_SWITCH_KEY);
+      if (edit === revision.current) setShownState(values[PLATFORM_SWITCH_KEY] === true);
+    },
+    [store],
+  );
+
   useEffect(() => {
     if (!available || preview) return;
-    let mounted = true;
-    void store.getStorage(PLATFORM_SWITCH_KEY).then(
-      (values) => {
-        if (mounted) setShownState(values[PLATFORM_SWITCH_KEY] === true);
-      },
-      // Unreadable leaves the default: no switch.
-      () => {},
-    );
+    void readSaved(revision.current).catch(() => {});
     return () => {
-      mounted = false;
+      revision.current++;
     };
-  }, [store, available, preview]);
+  }, [readSaved, available, preview]);
 
   const setShown = useCallback(
     (next: boolean) => {
       setShownState(next);
       if (preview) return;
-      void store.setStorage({ [PLATFORM_SWITCH_KEY]: next }).catch(() => {});
+      const edit = ++revision.current;
+      // The server adapter serializes saves and reads its last committed value.
+      void store
+        .setStorage({ [PLATFORM_SWITCH_KEY]: next })
+        .catch(() => {
+          if (edit === revision.current) return readSaved(edit);
+        })
+        .catch(() => {});
     },
-    [store, preview],
+    [store, preview, readSaved],
   );
 
   return useMemo(
