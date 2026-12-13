@@ -1,6 +1,6 @@
 # Multiple accounts in the CLI and desktop app
 
-Date: 2026-12-13. Status: awaiting approval. Written against `origin/develop` at `2207ce213`.
+Date: 2026-12-13. Status: approved. Written against `origin/develop` at `2207ce213`.
 
 Items marked **(call)** are the author's decisions, not the maintainer's. Everything else was agreed
 in conversation.
