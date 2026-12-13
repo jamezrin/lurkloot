@@ -7,7 +7,7 @@
 // the two pages is what makes them cannibalize each other in search.
 import Base from "../layouts/SitePage.astro";
 import Faq from "../components/Faq.astro";
-import { CLI_GUIDE_PATH, DESKTOP_GUIDE_PATH, DOCKER_IMAGE, LINKS } from "../consts";
+import { CLI_GUIDE_PATH, DESKTOP_GUIDE_PATH, DOCKER_IMAGE, INSTALL_PATH, LINKS } from "../consts";
 import { twitchFaqItems } from "../faq";
 
 const sections = [
@@ -73,7 +73,7 @@ const games = [
           claims each reward the moment it unlocks — while you do something else.
         </p>
         <div class="lp-hero__cta">
-          <a class="sg-pill sg-pill--lg" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">
+          <a class="sg-pill sg-pill--lg" href={INSTALL_PATH}>
             Get Lurkloot — free
           </a>
           <a class="sg-pill sg-pill--lg sg-pill--ghost" href="#headless">Run it headless</a>

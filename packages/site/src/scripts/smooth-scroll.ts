@@ -19,14 +19,16 @@ if (!reduceMotion) {
   };
   requestAnimationFrame(raf);
 
-  // Smoothly scroll to in-page anchors (nav, scroll cue, etc.).
+  // Smoothly scroll to in-page anchors (nav, scroll cue, etc.), including the
+  // header's "/#install", which is in-page on the homepage only.
   document.addEventListener("click", (event) => {
     const link = (event.target as HTMLElement)?.closest?.(
-      'a[href^="#"]',
+      'a[href*="#"]',
     ) as HTMLAnchorElement | null;
     if (!link) return;
-    const id = link.getAttribute("href");
-    if (!id || id === "#") return;
+    if (link.origin !== location.origin || link.pathname !== location.pathname) return;
+    const id = link.hash;
+    if (!id) return;
     const target = document.querySelector(id);
     if (!target) return;
     event.preventDefault();

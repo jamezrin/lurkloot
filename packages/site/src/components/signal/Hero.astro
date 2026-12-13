@@ -2,7 +2,7 @@
 // Opening: the headline and calls to action on the left, the Lurkloot mark
 // glowing in the middle and what it does on the right, with the real popup in
 // a framed window below.
-import { LINKS, SITE } from "../../consts";
+import { INSTALL_PATH, LINKS, SITE } from "../../consts";
 import PopupDemo from "../../popup-ui/PopupDemo";
 ---
 <section class="sg-hero" aria-labelledby="home-title">
@@ -15,7 +15,7 @@ import PopupDemo from "../../popup-ui/PopupDemo";
       <div class="sg-hero__copy">
         <h1 id="home-title">Your drops.<br /><span class="sg-dim">On autopilot.</span></h1>
         <div class="sg-hero__actions">
-          <a class="sg-pill sg-pill--lg" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">Get Lurkloot — free</a>
+          <a class="sg-pill sg-pill--lg" href={INSTALL_PATH}>Get Lurkloot — free</a>
           <a class="sg-pill sg-pill--lg sg-pill--ghost" href="#demo">Explore the demo</a>
           <a class="sg-pill sg-pill--ghost" href={LINKS.kofi} target="_blank" rel="noreferrer">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="#fb7185" aria-hidden="true">

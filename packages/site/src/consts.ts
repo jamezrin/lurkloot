@@ -19,6 +19,11 @@ export const SITE = {
 // unified release workflow. Used verbatim in the CLI section's snippet.
 export const DOCKER_IMAGE = "ghcr.io/jamezrin/lurkloot-cli:latest";
 
+// The homepage section with every way to get Lurkloot. "Get Lurkloot" buttons go
+// here, on every page, so a visitor picks their browser, the desktop app or the
+// CLI instead of landing in one browser's store.
+export const INSTALL_PATH = "/#install";
+
 // Where the site sends people to set up the CLI: the user guide, not the
 // package README, which is written for contributors.
 export const CLI_GUIDE_PATH = "/guide/headless/overview";
@@ -75,6 +80,6 @@ export const HOME_SECTIONS = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#priorities", label: "Priorities" },
   { href: "#platforms", label: "Platforms" },
-  { href: "#cli", label: "Ways to run it" },
+  { href: "#install", label: "Ways to run it" },
   { href: "#faq", label: "FAQ" },
 ];

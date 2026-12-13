@@ -22,6 +22,11 @@ Open `http://127.0.0.1:8420` on the same machine. It asks for the token: the val
 
 Your data is in `./data`.
 
+To open it from your other devices, see [Opening it from another machine](/guide/headless/app#opening-it-from-another-machine). Two more variables for `.env` decide who needs the token:
+
+- `LURKLOOT_SERVE_TRUSTED_NETWORKS` lists devices that do not need it. See [Skipping the token on your own network](/guide/headless/app#skipping-the-token-on-your-own-network).
+- `LURKLOOT_SERVE_INSECURE=1` removes the check for everyone. Read [Turning the check off](/guide/headless/app#turning-the-check-off) before you use it.
+
 To post alerts to Discord, add `LURKLOOT_DISCORD_WEBHOOK_URL=` and the webhook's URL as a line in `.env`, then run `docker compose up -d` again. See [Discord notifications](/guide/settings/discord-notifications).
 
 ## Without the web app
