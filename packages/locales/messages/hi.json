@@ -864,10 +864,10 @@
     "message": "उन्नत और संगतता"
   },
   "twitchSectionDescription": {
-    "message": "स्रोतों की प्राथमिकता, चैनल पॉइंट्स, श्रेणियाँ, बाहर किए गए चैनल और Twitch अनुकूलता।"
+    "message": "स्रोतों की प्राथमिकता, चैनल पॉइंट्स, श्रेणियाँ, ब्लॉक किए गए चैनल और Twitch अनुकूलता।"
   },
   "kickSectionDescription": {
-    "message": "स्रोतों की प्राथमिकता, दैनिक चुनौतियाँ, श्रेणियाँ, बाहर किए गए चैनल और Kick अनुकूलता।"
+    "message": "स्रोतों की प्राथमिकता, दैनिक चुनौतियाँ, श्रेणियाँ, ब्लॉक किए गए चैनल और Kick अनुकूलता।"
   },
   "twitchAdvancedDescription": {
     "message": "अभियान उपलब्धता, साथ ही Lurkloot द्वारा उपयोग किए जाने वाले हार्टबीट और इन्वेंटरी ट्रांसपोर्ट। इन्हें तभी बदलें जब Twitch काम करना बंद कर दे।"
@@ -1041,16 +1041,16 @@
     "message": "देखने के समय का लक्ष्य पूरा होते ही Kick का दैनिक चैलेंज इनाम प्राप्त करें।"
   },
   "settingsGroupExcludedChannels": {
-    "message": "हटाए गए चैनल"
+    "message": "ब्लॉक किए गए चैनल"
   },
   "excludedChannelsTitle": {
-    "message": "हटाए गए drop चैनल"
+    "message": "ब्लॉक किए गए चैनल"
   },
   "excludedChannelsDescription": {
-    "message": "कैंपेन फ़ार्मिंग इन streamers को छोड़ेगी।"
+    "message": "Lurkloot इन चैनलों को drops या किसी और काम के लिए कभी नहीं देखता, इसलिए इन्हें आपके व्यूअरशिप का कोई हिस्सा नहीं मिलता। आपके द्वारा खुद खोली गई स्ट्रीम फिर भी चलती है।"
   },
   "excludedChannelsEmpty": {
-    "message": "कोई हटाया गया drop चैनल नहीं।"
+    "message": "कोई ब्लॉक किया गया चैनल नहीं।"
   },
   "settingsGroupCategories": {
     "message": "श्रेणियाँ"
@@ -1713,7 +1713,7 @@
     "message": "कैंपेन अब योग्य नहीं है"
   },
   "activityReasonChannelExcluded": {
-    "message": "चैनल को बाहर रखा गया है"
+    "message": "चैनल ब्लॉक है"
   },
   "activityReasonChannelOffline": {
     "message": "चैनल ऑफ़लाइन हो गया"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "पहला लाइव चैनल देखा जाता है"
+  },
+  "blockedChannel": {
+    "message": "ब्लॉक किया गया"
+  },
+  "blockedChannelHint": {
+    "message": "आपके ब्लॉक किए गए चैनलों पर, इसलिए Lurkloot इसे कभी नहीं देखता।"
   },
   "watchlistStreakToggle": {
     "message": "$1 पर वॉच स्ट्रीक चालू रखें"

@@ -864,10 +864,10 @@
     "message": "إعدادات متقدمة والتوافق"
   },
   "twitchSectionDescription": {
-    "message": "أولوية المصادر ونقاط القناة والفئات والقنوات المستبعدة وتوافق Twitch."
+    "message": "أولوية المصادر ونقاط القناة والفئات والقنوات المحظورة وتوافق Twitch."
   },
   "kickSectionDescription": {
-    "message": "أولوية المصادر والتحديات اليومية والفئات والقنوات المستبعدة وتوافق Kick."
+    "message": "أولوية المصادر والتحديات اليومية والفئات والقنوات المحظورة وتوافق Kick."
   },
   "twitchAdvancedDescription": {
     "message": "توفّر الحملات، إضافة إلى وسائل نقل النبض والمخزون التي يستخدمها Lurkloot. لا تغيّرها إلا إذا توقف Twitch عن العمل."
@@ -1041,16 +1041,16 @@
     "message": "استلم مكافأة تحدي Kick اليومي بمجرد تحقيق هدف وقت المشاهدة."
   },
   "settingsGroupExcludedChannels": {
-    "message": "القنوات المستبعدة"
+    "message": "القنوات المحظورة"
   },
   "excludedChannelsTitle": {
-    "message": "قنوات Drops المستبعدة"
+    "message": "القنوات المحظورة"
   },
   "excludedChannelsDescription": {
-    "message": "سيتخطى فارم الحملات هؤلاء الباثين."
+    "message": "لا يشاهد Lurkloot أبدًا هذه القنوات، سواء من أجل Drops أو لأي سبب آخر، لذلك لا تحصل على أي من مشاهدتك. ولا يزال البث الذي تفتحه بنفسك يعمل."
   },
   "excludedChannelsEmpty": {
-    "message": "لا توجد قنوات Drops مستبعدة."
+    "message": "لا توجد قنوات محظورة."
   },
   "settingsGroupCategories": {
     "message": "الفئات"
@@ -1713,7 +1713,7 @@
     "message": "لم تعد الحملة مؤهلة"
   },
   "activityReasonChannelExcluded": {
-    "message": "القناة مستبعدة"
+    "message": "القناة محظورة"
   },
   "activityReasonChannelOffline": {
     "message": "أصبحت القناة غير متصلة"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "تُشاهَد أول قناة تبث مباشرة"
+  },
+  "blockedChannel": {
+    "message": "محظورة"
+  },
+  "blockedChannelHint": {
+    "message": "ضمن قنواتك المحظورة، لذلك لا يشاهدها Lurkloot أبدًا."
   },
   "watchlistStreakToggle": {
     "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"

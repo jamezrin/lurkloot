@@ -864,10 +864,10 @@
     "message": "Додатково та сумісність"
   },
   "twitchSectionDescription": {
-    "message": "Пріоритет джерел перегляду, бали каналу, категорії, виключені канали та сумісність Twitch."
+    "message": "Пріоритет джерел перегляду, бали каналу, категорії, заблоковані канали та сумісність Twitch."
   },
   "kickSectionDescription": {
-    "message": "Пріоритет джерел перегляду, щоденні виклики, категорії, виключені канали та сумісність Kick."
+    "message": "Пріоритет джерел перегляду, щоденні виклики, категорії, заблоковані канали та сумісність Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Доступність кампаній і транспорти heartbeat та інвентаря, які використовує Lurkloot. Змінюйте лише коли Twitch перестає працювати."
@@ -1041,16 +1041,16 @@
     "message": "Забирає нагороду щоденного виклику Kick, коли виконано ціль часу перегляду."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Виключені канали"
+    "message": "Заблоковані канали"
   },
   "excludedChannelsTitle": {
-    "message": "Виключені канали drops"
+    "message": "Заблоковані канали"
   },
   "excludedChannelsDescription": {
-    "message": "Фарм кампаній пропустить цих стримерів."
+    "message": "Lurkloot ніколи не дивиться ці канали, ні для drops, ні для чогось іншого, тож вони не отримують жодного з ваших переглядів. Трансляція, яку ви відкриваєте самі, все одно відтворюється."
   },
   "excludedChannelsEmpty": {
-    "message": "Немає виключених каналів drops."
+    "message": "Немає заблокованих каналів."
   },
   "settingsGroupCategories": {
     "message": "Категорії"
@@ -1713,7 +1713,7 @@
     "message": "кампанія більше недоступна"
   },
   "activityReasonChannelExcluded": {
-    "message": "канал виключено"
+    "message": "канал заблоковано"
   },
   "activityReasonChannelOffline": {
     "message": "канал вийшов з ефіру"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "дивиться перший канал у ефірі"
+  },
+  "blockedChannel": {
+    "message": "Заблоковано"
+  },
+  "blockedChannelHint": {
+    "message": "У ваших заблокованих каналах, тож Lurkloot ніколи його не дивиться."
   },
   "watchlistStreakToggle": {
     "message": "Підтримувати серію перегляду на $1"

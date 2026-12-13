@@ -864,10 +864,10 @@
     "message": "Advanced & compatibility"
   },
   "twitchSectionDescription": {
-    "message": "Watch-source priority, channel points, categories, excluded channels, and Twitch compatibility."
+    "message": "Watch-source priority, channel points, categories, blocked channels, and Twitch compatibility."
   },
   "kickSectionDescription": {
-    "message": "Watch-source priority, daily challenges, categories, excluded channels, and Kick compatibility."
+    "message": "Watch-source priority, daily challenges, categories, blocked channels, and Kick compatibility."
   },
   "twitchAdvancedDescription": {
     "message": "Campaign availability, plus the heartbeat and inventory transports Lurkloot uses. Change these only when Twitch stops working."
@@ -1041,16 +1041,16 @@
     "message": "Claim Kick's daily challenge reward once its watch-time goal is met."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Excluded channels"
+    "message": "Blocked channels"
   },
   "excludedChannelsTitle": {
-    "message": "Excluded drop channels"
+    "message": "Blocked channels"
   },
   "excludedChannelsDescription": {
-    "message": "Campaign farming will skip these streamers."
+    "message": "Lurkloot never watches these channels, for drops or anything else, so they get none of your viewership. A stream you open yourself still plays."
   },
   "excludedChannelsEmpty": {
-    "message": "No excluded drop channels."
+    "message": "No blocked channels."
   },
   "settingsGroupCategories": {
     "message": "Categories"
@@ -1713,7 +1713,7 @@
     "message": "the campaign is no longer eligible"
   },
   "activityReasonChannelExcluded": {
-    "message": "the channel is excluded"
+    "message": "the channel is blocked"
   },
   "activityReasonChannelOffline": {
     "message": "the channel went offline"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "the first live channel is watched"
+  },
+  "blockedChannel": {
+    "message": "Blocked"
+  },
+  "blockedChannelHint": {
+    "message": "On your blocked channels, so Lurkloot never watches it."
   },
   "watchlistStreakToggle": {
     "message": "Keep the watch streak on $1"

@@ -864,10 +864,10 @@
     "message": "詳細と互換性"
   },
   "twitchSectionDescription": {
-    "message": "視聴ソース優先度、チャンネルポイント、カテゴリ、除外チャンネル、Twitch 互換性。"
+    "message": "視聴ソース優先度、チャンネルポイント、カテゴリ、ブロックされたチャンネル、Twitch 互換性。"
   },
   "kickSectionDescription": {
-    "message": "視聴ソース優先度、デイリーチャレンジ、カテゴリ、除外チャンネル、Kick 互換性。"
+    "message": "視聴ソース優先度、デイリーチャレンジ、カテゴリ、ブロックされたチャンネル、Kick 互換性。"
   },
   "twitchAdvancedDescription": {
     "message": "キャンペーンの利用可否と、Lurkloot が使うハートビートおよびインベントリの通信方式。Twitch が動かなくなったときだけ変更してください。"
@@ -1041,16 +1041,16 @@
     "message": "Kick のデイリーチャレンジで視聴時間目標を達成したら報酬を受け取ります。"
   },
   "settingsGroupExcludedChannels": {
-    "message": "除外チャンネル"
+    "message": "ブロックされたチャンネル"
   },
   "excludedChannelsTitle": {
-    "message": "除外ドロップチャンネル"
+    "message": "ブロックされたチャンネル"
   },
   "excludedChannelsDescription": {
-    "message": "キャンペーンのファームからこれらの配信者をスキップします。"
+    "message": "Lurkloot はドロップでもそれ以外でも、これらのチャンネルを視聴しません。あなたの視聴はこれらのチャンネルに一切加算されません。ご自身で開いた配信は再生されます。"
   },
   "excludedChannelsEmpty": {
-    "message": "除外ドロップチャンネルはありません。"
+    "message": "ブロックされたチャンネルはありません。"
   },
   "settingsGroupCategories": {
     "message": "カテゴリ"
@@ -1713,7 +1713,7 @@
     "message": "キャンペーンが対象外になった"
   },
   "activityReasonChannelExcluded": {
-    "message": "チャンネルが除外されている"
+    "message": "チャンネルがブロックされている"
   },
   "activityReasonChannelOffline": {
     "message": "チャンネルがオフラインになった"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "最初のライブチャンネルが視聴されます"
+  },
+  "blockedChannel": {
+    "message": "ブロック済み"
+  },
+  "blockedChannelHint": {
+    "message": "ブロックしたチャンネルに含まれるため、Lurkloot はこれを決して視聴しません。"
   },
   "watchlistStreakToggle": {
     "message": "$1 の視聴ストリークを維持"

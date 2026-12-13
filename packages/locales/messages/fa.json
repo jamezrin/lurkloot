@@ -864,10 +864,10 @@
     "message": "پیشرفته و سازگاری"
   },
   "twitchSectionDescription": {
-    "message": "اولویت منبع تماشا، امتیاز کانال، دسته‌بندی‌ها، کانال‌های مستثنا و سازگاری با Twitch."
+    "message": "اولویت منبع تماشا، امتیاز کانال، دسته‌بندی‌ها، کانال‌های مسدودشده و سازگاری با Twitch."
   },
   "kickSectionDescription": {
-    "message": "اولویت منبع تماشا، چالش‌های روزانه، دسته‌بندی‌ها، کانال‌های مستثنا و سازگاری با Kick."
+    "message": "اولویت منبع تماشا، چالش‌های روزانه، دسته‌بندی‌ها، کانال‌های مسدودشده و سازگاری با Kick."
   },
   "twitchAdvancedDescription": {
     "message": "دسترس‌پذیری کمپین‌ها و روش‌های ارتباطی ضربان و موجودی که Lurkloot استفاده می‌کند. فقط وقتی Twitch از کار افتاد تغییر دهید."
@@ -1041,16 +1041,16 @@
     "message": "پس از رسیدن زمان تماشای لازم، پاداش چالش روزانهٔ Kick را دریافت کن."
   },
   "settingsGroupExcludedChannels": {
-    "message": "کانال‌های مستثنا"
+    "message": "کانال‌های مسدودشده"
   },
   "excludedChannelsTitle": {
-    "message": "کانال‌های مستثنا از دراپ"
+    "message": "کانال‌های مسدودشده"
   },
   "excludedChannelsDescription": {
-    "message": "این استریمرها هنگام فارم کمپین رد می‌شوند."
+    "message": "Lurkloot هرگز این کانال‌ها را تماشا نمی‌کند، نه برای دراپ و نه برای هیچ چیز دیگر، پس هیچ بخشی از مشاهده‌ی شما به آن‌ها نمی‌رسد. استریمی که خودتان باز کنید همچنان پخش می‌شود."
   },
   "excludedChannelsEmpty": {
-    "message": "کانال مستثناشده‌ای برای دراپ وجود ندارد."
+    "message": "کانال مسدودی وجود ندارد."
   },
   "settingsGroupCategories": {
     "message": "دسته‌بندی‌ها"
@@ -1713,7 +1713,7 @@
     "message": "این کمپین دیگر واجد شرایط نیست"
   },
   "activityReasonChannelExcluded": {
-    "message": "کانال مستثنا شده است"
+    "message": "کانال مسدود شده است"
   },
   "activityReasonChannelOffline": {
     "message": "کانال آفلاین شد"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "اولین کانال زنده تماشا می‌شود"
+  },
+  "blockedChannel": {
+    "message": "مسدود شده"
+  },
+  "blockedChannelHint": {
+    "message": "در کانال‌های مسدودشده‌ی شما، بنابراین Lurkloot هرگز آن را تماشا نمی‌کند."
   },
   "watchlistStreakToggle": {
     "message": "تداوم تماشا را روی $1 روشن نگه دار"

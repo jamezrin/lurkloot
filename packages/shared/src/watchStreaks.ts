@@ -6,6 +6,7 @@ import type {
   WatchStreakEntry,
   WatchStreakList,
 } from "./models";
+import { isChannelBlocked } from "./blockedChannels";
 
 // Which channels' watch streaks Lurkloot keeps (#1272). The engine, the popup
 // and the CLI all ask here, so a flame always shows what the engine will do.
@@ -19,6 +20,8 @@ export interface WatchStreakChoice {
   // Channels the user turned off by hand. Wins over the list above.
   watchStreakIgnoredChannels: readonly string[];
   watchlistChannels: readonly string[];
+  // The platform's blocked channels. Wins over everything above.
+  excludedChannels?: readonly string[];
 }
 
 const normalized = (login: string) => login.trim().toLowerCase();
@@ -28,6 +31,7 @@ const normalized = (login: string) => login.trim().toLowerCase();
 export function keepsWatchStreak(choice: WatchStreakChoice, login: string): boolean {
   const channel = normalized(login);
   if (!channel || choice.watchStreakIgnoredChannels.includes(channel)) return false;
+  if (isChannelBlocked(choice.excludedChannels, channel)) return false;
   if (choice.watchStreakChannels.includes(channel)) return true;
   if (choice.watchStreakDefault === "all") return true;
   return choice.watchStreakDefault === "watchlist" && choice.watchlistChannels.includes(channel);
@@ -84,6 +88,8 @@ export interface WatchStreakRow {
   // The platform's own count. 0 for a Watchlist channel without a streak.
   count: number;
   kept: boolean;
+  // On the platform's blocked channels, so never kept whatever its flame says.
+  blocked: boolean;
   status: WatchStreakRowStatus;
 }
 
@@ -129,6 +135,7 @@ export function watchStreakRows(
           ...(imageUrl ? { imageUrl } : {}),
           count,
           kept,
+          blocked: isChannelBlocked(choice.excludedChannels, login),
           status: rowStatus(entry, attempt, kept && sending),
         },
         rank: sending ? 0 : entry.due && entry.stream ? 1 : 2,

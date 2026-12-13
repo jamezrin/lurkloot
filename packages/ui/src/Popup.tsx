@@ -1967,6 +1967,7 @@ export function PopupFrame({
             key={platform}
             platform={platform}
             streamers={screenshotWatchlist}
+            blockedChannels={settings.platform[platform].excludedChannels}
             cards={combinedWatchlistPage}
             watchOrder={settings.platform[platform].watchSourcePriority}
             onChangeOrder={() => changeView("settings", `${platform}.watchSourcePriority`)}

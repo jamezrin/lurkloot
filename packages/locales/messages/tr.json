@@ -864,10 +864,10 @@
     "message": "Gelişmiş ve uyumluluk"
   },
   "twitchSectionDescription": {
-    "message": "Kaynak önceliği, kanal puanları, kategoriler, hariç tutulan kanallar ve Twitch uyumluluğu."
+    "message": "Kaynak önceliği, kanal puanları, kategoriler, engellenen kanallar ve Twitch uyumluluğu."
   },
   "kickSectionDescription": {
-    "message": "Kaynak önceliği, günlük görevler, kategoriler, hariç tutulan kanallar ve Kick uyumluluğu."
+    "message": "Kaynak önceliği, günlük görevler, kategoriler, engellenen kanallar ve Kick uyumluluğu."
   },
   "twitchAdvancedDescription": {
     "message": "Kampanya uygunluğu ve Lurkloot'un kullandığı sinyal ile envanter aktarımları. Bunları yalnızca Twitch çalışmayı bıraktığında değiştirin."
@@ -1041,16 +1041,16 @@
     "message": "Kick günlük görev ödüllerini otomatik toplar."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Gizlenen Kanallar"
+    "message": "Engellenen kanallar"
   },
   "excludedChannelsTitle": {
-    "message": "Hariç tutulan kanallar"
+    "message": "Engellenen kanallar"
   },
   "excludedChannelsDescription": {
-    "message": "Bu kanallardan drop toplanmaz."
+    "message": "Lurkloot bu kanalları drop'lar için de, başka bir amaçla da asla izlemez; bu yüzden izlenme süreniz bu kanallara hiç yansımaz. Kendi açtığınız bir yayın yine oynatılır."
   },
   "excludedChannelsEmpty": {
-    "message": "Hariç tutulan kanal yok."
+    "message": "Engellenen kanal yok."
   },
   "settingsGroupCategories": {
     "message": "Kategoriler"
@@ -1713,7 +1713,7 @@
     "message": "Kampanya artık uygun değil"
   },
   "activityReasonChannelExcluded": {
-    "message": "Kanal listeden çıkarıldı"
+    "message": "kanal engellendi"
   },
   "activityReasonChannelOffline": {
     "message": "Kanal yayını kapattı"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "ilk canlı kanal izlenir"
+  },
+  "blockedChannel": {
+    "message": "Engellendi"
+  },
+  "blockedChannelHint": {
+    "message": "Engellediğiniz kanallarda olduğu için Lurkloot bunu asla izlemez."
   },
   "watchlistStreakToggle": {
     "message": "$1 için izleme serisini açık tut"

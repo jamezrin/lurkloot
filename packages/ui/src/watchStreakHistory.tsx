@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Flame } from "lucide-react";
+import { AlertTriangle, Ban, Flame } from "lucide-react";
 import type {
   PlatformAuthHealth,
   WatchStreakDayOutcome,
@@ -159,7 +159,7 @@ export function WatchStreaksTab({
 }
 
 function StreakRow({
-  row: { login, displayName, imageUrl, count, kept, status },
+  row: { login, displayName, imageUrl, count, kept, blocked, status },
   onToggle,
 }: {
   row: WatchStreakRow;
@@ -181,14 +181,18 @@ function StreakRow({
             : t("watchStreakNew")
         }
         trailing={
-          <span className="flex shrink-0 items-center gap-1.5">
-            <WatchStreakStatus status={status} />
-            <WatchStreakToggle
-              name={name}
-              enabled={kept}
-              onToggle={(enabled) => onToggle(login, enabled)}
-            />
-          </span>
+          blocked ? (
+            <BlockedChannelPill />
+          ) : (
+            <span className="flex shrink-0 items-center gap-1.5">
+              <WatchStreakStatus status={status} />
+              <WatchStreakToggle
+                name={name}
+                enabled={kept}
+                onToggle={(enabled) => onToggle(login, enabled)}
+              />
+            </span>
+          )
         }
       />
     </li>
@@ -349,6 +353,23 @@ function WatchStreakStatus({ status }: { status: WatchStreakRowStatus }): React.
 }
 
 /** The flame switch that keeps a channel's streak or leaves it. */
+// In place of a channel's flame and status when it is on the platform's blocked
+// channels: Lurkloot never watches it, so neither would say anything true.
+export function BlockedChannelPill(): React.ReactElement {
+  const t = useT();
+  const hint = t("blockedChannelHint");
+  return (
+    <Tip label={hint}>
+      <span role="img" aria-label={hint} data-channel-blocked="">
+        <Pill tone="outline">
+          <Ban size={9} aria-hidden />
+          {t("blockedChannel")}
+        </Pill>
+      </span>
+    </Tip>
+  );
+}
+
 export function WatchStreakToggle({
   name,
   enabled,

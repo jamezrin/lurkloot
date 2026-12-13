@@ -864,10 +864,10 @@
     "message": "Zaawansowane i zgodność"
   },
   "twitchSectionDescription": {
-    "message": "Priorytet źródeł oglądania, punkty kanału, kategorie, wykluczone kanały i zgodność z Twitch."
+    "message": "Priorytet źródeł oglądania, punkty kanału, kategorie, zablokowane kanały i zgodność z Twitch."
   },
   "kickSectionDescription": {
-    "message": "Priorytet źródeł oglądania, codzienne wyzwania, kategorie, wykluczone kanały i zgodność z Kick."
+    "message": "Priorytet źródeł oglądania, codzienne wyzwania, kategorie, zablokowane kanały i zgodność z Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Dostępność kampanii oraz transporty heartbeat i ekwipunku używane przez Lurkloot. Zmieniaj tylko, gdy Twitch przestaje działać."
@@ -1041,16 +1041,16 @@
     "message": "Odbierz nagrodę codziennego wyzwania Kick, gdy cel czasu oglądania zostanie spełniony."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Wykluczone kanały"
+    "message": "Zablokowane kanały"
   },
   "excludedChannelsTitle": {
-    "message": "Wykluczone kanały dropów"
+    "message": "Zablokowane kanały"
   },
   "excludedChannelsDescription": {
-    "message": "Farmienie kampanii pominie tych streamerów."
+    "message": "Lurkloot nigdy nie ogląda tych kanałów, ani dla dropów, ani w żadnym innym celu, więc nie dostają żadnej z Twoich wyświetleń. Stream, który otworzysz sam, nadal się odtworzy."
   },
   "excludedChannelsEmpty": {
-    "message": "Brak wykluczonych kanałów dropów."
+    "message": "Brak zablokowanych kanałów."
   },
   "settingsGroupCategories": {
     "message": "Kategorie"
@@ -1713,7 +1713,7 @@
     "message": "kampania nie jest już kwalifikująca"
   },
   "activityReasonChannelExcluded": {
-    "message": "kanał jest wykluczony"
+    "message": "kanał jest zablokowany"
   },
   "activityReasonChannelOffline": {
     "message": "kanał przeszedł offline"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "oglądany jest pierwszy kanał na żywo"
+  },
+  "blockedChannel": {
+    "message": "Zablokowany"
+  },
+  "blockedChannelHint": {
+    "message": "Na Twoich zablokowanych kanałach, więc Lurkloot nigdy go nie ogląda."
   },
   "watchlistStreakToggle": {
     "message": "Podtrzymuj serię oglądania na $1"

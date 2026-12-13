@@ -8,6 +8,7 @@ import { Segmented } from "./controls";
 import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import { keepsWatchStreak } from "@lurkloot/shared/watchStreaks";
+import { isChannelBlocked } from "@lurkloot/shared/blockedChannels";
 import { useT } from "./context";
 import { PageCard } from "./pageCard";
 import { formatViewers } from "./format";
@@ -28,6 +29,7 @@ import { Tip } from "./tooltip";
 import { ViewToolbar } from "./viewToolbar";
 import { WatchSourcePlace } from "./watchSourcePriority";
 import {
+  BlockedChannelPill,
   type IdleWatchlistStreaks,
   WatchStreakDefaultField,
   WatchStreakToggle,
@@ -65,10 +67,13 @@ export function IdleWatchlistPanel({
   onChangeOrder,
   onChange,
   streaks,
+  blockedChannels,
   cards = false,
 }: {
   platform: Platform;
   streamers: StreamerItem[];
+  // The platform's blocked channels. A Watchlist channel on it is never watched.
+  blockedChannels?: readonly string[];
   streaks?: IdleWatchlistStreaks;
   // Lays the page out as cards, the channels beside the streaks.
   cards?: boolean;
@@ -187,6 +192,7 @@ export function IdleWatchlistPanel({
             index={index}
             count={streamers.length}
             platform={platform}
+            blocked={isChannelBlocked(blockedChannels, streamer.id)}
             streak={
               streaks
                 ? {
@@ -311,6 +317,7 @@ function SortableIdleWatchlist({
   index,
   count,
   platform,
+  blocked,
   streak,
   onRemove,
   onMove,
@@ -319,6 +326,7 @@ function SortableIdleWatchlist({
   index: number;
   count: number;
   platform: Platform;
+  blocked: boolean;
   streak?: { enabled: boolean; onToggle(enabled: boolean): void };
   onRemove(): void;
   onMove(toIndex: number): void;
@@ -344,8 +352,8 @@ function SortableIdleWatchlist({
         dragHandle={<DragHandle handleRef={handleRef} label={t("reorderItem", streamer.name)} />}
         trailing={
           <span className="flex shrink-0 items-center gap-1.5">
-            {status}
-            {streak ? (
+            {blocked ? <BlockedChannelPill /> : status}
+            {streak && !blocked ? (
               <WatchStreakToggle
                 name={streamer.name}
                 enabled={streak.enabled}

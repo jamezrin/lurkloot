@@ -864,10 +864,10 @@
     "message": "高级与兼容性"
   },
   "twitchSectionDescription": {
-    "message": "观看来源优先级、频道点数、分类、排除的频道及 Twitch 兼容性。"
+    "message": "观看来源优先级、频道点数、分类、已屏蔽的频道及 Twitch 兼容性。"
   },
   "kickSectionDescription": {
-    "message": "观看来源优先级、每日挑战、分类、排除的频道及 Kick 兼容性。"
+    "message": "观看来源优先级、每日挑战、分类、已屏蔽的频道及 Kick 兼容性。"
   },
   "twitchAdvancedDescription": {
     "message": "活动可用性，以及 Lurkloot 使用的心跳和库存传输方式。仅在 Twitch 无法正常工作时才更改。"
@@ -1041,16 +1041,16 @@
     "message": "达到观看时长目标后自动领取 Kick 每日挑战奖励。"
   },
   "settingsGroupExcludedChannels": {
-    "message": "排除的频道"
+    "message": "已屏蔽的频道"
   },
   "excludedChannelsTitle": {
-    "message": "排除的掉宝频道"
+    "message": "已屏蔽的频道"
   },
   "excludedChannelsDescription": {
-    "message": "挂机获取掉宝时会跳过这些主播。"
+    "message": "Lurkloot 永远不会观看这些频道，无论是为了掉宝还是其他任何用途，因此它们不会计入您的观看量。您自己打开的直播仍会正常播放。"
   },
   "excludedChannelsEmpty": {
-    "message": "没有排除的掉宝频道。"
+    "message": "没有已屏蔽的频道。"
   },
   "settingsGroupCategories": {
     "message": "分类"
@@ -1713,7 +1713,7 @@
     "message": "掉宝活动已不再符合条件"
   },
   "activityReasonChannelExcluded": {
-    "message": "频道已被排除"
+    "message": "频道已被屏蔽"
   },
   "activityReasonChannelOffline": {
     "message": "频道已离线"
@@ -2344,6 +2344,12 @@
   },
   "watchlistOrderHint": {
     "message": "观看第一个正在直播的频道"
+  },
+  "blockedChannel": {
+    "message": "已屏蔽"
+  },
+  "blockedChannelHint": {
+    "message": "位于您已屏蔽的频道中，因此 Lurkloot 永远不会观看它。"
   },
   "watchlistStreakToggle": {
     "message": "保持 $1 的观看连续记录开启"
