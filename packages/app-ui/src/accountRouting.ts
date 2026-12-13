@@ -128,6 +128,8 @@ export function createAccountRouter(options: {
   let clock = 0;
   // When a change was last answered, by any account, since settings are shared.
   let changedAt = 0;
+  // When one last failed. It may have been saved all the same.
+  let failedAt = 0;
   // When the newest request was sent whose outcome, a snapshot or a failure,
   // counts for the platform.
   const newest: Record<Platform, number> = { twitch: 0, kick: 0 };
@@ -158,17 +160,22 @@ export function createAccountRouter(options: {
       let result: T;
       try {
         result = await options.post<T>(id, message);
-      } finally {
-        overtaken = sent < changedAt || (!isChange && sent < newest[platform]);
-        // Also after a failure, which may have come after the change was saved.
-        if (isChange) changedAt = ++clock;
+      } catch (error) {
+        if (isChange) failedAt = changedAt = ++clock;
+        throw error;
       }
+      overtaken = sent < changedAt || (!isChange && sent < newest[platform]);
+      if (isChange) changedAt = ++clock;
       if (!isSnapshot(result)) return result;
+      // A poll that came late only repeats what is known, unless a change
+      // failed since: no snapshot says yet whether it was saved. Any other
+      // answer has news, but may lack the change that overtook it.
+      const repeats =
+        message.type === "getSnapshot"
+        && last[platform]?.accountId === id
+        && newest[platform] > failedAt;
       if (!overtaken) apply(platform, id, sent, result);
-      // A poll that came late only repeats what is known. Any other answer has
-      // news, but may lack the change that overtook it.
-      else if (message.type !== "getSnapshot" || last[platform]?.accountId !== id)
-        await askAgain(platform, id, sent, result);
+      else if (!repeats) await askAgain(platform, id, sent, result, message.type);
       return result;
     };
     const known = await accountOf(platform);
@@ -186,15 +193,27 @@ export function createAccountRouter(options: {
   }
 
   // Reads the account's snapshot until no change was answered meanwhile. Falls
-  // back on the answer that came late, since its message did succeed.
-  async function askAgain(platform: Platform, id: string, late: number, answer: RuntimeSnapshot) {
+  // back on the answer that came late, since its message did succeed, unless a
+  // snapshot that is newer came meanwhile.
+  async function askAgain(
+    platform: Platform,
+    id: string,
+    late: number,
+    answer: RuntimeSnapshot,
+    type: RuntimeMessage["type"],
+  ) {
     for (;;) {
       const sent = ++clock;
       let snapshot: RuntimeSnapshot;
       try {
         snapshot = await options.post<RuntimeSnapshot>(id, { type: "getSnapshot" });
       } catch {
-        return apply(platform, id, late, answer);
+        // The answer to a change shows that change, however early it was sent.
+        // A poll's is no newer than its request.
+        const newer = type === "getSnapshot" ? late : changedAt;
+        if (last[platform]?.accountId !== id || newest[platform] < newer)
+          apply(platform, id, late, answer);
+        return;
       }
       if (sent < changedAt) continue;
       if (sent > newest[platform]) apply(platform, id, sent, snapshot);
@@ -276,9 +295,10 @@ export function createAccountRouter(options: {
   // Sends to the first account that is running, and says which it was.
   async function sendToAny<T>(
     messageFor: (platform: Platform) => RuntimeMessage,
+    platforms: readonly Platform[] = PLATFORMS,
   ): Promise<{ platform: Platform; result: T }> {
     let failure: unknown;
-    for (const platform of PLATFORMS) {
+    for (const platform of platforms) {
       try {
         return { platform, result: await sendTo<T>(platform, messageFor(platform)) };
       } catch (error) {
@@ -293,41 +313,46 @@ export function createAccountRouter(options: {
   // block goes to its own account. The shared settings go with the first block,
   // or through any account when there is none. The requests run in order, and
   // the first that fails ends the save: what came before it stays saved.
+  //
+  // No value is sent twice: the second request could undo what another client
+  // saved in between. It is not needed either. serve has the other engine adopt
+  // shared settings, and tick for the same reason as the first unless the
+  // request names the platforms that are to tick.
   async function saveSettings<T>(message: SaveSettings): Promise<T> {
     const { platform: blocks, ...shared } = message.settingsPatch;
     const asked = message.tickAfterSavePlatforms;
     const ticks = (platform: Platform) =>
       Boolean(message.tickAfterSave) && (asked?.includes(platform) ?? true);
-    const saveTo = (platform: Platform, settingsPatch: SettingsPatch): SaveSettings => ({
-      type: "saveSettings",
-      settingsPatch,
-      ...(ticks(platform) ? { tickAfterSave: true } : {}),
-      ...(ticks(platform) && asked ? { tickAfterSavePlatforms: [platform] } : {}),
-    });
+    const ordered = PLATFORMS.filter((platform) => blocks?.[platform] !== undefined);
+    const withShared = (platform: Platform) =>
+      Object.keys(shared).length > 0 && (ordered[0] ?? platform) === platform;
+    const saveTo = (platform: Platform, settingsPatch: SettingsPatch): SaveSettings => {
+      const other = PLATFORMS.find((each) => each !== platform)!;
+      // The other account ticks with this request, unless the request with its
+      // own block is the one that has it tick.
+      const ticksBoth = ticks(other) && (withShared(platform) || blocks?.[other] === undefined);
+      return {
+        type: "saveSettings",
+        settingsPatch,
+        ...(ticks(platform) ? { tickAfterSave: true } : {}),
+        ...(ticks(platform) && !ticksBoth ? { tickAfterSavePlatforms: [platform] } : {}),
+      };
+    };
 
     const saved: Platform[] = [];
     let result: T | undefined;
-    for (const platform of PLATFORMS) {
-      const block = blocks?.[platform];
-      if (block === undefined) continue;
-      const patch = { ...(saved.length === 0 ? shared : {}), platform: { [platform]: block } };
+    for (const platform of ordered) {
+      const block = { platform: { [platform]: blocks![platform] } };
+      const patch = withShared(platform) ? { ...shared, ...block } : block;
       result = await sendTo<T>(platform, saveTo(platform, patch));
       saved.push(platform);
     }
     if (saved.length === 0) {
-      const answer = await sendToAny<T>((platform) => saveTo(platform, shared));
+      // First the account that is to tick, as only it can be asked to.
+      const order = [...PLATFORMS].sort((a, b) => Number(ticks(b)) - Number(ticks(a)));
+      const answer = await sendToAny<T>((platform) => saveTo(platform, shared), order);
       saved.push(answer.platform);
       result = answer.result;
-    }
-    // An account that got nothing to save still ticks when that was asked for.
-    // It gets the shared settings again, which changes nothing in the store, as
-    // its engine picks the tick's reason from what the patch is about.
-    for (const platform of PLATFORMS) {
-      if (saved.includes(platform) || !ticks(platform)) continue;
-      // Everything is saved by now, so a failure must not make the popup take
-      // the change back. The account ticks later on its own, and if serve is
-      // gone the popup's next poll shows the lost connection.
-      await sendTo(platform, saveTo(platform, shared)).catch(() => undefined);
     }
     return isSnapshot(result) ? ((await joined(saved)) as T) : (result as T);
   }

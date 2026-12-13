@@ -141,6 +141,8 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
     ids: () => sent.map(([id]) => id),
     fail: (id: string, failure: () => Error = unavailable) => failures.set(id, failure),
     recover: (id: string) => failures.delete(id),
+    // Another client's message.
+    elsewhere: handle,
     hold: (id: string, type: RuntimeMessage["type"], at: "before" | "after") => {
       let release!: () => void;
       const until = new Promise<void>((resolve) => {
@@ -348,7 +350,6 @@ describe("saving settings", () => {
           type: "saveSettings",
           settingsPatch: { autoClaim: false, platform: { twitch } },
           tickAfterSave: true,
-          tickAfterSavePlatforms: ["twitch"],
         },
       ],
       [
@@ -406,9 +407,10 @@ describe("saving settings", () => {
     expect(sent).toEqual([["kick", { type: "saveSettings", settingsPatch }]]);
   });
 
-  // Core picks the tick's reason from the keys of the patch, so an empty one
-  // would cost a full rediscovery where a new ranking needs none.
-  it("sends the shared keys to the other account too when a tick was asked for", async () => {
+  // serve has the other engine adopt shared keys, and tick unless the save
+  // names platforms. Sent twice, they could undo what another client saved in
+  // between.
+  it("sends a save that asks for a tick once", async () => {
     const { router, sent } = fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
@@ -426,23 +428,37 @@ describe("saving settings", () => {
           tickAfterSave: true,
         },
       ],
-      [
-        "kick",
-        {
-          type: "saveSettings",
-          settingsPatch: { priorityMode: "ending_soonest" },
-          tickAfterSave: true,
-        },
-      ],
     ]);
+  });
+
+  it.each(["twitch", "kick"] as const)(
+    "sends shared keys through %s when only that account is to tick",
+    async (platform) => {
+      const { router, sent } = fakeServe();
+      await router.send(getSnapshot);
+      sent.length = 0;
+      const message: RuntimeMessage = {
+        type: "saveSettings",
+        settingsPatch: { twitchExtensions: { nopixel: { autoOpenPacks: true } } },
+        tickAfterSave: true,
+        tickAfterSavePlatforms: [platform],
+      };
+      await router.send(message);
+      expect(sent).toEqual([[platform, message]]);
+    },
+  );
+
+  it("has one platform's block tick both accounts when no platform is named", async () => {
+    const { router, sent } = fakeServe();
+    await router.send(getSnapshot);
     sent.length = 0;
-    await router.send({
+    const message: RuntimeMessage = {
       type: "saveSettings",
-      settingsPatch: { twitchExtensions: { nopixel: { autoOpenPacks: true } } },
+      settingsPatch: { platform: { kick } },
       tickAfterSave: true,
-      tickAfterSavePlatforms: ["twitch"],
-    });
-    expect(sent.map(([id]) => id)).toEqual(["twitch"]);
+    };
+    await router.send(message);
+    expect(sent).toEqual([["kick", message]]);
   });
 
   it("saves shared keys through the other account when the first is not running", async () => {
@@ -669,6 +685,60 @@ describe("requests that overlap", () => {
     serve.fail("kick");
     release();
     expect((await change).settings.platform.kick.enabled).toBe(false);
+  });
+
+  it("keeps a newer snapshot when the one a late change asks for fails", async () => {
+    const serve = fakeServe();
+    const { router } = serve;
+    await router.send(getSnapshot);
+    const answer = serve.hold("kick", "setAutomation", "after");
+    const change = router.send<RuntimeSnapshot>(kickOff);
+    await new Promise((resolve) => setTimeout(resolve));
+    await router.send(twitchSave);
+    const askedAgain = serve.hold("kick", "getSnapshot", "before");
+    answer();
+    await new Promise((resolve) => setTimeout(resolve));
+    await serve.elsewhere("kick", {
+      type: "saveSettings",
+      settingsPatch: { platform: { kick: { watchlistChannels: ["xqc"] } } },
+    });
+    await router.send(getSnapshot);
+    serve.fail("kick");
+    askedAgain();
+    expect((await change).settings.platform.kick).toMatchObject({
+      enabled: false,
+      watchlistChannels: ["xqc"],
+    });
+  });
+
+  it("asks again after a change that failed, as it may have been saved", async () => {
+    const serve = fakeServe();
+    const { router } = serve;
+    await router.send(getSnapshot);
+    const release = serve.hold("kick", "getSnapshot", "before");
+    const poll = router.send<RuntimeSnapshot>(getSnapshot);
+    await new Promise((resolve) => setTimeout(resolve));
+    // Saved, but the answer is lost.
+    await serve.elsewhere("kick", kickOff);
+    serve.fail("kick", () => new Error("connection lost"));
+    await expect(router.send(kickOff)).rejects.toThrow("connection lost");
+    serve.recover("kick");
+    release();
+    expect((await poll).settings.platform.kick.enabled).toBe(false);
+  });
+
+  it("does not fall back on a late snapshot from before the last one", async () => {
+    const serve = fakeServe();
+    const { router } = serve;
+    await router.send(getSnapshot);
+    const release = serve.hold("kick", "getSnapshot", "after");
+    const poll = router.send<RuntimeSnapshot>(getSnapshot);
+    await new Promise((resolve) => setTimeout(resolve));
+    await router.send(kickOff);
+    serve.fail("kick", () => new Error("connection lost"));
+    await expect(router.send(kickOff)).rejects.toThrow("connection lost");
+    release();
+    expect((await poll).settings.platform.kick.enabled).toBe(false);
   });
 
   it("ignores a late failure once the account has answered again", async () => {
