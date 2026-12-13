@@ -1,0 +1,6 @@
+# Guide pages that moved. Links to the old addresses ship inside released apps,
+# release notes and search results, so keep them working.
+/guide/headless/desktop /guide/desktop/install 301
+/guide/headless/desktop/ /guide/desktop/install 301
+/guide/getting-started/extension-or-cli /guide/getting-started/ways-to-run 301
+/guide/getting-started/extension-or-cli/ /guide/getting-started/ways-to-run 301

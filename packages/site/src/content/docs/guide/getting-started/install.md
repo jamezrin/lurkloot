@@ -2,10 +2,12 @@
 title: Install Lurkloot
 description: Add Lurkloot to Chrome, Edge, Brave, Opera, Vivaldi or Firefox.
 sidebar:
-  order: 1
+  order: 2
 ---
 
-Lurkloot is a browser extension. It works in the browser you already use, with the Twitch and Kick accounts you are already signed in to. There is nothing else to download and no Lurkloot account to create.
+This page installs the browser extension, which is the right choice for most people. Lurkloot also comes as a [desktop app](/guide/desktop/install) for Windows, macOS and Linux, and as a [CLI with a web app](/guide/headless/overview) for a server or a NAS. [Ways to run Lurkloot](/guide/getting-started/ways-to-run) compares them.
+
+The extension works in the browser you already use, with the Twitch and Kick accounts you are already signed in to. There is nothing else to download and no Lurkloot account to create.
 
 ## Chrome and other Chromium browsers
 
@@ -33,7 +35,10 @@ NoPixel and Alienware Arena rewards are optional. When you turn one on, the brow
 
 ## Lurkloot without a browser
 
-If you would rather run Lurkloot on a server, a NAS or an always-on PC, there is also a command-line version that runs in Docker or as a standalone program. It is in beta and works a little differently. See [Extension or CLI?](/guide/getting-started/extension-or-cli).
+Two other versions farm with no browser open. Both are in beta, and sign in to Twitch and Kick with a login of their own:
+
+- [The desktop app](/guide/desktop/install) for Windows, macOS and Linux farms from the tray.
+- [The CLI](/guide/headless/overview) runs on a server, a NAS or an always-on PC, with Docker or as a standalone program. You manage it from a web page.
 
 ## Next step
 

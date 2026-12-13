@@ -11,7 +11,8 @@ The Lurkloot CLI is the same farming engine as the extension, without the browse
 
 - **[Docker](/guide/headless/docker)**: the easiest on a server or NAS. Works on `amd64` and `arm64`.
 - **[A standalone program](/guide/headless/executable)** for Linux, macOS or Windows, with nothing else to install.
-- **[The desktop app](/guide/headless/desktop)** for Windows, macOS or Linux: the web app in a window of its own, farming from the tray.
+
+If you want it on your own computer rather than a server, the [desktop app](/guide/desktop/install) is the same thing in a window of its own, farming from the tray.
 
 Docker and the program can run as `lurkloot run`, which just farms, or `lurkloot serve`, which also gives you [a web page to control it](/guide/headless/app).
 
@@ -25,6 +26,7 @@ Docker and the program can run as `lurkloot run`, which just farms, or `lurkloot
 | `lurkloot discover` | Counts the campaigns it can see and lists the first 20, then exits. Handy to check a sign-in. |
 | `lurkloot auth …` | Signs in, checks and signs out. See [Sign in to the CLI](/guide/headless/sign-in). |
 | `lurkloot validate-config` | Checks `config.json` and prints the settings it will use. See [CLI settings](/guide/headless/config). |
+| `lurkloot config export --out <file>` / `config import <file>` | Saves the settings to a file, or loads them from one. See [Back up, move and reset](/guide/settings/backup-and-reset#in-the-cli). |
 | `lurkloot diagnostics export` | Saves a report for a bug report. See [Report a problem](/guide/troubleshooting/report-a-problem#from-the-cli). |
 
 Add `--help` to any command to see its options. With Docker, put the command after the image name, for example `docker run --rm -it -v "$PWD/data:/data" ghcr.io/jamezrin/lurkloot-cli:latest discover`.
@@ -37,7 +39,7 @@ Add `--help` to any command to see its options. With Docker, put the command aft
 - **No desktop notifications.** Claims and other events go to its log, and to Activity in its app. It can post reward and no-drops alerts to Discord: see [Discord notifications](/guide/settings/discord-notifications).
 - **Some settings do not exist.** Anything about tabs, pausing while you watch, and auto-start. See [All settings](/guide/settings/reference).
 
-The full list is in [Extension or CLI?](/guide/getting-started/extension-or-cli).
+The full list is in [Ways to run Lurkloot](/guide/getting-started/ways-to-run).
 
 ## What is not fully tested yet
 

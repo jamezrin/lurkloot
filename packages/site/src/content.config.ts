@@ -12,7 +12,7 @@ const docs = defineCollection({
   schema: docsSchema({
     extend: z.object({
       // Where the feature on this page works. Shown under the title and collected
-      // into the comparison table on the "Extension or CLI?" page. Leave it out
+      // into the comparison table on the "Ways to run Lurkloot" page. Leave it out
       // for pages that are not about one feature.
       support: z
         .object({

@@ -7,7 +7,7 @@
 // the same results. Section order is deliberately not the Twitch page's.
 import Base from "../layouts/SitePage.astro";
 import Faq from "../components/Faq.astro";
-import { CLI_GUIDE_PATH, DOCKER_IMAGE, LINKS } from "../consts";
+import { CLI_GUIDE_PATH, DESKTOP_GUIDE_PATH, DOCKER_IMAGE, INSTALL_PATH, LINKS } from "../consts";
 import { kickFaqItems } from "../faq";
 
 const sections = [
@@ -55,7 +55,7 @@ const steps = [
           drops and daily challenge cards without you opening Kick at all.
         </p>
         <div class="lp-hero__cta">
-          <a class="sg-pill sg-pill--lg" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">
+          <a class="sg-pill sg-pill--lg" href={INSTALL_PATH}>
             Get Lurkloot — free
           </a>
           <a class="sg-pill sg-pill--lg sg-pill--ghost" href="#headless">Run it headless</a>
@@ -215,6 +215,11 @@ const steps = [
         <p><code class="lp-code">{DOCKER_IMAGE}</code></p>
         <p>
           <a href={CLI_GUIDE_PATH}>Read the headless CLI guide →</a>
+        </p>
+        <p>
+          The same engine also comes as a <a href={DESKTOP_GUIDE_PATH}>desktop app</a> for
+          Windows, macOS and Linux, in beta. It shows the six-digit code in its Accounts view, so
+          your phone is all you need to link Kick.
         </p>
       </div></div>
     </section>

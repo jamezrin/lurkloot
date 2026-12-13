@@ -8,6 +8,10 @@
       },
       {
         "kind": "new",
+        "text": "Firefox is now officially supported. Install Lurkloot from Firefox Add-ons, in desktop Firefox 140 or newer: addons.mozilla.org/firefox/addon/lurkloot. It updates on its own, like the Chrome version."
+      },
+      {
+        "kind": "new",
         "text": "Twitch watch streaks are now kept in the background, so they no longer interrupt your drops or open a tab. The Watchlist has a new Streaks tab with the streaks you have on Twitch, Twitch's own count for each, and a history. Keep streaks on decides which ones are kept: the channels you pick, your Watchlist or all of them. The channels you already kept stay on. Watch streaks is gone from Watch-source priority, along with its budget, retry and tries settings. In the CLI, Twitch counting these streaks is not confirmed yet."
       },
       {

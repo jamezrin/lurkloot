@@ -45,6 +45,8 @@ export interface MountOptions {
   // Offer the popup's themes. They style the popup alone, never the page. Off,
   // the popup follows the system's light or dark setting.
   themes?: boolean;
+  // Open in this dark theme, whatever the system prefers. Implies `themes`.
+  darkTheme?: string;
 }
 
 /** Mounts the real popup into `host`'s shadow root and returns the shadow root
@@ -60,7 +62,8 @@ export function mountPopup(
   // Wraps the React root rather than being it, so menus portalled into it stay
   // out of the container React renders into.
   const themeRoot = document.createElement("div");
-  if (options.themes) themeRoot.dataset.themeRoot = "";
+  const themes = options.themes || options.darkTheme !== undefined;
+  if (themes) themeRoot.dataset.themeRoot = "";
   themeRoot.append(mount);
   shadow.replaceChildren(style, themeRoot);
   registerTailwindProperties(style.sheet);
@@ -69,10 +72,13 @@ export function mountPopup(
   // contained, no portal/event-retargeting caveats.
   const root = createRoot(mount);
   const adapter = createDemoPopupAdapter({ locale: "en", version: rootManifest.version });
+  if (options.darkTheme) {
+    void adapter.setStorage({ "popup:appearance": { mode: "dark", dark: options.darkTheme } });
+  }
   root.render(
     <Popup
       adapter={adapter}
-      themeRoot={options.themes ? themeRoot : undefined}
+      themeRoot={themes ? themeRoot : undefined}
       initialState={{
         preview: true,
         locale: "en",

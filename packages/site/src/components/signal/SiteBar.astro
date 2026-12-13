@@ -3,7 +3,7 @@
 // uses this one component, the guide included (src/components/guide/Header.astro),
 // so the header cannot drift between them. A page adds to it through slots:
 // the guide puts its search box in "search", the site its menu button in "end".
-import { LINKS, NAV_LINKS } from "../../consts";
+import { INSTALL_PATH, LINKS, NAV_LINKS } from "../../consts";
 import logo from "../../assets/logo-ring.svg";
 import { GITHUB_ICON_PATH as githubPath, STAR_ICON_PATH as starPath } from "./icons";
 
@@ -34,15 +34,11 @@ const isCurrent = (href: string) => current === href || current.startsWith(`${hr
         <span data-github-stars></span><span class="sg-sr"> stars</span>
       </span>
     </a>
-    <a class="sg-pill sg-bar__get" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">Get Lurkloot</a>
+    <a class="sg-pill sg-bar__get" href={INSTALL_PATH}>Get Lurkloot</a>
     <slot name="end" />
   </div>
 </div>
 
 <script>
   import "../../scripts/github-stars.ts";
-</script>
-
-<script>
-  import "../../scripts/install-link.ts";
 </script>

@@ -7,7 +7,7 @@ export const SITE = {
   // Used for canonical/OG absolute URLs. Mirrors astro.config `site`.
   url: "https://lurkloot.jamezrin.com",
   description:
-    "Lurkloot is a free, open-source farmer for Twitch and Kick drops that runs through your own logged-in session. Use it as a browser extension, or run it headless with the prebuilt Docker image — lightweight tabless mode, auto-claim, smart channel switching, and a private, no-password design. Works with Rust, Valorant, and any drops campaign.",
+    "Lurkloot is a free, open-source farmer for Twitch and Kick drops that runs through your own logged-in session. Use it as a browser extension, as a desktop app for Windows, macOS and Linux, or on a server with Docker — lightweight tabless mode, auto-claim, smart channel switching, and a private, no-password design. Works with Rust, Valorant, and any drops campaign.",
   // Released application version. The root package.json is the only manifest
   // that declares it (scripts/release.mjs guards that), and the browser
   // manifests are built from it. Surfaced in the SoftwareApplication structured
@@ -19,9 +19,17 @@ export const SITE = {
 // unified release workflow. Used verbatim in the CLI section's snippet.
 export const DOCKER_IMAGE = "ghcr.io/jamezrin/lurkloot-cli:latest";
 
+// The homepage section with every way to get Lurkloot. "Get Lurkloot" buttons go
+// here, on every page, so a visitor picks their browser, the desktop app or the
+// CLI instead of landing in one browser's store.
+export const INSTALL_PATH = "/#install";
+
 // Where the site sends people to set up the CLI: the user guide, not the
 // package README, which is written for contributors.
 export const CLI_GUIDE_PATH = "/guide/headless/overview";
+
+// The desktop app's downloads, with the steps for its unsigned installers.
+export const DESKTOP_GUIDE_PATH = "/guide/desktop/install";
 
 export const EXTERNAL_URLS = {
   chrome: "https://chromewebstore.google.com/detail/lurkloot/aobaackpofkghaejdnnmpmeaiaoibhdn",
@@ -72,6 +80,6 @@ export const HOME_SECTIONS = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#priorities", label: "Priorities" },
   { href: "#platforms", label: "Platforms" },
-  { href: "#cli", label: "Headless", badge: "Beta" },
+  { href: "#install", label: "Ways to run it" },
   { href: "#faq", label: "FAQ" },
 ];
