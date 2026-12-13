@@ -16,6 +16,7 @@ import type {
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
+import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { ResolvedCompatibility } from "../compatibility/types";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import type { TablessWatchController } from "../core/tablessWatch";
@@ -31,16 +32,19 @@ const channelOrigins: Record<Platform, string> = {
 // What a channel check says about the stream, for a Watchlist badge.
 export function watchlistStatusFromCheck(check: ChannelCheck): WatchlistChannelStatus {
   const { candidate } = check;
+  const imageUrl = safeHttpsUrl(candidate.profileImageUrl);
   if (!check.live)
     return {
       live: false,
       ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
     };
   return {
     live: true,
     ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
     ...(candidate.categoryName ? { categoryName: candidate.categoryName } : {}),
     ...(candidate.viewerCount != null ? { viewerCount: candidate.viewerCount } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
   };
 }
 

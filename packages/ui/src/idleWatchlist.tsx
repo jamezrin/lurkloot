@@ -336,6 +336,7 @@ function SortableIdleWatchlist({
         rankLabel={streamer.name}
         onRankMove={onMove}
         avatar={streamer.name.slice(0, 2).toUpperCase()}
+        avatarImageUrl={streamer.imageUrl}
         avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
         title={streamer.name}
         titleHref={channelUrl(platform, streamer.id)}
