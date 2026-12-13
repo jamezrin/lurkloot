@@ -2403,7 +2403,7 @@
     "message": "Twitch-Watch-Streak: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Watch-Streaks"
+    "message": "Watch-Streak-Tracker"
   },
   "watchStreakHistoryWindow": {
     "message": "letzte 12 Wochen"

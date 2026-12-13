@@ -2403,7 +2403,7 @@
     "message": "Twitch streak: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Watch streaks"
+    "message": "Watch Streak Tracker"
   },
   "watchStreakHistoryWindow": {
     "message": "last 12 weeks"

@@ -2403,7 +2403,7 @@
     "message": "Twitch ストリーク: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "視聴ストリーク"
+    "message": "視聴ストリークトラッカー"
   },
   "watchStreakHistoryWindow": {
     "message": "直近12週間"

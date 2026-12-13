@@ -2403,7 +2403,7 @@
     "message": "Twitch 연속 기록: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "시청 연속 기록"
+    "message": "시청 연속 기록 트래커"
   },
   "watchStreakHistoryWindow": {
     "message": "최근 12주"

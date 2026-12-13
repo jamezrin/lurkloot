@@ -2403,7 +2403,7 @@
     "message": "Twitch 连续记录：$1"
   },
   "watchStreakHistoryTitle": {
-    "message": "观看连续奖励"
+    "message": "观看连续奖励追踪器"
   },
   "watchStreakHistoryWindow": {
     "message": "最近 12 周"

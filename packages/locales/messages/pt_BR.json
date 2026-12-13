@@ -2403,7 +2403,7 @@
     "message": "Sequência Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Sequências de visualização"
+    "message": "Acompanhamento de sequências de visualização"
   },
   "watchStreakHistoryWindow": {
     "message": "últimas 12 semanas"

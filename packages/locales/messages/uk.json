@@ -2403,7 +2403,7 @@
     "message": "Серія Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Серії перегляду"
+    "message": "Трекер серій перегляду"
   },
   "watchStreakHistoryWindow": {
     "message": "останні 12 тижнів"
