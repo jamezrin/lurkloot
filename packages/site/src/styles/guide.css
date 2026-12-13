@@ -157,4 +157,5 @@ h1#_top { font-weight: 450; letter-spacing: -.055em; color: #ededed; text-wrap: 
 /* ---------- live popup pictures (GuidePopup.astro) ---------- */
 .guide-popup { margin: 2rem 0; }
 .guide-popup .sg-excerpt { margin-inline: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--sg-line-strong), 0 24px 60px -30px rgb(255 255 255 / 12%); }
+.guide-popup img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--sg-line-strong); }
 .guide-popup figcaption { margin-top: 10px; font-size: 13px; color: var(--sg-faint); }
