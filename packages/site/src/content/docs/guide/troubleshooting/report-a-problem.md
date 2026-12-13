@@ -56,7 +56,9 @@ docker compose exec -T lurkloot node /app/dist/index.mjs diagnostics export --co
 
 If you start the CLI with its own `--state` file, add the same `--state` path to the command (with Docker, before the `>`).
 
-Attach `diagnostics.log` to the report. It has no tokens or cookies in it.
+The report has one section per account, each starting with `Account:` and the account's id. To export one account, add `--account twitch` (or the id `auth status` shows).
+
+Check `diagnostics.log` before you share it. It has no tokens or cookies in it, and every username is replaced by its account's id. That replacement has limits: a name written percent-encoded, as in a link, stays, and so does the name of a former user of an account, or of an account that is no longer stored. If Lurkloot could not read its sign-in file, the report says so, because names may remain. Remove anything you do not want to share.
 
 ## Keep your account safe
 

@@ -73,7 +73,8 @@ so the previous version still finds its history. `@lurkloot/shared/platformState
 state by platform (`pickPlatformState`) and joins the parts again (`mergePlatformStates`). Its table names every
 `SchedulerState` key, so a new field must be classified before it compiles. The
 supervisor seeds an account before it creates its engine, so `run` and `serve` farm from the accounts'
-own documents only. `diagnostics export` still reads the old ones. `runtimeStorage.test.ts`,
+own documents only. `diagnostics export` reads each account's documents, and the old ones only for an
+account that was never seeded. `runtimeStorage.test.ts`,
 `accountSeed.test.ts` and the extension's `platformState.test.ts` guard this.
 
 State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
@@ -881,6 +882,11 @@ A message that names the other platform is a 400 `invalid_message`, because the 
 
 `accountRoutes.ts` answers activity through the shared history handler, from the account's own history,
 and `exportDiagnostics` from its diagnostics ring, before forwarding core messages to its engine.
+Log lines from an engine carry its account id as their scope (`[twitch-2]`, `[twitch-2/run]`), never a
+username. `diagnostics export` (`packages/cli/src/runtime/diagnosticsExport.ts`) reads the accounts the
+registry and the `SA_*` variables give and writes one report per account, with every stored username and
+platform user id replaced by its account id. It cannot remove a percent-encoded name, or one that nothing
+stores any more, so the CLI documentation tells the user to check the report first.
 The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its settings patch
 to the controller through the same config store as other settings. `testNotificationChannel` goes to the
 controller like any core message (see "Notification Channels"). Snapshot replies attach the
@@ -2581,16 +2587,17 @@ own account, because an engine shows the other platform off, and the shared sett
 snapshot of either. Requests overlap, and a snapshot that may predate a change answered meanwhile
 never replaces what that change answered: a late poll is dropped, and any other late answer is
 followed by a fresh `getSnapshot`. When a save asks for a tick, an account that got nothing to save
-is sent the same shared keys with that tick, so its engine picks the same tick reason. A save that fails halfway is reported, and the next snapshot shows
-what was stored. An activity query without a platform is refused, since a cursor belongs to one
-history. An account that answers `account_unavailable`, or fails to read its own snapshot
-(`internal_error` to `getSnapshot`; a failed `tickNow` is reported), keeps its last campaigns and shows
-`authHealth` `unavailable` in the app only; nothing stores it, and the next answer replaces it. The
-snapshot fails only when both accounts do, or when serve cannot be reached. Messages use the
-account list last read (`knownAccounts` in `src/auth.ts`). It is read again after a 404
-`unknown_account`, followed by one retry, and whenever the Accounts view polls it or a sign-in or
-sign-out ends. `tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps
-the fixture refusing what serve refuses.
+is sent the same shared keys with that tick, so its engine picks the same tick reason. A save that
+fails halfway is reported, and the next snapshot shows what was stored. An activity query without a
+platform is refused, since a cursor belongs to one history. An account that answers
+`account_unavailable`, or fails to read its own snapshot (`internal_error` to `getSnapshot`; a
+failed `tickNow` is reported), keeps its last campaigns and shows `authHealth` `unavailable` in the
+app only; nothing stores it, and the next answer replaces it. The snapshot fails only when both
+accounts do, or when serve cannot be reached. Messages use the account list last read
+(`knownAccounts` in `src/auth.ts`). It is read again after a 404 `unknown_account`, followed by one
+retry, and whenever the Accounts view polls it or a sign-in or sign-out ends.
+`tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps the fixture
+refusing what serve refuses.
 
 `serve` hosts the built bundle itself (#980). The CLI build (`pnpm build:cli`) builds the app UI
 and copies it to `packages/cli/dist/app`, beside `dist/index.mjs`, and the Docker image does the

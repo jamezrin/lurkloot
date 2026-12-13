@@ -22,6 +22,8 @@ Open `http://127.0.0.1:8420` on the same machine. It asks for the token: the val
 
 Your data is in `./data`.
 
+If you mount your own folder, mount the whole folder at `/data`, not only the sign-in file. Lurkloot replaces that file each time it changes, which a single mounted file does not allow.
+
 To open it from your other devices, see [Opening it from another machine](/guide/headless/app#opening-it-from-another-machine). Two more variables for `.env` decide who needs the token:
 
 - `LURKLOOT_SERVE_TRUSTED_NETWORKS` lists devices that do not need it. See [Skipping the token on your own network](/guide/headless/app#skipping-the-token-on-your-own-network).
@@ -61,7 +63,7 @@ Without Compose, use `docker logs -f lurkloot`.
 docker compose pull && docker compose up -d
 ```
 
-Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept.
+Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept. The first start of a new version copies your progress and history into a folder for each account and leaves the old files as they were. If you later go back to an older version, it still finds them, but you sign in again.
 
 ## More than one account
 
