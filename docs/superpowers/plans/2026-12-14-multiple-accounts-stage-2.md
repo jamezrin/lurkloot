@@ -16,7 +16,17 @@
 
 ## Global Constraints
 
-- Work on branch `feat/multiple-accounts-settings` in `.worktrees/multiple-accounts-settings`, based on `feat/multiple-accounts-engines` (#1323). One pull request for the whole stage, part of #1322.
+- Work on branch `feat/multiple-accounts-settings` in `.worktrees/multiple-accounts-settings`, based on `feat/multiple-accounts-engines` (#1323), in five stacked draft pull requests, each part of #1322. All five are built in that worktree, one branch after the other:
+
+  | Branch | Based on | Tasks |
+  |---|---|---|
+  | `feat/multiple-accounts-settings` | `feat/multiple-accounts-engines` | 1–4: settings per account in the CLI |
+  | `feat/account-settings-commands` | the one above | 5: commands and template |
+  | `feat/app-account-settings` | the one above | 6–7: the app reads and saves them |
+  | `feat/settings-scope-switch` | the one above | 8–9: the Settings page |
+  | `docs/account-settings` | the one above | 10: guards and guide |
+
+  Between the first and the third, the app still shows one value for both accounts, so no release may contain only part of the stack. `pnpm check` passes on each branch.
 - `@lurkloot/core` does not change. `EngineSettings` keeps its shape.
 - No layered settings: a missing key means the default, never another account's or a shared value.
 - Reading never writes. `run` never writes `config.json`. Only `serve`, `config import` and `auth remove` do.
@@ -336,7 +346,7 @@ export function settingsInScope(sections: SettingsSectionDef[], scope: ShownScop
   - In the extension, in both frames: no switch, no labels, and the same rows as before (`popupWindowFrame` and `windowFrameHosts` stay unchanged and green).
 - [ ] **Step 3: Run. Expected: FAIL.**
 - [ ] **Step 4: Implement** with the existing `Segmented` control as the title's action and the existing search toolbar. Look at `docs/superpowers/specs/2026-12-13-multiple-accounts/accounts-and-settings.png` first. A long username is cut short, so the row never grows past one line on a window of the minimum width.
-- [ ] **Step 5: Have one Haiku subagent translate** the new strings of this task and Task 9 into the other 17 catalogs, then run the locale key check.
+- [ ] **Step 5: Add the English strings only.** After Task 9, one Haiku subagent translates both tasks' strings into the other 17 catalogs. Until then the locale key check fails on this branch.
 - [ ] **Step 6: Run. Expected: PASS.** Then look at it with `pnpm dev:app:fixture`: both scopes, a search, the narrowest window and an RTL language.
 - [ ] **Step 7: Commit:** `feat(popup): choose whose settings the Settings page edits`
 
@@ -375,4 +385,4 @@ export function resetPatch(scope: ShownScope, platform: Platform, managed?: Part
 - [ ] **Step 4: Run `pnpm verify`. Expected: PASS.**
 - [ ] **Step 5: Check by hand, on a copy of the maintainer's data folder and only with their agreement:** start `serve` with the old config and change the campaign order on one account in the app. The file is converted, the backup equals the old file, both accounts keep farming with their settings, and the same holds after a restart. Then delete the copy.
 - [ ] **Step 6: Commit:** `docs(cli): describe settings per account`
-- [ ] **Step 7: Open the pull request** as a draft based on `feat/multiple-accounts-engines`, with screenshots of both scopes and of a search.
+- [ ] **Step 7: Put screenshots** of both scopes and of a search in the fourth pull request.
