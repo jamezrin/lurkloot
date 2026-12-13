@@ -327,10 +327,10 @@
     "message": "Režim bez záložek spotřebuje méně prostředků a v případě potřeby přejde na ztlumenou záložku."
   },
   "tipCli": {
-    "message": "Raději bez rozšíření? Lurkloot je k dispozici i jako CLI v Dockeru."
+    "message": "Raději bez rozšíření? Lurkloot je k dispozici také jako desktopová aplikace a CLI pro servery."
   },
   "tipCliAction": {
-    "message": "Přečíst průvodce CLI"
+    "message": "Porovnat možnosti"
   },
   "tipFeedback": {
     "message": "Našli jste chybu nebo máte nápad?"

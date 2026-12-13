@@ -327,10 +327,10 @@
     "message": "탭 없는 모드는 리소스를 덜 쓰며, 필요할 때 음소거 탭으로 전환합니다."
   },
   "tipCli": {
-    "message": "확장 프로그램 없이 실행하고 싶으신가요? Lurkloot는 Docker 기반 CLI로도 사용할 수 있습니다."
+    "message": "확장 프로그램 없이 실행하고 싶으신가요? Lurkloot는 데스크톱 앱으로도, 서버용 CLI로도 사용할 수 있습니다."
   },
   "tipCliAction": {
-    "message": "CLI 가이드 읽기"
+    "message": "옵션 비교하기"
   },
   "tipFeedback": {
     "message": "버그를 찾으셨거나 아이디어가 있으신가요?"

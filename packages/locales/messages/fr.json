@@ -327,10 +327,10 @@
     "message": "Le mode sans onglet utilise moins de ressources et ouvre un onglet muet si nécessaire."
   },
   "tipCli": {
-    "message": "Vous préférez éviter l’extension ? Lurkloot existe aussi en CLI Docker."
+    "message": "Vous préférez vous passer de l’extension ? Lurkloot existe aussi en application de bureau et en CLI pour serveurs."
   },
   "tipCliAction": {
-    "message": "Lire le guide CLI"
+    "message": "Comparer les options"
   },
   "tipFeedback": {
     "message": "Un bug ou une idée ?"

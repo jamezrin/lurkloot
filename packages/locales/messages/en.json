@@ -327,10 +327,10 @@
     "message": "Tabless mode uses fewer resources and falls back to a muted tab when needed."
   },
   "tipCli": {
-    "message": "Prefer running without an extension? Lurkloot is also available as a Docker-based CLI."
+    "message": "Prefer running without an extension? Lurkloot is also a desktop app, and a CLI for servers."
   },
   "tipCliAction": {
-    "message": "Read the CLI guide"
+    "message": "Compare the options"
   },
   "tipFeedback": {
     "message": "Found a bug or have an idea?"

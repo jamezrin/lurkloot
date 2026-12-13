@@ -38,6 +38,7 @@ body:
       options:
         - Chrome or Chromium extension
         - Firefox extension
+        - Desktop app
         - Headless CLI or Docker
     validations:
       required: true
@@ -46,7 +47,7 @@ body:
     id: version
     attributes:
       label: Lurkloot version
-      description: Find this in the popup footer, extension manager, CLI output, or Docker image tag.
+      description: Find this in the popup footer, extension manager, desktop app sidebar, CLI output, or Docker image tag.
       placeholder: "1.4.0"
     validations:
       required: true
@@ -55,7 +56,7 @@ body:
     id: environment
     attributes:
       label: Browser and operating system
-      description: For CLI or Docker, include the host OS and architecture instead.
+      description: For the desktop app, CLI or Docker, include the OS and architecture instead.
       placeholder: Chrome 138 on Windows 11, or Docker on Linux arm64
     validations:
       required: true
@@ -90,6 +91,7 @@ body:
       label: Relevant logs
       description: |
         Paste a short relevant log excerpt here. Attach diagnostics files in Additional context.
+        For the desktop app, see [Report a problem](https://lurkloot.jamezrin.com/guide/troubleshooting/report-a-problem#from-the-desktop-app) for where its log is.
         For the CLI, run `lurkloot diagnostics export --out diagnostics.log` with the same `--config` and `--state` paths as your farming process.
         For Docker Compose, run `docker compose exec -T lurkloot node /app/dist/index.mjs diagnostics export --config /data/config.json > diagnostics.log`. Match the farming process's config path and include its `--state` path if set.
         For Docker without Compose, use `docker exec <container>` in place of `docker compose exec -T lurkloot`.

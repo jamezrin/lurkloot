@@ -327,10 +327,10 @@
     "message": "Mode tanpa tab memakai lebih sedikit sumber daya dan beralih ke tab bisu jika diperlukan."
   },
   "tipCli": {
-    "message": "Lebih suka tanpa ekstensi? Lurkloot juga tersedia sebagai CLI berbasis Docker."
+    "message": "Lebih suka tanpa ekstensi? Lurkloot juga tersedia sebagai aplikasi desktop dan CLI untuk server."
   },
   "tipCliAction": {
-    "message": "Baca panduan CLI"
+    "message": "Bandingkan opsinya"
   },
   "tipFeedback": {
     "message": "Menemukan bug atau punya ide?"
