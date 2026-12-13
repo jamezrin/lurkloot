@@ -1,0 +1,392 @@
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  accountCredentialHealth,
+  accountIdFor,
+  farmAccounts,
+  loadAccountCredentials,
+  readAccounts,
+  recordIdentity,
+  refreshAccountCredentials,
+  removeAccount,
+  removedAt,
+  signInAccount,
+  signOutAccount,
+  updateSessionCookie,
+  type Account,
+  type PlatformCredentials,
+} from "../src/accountRegistry";
+
+const OLD_FILE = { twitch: { authToken: "a" }, kick: { sessionToken: "b" } };
+const CHECKED_LATER = "2999-01-01T00:00:00.000Z";
+
+let dir: string;
+let path: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "lurkloot-accounts-"));
+  path = join(dir, "credentials.json");
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  await rm(dir, { recursive: true, force: true });
+});
+
+function writeFileAs(value: unknown): string {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  writeFileSync(path, text);
+  return text;
+}
+
+function stored() {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function ids(reading = readAccounts(dir, {})): string[] {
+  return reading.accounts.map((account) => account.id);
+}
+
+describe("the file of the previous version", () => {
+  it("reads as the accounts twitch and kick without being changed", () => {
+    const text = writeFileAs(OLD_FILE);
+    expect(readAccounts(dir, {})).toEqual({
+      accounts: [
+        { id: "twitch", platform: "twitch", recorded: true },
+        { id: "kick", platform: "kick", recorded: true },
+      ],
+      lookupFailed: false,
+    });
+    expect(loadAccountCredentials(dir, "twitch", {})).toEqual({ twitch: { authToken: "a" } });
+    expect(loadAccountCredentials(dir, "kick", {})).toEqual({ kick: { sessionToken: "b" } });
+    expect(readFileSync(path, "utf8")).toBe(text);
+  });
+
+  it("has no account for a platform with no credentials", () => {
+    writeFileAs({ twitch: { authToken: "a" }, kick: {} });
+    expect(ids()).toEqual(["twitch"]);
+  });
+
+  it("becomes version 2 with both accounts at the first write", () => {
+    writeFileAs(OLD_FILE);
+    updateSessionCookie(dir, "twitch", "cookie");
+    expect(stored()).toEqual({
+      version: 2,
+      issued: { twitch: 1, kick: 1 },
+      removed: {},
+      accounts: [
+        {
+          id: "twitch",
+          platform: "twitch",
+          credentials: { authToken: "a", kasadaSessionCookie: "cookie" },
+        },
+        { id: "kick", platform: "kick", credentials: { sessionToken: "b" } },
+      ],
+    });
+    if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dir)).toEqual(["credentials.json"]);
+  });
+});
+
+describe("account ids", () => {
+  it("are never given out again after removal", () => {
+    expect(accountIdFor(dir, "twitch", {})).toBe("twitch");
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } });
+    expect(accountIdFor(dir, "twitch", {})).toBe("twitch");
+    expect(signOutAccount(dir, "twitch")).toBe(true);
+    expect(accountIdFor(dir, "twitch", {})).toBe("twitch");
+    expect(removeAccount(dir, "twitch")).toBe(true);
+    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-2");
+    expect(accountIdFor(dir, "kick", {})).toBe("kick");
+
+    signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
+    removeAccount(dir, "twitch-2");
+    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-3");
+    expect(() => signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "c" } })).toThrow(
+      "twitch-2",
+    );
+  });
+
+  it("name the first account when a platform has several, in number order", () => {
+    for (const number of [10, 2, 3])
+      signInAccount(dir, `twitch-${number}`, "twitch", { twitch: { authToken: "a" } });
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
+    expect(ids()).toEqual(["twitch-2", "twitch-3", "twitch-10", "kick"]);
+    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-2");
+  });
+
+  it("must match the platform", () => {
+    expect(() => signInAccount(dir, "kick", "twitch", { twitch: { authToken: "a" } })).toThrow();
+    expect(existsSync(path)).toBe(false);
+  });
+});
+
+describe("signing in and out", () => {
+  it("replaces the credentials whole and clears the earlier identity", () => {
+    signInAccount(
+      dir,
+      "twitch",
+      "twitch",
+      { twitch: { authToken: "a", kasadaSessionCookie: "cookie" } },
+      { userId: "42", login: "nightowl" },
+    );
+    expect(readAccounts(dir, {}).accounts[0]).toMatchObject({ userId: "42", login: "nightowl" });
+
+    signInAccount(dir, "twitch", "twitch", {
+      twitch: { authToken: "b", clientId: undefined },
+      kick: { sessionToken: "not this account's" },
+    });
+    expect(stored().accounts).toEqual([
+      {
+        id: "twitch",
+        platform: "twitch",
+        signedInAt: expect.any(String),
+        credentials: { authToken: "b" },
+      },
+    ]);
+  });
+
+  it("creates the folder", () => {
+    const missing = join(dir, "nested", "auth");
+    signInAccount(missing, "kick", "kick", { kick: { sessionToken: "b" } });
+    expect(loadAccountCredentials(missing, "kick", {})).toEqual({ kick: { sessionToken: "b" } });
+  });
+
+  it("keeps the record and its name on sign-out", () => {
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } }, { login: "nightowl" });
+    expect(signOutAccount(dir, "twitch")).toBe(true);
+    expect(readAccounts(dir, {}).accounts).toMatchObject([{ id: "twitch", login: "nightowl" }]);
+    expect(stored().accounts[0]).not.toHaveProperty("credentials");
+    expect(accountCredentialHealth(dir, "twitch", {}).status).toBe("missing_credentials");
+    expect(signOutAccount(dir, "twitch")).toBe(false);
+    expect(signOutAccount(dir, "twitch-2")).toBe(false);
+  });
+
+  it("drops the record on removal and remembers when", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-13T10:00:00.000Z") });
+    writeFileAs(OLD_FILE);
+    expect(removedAt(dir, "twitch")).toBeUndefined();
+    expect(removeAccount(dir, "twitch")).toBe(true);
+    expect(ids()).toEqual(["kick"]);
+    expect(removedAt(dir, "twitch")).toBe("2026-12-13T10:00:00.000Z");
+    expect(removeAccount(dir, "twitch")).toBe(false);
+  });
+});
+
+describe("updates from a running engine", () => {
+  it("do nothing for an unknown account", () => {
+    const text = writeFileAs(OLD_FILE);
+    updateSessionCookie(dir, "twitch-2", "cookie");
+    recordIdentity(dir, "twitch-2", { userId: "42", checkedAt: CHECKED_LATER }, {});
+    expect(readFileSync(path, "utf8")).toBe(text);
+  });
+
+  it("do not bring a cookie back after sign-out", () => {
+    writeFileAs(OLD_FILE);
+    signOutAccount(dir, "twitch");
+    updateSessionCookie(dir, "twitch", "cookie");
+    expect(stored().accounts[0]).not.toHaveProperty("credentials");
+  });
+
+  it("record an identity once", () => {
+    writeFileAs(OLD_FILE);
+    const identity = { userId: "42", login: "nightowl", checkedAt: CHECKED_LATER };
+    recordIdentity(dir, "twitch", identity, {});
+    expect(readAccounts(dir, {}).accounts[0]).toMatchObject({ userId: "42", login: "nightowl" });
+    const { ino } = statSync(path);
+    recordIdentity(dir, "twitch", identity, {});
+    recordIdentity(dir, "twitch", { userId: "42", checkedAt: CHECKED_LATER }, {});
+    expect(statSync(path).ino).toBe(ino);
+    expect(readAccounts(dir, {}).accounts[0].login).toBe("nightowl");
+  });
+
+  it("do not keep the name of another user", () => {
+    writeFileAs(OLD_FILE);
+    recordIdentity(
+      dir,
+      "twitch",
+      { userId: "42", login: "nightowl", checkedAt: CHECKED_LATER },
+      {},
+    );
+    recordIdentity(dir, "twitch", { userId: "43", checkedAt: CHECKED_LATER }, {});
+    expect(readAccounts(dir, {}).accounts[0]).toEqual({
+      id: "twitch",
+      platform: "twitch",
+      userId: "43",
+      recorded: true,
+    });
+  });
+
+  it("ignore an identity checked before the sign-in", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-13T10:00:00.000Z") });
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } });
+    const text = readFileSync(path, "utf8");
+    recordIdentity(dir, "twitch", { userId: "42", checkedAt: "2026-12-13T09:59:59.999Z" }, {});
+    expect(readFileSync(path, "utf8")).toBe(text);
+    recordIdentity(dir, "twitch", { userId: "42", checkedAt: "2026-12-13T10:00:00.000Z" }, {});
+    expect(readAccounts(dir, {}).accounts[0].userId).toBe("42");
+  });
+
+  it("ignore an identity the environment's sign-in belongs to", () => {
+    const text = writeFileAs({ twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+    const identity = { userId: "42", checkedAt: CHECKED_LATER };
+    recordIdentity(dir, "twitch", identity, { SA_TWITCH_AUTH_TOKEN: "env" });
+    recordIdentity(dir, "kick", identity, { SA_KICK_SESSION_TOKEN: "env" });
+    expect(readFileSync(path, "utf8")).toBe(text);
+
+    signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "c" } });
+    recordIdentity(dir, "twitch-2", identity, { SA_TWITCH_AUTH_TOKEN: "env" });
+    recordIdentity(dir, "twitch", identity, { SA_TWITCH_DEVICE_ID: "device" });
+    const { accounts } = readAccounts(dir, {});
+    expect(accounts.map((account) => account.userId)).toEqual(["42", "42", undefined]);
+  });
+});
+
+describe("environment variables", () => {
+  const env = { SA_TWITCH_AUTH_TOKEN: "env", SA_TWITCH_DEVICE_ID: "device" };
+
+  it("supply an account with no file", () => {
+    expect(readAccounts(dir, env)).toEqual({
+      accounts: [{ id: "twitch", platform: "twitch", recorded: false }],
+      lookupFailed: false,
+    });
+    expect(loadAccountCredentials(dir, "twitch", env)).toEqual({
+      twitch: { authToken: "env", deviceId: "device" },
+    });
+    expect(accountCredentialHealth(dir, "twitch", env)).toEqual({
+      present: true,
+      source: "environment",
+      status: "checking",
+    });
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it("bring back a removed bare id", () => {
+    writeFileAs(OLD_FILE);
+    removeAccount(dir, "twitch");
+    expect(ids(readAccounts(dir, env))).toEqual(["twitch", "kick"]);
+    expect(accountIdFor(dir, "twitch", env)).toBe("twitch");
+  });
+
+  it("do not make an account when the token is empty", () => {
+    expect(ids(readAccounts(dir, { SA_TWITCH_AUTH_TOKEN: "" }))).toEqual([]);
+  });
+
+  it("layer over the stored credentials of the bare id, except the session cookie", () => {
+    writeFileAs({ twitch: { authToken: "a", clientId: "client", kasadaSessionCookie: "cookie" } });
+    expect(loadAccountCredentials(dir, "twitch", { SA_TWITCH_DEVICE_ID: "device" })).toEqual({
+      twitch: {
+        authToken: "a",
+        clientId: "client",
+        deviceId: "device",
+        kasadaSessionCookie: "cookie",
+      },
+    });
+  });
+
+  it("do not affect a numbered account", () => {
+    signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
+    expect(loadAccountCredentials(dir, "twitch-2", env)).toEqual({ twitch: { authToken: "b" } });
+    expect(accountCredentialHealth(dir, "twitch-2", env).source).toBe("stored");
+    signOutAccount(dir, "twitch-2");
+    expect(accountCredentialHealth(dir, "twitch-2", env).present).toBe(false);
+  });
+});
+
+describe("farmAccounts", () => {
+  it("stands in for a platform with no account", () => {
+    const accounts: Account[] = [
+      { id: "twitch", platform: "twitch", recorded: false },
+      { id: "kick", platform: "kick", recorded: false },
+    ];
+    expect(farmAccounts(dir, {})).toEqual({ accounts, lookupFailed: false });
+  });
+
+  it("uses the next id after a removal, and no stand-in beside an account", () => {
+    writeFileAs(OLD_FILE);
+    removeAccount(dir, "twitch");
+    expect(farmAccounts(dir, {}).accounts).toEqual([
+      { id: "twitch-2", platform: "twitch", recorded: false },
+      { id: "kick", platform: "kick", recorded: true },
+    ]);
+  });
+});
+
+describe("refreshAccountCredentials", () => {
+  it("updates the credentials in place, and keeps them when the file cannot be read", () => {
+    writeFileAs(OLD_FILE);
+    const target: PlatformCredentials = loadAccountCredentials(dir, "twitch", {});
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "new" } });
+    refreshAccountCredentials(target, dir, "twitch", {});
+    expect(target).toEqual({ twitch: { authToken: "new" } });
+    writeFileAs("{ broken");
+    refreshAccountCredentials(target, dir, "twitch", {});
+    expect(target).toEqual({ twitch: { authToken: "new" } });
+    writeFileAs({});
+    refreshAccountCredentials(target, dir, "twitch", {});
+    expect(target.twitch?.authToken).toBeUndefined();
+  });
+});
+
+describe("a file that cannot be used", () => {
+  const account = { id: "twitch", platform: "twitch", credentials: { authToken: "secret" } };
+  it.each([
+    ["is not JSON", 'secret { "twitch"'],
+    ["is empty", ""],
+    ["is not an object", "[]"],
+    ["is the old form with a broken platform", { twitch: "secret" }],
+    ["is from a newer version", { version: 3, accounts: [account] }],
+    ["has no accounts", { version: 2, issued: {}, removed: {} }],
+    ["has a broken account", { version: 2, accounts: [account, { id: "kick-x" }] }],
+    ["has an account twice", { version: 2, accounts: [account, account] }],
+    ["has a broken number", { version: 2, issued: { twitch: "3" }, accounts: [account] }],
+    ["has a broken removal", { version: 2, removed: { twitch: 1 }, accounts: [account] }],
+  ])("%s: fails the lookup and refuses every write", (_name, value) => {
+    const text = writeFileAs(value);
+    expect(readAccounts(dir, {})).toEqual({ accounts: [], lookupFailed: true });
+    expect(farmAccounts(dir, {})).toEqual({ accounts: [], lookupFailed: true });
+    expect(accountCredentialHealth(dir, "twitch", {})).toEqual({
+      present: false,
+      source: "none",
+      status: "unavailable",
+      reasonCode: "credential_lookup_failed",
+    });
+    const writes = [
+      () => signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "new" } }),
+      () => updateSessionCookie(dir, "twitch", "cookie"),
+      () => recordIdentity(dir, "twitch", { userId: "42", checkedAt: CHECKED_LATER }, {}),
+      () => signOutAccount(dir, "twitch"),
+      () => removeAccount(dir, "twitch"),
+    ];
+    for (const write of writes) {
+      let error: unknown;
+      try {
+        write();
+      } catch (thrown) {
+        error = thrown;
+      }
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toContain(path);
+      expect((error as Error).message).not.toContain("secret");
+      expect((error as Error).cause).toBeUndefined();
+    }
+    expect(readFileSync(path, "utf8")).toBe(text);
+    expect(readdirSync(dir)).toEqual(["credentials.json"]);
+  });
+
+  it("still lets the environment supply an account", () => {
+    writeFileAs("{ broken");
+    const env = { SA_KICK_SESSION_TOKEN: "env" };
+    expect(readAccounts(dir, env)).toEqual({
+      accounts: [{ id: "kick", platform: "kick", recorded: false }],
+      lookupFailed: true,
+    });
+    expect(loadAccountCredentials(dir, "kick", env)).toEqual({ kick: { sessionToken: "env" } });
+  });
+
+  it("gives no id out twice when the numbers given out are missing", () => {
+    writeFileAs({ version: 2, removed: { "twitch-3": CHECKED_LATER }, accounts: [] });
+    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-4");
+  });
+});

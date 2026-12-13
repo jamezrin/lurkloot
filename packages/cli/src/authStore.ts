@@ -1,26 +1,21 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CredentialSource, LocalCredentialStatus } from "@lurkloot/shared/controlPlane";
-import type { Platform, PlatformAuthReasonCode } from "@lurkloot/shared/models";
-import type { CredentialAvailability } from "@lurkloot/core/controller";
+import type { Platform } from "@lurkloot/shared/models";
+import {
+  CREDENTIALS_FILE,
+  credentialHealth,
+  withEnvironment,
+  type LocalCredentialHealth,
+  type PlatformCredentials,
+} from "./accountRegistry";
 
-interface TwitchCredentials {
-  authToken?: string;
-  deviceId?: string;
-  clientId?: string;
-  kasadaSessionCookie?: string;
-}
-
-interface KickCredentials {
-  sessionToken?: string;
-}
-
-export interface PlatformCredentials {
-  twitch?: TwitchCredentials;
-  kick?: KickCredentials;
-}
-
-const CREDENTIALS_FILE = "credentials.json";
+export {
+  credentialAvailabilityOf,
+  hasKickAuth,
+  hasTwitchAuth,
+  type LocalCredentialHealth,
+  type PlatformCredentials,
+} from "./accountRegistry";
 
 // Loads credentials from <authDir>/credentials.json, then layers SA_* env
 // overrides on top so Docker secrets / CI win over the on-disk store. Every
@@ -31,22 +26,6 @@ export function loadCredentials(
   env: NodeJS.ProcessEnv = process.env,
 ): PlatformCredentials {
   return withEnvironment(readStore(join(authDir, CREDENTIALS_FILE)), env);
-}
-
-function withEnvironment(stored: PlatformCredentials, env: NodeJS.ProcessEnv): PlatformCredentials {
-  return {
-    twitch: {
-      authToken: env.SA_TWITCH_AUTH_TOKEN ?? stored.twitch?.authToken,
-      deviceId: env.SA_TWITCH_DEVICE_ID ?? stored.twitch?.deviceId,
-      clientId: env.SA_TWITCH_CLIENT_ID ?? stored.twitch?.clientId,
-      // The server rotates this cookie. An environment override would shadow
-      // the updated value on every restart.
-      kasadaSessionCookie: stored.twitch?.kasadaSessionCookie,
-    },
-    kick: {
-      sessionToken: env.SA_KICK_SESSION_TOKEN ?? stored.kick?.sessionToken,
-    },
-  };
 }
 
 // Reloads the store into an existing credentials object, in place. The
@@ -133,81 +112,15 @@ function readStoreDetailed(path: string): { store: PlatformCredentials; lookupFa
   }
 }
 
-export function hasTwitchAuth(creds: PlatformCredentials): boolean {
-  return Boolean(creds.twitch?.authToken);
-}
-
-export function hasKickAuth(creds: PlatformCredentials): boolean {
-  return Boolean(creds.kick?.sessionToken);
-}
-
-// A CLI-local, network-free reading of a platform's credential state, expressed
-// in the shared safe auth-health vocabulary. It never inspects browser cookies
-// and never carries a credential value — only whether one is present, where it
-// came from, and the resulting safe status/reason code.
-export interface LocalCredentialHealth {
-  present: boolean;
-  source: CredentialSource;
-  status: LocalCredentialStatus;
-  reasonCode?: Extract<PlatformAuthReasonCode, "credentials_missing" | "credential_lookup_failed">;
-}
-
-const PRIMARY_ENV_KEY: Record<Platform, string> = {
-  twitch: "SA_TWITCH_AUTH_TOKEN",
-  kick: "SA_KICK_SESSION_TOKEN",
-};
-
-function primaryStoredValue(platform: Platform, store: PlatformCredentials): string | undefined {
-  return platform === "twitch" ? store.twitch?.authToken : store.kick?.sessionToken;
-}
-
-// Mirrors loadCredentials' nullish env-over-store merge so the reported source
-// matches the credential a transport would actually use.
-function credentialPresence(
-  platform: Platform,
-  store: PlatformCredentials,
-  env: NodeJS.ProcessEnv,
-): { present: boolean; source: CredentialSource } {
-  const envValue = env[PRIMARY_ENV_KEY[platform]];
-  const effective = envValue ?? primaryStoredValue(platform, store);
-  if (!effective) return { present: false, source: "none" };
-  return { present: true, source: envValue != null ? "environment" : "stored" };
-}
-
-// Describes each platform's credential state without touching the network or a
-// browser session: absent credentials map to missing_credentials, an unreadable
-// store maps to the transient credential_lookup_failed, and a present credential
-// stays "checking" until a live probe (adapter.checkAuthHealth) confirms it.
+// Each platform's credential state, as accountRegistry's credentialHealth
+// describes it.
 export function describeCredentialHealth(
   authDir: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Record<Platform, LocalCredentialHealth> {
   const { store, lookupFailed } = readStoreDetailed(join(authDir, CREDENTIALS_FILE));
-  const describe = (platform: Platform): LocalCredentialHealth => {
-    const { present, source } = credentialPresence(platform, store, env);
-    if (present) return { present: true, source, status: "checking" };
-    if (lookupFailed)
-      return {
-        present: false,
-        source,
-        status: "unavailable",
-        reasonCode: "credential_lookup_failed",
-      };
-    return {
-      present: false,
-      source,
-      status: "missing_credentials",
-      reasonCode: "credentials_missing",
-    };
+  return {
+    twitch: credentialHealth("twitch", store, lookupFailed, env),
+    kick: credentialHealth("kick", store, lookupFailed, env),
   };
-  return { twitch: describe("twitch"), kick: describe("kick") };
-}
-
-// Bridges the CLI-local credential reading to the engine's pre-probe gate: an
-// unreadable store is transiently unavailable, an absent credential is missing,
-// and a present credential is available (the live probe still validates it).
-export function credentialAvailabilityOf(health: LocalCredentialHealth): CredentialAvailability {
-  if (health.status === "unavailable") return { status: "unavailable" };
-  if (!health.present) return { status: "missing" };
-  return { status: "available" };
 }
