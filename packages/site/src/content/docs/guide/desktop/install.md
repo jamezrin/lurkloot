@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-The desktop app is the CLI's [web app](/guide/headless/app) in a window of its own, with the CLI inside it. It farms like `lurkloot serve`, keeps going from the tray when you close the window, and needs no terminal. It is in *beta*, and on macOS it is an *untested beta*: automated checks run on every build, but nobody has used it on a real Mac yet.
+The desktop app is the CLI's [web app](/guide/headless/app) in a window of its own, with the CLI inside it. It farms like `lurkloot serve`, keeps going from [the tray](/guide/desktop/using#keep-it-in-the-tray) when you close the window, and needs no terminal. It is in *beta*, and on macOS it is an *untested beta*: automated checks run on every build, but nobody has used it on a real Mac yet.
 
 ## Download it
 

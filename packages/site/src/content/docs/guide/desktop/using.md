@@ -14,7 +14,9 @@ Click the account at the bottom of the sidebar, then **Manage accounts**.
 - **Twitch:** choose **Sign in to Twitch**. Twitch's own sign-in page opens in a separate window, which closes by itself when you are done. There is nothing to paste.
 - **Kick:** the app shows a QR code and a 6-digit code. Scan the QR code with a phone where you are signed in to the Kick app, and confirm the code there.
 
-Farming starts once you are signed in. [Sign in to the CLI](/guide/headless/sign-in) describes the other ways in, which work here too, and what each one can see.
+Farming starts once you are signed in.
+
+For Twitch you can also choose **Sign in with a code**, but that sign-in does not [see every campaign](/guide/headless/sign-in#sign-in-with-a-code). The app cannot import a sign-in from the extension.
 
 ## Keep it in the tray
 

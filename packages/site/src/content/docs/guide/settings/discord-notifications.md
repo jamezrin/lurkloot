@@ -1,17 +1,17 @@
 ---
 title: Discord notifications
-description: Have the CLI post reward and no-drops alerts to a Discord channel.
+description: Have the desktop app or the CLI post reward and no-drops alerts to a Discord channel.
 sidebar:
   order: 6
 support:
   extension: "no"
   cli: "yes"
-  note: Only the CLI posts to Discord, from `lurkloot serve`, `lurkloot run`, Docker or the desktop app. The browser extension shows desktop notifications instead.
+  note: Only the desktop app and the CLI post to Discord. The browser extension shows desktop notifications instead.
 ---
 
-The [CLI](/guide/getting-started/ways-to-run) has no desktop notifications, but it can post its alerts to a Discord channel through a webhook. It is off until you add one.
+The [desktop app and the CLI](/guide/getting-started/ways-to-run) have no desktop notifications, but they can post their alerts to a Discord channel through a webhook. It is off until you add one.
 
-It posts the same alerts the **Notifications** settings turn on:
+They post the same alerts the **Notifications** settings turn on:
 
 | Alert | When |
 | --- | --- |
@@ -31,7 +31,7 @@ Anyone who has the URL can post to that channel, so treat it like a password. If
 
 ## Add it in the app
 
-In the CLI's [app](/guide/headless/app), under **Notifications** in Settings, paste the URL into **Discord webhook**. It is saved once it is a valid webhook URL; clear the field to turn Discord off.
+In the [desktop app](/guide/desktop/using) or the CLI's [web app](/guide/headless/app), under **Notifications** in Settings, paste the URL into **Discord webhook**. It is saved once it is a valid webhook URL; clear the field to turn Discord off.
 
 **Send test** posts a test message to the channel and says whether Discord accepted it. If Discord answers that the webhook no longer exists, Lurkloot stops posting to it until you change the URL or a test succeeds.
 

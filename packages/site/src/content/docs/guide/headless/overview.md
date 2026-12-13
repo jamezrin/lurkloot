@@ -26,7 +26,7 @@ Docker and the program can run as `lurkloot run`, which just farms, or `lurkloot
 | `lurkloot discover` | Counts the campaigns it can see and lists the first 20, then exits. Handy to check a sign-in. |
 | `lurkloot auth …` | Signs in, checks and signs out. See [Sign in to the CLI](/guide/headless/sign-in). |
 | `lurkloot validate-config` | Checks `config.json` and prints the settings it will use. See [CLI settings](/guide/headless/config). |
-| `lurkloot config export` / `config import <file>` | Saves the settings to a file, or loads them from one. See [Back up, move and reset](/guide/settings/backup-and-reset#in-the-cli). |
+| `lurkloot config export --out <file>` / `config import <file>` | Saves the settings to a file, or loads them from one. See [Back up, move and reset](/guide/settings/backup-and-reset#in-the-cli). |
 | `lurkloot diagnostics export` | Saves a report for a bug report. See [Report a problem](/guide/troubleshooting/report-a-problem#from-the-cli). |
 
 Add `--help` to any command to see its options. With Docker, put the command after the image name, for example `docker run --rm -it -v "$PWD/data:/data" ghcr.io/jamezrin/lurkloot-cli:latest discover`.

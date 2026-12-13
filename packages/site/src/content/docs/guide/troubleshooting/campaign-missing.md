@@ -30,4 +30,4 @@ Lurkloot only sees campaigns your account can see. Open the Drops page on Twitch
 
 ## In the desktop app and the CLI
 
-With [code sign-in on Twitch](/guide/headless/sign-in), Lurkloot only sees campaigns you have already started, plus those it finds on live channels of the games in your Games list. Add the game to your Games list, or sign in with browser sign-in instead.
+With [code sign-in on Twitch](/guide/headless/sign-in), Lurkloot only sees campaigns you have already started, plus those it finds on live channels of up to four games from your Games list. Signing in with your browser instead shows every campaign. If you keep code sign-in, add the game to your Games list. With more than four games there, take others out until it is one of the four.

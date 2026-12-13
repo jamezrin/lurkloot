@@ -6,7 +6,7 @@ sidebar:
 support:
   extension: "yes"
   cli: "partial"
-  note: The CLI and the desktop app keep their settings in config.json. Copy that file to back it up.
+  note: The CLI keeps its settings in config.json. Copy that file to back it up. For the desktop app, copy its whole folder.
 ---
 
 ## Export and import settings
@@ -20,7 +20,7 @@ Use it to back up your setup, or to copy it to another browser or [another brows
 
 ## In the desktop app
 
-The desktop app has no export button. It keeps everything, sign-ins included, in [one folder of your user account](/guide/desktop/using#your-settings-and-sign-ins). To move to another computer, quit Lurkloot on both and copy that folder across. Keep the copy private: anyone who has it can use your accounts.
+The desktop app has no export button. It keeps your farming settings, progress and sign-ins in [one folder of your user account](/guide/desktop/using#your-settings-and-sign-ins). To back it up or move to another computer, quit Lurkloot and copy that whole folder. Then check *Launch at startup* and *Check for updates automatically* in the tray menu, since a copy may not bring those two choices with it. Keep the copy private: anyone who has it can use your accounts.
 
 ## In the CLI
 
@@ -31,7 +31,7 @@ lurkloot config export --out lurkloot-settings.json
 lurkloot config import lurkloot-settings.json
 ```
 
-The file leaves out your [Discord webhook](/guide/settings/discord-notifications), and an import keeps the one already set. An import replaces the other settings in `config.json` and removes the comments in it. Stop the CLI first. Extension-only settings are refused, so a file exported from the extension may not load as it is.
+A copy of `config.json` includes your Discord webhook if you set one there, so keep it private. The exported file leaves out your [Discord webhook](/guide/settings/discord-notifications), and an import keeps the one already set. An import replaces the other settings in `config.json` and removes the comments in it. Stop the CLI first. Extension-only settings are refused, so a file exported from the extension may not load as it is.
 
 ## Reset Lurkloot
 

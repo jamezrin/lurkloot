@@ -35,6 +35,6 @@ Kick has strict security checks that sometimes refuse a browser. When they block
 
 Both keep their own sign-in. If one reports a sign-in problem, sign in again: click the account at the bottom of the sidebar, then **Manage accounts**, or use the CLI's commands.
 
-In the desktop app, Twitch's sign-in opens in a window of its own and closes by itself when you are done. If it cannot read Twitch's answer, the app shows steps to paste the address instead.
+In the desktop app, **Sign in to Twitch** opens a window of its own, which closes by itself when you are done. If it cannot read Twitch's answer, the app shows steps to paste the address instead.
 
 See [Sign in to the CLI](/guide/headless/sign-in). Remember that `SA_*` environment variables, if set, override what you sign in with.

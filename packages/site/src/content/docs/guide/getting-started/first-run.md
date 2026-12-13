@@ -50,4 +50,4 @@ Both start with Twitch and Kick switched on, and begin farming as soon as you si
 3. Sign in to Twitch, Kick or both. [Sign in to the CLI](/guide/headless/sign-in) explains the options.
 4. Switch off a platform you do not want, with the switch at the top of the window.
 
-Then leave it running: the desktop app carries on from the tray after you close its window, and the CLI keeps going as long as its machine is on. Neither ever opens a stream in a tab.
+Then leave it running: the desktop app carries on from the tray after you close its window (on a Linux desktop with no tray, leave the window open), and the CLI keeps going as long as its machine is on. Neither ever opens a stream in a tab.

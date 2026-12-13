@@ -106,7 +106,7 @@ export const homeFaqItems: FaqItem[] = [
   },
   {
     q: "Is there a desktop app?",
-    a: "Yes, in beta, for Windows, macOS and Linux. It has the same views as the extension in a window of its own, lets you sign in to Twitch and Kick inside it, and keeps farming from the tray when you close the window. The installers are not signed yet, so Windows and macOS show a warning the first time, and the macOS version has not been tested on a real Mac.",
+    a: "Yes, in beta, for Windows, macOS and Linux. It has the same views as the extension in a window of its own, lets you sign in to Twitch and Kick inside it, and keeps farming from the tray when you close the window. On a Linux desktop with no tray, closing the window quits it. The installers are not signed yet, so Windows and macOS show a warning the first time, and the macOS version has not been tested on a real Mac.",
     guide: "/guide/desktop/install",
   },
   {

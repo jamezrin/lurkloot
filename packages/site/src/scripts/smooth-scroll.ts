@@ -22,6 +22,8 @@ if (!reduceMotion) {
   // Smoothly scroll to in-page anchors (nav, scroll cue, etc.), including the
   // header's "/#install", which is in-page on the homepage only.
   document.addEventListener("click", (event) => {
+    // Opening in a new tab or window stays the browser's job.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const link = (event.target as HTMLElement)?.closest?.(
       'a[href*="#"]',
     ) as HTMLAnchorElement | null;
