@@ -3,7 +3,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStateTransaction } from "@lurkloot/core/background/stateTransaction";
-import { stampObtainedRewards } from "@lurkloot/core/obtainedRewards";
+import { mergeSchedulerState } from "@lurkloot/core/defaults";
+import {
+  MAX_ABSENT_OBTAINED_CAMPAIGNS,
+  stampObtainedRewards,
+} from "@lurkloot/core/obtainedRewards";
 import { createTabRegistry } from "@lurkloot/core/tabRegistry";
 import { campaignCompletedAt } from "@lurkloot/shared/campaignFilters";
 import type {
@@ -130,8 +134,94 @@ describe("stampObtainedRewards", () => {
   });
 
   it("returns the same state when every time is already in place", () => {
-    const state = stateWith([campaign("a", [badge({ obtainedAt: T1 }), subscriberItem()])]);
+    const state = {
+      ...stateWith([campaign("a", [badge({ obtainedAt: T1 }), subscriberItem()])]),
+      obtainedRewardTimes: { twitch: { a: { badge: T1 } } },
+    };
     expect(stampObtainedRewards(state, state, T2)).toBe(state);
+  });
+
+  it("records each time apart from the campaigns", () => {
+    const next = stateWith([campaign("a", [badge(), subscriberItem()])]);
+    const stamped = stampObtainedRewards(stateWith([]), next, T1);
+    expect(stamped.obtainedRewardTimes).toEqual({ twitch: { a: { badge: T1 } } });
+  });
+
+  it("moves the times of state stored before the record into it", () => {
+    const stored = stateWith([campaign("a", [badge({ obtainedAt: T1 })])]);
+    const stamped = stampObtainedRewards(stored, stored, T2);
+    expect(stamped.obtainedRewardTimes).toEqual({ twitch: { a: { badge: T1 } } });
+    expect(rewardsOf(stamped, "a")[0]!.obtainedAt).toBe(T1);
+  });
+
+  it("keeps the times while the campaigns are emptied, and gives them back after", () => {
+    // The scheduler empties a platform's campaigns while its sign-in is
+    // unavailable (a restart checks it again) or the platform is paused.
+    const stored = stampObtainedRewards(
+      stateWith([]),
+      stateWith([campaign("a", [badge()]), campaign("b", [badge()])]),
+      T1,
+    );
+    const emptied = stampObtainedRewards(stored, stateWith([]), T2);
+    expect(emptied.obtainedRewardTimes).toEqual(stored.obtainedRewardTimes);
+    const refreshed = stampObtainedRewards(
+      emptied,
+      stateWith([campaign("a", [badge()]), campaign("b", [badge()])]),
+      "2026-12-12T10:00:00.000Z",
+    );
+    expect(rewardsOf(refreshed, "a")[0]!.obtainedAt).toBe(T1);
+    expect(rewardsOf(refreshed, "b")[0]!.obtainedAt).toBe(T1);
+  });
+
+  it("keeps the times of a campaign missing from one refresh", () => {
+    const stored = stampObtainedRewards(stateWith([]), stateWith([campaign("a", [badge()])]), T1);
+    const without = stampObtainedRewards(stored, stateWith([campaign("b", [badge()])]), T2);
+    const back = stampObtainedRewards(without, stateWith([campaign("a", [badge()])]), T2);
+    expect(rewardsOf(back, "a")[0]!.obtainedAt).toBe(T1);
+  });
+
+  it("forgets a reward stored as no longer obtained, so its next grant gets a new time", () => {
+    const stored = stampObtainedRewards(stateWith([]), stateWith([campaign("a", [badge()])]), T1);
+    const nextGrant = stampObtainedRewards(
+      stored,
+      stateWith([campaign("a", [badge({ status: "in_progress", watchedMinutes: 0 })])]),
+      T2,
+    );
+    expect(nextGrant.obtainedRewardTimes).toBeUndefined();
+    const earned = stampObtainedRewards(nextGrant, stateWith([campaign("a", [badge()])]), T2);
+    expect(rewardsOf(earned, "a")[0]!.obtainedAt).toBe(T2);
+  });
+
+  it("keeps the newest of the campaigns no longer stored, and every one that is", () => {
+    const time = (index: number) => new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString();
+    const times: Record<string, Record<string, string>> = {};
+    for (let index = 0; index <= MAX_ABSENT_OBTAINED_CAMPAIGNS + 1; index += 1)
+      times[`gone-${index}`] = { badge: time(index) };
+    const previous = { ...stateWith([]), obtainedRewardTimes: { twitch: times } };
+    const stamped = stampObtainedRewards(
+      previous,
+      { ...stateWith([campaign("gone-0", [badge()])]), obtainedRewardTimes: { twitch: times } },
+      T2,
+    );
+    const kept = stamped.obtainedRewardTimes?.twitch ?? {};
+    expect(Object.keys(kept)).toHaveLength(MAX_ABSENT_OBTAINED_CAMPAIGNS + 1);
+    expect(kept["gone-0"]).toEqual({ badge: time(0) });
+    expect(kept["gone-1"]).toBeUndefined();
+    expect(kept[`gone-${MAX_ABSENT_OBTAINED_CAMPAIGNS + 1}`]).toBeDefined();
+  });
+
+  it("is read back from storage, with anything unreadable left out", () => {
+    const loaded = mergeSchedulerState({
+      ...stateWith([]),
+      obtainedRewardTimes: {
+        twitch: { a: { badge: T1, broken: "not a time" }, b: "not a record" },
+        kick: {},
+      } as never,
+    });
+    expect(loaded.obtainedRewardTimes).toEqual({ twitch: { a: { badge: T1 } } });
+    expect(JSON.parse(JSON.stringify(loaded)).obtainedRewardTimes).toEqual(
+      loaded.obtainedRewardTimes,
+    );
   });
 });
 
@@ -181,6 +271,43 @@ describe("the state transaction records when rewards were obtained", () => {
       campaigns: { ...latest.campaigns, twitch: [campaign("a", [badge()])] },
     }));
     expect(rewardsOf(state(), "a")[0]!.obtainedAt).toBe("2026-12-10T10:00:00.000Z");
+  });
+
+  it("keeps the order through a tick that empties the platform's campaigns", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+    const { transaction, state } = store(stateWith([]));
+    await transaction.commitPlatformSnapshot("twitch", stateWith([campaign("older", [badge()])]));
+    vi.setSystemTime(new Date("2026-12-11T10:00:00Z"));
+    await transaction.commitPlatformSnapshot(
+      "twitch",
+      stateWith([campaign("older", [badge()]), campaign("newer", [badge()])]),
+    );
+
+    // Signed out after a restart, or paused: the tick stores no campaigns.
+    vi.setSystemTime(new Date("2026-12-12T10:00:00Z"));
+    await transaction.commitPlatformSnapshot("twitch", stateWith([]));
+    expect(state().campaigns.twitch).toEqual([]);
+
+    vi.setSystemTime(new Date("2026-12-13T10:00:00Z"));
+    await transaction.commitPlatformSnapshot(
+      "twitch",
+      stateWith([campaign("newer", [badge()]), campaign("older", [badge()])]),
+    );
+    expect(rewardsOf(state(), "older")[0]!.obtainedAt).toBe("2026-12-10T10:00:00.000Z");
+    expect(rewardsOf(state(), "newer")[0]!.obtainedAt).toBe("2026-12-11T10:00:00.000Z");
+  });
+
+  it("keeps the record when a tick's copy of it is out of date", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+    const { transaction, state } = store(stateWith([]));
+    await transaction.commitPlatformSnapshot("twitch", stateWith([campaign("a", [badge()])]));
+    // A tick that loaded its state before that commit, and stores no campaigns.
+    await transaction.commitPlatformSnapshot("twitch", stateWith([]));
+    expect(state().obtainedRewardTimes).toEqual({
+      twitch: { a: { badge: "2026-12-10T10:00:00.000Z" } },
+    });
   });
 });
 
