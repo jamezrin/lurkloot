@@ -388,6 +388,10 @@ function knownAccounts(registry: Registry, env: NodeJS.ProcessEnv): Account[] {
   return accounts.sort(byPlatformAndNumber);
 }
 
+export function isAccountId(id: string): boolean {
+  return parseId(id) !== undefined;
+}
+
 function parseId(id: unknown): { platform: Platform; number: number } | undefined {
   const match = typeof id === "string" ? /^(twitch|kick)(?:-([1-9]\d*))?$/.exec(id) : null;
   if (!match) return undefined;

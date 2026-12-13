@@ -1,4 +1,5 @@
 import type { SchedulerState } from "@lurkloot/shared/models";
+import { isAccountId } from "./accountRegistry";
 import { schedulerStore } from "./storage";
 import { openJsonStorage } from "./jsonStorage";
 import { openSqliteStorage } from "./sqliteStorage";
@@ -15,6 +16,20 @@ export interface StateStore {
   save(state: SchedulerState): Promise<void>;
 }
 
+// What is stored for one account, apart from every other account.
+export interface AccountDocuments {
+  state: StateStore;
+  activity: DocumentStore;
+  diagnostics: DocumentStore;
+  lane: DocumentStore;
+  // Written once the account's first documents are in place (accountSeed.ts).
+  seeded: DocumentStore;
+}
+
+type RawAccountDocuments = Omit<AccountDocuments, "state"> & { state: DocumentStore };
+
+// A backend is only ever given valid account ids, and may list names that are
+// not: openStorage checks both.
 export interface RuntimeDocuments {
   readonly diagnosticSource: "saved sidecar" | "saved database";
   state: DocumentStore;
@@ -22,10 +37,21 @@ export interface RuntimeDocuments {
   diagnostics: DocumentStore;
   preferences: DocumentStore;
   lane: DocumentStore;
+  account(id: string): RawAccountDocuments;
+  // Also fine when nothing is stored.
+  removeAccount(id: string): Promise<void>;
+  // The ids that have any stored document.
+  accountIds(): Promise<string[]>;
   close(): void | Promise<void>;
 }
 
-export type RuntimeStorage = Omit<RuntimeDocuments, "state"> & { state: StateStore };
+export type RuntimeStorage = Omit<RuntimeDocuments, "state" | "account"> & {
+  state: StateStore;
+  // The document behind `state` as it is stored. `state` reads a missing one as
+  // the default state, which a copy has to tell apart.
+  storedState: Pick<DocumentStore, "read">;
+  account(id: string): AccountDocuments;
+};
 
 const backends = { json: openJsonStorage, sqlite: openSqliteStorage } satisfies Record<
   string,
@@ -71,5 +97,24 @@ async function openStorage(
   readOnly: boolean,
 ): Promise<RuntimeStorage> {
   const documents = await backends[backend](path, configPath, readOnly);
-  return { ...documents, state: schedulerStore(documents.state) };
+  return {
+    ...documents,
+    state: schedulerStore(documents.state),
+    storedState: documents.state,
+    account(id) {
+      assertAccountId(id);
+      const account = documents.account(id);
+      return { ...account, state: schedulerStore(account.state) };
+    },
+    async removeAccount(id) {
+      assertAccountId(id);
+      await documents.removeAccount(id);
+    },
+    accountIds: async () => (await documents.accountIds()).filter(isAccountId).sort(),
+  };
+}
+
+// An id becomes part of a path or a document name.
+function assertAccountId(id: string): void {
+  if (!isAccountId(id)) throw new Error(`"${id}" is not an account id`);
 }

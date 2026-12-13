@@ -1,4 +1,5 @@
 import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
+import { readdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import {
   cachedStateDocument,
@@ -33,7 +34,19 @@ export function laneDocument(path: string): DocumentStore {
   );
 }
 
+// The names in a directory. None when it is missing or not a directory.
+async function namesIn(directory: string): Promise<string[]> {
+  try {
+    return await readdir(directory);
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    throw error;
+  }
+}
+
 export function openJsonStorage(path: string, configPath: string): RuntimeDocuments {
+  const accounts = `${path}.accounts`;
   return {
     diagnosticSource: "saved sidecar",
     state: cachedStateDocument(path),
@@ -41,6 +54,26 @@ export function openJsonStorage(path: string, configPath: string): RuntimeDocume
     diagnostics: jsonDocument(stateSidecarPath(path, "diagnostics")),
     preferences: jsonDocument(`${configPath}.preferences.json`),
     lane: laneDocument(path),
+    account(id) {
+      const file = (name: string) => join(accounts, id, `${name}.json`);
+      return {
+        state: cachedStateDocument(file("state")),
+        activity: jsonDocument(file("activity")),
+        diagnostics: jsonDocument(file("diagnostics")),
+        lane: jsonDocument(file("lane"), LANE_BYTES),
+        seeded: jsonDocument(file("seeded")),
+      };
+    },
+    removeAccount: (id) => rm(join(accounts, id), { recursive: true, force: true }),
+    async accountIds() {
+      const ids: string[] = [];
+      for (const id of await namesIn(accounts)) {
+        // A write that was cut off leaves only a temporary file, ending in .tmp.
+        const names = await namesIn(join(accounts, id));
+        if (names.some((name) => name.endsWith(".json"))) ids.push(id);
+      }
+      return ids;
+    },
     close() {},
   };
 }

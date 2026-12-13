@@ -77,7 +77,8 @@ export async function openSqliteStorage(
         async read() {
           const row = await retryBusy(() => get?.get(limit, name));
           if (!row) return undefined;
-          if (row.body === null) throw new Error("Document exceeds its size limit");
+          // Like malformed JSON, a retry cannot fix this, so it is not a read failure.
+          if (row.body === null) throw new SyntaxError("Document exceeds its size limit");
           return { value: JSON.parse(String(row.body)) as unknown, savedAt: String(row.saved_at) };
         },
         async write(value) {
@@ -95,6 +96,25 @@ export async function openSqliteStorage(
       diagnostics: document("diagnostics"),
       preferences: document("preferences"),
       lane: document("twitch-extension-lane", LANE_BYTES),
+      account: (id) => ({
+        state: document(`account/${id}/state`),
+        activity: document(`account/${id}/activity`),
+        diagnostics: document(`account/${id}/diagnostics`),
+        lane: document(`account/${id}/lane`, LANE_BYTES),
+        seeded: document(`account/${id}/seeded`),
+      }),
+      async removeAccount(id) {
+        if (readOnly) throw new Error("Read-only SQLite storage");
+        await retryBusy(() =>
+          connection?.prepare("DELETE FROM documents WHERE name GLOB ?").run(`account/${id}/*`),
+        );
+      },
+      async accountIds() {
+        const rows = await retryBusy(() =>
+          connection?.prepare("SELECT name FROM documents WHERE name GLOB 'account/*/*'").all(),
+        );
+        return [...new Set(rows?.map(({ name }) => String(name).split("/")[1]!))];
+      },
       close: () => connection?.close(),
     };
   } catch (error) {

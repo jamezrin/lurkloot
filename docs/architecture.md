@@ -55,6 +55,26 @@ when switching. Run only one writer per state path and preferences file. Multipl
 share one server, but separate processes can overwrite each other's read-modify-write updates.
 The editable farming settings and private credential store have separate owners.
 
+A backend also keeps separate documents for each account, returned by `account(id)`: `state`,
+`activity`, `diagnostics`, `lane` (Twitch Extension cooldowns) and `seeded`. JSON stores them at
+`<state path>.accounts/<id>/<document>.json`, SQLite as rows named `account/<id>/<document>`, still
+schema version 1. `openStorage` checks the id before it becomes part of a path or a name, and
+`removeAccount(id)` deletes only that account's documents. The documents above it, which hold both
+platforms, are called the old ones here.
+
+`seedAccount` (`packages/cli/src/accountSeed.ts`) prepares an account's documents once. The accounts
+`twitch` and `kick` get a copy of the old documents, reduced to their platform. Rows without a platform go to
+both, and the extension cooldowns to `twitch`. A later account such as `twitch-2`, and an id that was
+removed before, start empty. The `seeded` document, `{ version, at }`, is written last for every
+account. While it is missing the copy is repeated, and once it exists nothing is copied again. A failed
+read or write rejects and leaves it missing. An old document that is damaged, or an activity history from a
+newer version, is left out with a warning, because a retry would not help. The old documents are only read,
+so the previous version still finds its history. `@lurkloot/shared/platformState` splits a scheduler
+state by platform (`pickPlatformState`) and joins the parts again (`mergePlatformStates`). Its table names every
+`SchedulerState` key, so a new field must be classified before it compiles. Nothing in the run loop
+calls these yet: it still farms both platforms from the old documents. `runtimeStorage.test.ts`,
+`accountSeed.test.ts` and the extension's `platformState.test.ts` guard this.
+
 State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
 
 ### Scheduler admission

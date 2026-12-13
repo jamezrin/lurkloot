@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtemp, rm, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseConfig, saveConfigSettings, loadConfig } from "../src/config";
@@ -50,6 +50,114 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
     if (backend === "sqlite") {
       expect(await readdir(dir)).toEqual(["state.json.sqlite"]);
       expect((await readFile(path + ".sqlite")).subarray(0, 15).toString()).toBe("SQLite format 3");
+    }
+  });
+
+  it("keeps each account's documents apart from the others and the old ones", async () => {
+    const path = join(dir, "state.json");
+    const open = () => openRuntimeStorage(backend, path, join(dir, "config.json"));
+    const documents = ["activity", "diagnostics", "lane", "seeded"] as const;
+    const first = await open();
+    try {
+      expect(await first.accountIds()).toEqual([]);
+      const state = await first.state.load();
+      await first.state.save({ ...state, lastTickAt: "old" });
+      for (const name of ["activity", "diagnostics", "lane"] as const)
+        await first[name].write({ owner: "old" });
+      for (const id of ["twitch", "twitch-2"]) {
+        const account = first.account(id);
+        expect((await account.state.load()).lastTickAt).toBeUndefined();
+        await account.state.save({ ...state, lastTickAt: id });
+        for (const name of documents) {
+          expect(await account[name].read()).toBeUndefined();
+          await account[name].write({ owner: id });
+        }
+      }
+    } finally {
+      await first.close();
+    }
+
+    if (backend === "json") {
+      for (const id of ["twitch", "twitch-2"])
+        expect((await readdir(join(`${path}.accounts`, id))).sort()).toEqual([
+          "activity.json",
+          "diagnostics.json",
+          "lane.json",
+          "seeded.json",
+          "state.json",
+        ]);
+    } else {
+      const db = new DatabaseSync(`${path}.sqlite`);
+      try {
+        expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
+        const names = db.prepare("SELECT name FROM documents ORDER BY name").all();
+        expect(names.map(({ name }) => name)).toEqual(
+          expect.arrayContaining([
+            "account/twitch-2/state",
+            "account/twitch/activity",
+            "account/twitch/diagnostics",
+            "account/twitch/lane",
+            "account/twitch/seeded",
+            "account/twitch/state",
+          ]),
+        );
+      } finally {
+        db.close();
+      }
+    }
+
+    const second = await open();
+    try {
+      expect(await second.accountIds()).toEqual(["twitch", "twitch-2"]);
+      await second.removeAccount("twitch");
+      await second.removeAccount("twitch");
+      await second.removeAccount("kick");
+      expect(await second.accountIds()).toEqual(["twitch-2"]);
+
+      const removed = second.account("twitch");
+      const kept = second.account("twitch-2");
+      expect((await removed.state.load()).lastTickAt).toBeUndefined();
+      expect((await kept.state.load()).lastTickAt).toBe("twitch-2");
+      expect((await second.state.load()).lastTickAt).toBe("old");
+      for (const name of documents) {
+        expect(await removed[name].read()).toBeUndefined();
+        expect((await kept[name].read())?.value).toEqual({ owner: "twitch-2" });
+      }
+      for (const name of ["activity", "diagnostics", "lane"] as const)
+        expect((await second[name].read())?.value).toEqual({ owner: "old" });
+    } finally {
+      await second.close();
+    }
+  });
+
+  it("refuses anything that is not an account id", async () => {
+    const storage = await openRuntimeStorage(backend, join(dir, "state.json"), "unused");
+    try {
+      for (const id of ["", "..", "../twitch", "twitch/..", "twitch-0", "twitch-02", "Kick", "*"]) {
+        expect(() => storage.account(id)).toThrow(/not an account id/);
+        await expect(storage.removeAccount(id)).rejects.toThrow(/not an account id/);
+      }
+    } finally {
+      await storage.close();
+    }
+  });
+
+  it("lists only accounts that have a stored document", async () => {
+    const path = join(dir, "state.json");
+    const storage = await openRuntimeStorage(backend, path, "unused");
+    try {
+      await storage.account("kick").seeded.write({ version: 1 });
+      if (backend === "json") {
+        await mkdir(join(`${path}.accounts`, "twitch"));
+        await mkdir(join(`${path}.accounts`, "twitch-2"));
+        await writeFile(join(`${path}.accounts`, "twitch-2", ".state.json.1.tmp"), "{");
+        await writeFile(join(`${path}.accounts`, "twitch-3"), "a file");
+        await mkdir(join(`${path}.accounts`, "backup"));
+        await writeFile(join(`${path}.accounts`, "backup", "state.json"), "{}");
+      }
+      expect(await storage.accountIds()).toEqual(["kick"]);
+    } finally {
+      await storage.close();
     }
   });
 
@@ -189,7 +297,9 @@ it.each(["json", "sqlite"] as const)("bounds %s cooldown reads and writes", asyn
         db.close();
       }
     } else await writeFile(join(dir, "twitch-extension-lane.json"), JSON.stringify(oversized));
-    await expect(storage.lane.read()).rejects.toThrow(/size limit/);
+    const oversizedRead = storage.lane.read();
+    await expect(oversizedRead).rejects.toThrow(/size limit/);
+    await expect(oversizedRead).rejects.toBeInstanceOf(SyntaxError);
   } finally {
     await storage.close();
   }

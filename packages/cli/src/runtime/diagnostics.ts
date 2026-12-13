@@ -148,6 +148,18 @@ export async function loadDiagnostics(
   return readDiagnostics(store, secrets).catch(() => ({ events: [] }));
 }
 
+// Throws a SyntaxError for a value that is not a diagnostics history. Entries
+// the CLI could not have written are dropped. With a platform, rows of the
+// other one are too.
+export function parseDiagnostics(
+  value: unknown,
+  secrets?: DiagnosticSecrets,
+  platform?: Platform,
+): DiagnosticRecord[] {
+  if (!Array.isArray(value)) throw new SyntaxError("Invalid diagnostics history");
+  return selectDiagnosticRecords(value.slice(0, DIAGNOSTICS_LIMIT), platform, secrets);
+}
+
 async function readDiagnostics(
   store: Pick<DocumentStore, "read">,
   secrets?: DiagnosticSecrets,
@@ -155,12 +167,7 @@ async function readDiagnostics(
   try {
     const snapshot = await store.read();
     if (!snapshot) return { events: [] };
-    const { value, savedAt } = snapshot;
-    if (!Array.isArray(value)) return { events: [] };
-    return {
-      events: selectDiagnosticRecords(value.slice(0, DIAGNOSTICS_LIMIT), undefined, secrets),
-      savedAt,
-    };
+    return { events: parseDiagnostics(snapshot.value, secrets), savedAt: snapshot.savedAt };
   } catch (error) {
     if (error instanceof SyntaxError) return { events: [] };
     throw error;
