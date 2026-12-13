@@ -2546,9 +2546,9 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `tests/popupWindowFrame.test.tsx` guard this.
 
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
-same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each
-`RuntimeMessage` to `/v1/session/messages` and returns its `result`, and the Accounts view
-(`src/accounts.tsx`) drives the sign-in routes. On a 401 the client asks for the access token once,
+same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends each
+`RuntimeMessage` through the account router, and the Accounts view (`src/accounts.tsx`) polls
+`GET /v1/accounts` and drives the sign-in routes. On a 401 the client asks for the access token once,
 through one shared prompt however many requests are waiting, keeps it in `sessionStorage` and sends
 it as `Authorization: Bearer`; a refused token is cleared and asked for again. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
@@ -2561,6 +2561,33 @@ request is sent. The app never stores or shows a token. In development Vite prox
 running serve unchanged (its `Host` stays the loopback dev origin and matches `Origin`, so serve's
 checks pass), or answers it from `fixture/controlPlane.ts`, which the app-ui tests also run
 against.
+
+The account router (`src/accountRouting.ts`) joins the accounts' engines into the one snapshot the
+views expect, and relies on there being at most one account per platform. It finds an account by its
+platform, never by an id. Its `ROUTES` table says where each message type goes, and a new type does
+not compile without an entry:
+
+| Message | Goes to | Answer |
+| --- | --- | --- |
+| `getSnapshot`, `tickNow` | Both accounts | One merged snapshot |
+| A message that names a platform, activity queries included | That platform's account | A snapshot is merged with the other account's last one; anything else is unchanged |
+| `saveSettings` | Each `platform.<p>` block to its own account, in order. Shared keys go with the first block, or to the first running account when there is none | Merged snapshot |
+| `clearActivity` | Both accounts | Fails if either does |
+| `testNotificationChannel` | The first running account | Unchanged |
+| `setTwitchExtensionEnabled` | Twitch | Unchanged |
+
+In a merged snapshot the state comes from `mergePlatformStates`, each `platform.<p>` block from its
+own account, because an engine shows the other platform off, and the shared settings from the first
+account that just answered. When a save asks for a tick, an account that got nothing to save is sent
+an empty patch with that tick. A save that fails halfway is reported, and the next snapshot shows
+what was stored. An activity query without a platform is refused, since a cursor belongs to one
+history. An account that answers `account_unavailable`, or fails to read its own snapshot, keeps its last campaigns and shows
+`authHealth` `unavailable` in the app only; nothing stores it, and the next answer replaces it. The
+snapshot fails only when both accounts do, or when serve cannot be reached. Messages use the
+account list last read (`knownAccounts` in `src/auth.ts`). It is read again after a 404
+`unknown_account`, followed by one retry, and whenever the Accounts view polls it or a sign-in or
+sign-out ends. `tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps
+the fixture refusing what serve refuses.
 
 `serve` hosts the built bundle itself (#980). The CLI build (`pnpm build:cli`) builds the app UI
 and copies it to `packages/cli/dist/app`, beside `dist/index.mjs`, and the Docker image does the

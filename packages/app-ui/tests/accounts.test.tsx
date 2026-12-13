@@ -2,6 +2,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
+  AccountsAnswer,
+  AccountView,
   DeviceLoginAnswer,
   DeviceLoginView,
   PlatformAuthHealthView,
@@ -19,8 +21,9 @@ import {
   SIGN_IN_WINDOW_FRAGMENT,
   TWITCH_SIGN_IN_EVENT,
 } from "../src/desktopHost";
-import { resetFixture } from "../fixture/controlPlane";
+import { replaceFixtureAccount, resetFixture } from "../fixture/controlPlane";
 import { fixtureClient } from "./helpers";
+import type { Platform } from "@lurkloot/shared/models";
 import { createDemoPopupAdapter } from "@lurkloot/ui";
 // Not exported from the package root: the frame provides it to host views.
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
@@ -49,12 +52,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mountAccounts() {
+async function mountAccounts({ signedIn = false } = {}) {
   document.body.innerHTML = '<div id="root"></div>';
   const client = fixtureClient();
   const api = createAuthApi(client);
   // The fixture starts signed in to Twitch, which hides the ways to sign in.
-  await api.logout("twitch");
+  if (!signedIn) {
+    const { accounts } = await api.accounts();
+    await api.logout(accounts.find(({ platform }) => platform === "twitch")!.id);
+  }
   client.calls.length = 0;
   const adapter = { ...createDemoPopupAdapter(), openLink: vi.fn() };
   const container = document.getElementById("root")!;
@@ -79,14 +85,25 @@ async function mountAccounts() {
 }
 
 /** The view over a serve whose accounts both answer with `auth`. */
-async function mountStatus(auth: PlatformAuthHealthView, answers: Partial<AuthApi> = {}) {
+async function mountStatus(
+  auth: PlatformAuthHealthView,
+  answers: Partial<AuthApi> = {},
+  logins: Partial<Record<Platform, string>> = {},
+) {
+  const account = (platform: Platform): AccountView => ({
+    // Not the platform's name: the card finds its account by platform.
+    id: `${platform}-7`,
+    platform,
+    ...(logins[platform] ? { login: logins[platform] } : {}),
+    enabled: true,
+    running: true,
+    auth: { ...auth },
+  });
   const api = {
     ...answers,
-    status: async () => ({
-      platforms: {
-        twitch: { auth: { ...auth }, deviceLogin: null },
-        kick: { auth: { ...auth }, deviceLogin: null },
-      },
+    accounts: async (): Promise<Partial<AccountsAnswer>> => ({
+      accounts: [account("twitch"), account("kick")],
+      deviceLogins: { twitch: null, kick: null },
     }),
   } as unknown as AuthApi;
   document.body.innerHTML = '<div id="root"></div>';
@@ -134,7 +151,7 @@ describe("Accounts", () => {
     );
     expect(input.value).toBe("");
     expect(
-      client.calls.filter((call) => call.path === "/v1/session/auth/twitch/browser-login"),
+      client.calls.filter((call) => call.path === "/v1/accounts/sign-in/twitch/browser-login"),
     ).toHaveLength(2);
     // The address is never kept: not on the page, not in either storage.
     expect(container.innerHTML).not.toContain("abc123def456");
@@ -173,6 +190,73 @@ describe("Accounts", () => {
     expect(twitch.querySelector('[data-account-notice="ok"]')?.textContent).toBe(
       "appAccountSignedOutDone",
     );
+  });
+
+  it("signs out of the account the card shows, whatever its id", async () => {
+    replaceFixtureAccount("twitch", "twitch-2");
+    const { container, client } = await mountAccounts();
+    const twitch = container.querySelector('[data-account="twitch"]')!;
+    const input = twitch.querySelector<HTMLInputElement>("[data-browser-login-address]")!;
+    await act(async () => type(input, "https://www.twitch.tv/#access_token=abc123def456"));
+    await act(async () =>
+      twitch.querySelector<HTMLButtonElement>("[data-browser-login-submit]")!.click(),
+    );
+    const signOut = () => twitch.querySelector<HTMLButtonElement>("[data-account-logout]");
+    await vi.waitFor(() => expect(signOut()).not.toBeNull());
+    await act(async () => signOut()!.click());
+    await vi.waitFor(() =>
+      expect(twitch.querySelector("[data-browser-login-address]")).not.toBeNull(),
+    );
+    expect(client.calls).toContainEqual({
+      method: "POST",
+      path: "/v1/accounts/twitch-2/logout",
+      body: {},
+    });
+  });
+
+  it("reads the accounts again when the one to sign out of is gone", async () => {
+    resetFixture();
+    const { container, client } = await mountAccounts({ signedIn: true });
+    const twitch = container.querySelector('[data-account="twitch"]')!;
+    replaceFixtureAccount("twitch", "twitch-2");
+    const reads = () => client.calls.filter(({ path }) => path === "/v1/accounts").length;
+    const before = reads();
+    await act(async () =>
+      twitch.querySelector<HTMLButtonElement>("[data-account-logout]")!.click(),
+    );
+    await vi.waitFor(() =>
+      expect(twitch.querySelector('[data-account-notice="error"]')?.textContent).toBe(
+        "appErrorGeneric:unknown_account",
+      ),
+    );
+    await vi.waitFor(() => expect(reads()).toBe(before + 1));
+    // It never signs out of an account the card did not show.
+    expect(client.calls.filter(({ path }) => path.endsWith("/logout"))).toHaveLength(1);
+  });
+
+  it("shows the username of a signed-in account, and nothing where there is none", async () => {
+    const signedIn: PlatformAuthHealthView = {
+      status: "healthy",
+      credential: { present: true, source: "stored", status: "checking" },
+    };
+    const { container } = await mountStatus(signedIn, {}, { kick: "fixture_viewer" });
+    const name = (platform: Platform) =>
+      container.querySelector(`[data-account="${platform}"] [data-account-login]`);
+    expect(name("kick")?.textContent).toBe("fixture_viewer");
+    expect(name("twitch")).toBeNull();
+  });
+
+  // serve still knows who was signed in last.
+  it("does not show the username of a signed-out account", async () => {
+    const { container } = await mountStatus(
+      {
+        status: "missing_credentials",
+        credential: { present: false, source: "none", status: "missing_credentials" },
+      },
+      {},
+      { kick: "fixture_viewer" },
+    );
+    expect(container.querySelector("[data-account-login]")).toBeNull();
   });
 
   it.each([
@@ -287,7 +371,7 @@ describe("Accounts", () => {
 
     const polls = () =>
       client.calls.filter(
-        (call) => call.method === "GET" && call.path === "/v1/session/auth/kick/device-login",
+        (call) => call.method === "GET" && call.path === "/v1/accounts/sign-in/kick/device-login",
       ).length;
     // The fixture approves on the fifteenth poll.
     for (let index = 0; index < 15; index += 1) {
@@ -320,7 +404,7 @@ describe("Accounts", () => {
     );
     expect(client.calls).toContainEqual({
       method: "DELETE",
-      path: "/v1/session/auth/twitch/device-login",
+      path: "/v1/accounts/sign-in/twitch/device-login",
     });
   });
 
@@ -466,7 +550,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
     expect(container.querySelector("[data-sign-in-window-waiting]")).not.toBeNull();
 
     // The shell posts the address to serve itself, then reports the outcome.
-    await client.request("POST", "/v1/session/auth/twitch/browser-login", {
+    await client.request("POST", "/v1/accounts/sign-in/twitch/browser-login", {
       address: "https://www.twitch.tv/#access_token=abc123def456",
     });
     client.calls.length = 0;
@@ -480,7 +564,8 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
     // The shell posted the address itself: the page never did.
     expect(
       client.calls.filter(
-        (call) => call.method === "POST" && call.path === "/v1/session/auth/twitch/browser-login",
+        (call) =>
+          call.method === "POST" && call.path === "/v1/accounts/sign-in/twitch/browser-login",
       ),
     ).toHaveLength(0);
   });

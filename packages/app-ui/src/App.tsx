@@ -82,28 +82,28 @@ export function App({
   const connect = useCallback(async () => {
     setPhase({ kind: "connecting" });
     try {
-      const session = await api.session();
+      const serve = await api.accounts();
       // The token prompt is mounted before the first authenticated read.
-      const preferences = session.serverPreferences
+      const preferences = serve.serverPreferences
         ? await serverPreferences(client, (code) => {
             setNotice({ id: ++noticeId.current, text: tRef.current("appErrorGeneric", code) });
           })
         : localPreferences;
-      if (session.serverPreferences)
+      if (serve.serverPreferences)
         setCatalogs(await loadAppCatalogs(preferences.language(), uiLanguage));
       const initialSidebar =
         (await readSidebar(preferences))
         ?? (DESKTOP_HOST_PROPERTY in window ? "expanded" : undefined);
       setPhase({
         kind: "ready",
-        version: session.version,
+        version: serve.version,
         preferences,
         initialSidebar,
         // Fixed for the life of the serve process, like the variable itself.
         hostManagedNotificationFields: Object.fromEntries(
-          Object.entries(session.notificationChannels ?? {}).map(([id, channel]) => [
+          Object.entries(serve.notificationChannels).map(([id, { environmentFields }]) => [
             id,
-            channel?.environmentFields ?? [],
+            environmentFields,
           ]),
         ),
       });
@@ -154,6 +154,7 @@ export function App({
         : {
             ...createHttpPopupAdapter({
               client,
+              accounts: api.knownAccounts,
               version,
               preferences,
               getMessage: initialCatalogs.browserMessage,
@@ -182,6 +183,7 @@ export function App({
               resolveCompatibility(settings, { host: "cli", twitchIdentity: "android" }),
           },
     [
+      api,
       client,
       hostManagedNotificationFields,
       initialCatalogs.browserMessage,

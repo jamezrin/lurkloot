@@ -39,10 +39,10 @@ describe("control plane client", () => {
     });
 
     await expect(
-      client.request("POST", "/v1/session/messages", { type: "getSnapshot" }),
+      client.request("POST", "/v1/accounts/twitch/messages", { type: "getSnapshot" }),
     ).resolves.toEqual({ result: { settings: {}, state: {} } });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("/v1/session/messages");
+    expect(url).toBe("/v1/accounts/twitch/messages");
     expect(init.method).toBe("POST");
     expect(init.credentials).toBe("omit");
     expect((init.headers as Record<string, string>)["content-type"]).toBe("application/json");
@@ -64,7 +64,7 @@ describe("control plane client", () => {
         }),
     });
 
-    const error = await client.request("POST", "/v1/session/messages", {}).catch((e) => e);
+    const error = await client.request("POST", "/v1/accounts/twitch/messages", {}).catch((e) => e);
     expect(error).toBeInstanceOf(ControlPlaneError);
     expect(error).toMatchObject({
       status: 400,
@@ -81,7 +81,7 @@ describe("control plane client", () => {
         throw new TypeError("Failed to fetch");
       },
     });
-    const error = await client.request("GET", "/v1/session").catch((e) => e);
+    const error = await client.request("GET", "/v1/accounts").catch((e) => e);
     expect(error).toMatchObject({ status: 0, code: "network_error" });
     expect(isConnectionFailure(error)).toBe(true);
   });
@@ -96,8 +96,8 @@ describe("control plane client", () => {
       fetchImpl,
     });
 
-    await expect(client.request("GET", "/v1/session")).resolves.toEqual({ result: { ok: true } });
-    await client.request("GET", "/v1/session");
+    await expect(client.request("GET", "/v1/accounts")).resolves.toEqual({ result: { ok: true } });
+    await client.request("GET", "/v1/accounts");
 
     expect(promptToken).toHaveBeenCalledTimes(1);
     expect(promptToken).toHaveBeenCalledWith("required");
@@ -127,9 +127,9 @@ describe("control plane client", () => {
     });
 
     const requests = [
-      client.request("GET", "/v1/session"),
-      client.request("POST", "/v1/session/messages", { type: "getSnapshot" }),
-      client.request("GET", "/v1/session/auth"),
+      client.request("GET", "/v1/accounts"),
+      client.request("POST", "/v1/accounts/twitch/messages", { type: "getSnapshot" }),
+      client.request("GET", "/v1/accounts/sign-in/twitch/browser-login"),
     ];
     await vi.waitFor(() => expect(promptToken).toHaveBeenCalled());
     answer("correct-token-0123456789");
@@ -149,7 +149,7 @@ describe("control plane client", () => {
       fetchImpl,
     });
 
-    await client.request("GET", "/v1/session");
+    await client.request("GET", "/v1/accounts");
     expect(promptToken).toHaveBeenCalledWith("rejected");
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBe("correct-token-0123456789");
   });
@@ -169,8 +169,8 @@ describe("control plane client", () => {
       promptToken,
       fetchImpl,
     });
-    await client.request("GET", "/v1/session");
-    await client.request("GET", "/v1/session");
+    await client.request("GET", "/v1/accounts");
+    await client.request("GET", "/v1/accounts");
     expect(promptToken).toHaveBeenCalledTimes(1);
     expect(seen.at(-1)).toBe("Bearer correct-token-0123456789");
   });
@@ -222,7 +222,7 @@ describe("control plane client", () => {
       promptToken: async () => null,
       fetchImpl,
     });
-    await expect(client.request("GET", "/v1/session")).rejects.toMatchObject({
+    await expect(client.request("GET", "/v1/accounts")).rejects.toMatchObject({
       status: 401,
       code: "unauthorized",
     });

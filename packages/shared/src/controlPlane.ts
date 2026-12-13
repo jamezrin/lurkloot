@@ -2,15 +2,13 @@ import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus } from "./mod
 import type { NotificationChannelId } from "./notificationChannels";
 
 // What a client of `lurkloot serve` sees on the wire under /v1 (#975, #978):
-// the answers the CLI serializes (packages/cli/src/runtime/controlPlane.ts and
-// controlPlaneAuth.ts) and the app UI reads (packages/app-ui/src/auth.ts).
+// the answers the CLI serializes (controlPlane.ts, accountRoutes.ts and
+// controlPlaneAuth.ts in packages/cli/src/runtime/) and the app UI reads
+// (packages/app-ui/src/auth.ts and accountRouting.ts).
 // Types only. Request handling and the sign-in flows stay in the CLI; fetch and
 // browser storage stay in the app UI. No answer carries a token or a cookie, nor
 // the platform's id of the signed-in user, except for what a getSnapshot result
 // holds. `POST /v1/accounts/:id/messages` takes a RuntimeMessage (messages.ts).
-//
-// The app UI still reads the session types (SessionView, SessionAuthAnswer),
-// which no route answers with any more.
 
 export type ControlPlaneErrorCode =
   | "forbidden_client"
@@ -103,19 +101,6 @@ export interface AccountsAnswer {
   deviceLogins: Record<Platform, DeviceLoginView | null>;
 }
 
-export interface SessionPlatformView {
-  enabled: boolean;
-  auth: PlatformAuthHealthView;
-}
-
-export interface SessionView {
-  serverPreferences?: boolean;
-  id: string;
-  version: string;
-  platforms: Record<Platform, SessionPlatformView>;
-  notificationChannels: AccountsAnswer["notificationChannels"];
-}
-
 export type DeviceLoginStatus =
   | "starting"
   | "pending"
@@ -133,15 +118,6 @@ export interface DeviceLoginView {
   expiresAt?: string;
   finishedAt?: string;
   error?: { message: string };
-}
-
-export interface PlatformAuthView {
-  auth: PlatformAuthHealthView;
-  deviceLogin: DeviceLoginView | null;
-}
-
-export interface SessionAuthAnswer {
-  platforms: Record<Platform, PlatformAuthView>;
 }
 
 /** The answer to the `/v1/accounts/sign-in/:platform/device-login` routes. Starting
