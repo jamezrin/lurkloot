@@ -1,4 +1,14 @@
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +29,12 @@ import {
   type Account,
   type PlatformCredentials,
 } from "../src/accountRegistry";
+
+// The real functions, recorded so a test can see the order of the calls.
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, fsyncSync: vi.fn(fs.fsyncSync), renameSync: vi.fn(fs.renameSync) };
+});
 
 const OLD_FILE = { twitch: { authToken: "a" }, kick: { sessionToken: "b" } };
 const CHECKED_LATER = "2999-01-01T00:00:00.000Z";
@@ -106,6 +122,29 @@ describe("account ids", () => {
     expect(() => signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "c" } })).toThrow(
       "twitch-2",
     );
+  });
+
+  it("are refused to a sign-in that finishes after a removal", () => {
+    writeFileAs(OLD_FILE);
+    removeAccount(dir, "twitch");
+    const text = readFileSync(path, "utf8");
+    const signIn = (env: NodeJS.ProcessEnv) =>
+      signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "new" } }, undefined, env);
+    for (const env of [{}, { SA_TWITCH_AUTH_TOKEN: "" }, { SA_KICK_SESSION_TOKEN: "env" }])
+      expect(() => signIn(env)).toThrow("twitch was removed");
+    expect(readFileSync(path, "utf8")).toBe(text);
+    signIn({ SA_TWITCH_AUTH_TOKEN: "env" });
+    expect(ids()).toEqual(["twitch", "kick"]);
+  });
+
+  it("stay refused to a numbered account whatever the environment", () => {
+    signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "a" } });
+    removeAccount(dir, "twitch-2");
+    expect(() =>
+      signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "b" } }, undefined, {
+        SA_TWITCH_AUTH_TOKEN: "env",
+      }),
+    ).toThrow("twitch-2 was removed");
   });
 
   it("name the first account when a platform has several, in number order", () => {
@@ -196,9 +235,16 @@ describe("updates from a running engine", () => {
     expect(readAccounts(dir, {}).accounts[0]).toMatchObject({ userId: "42", login: "nightowl" });
     const { ino } = statSync(path);
     recordIdentity(dir, "twitch", identity, {});
+    expect(statSync(path).ino).toBe(ino);
     recordIdentity(dir, "twitch", { userId: "42", checkedAt: CHECKED_LATER }, {});
     expect(statSync(path).ino).toBe(ino);
     expect(readAccounts(dir, {}).accounts[0].login).toBe("nightowl");
+  });
+
+  it("keep the name stored at sign-in when only the user id was missing", () => {
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } }, { login: "nightowl" });
+    recordIdentity(dir, "twitch", { userId: "42", checkedAt: CHECKED_LATER }, {});
+    expect(readAccounts(dir, {}).accounts[0]).toMatchObject({ userId: "42", login: "nightowl" });
   });
 
   it("do not keep the name of another user", () => {
@@ -336,6 +382,8 @@ describe("a file that cannot be used", () => {
     ["is empty", ""],
     ["is not an object", "[]"],
     ["is the old form with a broken platform", { twitch: "secret" }],
+    ["lost its version", { issued: { twitch: 1 }, removed: {}, accounts: [account] }],
+    ["is the old form with an unknown entry", { twitch: { authToken: "secret" }, other: {} }],
     ["is from a newer version", { version: 3, accounts: [account] }],
     ["has no accounts", { version: 2, issued: {}, removed: {} }],
     ["has a broken account", { version: 2, accounts: [account, { id: "kick-x" }] }],
@@ -352,17 +400,18 @@ describe("a file that cannot be used", () => {
       status: "unavailable",
       reasonCode: "credential_lookup_failed",
     });
-    const writes = [
+    const refused = [
+      () => accountIdFor(dir, "twitch", {}),
       () => signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "new" } }),
       () => updateSessionCookie(dir, "twitch", "cookie"),
       () => recordIdentity(dir, "twitch", { userId: "42", checkedAt: CHECKED_LATER }, {}),
       () => signOutAccount(dir, "twitch"),
       () => removeAccount(dir, "twitch"),
     ];
-    for (const write of writes) {
+    for (const call of refused) {
       let error: unknown;
       try {
-        write();
+        call();
       } catch (thrown) {
         error = thrown;
       }
@@ -383,10 +432,63 @@ describe("a file that cannot be used", () => {
       lookupFailed: true,
     });
     expect(loadAccountCredentials(dir, "kick", env)).toEqual({ kick: { sessionToken: "env" } });
+    expect(accountIdFor(dir, "kick", env)).toBe("kick");
+    expect(() => accountIdFor(dir, "twitch", env)).toThrow(path);
   });
 
   it("gives no id out twice when the numbers given out are missing", () => {
     writeFileAs({ version: 2, removed: { "twitch-3": CHECKED_LATER }, accounts: [] });
     expect(accountIdFor(dir, "twitch", {})).toBe("twitch-4");
+  });
+});
+
+describe("writing", () => {
+  const temporaryName = (digit: string) =>
+    `.credentials.json.${digit.repeat(8)}-0000-4000-8000-000000000000.tmp`;
+  const age = (file: string, seconds: number) => {
+    const time = Date.now() / 1000 - seconds;
+    utimesSync(file, time, time);
+  };
+
+  it("puts the new file on disk before it takes the old one's place", () => {
+    vi.mocked(fsyncSync).mockClear();
+    vi.mocked(renameSync).mockClear();
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
+    expect(fsyncSync).toHaveBeenCalledOnce();
+    expect(renameSync).toHaveBeenCalledOnce();
+    expect(vi.mocked(fsyncSync).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(renameSync).mock.invocationCallOrder[0],
+    );
+  });
+
+  it("leaves the file and no temporary file when it fails", () => {
+    const text = writeFileAs(OLD_FILE);
+    vi.mocked(renameSync).mockImplementationOnce(() => {
+      throw new Error("disk trouble");
+    });
+    expect(() => signOutAccount(dir, "twitch")).toThrow("disk trouble");
+    expect(readFileSync(path, "utf8")).toBe(text);
+    expect(readdirSync(dir)).toEqual(["credentials.json"]);
+  });
+
+  it("removes temporary files an interrupted write left behind", () => {
+    const [stale, recent] = [temporaryName("a"), temporaryName("b")];
+    const unrelated = ".credentials.json.mine.tmp";
+    for (const name of [stale, recent, unrelated]) writeFileSync(join(dir, name), "secret");
+    age(join(dir, stale), 61);
+    age(join(dir, unrelated), 61);
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
+    expect(readdirSync(dir).sort()).toEqual([recent, unrelated, "credentials.json"].sort());
+  });
+
+  it("succeeds when a stale temporary file cannot be removed", () => {
+    // A folder stands for a file the system refuses to delete.
+    const [stuck, stale] = [temporaryName("a"), temporaryName("b")];
+    mkdirSync(join(dir, stuck));
+    writeFileSync(join(dir, stale), "secret");
+    age(join(dir, stuck), 61);
+    age(join(dir, stale), 61);
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
+    expect(readdirSync(dir).sort()).toEqual([stuck, "credentials.json"].sort());
   });
 });

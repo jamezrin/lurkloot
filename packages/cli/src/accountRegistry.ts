@@ -1,5 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import type { CredentialSource, LocalCredentialStatus } from "@lurkloot/shared/controlPlane";
@@ -62,6 +73,9 @@ interface Registry {
 
 export const CREDENTIALS_FILE = "credentials.json";
 const VERSION = 2;
+const TEMPORARY_FILE = /^\.credentials\.json\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/;
+// A write takes far less, so an older temporary file was left by a crash.
+const STALE_TEMPORARY_MS = 60_000;
 const PLATFORMS: readonly Platform[] = ["twitch", "kick"];
 const CREDENTIAL_FIELDS: Record<Platform, readonly (keyof StoredCredentials)[]> = {
   twitch: ["authToken", "deviceId", "clientId", "kasadaSessionCookie"],
@@ -100,12 +114,15 @@ export function farmAccounts(
 }
 
 // The platform's first account, else the next id, which no account ever had.
+// Throws when the file cannot be used, because any id would be a guess.
 export function accountIdFor(
   authDir: string,
   platform: Platform,
   env: NodeJS.ProcessEnv = process.env,
 ): string {
-  const { registry } = lookUp(authDir);
+  // With an SA_* variable the first account is the bare id, whatever the file says.
+  if (env[PRIMARY_ENV_KEY[platform]]) return platform;
+  const registry = readRegistry(authDir);
   const first = knownAccounts(registry, env).find((account) => account.platform === platform);
   return first?.id ?? nextId(registry, platform);
 }
@@ -144,13 +161,16 @@ export function signInAccount(
   platform: Platform,
   credentials: PlatformCredentials,
   identity?: { userId?: string; login?: string },
+  env: NodeJS.ProcessEnv = process.env,
 ): void {
   const parsed = parseId(id);
   if (parsed?.platform !== platform) throw new Error(`"${id}" is not a ${platform} account id`);
   const registry = readRegistry(authDir);
   const existing = registry.accounts.find((account) => account.id === id);
-  // An SA_* variable may bring back a removed bare id, but never a numbered one.
-  if (!existing && parsed.number > 1 && Object.hasOwn(registry.removed, id))
+  // A login can finish after its account was removed. Only an SA_* variable
+  // brings a removed id back, and only a bare one.
+  const suppliedByEnvironment = Boolean(accountEnvironment(id, env)[PRIMARY_ENV_KEY[platform]]);
+  if (!existing && Object.hasOwn(registry.removed, id) && !suppliedByEnvironment)
     throw new Error(`The account ${id} was removed and its id cannot be used again`);
   registry.accounts = registry.accounts.filter((account) => account !== existing);
   registry.accounts.push({
@@ -190,8 +210,10 @@ export function recordIdentity(
   if (!account) return;
   if (accountEnvironment(id, env)[PRIMARY_ENV_KEY[account.platform]] != null) return;
   if (account.signedInAt && Date.parse(identity.checkedAt) < Date.parse(account.signedInAt)) return;
-  // A check that could not tell the name keeps the one known for the same user.
-  const login = identity.login ?? (account.userId === identity.userId ? account.login : undefined);
+  // A check that could not tell the name keeps the known one, unless that
+  // belongs to another user. A record with no user id got its name at sign-in.
+  const sameUser = account.userId === undefined || account.userId === identity.userId;
+  const login = identity.login ?? (sameUser ? account.login : undefined);
   if (account.userId === identity.userId && account.login === login) return;
   account.userId = identity.userId;
   account.login = login;
@@ -456,8 +478,12 @@ function parseRegistry(value: unknown): Registry | undefined {
 }
 
 // The previous version's file: one optional entry per platform. An entry with
-// no credential in it is what a sign-in on the other platform left behind.
+// no credential in it is what a sign-in on the other platform left behind. Any
+// other key means another form, such as version 2 without its version line, and
+// reading that as empty would erase its accounts at the next write.
 function parseOldFile(value: Record<string, unknown>): Registry | undefined {
+  if (Object.keys(value).some((key) => !(PLATFORMS as readonly string[]).includes(key)))
+    return undefined;
   const registry = emptyRegistry();
   for (const platform of PLATFORMS) {
     const credentials = parseCredentials(platform, value[platform] ?? {});
@@ -517,18 +543,46 @@ function isOptionalString(value: unknown): value is string | undefined {
 }
 
 // Replaces the file in one step, so a crash or a concurrent reader never sees
-// half of it.
+// half of it. The text reaches the disk before the rename, or a power cut could
+// leave an empty file in place of every sign-in.
 function write(authDir: string, registry: Registry): void {
   const path = join(authDir, CREDENTIALS_FILE);
   mkdirSync(authDir, { recursive: true });
+  removeStaleTemporaries(authDir);
   const temporary = join(authDir, `.${CREDENTIALS_FILE}.${randomUUID()}.tmp`);
   const { issued, removed, accounts } = registry;
   const value = { version: VERSION, issued, removed, accounts: accounts.sort(byPlatformAndNumber) };
   try {
-    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+    const file = openSync(temporary, "wx", 0o600);
+    try {
+      writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+      fsyncSync(file);
+    } finally {
+      closeSync(file);
+    }
     renameSync(temporary, path);
   } catch (error) {
     rmSync(temporary, { force: true });
     throw error;
+  }
+}
+
+// Temporary files hold credentials, so one left by a crash must not stay. A
+// file that cannot be removed is left for the next write.
+function removeStaleTemporaries(authDir: string): void {
+  let names: string[];
+  try {
+    names = readdirSync(authDir);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (!TEMPORARY_FILE.test(name)) continue;
+    const path = join(authDir, name);
+    try {
+      if (Date.now() - statSync(path).mtimeMs > STALE_TEMPORARY_MS) rmSync(path);
+    } catch {
+      // Another process may have removed it first.
+    }
   }
 }
