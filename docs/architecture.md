@@ -834,8 +834,9 @@ list, which it reads again every five seconds and on `reconcile`. Its invariants
 - **Settings go through the hub.** `send` wraps the messages that may save settings in
   `SettingsHub.write`, and the engine adopts other accounts' changes as a `saveSettings` message. An
   engine leaves the hub first when it stops, and its unanswered messages reject.
-- **The user of an account** comes from its engine's healthy sign-in check and is recorded once per change. The
-  adapters stamp that check when it begins, so one that began before a new sign-in is ignored.
+- **The user of an account** comes from its engine's healthy sign-in check and is recorded once per change. A
+  failure to save it is tried again with the next check. The adapters stamp a check when it begins, so
+  one that began before a new sign-in is ignored.
 
 `stopJobs` and `stop` work as on an engine, so the loop can close its host between them. `stop` ends
 every wait, such as the start offset, and stops the engines side by side.

@@ -44,9 +44,9 @@ export interface Supervisor {
   // For the messages an engine answers. Activity and diagnostics are the
   // host's to answer, from the engine in `accounts`.
   send(id: string, message: RuntimeMessage): Promise<unknown>;
-  // Applies changes of the account list now. Resolves once every new engine
-  // answers messages or failed, without waiting for it to start, nor for the
-  // engines of removed accounts to stop.
+  // Applies changes of the account list now. Resolves once every engine it
+  // created answers messages or failed, without waiting for it to start, nor
+  // for the engines of removed accounts to stop.
   reconcile(): Promise<void>;
   // Starts no job and no engine from now on, while messages are still answered.
   // For a caller that closes its host between this and `stop`.
@@ -108,7 +108,7 @@ interface Entry {
   // messages.
   gone: AbortController;
   // Neither rejects. `creating` settles once `engine` is there or never will
-  // be, `ready` once it is open too, or has failed.
+  // be, `ready` once it is open too, has failed or is to go.
   creating: Promise<void>;
   ready: Promise<void>;
   unregister?: () => void;
@@ -116,9 +116,10 @@ interface Entry {
   // When the id was last removed, as known when its documents were prepared.
   removedAt?: string;
   identity?: CheckedIdentity;
-  // What recordIdentity last accepted, and whether its failure since then was
-  // logged.
+  // What recordIdentity last accepted, the check it last failed to save, and
+  // whether a failure since it last accepted one was logged.
   recorded?: string;
+  unsavedCheck?: string;
   warnedIdentity: boolean;
 }
 
@@ -195,19 +196,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     const { signal } = entry.gone;
     const creating = create(entry);
     entry.creating = creating.catch(() => undefined);
-    entry.ready = creating
-      .then(() => (signal.aborted ? undefined : entry.engine?.open()))
-      .catch((error: unknown) => fail(entry, signal, error));
+    const opening = creating.then(() => (signal.aborted ? undefined : entry.engine?.open()));
+    // An engine that goes may never answer, and nobody waits for it then.
+    entry.ready = withAbortSignal(opening, signal).catch((error: unknown) =>
+      fail(entry, signal, error),
+    );
   }
 
   function fail(entry: Entry, gone: AbortSignal, error: unknown): void {
     // A failure while the engine goes anyway says nothing.
     if (gone.aborted) return;
     entry.failed = true;
-    logger.error(
-      `Could not start the account: ${errorMessage(error)}. Trying again in ${ENGINE_RETRY_MS / 1_000} s`,
-      entry.account.id,
-    );
+    logger.error(`Could not start the account: ${errorMessage(error)}`, entry.account.id);
     void recover(entry);
   }
 
@@ -229,6 +229,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       bringUp(entry);
       if (farming) void launch(entry, (engine) => engine.start());
     }, ENGINE_RETRY_MS);
+    logger.info(`Trying again in ${ENGINE_RETRY_MS / 1_000} s`, id);
   }
 
   // Runs `action` on the entry's engine at its turn. Never rejects.
@@ -246,7 +247,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     if (turn > now) await abortableDelay(turn - now, AbortSignal.any([signal, halted.signal]));
     if (signal.aborted || halted.signal.aborted) return;
     try {
-      await action(entry.engine);
+      await withAbortSignal(action(entry.engine), signal);
     } catch (error) {
       fail(entry, signal, error);
     }
@@ -269,8 +270,9 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     try {
       await close(entry);
       const removedAt = options.removedAt(id);
-      // Removed since its documents were prepared, whatever their marker says.
-      if (removedAt !== entry.removedAt) await storage.removeAccount(id);
+      // Removed since its documents were prepared, whatever their marker says. No
+      // time is no removal: the lookup may have failed.
+      if (removedAt !== undefined && removedAt !== entry.removedAt) await storage.removeAccount(id);
       else await discardRemoved(id, removedAt);
     } catch (error) {
       logger.error(
@@ -280,10 +282,11 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     }
   }
 
-  // Makes the entries match the list. It runs without a break, so two passes
-  // never overlap, and what it sets off runs per account, so an engine that is
-  // slow to come or go delays no later pass.
-  function apply(accounts: readonly Account[]): void {
+  // Makes the entries match the list, and returns those it added. It runs
+  // without a break, so two passes never overlap, and what it sets off runs per
+  // account, so an engine that is slow to come or go delays no later pass.
+  function apply(accounts: readonly Account[]): Entry[] {
+    const added: Entry[] = [];
     order = accounts.map(({ id }) => id);
     for (const [id, entry] of entries) {
       if (order.includes(id)) continue;
@@ -310,9 +313,11 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         warnedIdentity: false,
       };
       entries.set(account.id, entry);
+      added.push(entry);
       bringUp(entry);
       if (farming) void launch(entry, (engine) => engine.start());
     }
+    return added;
   }
 
   async function reconcile(): Promise<void> {
@@ -330,8 +335,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       return;
     }
     warnedLookup = false;
-    apply(reading.accounts);
-    await Promise.all([...entries.values()].map((entry) => entry.ready));
+    await Promise.all(apply(reading.accounts).map((entry) => entry.ready));
   }
 
   // Ids with documents but no account. None of them has an engine.
@@ -374,12 +378,15 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     if (!isOfSignIn(account, identity)) return;
     // A new sign-in clears the recorded user, so the same one counts again.
     const found = JSON.stringify([accountId, login, account.signedInAt]);
-    if (found === entry.recorded) return;
+    // A check is committed many times. One that could not be saved is not tried
+    // again before the next.
+    if (found === entry.recorded || checkedAt === entry.unsavedCheck) return;
     try {
       options.recordIdentity(account.id, identity);
       entry.recorded = found;
       entry.warnedIdentity = false;
     } catch (error) {
+      entry.unsavedCheck = checkedAt;
       if (!entry.warnedIdentity)
         logger.warn(`Could not save the account's username: ${errorMessage(error)}`, account.id);
       entry.warnedIdentity = true;
@@ -418,8 +425,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       await discarding;
       if (halted.signal.aborted) return;
       opened = true;
-      apply(reading.accounts);
-      await Promise.all([...entries.values()].map((entry) => entry.ready));
+      await Promise.all(apply(reading.accounts).map((entry) => entry.ready));
     },
     start: () =>
       (starting ??= (async () => {

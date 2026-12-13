@@ -251,7 +251,10 @@ describe("farming several accounts", () => {
     // Never a second engine beside one that has not gone yet.
     await vi.advanceTimersByTimeAsync(5 * ENGINE_RETRY_MS);
     expect(farm.count("twitch")).toBe(1);
+    expect(farm.about("Trying again")).toEqual([]);
     stopping.resolve();
+    await flush();
+    expect(farm.about("Trying again in 60 s")).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(ENGINE_RETRY_MS);
     expect(farm.count("twitch")).toBe(2);
     expect(farm.ticks("twitch")).toBe(1);
@@ -360,6 +363,30 @@ describe("a changing account list", () => {
     expect(farm.ticks("twitch-2")).toBe(1);
   });
 
+  it("answers reconcile while an engine of an earlier pass is still being created", async () => {
+    const farm = setup(["twitch"]);
+    await farm.run();
+    const creating = deferred<void>();
+    farm.createEngine.mockImplementationOnce(async (...args) => {
+      await creating.promise;
+      return farm.build(...args);
+    });
+    farm.registry.accounts.push(account("twitch-2"));
+    const first = vi.fn();
+    const second = vi.fn();
+    void farm.supervisor.reconcile().then(first);
+    await flush();
+    farm.registry.accounts.push(account("kick"));
+    void farm.supervisor.reconcile().then(second);
+    await flush();
+    expect(farm.count("kick")).toBe(1);
+    expect(second).toHaveBeenCalled();
+    expect(first).not.toHaveBeenCalled();
+    creating.resolve();
+    await flush();
+    expect(first).toHaveBeenCalled();
+  });
+
   it("gives an id no new engine before the old one has gone", async () => {
     const farm = setup(["twitch", "kick"]);
     await farm.run();
@@ -391,6 +418,43 @@ describe("a changing account list", () => {
     await vi.advanceTimersByTimeAsync(REGISTRY_CHECK_MS);
     expect(farm.steps).toEqual(["stopped twitch-2"]);
   });
+
+  it.each([
+    [
+      "the lookup fails during the stop",
+      (farm: ReturnType<typeof setup>) => {
+        farm.registry.failure = "broken";
+      },
+    ],
+    [
+      "its old removal is no longer listed",
+      (farm: ReturnType<typeof setup>) => {
+        delete farm.registry.removed.twitch;
+      },
+    ],
+  ])(
+    "keeps the documents of a brought back account that disappears when %s",
+    async (_name, lose) => {
+      const farm = setup(["twitch", "kick"]);
+      farm.registry.removed.twitch = at(-1);
+      farm.seed("twitch");
+      await farm.run();
+      const stopping = deferred<void>();
+      const { engine } = farm.last("twitch");
+      const stop = engine.stop;
+      engine.stop = async () => {
+        await stopping.promise;
+        await stop();
+      };
+      farm.registry.accounts = farm.registry.accounts.filter(({ id }) => id !== "twitch");
+      await farm.supervisor.reconcile();
+      lose(farm);
+      stopping.resolve();
+      await flush();
+      expect(farm.steps).toEqual(["stopped twitch"]);
+      expect(farm.storage.stored.has("account/twitch/lane")).toBe(true);
+    },
+  );
 
   it("keeps the documents of an engine that did not stop cleanly", async () => {
     const farm = setup(["twitch", "kick"]);
@@ -586,6 +650,26 @@ describe("who an account is", () => {
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     expect(farm.recordIdentity).toHaveBeenCalledTimes(1);
   });
+
+  it("that cannot be saved is tried again only with a new check", async () => {
+    const farm = setup(["twitch"]);
+    farm.recordIdentity.mockImplementation(() => {
+      throw new Error("EROFS: read-only file system");
+    });
+    await farm.supervisor.open();
+    const { health, engine } = farm.last("twitch");
+    const commits = vi.fn();
+    engine.controller.onCommit(commits);
+    health.current = { ...signedIn, checkedAt: at(0) };
+    void farm.supervisor.start();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(commits.mock.calls.length).toBeGreaterThan(5);
+    expect(farm.recordIdentity).toHaveBeenCalledTimes(1);
+    health.current = { ...signedIn, checkedAt: at(1) };
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(farm.recordIdentity).toHaveBeenCalledTimes(2);
+    expect(farm.about("EROFS")).toHaveLength(1);
+  });
 });
 
 describe("stopping", () => {
@@ -609,14 +693,16 @@ describe("stopping", () => {
       engine[step] = () => new Promise(() => undefined);
       return engine;
     });
+    const settled = vi.fn();
     const opening = farm.supervisor.open();
+    if (step === "start") await opening;
+    void (step === "start" ? farm.supervisor.start() : opening).then(settled);
     await flush();
-    if (step === "start") {
-      await opening;
-      void farm.supervisor.start();
-      await flush();
-    }
+    expect(settled).not.toHaveBeenCalled();
     await farm.supervisor.stop();
+    await flush();
+    // Whoever waits for it goes on, though the engine never answers.
+    expect(settled).toHaveBeenCalled();
     expect(farm.steps).toEqual(["stopped twitch"]);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -642,6 +728,27 @@ describe("stopping", () => {
     await farm.run();
     await farm.supervisor.stop();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("announces no retry for an engine that fails once the jobs have stopped", async () => {
+    const farm = setup(["twitch"]);
+    const broken = deferred<void>();
+    farm.createEngine.mockImplementationOnce(async (...args) => {
+      const engine = await farm.build(...args);
+      engine.start = async () => {
+        await broken.promise;
+        throw new Error("Broken");
+      };
+      return engine;
+    });
+    await farm.run();
+    farm.supervisor.stopJobs();
+    broken.resolve();
+    await flush();
+    expect(farm.about(/^error .*Broken/)).toHaveLength(1);
+    expect(farm.about("Trying again")).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2 * ENGINE_RETRY_MS);
+    expect(farm.count("twitch")).toBe(1);
   });
 
   it("stops engines side by side", async () => {
@@ -806,4 +913,41 @@ describe("messages", () => {
       await refused;
     },
   );
+
+  it("that an engine adopts too late do not undo a newer value", async () => {
+    const farm = setup(["twitch", "kick"]);
+    const loading = deferred<void>();
+    let slow = false;
+    farm.createEngine.mockImplementation(async (who, settings, documents) =>
+      farm.build(
+        who,
+        who.id !== "kick"
+          ? settings
+          : {
+              ...settings,
+              load: async () => {
+                if (slow) await loading.promise;
+                return settings.load();
+              },
+            },
+        documents,
+      ),
+    );
+    await farm.supervisor.open();
+    const { controller } = farm.last("kick").engine;
+    const adoptions = vi.spyOn(controller, "handleMessage");
+    slow = true;
+    const saved = farm.supervisor.send("twitch", {
+      type: "saveSettings",
+      settingsPatch: { pollIntervalMinutes: 3 },
+    });
+    await vi.advanceTimersByTimeAsync(SETTINGS_TURN_MS);
+    await saved;
+    expect(farm.memory.current.pollIntervalMinutes).toBe(3);
+    farm.memory.current = { ...farm.memory.current, pollIntervalMinutes: 5 };
+    loading.resolve();
+    // The controller is the real one, so this is what its own path makes of it.
+    await expect(adoptions.mock.results[0]!.value).rejects.toThrow("came too late");
+    expect(farm.memory.current.pollIntervalMinutes).toBe(5);
+  });
 });
