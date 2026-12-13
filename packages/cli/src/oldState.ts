@@ -82,9 +82,8 @@ const reward = shape({
   availableUntil: optional(text),
   claimUntil: optional(text),
   benefitIds: optional(listOf(text)),
-  benefits: optional(
-    listOf(shape({ type: optional(text), distributionType: optional(text), name: optional(text) })),
-  ),
+  // Every field of a benefit is text, the ones of earlier versions included.
+  benefits: optional(listOf(entriesOf(optional(text)))),
   preconditionRewardIds: optional(listOf(text)),
   claimGuidance: optional(isRecord),
   repeat: optional(isRecord),
