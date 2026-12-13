@@ -101,3 +101,44 @@ export function foldSessionEvent(
   }
   return summary === undefined ? base : summary;
 }
+
+// A history loaded after an outage already has a separately folded, disjoint
+// batch of live activity. Timeline retention must never truncate its tallies.
+export function mergeSessionDelta(
+  base: FarmingSessionSummary,
+  delta: FarmingSessionSummary,
+): FarmingSessionSummary {
+  const rewardCounts = { ...base.rewardCounts };
+  for (const key of Object.keys(delta.rewardCounts) as RewardCountKey[]) {
+    rewardCounts[key] = (rewardCounts[key] ?? 0) + (delta.rewardCounts[key] ?? 0);
+  }
+  const tallies = { ...base.tallies };
+  for (const [key, gain] of Object.entries(delta.tallies)) {
+    const previous = tallies[key];
+    if (!previous) {
+      tallies[key] = gain;
+      continue;
+    }
+    const breakdown = { ...previous.breakdown };
+    for (const [reason, change] of Object.entries(gain.breakdown)) {
+      const prior = breakdown[reason];
+      breakdown[reason] = {
+        count: (prior?.count ?? 0) + change.count,
+        amount: (prior?.amount ?? 0) + change.amount,
+      };
+    }
+    tallies[key] = {
+      kind: gain.kind,
+      subject: { ...previous.subject, ...gain.subject },
+      total: previous.total + gain.total,
+      breakdown,
+    };
+  }
+  return {
+    ...base,
+    ...delta,
+    startedAt: base.startedAt < delta.startedAt ? base.startedAt : delta.startedAt,
+    rewardCounts,
+    tallies,
+  };
+}

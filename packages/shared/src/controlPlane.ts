@@ -80,6 +80,7 @@ export interface SessionPlatformView {
 
 /** The answer to `GET /v1/session`. */
 export interface SessionView {
+  serverPreferences?: boolean;
   id: string;
   version: string;
   platforms: Record<Platform, SessionPlatformView>;

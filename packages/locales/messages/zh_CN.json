@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "观看已暂停。打开开关即可恢复挂机。"
   },
+  "platformSwitchTitle": {
+    "message": "显示 Twitch 和 Kick 切换"
+  },
+  "platformSwitchDescription": {
+    "message": "除账户菜单外，也在侧边栏顶部显示 Twitch 与 Kick 之间的切换。"
+  },
   "hideTipsTitle": {
     "message": "隐藏提示"
   },

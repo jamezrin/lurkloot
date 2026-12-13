@@ -192,6 +192,7 @@ export function WorkspaceRail({
   combineDropViews = false,
   sidebar,
   account,
+  platformSwitch = false,
 }: {
   view: PopupView;
   platform: Platform;
@@ -228,6 +229,9 @@ export function WorkspaceRail({
   // The sidebar's account block, kept in view at its foot. It picks the
   // platform too, so it replaces the platform switch.
   account?: React.ReactNode;
+  // Keeps the platform switch beside an account block: the user's
+  // "Show the platform switch" preference (PLATFORM_SWITCH_KEY).
+  platformSwitch?: boolean;
 }): React.ReactElement {
   const t = useT();
   const hostCapabilities = useHostCapabilities();
@@ -335,9 +339,10 @@ export function WorkspaceRail({
 
           {/* Above the entries, because it decides what they hold: their counts,
           and which of them exist at all. With an account block the sidebar has
-          none: picking an account picks its platform, and two switches for the
-          same thing read as two different choices. */}
-          {account ? null : (
+          none unless the user asks for it: picking an account picks its
+          platform, and two switches for the same thing read as two different
+          choices. */}
+          {account && !platformSwitch ? null : (
             <PlatformRail
               active={platform}
               presentation={presentation}

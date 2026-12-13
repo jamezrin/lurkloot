@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-`lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click the account at the bottom of the sidebar, then **Manage accounts**. The same menu switches between Twitch and Kick.
+`lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click the account at the bottom of the sidebar, then **Manage accounts**. The same menu switches between Twitch and Kick. To switch from the top of the sidebar as well, turn on **Show the Twitch and Kick switch** in Settings.
 
 Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
 
@@ -18,7 +18,7 @@ If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setu
 ## What is different from the popup
 
 - No tab settings, no auto-start and no in-page panel. The CLI has no browser.
-- The language is chosen per browser, in the app.
+- The app remembers language and appearance per browser by default. You can [share these choices across browsers](/guide/headless/config#runtime-storage).
 - Activity has no Diagnostics tab. To save diagnostics for a bug report, see [Report a problem](/guide/troubleshooting/report-a-problem#from-the-cli).
 
 ## Opening it from another machine

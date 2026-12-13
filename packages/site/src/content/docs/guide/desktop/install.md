@@ -35,11 +35,32 @@ To run it without installing, unzip the `-portable.zip` anywhere you like, such 
 
 ### macOS
 
-The macOS app is an untested beta, so expect rough edges. If you have a Mac, [help test it](https://github.com/jamezrin/lurkloot/issues/1284). If something does not work, [open a bug report](https://github.com/jamezrin/lurkloot/issues/new?template=bug_report.yml). The [browser extension](/guide/getting-started/install) and [Docker](/guide/headless/docker) both work on a Mac without it.
+The macOS app is an untested beta, so expect rough edges. If you have a Mac, [help test it](#helping-test-the-macos-app). If something does not work, [open a bug report](https://github.com/jamezrin/lurkloot/issues/new?template=bug_report.yml). The [browser extension](/guide/getting-started/install) and [Docker](/guide/headless/docker) both work on a Mac without it.
 
 1. Open the `.dmg` and drag Lurkloot to Applications.
 2. Open Lurkloot. macOS says it cannot check the app for malicious software. Select *Done*.
 3. Open *System Settings → Privacy & Security*, scroll to the message about Lurkloot, and select *Open Anyway*. Confirm with your password.
+
+#### Helping test the macOS app
+
+The macOS app has only been through automated checks, so a report from a real Mac is worth a lot.
+If you have one, comment on [issue #1284](https://github.com/jamezrin/lurkloot/issues/1284) with
+what worked and what did not. Any one of these helps:
+
+- getting past the warning above, and whether these steps match what you see;
+- signing in to Twitch, and to Kick;
+- farming a drop with the window closed, and seeing it claimed;
+- turning on *Launch at startup*, restarting the Mac, and finding Lurkloot in the menu bar with
+  no window open;
+- quitting with Cmd+Q and opening it again, with your sign-ins and settings still there;
+- an overnight run, including while the Mac sleeps;
+- an update, choosing *Update ready: restart to install* and keeping your sign-ins.
+
+Include your macOS version, whether the Mac is Apple Silicon or Intel, a screenshot if something
+looks wrong, and the log at `~/Library/Logs/name.jamezrin.lurkloot/serve.log` if something failed.
+Read the log before you post it, and leave out anything you would rather not share. Never post
+passwords or tokens, or the files in `~/Library/Application Support/name.jamezrin.lurkloot/`, which
+hold your sign-ins.
 
 ### Linux
 

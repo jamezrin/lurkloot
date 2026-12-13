@@ -1,3 +1,6 @@
+import { createActivityHistory } from "../src/activityStore";
+import { jsonDocument } from "../src/jsonStorage";
+import { stateSidecarPath } from "../src/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   chmodSync,
@@ -27,7 +30,7 @@ import {
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { createLogger } from "../src/logger";
 import { runLoop, type FarmingController } from "../src/runtime/run";
-import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { idleTransport, testStorage } from "./helpers/fakeFarming";
 
 // One changed value for every key the CLI schema holds. The completeness test
 // below fails when a CLI key is added without an entry here.
@@ -711,7 +714,12 @@ describe("store boundaries", () => {
     const running = runLoop({
       settings: loadConfig(configPath).settings,
       statePath: join(dir, "state.json"),
-      stateStore: memoryStateStore(),
+      storage: testStorage({
+        activityHistory: createActivityHistory(
+          jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),
+        ),
+        diagnostics: jsonDocument(stateSidecarPath(join(dir, "state.json"), "diagnostics")),
+      }),
       transport: idleTransport(),
       logger: { ...createLogger("error"), log: () => {}, error: () => {} },
       checkCredentialAvailability: async () => ({ status: "available" }),

@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Visualização pausada. Ative para retomar o farming de drops."
   },
+  "platformSwitchTitle": {
+    "message": "Mostrar o seletor de Twitch e Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Mantém também o seletor entre Twitch e Kick no topo da barra lateral, além do menu da conta."
+  },
   "hideTipsTitle": {
     "message": "Ocultar dicas"
   },

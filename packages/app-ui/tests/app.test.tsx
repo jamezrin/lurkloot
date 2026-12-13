@@ -1,14 +1,11 @@
+import { ControlPlaneError } from "../src/api";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import en from "@lurkloot/locales/messages/en.json";
-import {
-  CLI_HOST_CAPABILITIES,
-  createHttpPopupAdapter,
-  LANGUAGE_STORAGE_KEY,
-  STORAGE_PREFIX,
-} from "../src/adapter";
+import { CLI_HOST_CAPABILITIES, createHttpPopupAdapter } from "../src/adapter";
+import { appPreferences, LANGUAGE_STORAGE_KEY, STORAGE_PREFIX } from "../src/preferences";
 import { App } from "../src/App";
 import {
   DESKTOP_UPDATE_EVENT,
@@ -46,7 +43,7 @@ function adapterFor(client = fixtureClient(), onError = vi.fn()) {
     adapter: createHttpPopupAdapter({
       client,
       version: "2.0.0",
-      storage: localStorage,
+      preferences: appPreferences(localStorage),
       getMessage: () => "",
       uiLanguage: "en-US",
       openLink: vi.fn(),
@@ -147,7 +144,7 @@ async function mountApp(client = fixtureClient()) {
         client={client}
         subscribeTokenRequests={tokens.subscribe}
         initialCatalogs={catalogs}
-        storage={localStorage}
+        preferences={appPreferences(localStorage)}
         uiLanguage="en-US"
       />,
     );
@@ -167,6 +164,61 @@ async function click(element: Element | null | undefined) {
 }
 
 describe("app over the control plane", () => {
+  it("starts expanded on desktop and restores the chosen theme and sidebar after relaunch", async () => {
+    vi.stubGlobal("lurklootDesktop", {});
+    const disk: Record<string, unknown> = {};
+    const edits: unknown[] = [];
+    const launch = async () => {
+      const client = fixtureClient();
+      const request = client.request;
+      client.request = async <T,>(
+        method: "GET" | "POST" | "DELETE",
+        path: string,
+        body?: unknown,
+      ) => {
+        if (path === "/v1/preferences") {
+          if (method === "POST") {
+            for (const [key, raw] of Object.entries(body as Record<string, unknown>)) {
+              if (key === "appearance") {
+                const patch = raw as object;
+                edits.push(patch);
+                disk[key] = { ...(disk[key] as object), ...patch };
+              } else disk[key] = raw;
+            }
+          }
+          return structuredClone(disk) as T;
+        }
+        const result = await request<T>(method, path, body);
+        return path === "/v1/session" ? { ...result, serverPreferences: true } : result;
+      };
+      const { container } = await mountApp(client);
+      const toggle = () => container.querySelector("[data-sidebar-toggle]");
+      return { container, toggle };
+    };
+    const first = await launch();
+    expect(first.toggle()?.getAttribute("aria-expanded")).toBe("true");
+    await click(first.toggle());
+    await click(first.container.querySelector('button[data-view="settings"]'));
+    const themeButton = (label: string) =>
+      [...first.container.querySelectorAll('[data-tour="themes"] button')].find(
+        (button) => button.textContent?.trim() === label,
+      );
+    await vi.waitFor(() => expect(themeButton(text("themeAlwaysDark"))).toBeDefined());
+    await click(themeButton(text("themeAlwaysDark")));
+    await click(themeButton("Overworld"));
+    expect(edits).toEqual([{ mode: "dark" }, { dark: "overworld" }]);
+    expect(localStorage.length).toBe(0);
+    act(() => root?.unmount());
+    const second = await launch();
+    expect(second.toggle()?.getAttribute("aria-expanded")).toBe("false");
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe("overworld"));
+    await click(second.toggle());
+    act(() => root?.unmount());
+    const third = await launch();
+    expect(third.toggle()?.getAttribute("aria-expanded")).toBe("true");
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe("overworld"));
+  });
+
   it("shows no extension-only control anywhere", async () => {
     const { container } = await mountApp();
 
@@ -391,6 +443,18 @@ describe("desktop app updates (#1028)", () => {
     );
   });
 
+  it("keeps the update out of the sidebar's corner, stacked with the app's notices", async () => {
+    const { container } = await mountApp();
+    report({ status: "ready", version: "2.1.0" });
+    const bar = container.querySelector("[data-desktop-update]");
+    const corner = container.querySelector("[data-app-notices]");
+    expect(corner?.contains(bar)).toBe(true);
+    // The sidebar and its account switcher are at the window's start.
+    expect(corner?.className).toContain("end-4");
+    expect(corner?.className).not.toContain("start-4");
+    expect(bar?.className).not.toContain("fixed");
+  });
+
   it("shows an update the desktop app reported before the app mounted", async () => {
     Reflect.set(window, DESKTOP_UPDATE_PROPERTY, { status: "ready", version: "2.1.0" });
     try {
@@ -414,4 +478,50 @@ describe("desktop app updates (#1028)", () => {
     );
     expect(container.querySelector("[data-desktop-update-install]")).not.toBeNull();
   });
+});
+
+it("mounts the frame and can still save when the preferences request fails", async () => {
+  const client = fixtureClient();
+  const request = client.request;
+  const saves: unknown[] = [];
+  client.request = async <T,>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
+    if (path === "/v1/preferences") {
+      if (method === "GET") throw new ControlPlaneError(500, "internal_error", "unavailable");
+      saves.push(body);
+      return { language: "ar" } as T;
+    }
+    const result = await request<T>(method, path, body);
+    return path === "/v1/session" ? { ...result, serverPreferences: true } : result;
+  };
+  const { container } = await mountApp(client);
+  expect(container.querySelector("[data-app-notice]")).not.toBeNull();
+  await click(container.querySelector("[data-sidebar-toggle]"));
+  expect(saves).toHaveLength(1);
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe("ar"));
+  expect(document.documentElement.dir).toBe("rtl");
+});
+
+it("still saves farming settings when language persistence fails", async () => {
+  const client = fixtureClient();
+  const preferences = appPreferences(localStorage);
+  vi.spyOn(preferences, "setLanguage").mockRejectedValue(new Error("disk full"));
+  const adapter = createHttpPopupAdapter({
+    client,
+    preferences,
+    version: "1",
+    getMessage: () => "",
+    uiLanguage: "en",
+    openLink: vi.fn(),
+  });
+  await expect(
+    adapter.send({
+      type: "saveSettings",
+      settingsPatch: { languageOverride: "es", autoClaim: false },
+    }),
+  ).rejects.toThrow("disk full");
+  expect(client.calls[0]?.body).toEqual({
+    type: "saveSettings",
+    settingsPatch: { autoClaim: false },
+  });
+  expect(preferences.language()).toBe("browser");
 });

@@ -69,8 +69,14 @@ Skipped with the pin as its fix.
 
 `evaluateCampaignFarming` applies these gates and returns either
 `{ farmable: true }` or one stable rejection code plus relevant context such
-as the blocked reward and deadline. `campaignFarmable` delegates to it and
-returns only the boolean result.
+as the blocked reward and deadline. When no unclaimed reward in scope is
+currently farmable, it picks one representative reward blocker deterministically
+in platform-provided reward order (#391): first the earliest immediate or
+upcoming blocker (`insufficient_time`, `reward_not_started`,
+`subscription_required`, `action_required`), then `reward_window_ended`, and
+only last `reward_prerequisites_unmet` — so an earlier tier that cannot finish
+in time is reported ahead of a downstream tier waiting on it. `campaignFarmable`
+delegates to it and returns only the boolean result.
 
 The scheduler aggregates these results after each refresh (including an
 explicit `0 farmable` count) and emits per-campaign diagnostics for active

@@ -1,5 +1,7 @@
+import type { PreferenceStore } from "@lurkloot/shared/preferences";
 import type { CliCredentialBlob, RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type {
+  LanguageOverride,
   CampaignLaneChoice,
   CategorySelection,
   ClaimGuidance,
@@ -243,12 +245,10 @@ export type OnboardingAudience = "new" | "returning";
 
 export type ReviewStore = "chrome-web-store" | "firefox-add-ons";
 
-export interface PopupAdapter {
+export interface PopupAdapter extends PreferenceStore {
   requestTwitchExtensionPermission?(provider: TwitchExtensionProviderId): Promise<boolean>;
   version: string;
   send<T>(message: RuntimeMessage): Promise<T>;
-  getStorage(keys?: string | string[]): Promise<Record<string, unknown>>;
-  setStorage(values: Record<string, unknown>): Promise<void>;
   getMessage(key: string, substitutions?: string | string[]): string;
   // Optional: true when getMessage already answers in English for a key the
   // browser's locale lacks, as browser.i18n does from the manifest's
@@ -266,6 +266,7 @@ export interface PopupAdapter {
   changelogUrl?(version: string): string;
   // Optional first-run tour hooks. Demo/site hosts and the in-page panel omit
   // these, which keeps the tour out of them.
+  getOnboardingLanguage?(): Promise<LanguageOverride>;
   getPendingOnboarding?(): Promise<OnboardingAudience | null>;
   dismissPendingOnboarding?(): Promise<void>;
   // Optional: open this UI in a whole browser tab, in the window frame. Only

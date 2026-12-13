@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Oglądanie wstrzymane. Przełącz, aby wznowić farmienie dropów."
   },
+  "platformSwitchTitle": {
+    "message": "Pokaż przełącznik Twitch i Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Pozostaw przełącznik między Twitch i Kick także u góry panelu bocznego, obok menu konta."
+  },
   "hideTipsTitle": {
     "message": "Ukryj wskazówki"
   },

@@ -15,6 +15,27 @@ node packages/cli/dist/index.mjs validate-config --config ./config.json
 pnpm cli validate-config --config ./config.json
 ```
 
+## Runtime storage
+
+Set the top-level `storage` field in `config.json` to `"json"` or `"sqlite"` and restart.
+Farming settings stay editable in `config.json` and credentials stay in their private store.
+
+- `"json"` (the default) uses the existing scheduler state, activity, diagnostics and provider
+  cooldown files. Server preferences go in `config.json.preferences.json` beside the config.
+- `"sqlite"` stores the documents in one SQLite database. Its name appends `.sqlite`
+  to the state path, so the default is `state.json.sqlite` and `--state /data/team` uses
+  `/data/team.sqlite`. This uses Node's built-in SQLite support (included in the standalone app).
+
+The desktop app always saves preferences through its own server. The web app defaults to
+`"uiPreferences": "browser"` with either backend. Set `"uiPreferences": "server"` at the
+top level or launch `serve --server-preferences` to share display choices across clients.
+The server leaves per-browser preferences untouched and does not import them.
+Use one running CLI or desktop instance per state path and preferences file. Multiple browsers
+can connect to that instance. Separate writers can overwrite each other's changes.
+
+Switching backends leaves the old data in place. Each backend resumes its own history.
+The JSON file descriptions below apply to the default backend.
+
 ## Standalone executables
 
 Each [GitHub release](https://github.com/jamezrin/lurkloot/releases/latest)
@@ -915,6 +936,11 @@ docker run --rm -v "$PWD/data:/data" lurkloot-cli
 # one-off discovery
 docker run --rm -v "$PWD/data:/data" lurkloot-cli discover --config /data/config.json
 ```
+
+Published tags: `latest` and `main` are the newest release, `vX` and `vX.Y` are
+the newest in that line, `vX.Y.Z` is one release, `latest-rc` and `vX.Y.Z-rc`
+are release candidates, and `develop` is built from every push to the `develop`
+branch.
 
 Authenticate first — `auth twitch browser-login` (paste the address from any
 browser) and `auth twitch device-login` / `auth kick device-login` all work

@@ -29,7 +29,7 @@ import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { describeCredentialHealth } from "../src/authStore";
 import { createLogger } from "../src/logger";
 import { runLoop, type FarmingController } from "../src/runtime/run";
-import { discardingActivityHistory, idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { idleTransport, testStorage } from "./helpers/fakeFarming";
 
 // A throwaway shape only: no such webhook exists.
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
@@ -330,8 +330,7 @@ describe("runLoop with the environment's webhook", () => {
       settings: parseCliSettings(discord(OTHER)),
       notificationEnv: environment(WEBHOOK),
       statePath: join(dir, "state.json"),
-      stateStore: memoryStateStore(),
-      activityHistory: discardingActivityHistory(),
+      storage: testStorage(),
       transport: idleTransport(),
       logger: { ...createLogger("error"), log: () => {}, error: () => {} },
       checkCredentialAvailability: async () => ({ status: "available" }),

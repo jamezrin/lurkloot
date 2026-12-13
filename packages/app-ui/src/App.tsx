@@ -10,10 +10,17 @@ import {
 } from "@lurkloot/ui";
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
+import { readSidebar } from "@lurkloot/shared/preferences";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import { AccountsView } from "./accounts";
-import { type DesktopUpdate, INSTALL_UPDATE_LINK, onDesktopUpdate } from "./desktopHost";
+import { serverPreferences, type AppPreferences } from "./preferences";
+import {
+  DESKTOP_HOST_PROPERTY,
+  type DesktopUpdate,
+  INSTALL_UPDATE_LINK,
+  onDesktopUpdate,
+} from "./desktopHost";
 import { createHttpPopupAdapter } from "./adapter";
 import type { ControlPlaneClient } from "./api";
 import { createAuthApi } from "./auth";
@@ -27,6 +34,8 @@ type Phase =
   | {
       kind: "ready";
       version: string;
+      preferences: AppPreferences;
+      initialSidebar?: PopupWindowFrame["initialSidebar"];
       hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
     };
 
@@ -43,13 +52,13 @@ export function App({
   client,
   subscribeTokenRequests,
   initialCatalogs,
-  storage,
+  preferences: localPreferences,
   uiLanguage,
 }: {
   client: ControlPlaneClient;
   subscribeTokenRequests(listener: (request: TokenRequest | null) => void): () => void;
   initialCatalogs: AppCatalogs;
-  storage: Storage;
+  preferences: AppPreferences;
   uiLanguage: string;
 }): React.ReactElement {
   const [catalogs, setCatalogs] = useState(initialCatalogs);
@@ -74,9 +83,22 @@ export function App({
     setPhase({ kind: "connecting" });
     try {
       const session = await api.session();
+      // The token prompt is mounted before the first authenticated read.
+      const preferences = session.serverPreferences
+        ? await serverPreferences(client, (code) => {
+            setNotice({ id: ++noticeId.current, text: tRef.current("appErrorGeneric", code) });
+          })
+        : localPreferences;
+      if (session.serverPreferences)
+        setCatalogs(await loadAppCatalogs(preferences.language(), uiLanguage));
+      const initialSidebar =
+        (await readSidebar(preferences))
+        ?? (DESKTOP_HOST_PROPERTY in window ? "expanded" : undefined);
       setPhase({
         kind: "ready",
         version: session.version,
+        preferences,
+        initialSidebar,
         // Fixed for the life of the serve process, like the variable itself.
         hostManagedNotificationFields: Object.fromEntries(
           Object.entries(session.notificationChannels ?? {}).map(([id, channel]) => [
@@ -90,7 +112,7 @@ export function App({
       // on the retry screen: the frame would only wait on a snapshot forever.
       setPhase({ kind: "unreachable" });
     }
-  }, [api]);
+  }, [api, client, localPreferences, uiLanguage]);
 
   useEffect(() => {
     void connect();
@@ -120,6 +142,8 @@ export function App({
     document.documentElement.dir = catalogs.dir;
   }, [catalogs.locale, catalogs.dir]);
 
+  const preferences = phase.kind === "ready" ? phase.preferences : localPreferences;
+  const initialSidebar = phase.kind === "ready" ? phase.initialSidebar : undefined;
   const version = phase.kind === "ready" ? phase.version : undefined;
   const hostManagedNotificationFields =
     phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
@@ -131,7 +155,7 @@ export function App({
             ...createHttpPopupAdapter({
               client,
               version,
-              storage,
+              preferences,
               getMessage: initialCatalogs.browserMessage,
               uiLanguage,
               openLink: openExternal,
@@ -162,7 +186,7 @@ export function App({
       hostManagedNotificationFields,
       initialCatalogs.browserMessage,
       onLanguageChange,
-      storage,
+      preferences,
       uiLanguage,
       version,
     ],
@@ -181,9 +205,9 @@ export function App({
       signInView: "accounts",
       accountsView: "accounts",
       combineDropViews: true,
-      storage,
+      initialSidebar,
     }),
-    [api, storage],
+    [api, initialSidebar],
   );
 
   return (
@@ -202,23 +226,32 @@ export function App({
           {t("appConnectionLost")}
         </div>
       ) : null}
-      {update ? <UpdateBar update={update} t={t} /> : null}
-      {notice ? (
+      {/* One corner for both, at the end of the window: the start holds the sidebar, whose account
+          switcher an update left for later would otherwise cover (#1028). */}
+      {update || notice ? (
         <div
-          key={notice.id}
-          role="alert"
-          data-app-notice
-          className="fixed bottom-4 end-4 z-50 flex max-w-[28rem] items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+          data-app-notices
+          className="pointer-events-none fixed bottom-4 end-4 z-50 flex max-w-[min(28rem,calc(100vw-5.5rem))] flex-col items-end gap-2 *:pointer-events-auto"
         >
-          <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
-          <button
-            type="button"
-            aria-label={t("appDismiss")}
-            onClick={() => setNotice(undefined)}
-            className="shrink-0 rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-          >
-            <X size={14} />
-          </button>
+          {notice ? (
+            <div
+              key={notice.id}
+              role="alert"
+              data-app-notice
+              className="flex max-w-full items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+            >
+              <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
+              <button
+                type="button"
+                aria-label={t("appDismiss")}
+                onClick={() => setNotice(undefined)}
+                className="shrink-0 rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ) : null}
+          {update ? <UpdateBar update={update} t={t} /> : null}
         </div>
       ) : null}
       {tokenRequest ? <TokenDialog request={tokenRequest} t={t} /> : null}
@@ -244,7 +277,7 @@ function UpdateBar({
     <div
       role="status"
       data-desktop-update={update.status}
-      className="fixed bottom-4 start-4 z-50 flex max-w-[28rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+      className="flex max-w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
     >
       <span className="min-w-0 flex-1 leading-relaxed">{text}</span>
       {update.status === "installing" ? null : (

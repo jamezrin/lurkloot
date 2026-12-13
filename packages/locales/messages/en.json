@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Watching paused. Toggle to resume drop farming."
   },
+  "platformSwitchTitle": {
+    "message": "Show the Twitch and Kick switch"
+  },
+  "platformSwitchDescription": {
+    "message": "Keep the switch between Twitch and Kick at the top of the sidebar, as well as in the account menu."
+  },
   "hideTipsTitle": {
     "message": "Hide tips"
   },
