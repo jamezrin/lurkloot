@@ -1057,7 +1057,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
   the session bus (`tray.rs`), checked at start and again on each close; without one, closing
   the window quits instead. A second launch
-  focuses the running window (the single-instance plugin).
+  focuses the running window (the single-instance plugin). On macOS the Dock icon shows only while
+  a window is open (`dock.rs`): every path that shows or hides a window records it with
+  `set_window_open`, and the app's activation policy follows.
 - **Updates (#1028).** `updates.rs` and `tauri-plugin-updater`, from Rust only: no capability gives
   the page its commands.
   - **Checks:** a found update is announced, never installed. The tray item and the window get
