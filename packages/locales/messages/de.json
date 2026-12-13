@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Schauen pausiert. Schalter aktivieren, um Drop-Farming fortzusetzen."
   },
+  "platformSwitchTitle": {
+    "message": "Umschalter für Twitch und Kick anzeigen"
+  },
+  "platformSwitchDescription": {
+    "message": "Zeigt den Umschalter zwischen Twitch und Kick zusätzlich zum Kontomenü oben in der Seitenleiste."
+  },
   "hideTipsTitle": {
     "message": "Tipps ausblenden"
   },

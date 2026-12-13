@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "تماشا مکث شده است. برای ادامهٔ فارم دراپ، کلید را روشن کنید."
   },
+  "platformSwitchTitle": {
+    "message": "نمایش تعویض‌گر Twitch و Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "تعویض‌گر بین Twitch و Kick را علاوه بر منوی حساب، بالای نوار کناری هم نگه دارید."
+  },
   "hideTipsTitle": {
     "message": "پنهان‌کردن راهنماها"
   },

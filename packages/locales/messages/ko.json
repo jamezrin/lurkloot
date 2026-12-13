@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "시청이 일시 중지되었습니다. 토글하여 드롭 파밍을 재개하세요."
   },
+  "platformSwitchTitle": {
+    "message": "Twitch 및 Kick 전환 표시"
+  },
+  "platformSwitchDescription": {
+    "message": "계정 메뉴와 함께 사이드바 상단에도 Twitch와 Kick 전환을 표시합니다."
+  },
   "hideTipsTitle": {
     "message": "팁 숨기기"
   },

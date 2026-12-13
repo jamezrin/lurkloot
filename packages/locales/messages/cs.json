@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Sledování je pozastavené. Přepněte pro obnovení farmení drops."
   },
+  "platformSwitchTitle": {
+    "message": "Zobrazit přepínač Twitch a Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Ponechá přepínač mezi Twitch a Kick i nahoře v bočním panelu, nejen v nabídce účtu."
+  },
   "hideTipsTitle": {
     "message": "Skrýt tipy"
   },

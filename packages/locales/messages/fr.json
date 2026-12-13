@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Visionnage en pause. Activez le bouton pour reprendre le farm de drops."
   },
+  "platformSwitchTitle": {
+    "message": "Afficher le sélecteur Twitch et Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Garde aussi le sélecteur entre Twitch et Kick en haut de la barre latérale, en plus du menu du compte."
+  },
   "hideTipsTitle": {
     "message": "Masquer les astuces"
   },
