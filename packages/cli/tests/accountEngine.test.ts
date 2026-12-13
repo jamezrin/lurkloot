@@ -244,6 +244,51 @@ describe("createAccountEngine", () => {
     },
   );
 
+  it.each([
+    [undefined, ""],
+    ["twitch-2", "twitch-2/"],
+  ])('with label %s, starts its own log scopes with "%s"', async (label, prefix) => {
+    const own = { platforms: ["twitch"] as const, ...(label ? { label } : {}) };
+    const scopes = ({ logger }: ReturnType<typeof setup>, level: "info" | "warn" | "error") =>
+      new Set(vi.mocked(logger[level]).mock.calls.map(([, scope]) => scope));
+
+    const settings = settingsStore();
+    const failing = setup({ ...own, settings });
+    await failing.engine.open();
+    vi.spyOn(settings, "load").mockRejectedValue(new Error("No settings"));
+    await failing.engine.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(scopes(failing, "error")).toEqual(
+      new Set([`${prefix}run`, `${prefix}tick`, `${prefix}heartbeat`]),
+    );
+    await failing.engine.stop();
+
+    const write = async () => {
+      throw new Error("Read-only");
+    };
+    const storage = testStorage({ diagnostics: { read: async () => undefined, write } });
+    const blocked = setup({ ...own, storage });
+    blocked.refresh.twitch.mockImplementation(() => new Promise(() => undefined));
+    await blocked.engine.open();
+    await blocked.engine.start();
+    await vi.waitFor(() => expect(blocked.refresh.twitch).toHaveBeenCalledTimes(1));
+    const stopping = blocked.engine.stop();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    await stopping;
+    expect(scopes(blocked, "warn")).toEqual(new Set([`${prefix}run`, `${prefix}diagnostics`]));
+  });
+
+  it("starts once, however often it is asked", async () => {
+    const { engine, refresh } = setup({ platforms: ["twitch"] });
+    await engine.open();
+    await Promise.all([engine.start(), engine.start()]);
+    await engine.start();
+    await vi.waitFor(() => expect(refresh.twitch).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refresh.twitch).toHaveBeenCalledTimes(1);
+    await engine.stop();
+  });
+
   it("saves a Twitch Extension switch through the injected function only", async () => {
     const settings = settingsStore();
     const saveExtensionSettings = vi.fn((send: () => Promise<void>) => send());

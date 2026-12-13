@@ -30,7 +30,8 @@ export type FarmingController = Omit<EngineController, "handleMessage"> & {
 };
 
 export interface AccountEngineOptions {
-  // Log scope in place of the platform. Unset keeps the platform.
+  // Says in the log which engine wrote a line: it takes the platform's place as
+  // a scope, and goes before the engine's own scopes, as in "twitch-2/tick".
   label?: string;
   // Whose first ticks `start` and `runOnce` run.
   platforms: readonly Platform[];
@@ -38,7 +39,8 @@ export interface AccountEngineOptions {
   // (withNotificationEnvOverride); `notificationEnv` only takes them out of answers.
   settings: SettingsStore;
   // The documents this engine reads and writes. Whoever opened the storage
-  // behind them closes it, after `stop`.
+  // behind them closes it, after `stop`. `activityHistory` belongs to this
+  // engine alone, and `stop` closes it.
   storage: Pick<LoopStorage, "state" | "diagnostics" | "lane" | "activityHistory">;
   // The engine's own: `stop` disposes it.
   transport: TransportHandle;
@@ -64,6 +66,7 @@ export interface AccountEngine {
   // Restores diagnostics. Call it before a host starts.
   open(): Promise<void>;
   // Startup reconciliation, then the first jobs, which it does not wait for.
+  // Runs once, however often it is called.
   start(): Promise<void>;
   // A single tick per platform, with no recurring jobs.
   runOnce(): Promise<void>;
@@ -102,6 +105,7 @@ export function createSubscriptionWaitReporter(
 export function createAccountEngine(options: AccountEngineOptions): AccountEngine {
   const { settings: settingsStore, transport, logger, notificationEnv } = options;
   const { state, activityHistory } = options.storage;
+  const scoped = (scope: string) => (options.label ? `${options.label}/${scope}` : scope);
   const saveExtensionSettings = options.saveExtensionSettings ?? ((send) => send());
   let diagnostics: Awaited<ReturnType<typeof createDiagnosticsHistory>> | undefined;
   const loadRuntimeState = () => state.load();
@@ -147,7 +151,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
           reportCliEvents(events, logger, options.label),
         ]);
       },
-      notify: async ({ title, message }) => logger.info(`${title}: ${message}`, "notify"),
+      notify: async ({ title, message }) => logger.info(`${title}: ${message}`, scoped("notify")),
     },
     jobs,
     adapters: {
@@ -215,6 +219,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   // Set by stopJobs. Nothing starts after it.
   let stopped = false;
   let opening: Promise<void> | undefined;
+  let starting: Promise<void> | undefined;
   let stopping: Promise<void> | undefined;
   let startupReconciliation: Promise<EngineSettings | void> | undefined;
   const stopJobs = () => {
@@ -244,7 +249,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
         })(),
         SHUTDOWN_DRAIN_MS,
       );
-      if (!settled) logger.warn("Timed out waiting for farming work to settle", "run");
+      if (!settled) logger.warn("Timed out waiting for farming work to settle", scoped("run"));
       // A stopped job can still be between its last abort check and its save.
       // Close admission before draining so it cannot start an untracked write;
       // writes accepted before this point still land.
@@ -278,7 +283,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
           : name === TWITCH_ALARM_NAME || name === KICK_ALARM_NAME
             ? "tick"
             : "job";
-      logger.error(errorMessage(error), scope);
+      logger.error(errorMessage(error), scoped(scope));
     }
   };
   const runJob = (name: string): Promise<void> => {
@@ -301,8 +306,29 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     try {
       reportSubscriptionWaits(await loadRuntimeState());
     } catch (error) {
-      logger.error(errorMessage(error), "run");
+      logger.error(errorMessage(error), scoped("run"));
     }
+  };
+
+  const startFarming = async () => {
+    if (stopped) return;
+    // The restart reconciliation the extension runs on browser startup
+    // (#593): register the jobs again (Node timers end with the process),
+    // release heartbeat ownership held by the previous process, and pause
+    // the sessions it left watching. The CLI's own ticks then resume them.
+    startupReconciliation = controller.reconcileStartup().catch((error: unknown) => {
+      logger.error(errorMessage(error), scoped("run"));
+    });
+    await startupReconciliation;
+    startupReconciliation = undefined;
+    if (stopped) return;
+    await reportStoredSubscriptionWaits();
+    if (stopped) return;
+    // Recovery and shutdown must not wait for initial discovery. A persisted
+    // cadence may already be due while the first campaign refresh is slow or
+    // blocked, and a stop has to work for that entire interval.
+    void runJob(WATCH_ALARM_NAME);
+    for (const platform of options.platforms) void runJob(TICK_JOBS[platform]);
   };
 
   return {
@@ -314,32 +340,16 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
       opening ??= (async () => {
         diagnostics = await createDiagnosticsHistory(
           options.storage.diagnostics,
-          logger,
+          {
+            ...logger,
+            warn: (message, scope) => logger.warn(message, scope && scoped(scope)),
+          },
           options.diagnosticSecrets,
         );
       })();
       await opening;
     },
-    start: async () => {
-      if (stopped) return;
-      // The restart reconciliation the extension runs on browser startup
-      // (#593): register the jobs again (Node timers end with the process),
-      // release heartbeat ownership held by the previous process, and pause
-      // the sessions it left watching. The CLI's own ticks then resume them.
-      startupReconciliation = controller.reconcileStartup().catch((error: unknown) => {
-        logger.error(errorMessage(error), "run");
-      });
-      await startupReconciliation;
-      startupReconciliation = undefined;
-      if (stopped) return;
-      await reportStoredSubscriptionWaits();
-      if (stopped) return;
-      // Recovery and shutdown must not wait for initial discovery. A persisted
-      // cadence may already be due while the first campaign refresh is slow or
-      // blocked, and a stop has to work for that entire interval.
-      void runJob(WATCH_ALARM_NAME);
-      for (const platform of options.platforms) void runJob(TICK_JOBS[platform]);
-    },
+    start: () => (starting ??= startFarming()),
     runOnce: async () => {
       if (stopped) return;
       jobs.dispose();

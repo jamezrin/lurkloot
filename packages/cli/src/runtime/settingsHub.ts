@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { withAbortSignal, withTimeout } from "@lurkloot/core/abort";
 import { type EngineSettings, type Platform, PLATFORMS } from "@lurkloot/shared/models";
 import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
 import type { Logger } from "../logger";
@@ -14,6 +15,9 @@ import type { SettingsStore } from "./run";
 // read-change-save of the store, and never waits for an engine. Views use only
 // the second, so an engine can load and save from inside a `write` or `adopt`.
 //
+// No engine can keep the first queue: a message or an adoption holds it for at
+// most SETTINGS_TURN_MS, and not at all once its engine unregisters.
+//
 // Anything laid over the store, such as withNotificationEnvOverride, goes
 // under the hub, not over a view: its own loads would move the view's baseline.
 export interface SettingsHub {
@@ -23,12 +27,23 @@ export interface SettingsHub {
   // Runs a message that may write settings, one at a time across engines, then
   // gives changed shared keys to every other registered engine. Also does so
   // when the message fails after saving. Must not be called from inside a
-  // `send` or an `adopt`: it would wait for itself.
+  // `send` or an `adopt`: it would wait for itself. A message that outlasts its
+  // turn is still answered, but what it saves from then on counts as a change
+  // made directly in the store, which other engines see at their next load.
   write<T>(id: string, send: () => Promise<T>): Promise<T>;
   // `adopt` applies a patch to the engine, normally as a `saveSettings`
   // message. The engine's view shows the old values until it does, since the
-  // controller works out its reactions by comparing the patch with them.
+  // controller works out its reactions by comparing the patch with them. A
+  // patch not applied within the turn is refused afterwards, because the store
+  // may have moved on. Unregister an engine as soon as it stops.
   register(id: string, adopt: (patch: SettingsPatch) => Promise<void>): () => void;
+}
+
+export const SETTINGS_TURN_MS = 10_000;
+
+interface Adopter {
+  adopt(patch: SettingsPatch): Promise<void>;
+  gone: AbortController;
 }
 
 type Fields = Record<string, unknown>;
@@ -93,7 +108,9 @@ function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
 export function createSettingsHub(store: SettingsStore, logger: Logger): SettingsHub {
   const inWriteOrder = createQueue();
   const withDocument = createQueue();
-  const adopters = new Map<string, (patch: SettingsPatch) => Promise<void>>();
+  const adopters = new Map<string, Adopter>();
+  // Patches whose adoption ran out of time.
+  const expired = new WeakSet<SettingsPatch>();
   // Per engine, the old values of shared keys it has not adopted yet. Only the
   // engine of the message in progress creates them, and they end with that
   // message's adoptions.
@@ -110,14 +127,34 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
     else held.delete(id);
   }
 
-  async function adoptHeld(id: string, adopt: (patch: SettingsPatch) => Promise<void>) {
+  // Waits for an engine's work, settled either way, no longer than its turn and
+  // not once the engine is gone. Returns whether the work settled.
+  async function turnOf(work: Promise<unknown>, gone: AbortSignal | undefined): Promise<boolean> {
+    const settled = work.then(
+      () => true,
+      () => true,
+    );
+    try {
+      return (await withTimeout(withAbortSignal(settled, gone), SETTINGS_TURN_MS)) ?? false;
+    } catch {
+      return false;
+    }
+  }
+
+  async function adoptHeld(id: string, { adopt, gone }: Adopter) {
     if (!held.has(id)) return;
     let keys = "";
     try {
       const stored = await withDocument(() => store.load());
       const patch = structuredClone(sharedChanges(shownTo(id, stored), stored));
       keys = Object.keys(patch).join(", ");
-      if (keys) await adopt(patch);
+      if (!keys) return;
+      const adoption = (async () => adopt(patch))();
+      if (await turnOf(adoption, gone.signal)) await adoption;
+      else {
+        expired.add(patch);
+        if (!gone.signal.aborted) throw new DOMException("Took too long", "TimeoutError");
+      }
     } catch (error) {
       logger.warn(
         `Could not apply changed settings${keys ? ` (${keys})` : ""} to account ${id}: ${describeFailure(error)}`,
@@ -164,6 +201,7 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
       ...(applyPatch
         ? {
             applyPatch: (current: EngineSettings, patch: SettingsPatch) => {
+              if (expired.has(patch)) throw new Error("This settings change came too late");
               const refused = others.filter((other) => patch.platform?.[other] !== undefined);
               if (refused.length > 0) {
                 const paths = refused.map((other) => `platform.${other}`);
@@ -184,24 +222,31 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
 
   return {
     view,
-    write: (id, send) =>
-      inWriteOrder(async () => {
+    async write<T>(id: string, send: () => Promise<T>) {
+      let message!: Promise<T>;
+      await inWriteOrder(async () => {
+        const gone = adopters.get(id)?.gone.signal;
         writer = id;
-        try {
-          return await send();
-        } finally {
-          writer = undefined;
-          await Promise.all(
-            [...adopters].map(([other, adopt]) =>
-              other === id ? undefined : adoptHeld(other, adopt),
-            ),
-          );
+        message = (async () => send())();
+        const settled = await turnOf(message, gone);
+        writer = undefined;
+        if (!settled && !gone?.aborted) {
+          logger.warn(`Account ${id} is slow to apply a settings change`, "settings");
         }
-      }),
+        await Promise.all(
+          [...adopters].map(([other, adopter]) =>
+            other === id ? undefined : adoptHeld(other, adopter),
+          ),
+        );
+      });
+      return message;
+    },
     register(id, adopt) {
-      adopters.set(id, adopt);
+      const adopter = { adopt, gone: new AbortController() };
+      adopters.set(id, adopter);
       return () => {
-        if (adopters.get(id) !== adopt) return;
+        adopter.gone.abort();
+        if (adopters.get(id) !== adopter) return;
         adopters.delete(id);
         held.delete(id);
       };

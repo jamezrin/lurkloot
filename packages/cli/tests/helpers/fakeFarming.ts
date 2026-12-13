@@ -9,7 +9,9 @@ import type {
   Platform,
   SchedulerState,
 } from "@lurkloot/shared/models";
+import type { DocumentStore, RuntimeStorage } from "../../src/runtimeStorage";
 import { DEFAULT_CLI_SETTINGS } from "../../src/settings";
+import { schedulerStore } from "../../src/storage";
 import type { TransportHandle } from "../../src/transport";
 import type { CliActivityHistory } from "../../src/activityStore";
 
@@ -83,5 +85,48 @@ export function testStorage(overrides: Partial<LoopStorage> = {}): LoopStorage {
     lane: discard,
     close() {},
     ...overrides,
+  };
+}
+
+// Runtime storage kept as text in memory, by the names SQLite gives its
+// documents. A test can put text in `stored` that does not parse.
+export function memoryRuntimeStorage(): RuntimeStorage & { stored: Map<string, string> } {
+  const stored = new Map<string, string>();
+  const document = (name: string): DocumentStore => ({
+    async read() {
+      const text = stored.get(name);
+      if (text === undefined) return undefined;
+      return { value: JSON.parse(text) as unknown, savedAt: "" };
+    },
+    async write(value) {
+      stored.set(name, JSON.stringify(value));
+    },
+  });
+  const state = document("scheduler");
+  return {
+    stored,
+    diagnosticSource: "saved database",
+    state: schedulerStore(state),
+    storedState: state,
+    activity: document("activity"),
+    diagnostics: document("diagnostics"),
+    preferences: document("preferences"),
+    lane: document("twitch-extension-lane"),
+    account: (id) => ({
+      state: schedulerStore(document(`account/${id}/state`)),
+      activity: document(`account/${id}/activity`),
+      diagnostics: document(`account/${id}/diagnostics`),
+      lane: document(`account/${id}/lane`),
+      seeded: document(`account/${id}/seeded`),
+    }),
+    async removeAccount(id) {
+      for (const name of stored.keys()) {
+        if (name.startsWith(`account/${id}/`)) stored.delete(name);
+      }
+    },
+    accountIds: async () => [
+      ...new Set([...stored.keys()].flatMap((name) => /^account\/([^/]+)\//.exec(name)?.[1] ?? [])),
+    ],
+    close() {},
   };
 }

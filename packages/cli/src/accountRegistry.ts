@@ -14,6 +14,7 @@ import {
 import { join } from "node:path";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import type { CredentialSource, LocalCredentialStatus } from "@lurkloot/shared/controlPlane";
+import { errorMessage } from "@lurkloot/shared/errors";
 import { PLATFORMS, type Platform, type PlatformAuthReasonCode } from "@lurkloot/shared/models";
 
 interface TwitchCredentials {
@@ -48,6 +49,8 @@ export interface AccountsReading {
   // The file exists but is unreadable, corrupt or from a newer version. A
   // missing file is an empty registry, not a failed lookup.
   lookupFailed: boolean;
+  // Why the lookup failed. Names the file, and quotes nothing of it.
+  failure?: string;
 }
 
 export interface CheckedIdentity {
@@ -91,8 +94,8 @@ export function readAccounts(
   authDir: string,
   env: NodeJS.ProcessEnv = process.env,
 ): AccountsReading {
-  const { registry, lookupFailed } = lookUp(authDir);
-  return { accounts: knownAccounts(registry, env), lookupFailed };
+  const { registry, ...lookup } = lookUp(authDir);
+  return { accounts: knownAccounts(registry, env), ...lookup };
 }
 
 // The known accounts, plus a signed-out stand-in for a platform with none. It
@@ -102,14 +105,14 @@ export function farmAccounts(
   authDir: string,
   env: NodeJS.ProcessEnv = process.env,
 ): AccountsReading {
-  const { registry, lookupFailed } = lookUp(authDir);
+  const { registry, ...lookup } = lookUp(authDir);
   const accounts = knownAccounts(registry, env);
-  if (lookupFailed) return { accounts, lookupFailed };
+  if (lookup.lookupFailed) return { accounts, ...lookup };
   for (const platform of PLATFORMS) {
     if (accounts.some((account) => account.platform === platform)) continue;
     accounts.push({ id: nextId(registry, platform), platform, recorded: false });
   }
-  return { accounts: accounts.sort(byPlatformAndNumber), lookupFailed };
+  return { accounts: accounts.sort(byPlatformAndNumber), ...lookup };
 }
 
 // Throws when the file cannot be used, with a message that names it and says
@@ -424,11 +427,13 @@ function emptyRegistry(): Registry {
   return { issued: { twitch: 0, kick: 0 }, removed: {}, accounts: [] };
 }
 
-function lookUp(authDir: string): { registry: Registry; lookupFailed: boolean } {
+function lookUp(
+  authDir: string,
+): { registry: Registry } & Pick<AccountsReading, "lookupFailed" | "failure"> {
   try {
     return { registry: readRegistry(authDir), lookupFailed: false };
-  } catch {
-    return { registry: emptyRegistry(), lookupFailed: true };
+  } catch (error) {
+    return { registry: emptyRegistry(), lookupFailed: true, failure: errorMessage(error) };
   }
 }
 

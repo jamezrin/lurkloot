@@ -7,10 +7,10 @@ import {
   overlaySettingsPatch,
   type SettingsPatch,
 } from "@lurkloot/shared/settings";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Logger } from "../src/logger";
 import type { SettingsStore } from "../src/runtime/run";
-import { createSettingsHub, type SettingsHub } from "../src/runtime/settingsHub";
+import { createSettingsHub, SETTINGS_TURN_MS, type SettingsHub } from "../src/runtime/settingsHub";
 import { CliSettingsStoreError, createCliSettingsStore } from "../src/settingsStore";
 
 const SECRET = "AbC_def-1234567890123456";
@@ -398,6 +398,73 @@ describe("a settings hub write", () => {
     expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }]]);
     await twitch.write({ autoClaim: true });
     expect(kick.adopt).toHaveBeenLastCalledWith({ autoClaim: true });
+  });
+});
+
+describe("an engine that never settles", () => {
+  const never = () => new Promise<never>(() => undefined);
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("holds up the next message for a limited time with its own", async () => {
+    const { hub, twitch, kick, memory, lines } = setup({ autoClaim: true });
+    void hub.write("twitch", never);
+    const next = kick.write({ autoClaim: false });
+    await vi.advanceTimersByTimeAsync(SETTINGS_TURN_MS - 1);
+    expect(memory.current.autoClaim).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    await next;
+    expect(memory.current.autoClaim).toBe(false);
+    expect(twitch.adopt).toHaveBeenCalledTimes(1);
+    expect(lines).toEqual([expect.stringMatching(/^settings: .*twitch/)]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("still answers a message that took too long", async () => {
+    const { hub } = setup();
+    const slow = hub.write("twitch", async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2 * SETTINGS_TURN_MS));
+      return "answer";
+    });
+    await vi.advanceTimersByTimeAsync(2 * SETTINGS_TURN_MS);
+    await expect(slow).resolves.toBe("answer");
+  });
+
+  it("holds up the next message for a limited time with an adoption, which then changes nothing", async () => {
+    const { twitch, kick, memory } = setup({ autoClaim: true });
+    let resume!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    let late: Promise<void> | undefined;
+    twitch.adopt.mockImplementationOnce((patch) => {
+      late = blocked.then(() => twitch.commit(patch));
+      return late;
+    });
+    const first = kick.write({ autoClaim: false });
+    await vi.advanceTimersByTimeAsync(SETTINGS_TURN_MS);
+    await first;
+    await kick.write({ autoClaim: true });
+    resume();
+    await expect(late).rejects.toThrow(/too late/);
+    expect(memory.current.autoClaim).toBe(true);
+  });
+
+  it.each(["message", "adoption"])("ends its %s at once when it unregisters", async (what) => {
+    const { hub, twitch, kick, memory, lines } = setup({ autoClaim: true });
+    if (what === "message") void hub.write("twitch", never);
+    else twitch.adopt.mockImplementationOnce(never);
+    const next = kick.write({ autoClaim: false });
+    await vi.advanceTimersByTimeAsync(0);
+    twitch.unregister();
+    await next;
+    expect(memory.current.autoClaim).toBe(false);
+    expect(lines).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

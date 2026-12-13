@@ -413,8 +413,10 @@ describe("a file that cannot be used", () => {
     ["has a broken removal", { version: 2, removed: { twitch: 1 }, accounts: [account] }],
   ])("%s: fails the lookup and refuses every write", (_name, value) => {
     const text = writeFileAs(value);
-    expect(readAccounts(dir, {})).toEqual({ accounts: [], lookupFailed: true });
-    expect(farmAccounts(dir, {})).toEqual({ accounts: [], lookupFailed: true });
+    const failed = { accounts: [], lookupFailed: true, failure: expect.stringContaining(path) };
+    expect(readAccounts(dir, {})).toEqual(failed);
+    expect(farmAccounts(dir, {})).toEqual(failed);
+    expect(readAccounts(dir, {}).failure).not.toContain("secret");
     expect(accountCredentialHealth(dir, "twitch", {})).toEqual({
       present: false,
       source: "none",
@@ -452,6 +454,7 @@ describe("a file that cannot be used", () => {
     expect(readAccounts(dir, env)).toEqual({
       accounts: [{ id: "kick", platform: "kick", recorded: false }],
       lookupFailed: true,
+      failure: expect.stringContaining(path),
     });
     expect(loadAccountCredentials(dir, "kick", env)).toEqual({ kick: { sessionToken: "env" } });
     expect(accountIdFor(dir, "kick", env)).toBe("kick");

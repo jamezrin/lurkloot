@@ -690,7 +690,8 @@ receives settings messages and never writes the file; `packages/cli/tests/serve.
 each settings message over HTTP.
 
 `createSettingsHub` (`packages/cli/src/runtime/settingsHub.ts`) lets several engines, one per
-account, share one settings store. Nothing uses it yet. `platform.<p>` belongs to that platform's
+account, share one settings store, through the
+supervisor (see "CLI control plane"). `platform.<p>` belongs to that platform's
 engines and every other key is shared. It keeps these invariants, which
 `packages/cli/tests/settingsHub.test.ts` guards:
 
@@ -706,6 +707,9 @@ engines and every other key is shared. It keeps these invariants, which
 - **No waiting on itself.** A view's loads and saves queue only behind other reads and saves of the
   document, never behind `write`, so an engine can use its store inside a message or an adoption.
   Calling `write` from inside either would wait for itself.
+- **No engine keeps the queue.** A message or an adoption holds it for `SETTINGS_TURN_MS` at most, and
+  not at all once its engine unregisters. A message that takes longer is still answered. An adoption
+  that takes longer is refused when it finally applies its patch, so it cannot undo a later change.
 
 Each host passes a static `capabilities` object (`EXTENSION_CAPABILITIES`, `CLI_CAPABILITIES`),
 written by hand. `createBackgroundController` throws `HostCapabilityMismatchError` when a
@@ -805,6 +809,36 @@ The loop has two parts:
 - **`run.ts`** owns what exists once per process: signals, the host, opening and closing storage,
   and laying the notification environment over the base settings store. It builds one engine for both
   platforms.
+
+The **supervisor**, `createSupervisor` (`packages/cli/src/runtime/supervisor.ts`), will take the place
+of that one engine. `run.ts` does not use it yet. It runs one engine per account and follows the account
+list, which it reads again every five seconds and on `reconcile`. Its invariants, which
+`packages/cli/tests/supervisor.test.ts` guards:
+
+- **One engine per id.** A failed engine is stopped before its successor is created, 60 seconds later. If
+  it cannot stop, the account stays off. An id that left the list gets no new engine until the old one
+  has stopped.
+- **Accounts do not wait for each other.** Reading the list and matching the engines to it is one step
+  without a break, so two passes never overlap. Creating, starting and stopping run per account. Engines
+  of one platform start five seconds apart, for load only.
+- **A list that cannot be read changes nothing.** Running engines go on and one warning is logged. Only
+  `open` rejects, naming the file, before it has touched any document.
+- **Documents first.** No engine is created, and nothing is written for an account, before
+  `seedAccount` succeeded. What a removed id left is deleted before that, and only while the id has no
+  engine. `open` and every engine created judge by the `seeded` marker: missing, damaged or older than the
+  removal. A removal time alone does not mean that the account is gone, because it stays after an
+  `SA_*` variable brought the id back. Without one, documents are never deleted.
+- **One owner per resource.** The supervisor hands each engine its account's documents and its view
+  of the settings. `createEngine` builds the rest, the activity history and transport included, and the
+  engine's `stop` disposes of it. Whoever opened the storage closes it, after the supervisor's `stop`.
+- **Settings go through the hub.** `send` wraps the messages that may save settings in
+  `SettingsHub.write`, and the engine adopts other accounts' changes as a `saveSettings` message. An
+  engine leaves the hub first when it stops, and its unanswered messages reject.
+- **The user of an account** comes from its engine's healthy sign-in check and is recorded once per change. The
+  adapters stamp that check when it begins, so one that began before a new sign-in is ignored.
+
+`stopJobs` and `stop` work as on an engine, so the loop can close its host between them. `stop` ends
+every wait, such as the start offset, and stops the engines side by side.
 
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
