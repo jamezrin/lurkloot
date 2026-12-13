@@ -2750,6 +2750,18 @@
   "appKickDeviceLoginScan": {
     "message": "इसे अपने फ़ोन के कैमरे से स्कैन करें। लिंक Kick ऐप में खुलता है, कंप्यूटर के ब्राउज़र में नहीं।"
   },
+  "appImportCredentialsTitle": {
+    "message": "एक्सटेंशन से इंपोर्ट करें"
+  },
+  "appImportCredentialsDescription": {
+    "message": "उस ब्राउज़र के साइन इन का उपयोग करता है जिसमें Lurkloot एक्सटेंशन है। वहाँ सेटिंग्स खोलें और क्रेडेंशियल निर्यात करें चुनें, फिर यहाँ वह फ़ाइल चुनें।"
+  },
+  "appImportCredentialsChoose": {
+    "message": "फ़ाइल चुनें"
+  },
+  "appImportCredentialsDone": {
+    "message": "इंपोर्ट हो गया। जब फ़ाइल की ज़रूरत न रहे, तब उसे हटाएँ: जिसके पास भी यह है, वह आपके अकाउंट इस्तेमाल कर सकता है।"
+  },
   "appDeviceLoginCode": {
     "message": "कोड"
   },
@@ -2776,6 +2788,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch ने इस साइन इन को अस्वीकार कर दिया। साइन इन पेज से फिर शुरू करें।"
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "यह Lurkloot एक्सटेंशन की क्रेडेंशियल फ़ाइल नहीं है, या इसमें कोई साइन इन नहीं है।"
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "फ़ाइल में $1 का कोई साइन इन नहीं है। उस ब्राउज़र में $1 में साइन इन करें, फिर से निर्यात करें।"
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "फ़ाइल में Twitch का साइन इन अधूरा है। फिर से निर्यात करें, और जिस साइट के बारे में आपका ब्राउज़र पूछे, उसकी पहुँच की अनुमति दें।"
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch या Kick तक पहुँच नहीं हो सकी। थोड़ी देर बाद फिर कोशिश करें।"

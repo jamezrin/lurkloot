@@ -2750,6 +2750,18 @@
   "appKickDeviceLoginScan": {
     "message": "Pindai ini dengan kamera ponsel Anda. Tautan akan terbuka di aplikasi Kick, bukan di peramban komputer."
   },
+  "appImportCredentialsTitle": {
+    "message": "Impor dari ekstensi"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Memakai sesi masuk dari browser tempat Anda memasang ekstensi Lurkloot. Di sana, buka Pengaturan dan pilih Ekspor kredensial, lalu pilih file itu di sini."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Pilih file"
+  },
+  "appImportCredentialsDone": {
+    "message": "Berhasil diimpor. Hapus file saat sudah tidak diperlukan: siapa pun yang memilikinya bisa memakai akun Anda."
+  },
   "appDeviceLoginCode": {
     "message": "Kode"
   },
@@ -2776,6 +2788,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch menolak masuk ini. Mulai lagi dari halaman masuk."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Ini bukan file kredensial dari ekstensi Lurkloot, atau tidak ada sesi masuk di dalamnya."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "File tidak memiliki sesi masuk $1. Masuk ke $1 di browser itu, lalu ekspor lagi."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Sesi masuk Twitch dalam file tidak lengkap. Ekspor lagi, dan izinkan akses ke situs yang ditanyakan browser Anda."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Tidak dapat menjangkau Twitch atau Kick. Coba lagi sebentar lagi."

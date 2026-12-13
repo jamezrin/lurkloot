@@ -37,6 +37,11 @@ export type ControlPlaneErrorCode =
   | "invalid_redirect"
   | "login_rejected"
   | "login_cancelled"
+  // Importing the extension's credentials file: not such a file, no sign-in of
+  // the platform in it, or a Twitch one that lacks what the CLI needs.
+  | "invalid_credentials_file"
+  | "credentials_file_lacks_platform"
+  | "credentials_file_incomplete"
   | "upstream_unavailable"
   // The app's own sign-in (password and session cookie).
   | "wrong_password"
@@ -162,6 +167,9 @@ interface CredentialChange {
 export interface BrowserLoginAnswer extends CredentialChange {
   login?: string;
 }
+
+/** The answer to `POST /v1/accounts/sign-in/:platform/import`. */
+export type CredentialsImportAnswer = CredentialChange;
 
 /** The answer to `POST /v1/accounts/:id/logout`. */
 export interface LogoutAnswer extends CredentialChange {

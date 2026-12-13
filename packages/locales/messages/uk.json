@@ -2750,6 +2750,18 @@
   "appKickDeviceLoginScan": {
     "message": "Відскануйте камерою телефона. Посилання відкриється в застосунку Kick, а не в браузері комп’ютера."
   },
+  "appImportCredentialsTitle": {
+    "message": "Імпорт з розширення"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Використовує вхід у браузері, де встановлено розширення Lurkloot. Там відкрийте Налаштування, виберіть Експортувати облікові дані, а потім виберіть тут цей файл."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Вибрати файл"
+  },
+  "appImportCredentialsDone": {
+    "message": "Імпортовано. Видаліть файл, коли закінчите: будь-хто, хто його має, може користуватися вашими обліковими записами."
+  },
   "appDeviceLoginCode": {
     "message": "Код"
   },
@@ -2776,6 +2788,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch відхилив цей вхід. Почніть знову зі сторінки входу."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Це не файл облікових даних із розширення Lurkloot, або в ньому немає входу."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "У файлі немає входу в $1. Увійдіть в $1 у цьому браузері, а потім експортуйте знову."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Вхід у Twitch у файлі неповний. Експортуйте знову і дозвольте доступ до сайту, про який питає браузер."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Не вдалося зв’язатися з Twitch або Kick. Спробуйте за хвилину."

@@ -994,6 +994,7 @@ keeps the request guard, body handling, dispatch and the checks of a message's s
 | `POST /v1/accounts/:id/logout` | `controlPlaneAuth.ts` |
 | `GET`, `POST /v1/accounts/sign-in/twitch/browser-login` | `controlPlaneAuth.ts` |
 | `POST`, `GET`, `DELETE /v1/accounts/sign-in/:platform/device-login` | `controlPlaneAuth.ts` |
+| `POST /v1/accounts/sign-in/:platform/import` | `controlPlaneAuth.ts` |
 | `GET`, `POST /v1/preferences` | `preferences.ts` |
 
 A sign-in names a platform, not an account, and `sign-in` can never be an account id. An unknown id is a

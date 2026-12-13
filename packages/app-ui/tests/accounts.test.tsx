@@ -512,6 +512,87 @@ describe("Accounts", () => {
   });
 });
 
+describe("importing the extension's credentials file", () => {
+  const FILE = { version: 1, credentials: { kick: { sessionToken: "kick-sentinel" } } };
+
+  async function pick(container: HTMLElement, platform: Platform, content: string) {
+    const input = container.querySelector<HTMLInputElement>(`[data-import-file="${platform}"]`)!;
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [new File([content], "lurkloot-credentials.json", { type: "application/json" })],
+    });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  const card = (container: HTMLElement, platform: Platform) =>
+    container.querySelector<HTMLElement>(`[data-account="${platform}"]`)!;
+
+  it("signs in to the card's platform and says to delete the file", async () => {
+    const { container, client } = await mountAccounts();
+    await pick(container, "kick", JSON.stringify(FILE));
+    await vi.waitFor(() =>
+      expect(card(container, "kick").querySelector("[data-account-signed-in]")).not.toBeNull(),
+    );
+    expect(client.calls.filter(({ path }) => path.endsWith("/import"))).toEqual([
+      expect.objectContaining({
+        method: "POST",
+        path: "/v1/accounts/sign-in/kick/import",
+        body: FILE,
+      }),
+    ]);
+    // The reminder outlives the import's own controls.
+    expect(card(container, "kick").querySelector("[data-import-open]")).toBeNull();
+    expect(card(container, "kick").querySelector("[data-import-done]")?.textContent).toBe(
+      "appImportCredentialsDone",
+    );
+    expect(card(container, "twitch").querySelector("[data-import-done]")).toBeNull();
+    expect(container.innerHTML).not.toContain("kick-sentinel");
+  });
+
+  it("drops the reminder once signed out", async () => {
+    const { container } = await mountAccounts();
+    await pick(container, "kick", JSON.stringify(FILE));
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-account-logout="kick"]')).not.toBeNull(),
+    );
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-account-logout="kick"]')!.click();
+    });
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-import-open="kick"]')).not.toBeNull(),
+    );
+    expect(container.querySelector("[data-import-done]")).toBeNull();
+  });
+
+  it.each([
+    ["is not JSON", "not { json kick-sentinel"],
+    ["is too large to be one", JSON.stringify({ ...FILE, padding: "x".repeat(70_000) })],
+  ])("sends nothing when the file %s", async (_name, content) => {
+    const { container, client } = await mountAccounts();
+    await pick(container, "kick", content);
+    await vi.waitFor(() =>
+      expect(card(container, "kick").querySelector('[role="alert"]')?.textContent).toBe(
+        "appErrorCredentialsFileInvalid",
+      ),
+    );
+    expect(client.calls.some(({ path }) => path.endsWith("/import"))).toBe(false);
+  });
+
+  it("names the platform the file has no sign-in for, and takes another file", async () => {
+    const { container } = await mountAccounts();
+    await pick(container, "twitch", JSON.stringify(FILE));
+    await vi.waitFor(() =>
+      expect(card(container, "twitch").querySelector('[role="alert"]')?.textContent).toBe(
+        "appErrorCredentialsFileLacksPlatform:Twitch",
+      ),
+    );
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-import-open="twitch"]')!.disabled,
+    ).toBe(false);
+  });
+});
+
 describe("describeAuthError", () => {
   const unavailable = new ControlPlaneError(503, "upstream_unavailable", "upstream down");
 

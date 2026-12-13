@@ -2750,6 +2750,18 @@
   "appKickDeviceLoginScan": {
     "message": "Scansionalo con la fotocamera del telefono. Il link si apre nell’app Kick, non nel browser di un computer."
   },
+  "appImportCredentialsTitle": {
+    "message": "Importa dall’estensione"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Usa l’accesso del browser in cui hai l’estensione Lurkloot. Lì apri Impostazioni, scegli Esporta credenziali, poi scegli qui quel file."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Scegli file"
+  },
+  "appImportCredentialsDone": {
+    "message": "Importato. Elimina il file quando non ti serve più: chiunque lo abbia può usare i tuoi account."
+  },
   "appDeviceLoginCode": {
     "message": "Codice"
   },
@@ -2776,6 +2788,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch ha rifiutato questo accesso. Ricomincia dalla pagina di accesso."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Questo non è un file di credenziali dell’estensione Lurkloot, oppure non contiene alcun accesso."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Il file non contiene alcun accesso a $1. Accedi a $1 in quel browser, poi esporta di nuovo."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "L’accesso a Twitch nel file è incompleto. Esporta di nuovo e consenti l’accesso al sito per cui il browser ti chiede conferma."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Impossibile raggiungere Twitch o Kick. Riprova tra poco."

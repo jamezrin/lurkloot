@@ -760,6 +760,7 @@ credential.
 | `POST /v1/accounts/sign-in/{twitch,kick}/device-login` | Starts the Twitch device-code flow or the Kick TV link, and cancels one already in flight for that platform. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
 | `GET /v1/accounts/sign-in/{twitch,kick}/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved`, `expired`, `failed` (with `error.message`) or `cancelled`. Only `approved` writes the store. |
 | `DELETE /v1/accounts/sign-in/{twitch,kick}/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
+| `POST /v1/accounts/sign-in/{twitch,kick}/import` | Body: the file the extension's **Export credentials** saves. Signs in to the named platform only, by the rules of `auth import`, and replaces its stored login. Answers `{ platform, environmentOverride }`. A pending device login of that platform is cancelled. |
 | `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its platform's device login. Answers `{ platform, forgotten, environmentOverride }`. |
 
 Every POST needs `Content-Type: application/json`; an empty body counts as
@@ -777,8 +778,11 @@ were. Sign-in errors use these codes:
 | Status | `code` | When |
 | --- | --- | --- |
 | 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`. |
+| 400 | `invalid_credentials_file` | The imported body is not an extension export, or has no sign-in. |
 | 409 | `login_cancelled` | The device login was replaced or cancelled while it was starting. |
 | 422 | `login_rejected` | Twitch rejected the token, or it was not issued to the sign-in link's client. |
+| 422 | `credentials_file_lacks_platform` | The imported file has no sign-in for that platform. |
+| 422 | `credentials_file_incomplete` | Its Twitch sign-in lacks the device ID or Kasada session cookie. |
 | 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. Logout answers this too, and a device login ends as `failed`. |
 | 502 | `upstream_unavailable` | Twitch or Kick could not be reached to start a flow or check a token. |
 

@@ -2750,6 +2750,18 @@
   "appKickDeviceLoginScan": {
     "message": "Naskenujte to fotoaparátem telefonu. Odkaz se otevře v aplikaci Kick, ne v prohlížeči počítače."
   },
+  "appImportCredentialsTitle": {
+    "message": "Import z rozšíření"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Používá přihlášení v prohlížeči, kde máte rozšíření Lurkloot. Tam otevřete Nastavení, zvolte Exportovat přihlašovací údaje a potom zde vyberte ten soubor."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Vybrat soubor"
+  },
+  "appImportCredentialsDone": {
+    "message": "Importováno. Soubor smažte, až ho nebudete potřebovat: kdokoli, kdo ho má, může používat vaše účty."
+  },
   "appDeviceLoginCode": {
     "message": "Kód"
   },
@@ -2776,6 +2788,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch toto přihlášení odmítl. Začněte znovu na přihlašovací stránce."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Tohle není soubor s přihlašovacími údaji z rozšíření Lurkloot, nebo v něm není žádné přihlášení."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Soubor neobsahuje přihlášení k $1. Přihlaste se k $1 v tom prohlížeči a exportujte znovu."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Přihlášení k Twitchi v souboru je neúplné. Exportujte znovu a povolte přístup k webu, na který se prohlížeč zeptá."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Nepodařilo se spojit s Twitchem nebo Kickem. Zkuste to za chvíli."

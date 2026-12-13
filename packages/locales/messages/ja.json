@@ -2750,6 +2750,18 @@
   "appKickDeviceLoginScan": {
     "message": "スマートフォンのカメラでスキャンしてください。リンクは Kick アプリで開きます。コンピューターのブラウザーでは開きません。"
   },
+  "appImportCredentialsTitle": {
+    "message": "拡張機能からインポート"
+  },
+  "appImportCredentialsDescription": {
+    "message": "拡張機能が入っているブラウザのサインイン情報を使います。そのブラウザで設定を開き、認証情報をエクスポートを選んでから、ここでそのファイルを選んでください。"
+  },
+  "appImportCredentialsChoose": {
+    "message": "ファイルを選ぶ"
+  },
+  "appImportCredentialsDone": {
+    "message": "インポートしました。ファイルが不要になったら削除してください。持っている人は誰でもあなたのアカウントを使えてしまいます。"
+  },
   "appDeviceLoginCode": {
     "message": "コード"
   },
@@ -2776,6 +2788,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch がこのサインインを拒否しました。サインインページからやり直してください。"
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Lurkloot 拡張機能の認証情報ファイルではないか、サインイン情報が含まれていません。"
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "ファイルに $1 のサインイン情報がありません。そのブラウザで $1 にサインインしてから、もう一度エクスポートしてください。"
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "ファイル内の Twitch のサインイン情報が不完全です。もう一度エクスポートし、ブラウザが確認を求めるサイトへのアクセスを許可してください。"
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch または Kick に接続できませんでした。しばらくしてから、もう一度お試しください。"

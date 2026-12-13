@@ -16,6 +16,7 @@ import type {
   AccountView,
   BrowserLoginAnswer,
   BrowserLoginLink,
+  CredentialsImportAnswer,
   ControlPlaneErrorBody,
   ControlPlaneErrorCode,
   DeviceLoginAnswer,
@@ -396,6 +397,17 @@ export async function handleFixtureRequest(
       environmentOverride: false,
       login: LOGIN,
     });
+  }
+  const importing = /^POST \/v1\/accounts\/sign-in\/(twitch|kick)\/import$/.exec(route);
+  if (importing) {
+    const platform = importing[1] as Platform;
+    const file = body as { credentials?: Partial<Record<Platform, unknown>> } | undefined;
+    if (!file?.credentials) return error(400, "invalid_credentials_file", "Not a credentials file");
+    if (!file.credentials[platform])
+      return error(422, "credentials_file_lacks_platform", "The file has no such sign-in");
+    Object.assign(accounts[platform], { signedIn: true, login: undefined });
+    delete deviceLogins[platform];
+    return ok<CredentialsImportAnswer>({ platform, environmentOverride: false });
   }
   const signIn = /^\/v1\/accounts\/sign-in\/(twitch|kick)\/device-login$/.exec(path);
   if (signIn) {

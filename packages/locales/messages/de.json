@@ -2750,6 +2750,18 @@
   "appKickDeviceLoginScan": {
     "message": "Scanne dies mit der Kamera deines Handys. Der Link öffnet sich in der Kick-App, nicht im Browser eines Computers."
   },
+  "appImportCredentialsTitle": {
+    "message": "Aus der Erweiterung importieren"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Nutzt die Anmeldung des Browsers, in dem du die Lurkloot-Erweiterung hast. Dort öffnest du die Einstellungen und wählst Anmeldedaten exportieren, dann wählst du hier diese Datei aus."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Datei auswählen"
+  },
+  "appImportCredentialsDone": {
+    "message": "Importiert. Lösche die Datei, wenn du sie nicht mehr brauchst: Wer sie hat, kann deine Konten benutzen."
+  },
   "appDeviceLoginCode": {
     "message": "Code"
   },
@@ -2776,6 +2788,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch hat diese Anmeldung abgelehnt. Starte auf der Anmeldeseite neu."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Das ist keine Anmeldedatei der Lurkloot-Erweiterung, oder sie enthält keine Anmeldung."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Die Datei enthält keine Anmeldung bei $1. Melde dich in diesem Browser bei $1 an und exportiere dann erneut."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Die Twitch-Anmeldung in der Datei ist unvollständig. Exportiere erneut und erlaube den Zugriff auf die Website, nach der dein Browser fragt."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch oder Kick sind nicht erreichbar. Versuche es gleich noch einmal."
