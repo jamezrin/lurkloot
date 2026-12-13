@@ -144,10 +144,10 @@ async function everything(): Promise<RuntimeSnapshot> {
       lastTickAt: new Date(Date.now() - 42_000).toISOString(),
       authHealth: {
         twitch: accounts.twitch.signedIn
-          ? base.state.authHealth.twitch
+          ? { ...base.state.authHealth.twitch, login: accounts.twitch.login }
           : { status: "missing_credentials", reasonCode: "credentials_missing" },
         kick: accounts.kick.signedIn
-          ? base.state.authHealth.kick
+          ? { ...base.state.authHealth.kick, login: accounts.kick.login }
           : { status: "missing_credentials", reasonCode: "credentials_missing" },
       },
     },

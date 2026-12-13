@@ -467,6 +467,29 @@ describe("app over the control plane", () => {
     );
   });
 
+  it("names each account in the switcher by its username, with the platform beside it", async () => {
+    const { container } = await mountApp();
+    const switcher = () => container.querySelector("[data-account-switcher]")!;
+    // A narrow window starts with the sidebar collapsed to icons.
+    await click(container.querySelector("[data-sidebar-toggle]"));
+    await vi.waitFor(() =>
+      expect(switcher().querySelector("[data-account-name]")?.textContent).toBe("fixture_viewer"),
+    );
+    expect(switcher().textContent).toContain(`Twitch · ${text("appAccountSignedIn")}`);
+    expect(switcher().getAttribute("aria-label")).toContain("fixture_viewer");
+
+    await click(switcher());
+    const row = (platform: string) =>
+      document.querySelector(`[data-account-option="${platform}"]`)!;
+    expect(row("twitch").querySelector("[data-account-name]")?.textContent).toBe("fixture_viewer");
+    expect(row("twitch").textContent).toContain(`Twitch · ${text("appAccountSignedIn")}`);
+    // Signed out, there is no username: the platform names the account.
+    expect(row("kick").querySelector("[data-account-name]")?.textContent).toBe(
+      text("windowAccountTitle").replace("$1", "Kick"),
+    );
+    expect(row("kick").textContent).not.toContain("Kick ·");
+  });
+
   it("opens Accounts from the status line's Sign in action", async () => {
     const { container } = await mountApp();
     // The fixture leaves Kick signed out.
