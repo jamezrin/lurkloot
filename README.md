@@ -84,7 +84,7 @@ Lurkloot is easier to set up. It installs from the Chrome Web Store or Firefox A
 
 Farming starts on its own. Leave the browser running.
 
-Firefox is newer than Chrome for Lurkloot. If something behaves differently there, please [report what you find](https://github.com/jamezrin/lurkloot/issues/new?template=bug_report.yml).
+If something does not work in your browser, please [report what you find](https://github.com/jamezrin/lurkloot/issues/new?template=bug_report.yml).
 
 To try a pre-release build, see [Installing a pre-release build](docs/install-prerelease.md).
 
