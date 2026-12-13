@@ -29,16 +29,19 @@ describe("CLI account boundary", () => {
     expect(filesMatching(cliSrc, /["'`]credentials\.json["'`]/)).toEqual(["accountRegistry.ts"]);
   });
 
-  it("builds engines only in run.ts", () => {
-    const callers = filesMatching(cliSrc, /\bcreateAccountEngine\(/).filter(
-      (file) => file !== join("runtime", "accountEngine.ts"),
-    );
-    expect(callers).toEqual([join("runtime", "run.ts")]);
+  it("names createAccountEngine only in accountEngine.ts and run.ts", () => {
+    expect(filesMatching(cliSrc, /\bcreateAccountEngine\b/)).toEqual([
+      join("runtime", "accountEngine.ts"),
+      join("runtime", "run.ts"),
+    ]);
   });
 
-  it("handles SIGINT in runtime only from run.ts", () => {
+  it("handles shutdown signals in runtime only from run.ts", () => {
     expect(
-      filesMatching(join(cliSrc, "runtime"), /process\.(?:once|on)\(\s*["']SIGINT["']/),
+      filesMatching(
+        join(cliSrc, "runtime"),
+        /process\s*\.\s*(?:once|on|addListener)\s*\(\s*["'`]SIG(?:INT|TERM)["'`]/,
+      ),
     ).toEqual(["run.ts"]);
   });
 
