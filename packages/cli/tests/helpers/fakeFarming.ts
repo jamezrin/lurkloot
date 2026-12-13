@@ -1,3 +1,4 @@
+import type { LoopStorage } from "../../src/runtime/run";
 import { vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
 import type { PlatformAdapter } from "@lurkloot/core/adapter";
@@ -60,12 +61,27 @@ export function memoryStateStore(): {
 
 // An activity history that keeps nothing, for loop tests whose state path is
 // not a directory they own.
-export function discardingActivityHistory(): CliActivityHistory {
+function discardingActivityHistory(): CliActivityHistory {
   return {
     append: async () => undefined,
     load: async () => ({ events: [] }),
     loadSessions: async () => [],
     clear: async () => undefined,
     close: async () => undefined,
+  };
+}
+
+// A loop gets one complete store. Tests opt into disk only for the documents
+// whose persistence they exercise.
+export function testStorage(overrides: Partial<LoopStorage> = {}): LoopStorage {
+  const discard = { read: async () => undefined, write: async () => {} };
+  return {
+    state: memoryStateStore(),
+    activityHistory: discardingActivityHistory(),
+    diagnostics: discard,
+    preferences: discard,
+    lane: discard,
+    close() {},
+    ...overrides,
   };
 }

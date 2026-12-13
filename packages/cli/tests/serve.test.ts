@@ -34,7 +34,7 @@ import { createLogger } from "../src/logger";
 import { createCliSettingsStore, type CliSettingsStoreOptions } from "../src/settingsStore";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { CLI_VERSION } from "../src/version";
-import { discardingActivityHistory, idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { idleTransport, testStorage } from "./helpers/fakeFarming";
 
 const TOKEN = "serve-token-sentinel-0123456789";
 const TWITCH_SECRET = "twitch-secret-sentinel-abcdef";
@@ -798,7 +798,7 @@ describe("serveLoop", () => {
       binding: { host: "127.0.0.1", port: 0, token: TOKEN },
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(tempDir, "state.json"),
-      stateStore: memoryStateStore(),
+      storage: testStorage(),
       transport,
       logger: quiet,
       checkCredentialAvailability: async () => ({ status: "available" }),
@@ -858,8 +858,7 @@ describe("serveLoop", () => {
       binding: { host: "127.0.0.1", port: 0 },
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(tempDir, "state.json"),
-      activityHistory: discardingActivityHistory(),
-      stateStore: memoryStateStore(),
+      storage: testStorage(),
       settingsStore: {
         load: async () => stored,
         save,
@@ -900,8 +899,7 @@ describe("serveLoop", () => {
           binding: { host: "127.0.0.1", port: taken },
           settings: DEFAULT_CLI_SETTINGS,
           statePath: "/nonexistent-lurkloot-state.json",
-          activityHistory: discardingActivityHistory(),
-          stateStore: memoryStateStore(),
+          storage: testStorage(),
           transport,
           logger: quiet,
           describeCredentials: () => describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
@@ -957,7 +955,7 @@ async function serveConfig(
       : {}),
     settings: loadConfig(configPath).settings,
     statePath: join(tempDir, "state.json"),
-    stateStore: memoryStateStore(),
+    storage: testStorage(),
     transport: idleTransport(),
     logger: quiet,
     checkCredentialAvailability: async () => ({ status: "available" }),

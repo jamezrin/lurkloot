@@ -10,7 +10,8 @@ export { createDemoPopupAdapter } from "./demo";
 export { openHttpsLink } from "./links";
 export { COMBINED_DROPS_MEDIA_QUERY } from "./combinedDrops";
 export { WindowLoading } from "./windowLoading";
-export { accountStatusDisplay, SIDEBAR_STORAGE_KEY } from "./windowShell";
+export { accountStatusDisplay } from "./windowShell";
+export { SIDEBAR_STORAGE_KEY } from "@lurkloot/shared/preferences";
 export {
   advanceActivityRequestScope,
   applyActivityMutationForRequest,

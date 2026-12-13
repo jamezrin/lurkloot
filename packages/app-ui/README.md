@@ -28,11 +28,13 @@ NoPixelV and Alienware Arena. Activity pages through the CLI's history kept by
 `run` and `serve`, groups events by farming session, and can clear the history.
 The CLI offers recent diagnostics through its separate export.
 
-What stays in the browser:
+The host chooses how to store UI preferences.
 
-- the language and the selected platform, in `localStorage` (the CLI config
-  cannot hold a language);
-- the access token, in `sessionStorage`, only when serve asks for one.
+- The browser defaults to `localStorage`. The desktop app and a CLI configured with
+  `"uiPreferences": "server"` advertise `serverPreferences` on the session. After authentication,
+  the app loads `/v1/preferences` before mounting the frame and sends only changed keys.
+  See [runtime storage](../cli/README.md#runtime-storage).
+- Both keep the access token in `sessionStorage` only.
 
 The app never stores or shows a Twitch or Kick token. The pasted Twitch
 address is cleared from the input as soon as it is sent.

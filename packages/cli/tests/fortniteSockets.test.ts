@@ -5,7 +5,7 @@ import { twitchExtensionProvider } from "@lurkloot/core/extensions/registry";
 import { runLoop } from "../src/runtime/run";
 import { createLogger } from "../src/logger";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
-import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { idleTransport, testStorage } from "./helpers/fakeFarming";
 import type { EventEmitter } from "node:events";
 import { FORTNITE_SOCKET_URL } from "@lurkloot/core/extensions/fortnite/socket";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -156,7 +156,7 @@ it("cancels a Fortnite upgrade on loop shutdown and waits for the socket before 
     settings,
     transport,
     stopSignal: stop.signal,
-    stateStore: memoryStateStore(),
+    storage: testStorage(),
     logger: createLogger("error"),
   });
   try {

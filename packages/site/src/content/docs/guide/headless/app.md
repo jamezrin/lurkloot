@@ -18,7 +18,7 @@ If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setu
 ## What is different from the popup
 
 - No tab settings, no auto-start and no in-page panel. The CLI has no browser.
-- The language is chosen per browser, in the app.
+- The app remembers language and appearance per browser by default. You can [share these choices across browsers](/guide/headless/config#runtime-storage).
 - Activity has no Diagnostics tab. To save diagnostics for a bug report, see [Report a problem](/guide/troubleshooting/report-a-problem#from-the-cli).
 
 ## Opening it from another machine

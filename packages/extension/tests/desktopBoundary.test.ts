@@ -172,7 +172,13 @@ describe("@lurkloot/desktop contract with serve and the app UI", () => {
   it("starts serve only with options the CLI declares", () => {
     const args = /pub fn serve_args[\s\S]*?\[([^\]]*)\]/.exec(rust("sidecar.rs"))?.[1] ?? "";
     const flags = [...args.matchAll(/"--([a-z-]+)"/g)].map((match) => match[1]);
-    expect(flags).toEqual(["port", "ready-json", "exit-with-stdin", "config"]);
+    expect(flags).toEqual([
+      "port",
+      "ready-json",
+      "exit-with-stdin",
+      "server-preferences",
+      "config",
+    ]);
     expect(args).toContain('"serve"');
     const cli = ts("cli/src/index.ts");
     expect(cli).toContain('command: "serve"');

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readSidebar } from "@lurkloot/shared/preferences";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -63,6 +64,7 @@ function excludeFirstTwitch(snapshot: RuntimeSnapshot): RuntimeSnapshot {
 }
 
 async function mount(options: {
+  preferences?: Pick<PopupAdapter, "getStorage" | "setStorage">;
   hostCapabilities?: PopupHostCapabilities;
   windowFrame?: PopupWindowFrame;
   signedOutTwitch?: boolean;
@@ -80,6 +82,7 @@ async function mount(options: {
   const openLink = vi.fn();
   const adapter: PopupAdapter = {
     ...demo,
+    ...options.preferences,
     getMessage: (key) => `[${key}]`,
     openLink,
     send: async <T,>(message: RuntimeMessage) => {
@@ -537,14 +540,6 @@ describe("combined drops page", () => {
 describe("window shell", () => {
   const SHELL: PopupWindowFrame = { ...ACCOUNTS, accountsView: "accounts" };
 
-  function memoryStorage(initial: Record<string, string> = {}) {
-    const values = new Map(Object.entries(initial));
-    return {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: vi.fn((key: string, value: string) => void values.set(key, value)),
-    };
-  }
-
   function stubWide(wide: boolean) {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === COMBINED_DROPS_MEDIA_QUERY && wide,
@@ -730,20 +725,28 @@ describe("window shell", () => {
 
   it("remembers the sidebar the user chose", async () => {
     stubWide(true);
-    const storage = memoryStorage();
+    const values: Record<string, unknown> = {};
+    const preferences = {
+      getStorage: async () => ({ ...values }),
+      setStorage: vi.fn(async (patch: Record<string, unknown>) => {
+        Object.assign(values, patch);
+      }),
+    };
     const first = await mount({
       hostCapabilities: CLI_CAPABILITIES,
-      windowFrame: { ...SHELL, storage },
+      windowFrame: SHELL,
+      preferences,
     });
     await click(first.container.querySelector("[data-sidebar-toggle]"));
     expect(first.container.querySelector("nav")?.getAttribute("data-sidebar")).toBe("collapsed");
-    expect(storage.setItem).toHaveBeenCalledWith("lurkloot.window.sidebar", "collapsed");
+    expect(preferences.setStorage).toHaveBeenCalledWith({ "lurkloot.window.sidebar": "collapsed" });
     act(() => root?.unmount());
 
     // Wide as before, the stored choice wins over the window's default.
     const second = await mount({
       hostCapabilities: CLI_CAPABILITIES,
-      windowFrame: { ...SHELL, storage },
+      windowFrame: { ...SHELL, initialSidebar: await readSidebar(preferences) },
+      preferences,
     });
     expect(second.container.querySelector("nav")?.getAttribute("data-sidebar")).toBe("collapsed");
   });

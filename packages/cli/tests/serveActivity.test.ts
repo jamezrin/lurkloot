@@ -1,3 +1,4 @@
+import { jsonDocument } from "../src/jsonStorage";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,7 +9,7 @@ import type { PlatformAdapter } from "@lurkloot/core/adapter";
 import type { ActivityHistoryRecord, EventEmitter } from "@lurkloot/shared/events";
 import type { ActivityPage, ActivitySessionsPage } from "@lurkloot/shared/messages";
 import type { DropCampaign } from "@lurkloot/shared/models";
-import { createFileActivityHistory } from "../src/activityStore";
+import { createActivityHistory } from "../src/activityStore";
 import { describeCredentialHealth } from "../src/authStore";
 import { createLogger } from "../src/logger";
 import { runLoop } from "../src/runtime/run";
@@ -17,7 +18,7 @@ import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { loadState, saveState, stateSidecarPath } from "../src/storage";
 import type { TransportHandle } from "../src/transport";
 import { deferred } from "./helpers/deferred";
-import { idleAdapter, idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { idleAdapter, idleTransport, testStorage } from "./helpers/fakeFarming";
 
 // `serve` keeps the activity the farming loop reports (#1088): a claim made
 // by the loop is answered over the control plane, survives a restart, and
@@ -114,7 +115,10 @@ async function serve(statePath: string, transport: TransportHandle) {
     binding: { host: "127.0.0.1", port: 0 },
     settings: DEFAULT_CLI_SETTINGS,
     statePath,
-    stateStore: memoryStateStore(),
+    storage: testStorage({
+      activityHistory: createActivityHistory(jsonDocument(stateSidecarPath(statePath, "activity"))),
+      diagnostics: jsonDocument(stateSidecarPath(statePath, "diagnostics")),
+    }),
     transport,
     logger: quiet,
     appRoot: null,
@@ -210,7 +214,12 @@ describe("serve activity history", () => {
     await runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(dir, "state.json"),
-      stateStore: memoryStateStore(),
+      storage: testStorage({
+        activityHistory: createActivityHistory(
+          jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),
+        ),
+        diagnostics: jsonDocument(stateSidecarPath(join(dir, "state.json"), "diagnostics")),
+      }),
       transport: claimingTransport(),
       logger: quiet,
       once: true,
@@ -237,32 +246,37 @@ describe("serve activity history", () => {
     const { promise: reporting, resolve: reportStarted } = deferred<void>();
     const { promise: pendingReport, resolve: finishReport } = deferred<void>();
     const path = stateSidecarPath(statePath, "activity");
-    const history = createFileActivityHistory(path);
+    const history = createActivityHistory(jsonDocument(path));
     const running = runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath,
-      stateStore: {
-        load: () => loadState(statePath),
-        save: async (state) => {
-          if (state.campaigns.twitch[0]?.rewards[0]?.status === "claimed") {
-            commitStarted();
-            await pendingCommit;
-          }
-          await saveState(statePath, state);
+      storage: testStorage({
+        state: {
+          load: () => loadState(statePath),
+          save: async (state) => {
+            if (state.campaigns.twitch[0]?.rewards[0]?.status === "claimed") {
+              commitStarted();
+              await pendingCommit;
+            }
+            await saveState(statePath, state);
+          },
         },
-      },
-      activityHistory: {
-        ...history,
-        append: async (events) => {
-          if (
-            events.some((event) => event.category === "activity" && event.code === "reward_claimed")
-          ) {
-            reportStarted();
-            await pendingReport;
-          }
-          await history.append(events);
+        activityHistory: {
+          ...history,
+          append: async (events) => {
+            if (
+              events.some(
+                (event) => event.category === "activity" && event.code === "reward_claimed",
+              )
+            ) {
+              reportStarted();
+              await pendingReport;
+            }
+            await history.append(events);
+          },
         },
-      },
+        diagnostics: jsonDocument(stateSidecarPath(statePath, "diagnostics")),
+      }),
       transport: { ...transport, dispose },
       logger: quiet,
       checkCredentialAvailability: async () => ({ status: "available" }),
@@ -293,7 +307,7 @@ describe("serve activity history", () => {
       dir = await mkdtemp(join(tmpdir(), "serve-activity-stop-"));
       const statePath = join(dir, "state.json");
       const path = stateSidecarPath(statePath, "activity");
-      const history = createFileActivityHistory(path);
+      const history = createActivityHistory(jsonDocument(path));
       await history.clear(); // Put subsequent appends inside the write interval.
       const diagnostics = join(dir, "state.json.diagnostics.json");
       const { promise: pendingClaim, resolve: finishClaim } = deferred<void>();
@@ -303,8 +317,10 @@ describe("serve activity history", () => {
         binding: { host: "127.0.0.1", port: 0 },
         settings: DEFAULT_CLI_SETTINGS,
         statePath,
-        stateStore: memoryStateStore(),
-        activityHistory: history,
+        storage: testStorage({
+          activityHistory: history,
+          diagnostics: jsonDocument(stateSidecarPath(statePath, "diagnostics")),
+        }),
         transport: {
           ...claimingTransport(() => pendingClaim),
           dispose: async () => {
