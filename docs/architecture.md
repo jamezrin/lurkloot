@@ -2348,8 +2348,12 @@ the page's title row. `tests/popupWindowFrame.test.tsx` covers both frames.
 
 From the same viewport a window frame also lays the Watchlist out as cards: `IdleWatchlistPanel` with
 `cards` draws Channels beside Streaks, each scrolling on its own, instead of behind the tab switch
-that the popup and narrower windows keep. Both cards are the page's height whatever they hold, so
-adding a channel moves nothing around it. The add field and the watch order sit in the Channels
+that the popup and narrower windows keep. Both columns are the page's height whatever they hold, so
+adding a channel moves nothing around it. In the Streaks column the history is a card of its own
+under Streaks (`WatchStreakHistoryPageCard`), whenever the tab would draw it, and takes at most half
+the column, so the rows and the calendar each scroll by themselves. The rows drop the height cap
+that keeps the history close under them in the tab, so the Streaks card's body is their one
+scroll. The add field and the watch order sit in the Channels
 card's `lead`, above its scroll panel, so only the list scrolls. An empty list centers its prompt in
 that panel. Kick keeps no streaks, so it has the same Channels card,
 in the same place and at the same width, with nothing beside it: a page's layout must not depend on

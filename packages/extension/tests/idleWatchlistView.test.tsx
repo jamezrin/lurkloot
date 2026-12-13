@@ -321,8 +321,63 @@ describe("watchlist watch-streak controls (#897)", () => {
     // The setting stays in view above the scrolling rows, once.
     expect(card.querySelectorAll("[data-watch-streak-default]")).toHaveLength(1);
     expect(card.querySelector("[data-scroll-panel] [data-watch-streak-default]")).toBeNull();
-    // Each card scrolls on its own.
-    expect(container.querySelectorAll("[data-scroll-panel]")).toHaveLength(2);
+    // Each card scrolls on its own: the channels, the streaks, and the history.
+    expect(container.querySelectorAll("[data-scroll-panel]")).toHaveLength(3);
+  });
+
+  describe("the history in a card of its own when side by side", () => {
+    const sideBySide = (given: Streaks) =>
+      mountStreaks(given, "twitch", undefined, { cards: true });
+
+    it("puts the history in its own card under the streaks, named once", () => {
+      const container = sideBySide(streaks({ rows: [row("beta")] }));
+      const column = container.querySelector("[data-watchlist-streaks-column]")!;
+      const cards = [...column.children].map((card) => card.getAttribute("data-watchlist-section"));
+      expect(cards).toEqual(["streaks", "history"]);
+      const streaksCard = column.querySelector('[data-watchlist-section="streaks"]')!;
+      const historyCard = column.querySelector('[data-watchlist-section="history"]')!;
+      expect(streaksCard.querySelector("[data-watch-streak-history]")).toBeNull();
+      expect(
+        historyCard.querySelector("[data-scroll-panel] [data-watch-streak-history]"),
+      ).not.toBeNull();
+      // The card's header names it, so the history does not name itself again.
+      expect(historyCard.querySelector("header")?.textContent).toBe("watchStreakHistoryTitle");
+      expect(historyCard.textContent?.match(/watchStreakHistoryTitle/g)).toHaveLength(1);
+    });
+
+    it("lets the streaks card's body be the rows' only scroll", () => {
+      const rows = Array.from({ length: 40 }, (_, index) => row(`channel${index}`));
+      const container = sideBySide(streaks({ rows }));
+      const tab = container.querySelector("[data-watch-streaks-tab]")!;
+      expect(tab.className).toContain("[&_[data-watch-streak-rows]]:max-h-none");
+      // Under the tabs, the rows still scroll by themselves above the history.
+      act(() => root?.unmount());
+      const tabbed = mountStreaks(streaks({ rows }));
+      showStreaks(tabbed);
+      expect(tabbed.querySelector("[data-watch-streaks-tab]")!.className).not.toContain(
+        "max-h-none",
+      );
+      expect(
+        tabbed.querySelector("[data-watch-streaks-tab] [data-watch-streak-history]"),
+      ).not.toBeNull();
+    });
+
+    it("has no history card while there is nothing to show, and the prompt fills the streaks", () => {
+      const container = sideBySide(streaks({ rows: [] }));
+      expect(container.querySelector('[data-watchlist-section="history"]')).toBeNull();
+      expect(container.querySelector("[data-watch-streaks-show-channels]")).not.toBeNull();
+    });
+
+    it("keeps the history card for past days even when no channel has a streak now", () => {
+      const container = sideBySide(
+        streaks({ rows: [], history: { alpha: { "2026-12-01": "credited" } } }),
+      );
+      expect(container.querySelector('[data-watchlist-section="history"]')).not.toBeNull();
+      // The streaks card asks for a channel; the days stay in their own card.
+      const streaksCard = container.querySelector('[data-watchlist-section="streaks"]')!;
+      expect(streaksCard.querySelector("[data-watch-streaks-show-channels]")).not.toBeNull();
+      expect(streaksCard.querySelector("[data-watch-streak-history]")).toBeNull();
+    });
   });
 
   it("sends Add channels to the field beside it when side by side", () => {

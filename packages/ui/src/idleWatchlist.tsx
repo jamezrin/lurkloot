@@ -32,6 +32,8 @@ import {
   WatchStreakDefaultField,
   WatchStreakToggle,
   WatchStreaksTab,
+  WatchStreakHistoryPageCard,
+  hasWatchStreakHistory,
 } from "./watchStreakHistory";
 
 /** The channel name in what the user typed or pasted: a bare name, an @name, or
@@ -218,6 +220,8 @@ export function IdleWatchlistPanel({
       // As a card, the setting stays in view above the rows instead.
       setting={!cards}
       fill={cards}
+      // As cards, the history has a card of its own under this one.
+      withHistory={!cards}
       onShowChannels={() => {
         // As cards, the add field is already in view.
         if (cards) inputRef.current?.focus();
@@ -248,15 +252,24 @@ export function IdleWatchlistPanel({
           {streamers.length > 0 ? <div data-tour="watchlist">{rows}</div> : empty}
         </PageCard>
         {streaks ? (
-          <PageCard
-            headingId="watchlist-section-streaks"
-            labelKey="watchlistTabStreaks"
-            count={keptCount}
-            attributes={{ "data-watchlist-section": "streaks" }}
-            lead={<WatchStreakDefaultField streaks={streaks} />}
-          >
-            {streaksContent}
-          </PageCard>
+          // The streaks, and their history in a card of its own under them:
+          // each body scrolls by itself, and the history takes at most half
+          // the column so the rows always keep room.
+          <div data-watchlist-streaks-column className="flex min-h-0 min-w-0 flex-col gap-4">
+            <PageCard
+              headingId="watchlist-section-streaks"
+              labelKey="watchlistTabStreaks"
+              count={keptCount}
+              attributes={{ "data-watchlist-section": "streaks" }}
+              lead={<WatchStreakDefaultField streaks={streaks} />}
+              className="min-h-48 flex-1"
+            >
+              {streaksContent}
+            </PageCard>
+            {hasWatchStreakHistory(streaks) ? (
+              <WatchStreakHistoryPageCard history={streaks.history} className="max-h-[50%]" />
+            ) : null}
+          </div>
         ) : null}
       </div>
     );

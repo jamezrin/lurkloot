@@ -24,6 +24,7 @@ import { I18nContext, useT } from "./context";
 import { Segmented } from "./controls";
 import { cn, CompactRow, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
+import { PageCard } from "./pageCard";
 
 // The Watchlist's Streaks tab: which streaks are kept by default, the account's
 // own streaks with a flame each (#1272), then twelve weeks of what Lurkloot saw
@@ -97,6 +98,7 @@ export function WatchStreaksTab({
   setting = true,
   onShowChannels,
   fill = false,
+  withHistory = true,
   now = Date.now(),
 }: {
   streaks: IdleWatchlistStreaks;
@@ -105,6 +107,9 @@ export function WatchStreaksTab({
   onShowChannels(): void;
   // Without rows, the prompt to add a channel takes the whole card.
   fill?: boolean;
+  // Whether the history is drawn under the rows. As cards, it has a card of
+  // its own (WatchStreakHistoryPageCard) instead.
+  withHistory?: boolean;
   now?: number;
 }): React.ReactElement {
   const t = useT();
@@ -120,9 +125,17 @@ export function WatchStreaksTab({
       />
     </EmptyPanel>
   );
-  if (fill && empty && !hasAnyDay(history)) return prompt;
+  if (fill && empty && !(withHistory && hasAnyDay(history))) return prompt;
   return (
-    <div data-watch-streaks-tab className="space-y-2">
+    <div
+      data-watch-streaks-tab
+      className={cn(
+        "space-y-2",
+        // The rows scroll by themselves only to keep the history under them
+        // close. Without it, the card's own body is the one scroll.
+        !withHistory && "[&_[data-watch-streak-rows]]:max-h-none",
+      )}
+    >
       {setting ? <WatchStreakDefaultField streaks={streaks} /> : null}
       {rows === undefined ? (
         <EmptyPanel>
@@ -151,7 +164,7 @@ export function WatchStreaksTab({
           </p>
         </>
       )}
-      {hasAnyDay(history) || rows?.length ? (
+      {withHistory && hasWatchStreakHistory(streaks) ? (
         <WatchStreakHistoryCard history={history} now={now} />
       ) : null}
     </div>
@@ -198,9 +211,12 @@ function StreakRow({
 export function WatchStreakHistoryCard({
   history,
   now = Date.now(),
+  titled = true,
 }: {
   history: WatchStreakHistory | undefined;
   now?: number;
+  // Off inside a card whose header already names it: only the window shows.
+  titled?: boolean;
 }): React.ReactElement {
   const t = useT();
   const { locale } = React.useContext(I18nContext);
@@ -235,9 +251,11 @@ export function WatchStreakHistoryCard({
         <div className="min-w-0 flex-1 px-3 pt-2.5 pb-3">
           <div className="mb-1.5 flex items-center gap-1.5">
             <Flame size={12} aria-hidden className="shrink-0 text-orange-500" />
-            <span className="text-body font-semibold text-zinc-900 dark:text-zinc-50">
-              {t("watchStreakHistoryTitle")}
-            </span>
+            {titled ? (
+              <span className="text-body font-semibold text-zinc-900 dark:text-zinc-50">
+                {t("watchStreakHistoryTitle")}
+              </span>
+            ) : null}
             <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
               {t("watchStreakHistoryWindow")}
             </span>
@@ -298,6 +316,35 @@ export function WatchStreakHistoryCard({
           : t("watchStreakHistoryNote")}
       </p>
     </section>
+  );
+}
+
+/** Whether there is a history to show: a day on record, or a listed channel
+ * whose days are still to come. */
+export function hasWatchStreakHistory({ rows, history }: IdleWatchlistStreaks): boolean {
+  return hasAnyDay(history) || Boolean(rows?.length);
+}
+
+/** The history as a card of the Watchlist page, under the Streaks card. Its
+ * body scrolls on its own, so neither card scrolls the other away. */
+export function WatchStreakHistoryPageCard({
+  history,
+  className,
+  now,
+}: {
+  history: WatchStreakHistory | undefined;
+  className?: string;
+  now?: number;
+}): React.ReactElement {
+  return (
+    <PageCard
+      headingId="watchlist-section-history"
+      labelKey="watchStreakHistoryTitle"
+      attributes={{ "data-watchlist-section": "history" }}
+      className={className}
+    >
+      <WatchStreakHistoryCard history={history} now={now} titled={false} />
+    </PageCard>
   );
 }
 
