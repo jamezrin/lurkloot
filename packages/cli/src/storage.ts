@@ -1,3 +1,4 @@
+import type { StateStore, DocumentStore } from "./runtimeStorage";
 import { randomUUID } from "node:crypto";
 import { constants, type BigIntStats } from "node:fs";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
@@ -5,36 +6,29 @@ import { basename, dirname, join } from "node:path";
 import type { SchedulerState } from "@lurkloot/shared/models";
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 
-// File-backed scheduler state, the headless analogue of the extension's
-// browser.storage layer. Reuses the engine's mergeSchedulerState so a new or
-// older state file is normalized the same way the extension normalizes its
-// stored state.
-export async function loadState(path: string): Promise<SchedulerState> {
-  let text: string;
-  try {
-    text = await readFile(path, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return mergeSchedulerState(undefined);
-    }
-    throw error;
-  }
-  return parseState(text);
+// All backends hand their untrusted scheduler document to the same owner.
+export function schedulerStore(document: DocumentStore): StateStore {
+  return {
+    async load() {
+      const data = await document.read();
+      return mergeSchedulerState(data?.value as Partial<SchedulerState> | undefined);
+    },
+    save: (state) => document.write(state),
+  };
 }
 
-function parseState(text: string): SchedulerState {
-  return mergeSchedulerState(JSON.parse(text) as Partial<SchedulerState>);
+export function loadState(path: string): Promise<SchedulerState> {
+  return createStateFile(path).load();
+}
+
+export function createStateFile(path: string): StateStore {
+  return schedulerStore(cachedStateDocument(path));
 }
 
 // Identifies one version of a file: a rename gives it another inode, and an
 // edit in place another size or modification time.
 function fileVersion(info: BigIntStats): string {
   return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}`;
-}
-
-export interface StateFile {
-  load(): Promise<SchedulerState>;
-  save(state: SchedulerState): Promise<void>;
 }
 
 // The state file the run loop reads and writes, with the text of the version it
@@ -50,41 +44,24 @@ export interface StateFile {
 // costs no more than copying a parsed state would (structuredClone of a large
 // state is slower than JSON.parse of it), gives each caller its own objects,
 // and keeps the result identical to a fresh read, errors included.
-export function createStateFile(path: string): StateFile {
+export function cachedStateDocument(path: string): DocumentStore {
   let cached: { version: string; text: string } | undefined;
 
-  async function currentVersion(): Promise<string | undefined> {
-    try {
-      return fileVersion(await stat(path, { bigint: true }));
-    } catch {
-      return undefined;
-    }
-  }
-
-  // The file's text, or undefined when there is no file.
-  async function currentText(): Promise<string | undefined> {
-    // Stat first, then read: a write landing between the two leaves a version
-    // older than the text, so the next load reads again instead of keeping it.
-    const version = await currentVersion();
-    if (version !== undefined && cached?.version === version) return cached.text;
-    cached = undefined;
-    let text: string;
-    try {
-      text = await readFile(path, "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw error;
-    }
-    if (version !== undefined) cached = { version, text };
-    return text;
-  }
-
   return {
-    async load() {
-      const text = await currentText();
-      return text === undefined ? mergeSchedulerState(undefined) : parseState(text);
+    async read() {
+      // Stat first so a racing rename forces a fresh read on the next tick.
+      try {
+        const info = await stat(path, { bigint: true });
+        const version = fileVersion(info);
+        if (cached?.version !== version) cached = { version, text: await readFile(path, "utf8") };
+        return { value: JSON.parse(cached.text) as unknown, savedAt: info.mtime.toISOString() };
+      } catch (error) {
+        cached = undefined;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+        throw error;
+      }
     },
-    async save(state) {
+    async write(state) {
       // A load while the save is in flight sees the version it stats, as a
       // read would: the old file until the rename, the new one after it.
       let written: Awaited<ReturnType<typeof writeJsonAtomically>>;
@@ -110,13 +87,16 @@ export function stateSidecarPath(statePath: string, kind: "activity" | "diagnost
 // Room for JSON escaping and older, indented sidecar snapshots.
 const MAX_SIDECAR_BYTES = 4 * 1024 * 1024;
 
-export async function readJsonSidecar(path: string): Promise<{ value: unknown; savedAt: string }> {
+export async function readJsonSidecar(
+  path: string,
+  maxBytes = MAX_SIDECAR_BYTES,
+): Promise<{ value: unknown; savedAt: string }> {
   // Inspect the same snapshot we read. A writer publishes changes by rename.
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     const stat = await file.stat();
     if (!stat.isFile()) throw new Error("The sidecar is not a regular file");
-    if (stat.size > MAX_SIDECAR_BYTES) throw new Error("The sidecar exceeds 4 MiB");
+    if (stat.size > maxBytes) throw new Error("The sidecar exceeds its size limit");
 
     // Read at most the snapshot size plus a byte to detect concurrent growth.
     const buffer = Buffer.alloc(stat.size + 1);
@@ -148,12 +128,15 @@ export async function writeJsonAtomically(
   value: unknown,
   mode?: number,
   indent = 2,
+  maxBytes?: number,
 ): Promise<{ text: string; info: BigIntStats }> {
   const directory = dirname(path);
   await mkdir(directory, { recursive: true });
   const temporary = join(directory, `.${basename(path)}.${randomUUID()}.tmp`);
   try {
     const text = `${JSON.stringify(value, null, indent)}\n`;
+    if (maxBytes !== undefined && Buffer.byteLength(text) > maxBytes)
+      throw new Error("Document exceeds its size limit");
     const file = await open(temporary, "wx", mode);
     let info: BigIntStats;
     try {

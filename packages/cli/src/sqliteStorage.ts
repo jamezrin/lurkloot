@@ -1,0 +1,108 @@
+import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
+import { setTimeout as delay } from "node:timers/promises";
+import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
+import { dirname } from "node:path";
+import type { DocumentStore, RuntimeDocuments } from "./runtimeStorage";
+
+// DatabaseSync's busy timeout would stall the farming loop and HTTP server.
+// Retry only SQLITE_BUSY and SQLITE_LOCKED, yielding between attempts.
+async function retryBusy<T>(operation: () => T): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return operation();
+    } catch (error) {
+      const code = (error as { errcode?: number }).errcode;
+      if ((code !== 5 && code !== 6) || attempt >= 5) throw error;
+      await delay(20 * 2 ** attempt);
+    }
+  }
+}
+
+// One connection per runtime. A document replacement is one atomic statement.
+// Load the builtin only on selection, including in the standalone Node executable.
+export async function openSqliteStorage(
+  statePath: string,
+  _configPath: string,
+  readOnly: boolean,
+): Promise<RuntimeDocuments> {
+  const sqlite = process.getBuiltinModule("node:sqlite");
+  if (!sqlite) throw new Error("SQLite storage requires Node.js with node:sqlite support");
+  const path = `${statePath}.sqlite`;
+  let db: import("node:sqlite").DatabaseSync | undefined;
+  try {
+    if (!readOnly) {
+      mkdirSync(dirname(path), { recursive: true });
+      closeSync(openSync(path, "a", 0o600));
+    }
+    const missing = readOnly && !statSync(path, { throwIfNoEntry: false });
+    const connection = missing ? undefined : new sqlite.DatabaseSync(path, { readOnly });
+    db = connection;
+    if (connection) {
+      const version = await retryBusy(
+        () => connection.prepare("PRAGMA user_version").get()?.user_version,
+      );
+      if (version !== 0 && version !== 1)
+        throw new Error(
+          `Unsupported SQLite schema version ${version}. Open it with a compatible release`,
+        );
+      if (version === 0 && !readOnly) {
+        await retryBusy(() => {
+          connection.exec("BEGIN IMMEDIATE");
+          try {
+            connection.exec(`CREATE TABLE IF NOT EXISTS documents (
+              name TEXT PRIMARY KEY, body TEXT NOT NULL, saved_at TEXT NOT NULL
+            );
+            PRAGMA user_version = 1;
+            COMMIT`);
+          } catch (error) {
+            connection.exec("ROLLBACK");
+            throw error;
+          }
+        });
+      }
+    }
+    const get = await retryBusy(() =>
+      connection?.prepare(
+        "SELECT CASE WHEN length(CAST(body AS BLOB)) <= ? THEN body END AS body, saved_at FROM documents WHERE name = ?",
+      ),
+    );
+    const put = readOnly
+      ? undefined
+      : await retryBusy(() =>
+          connection?.prepare(`INSERT INTO documents(name, body, saved_at) VALUES (?, ?, ?)
+      ON CONFLICT(name) DO UPDATE SET body=excluded.body, saved_at=excluded.saved_at`),
+        );
+    function document(name: string, limit = Number.MAX_SAFE_INTEGER): DocumentStore {
+      return {
+        async read() {
+          const row = await retryBusy(() => get?.get(limit, name));
+          if (!row) return undefined;
+          if (row.body === null) throw new Error("Document exceeds its size limit");
+          return { value: JSON.parse(String(row.body)) as unknown, savedAt: String(row.saved_at) };
+        },
+        async write(value) {
+          if (!put) throw new Error("Read-only SQLite storage");
+          const body = JSON.stringify(value);
+          if (Buffer.byteLength(body) > limit) throw new Error("Document exceeds its size limit");
+          await retryBusy(() => put.run(name, body, new Date().toISOString()));
+        },
+      };
+    }
+    return {
+      diagnosticSource: "saved database",
+      state: document("scheduler"),
+      activity: document("activity"),
+      diagnostics: document("diagnostics"),
+      preferences: document("preferences"),
+      lane: document("twitch-extension-lane", LANE_BYTES),
+      close: () => connection?.close(),
+    };
+  } catch (error) {
+    db?.close();
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Could not open SQLite database ${path}. ${reason}. Check permissions and locks. If damaged, preserve the file and restore a backup.`,
+      { cause: error },
+    );
+  }
+}

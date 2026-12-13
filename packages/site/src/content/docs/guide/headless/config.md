@@ -14,6 +14,30 @@ The CLI keeps its settings in `config.json`, in its data folder (`/data` in Dock
 
 Check a hand-edited file with `lurkloot validate-config`. It prints the settings the CLI will use, or names the setting it does not accept.
 
+## Runtime storage
+
+The desktop app and CLI save farming progress, activity history and recent diagnostics in JSON files by default. To use one SQLite database, quit the app or stop the CLI, add `storage` alongside `settings` in your existing file, then restart.
+
+```jsonc title="config.json"
+{
+  "storage": "sqlite"
+}
+```
+
+The database is called `state.json.sqlite` by default. Use `"storage": "json"` to return to JSON files. Each choice keeps its own data. Switching back brings back the progress and history you left there. Your farming settings stay in `config.json` and your sign-ins stay in the `auth` folder.
+
+The desktop app saves its theme, sidebar and other display choices with the selected storage. The CLI web app remembers them separately in each browser by default, with either JSON or SQLite. To share them across browsers connected to the same CLI, add this setting alongside `storage` and restart the CLI.
+
+```jsonc title="config.json"
+{
+  "uiPreferences": "server"
+}
+```
+
+The CLI starts with its own preferences and leaves each browser's choices untouched. Set `"uiPreferences": "browser"` to return to them.
+
+Run only one desktop app or CLI at a time against the same data folder. Two running copies can overwrite each other's changes.
+
 ## Differences from the extension
 
 - **Both platforms start switched on.** Turn one off with `"enabled": false` under `platform.twitch` or `platform.kick`.

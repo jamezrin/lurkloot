@@ -1,12 +1,12 @@
+import { APPEARANCE_KEY as key } from "@lurkloot/shared/preferences";
 import React, { useContext, useEffect, useLayoutEffect, useState } from "react";
 import { useT } from "../context";
 import type { PopupAdapter } from "../types";
 import { normalizePreferences, resolveTheme, themes, type Preferences } from "./registry";
 
-const key = "popup:appearance";
 const Appearance = React.createContext<{
   preferences: Preferences;
-  change: (next: Preferences) => void;
+  change: (fields: Partial<Preferences>) => void;
   failed: boolean;
 } | null>(null);
 
@@ -68,12 +68,13 @@ export function ThemeProvider({
       for (const name of Object.keys(tokens)) root.style.removeProperty("--theme-" + name);
     };
   }, [themeRoot, theme]);
-  function change(next: Preferences) {
+  function change(fields: Partial<Preferences>) {
+    const next = { ...preferences, ...fields };
     const version = ++revision.current;
     setPreferences(next);
     setFailed(false);
     saves.current = saves.current
-      .then(() => adapter.setStorage({ [key]: next }))
+      .then(() => adapter.patchStorage(key, fields))
       .catch(() => {
         if (version === revision.current) setFailed(true);
       });
@@ -103,7 +104,7 @@ export function ThemePicker() {
               key={mode}
               type="button"
               aria-pressed={preferences.mode === mode}
-              onClick={() => change({ ...preferences, mode })}
+              onClick={() => change({ mode })}
               className="rounded-md px-2 py-1 aria-pressed:bg-[var(--accent)] aria-pressed:text-[var(--accent-contrast)]"
             >
               {labels[mode]}
@@ -141,7 +142,7 @@ export function ThemePicker() {
                         key={theme.id}
                         aria-pressed={theme === selected}
                         className="flex flex-col items-start gap-1.5 rounded-lg border border-transparent p-2 text-start hover:bg-[var(--accent-soft)] aria-pressed:border-[var(--accent)]"
-                        onClick={() => change({ ...preferences, [scheme]: theme.id })}
+                        onClick={() => change({ [scheme]: theme.id })}
                       >
                         <span
                           data-art={theme.decoration}

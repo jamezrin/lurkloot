@@ -23,8 +23,8 @@ export interface PopupWindowFrame {
   // their own rail entries. Asking for either view then opens the Queue at
   // that section. A narrower window keeps the popup's three views.
   combineDropViews?: boolean;
-  // Where the window remembers whether its sidebar is collapsed.
-  storage?: Pick<Storage, "getItem" | "setItem">;
+  // Without a saved choice or host default, follow the viewport.
+  initialSidebar?: "expanded" | "collapsed";
   // The host view that manages accounts. With it the foot of the sidebar
   // carries an account block for the platform shown, whose menu lists the
   // accounts and opens that view, in place of the view's own rail entry and
@@ -106,7 +106,9 @@ export function WindowFrame({
   onHostViewChange(id: string): void;
   accountStatusOf(platform: Platform): PlatformAuthStatus | undefined;
 }): React.ReactElement {
-  const [collapsed, toggleCollapsed] = useSidebarCollapsed(windowFrame.storage, wide);
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed(
+    windowFrame.initialSidebar ? windowFrame.initialSidebar === "expanded" : wide,
+  );
   const { accountsView } = windowFrame;
   const contentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
   return (

@@ -1,0 +1,196 @@
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mkdtemp, rm, readFile, readdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseConfig, saveConfigSettings, loadConfig } from "../src/config";
+import { openRuntimeReader, openRuntimeStorage } from "../src/runtimeStorage";
+
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "lurkloot-backends-"));
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
+  it("isolates documents and restores detached state and history after reopening", async () => {
+    const path = join(dir, "state.json");
+    const open = () => openRuntimeStorage(backend, path, join(dir, "config.json"));
+    const first = await open();
+    try {
+      expect(await first.activity.read()).toBeUndefined();
+      const state = await first.state.load();
+      state.sessions.twitch.status = "watching";
+      await first.state.save(state);
+      state.sessions.twitch.status = "idle";
+      await Promise.all([
+        first.activity.write({ events: [1] }),
+        first.diagnostics.write([{ message: "test" }]),
+        first.preferences.write({ version: 1, sidebar: "expanded" }),
+        first.lane.write({ deadlines: [] }),
+      ]);
+    } finally {
+      await first.close();
+    }
+    const second = await open();
+    try {
+      expect((await second.state.load()).sessions.twitch.status).toBe("watching");
+      expect((await second.activity.read())?.value).toEqual({ events: [1] });
+      expect((await second.diagnostics.read())?.savedAt).toMatch(/^\d{4}-/);
+      expect((await second.preferences.read())?.value).toEqual({
+        version: 1,
+        sidebar: "expanded",
+      });
+      expect((await second.lane.read())?.value).toEqual({ deadlines: [] });
+    } finally {
+      await second.close();
+    }
+    if (backend === "sqlite") {
+      expect(await readdir(dir)).toEqual(["state.json.sqlite"]);
+      expect((await readFile(path + ".sqlite")).subarray(0, 15).toString()).toBe("SQLite format 3");
+    }
+  });
+
+  it("preserves the backend across a farming settings import", () => {
+    const config = parseConfig(
+      { storage: backend, uiPreferences: "server" },
+      join(dir, "config.json"),
+    );
+    saveConfigSettings(config, config.settings);
+    expect(loadConfig(config.configPath).storage).toBe(backend);
+    expect(loadConfig(config.configPath).uiPreferences).toBe("server");
+  });
+});
+
+it("rejects unknown backends", () => {
+  expect(() => parseConfig({ storage: "typo" }, "config.json")).toThrow(/Unknown storage/);
+});
+
+it("opens a missing SQLite store for export without creating files or directories", async () => {
+  const view = await openRuntimeReader(
+    "sqlite",
+    join(dir, "absent", "state.json"),
+    join(dir, "config.json"),
+  );
+  try {
+    expect((await view.state.load()).campaigns.twitch).toEqual([]);
+    expect(await view.diagnostics.read()).toBeUndefined();
+  } finally {
+    await view.close();
+  }
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("names a damaged database, suggests recovery and leaves its bytes intact", async () => {
+  const path = join(dir, "state");
+  const file = path + ".sqlite";
+  await writeFile(file, "damaged database bytes");
+  await expect(openRuntimeStorage("sqlite", path, "config.json")).rejects.toThrow(
+    /state\.sqlite.*backup/i,
+  );
+  expect(await readFile(file, "utf8")).toBe("damaged database bytes");
+});
+
+it("yields to timers during SQLite contention and distinguishes locked from missing", async () => {
+  const path = join(dir, "state");
+  const storage = await openRuntimeStorage("sqlite", path, "config.json");
+  const db = new DatabaseSync(path + ".sqlite");
+  try {
+    await storage.activity.write({ session: "kept" });
+    db.exec("BEGIN EXCLUSIVE");
+    const release = setTimeout(() => db.exec("ROLLBACK"), 30);
+    try {
+      expect((await storage.activity.read())?.value).toEqual({ session: "kept" });
+    } finally {
+      clearTimeout(release);
+    }
+    db.exec("BEGIN EXCLUSIVE");
+    await expect(storage.activity.read()).rejects.toThrow(/locked/i);
+    db.exec("ROLLBACK");
+    expect((await storage.activity.read())?.value).toEqual({ session: "kept" });
+  } finally {
+    db.close();
+    await storage.close();
+  }
+});
+
+describe.each(["json", "sqlite"] as const)("%s document contract", (backend) => {
+  it("replaces a document and keeps failed reads distinct from missing data", async () => {
+    const path = join(dir, "state");
+    const storage = await openRuntimeStorage(backend, path, "unused");
+    try {
+      await storage.activity.write({ old: 1 });
+      await storage.activity.write({ next: 2 });
+      expect((await storage.activity.read())?.value).toEqual({ next: 2 });
+      if (backend === "json") {
+        await writeFile(path + ".activity.json", "{bad");
+      } else {
+        const db = new DatabaseSync(path + ".sqlite");
+        try {
+          db.exec("UPDATE documents SET body = '{bad' WHERE name = 'activity'");
+        } finally {
+          db.close();
+        }
+      }
+      await expect(storage.activity.read()).rejects.toBeInstanceOf(SyntaxError);
+      expect(await storage.lane.read()).toBeUndefined();
+    } finally {
+      await storage.close();
+    }
+  });
+});
+
+it("validates preference sharing independently of storage", () => {
+  for (const storage of [undefined, "json", "sqlite"]) {
+    expect(parseConfig({ storage }, "config.json").uiPreferences).toBeUndefined();
+    expect(parseConfig({ storage, uiPreferences: "browser" }, "config.json").uiPreferences).toBe(
+      "browser",
+    );
+  }
+  expect(() => parseConfig({ uiPreferences: "sqlite" }, "config.json")).toThrow(/uiPreferences/);
+});
+
+it("initializes SQLite schema v1 and refuses newer databases even for export", async () => {
+  const path = join(dir, "state");
+  const file = path + ".sqlite";
+  const storage = await openRuntimeStorage("sqlite", path, "unused");
+  await storage.close();
+  const db = new DatabaseSync(file);
+  try {
+    expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(1);
+    db.exec("PRAGMA user_version = 2");
+  } finally {
+    db.close();
+  }
+  const bytes = await readFile(file);
+  for (const open of [openRuntimeReader, openRuntimeStorage]) {
+    await expect(open("sqlite", path, "unused")).rejects.toThrow(/schema version 2/);
+    expect(await readFile(file)).toEqual(bytes);
+  }
+});
+
+it.each(["json", "sqlite"] as const)("bounds %s cooldown reads and writes", async (backend) => {
+  const path = join(dir, "state.json");
+  const storage = await openRuntimeStorage(backend, path, "unused");
+  try {
+    await storage.lane.write({ ok: true });
+    const oversized = "é".repeat(5000);
+    await expect(storage.lane.write(oversized)).rejects.toThrow(/size limit/);
+    expect((await storage.lane.read())?.value).toEqual({ ok: true });
+    if (backend === "sqlite") {
+      const db = new DatabaseSync(path + ".sqlite");
+      try {
+        db.prepare("UPDATE documents SET body = ? WHERE name = 'twitch-extension-lane'").run(
+          JSON.stringify(oversized),
+        );
+      } finally {
+        db.close();
+      }
+    } else await writeFile(join(dir, "twitch-extension-lane.json"), JSON.stringify(oversized));
+    await expect(storage.lane.read()).rejects.toThrow(/size limit/);
+  } finally {
+    await storage.close();
+  }
+});
