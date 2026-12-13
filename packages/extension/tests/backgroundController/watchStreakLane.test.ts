@@ -332,6 +332,137 @@ describe("Watch streak job", () => {
 });
 
 // A Twitch that counts a streak after so many events on a live channel.
+describe("Which streak channels are followed", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // The stubbed read lists these logins; the lookup answers from `followed`.
+  function withFollows(
+    env: Env,
+    listed: () => string[],
+    findFollows: WatchStreakSource["findFollows"],
+  ) {
+    stubRead(env, async () => ({
+      accountId: "42",
+      entries: listed().map((login) => entry(login)),
+    }));
+    const lookup = vi.fn(findFollows);
+    Object.assign(env.twitch.watchStreaks!, { findFollows: lookup });
+    return lookup;
+  }
+  const followedOf = (env: Env) =>
+    Object.fromEntries(
+      env.state.watchStreakLists!.twitch!.entries.map(({ login, followed }) => [login, followed]),
+    );
+  const askedFor = (lookup: ReturnType<typeof withFollows>, call: number) =>
+    [...lookup.mock.calls[call]![0]].sort();
+
+  it("marks the listed channels after a read, and asks again only after fifteen minutes", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-12T12:00:00Z"), toFake: ["Date"] });
+    const env = harness(farming(DEFAULT_SETTINGS), { initialState: state() });
+    const lookup = withFollows(
+      env,
+      () => ["dano", "other"],
+      async (ids) => new Map(ids.map((id) => [id, id === "dano-id"])),
+    );
+
+    await runJob(env);
+    expect(followedOf(env)).toEqual({ dano: true, other: false });
+    expect(env.state.watchStreakLists!.twitch!.followsCheckedAt).toBe("2026-12-12T12:00:00.000Z");
+    expect(askedFor(lookup, 0)).toEqual(["dano-id", "other-id"]);
+
+    // Reads at five and ten minutes keep what is known and ask nothing.
+    for (const minutes of [5, 5]) {
+      vi.setSystemTime(Date.now() + minutes * 60_000);
+      await runJob(env);
+    }
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(followedOf(env)).toEqual({ dano: true, other: false });
+
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await runJob(env);
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(env.state.watchStreakLists!.twitch!.followsCheckedAt).toBe("2026-12-12T12:15:00.000Z");
+  });
+
+  it("asks only about a channel new to the list in between", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-12T12:00:00Z"), toFake: ["Date"] });
+    const env = harness(farming(DEFAULT_SETTINGS), { initialState: state() });
+    let listed = ["dano"];
+    const lookup = withFollows(
+      env,
+      () => listed,
+      async (ids) => new Map(ids.map((id) => [id, true])),
+    );
+    await runJob(env);
+
+    listed = ["dano", "newcomer"];
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await runJob(env);
+
+    expect(askedFor(lookup, 1)).toEqual(["newcomer-id"]);
+    expect(followedOf(env)).toEqual({ dano: true, newcomer: true });
+    // The full lookup's time stands, so the next one is still due at 12:15.
+    expect(env.state.watchStreakLists!.twitch!.followsCheckedAt).toBe("2026-12-12T12:00:00.000Z");
+  });
+
+  it("keeps the list and what it knew when the lookup fails", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-12T12:00:00Z"), toFake: ["Date"] });
+    const known = entry("dano");
+    const env = harness(farming(DEFAULT_SETTINGS), {
+      initialState: state(
+        stored({ entries: [{ ...known, followed: true }], followsCheckedAt: ago(20) }),
+      ),
+    });
+    withFollows(
+      env,
+      () => ["dano", "newcomer"],
+      async () => {
+        throw new SafeFetchError({ kind: "authentication_rejected", status: 401 });
+      },
+    );
+
+    await runJob(env);
+
+    const list = env.state.watchStreakLists!.twitch!;
+    expect(list.fetchedAt).toBe("2026-12-12T12:00:00.000Z");
+    expect(followedOf(env)).toEqual({ dano: true, newcomer: undefined });
+    expect(list.followsCheckedAt).toBe(ago(20));
+    expect(env.state.authHealth).toEqual(state().authHealth);
+    expect(
+      allDiagnostics(env).filter(({ message }) =>
+        message.includes("Watch streak follow lookup failed"),
+      ),
+    ).toEqual([expect.objectContaining({ level: "debug", platform: "twitch" })]);
+  });
+
+  it("never carries another account's follows over", async () => {
+    const theirs = ago(1);
+    const env = harness(farming(DEFAULT_SETTINGS), {
+      initialState: state(
+        stored({
+          accountId: "7",
+          entries: [{ ...entry("dano"), followed: true }],
+          followsCheckedAt: theirs,
+        }),
+      ),
+    });
+    const lookup = withFollows(
+      env,
+      () => ["dano"],
+      async () => new Map(),
+    );
+
+    await runJob(env);
+
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(followedOf(env)).toEqual({ dano: undefined });
+    // Its own lookup, not the other account's time.
+    expect(env.state.watchStreakLists!.twitch!.followsCheckedAt).not.toBe(theirs);
+  });
+});
+
 describe("Keeping watch streaks", () => {
   const START = Date.parse("2026-12-12T12:00:00Z");
 

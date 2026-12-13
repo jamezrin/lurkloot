@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "채널 추가"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "팔로우한 채널만 보기"
+  },
+  "watchStreaksSort": {
+    "message": "연속 시청 정렬"
+  },
+  "watchStreaksSortDue": {
+    "message": "집계 대기 우선"
+  },
+  "watchStreaksSortCount": {
+    "message": "연속 기록 높은 순"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "이 채널들 중 팔로우한 채널이 없습니다."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot은 아직 이 채널들 중 팔로우한 채널을 확인하지 않았습니다. 몇 분 안에 확인합니다."
+  },
   "watchStreakCount": {
     "message": "Twitch 연속 기록: $1"
   },

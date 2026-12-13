@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "添加频道"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "仅显示我关注的频道"
+  },
+  "watchStreaksSort": {
+    "message": "排序连续记录"
+  },
+  "watchStreaksSortDue": {
+    "message": "待处理优先"
+  },
+  "watchStreaksSortCount": {
+    "message": "连续记录最多优先"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "你没有关注这些频道中的任何一个。"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot 尚未检查你关注了这些频道中的哪些。将在几分钟内完成检查。"
+  },
   "watchStreakCount": {
     "message": "Twitch 连续记录：$1"
   },

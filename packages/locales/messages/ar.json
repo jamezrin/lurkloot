@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "إضافة قنوات"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "القنوات التي تتابعها فقط"
+  },
+  "watchStreaksSort": {
+    "message": "ترتيب السلاسل"
+  },
+  "watchStreaksSortDue": {
+    "message": "في الانتظار أولاً"
+  },
+  "watchStreaksSortCount": {
+    "message": "أعلى سلسلة"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "لا تتابع أيًّا من هذه القنوات."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "لم يتحقق Lurkloot بعد من القنوات التي تتابعها من بين هذه القنوات. سيتحقق خلال بضع دقائق."
+  },
   "watchStreakCount": {
     "message": "سلسلة Twitch: $1"
   },

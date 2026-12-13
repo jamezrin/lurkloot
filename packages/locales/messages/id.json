@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "Tambah kanal"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Hanya saluran yang diikuti"
+  },
+  "watchStreaksSort": {
+    "message": "Urutkan streak"
+  },
+  "watchStreaksSortDue": {
+    "message": "Dahulukan yang belum dihitung"
+  },
+  "watchStreaksSortCount": {
+    "message": "Streak tertinggi"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Kamu tidak mengikuti satu pun saluran ini."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot belum memeriksa saluran mana saja yang kamu ikuti. Pemeriksaan dilakukan dalam beberapa menit."
+  },
   "watchStreakCount": {
     "message": "Streak Twitch: $1"
   },

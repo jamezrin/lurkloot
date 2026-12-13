@@ -1,4 +1,5 @@
 import type { WatchStreakEntry, WatchStreakStream } from "@lurkloot/shared/models";
+import { isRecord } from "@lurkloot/shared/records";
 
 // Twitch's own list of the viewer's watch streaks (#1272), as its web client
 // reads it. `ALL` is every streak; `NEEDS_PROGRESS` is the ones that still need
@@ -88,4 +89,33 @@ export function parseTwitchWatchStreaks(all: unknown, due: unknown): WatchStreak
     }
   }
   return [...entries.values()];
+}
+
+// Which of the streak channels the viewer follows, for the Streaks tab's
+// "Only channels I follow". A separate request from the list: any error in a
+// GQL answer fails the whole request, and a follow lookup must never cost the
+// streaks themselves. A channel's id is its owner's user id. `self` is null on
+// a signed-out read, and `self.follower` is null for a channel not followed.
+export const WATCH_STREAK_FOLLOWS_OPERATION = "WatchStreakFollows";
+export const WATCH_STREAK_FOLLOWS_QUERY = `query WatchStreakFollows($ids: [ID!]) {
+  users(ids: $ids) { id self { follower { followedAt } } }
+}`;
+// Twitch answers at most 100 users per request. Past the cap, channels stay
+// unknown rather than costing more requests.
+export const WATCH_STREAK_FOLLOWS_BATCH = 100;
+export const WATCH_STREAK_FOLLOWS_MAX = 500;
+
+export interface TwitchWatchStreakFollowsData {
+  users?: unknown;
+}
+
+// Only users whose answer says either way; the rest stay unknown.
+export function parseTwitchWatchStreakFollows(users: unknown): Map<string, boolean> {
+  const followed = new Map<string, boolean>();
+  if (!Array.isArray(users)) return followed;
+  for (const user of users as unknown[]) {
+    if (!isRecord(user) || typeof user.id !== "string" || !isRecord(user.self)) continue;
+    followed.set(user.id, isRecord(user.self.follower));
+  }
+  return followed;
 }

@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "चैनल जोड़ें"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "सिर्फ़ फ़ॉलो किए गए चैनल"
+  },
+  "watchStreaksSort": {
+    "message": "स्ट्रीक क्रमबद्ध करें"
+  },
+  "watchStreaksSortDue": {
+    "message": "बाकी वाले पहले"
+  },
+  "watchStreaksSortCount": {
+    "message": "सबसे ऊँची स्ट्रीक"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "आप इनमें से कोई भी चैनल फ़ॉलो नहीं करते।"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot ने अभी तक यह जाँच नहीं की है कि आप इनमें से कौन-से चैनल फ़ॉलो करते हैं। यह कुछ मिनटों में जाँच लिया जाएगा।"
+  },
   "watchStreakCount": {
     "message": "Twitch स्ट्रीक: $1"
   },

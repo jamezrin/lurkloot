@@ -2,6 +2,7 @@ import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
 import { PLATFORMS } from "@lurkloot/shared/models";
 import type { UiPreferences } from "@lurkloot/shared/preferences";
 import { asRecord, isRecord } from "@lurkloot/shared/records";
+import { WATCH_STREAK_SORTS } from "@lurkloot/shared/watchStreaks";
 import type { DocumentStore } from "../runtimeStorage";
 import { type ControlPlaneRoute, RequestError } from "./controlPlane";
 
@@ -10,6 +11,13 @@ const validators: Record<keyof UiPreferences, (value: unknown) => boolean> = {
   language: (value) => LOCALE_OPTIONS.some(({ value: locale }) => locale === value),
   sidebar: (value) => value === "expanded" || value === "collapsed",
   platform: (value) => PLATFORMS.some((platform) => platform === value),
+  watchStreakView: (value) =>
+    isRecord(value)
+    && Object.entries(value).every(([key, field]) =>
+      key === "followedOnly"
+        ? typeof field === "boolean"
+        : key === "sort" && WATCH_STREAK_SORTS.some((sort) => sort === field),
+    ),
   appearance: (value) =>
     isRecord(value)
     && Object.entries(value).every(([key, field]) =>
@@ -34,6 +42,9 @@ function valid(key: string, value: unknown): boolean {
   );
 }
 
+// Objects a write merges into rather than replaces, field by field.
+const MERGED = ["appearance", "collapsedSections", "watchStreakView"] as const;
+
 export function preferenceRoutes(store: DocumentStore): ControlPlaneRoute[] {
   const path = "/v1/preferences";
   let pending = Promise.resolve();
@@ -45,7 +56,7 @@ export function preferenceRoutes(store: DocumentStore): ControlPlaneRoute[] {
   }
   function visible(data: Record<string, unknown>): UiPreferences {
     const fields = { ...data };
-    for (const key of ["appearance", "collapsedSections"] as const) {
+    for (const key of MERGED) {
       const object = asRecord(data[key]);
       if (object)
         fields[key] = Object.fromEntries(
@@ -74,7 +85,7 @@ export function preferenceRoutes(store: DocumentStore): ControlPlaneRoute[] {
         const write = pending.then(async () => {
           const prior = await read();
           const next: Record<string, unknown> = { ...prior, ...body, version };
-          for (const key of ["appearance", "collapsedSections"] as const) {
+          for (const key of MERGED) {
             if (!isRecord(body[key])) continue;
             const merged = { ...asRecord(prior[key]), ...body[key] };
             next[key] = merged;

@@ -55,6 +55,9 @@ const WATCH_STREAK_READ_INTERVAL_MS = 5 * 60 * 1000;
 // Just under the job's period, so a run that starts a little early still reads.
 const WATCH_STREAK_CONFIRM_INTERVAL_MS = 45 * 1000;
 const WATCH_STREAK_REQUEST_TIMEOUT_MS = 20 * 1000;
+// Follows only filter the Streaks tab, so they are looked up far less often
+// than the list is read: again once this old, and for channels new to the list.
+const WATCH_STREAK_FOLLOWS_INTERVAL_MS = 15 * 60 * 1000;
 // A playing tab reports every few seconds, but a background tab's timers can be
 // held to one a minute.
 const USER_WATCH_TTL_MS = 90 * 1000;
@@ -287,7 +290,7 @@ export function createWatchStreakLane<S extends EngineSettings>(
             confirming ? WATCH_STREAK_CONFIRM_INTERVAL_MS : WATCH_STREAK_READ_INTERVAL_MS,
             now,
           );
-        if (readDue) await readList(run, source);
+        if (readDue) await readList(run, source, list);
         else await settle(run);
         if (isCurrent()) await keepStreaks(run, source, shared.slots, shared.limits, settings);
         adapter.flushRouteDiagnostics?.(emit);
@@ -362,12 +365,17 @@ export function createWatchStreakLane<S extends EngineSettings>(
     });
   }
 
-  async function readList(run: LaneRun, source: WatchStreakSource): Promise<void> {
+  async function readList(
+    run: LaneRun,
+    source: WatchStreakSource,
+    stored: WatchStreakList | undefined,
+  ): Promise<void> {
     const { platform, accountId, isCurrent } = run;
     const checkedAt = new Date().toISOString();
     await commit(run, (latest) => withoutForeignList(latest, platform, accountId));
     if (!isCurrent()) return;
     let entries: WatchStreakEntry[] | undefined;
+    let followsCheckedAt = stored?.accountId === accountId ? stored.followsCheckedAt : undefined;
     try {
       const read = await source.read({ signal: requestSignal(run.signal) });
       if (read.accountId !== accountId) throw new Error("the list belongs to another account");
@@ -376,18 +384,69 @@ export function createWatchStreakLane<S extends EngineSettings>(
       if (run.signal.aborted) return;
       debug(run, `Watch streak read failed: ${errorMessage(error)}`);
     }
+    if (entries) {
+      const follows = await readFollows(run, source, entries, stored, checkedAt);
+      if (run.signal.aborted) return;
+      entries = follows.entries;
+      followsCheckedAt = follows.checkedAt;
+    }
     await settle(run, (latest) => {
       const previous = latest.watchStreakLists?.[platform];
       const list: WatchStreakList = entries
-        ? { accountId, checkedAt, fetchedAt: checkedAt, entries }
+        ? {
+            accountId,
+            checkedAt,
+            fetchedAt: checkedAt,
+            ...(followsCheckedAt ? { followsCheckedAt } : {}),
+            entries,
+          }
         : {
             accountId,
             checkedAt,
             ...(previous?.fetchedAt ? { fetchedAt: previous.fetchedAt } : {}),
+            ...(previous?.followsCheckedAt ? { followsCheckedAt: previous.followsCheckedAt } : {}),
             entries: previous?.entries ?? [],
           };
       return { ...latest, watchStreakLists: { ...latest.watchStreakLists, [platform]: list } };
     });
+  }
+
+  // Marks which listed channels the account follows, for the Streaks tab alone:
+  // nothing here decides which streak is kept. What the stored list knew stands
+  // until the next lookup, and a failed lookup keeps it.
+  async function readFollows(
+    run: LaneRun,
+    source: WatchStreakSource,
+    entries: readonly WatchStreakEntry[],
+    stored: WatchStreakList | undefined,
+    now: string,
+  ): Promise<{ entries: WatchStreakEntry[]; checkedAt: string | undefined }> {
+    const own = stored?.accountId === run.accountId ? stored : undefined;
+    const known = new Map<string, boolean>();
+    for (const { channelId, followed } of own?.entries ?? [])
+      if (followed !== undefined) known.set(channelId, followed);
+    let checkedAt = own?.followsCheckedAt;
+    const stale = olderThan(checkedAt, WATCH_STREAK_FOLLOWS_INTERVAL_MS, Date.parse(now));
+    const ids = [...new Set(entries.map(({ channelId }) => channelId))].filter(
+      (channelId) => stale || !known.has(channelId),
+    );
+    if (source.findFollows && ids.length > 0) {
+      try {
+        const found = await source.findFollows(ids, { signal: requestSignal(run.signal) });
+        for (const [channelId, followed] of found) known.set(channelId, followed);
+        if (stale) checkedAt = now;
+      } catch (error) {
+        if (!run.signal.aborted)
+          debug(run, `Watch streak follow lookup failed: ${errorMessage(error)}`);
+      }
+    }
+    return {
+      entries: entries.map((entry) => {
+        const followed = known.get(entry.channelId);
+        return followed === undefined ? entry : { ...entry, followed };
+      }),
+      checkedAt,
+    };
   }
 
   // The platform lists only streaks that exist. A kept Watchlist channel without

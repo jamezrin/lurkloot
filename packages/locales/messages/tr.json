@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "Kanal ekle"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Yalnızca takip ettiğiniz kanallar"
+  },
+  "watchStreaksSort": {
+    "message": "Serileri sırala"
+  },
+  "watchStreaksSortDue": {
+    "message": "Önce bekleyenler"
+  },
+  "watchStreaksSortCount": {
+    "message": "En yüksek seri önce"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Bu kanalların hiçbirini takip etmiyorsunuz."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot, takip ettiğiniz kanalları henüz kontrol etmedi. Birkaç dakika içinde kontrol eder."
+  },
   "watchStreakCount": {
     "message": "Twitch serisi: $1"
   },

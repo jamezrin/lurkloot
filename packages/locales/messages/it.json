@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "Aggiungi canali"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Solo i canali che segui"
+  },
+  "watchStreaksSort": {
+    "message": "Ordina serie"
+  },
+  "watchStreaksSortDue": {
+    "message": "Prima quelle da contare"
+  },
+  "watchStreaksSortCount": {
+    "message": "Serie più alta"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Non segui nessuno di questi canali."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot non ha ancora verificato quali di questi canali segui. Lo farà entro pochi minuti."
+  },
   "watchStreakCount": {
     "message": "Serie Twitch: $1"
   },

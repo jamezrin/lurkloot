@@ -934,6 +934,8 @@ export interface WatchStreakEntry {
   countedAt?: string;
   // The platform says it still needs a watch. Says nothing about being live.
   due: boolean;
+  // Whether the account follows the channel. Unset when the platform did not say.
+  followed?: boolean;
   // Present while the channel is live.
   stream?: WatchStreakStream;
 }
@@ -945,6 +947,8 @@ export interface WatchStreakList {
   checkedAt: string;
   // When `entries` was read. Unset until a read has worked.
   fetchedAt?: string;
+  // When every entry's `followed` was last looked up. Unset until one worked.
+  followsCheckedAt?: string;
   entries: WatchStreakEntry[];
 }
 

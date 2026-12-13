@@ -2399,6 +2399,24 @@
   "watchStreaksAddChannels": {
     "message": "チャンネルを追加"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "フォロー中のチャンネルのみ"
+  },
+  "watchStreaksSort": {
+    "message": "連続視聴の並べ替え"
+  },
+  "watchStreaksSortDue": {
+    "message": "未カウントを優先"
+  },
+  "watchStreaksSortCount": {
+    "message": "連続数が多い順"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "これらのチャンネルはどれもフォローしていません。"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot はまだ、これらのチャンネルのうちフォローしているものを確認していません。数分以内に確認します。"
+  },
   "watchStreakCount": {
     "message": "Twitch ストリーク: $1"
   },
