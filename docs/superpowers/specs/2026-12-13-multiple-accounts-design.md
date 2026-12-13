@@ -97,16 +97,18 @@ manage each one.
 
 - OS alerts, Discord messages and activity lines in the log name the account.
 - A diagnostics export from the app covers the account shown. `lurkloot diagnostics export` covers
-  every account, or one with `--account`. It refers to accounts by
-  id and never contains the username or platform user id of any account **(call)**, because exports
-  are pasted into public issues.
+  every account, or one with `--account`. It refers to
+  accounts by id and never contains the username or platform user id of any account **(call)**,
+  because exports are pasted into public issues. The report's header already lists only chosen
+  fields. Messages are new work: a username in one is replaced by the account id, rather than added to
+  the existing secrets list, which redacts the whole line.
 
 ## Screens
 
 The approved mockups are in [`2026-12-13-multiple-accounts/`](2026-12-13-multiple-accounts/):
-`switcher.html` (option **A** was chosen) and `accounts.html`. They set layout and wording, not
-exact styles; use the existing components. Where a mockup and this document differ, this document
-wins. The "Resume all" in the mockup is simplified.
+`switcher.png` (option **A** was chosen), `accounts-and-settings.png` and `add-account.png`. They set
+layout and wording, not exact styles; use the existing components. Where a mockup and this document differ, this document
+wins.
 
 **Switcher.**
 - It replaces the block at the foot of the sidebar and sits under the brand row, where the
@@ -148,8 +150,11 @@ Language, theme and other display choices stay in the UI preferences. `transport
 `uiPreferences` and `authDir` stay at the top of `config.json`. `idleWatchlistFallbackOnly` is
 deprecated and read only from the old layout.
 
-The split is one table in `@lurkloot/shared`, typed over every CLI setting, so a new setting without
-a scope fails the typecheck. The settings store, the Settings page and account copying all read it.
+The split is one table in `@lurkloot/shared`, because both the CLI and `@lurkloot/ui` read it and
+neither may import the other. It is typed over the shared `EngineSettings`, so a new engine setting
+without a scope fails the typecheck. The extension-only engine settings are marked as having none. A
+CLI test checks that every key the CLI schema accepts has a scope. The settings store, the Settings
+page and account copying all use the table.
 
 A change to an "all accounts" setting reaches every running engine as an ordinary settings change,
 with the same reactions as if it had been saved there. Saves from different engines are serialized
