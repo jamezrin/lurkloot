@@ -327,10 +327,10 @@
     "message": "Tryb bez kart zużywa mniej zasobów i w razie potrzeby przechodzi na wyciszoną kartę."
   },
   "tipCli": {
-    "message": "Wolisz bez rozszerzenia? Lurkloot jest też dostępny jako CLI oparty na Dockerze."
+    "message": "Wolisz bez rozszerzenia? Lurkloot jest też aplikacją na komputer i CLI dla serwerów."
   },
   "tipCliAction": {
-    "message": "Przeczytaj przewodnik CLI"
+    "message": "Porównaj opcje"
   },
   "tipFeedback": {
     "message": "Znalazłeś błąd lub masz pomysł?"

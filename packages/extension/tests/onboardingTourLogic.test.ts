@@ -9,7 +9,7 @@ import {
   type TourPhase,
   tourReducer,
   unionRect,
-} from "../../popup-ui/src/onboardingTour.logic";
+} from "../../ui/src/onboardingTour.logic";
 import english from "../../locales/messages/en.json";
 
 const frame = { width: 720, height: 600 };

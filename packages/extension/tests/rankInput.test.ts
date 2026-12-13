@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commitRank } from "../../popup-ui/src/primitives";
+import { commitRank } from "../../ui/src/primitives";
 
 describe("commitRank", () => {
   it("cancels empty, zero, and non-whole numbers", () => {

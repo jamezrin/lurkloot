@@ -4,7 +4,7 @@ import {
   blockTogglePatch,
   favouriteTogglePatch,
   moveFavourite,
-} from "../../popup-ui/src/categoryActions";
+} from "../../ui/src/categoryActions";
 
 const rust = { id: "263490", name: "Rust" };
 

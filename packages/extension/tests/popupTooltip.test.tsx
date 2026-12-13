@@ -4,8 +4,8 @@ import type React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ImageWithFallback } from "../../popup-ui/src/primitives";
-import { Tip, TooltipScope } from "../../popup-ui/src/tooltip";
+import { ImageWithFallback } from "../../ui/src/primitives";
+import { Tip, TooltipScope } from "../../ui/src/tooltip";
 
 let root: Root | undefined;
 

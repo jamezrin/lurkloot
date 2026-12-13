@@ -22,7 +22,7 @@ import {
   isDiagnosticsExportCurrent,
   isLatestActivityMutation,
   mergeActivityPages,
-} from "@lurkloot/popup-ui";
+} from "@lurkloot/ui";
 
 const at = "2026-07-14T12:00:00.000Z";
 

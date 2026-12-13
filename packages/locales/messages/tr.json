@@ -327,10 +327,10 @@
     "message": "Sekmesiz mod daha az sistem kaynağı kullanır."
   },
   "tipCli": {
-    "message": "Uzantı olmadan mı kullanmak istiyorsunuz? Docker tabanlı CLI sürümümüzü deneyin."
+    "message": "Uzantı olmadan mı kullanmak istersiniz? Lurkloot bir masaüstü uygulaması ve sunucular için bir CLI olarak da mevcut."
   },
   "tipCliAction": {
-    "message": "CLI rehberine git"
+    "message": "Seçenekleri karşılaştırın"
   },
   "tipFeedback": {
     "message": "Bir sorun mu var veya fikrinizi mi paylaşmak istiyorsunuz?"

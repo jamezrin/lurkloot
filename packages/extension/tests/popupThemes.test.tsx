@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
-import { ThemePicker, ThemeProvider } from "../../popup-ui/src/themes/appearance";
-import { normalizePreferences, resolveTheme, themes } from "../../popup-ui/src/themes/registry";
+import { createDemoPopupAdapter } from "@lurkloot/ui";
+import { ThemePicker, ThemeProvider } from "../../ui/src/themes/appearance";
+import { normalizePreferences, resolveTheme, themes } from "../../ui/src/themes/registry";
 
 it("accepts only built-in IDs for the right scheme and falls back independently", () => {
   expect(new Set(themes.map((theme) => theme.id)).size).toBe(themes.length);
@@ -124,7 +124,7 @@ it("themes only the element a host hands it, and leaves the document alone", asy
 });
 
 it("bundles a distinct scene for each new immersive theme and its picker sample", () => {
-  const base = "../popup-ui/src/themes/";
+  const base = "../ui/src/themes/";
   const css = readFileSync(base + "collection.css", "utf8");
   const collection = themes.filter((theme) => theme.decoration?.startsWith("scene-"));
   expect(collection).toHaveLength(14);

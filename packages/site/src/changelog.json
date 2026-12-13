@@ -1,5 +1,118 @@
 [
   {
+    "version": "2.0.0",
+    "changes": [
+      {
+        "kind": "new",
+        "text": "Lurkloot is now also a desktop app (beta) for Windows, macOS and Linux. It farms without a browser, has the extension's views plus sign-in for Twitch and Kick, keeps going from the tray and updates itself when you say so. The installers are not signed yet, so Windows and macOS warn you the first time. The macOS app is an untested beta: nobody has used it on a real Mac yet. Have a Mac? Help test it: github.com/jamezrin/lurkloot/issues/1284."
+      },
+      {
+        "kind": "new",
+        "text": "Firefox is now officially supported. Install Lurkloot from Firefox Add-ons, in desktop Firefox 140 or newer: addons.mozilla.org/firefox/addon/lurkloot. It updates on its own, like the Chrome version."
+      },
+      {
+        "kind": "new",
+        "text": "Twitch watch streaks are now kept in the background, so they no longer interrupt your drops or open a tab. The Watchlist has a new Streaks tab with the streaks you have on Twitch, Twitch's own count for each, and a history. Keep streaks on decides which ones are kept: the channels you pick, your Watchlist or all of them. The channels you already kept stay on. Watch streaks is gone from Watch-source priority, along with its budget, retry and tries settings. In the CLI, Twitch counting these streaks is not confirmed yet."
+      },
+      {
+        "kind": "new",
+        "text": "Open in tab, beside the Lurkloot name in the popup, opens Lurkloot in a full browser tab with wider layouts, such as Queue, Games and Completed on one page."
+      },
+      {
+        "kind": "new",
+        "text": "More than 25 new themes in Settings, from simple palettes such as Nord to full makeovers such as Night City and Overworld. Pick one for light and one for dark, and Lurkloot follows your system or stays on the one you choose."
+      },
+      {
+        "kind": "new",
+        "text": "A daily watch pause stops watching during the same hours every day. Rewards are still claimed."
+      },
+      {
+        "kind": "new",
+        "text": "Order by reward type, under Rewards to farm, lets you choose which rewards come first."
+      },
+      {
+        "kind": "new",
+        "text": "Alienware Arena points can be farmed from its Twitch extension. Turn it on under Extensions. It has not been tested over a full day yet."
+      },
+      {
+        "kind": "new",
+        "text": "Twitch's open reward campaigns that belong to a single game are now farmed too, such as the ones that give you a code to redeem. Lurkloot tells you when the code is ready."
+      },
+      {
+        "kind": "new",
+        "text": "The Kick daily streak shows your week, today's reward and your recharges."
+      },
+      {
+        "kind": "new",
+        "text": "Remove finished and expired campaigns from Completed for good, one by one or all at once."
+      },
+      {
+        "kind": "new",
+        "text": "A user guide, linked from the popup: lurkloot.jamezrin.com/guide."
+      },
+      {
+        "kind": "new",
+        "text": "The CLI is available as a standalone program that does not need Node. It can now farm Twitch extensions, claim channel points as soon as Twitch offers them when Twitch accepts its live connection, join Kick chat, keep your activity across restarts and export diagnostics."
+      },
+      {
+        "kind": "new",
+        "text": "lurkloot serve can let devices on your own network use its app without the access token. List them in LURKLOOT_SERVE_TRUSTED_NETWORKS. LURKLOOT_SERVE_INSECURE=1 turns the token off for everyone, for setups where something else controls who gets in."
+      },
+      {
+        "kind": "new",
+        "text": "The CLI and the desktop app can post alerts to Discord through a webhook."
+      },
+      {
+        "kind": "improved",
+        "text": "The popup opens faster and stays responsive with long campaign lists."
+      },
+      {
+        "kind": "improved",
+        "text": "Every live Watchlist channel shows a live badge, not just the one being watched."
+      },
+      {
+        "kind": "improved",
+        "text": "With Prefer followed and Watchlist channels on, Lurkloot also checks those channels directly, so it can farm a drop on one that Twitch or Kick does not show in the game's channel list."
+      },
+      {
+        "kind": "improved",
+        "text": "Game and campaign names stand out in Activity."
+      },
+      {
+        "kind": "improved",
+        "text": "The CLI reaches Kick through a new connection library. If it stops working for you, set \"transport\" to \"cycletls\" in config.json to use the old one."
+      },
+      {
+        "kind": "improved",
+        "text": "The popup has a link to support Lurkloot on Ko-fi, and an invitation you can dismiss for good."
+      },
+      {
+        "kind": "improved",
+        "text": "Lurkloot is now licensed under the GNU GPL, version 3 or later. Earlier versions stay available under Apache 2.0."
+      },
+      {
+        "kind": "fixed",
+        "text": "With Prefer followed and Watchlist channels on, a drop already being farmed moves to one of those channels when it goes live."
+      },
+      {
+        "kind": "fixed",
+        "text": "Twitch rewards you can earn once a day no longer wait behind campaigns that end sooner."
+      },
+      {
+        "kind": "fixed",
+        "text": "Lurkloot no longer keeps reopening Twitch or Kick tabs when the browser restarts it in the background."
+      },
+      {
+        "kind": "fixed",
+        "text": "Lurkloot no longer shows Paused while it starts up, and its toolbar icon no longer does when one platform is paused but the other is farming."
+      },
+      {
+        "kind": "fixed",
+        "text": "Fortnite is gone from Lurkloot because Twitch removed the Fortnite extension. Your settings are kept in case it returns, and its guide page stays up for reference."
+      }
+    ]
+  },
+  {
     "version": "1.25.0",
     "changes": [
       {

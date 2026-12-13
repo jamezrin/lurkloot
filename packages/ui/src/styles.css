@@ -13,7 +13,7 @@
   }
 }
 
-/* Scan the popup-ui components, and only them. Tailwind v4's automatic source
+/* Scan the @lurkloot/ui components, and only them. Tailwind v4's automatic source
    detection is rooted at the importing project, so when the landing page pulls
    this stylesheet in through its node_modules symlink the components fall
    outside the scanned tree (node_modules is excluded) and no utilities get

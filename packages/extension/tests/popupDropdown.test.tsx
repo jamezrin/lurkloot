@@ -4,7 +4,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Dropdown } from "../../popup-ui/src/dropdown";
+import { Dropdown } from "../../ui/src/dropdown";
 
 let root: Root | undefined;
 

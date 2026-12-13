@@ -9,12 +9,9 @@ import {
 } from "@lurkloot/shared/settings";
 import { translateFromCatalogs } from "@lurkloot/shared/i18n";
 import english from "../../locales/messages/en.json";
-import { I18nContext } from "../../popup-ui/src/context";
-import {
-  buildSettingsRegistry,
-  type SettingsChangeOptions,
-} from "../../popup-ui/src/settingsRegistry";
-import { filterSettingsTree } from "../../popup-ui/src/settingsSearch";
+import { I18nContext } from "../../ui/src/context";
+import { buildSettingsRegistry, type SettingsChangeOptions } from "../../ui/src/settingsRegistry";
+import { filterSettingsTree } from "../../ui/src/settingsSearch";
 import type { Platform } from "@lurkloot/shared/models";
 
 // These tests drive Fortnite as a second provider, so it is un-retired here.

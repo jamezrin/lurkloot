@@ -11,7 +11,7 @@ Lurkloot shows *Lurkloot has stopped working* when it has stopped itself to avoi
 
 *Repeated errors and no drop progress for a long time.* Something on Twitch or Kick probably changed, and this version of Lurkloot can no longer earn drops there.
 
-1. Check for an update. Chrome updates extensions on its own, but you can force it from your extensions page: turn on **Developer mode**, then click **Update**.
+1. Check for an update. Chrome updates extensions on its own, but you can force it from your extensions page: turn on **Developer mode**, then click **Update**. In the desktop app, choose **Restart to update** if the window shows it, or see [Updates](/guide/desktop/using#updates). For the CLI, get the latest release or Docker image.
 2. Check the [open issues](https://github.com/jamezrin/lurkloot/issues). Others may already have reported it.
 3. If no one has, click **Copy logs & open issue**. It copies the log and opens the bug report form.
 

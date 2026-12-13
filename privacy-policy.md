@@ -1,8 +1,8 @@
 # Lurkloot Privacy Policy
 
-Last updated: November 26, 2026
+Last updated: December 13, 2026
 
-Lurkloot does not send user data to the developer or analytics services, and does not sell user data. It contacts platforms and opt-in reward providers only to perform the requested farming actions.
+Lurkloot does not send user data to the developer or analytics services, and does not sell user data. It contacts platforms and opt-in reward providers only to perform the requested farming actions. The desktop app also checks GitHub for updates, and the command-line version and the desktop app can post to a Discord webhook the user adds.
 
 ## Local Storage
 
@@ -25,15 +25,21 @@ The one exception is **Settings → Export credentials**, which exists so the us
 
 ## Optional Twitch Reward Providers
 
-NoPixelV and Fortnite support are off by default. Enabling either requires an optional permission for its backend: `nopixel.streamingtoolsmith.com` for NoPixelV and `backend.p-n6412w7dsu.exmggames.com` for Fortnite. The extension contacts the enabled provider directly to check reward progress and perform earning actions. Fortnite takeovers require a separate opt-in, also off by default.
+NoPixelV and Alienware Arena support are off by default. Enabling either requires an optional permission for its site: `nopixel.streamingtoolsmith.com` for NoPixelV and `alienwarearena.com` for Alienware Arena. The extension contacts the enabled provider directly to check reward progress and perform earning actions. For Alienware Arena, it also reads Arena's public list of live streamers, without Arena cookies.
+
+Fortnite support is paused because Twitch removed the Fortnite extension. While it is paused, the extension does not contact Fortnite's service, even if the user had enabled it before.
 
 Twitch issues an extension-scoped viewer authorization for the selected channel. The extension sends that authorization to the corresponding provider, as the provider's normal Twitch client does. Depending on account linkage, the provider can identify the viewer and update its reward records. Twitch/Kick login cookies are not sent to these providers. Provider authorizations and vendor device/session properties remain in memory; they are never persisted, exported, logged or included in popup messages. Disabling a provider, revoking access or losing the Twitch session stops its transport.
 
 Lurkloot does not operate a relay or collect provider activity remotely. Each platform/provider handles requests under its own privacy policy.
 
-## Discord Notifications (CLI Only)
+## Desktop App Updates
 
-The browser extension never contacts Discord. The headless command-line version can post reward and "no drops left" alerts to a Discord channel, but only when the user adds a Discord webhook URL to its configuration or environment. Each message carries the alert's title and text (the reward, campaign or platform it is about) and the platform. A drop reward alert also carries the reward's image URL, the game and when the campaign ends; a Kick daily challenge alert carries the card's image URL but no game or campaign end; a "no drops left" alert carries no reward, image, game or campaign end. Nothing else is sent: no account names, credentials, settings or diagnostics. Discord's own privacy policy applies to messages it receives. The webhook URL, including its token, is sent to Discord as the address of each request, as any webhook requires. Otherwise it stays on the user's machine: it is left out of settings exports and diagnostic reports.
+The desktop app checks GitHub for a new version shortly after it starts and every few hours, and downloads an update from there only when the user chooses to install it. These requests carry no account details, settings or farming activity. As with any web request, GitHub sees the IP address they come from, and GitHub's own privacy policy applies. The user can turn the checks off in the app's tray menu. The portable Windows version does not check for updates.
+
+## Discord Notifications (CLI and Desktop App Only)
+
+The browser extension never contacts Discord. The headless command-line version, which the desktop app also runs, can post reward and "no drops left" alerts to a Discord channel, but only when the user adds a Discord webhook URL to its configuration or environment. Each message carries the alert's title and text (the reward, campaign or platform it is about) and the platform. A drop reward alert also carries the reward's image URL, the game and when the campaign ends; a Kick daily challenge alert carries the card's image URL but no game or campaign end; a "no drops left" alert carries no reward, image, game or campaign end. Nothing else is sent: no account names, credentials, settings or diagnostics. Discord's own privacy policy applies to messages it receives. The webhook URL, including its token, is sent to Discord as the address of each request, as any webhook requires. Otherwise it stays on the user's machine: it is left out of settings exports and diagnostic reports.
 
 ## Remote Code
 

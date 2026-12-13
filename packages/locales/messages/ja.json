@@ -327,10 +327,10 @@
     "message": "タブレスモードはリソースを抑え、必要なときだけミュートタブにフォールバックします。"
   },
   "tipCli": {
-    "message": "拡張機能なしで動かしたいですか？Lurkloot は Docker ベースの CLI でも利用できます。"
+    "message": "拡張機能を使わずに動かしたいですか？Lurkloot はデスクトップアプリとしても、サーバー向けの CLI としても利用できます。"
   },
   "tipCliAction": {
-    "message": "CLI ガイドを読む"
+    "message": "選択肢を比較する"
   },
   "tipFeedback": {
     "message": "バグやアイデアがありますか？"

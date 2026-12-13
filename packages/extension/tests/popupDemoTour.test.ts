@@ -1,6 +1,6 @@
 import { PLATFORMS } from "@lurkloot/shared/models";
 import { describe, expect, it } from "vitest";
-import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter } from "@lurkloot/ui";
 import type { ActivityPage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 
 const snapshot = (scenario?: "default" | "tour") =>

@@ -3,17 +3,17 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { COLLAPSED_SETTINGS_SECTIONS_KEY } from "../../popup-ui/src/constants";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import { scrollIntoPanel } from "../../popup-ui/src/primitives";
-import { SettingsView } from "../../popup-ui/src/settings";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { COLLAPSED_SETTINGS_SECTIONS_KEY } from "../../ui/src/constants";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { scrollIntoPanel } from "../../ui/src/primitives";
+import { SettingsView } from "../../ui/src/settings";
+import type { PopupAdapter } from "../../ui/src/types";
 
 // What the page looked like each time Settings scrolled to a target.
 let scrolls: { target: string | undefined; expanded: Record<string, boolean> }[] = [];
 
-vi.mock("../../popup-ui/src/primitives", async (load) => ({
-  ...(await load<typeof import("../../popup-ui/src/primitives")>()),
+vi.mock("../../ui/src/primitives", async (load) => ({
+  ...(await load<typeof import("../../ui/src/primitives")>()),
   scrollIntoPanel: vi.fn((element?: Element | null) => {
     scrolls.push({ target: element?.id, expanded: expandedSections() });
   }),

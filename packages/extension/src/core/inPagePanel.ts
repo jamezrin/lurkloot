@@ -9,7 +9,7 @@ import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 //
 // This module must stay dependency-free. WXT builds content scripts as a single
 // IIFE bundle (`formats: ["iife"]` in getLibModeConfig), which forces Rollup's
-// inlineDynamicImports, so anything imported here — React, @lurkloot/popup-ui,
+// inlineDynamicImports, so anything imported here — React, @lurkloot/ui,
 // Tailwind — ships on every twitch.tv and kick.com page load whether or not the
 // panel is ever opened. Rendering the popup in the content script cost 1.2 MB
 // per platform; behind the iframe this bundle stays in single-digit kilobytes.

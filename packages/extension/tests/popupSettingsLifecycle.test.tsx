@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/popup-ui";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 
 // The rail is the popup's navigation: every destination is a button carrying
 // its view id, which keeps these tests independent of the nav copy.

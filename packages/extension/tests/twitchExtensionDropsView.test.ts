@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { TwitchExtensionDrops } from "../../popup-ui/src/twitchExtensions";
+import { TwitchExtensionDrops } from "../../ui/src/twitchExtensions";
 
 describe("Twitch extension drops view", () => {
   // #727: an identity-blocked provider releases the lane, so it is usually not

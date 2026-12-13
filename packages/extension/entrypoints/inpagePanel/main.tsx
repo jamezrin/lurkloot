@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { Popup } from "@lurkloot/popup-ui";
-import "@lurkloot/popup-ui/fonts.css";
-import "@lurkloot/popup-ui/styles.css";
+import { Popup } from "@lurkloot/ui";
+import "@lurkloot/ui/fonts.css";
+import "@lurkloot/ui/styles.css";
 import { createInPagePanelAdapter } from "../../src/core/inPagePanelAdapter";
 
 // Stage 2 of the in-page panel: the popup UI as its own extension document,

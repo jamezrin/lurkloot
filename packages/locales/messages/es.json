@@ -327,10 +327,10 @@
     "message": "El modo sin pestañas usa menos recursos y recurre a una pestaña silenciada cuando hace falta."
   },
   "tipCli": {
-    "message": "¿Prefieres no usar una extensión? Lurkloot también ofrece una CLI para Docker."
+    "message": "¿Prefieres no usar una extensión? Lurkloot también es una aplicación de escritorio y una CLI para servidores."
   },
   "tipCliAction": {
-    "message": "Ver guía de la CLI"
+    "message": "Comparar las opciones"
   },
   "tipFeedback": {
     "message": "¿Encontraste un error o tienes una idea?"

@@ -4,10 +4,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WatchPauseSchedule } from "@lurkloot/shared/watchPauseSchedule";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import type { PopupAdapter } from "../../popup-ui/src/types";
-import { WatchPauseScheduleSettings } from "../../popup-ui/src/watchPauseSettings";
-import { automationPresentation } from "../../popup-ui/src/automationStatus";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import type { PopupAdapter } from "../../ui/src/types";
+import { WatchPauseScheduleSettings } from "../../ui/src/watchPauseSettings";
+import { automationPresentation } from "../../ui/src/automationStatus";
 import en from "../../locales/messages/en.json";
 
 const messages = en as Record<string, { message: string }>;
