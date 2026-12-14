@@ -46,23 +46,40 @@ async function namesIn(directory: string): Promise<string[]> {
   }
 }
 
-// Puts every document in an account's folder on the disk, then the folders that
-// lead to them. Not every platform can sync a folder, so that may fail.
-async function flushAccount(folder: string): Promise<void> {
-  const sync = async (path: string, flags: string) => {
-    const file = await open(path, flags);
-    try {
-      await file.sync();
-    } finally {
-      await file.close();
-    }
+async function sync(path: string, flags: string): Promise<void> {
+  const file = await open(path, flags);
+  try {
+    await file.sync();
+  } finally {
+    await file.close();
+  }
+}
+
+// Puts the names in a folder on the disk. Not every platform can do that.
+async function syncFolder(folder: string): Promise<void> {
+  await sync(folder, "r").catch(() => undefined);
+}
+
+// A document that survives a power cut once its write resolves.
+function durableDocument(path: string): DocumentStore {
+  return {
+    ...jsonDocument(path),
+    async write(value) {
+      await writeJsonAtomically(path, value, 0o600, 0, undefined, true);
+      await syncFolder(dirname(path));
+    },
   };
+}
+
+// Puts every document in an account's folder on the disk, then the folders that
+// lead to them.
+async function flushAccount(folder: string): Promise<void> {
   for (const name of await namesIn(folder)) {
     // Windows syncs only a file that is open for writing.
     if (name.endsWith(".json")) await sync(join(folder, name), "r+");
   }
   for (const directory of [folder, dirname(folder), dirname(dirname(folder))])
-    await sync(directory, "r").catch(() => undefined);
+    await syncFolder(directory);
 }
 
 export function openJsonStorage(path: string, configPath: string): RuntimeDocuments {
@@ -73,7 +90,7 @@ export function openJsonStorage(path: string, configPath: string): RuntimeDocume
     activity: jsonDocument(stateSidecarPath(path, "activity")),
     diagnostics: jsonDocument(stateSidecarPath(path, "diagnostics")),
     preferences: jsonDocument(`${configPath}.preferences.json`),
-    pausedAccounts: jsonDocument(stateSidecarPath(path, "paused-accounts")),
+    pausedAccounts: durableDocument(stateSidecarPath(path, "paused-accounts")),
     lane: laneDocument(path),
     account(id) {
       const file = (name: string) => join(accounts, id, `${name}.json`);

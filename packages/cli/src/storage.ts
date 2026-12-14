@@ -131,13 +131,16 @@ export async function readJsonSidecar(
 // previous file intact instead of a truncated one. Each write uses its own
 // temporary file, so concurrent writes never interleave; the last rename wins.
 // Resolves with the text written and the written file's stats, taken before
-// the rename, which keeps the inode, size and modification time.
+// the rename, which keeps the inode, size and modification time. With `synced`
+// the text is on the disk before the rename, so a power cut cannot leave the
+// name with an empty file. The folder is the caller's to sync.
 export async function writeJsonAtomically(
   path: string,
   value: unknown,
   mode?: number,
   indent = 2,
   maxBytes?: number,
+  synced = false,
 ): Promise<{ text: string; info: BigIntStats }> {
   const directory = dirname(path);
   await mkdir(directory, { recursive: true });
@@ -150,6 +153,7 @@ export async function writeJsonAtomically(
     let info: BigIntStats;
     try {
       await file.writeFile(text, "utf8");
+      if (synced) await file.sync();
       info = await file.stat({ bigint: true });
     } finally {
       await file.close();

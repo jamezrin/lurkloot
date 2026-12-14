@@ -42,7 +42,8 @@ export interface RuntimeDocuments {
   activity: DocumentStore;
   diagnostics: DocumentStore;
   preferences: DocumentStore;
-  // The accounts Pause all paused (runtime/pauseAll.ts).
+  // The accounts Pause all paused (runtime/pauseAll.ts). A write of these
+  // survives a power cut once it resolves.
   pausedAccounts: DocumentStore;
   lane: DocumentStore;
   account(id: string): RawAccountDocuments;
