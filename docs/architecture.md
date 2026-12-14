@@ -1168,9 +1168,9 @@ username.
 
 `--account`, and every list of accounts a command prints, leaves out the placeholder of a platform with no
 account. Commands use it only where they worked before the first sign-in: `discover` without
-`--account` looks at that platform without a sign-in, `config export` and `config import` without
-`--account` use the settings its first account will have, and the config's entry for it is not
-reported as unknown. `diagnostics export` covers it when `run` or `serve` has stored anything for it
+`--account` looks at that platform without a sign-in, `config export` and `config import` treat it
+as an account, named or not, since `config.json` can have its settings already, and the config's
+entry for it is not reported as unknown. `diagnostics export` covers it when `run` or `serve` has stored anything for it
 (`packages/cli/tests/{config,settingsTransfer}.test.ts`).
 
 `auth remove <id>` drops the account's record first and then deletes its documents

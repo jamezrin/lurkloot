@@ -133,10 +133,10 @@ describe("discover", () => {
         logger,
         createTransport,
       });
-    await discover(ACCOUNTS);
+    expect(await discover(ACCOUNTS)).toBe(true);
     expect(createTransport.mock.calls.map(([{ id }]) => id)).toEqual(["twitch-2"]);
     lines.length = 0;
-    await discover(ACCOUNTS.map((each) => ({ ...each, userId: "42" })));
+    expect(await discover(ACCOUNTS.map((each) => ({ ...each, userId: "42" })))).toBe(false);
     expect(createTransport).toHaveBeenCalledOnce();
     expect(lines).toEqual([["twitch-2", expect.stringContaining("the same user as twitch")]]);
   });

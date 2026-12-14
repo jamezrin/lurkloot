@@ -333,8 +333,7 @@ half of the account's platform. Without `--account`, an account's file goes to t
 account.
 
 Without `--account`, both commands also work before the first sign-in: a platform with no account
-uses the settings its first account will have. `--account` takes only an account that `auth status`
-lists.
+uses the settings its first account will have, and `--account` also takes that account's id.
 
 An import keeps the comments of `config.json`, as any [save](#config) does, and the entries of other
 accounts. Neither command handles [notification channels](#discord-notifications): an export leaves

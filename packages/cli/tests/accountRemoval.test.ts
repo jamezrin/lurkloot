@@ -38,18 +38,25 @@ describe("removeAccountEverywhere", () => {
     expect(notes.map(({ message }) => message)).toEqual(["data gone", "settings gone"]);
   });
 
-  it("turns what could not be deleted into notes, and goes on", async () => {
+  it.each([
+    ["rejects", (message: string) => () => Promise.reject(new Error(message))],
+    [
+      "throws",
+      (message: string) => () => {
+        throw new Error(message);
+      },
+    ],
+  ])("turns a deletion that %s into a note, and goes on", async (_name, failing) => {
     const notes = await removeAccountEverywhere({
       authDir: dir,
       id: "twitch",
-      deleteData: () => Promise.reject(new Error("disk")),
-      deleteSettings: () => Promise.reject(new Error("read-only")),
+      deleteData: failing("disk"),
+      deleteSettings: failing("read-only"),
     });
     expect(ids()).toEqual(["kick"]);
-    expect(notes.map(({ level }) => level)).toEqual(["info", "warn", "warn"]);
-    expect(notes[0].message).toBe("Removed the account twitch");
-    expect(notes[1].message).toContain("Could not delete the stored data of twitch: disk");
-    expect(notes[2].message).toContain("Could not delete the settings of twitch: read-only");
+    expect(notes.map(({ level }) => level)).toEqual(["warn", "warn"]);
+    expect(notes[0].message).toContain("Could not delete the stored data of twitch: disk");
+    expect(notes[1].message).toContain("Could not delete the settings of twitch: read-only");
   });
 
   it.each([
