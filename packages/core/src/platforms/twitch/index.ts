@@ -591,7 +591,7 @@ interface TwitchStreamInfoData {
 type StreamUser = NonNullable<TwitchStreamInfoData["user"]>;
 
 class StreamObservations {
-  private readonly entries = new Map<string, { user: StreamUser; at: number }>();
+  private readonly entries = new Map<string, { user: StreamUser; at: number; ttl: number }>();
   generation = 0;
 
   invalidate(channelId: string): void {
@@ -605,7 +605,7 @@ class StreamObservations {
     const entry = this.entries.get(candidate.username.toLowerCase());
     if (!entry || (candidate.channelId && entry.user.id !== candidate.channelId)) return;
     const age = Date.now() - entry.at;
-    if (age >= 0 && age < (entry.user.stream ? 30_000 : 60_000)) return entry.user;
+    if (age >= 0 && age < entry.ttl) return entry.user;
   }
 
   remember(candidate: ChannelCandidate, user: StreamUser, generation: number, at: number): void {
@@ -617,10 +617,19 @@ class StreamObservations {
     )
       return;
     const login = candidate.username.toLowerCase();
-    if ((this.entries.get(login)?.at ?? -1) > at) return;
+    const previous = this.entries.get(login);
+    if (previous && previous.at > at) return;
+    // Phase the first offline reads across three minute-spaced scans. Reapplying
+    // the short lifetimes on every refresh would synchronize the groups again.
+    const continuingOffline = previous?.user.id === user.id && previous.user.stream === null;
+    const ttl = user.stream
+      ? 30_000
+      : continuingOffline
+        ? 150_000
+        : 30_000 + freshnessSpread(user.id, 3) * 60_000;
     this.entries.delete(login);
     if (this.entries.size >= 8192) this.entries.delete(this.entries.keys().next().value!);
-    this.entries.set(login, { user, at });
+    this.entries.set(login, { user, at, ttl });
   }
 }
 
@@ -749,21 +758,18 @@ export interface TwitchAvailabilityRequestIdentity {
   generation: number;
 }
 
-// Deterministic per-campaign offset in [0, CAMPAIGN_DETAILS_FRESH_SPREAD_MS).
-// Deterministic rather than random so a campaign keeps its slot across ticks
-// and the same id always lands in the same place, which is what makes the
-// spread testable.
-function campaignDetailsFreshnessSpread(dropID: string): number {
+// Keep each id in a stable slot across discovery passes.
+function freshnessSpread(id: string, slots: number): number {
   // FNV-1a. A plain rolling sum reduced modulo a decimal constant collapses
   // here: campaign ids share long prefixes and differ only in their last
   // characters, which such a hash barely moves, so nearly every campaign lands
   // in the same slot and the spread does nothing.
   let hash = 0x811c9dc5;
-  for (let index = 0; index < dropID.length; index += 1) {
-    hash ^= dropID.charCodeAt(index);
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index);
     hash = Math.imul(hash, 0x01000193);
   }
-  return (hash >>> 0) % CAMPAIGN_DETAILS_FRESH_SPREAD_MS;
+  return (hash >>> 0) % slots;
 }
 
 export class TwitchDiscoveryState {
@@ -973,7 +979,10 @@ export class TwitchDiscoveryState {
     this.campaignDetailsByDropId.set(dropID, {
       campaign,
       dashboardStatus: status,
-      freshUntil: now + CAMPAIGN_DETAILS_FRESH_TTL_MS + campaignDetailsFreshnessSpread(dropID),
+      freshUntil:
+        now
+        + CAMPAIGN_DETAILS_FRESH_TTL_MS
+        + freshnessSpread(dropID, CAMPAIGN_DETAILS_FRESH_SPREAD_MS),
       expiresAt: now + DISCOVERY_RETENTION_TTL_MS,
     });
     return true;

@@ -117,6 +117,39 @@ describe("twitch campaign availability trust (#400)", () => {
     }
   });
 
+  it("spreads the first offline expiry over three scans and keeps each refresh for 150 seconds", async () => {
+    const operations: string[] = [];
+    const adapter = twitchAdapter(
+      recordingFetcher(operations, (_, entry) => ({
+        data: { user: { id: (entry.variables as { channel: string }).channel, stream: null } },
+      })),
+    );
+    const candidates = Array.from({ length: 120 }, (_, i) => aclCandidate("offline-" + i));
+    const check = async () => {
+      operations.length = 0;
+      await adapter.selectCandidateChannel(candidates, CAMPAIGN);
+      return operations.length;
+    };
+    vi.useFakeTimers();
+    try {
+      expect(await check()).toBe(120);
+      const groups: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        vi.advanceTimersByTime(60_000);
+        groups.push(await check());
+      }
+      expect(groups.slice(0, 3)).toEqual(groups.slice(3));
+      expect(groups.slice(0, 3).reduce((a, b) => a + b, 0)).toBe(120);
+      for (const size of groups) expect(size).toBeGreaterThan(20);
+      vi.advanceTimersByTime(29_999);
+      expect(await check()).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(await check()).toBe(groups[0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("preserves order when a cached offline ACL channel precedes a fresh live one", async () => {
     const operations: string[] = [];
     const adapter = twitchAdapter(
