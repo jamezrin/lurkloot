@@ -189,7 +189,9 @@ function namedAccount(
 ): Account | undefined {
   assertAccountsReadable(authDir);
   if (argv.account === undefined) return undefined;
-  const id = String(argv.account);
+  if (typeof argv.account !== "string" || argv.account === "")
+    throw new Error("--account needs one account id");
+  const id = argv.account;
   const { accounts } = readAccounts(authDir);
   const account = accounts.find((known) => known.id === id);
   if (!account) throw new Error(unknownAccountMessage(id, accounts));
@@ -794,11 +796,11 @@ const authRemoveCommand: CommandModule = {
   handler: failingPlainly(async (argv) => {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
+    const state = statePath(argv.state as string | undefined, config);
     const notes = await removeAccountEverywhere({
       authDir: config.authDir,
       id: String(argv.id),
-      deleteData: (id) =>
-        deleteStoredData(config, statePath(argv.state as string | undefined, config), id),
+      deleteData: (id) => deleteStoredData(config, state, id),
       deleteSettings: (id) => deleteConfigSettings(config, id),
     });
     for (const { level, message } of notes) logger[level](message, "auth");

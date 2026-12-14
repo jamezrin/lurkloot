@@ -11,8 +11,9 @@ import { formatDiscoveredCampaign } from "./status";
 
 // `lurkloot discover`: one discovery pass per account, one after another, with
 // each account's lines logged under its id. One that repeats another is left
-// out, as `run` leaves it out, also when it is the one named. Resolves with whether every account could try; a
-// pass that finds nothing or is refused is only logged.
+// out, as `run` leaves it out. Resolves with whether every account could try,
+// and the one named, if any, did. A pass that finds nothing or is refused is
+// only logged.
 export async function discoverAccounts(options: {
   accounts: readonly Account[];
   // Covers this account only.
@@ -30,6 +31,7 @@ export async function discoverAccounts(options: {
     const older = repeated.get(id);
     if (older !== undefined) {
       logger.warn(describeRepeated(id, older), id);
+      if (id === options.accountId) complete = false;
       continue;
     }
     const settings = composeAccountSettings(options.settings, account);

@@ -824,7 +824,7 @@ describe("auth commands", () => {
       expect(discover.stderr).toContain(`[${id}] disabled in config`);
     expect(discover.stderr.match(left)).toHaveLength(1);
     const named = runCli(configPath, ["discover", "--account", "twitch-3"], env);
-    expect(named.status, named.stderr).toBe(0);
+    expect(named.status, named.stderr).toBe(1);
     expect(named.stderr.match(left)).toHaveLength(1);
 
     // Without the variable, so that it waits for no second engine.
@@ -1672,10 +1672,11 @@ describe("settings commands", () => {
     addSecondTwitch();
     write({ accounts: { twitch: { watchlistChannels: ["owl"] }, kick: { enabled: false } } });
     // Nobody signed in to `kick` yet.
-    expect(refused(["config", "export"]).trim()).toMatch(/: twitch, twitch-2$/);
-    expect(refused(["config", "export", "--account", "kick"])).toContain(
-      "There is no account kick. The accounts are: twitch, twitch-2",
-    );
+    expect(refused(["config", "export"]).trim()).toMatch(/: twitch, twitch-2, kick$/);
+    expect(JSON.parse(run(["config", "export", "--account", "kick"]).stdout)).toMatchObject({
+      platform: "kick",
+      settings: { enabled: false },
+    });
     signIn(authDir, { kick: { sessionToken: "c" } });
     expect(refused(["config", "export"])).toContain("twitch, twitch-2, kick");
     expect(refused(["config", "export", "--account", "kick-2"])).toContain(

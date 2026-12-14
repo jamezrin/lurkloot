@@ -56,24 +56,19 @@ export async function removeAccountEverywhere({
     );
   // First, so no failure below leaves the account signed in.
   await retryWhileLocked(() => removeAccount(authDir, id));
+  // Either may also throw before it returns a promise.
+  const attempt = async (what: string, deleting: typeof deleteData): Promise<RemovalNote[]> => {
+    try {
+      return await deleting(id);
+    } catch (error) {
+      return [
+        { level: "warn", message: `Could not delete the ${what} of ${id}: ${errorMessage(error)}` },
+      ];
+    }
+  };
   return [
-    ...(await deleteData(id).catch((error) => dataNotDeleted(id, error))),
-    ...(await deleteSettings(id).catch((error): RemovalNote[] => [
-      {
-        level: "warn",
-        message: `Could not delete the settings of ${id}: ${errorMessage(error)}`,
-      },
-    ])),
-  ];
-}
-
-function dataNotDeleted(id: string, error: unknown): RemovalNote[] {
-  return [
-    { level: "info", message: `Removed the account ${id}` },
-    {
-      level: "warn",
-      message: `Could not delete the stored data of ${id}: ${errorMessage(error)}. Lurkloot deletes it when it next runs with this state file`,
-    },
+    ...(await attempt("stored data", deleteData)),
+    ...(await attempt("settings", deleteSettings)),
   ];
 }
 
@@ -92,7 +87,13 @@ export async function deleteStoredData(
           : `Removed the account ${id}; there was no stored data for it beside ${path}`,
       },
     ],
-    (error) => dataNotDeleted(id, error),
+    (error): RemovalNote[] => [
+      { level: "info", message: `Removed the account ${id}` },
+      {
+        level: "warn",
+        message: `Could not delete the stored data of ${id}: ${errorMessage(error)}. Lurkloot deletes it when it next runs with this state file`,
+      },
+    ],
   );
   const platform = platformOf(id);
   // Only the accounts `twitch` and `kick` were ever in them.

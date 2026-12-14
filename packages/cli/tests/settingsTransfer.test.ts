@@ -131,20 +131,20 @@ describe("exportSettings", () => {
     expect(message).toContain("--account");
   });
 
-  it("never names or takes a platform's placeholder", () => {
+  it("covers the settings of a platform with no account yet, also by name", () => {
     const accounts = [
       { id: "twitch", platform: "twitch" as const },
       { id: "kick", platform: "kick" as const, placeholder: true as const },
     ];
     const differing = documentOf({ twitch: { autoClaim: false } });
-    expect(failure(() => exportSettings(differing, accounts))).toMatch(/are: twitch$/);
-    expect(failure(() => exportSettings(differing, accounts, "kick"))).toBe(
-      "There is no account kick. The accounts are: twitch",
-    );
+    expect(failure(() => exportSettings(differing, accounts))).toMatch(/are: twitch, kick$/);
+    expect(exportSettings(differing, accounts, "kick")).toMatchObject({ platform: "kick" });
     const nobody = accounts.map((account) => ({ ...account, placeholder: true as const }));
-    expect(failure(() => exportSettings(differing, nobody))).toMatch(/Sign in first/);
-    expect(failure(() => exportSettings(differing, nobody, "kick"))).toBe(
-      "There is no account kick: there are no accounts",
+    expect(exportSettings(differing, nobody, "twitch")).toMatchObject({
+      settings: { autoClaim: false },
+    });
+    expect(failure(() => exportSettings(differing, nobody, "kick-2"))).toContain(
+      "no account kick-2",
     );
     // Settings can be there before the first sign-in.
     const before = importSettings(emptyDocument(), nobody, accountFile("kick", { enabled: false }));
