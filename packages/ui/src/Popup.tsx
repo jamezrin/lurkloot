@@ -6,12 +6,14 @@ import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
 import { RotateCcw } from "lucide-react";
 import type {
+  AccountKeys,
   ActivityPage,
   ActivitySessionsPage,
   CategorySearchResult,
   CliCredentialBlob,
   DiagnosticsExport,
   RewardLaneSelection,
+  RuntimeMessage,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
@@ -39,6 +41,7 @@ import { buildFailureReport } from "@lurkloot/shared/failureReport";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
 import {
   settingsOf,
+  showsSameAccounts,
   storedSettings,
   type StoredSettings,
   withSettingsEdit,
@@ -495,7 +498,9 @@ export function PopupFrame({
   // that fails takes back only what it did not store. Each edit keeps the
   // platform it was made on, since by then another one may be on screen.
   const committedSettingsRef = useRef<StoredSettings | null>(null);
-  const pendingSettingsEditsRef = useRef<{ patch: SettingsPatch; platform: Platform }[]>([]);
+  const pendingSettingsEditsRef = useRef<
+    { patch: SettingsPatch; platform: Platform; madeFor: AccountKeys | undefined }[]
+  >([]);
   const settingsSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const snapshotRequestGenerationRef = useRef(0);
   const activityRequestScopeRef = useRef(createActivityRequestScope(platform));
@@ -578,7 +583,7 @@ export function PopupFrame({
   function adoptCommittedSettings(committed: StoredSettings): StoredSettings {
     committedSettingsRef.current = committed;
     const stored = pendingSettingsEditsRef.current.reduce(
-      (current, edit) => withSettingsEdit(current, edit.patch, edit.platform),
+      (current, edit) => withSettingsEdit(current, edit.patch, edit.platform, edit.madeFor),
       committed,
     );
     settingsRef.current = stored;
@@ -593,9 +598,52 @@ export function PopupFrame({
     return { ...nextSnapshot, ...adoptCommittedSettings(mergedSettingsOf(nextSnapshot)) };
   }
 
-  function snapshotPreservingLocalSettings(nextSnapshot: RuntimeSnapshot): RuntimeSnapshot {
-    if (!settingsRef.current) return snapshotWithMergedSettings(nextSnapshot);
-    return { ...nextSnapshot, ...settingsRef.current };
+  // Keeps the settings held here, which may be ahead of what storage has. Those
+  // of an account that is gone are not kept: an edit of them would be one of the
+  // new account's.
+  function snapshotPreservingLocalSettings(
+    nextSnapshot: RuntimeSnapshot,
+    local = settingsRef.current,
+  ): RuntimeSnapshot {
+    if (!local || !showsSameAccounts(local, nextSnapshot))
+      return snapshotWithMergedSettings(nextSnapshot);
+    return { ...nextSnapshot, ...local };
+  }
+
+  // Asks for a snapshot and shows it, unless something newer came meanwhile. A
+  // failed one keeps the last good snapshot; the next poll retries.
+  function pollSnapshot(): void {
+    const generation = snapshotRequestGenerationRef.current;
+    void adapter.send<RuntimeSnapshot>({ type: "getSnapshot" }).then(
+      (nextSnapshot) => {
+        if (generation !== snapshotRequestGenerationRef.current) return;
+        // Keep the locally-held settings rather than the refreshed ones so an
+        // in-flight edit is never clobbered mid-typing. The tradeoff: a setting
+        // changed by the background (e.g. startup auto-pausing `running`) is not
+        // reflected until the popup is reopened.
+        setSnapshot((current) => {
+          if (!current) return snapshotPreservingLocalSettings(nextSnapshot);
+          const local = storedSettings(current);
+          settingsRef.current = local;
+          return snapshotPreservingLocalSettings(nextSnapshot, local);
+        });
+      },
+      () => undefined,
+    );
+  }
+
+  // Sends a message that changes something, for the accounts on screen. Where
+  // the host names them, one may be gone by now, and the change fails; what there
+  // is instead shows at once.
+  async function sendChange<T>(message: RuntimeMessage): Promise<T> {
+    const shown = snapshot?.accountKeys;
+    if (!shown) return adapter.send<T>(message);
+    try {
+      return await adapter.send<T>(message, shown);
+    } catch (error) {
+      pollSnapshot();
+      throw error;
+    }
   }
 
   const previewPlatform = variantShowsPopup(initialVariant) ? initialVariant.platform : "twitch";
@@ -873,8 +921,7 @@ export function PopupFrame({
     invalidateActivityRequests();
     setClearingActivity(true);
     setClearActivityFailed(false);
-    void adapter
-      .send<void>({ type: "clearActivity" })
+    void sendChange<void>({ type: "clearActivity" })
       .then(() => {
         activityClearInFlightRef.current = false;
         invalidateActivityRequests();
@@ -909,27 +956,7 @@ export function PopupFrame({
   // background scheduler ticks are reflected without needing a manual refresh.
   useEffect(() => {
     if (preview) return;
-    const interval = setInterval(() => {
-      const generation = snapshotRequestGenerationRef.current;
-      void adapter.send<RuntimeSnapshot>({ type: "getSnapshot" }).then(
-        (nextSnapshot) => {
-          if (generation !== snapshotRequestGenerationRef.current) return;
-          // Keep the locally-held settings rather than the refreshed ones so an
-          // in-flight edit is never clobbered mid-typing. The tradeoff: a setting
-          // changed by the background (e.g. startup auto-pausing `running`) is not
-          // reflected until the popup is reopened.
-          setSnapshot((current) => {
-            if (current) {
-              const local = storedSettings(current);
-              settingsRef.current = local;
-              return { ...nextSnapshot, ...local };
-            }
-            return snapshotPreservingLocalSettings(nextSnapshot);
-          });
-        },
-        () => undefined,
-      ); // a failed poll keeps the last good snapshot; the next one retries
-    }, 5000);
+    const interval = setInterval(pollSnapshot, 5000);
     return () => clearInterval(interval);
   }, [adapter, preview]);
 
@@ -1086,7 +1113,11 @@ export function PopupFrame({
     provider: TwitchExtensionProviderId,
     enabled: boolean,
   ): Promise<boolean> {
-    const result = await changeTwitchExtensionEnabled(adapter, provider, enabled);
+    const result = await changeTwitchExtensionEnabled(
+      { ...adapter, send: sendChange },
+      provider,
+      enabled,
+    );
     if (enabled && !result) return false;
     // The background has committed the setting; show it now. The follow-up
     // tick can take tens of seconds, and the poll never refreshes settings, so
@@ -1096,6 +1127,7 @@ export function PopupFrame({
         committedSettingsRef.current ?? storedSettings(snapshot!),
         { twitchExtensions: { [provider]: { enabled: result } } } as SettingsPatch,
         "twitch",
+        snapshot!.accountKeys,
       ),
     );
     setSnapshot((current) => (current ? { ...current, ...nextSettings } : current));
@@ -1111,19 +1143,21 @@ export function PopupFrame({
   }
 
   // Where accounts have their own settings, the edit is for the account on
-  // screen now, whichever is there when the queued save runs.
+  // screen now, whichever is there when the queued save runs. If it is gone by
+  // then, the host refuses the save.
   async function updateSettings(
     patch: SettingsPatch,
     options?: { tickAfterSave?: boolean; tickAfterSavePlatforms?: Platform[] },
   ): Promise<void> {
     if (!snapshot) return;
     const settingsPatch = patch;
-    const edit = { patch: settingsPatch, platform };
+    const madeFor = snapshot.accountKeys;
+    const edit = { patch: settingsPatch, platform, madeFor };
     const shown = settingsRef.current ?? storedSettings(snapshot);
     const perAccount = shown.accountSettings !== undefined;
     committedSettingsRef.current ??= shown;
     pendingSettingsEditsRef.current = [...pendingSettingsEditsRef.current, edit];
-    const nextSettings = withSettingsEdit(shown, settingsPatch, platform);
+    const nextSettings = withSettingsEdit(shown, settingsPatch, platform, madeFor);
     settingsRef.current = nextSettings;
     setSnapshot((current) => (current ? { ...current, ...nextSettings } : current));
     const save = settingsSaveQueue.current
@@ -1132,13 +1166,16 @@ export function PopupFrame({
         let saved: RuntimeSnapshot | undefined;
         let failure: { error: unknown } | undefined;
         try {
-          saved = await adapter.send<RuntimeSnapshot>({
+          const message: RuntimeMessage = {
             type: "saveSettings",
             settingsPatch,
             tickAfterSave: options?.tickAfterSave,
             tickAfterSavePlatforms: options?.tickAfterSavePlatforms,
             ...(perAccount ? { accountPlatform: platform } : {}),
-          });
+          };
+          saved = await (madeFor
+            ? adapter.send<RuntimeSnapshot>(message, madeFor)
+            : adapter.send<RuntimeSnapshot>(message));
         } catch (error) {
           failure = { error };
           // A failed save may still have stored the edit: the background saves
@@ -1172,7 +1209,7 @@ export function PopupFrame({
     try {
       setSnapshot(
         snapshotWithMergedSettings(
-          await adapter.send<RuntimeSnapshot>({
+          await sendChange<RuntimeSnapshot>({
             type: "setAutomation",
             platform: pendingPlatform,
             enabled,
@@ -1197,7 +1234,7 @@ export function PopupFrame({
     try {
       setSnapshot(
         snapshotWithMergedSettings(
-          await adapter.send<RuntimeSnapshot>({
+          await sendChange<RuntimeSnapshot>({
             type: "resumeAfterManualClose",
             platform: resumingPlatform,
           }),
@@ -1212,7 +1249,7 @@ export function PopupFrame({
   // the list before the removal, so its answer is dropped.
   async function removeCompletedCampaigns(campaignIds: string[]): Promise<void> {
     try {
-      const next = await adapter.send<RuntimeSnapshot>({
+      const next = await sendChange<RuntimeSnapshot>({
         type: "removeCompletedCampaigns",
         platform,
         campaignIds,
@@ -1348,14 +1385,13 @@ export function PopupFrame({
     const pick: PendingRewardLane = { platform, campaignId, track, lane, requestId };
     setPendingRewardLanes((current) => ({ ...current, [key]: pick }));
     setFailedRewardLanes((current) => withoutKey(current, key));
-    void adapter
-      .send<RewardLaneSelection | undefined>({
-        type: "selectRewardLane",
-        platform,
-        campaignId,
-        track,
-        lane,
-      })
+    void sendChange<RewardLaneSelection | undefined>({
+      type: "selectRewardLane",
+      platform,
+      campaignId,
+      track,
+      lane,
+    })
       .then(
         // A host that answers with no verdict took the pick.
         (reply) => reply?.selected !== false,
@@ -1942,7 +1978,11 @@ export function PopupFrame({
             showSubscriptionChoice={subscriptionChoice}
             viewedAccount={
               hostCapabilities.accountSettings
-                ? { platform, login: snapshot.state.authHealth[platform].login }
+                ? {
+                    platform,
+                    login: snapshot.state.authHealth[platform].login,
+                    key: snapshot.accountKeys?.[platform],
+                  }
                 : undefined
             }
             platformSwitch={platformSwitch.available ? platformSwitch : undefined}
@@ -2085,8 +2125,7 @@ export function PopupFrame({
               })
             }
             onDismiss={() => {
-              void adapter
-                .send({ type: "dismissCriticalFailure", platform })
+              void sendChange({ type: "dismissCriticalFailure", platform })
                 .then(() => refreshNow())
                 .catch(() => undefined);
             }}

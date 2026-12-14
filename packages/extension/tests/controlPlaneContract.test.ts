@@ -39,7 +39,9 @@ describe("control plane contract", () => {
   it("keeps the app's account fields out of the extension, the engine and the CLI", () => {
     const users = ["extension/entrypoints", "extension/src", "core/src", "cli/src"]
       .flatMap((dir) => sources(join(packagesDir, dir)))
-      .filter((file) => /\b(accountPlatform|accountSettings)\b/.test(readFileSync(file, "utf8")));
+      .filter((file) =>
+        /\b(accountPlatform|accountSettings|accountKeys)\b/.test(readFileSync(file, "utf8")),
+      );
     expect(users).toEqual([]);
   });
 });

@@ -125,9 +125,14 @@ export function resetFixture(): void {
 }
 
 /** As after `auth remove`: the old id is gone, and the platform has another
- * account, signed out. It keeps the old one's settings, unlike serve's. */
+ * account, signed out and with the default settings. */
 export function replaceFixtureAccount(platform: Platform, id: string): void {
   accounts[platform] = { id, platform, signedIn: false, running: true, activityCleared: false };
+  ownSettings[platform] = accountOwnSettings(DEFAULT_SETTINGS);
+  if (settings)
+    settings = applySettingsPatch(settings, {
+      platform: { [platform]: { ...DEFAULT_SETTINGS.platform[platform], enabled: true } },
+    });
 }
 
 /** The account's engine could not start. */

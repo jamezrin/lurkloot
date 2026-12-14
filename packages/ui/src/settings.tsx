@@ -103,7 +103,8 @@ export function SettingsView({
   showSubscriptionChoice?: Partial<Record<Platform, boolean>>;
   // Set only where each account has its own settings (the host's
   // accountSettings): the one `settings` is of, with its username once known.
-  viewedAccount?: { platform: Platform; login?: string };
+  // `key` says when it is another account (see AccountKeys).
+  viewedAccount?: { platform: Platform; login?: string; key?: string };
   // Set only where the sidebar has an account block: the "Show the platform
   // switch" preference, which only means something there.
   platformSwitch?: PlatformSwitchSetting;
@@ -284,7 +285,8 @@ export function SettingsView({
   const settingsResets: SettingsReset[] = accountPlatform
     ? trees.map(({ scope: of = scope }) => ({
         scope: of,
-        account: accountPlatform,
+        // A reset asked for one account is not confirmed for the next.
+        account: `${accountPlatform}.${viewedAccount?.key}`,
         confirmation:
           of === "all"
             ? t("settingsResetAllConfirm")

@@ -87,6 +87,11 @@ export interface CliCredentialBlob {
   };
 }
 
+// Which account each platform's data in a snapshot is of. A key says only
+// whether two snapshots show the same account. None is there for a platform
+// whose data is of no account.
+export type AccountKeys = Partial<Record<Platform, string>>;
+
 // Parametrized over the host's settings type so the generic background
 // controller can return its own `S`. Defaults to ExtensionSettings, the only
 // host that consumes a snapshot (the popup), so existing usages are unchanged.
@@ -96,6 +101,8 @@ export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   // Each account's own values, where accounts have their own. The extension
   // leaves it out.
   accountSettings?: Record<Platform, AccountOwnSettings>;
+  // There only beside `accountSettings`.
+  accountKeys?: AccountKeys;
 }
 
 export type NotificationTestFailure =

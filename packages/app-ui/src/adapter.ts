@@ -1,6 +1,6 @@
 import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/ui";
 import type { AccountView, MessageAnswer } from "@lurkloot/shared/controlPlane";
-import type { RuntimeMessage } from "@lurkloot/shared/messages";
+import type { AccountKeys, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import { createAccountRouter, isSnapshot } from "./accountRouting";
 import type { AppPreferences } from "./preferences";
@@ -77,9 +77,9 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
     },
   });
 
-  const post = async <T>(message: RuntimeMessage): Promise<T> => {
+  const post = async <T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> => {
     try {
-      const result = await router.send<T>(message);
+      const result = await router.send<T>(message, shown);
       options.onSuccess?.(message);
       return withLanguage(result);
     } catch (error) {
@@ -95,7 +95,7 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
     reviewStore: null,
     // The authenticated control-plane toggle is the opt-in on this host.
     requestTwitchExtensionPermission: async () => true,
-    async send<T>(message: RuntimeMessage): Promise<T> {
+    async send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
       if (message.type === "saveSettings" && "languageOverride" in message.settingsPatch) {
         const { languageOverride, ...rest } = message.settingsPatch;
         // A failed preference must not prevent a farming patch from landing.
@@ -104,7 +104,9 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
           languageOverride === undefined
             ? undefined
             : savePreference(preferences.setLanguage(languageOverride)),
-          Object.keys(rest).length ? post<T>({ ...message, settingsPatch: rest }) : undefined,
+          Object.keys(rest).length
+            ? post<T>({ ...message, settingsPatch: rest }, shown)
+            : undefined,
         ]);
         if (farming.status === "rejected") throw farming.reason;
         if (language.status === "rejected") throw language.reason;
@@ -112,7 +114,7 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
           ? post<T>({ type: "getSnapshot" })
           : withLanguage(farming.value);
       }
-      return post<T>(message);
+      return post<T>(message, shown);
     },
     getStorage: preferences.getStorage,
     setStorage: (values) => savePreference(preferences.setStorage(values)),

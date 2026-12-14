@@ -1,6 +1,6 @@
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { AccountView, ControlPlaneErrorCode } from "@lurkloot/shared/controlPlane";
-import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import type { AccountKeys, RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { PLATFORMS, type Platform, type SchedulerState } from "@lurkloot/shared/models";
 import { mergePlatformStates } from "@lurkloot/shared/platformState";
 import { DEFAULT_SETTINGS, type SettingsPatch } from "@lurkloot/shared/settings";
@@ -73,8 +73,19 @@ const CHANGES: ReadonlySet<RuntimeMessage["type"]> = new Set([
   "resumeAfterManualClose",
 ]);
 
+// The messages that change or delete what one account has. They go to the
+// account the user saw when they acted, or to none: the platform may have
+// another one by now, whose settings and history are not what the user changed.
+// A save of shared settings alone has no such account.
+const FOR_SHOWN_ACCOUNT: ReadonlySet<RuntimeMessage["type"]> = new Set([
+  ...CHANGES,
+  "clearActivity",
+]);
+
 export interface AccountRouter {
-  send<T>(message: RuntimeMessage): Promise<T>;
+  // `shown` are the accounts on screen when the user acted: the `accountKeys` of
+  // the snapshot then shown.
+  send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T>;
 }
 
 export function isSnapshot(value: unknown): value is RuntimeSnapshot {
@@ -111,6 +122,20 @@ function unansweredState(last: SchedulerState = DEFAULT_STATE): SchedulerState {
     chatPresence: undefined,
     twitchExtensions: undefined,
   };
+}
+
+// The account a message has to reach, or undefined when it may go to whichever
+// the platform has.
+function shownAccount(
+  platform: Platform,
+  { type }: RuntimeMessage,
+  shown: AccountKeys | undefined,
+): string | undefined {
+  if (!FOR_SHOWN_ACCOUNT.has(type)) return undefined;
+  const id = shown?.[platform];
+  if (id === undefined)
+    throw new ControlPlaneError(503, "account_unavailable", `No ${platform} account was shown`);
+  return id;
 }
 
 export function createAccountRouter(options: {
@@ -161,8 +186,10 @@ export function createAccountRouter(options: {
     return (await options.accounts(reread)).find((account) => account.platform === platform);
   }
 
-  async function sendTo<T>(platform: Platform, message: RuntimeMessage): Promise<T> {
-    const post = async ({ id }: AccountView): Promise<T> => {
+  // With `only`, to that account, even when the list has another one by now.
+  // serve answers `unknown_account` when it is gone, and that is the result.
+  async function sendTo<T>(platform: Platform, message: RuntimeMessage, only?: string): Promise<T> {
+    const post = async (id: string): Promise<T> => {
       const isChange = CHANGES.has(message.type);
       const sent = ++clock;
       let overtaken: boolean;
@@ -187,10 +214,11 @@ export function createAccountRouter(options: {
       else if (!repeats) await askAgain(platform, id, sent, result, message.type);
       return result;
     };
+    if (only !== undefined) return post(only);
     const known = await accountOf(platform);
     if (known) {
       try {
-        return await post(known);
+        return await post(known.id);
       } catch (error) {
         if (!hasCode(error, "unknown_account")) throw error;
       }
@@ -198,7 +226,7 @@ export function createAccountRouter(options: {
     const current = await accountOf(platform, true);
     if (!current)
       throw new ControlPlaneError(503, "account_unavailable", `There is no ${platform} account`);
-    return post(current);
+    return post(current.id);
   }
 
   // Reads the account's snapshot until no change was answered meanwhile. Falls
@@ -272,6 +300,11 @@ export function createAccountRouter(options: {
         platform: { twitch: blockOf("twitch"), kick: blockOf("kick") },
       },
       accountSettings: { twitch: ownOf("twitch"), kick: ownOf("kick") },
+      accountKeys: Object.fromEntries(
+        PLATFORMS.flatMap((platform) =>
+          lastOf(platform) ? [[platform, last[platform]!.accountId]] : [],
+        ),
+      ),
       state: mergePlatformStates(
         { twitch: stateOf("twitch"), kick: stateOf("kick") },
         DEFAULT_STATE,
@@ -279,8 +312,12 @@ export function createAccountRouter(options: {
     };
   }
 
-  async function sendToOne<T>(platform: Platform, message: RuntimeMessage): Promise<T> {
-    const result = await sendTo<T>(platform, message);
+  async function sendToOne<T>(
+    platform: Platform,
+    message: RuntimeMessage,
+    shown: AccountKeys | undefined,
+  ): Promise<T> {
+    const result = await sendTo<T>(platform, message, shownAccount(platform, message, shown));
     return isSnapshot(result) ? ((await joined([platform])) as T) : result;
   }
 
@@ -299,9 +336,14 @@ export function createAccountRouter(options: {
     return (await joined(answered)) as T;
   }
 
-  async function sendToEveryOrFail<T>(message: RuntimeMessage): Promise<T> {
+  async function sendToEveryOrFail<T>(
+    message: RuntimeMessage,
+    shown: AccountKeys | undefined,
+  ): Promise<T> {
     const results = await Promise.allSettled(
-      PLATFORMS.map((platform) => sendTo<T>(platform, message)),
+      PLATFORMS.map(async (platform) =>
+        sendTo<T>(platform, message, shownAccount(platform, message, shown)),
+      ),
     );
     for (const result of results) if (result.status === "rejected") throw result.reason;
     return (results[0] as PromiseFulfilledResult<T>).value;
@@ -359,11 +401,16 @@ export function createAccountRouter(options: {
   // saved in between. It is not needed either. serve has the other engine adopt
   // shared settings, and tick for the same reason as the first unless the
   // request names the platforms that are to tick.
-  async function saveSettings<T>(message: SaveSettings): Promise<T> {
+  async function saveSettings<T>(
+    message: SaveSettings,
+    shown: AccountKeys | undefined,
+  ): Promise<T> {
     const patches = accountPatches(message);
     const { account, all: shared } = splitSettingsPatch(message.settingsPatch);
     const hasShared = Object.keys(shared).length > 0;
     const ordered = PLATFORMS.filter((platform) => patches[platform] !== undefined);
+    // Throws before anything is sent.
+    const owners = ordered.map((platform) => shownAccount(platform, message, shown));
     // Other accounts have nothing to react to when only some accounts' own
     // settings change. A save of `platform` blocks alone keeps its older rule
     // and ticks both. A tick named only for an account that the save sends
@@ -390,10 +437,10 @@ export function createAccountRouter(options: {
 
     const saved: Platform[] = [];
     let result: T | undefined;
-    for (const platform of ordered) {
+    for (const [index, platform] of ordered.entries()) {
       const own = patches[platform]!;
       const patch = withShared(platform) ? { ...shared, ...own } : own;
-      result = await sendTo<T>(platform, saveTo(platform, patch));
+      result = await sendTo<T>(platform, saveTo(platform, patch), owners[index]);
       saved.push(platform);
     }
     if (saved.length === 0) {
@@ -407,17 +454,17 @@ export function createAccountRouter(options: {
   }
 
   return {
-    async send<T>(message: RuntimeMessage): Promise<T> {
+    async send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
       const route = ROUTES[message.type];
       switch (route) {
         case "every":
           return sendToEvery<T>(message);
         case "everyOrFail":
-          return sendToEveryOrFail<T>(message);
+          return sendToEveryOrFail<T>(message, shown);
         case "settings":
-          return saveSettings<T>(message as SaveSettings);
+          return saveSettings<T>(message as SaveSettings, shown);
         case "twitch":
-          return sendToOne<T>("twitch", message);
+          return sendToOne<T>("twitch", message, shown);
         case "any": {
           const { platform, result } = await sendToAny<T>(() => message);
           return isSnapshot(result) ? ((await joined([platform])) as T) : result;
@@ -428,7 +475,7 @@ export function createAccountRouter(options: {
           // history, so there is no page of two.
           if (!platform)
             throw new ControlPlaneError(400, "invalid_message", `${message.type} needs a platform`);
-          return sendToOne<T>(platform, message);
+          return sendToOne<T>(platform, message, shown);
         }
       }
     },

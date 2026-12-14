@@ -2758,8 +2758,26 @@ settings from the newest snapshot of either. `accountSettings` has each account'
 per-account keys. `settings` has a value for them too, but of whichever account answered last, so
 readers of an account's values use `accountSettings`. An account that never answered shows the
 defaults, with `enabled` from `GET /v1/accounts`; the other account's values say nothing about it.
-The extension neither sends `accountPlatform` nor answers `accountSettings`
+`accountKeys` says which account each platform's data is of, and leaves out a platform whose data is
+of none. The key is the router's own (the account's id), and the popup only compares and returns it.
+The extension neither sends `accountPlatform` nor answers `accountSettings` or `accountKeys`
 (`tests/controlPlaneContract.test.ts`).
+
+**A change goes to the account that was on screen when the user acted, or to none.** A platform can get
+another account while the app is open (`auth remove` and a new sign-in, in another program), also while
+a save waits in the popup's queue. So the popup hands `send` the `accountKeys` it showed, with every
+message that changes or deletes something of an account (`sendChange` and `updateSettings` in
+`Popup.tsx`; `FOR_SHOWN_ACCOUNT` in the router), and the router sends to that id whatever the list
+says. serve answers `unknown_account` when the account is gone. The change then fails with the usual
+notice, and the popup reads a new snapshot. Without a key for the platform nothing is sent at all.
+Messages that only read follow the platform to its new account, and so do `tickNow` and a save of shared
+settings alone, which no single account owns. An id is never given to another account, so a first
+sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
+
+The popup keeps its settings through a poll, but not when the keys changed (`showsSameAccounts`): then
+it takes the new account's, without the edits still waiting for the old one, and an armed reset is
+disarmed. An edit of the old account's lists would otherwise overwrite the new one's.
+`packages/app-ui/tests/replacedAccount.test.tsx` guards this.
 
 The popup's views read the viewed account's settings through `settingsOf`, and `withSettingsEdit`
 shows an edit before serve answers (`packages/ui/src/accountSettings.ts`). An edit, its message and
@@ -2787,9 +2805,9 @@ platform is refused, since a cursor belongs to one history. An account that answ
 failed `tickNow` is reported), keeps its last campaigns and shows `authHealth` `unavailable` in the
 app only; nothing stores it, and the next answer replaces it. The snapshot fails only when both
 accounts do, or when serve cannot be reached. Messages use the account list last read
-(`knownAccounts` in `src/auth.ts`). It is read again after a 404 `unknown_account`, followed by one
-retry, and whenever the Accounts view polls it or a sign-in or sign-out ends.
-`tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps the fixture
+(`knownAccounts` in `src/auth.ts`). It is read again after a 404 `unknown_account` to a message that
+may follow the platform, followed by one retry, and whenever the Accounts view polls it or a sign-in
+or sign-out ends. `tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps the fixture
 refusing what serve refuses.
 
 `serve` hosts the built bundle itself (#980). The CLI build (`pnpm build:cli`) builds the app UI

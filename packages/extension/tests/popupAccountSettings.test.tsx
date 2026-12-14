@@ -26,11 +26,14 @@ const t = (key: string) => key;
 // The popup over a host that stores settings. With `perAccount`, Kick's order
 // and claiming differ from Twitch's and from what `settings` says. Saves wait
 // for `answer` once `hold` is set.
-async function renderPopup({
-  perAccount,
-  platform = "twitch",
-  ...extra
-}: { perAccount: boolean; platform?: Platform } & Partial<PopupAdapter>) {
+async function renderPopup(
+  {
+    perAccount,
+    platform = "twitch",
+    ...extra
+  }: { perAccount: boolean; platform?: Platform } & Partial<PopupAdapter>,
+  onSend?: (...args: Parameters<PopupAdapter["send"]>) => void,
+) {
   document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const demo = createDemoPopupAdapter();
@@ -62,7 +65,9 @@ async function renderPopup({
     getMessage: t,
     getStorage: async () => ({ "popup:selectedPlatform": platform }),
     ...extra,
-    send: async <T,>(message: RuntimeMessage) => {
+    send: async <T,>(...args: Parameters<PopupAdapter["send"]>) => {
+      const [message] = args;
+      onSend?.(...args);
       if (message.type === "saveSettings") {
         saves.push(message);
         const failure = control.hold
@@ -151,6 +156,22 @@ describe("a host with one value for both platforms", () => {
         tickAfterSavePlatforms: undefined,
       },
     ]);
+  });
+
+  it("gets every change as the message alone, without accounts", async () => {
+    const changes: unknown[][] = [];
+    const { container } = await renderPopup({ perAccount: false }, (...args) => {
+      if (!/^get/.test(args[0].type)) changes.push(args);
+    });
+    await chooseOrder(container, "lowest_availability");
+    await click(container.querySelector("[data-run-switch]"));
+    await vi.waitFor(() =>
+      expect(changes.map(([message]) => (message as RuntimeMessage).type)).toEqual([
+        "saveSettings",
+        "setAutomation",
+      ]),
+    );
+    expect(changes.map(({ length }) => length)).toEqual([1, 1]);
   });
 });
 
