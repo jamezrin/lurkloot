@@ -358,6 +358,26 @@ export class TwitchWebIntegrityManager {
     return buildId;
   }
 
+  // Either request failing abandons the other. Aborting here, rather than the
+  // mint's own signal, keeps the original error and leaves the retry backoff
+  // in place: that backoff is skipped only when the caller cancelled the mint.
+  private async fetchMintVersions(
+    signal: AbortSignal,
+  ): Promise<{ clientVersion: string; sdkSource: string }> {
+    const cancelSibling = new AbortController();
+    const either = AbortSignal.any([signal, cancelSibling.signal]);
+    try {
+      const [clientVersion, sdkSource] = await Promise.all([
+        this.fetchClientVersion(either),
+        this.fetchSdkScript(either),
+      ]);
+      return { clientVersion, sdkSource };
+    } catch (error) {
+      cancelSibling.abort(error);
+      throw error;
+    }
+  }
+
   // The script names its own SDK version. Asking for it with a stale
   // x-kpsdk-v would pin an old build, so the request carries none.
   private async fetchSdkScript(signal: AbortSignal): Promise<string> {
@@ -393,11 +413,8 @@ export class TwitchWebIntegrityManager {
     if (identity.client_id !== WEB_CLIENT_ID)
       throw new Error("Twitch OAuth token does not belong to the web client");
 
-    const [clientVersion, source] = await Promise.all([
-      this.fetchClientVersion(signal),
-      this.fetchSdkScript(signal),
-    ]);
-    const { salts, sdkVersion } = decodeKasadaScript(source);
+    const { clientVersion, sdkSource } = await this.fetchMintVersions(signal);
+    const { salts, sdkVersion } = decodeKasadaScript(sdkSource);
 
     const fpStart = Date.now();
     const fp = await this.fetchBounded(

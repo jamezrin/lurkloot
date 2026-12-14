@@ -215,6 +215,44 @@ describe("TwitchWebIntegrityManager", () => {
     expect([...userAgents][0]).not.toMatch(/Headless/);
   });
 
+  it("aborts the sibling version fetch when the other fails and still backs off", async () => {
+    const now = 1_000_000;
+    let scriptCalls = 0;
+    let scriptAborted = false;
+    const manager = new TwitchWebIntegrityManager({
+      authToken: "web-token",
+      deviceId: "device-id",
+      kasadaSessionCookie: "seed",
+      now: () => now,
+      fetcher: async (input, init) => {
+        const url = new URL(input);
+        if (url.hostname === "www.twitch.tv") return new Response("missing", { status: 500 });
+        if (url.pathname === "/oauth2/validate")
+          return Response.json({ client_id: "kimne78kx3ncx6brgo4mv6wki5h1ko" });
+        if (url.pathname.endsWith("/p.js")) {
+          scriptCalls++;
+          return new Promise<Response>((_, reject) => {
+            const abort = () => {
+              scriptAborted = true;
+              reject(
+                init?.signal?.reason
+                  ?? new DOMException("This operation was aborted", "AbortError"),
+              );
+            };
+            if (init?.signal?.aborted) abort();
+            else init?.signal?.addEventListener("abort", abort, { once: true });
+          });
+        }
+        throw new Error(`Unexpected request ${url.pathname}`);
+      },
+    });
+
+    await expect(manager.ensure()).rejects.toThrow(/client version failed: HTTP 500/);
+    expect(scriptAborted).toBe(true);
+    expect(await manager.ensure()).toBe(false);
+    expect(scriptCalls).toBe(1);
+  });
+
   it("does not back off when every waiter cancelled the mint", async () => {
     const controller = new AbortController();
     let validations = 0;
