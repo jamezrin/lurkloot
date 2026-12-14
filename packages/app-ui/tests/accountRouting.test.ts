@@ -4,6 +4,11 @@ import type { AccountView } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { DropCampaign, Platform } from "@lurkloot/shared/models";
 import {
+  accountOwnSettings,
+  splitSettingsPatch,
+  type AccountOwnSettings,
+} from "@lurkloot/shared/settingScopes";
+import {
   DEFAULT_SETTINGS,
   mergeSettings,
   overlaySettingsPatch,
@@ -30,7 +35,8 @@ function account(platform: Platform, id: string = platform, enabled = true): Acc
 }
 
 // What one account's engine answers: its own platform's data, with the other
-// platform off and empty. Both accounts share one settings document.
+// platform off and at its defaults, and empty. Both accounts share one settings
+// document, in which each has its own values of some keys.
 function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
   const enabled = options.enabled ?? { twitch: true, kick: true };
   let stored = mergeSettings({
@@ -40,6 +46,10 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
       kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: enabled.kick },
     },
   });
+  const own: Record<Platform, AccountOwnSettings> = {
+    twitch: accountOwnSettings(DEFAULT_SETTINGS),
+    kick: accountOwnSettings(DEFAULT_SETTINGS),
+  };
   let listed = [account("twitch", "twitch", enabled.twitch), account("kick", "kick", enabled.kick)];
   // The list as the app last read it. A reread takes the current one.
   let read = listed;
@@ -51,9 +61,14 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
   const holds: Array<{ id: string; type: string; at: "before" | "after"; until: Promise<void> }> =
     [];
   const snapshot = ({ id, platform }: AccountView): RuntimeSnapshot => ({
-    settings: overlaySettingsPatch(stored, {
-      platform: { [OTHER[platform]]: { enabled: false } },
-    }) as RuntimeSnapshot["settings"],
+    settings: overlaySettingsPatch(
+      { ...stored, ...own[platform] },
+      {
+        platform: {
+          [OTHER[platform]]: { ...DEFAULT_SETTINGS.platform[OTHER[platform]], enabled: false },
+        },
+      },
+    ) as RuntimeSnapshot["settings"],
     state: {
       ...DEFAULT_STATE,
       campaigns: {
@@ -96,7 +111,17 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
       case "saveSettings": {
         if (message.settingsPatch.platform?.[OTHER[target.platform]])
           throw new ControlPlaneError(400, "settings_unrepresentable", "not of this account");
-        stored = mergeSettings(overlaySettingsPatch(stored, message.settingsPatch));
+        if (target.platform === "kick" && message.settingsPatch.twitchExtensions)
+          throw new ControlPlaneError(400, "settings_unrepresentable", "not of this account");
+        const {
+          platform: block,
+          account: ownPatch,
+          all,
+        } = splitSettingsPatch(message.settingsPatch);
+        stored = mergeSettings(overlaySettingsPatch(stored, { ...all, platform: block }));
+        own[target.platform] = accountOwnSettings(
+          overlaySettingsPatch({ ...stored, ...own[target.platform] }, ownPatch),
+        );
         return snapshot(target);
       }
       case "setAutomation":
@@ -207,12 +232,12 @@ describe("one snapshot from two accounts", () => {
   it("takes the shared settings from the account that answered, not from an older snapshot", async () => {
     const { router } = fakeServe();
     await router.send(getSnapshot);
-    await router.send({ type: "saveSettings", settingsPatch: { autoClaim: false } });
+    await router.send({ type: "saveSettings", settingsPatch: { notifyRewardEarned: false } });
     const kickOnly = await router.send<RuntimeSnapshot>({
       type: "saveSettings",
       settingsPatch: { platform: { kick: { watchlistChannels: ["xqc"] } } },
     });
-    expect(kickOnly.settings.autoClaim).toBe(false);
+    expect(kickOnly.settings.notifyRewardEarned).toBe(false);
     expect(kickOnly.settings.platform.kick.watchlistChannels).toEqual(["xqc"]);
   });
 
@@ -339,7 +364,7 @@ describe("saving settings", () => {
     const { router, sent } = fakeServe();
     const merged = await router.send<RuntimeSnapshot>({
       type: "saveSettings",
-      settingsPatch: { autoClaim: false, platform: { twitch, kick } },
+      settingsPatch: { notifyRewardEarned: false, platform: { twitch, kick } },
       tickAfterSave: true,
       tickAfterSavePlatforms: ["twitch", "kick"],
     });
@@ -348,7 +373,7 @@ describe("saving settings", () => {
         "twitch",
         {
           type: "saveSettings",
-          settingsPatch: { autoClaim: false, platform: { twitch } },
+          settingsPatch: { notifyRewardEarned: false, platform: { twitch } },
           tickAfterSave: true,
         },
       ],
@@ -362,7 +387,7 @@ describe("saving settings", () => {
         },
       ],
     ]);
-    expect(merged.settings.autoClaim).toBe(false);
+    expect(merged.settings.notifyRewardEarned).toBe(false);
     expect(merged.settings.platform.twitch.watchlistChannels).toEqual(["shroud"]);
     expect(merged.settings.platform.kick.watchlistChannels).toEqual(["xqc"]);
   });
@@ -392,9 +417,9 @@ describe("saving settings", () => {
     const { router, sent } = fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
-    await router.send({ type: "saveSettings", settingsPatch: { autoClaim: false } });
+    await router.send({ type: "saveSettings", settingsPatch: { notifyRewardEarned: false } });
     expect(sent).toEqual([
-      ["twitch", { type: "saveSettings", settingsPatch: { autoClaim: false } }],
+      ["twitch", { type: "saveSettings", settingsPatch: { notifyRewardEarned: false } }],
     ]);
   });
 
@@ -402,7 +427,7 @@ describe("saving settings", () => {
     const { router, sent } = fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
-    const settingsPatch: SettingsPatch = { autoClaim: false, platform: { kick } };
+    const settingsPatch: SettingsPatch = { notifyRewardEarned: false, platform: { kick } };
     await router.send({ type: "saveSettings", settingsPatch });
     expect(sent).toEqual([["kick", { type: "saveSettings", settingsPatch }]]);
   });
@@ -416,7 +441,7 @@ describe("saving settings", () => {
     sent.length = 0;
     await router.send({
       type: "saveSettings",
-      settingsPatch: { priorityMode: "ending_soonest" },
+      settingsPatch: { pollIntervalMinutes: 3 },
       tickAfterSave: true,
     });
     expect(sent).toEqual([
@@ -424,7 +449,7 @@ describe("saving settings", () => {
         "twitch",
         {
           type: "saveSettings",
-          settingsPatch: { priorityMode: "ending_soonest" },
+          settingsPatch: { pollIntervalMinutes: 3 },
           tickAfterSave: true,
         },
       ],
@@ -439,7 +464,7 @@ describe("saving settings", () => {
       sent.length = 0;
       const message: RuntimeMessage = {
         type: "saveSettings",
-        settingsPatch: { twitchExtensions: { nopixel: { autoOpenPacks: true } } },
+        settingsPatch: { pollIntervalMinutes: 3 },
         tickAfterSave: true,
         tickAfterSavePlatforms: [platform],
       };
@@ -466,10 +491,10 @@ describe("saving settings", () => {
     serve.fail("twitch");
     const merged = await serve.router.send<RuntimeSnapshot>({
       type: "saveSettings",
-      settingsPatch: { autoClaim: false },
+      settingsPatch: { notifyRewardEarned: false },
       tickAfterSave: true,
     });
-    expect(merged.settings.autoClaim).toBe(false);
+    expect(merged.settings.notifyRewardEarned).toBe(false);
     expect(merged.state.authHealth.twitch).toEqual({ status: "unavailable" });
   });
 
@@ -479,12 +504,12 @@ describe("saving settings", () => {
     serve.fail("kick", () => new ControlPlaneError(400, "settings_invalid", "bad", ["platform"]));
     const save = serve.router.send({
       type: "saveSettings",
-      settingsPatch: { autoClaim: false, platform: { twitch, kick } },
+      settingsPatch: { notifyRewardEarned: false, platform: { twitch, kick } },
     });
     await expect(save).rejects.toMatchObject({ code: "settings_invalid" });
     serve.recover("kick");
     const { settings } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
-    expect(settings.autoClaim).toBe(false);
+    expect(settings.notifyRewardEarned).toBe(false);
     expect(settings.platform.twitch.watchlistChannels).toEqual(["shroud"]);
     expect(settings.platform.kick.watchlistChannels).toEqual([]);
   });
@@ -498,6 +523,269 @@ describe("saving settings", () => {
     });
     await expect(save).rejects.toMatchObject({ code: "account_unavailable" });
     expect(serve.ids()).toEqual(["twitch"]);
+  });
+});
+
+describe("saving one account's own settings", () => {
+  const twitch = { watchlistChannels: ["shroud"] };
+  const kick = { watchlistChannels: ["xqc"] };
+  const packs: SettingsPatch = { twitchExtensions: { nopixel: { autoOpenPacks: true } } };
+
+  async function afterSnapshot() {
+    const serve = fakeServe();
+    await serve.router.send(getSnapshot);
+    serve.sent.length = 0;
+    return serve;
+  }
+
+  it.each(["twitch", "kick"] as const)("sends them to the %s account alone", async (platform) => {
+    const { router, sent } = await afterSnapshot();
+    const merged = await router.send<RuntimeSnapshot>({
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false },
+      accountPlatform: platform,
+    });
+    expect(sent).toEqual([
+      [platform, { type: "saveSettings", settingsPatch: { autoClaim: false } }],
+    ]);
+    expect(merged.accountSettings?.[platform].autoClaim).toBe(false);
+    expect(merged.accountSettings?.[OTHER[platform]].autoClaim).toBe(true);
+  });
+
+  it("refuses them without an account, and sends nothing", async () => {
+    const { router, sent } = await afterSnapshot();
+    await expect(
+      router.send({
+        type: "saveSettings",
+        settingsPatch: {
+          autoClaim: false,
+          pollIntervalMinutes: 3,
+          ...packs,
+          platform: { twitch, kick },
+        },
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "invalid_message" });
+    expect(sent).toEqual([]);
+  });
+
+  it("sends each value once, with its own account's block", async () => {
+    const { router, sent } = await afterSnapshot();
+    const merged = await router.send<RuntimeSnapshot>({
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false, pollIntervalMinutes: 3, platform: { twitch } },
+      accountPlatform: "kick",
+      tickAfterSave: true,
+    });
+    expect(sent).toEqual([
+      [
+        "twitch",
+        {
+          type: "saveSettings",
+          settingsPatch: { pollIntervalMinutes: 3, platform: { twitch } },
+          tickAfterSave: true,
+        },
+      ],
+      [
+        "kick",
+        {
+          type: "saveSettings",
+          settingsPatch: { autoClaim: false },
+          tickAfterSave: true,
+          tickAfterSavePlatforms: ["kick"],
+        },
+      ],
+    ]);
+    expect(merged.settings.pollIntervalMinutes).toBe(3);
+    expect(merged.settings.platform.twitch.watchlistChannels).toEqual(["shroud"]);
+    expect(merged.accountSettings?.twitch.autoClaim).toBe(true);
+    expect(merged.accountSettings?.kick.autoClaim).toBe(false);
+  });
+
+  it("sends them with their account's block and the shared keys in one request", async () => {
+    const { router, sent } = await afterSnapshot();
+    const settingsPatch: SettingsPatch = {
+      autoClaim: false,
+      pollIntervalMinutes: 3,
+      platform: { kick },
+    };
+    await router.send({ type: "saveSettings", settingsPatch, accountPlatform: "kick" });
+    expect(sent).toEqual([["kick", { type: "saveSettings", settingsPatch }]]);
+  });
+
+  it.each([undefined, "twitch", "kick"] as const)(
+    "sends Twitch Extensions to Twitch when the account is %s",
+    async (accountPlatform) => {
+      const { router, sent } = await afterSnapshot();
+      const merged = await router.send<RuntimeSnapshot>({
+        type: "saveSettings",
+        settingsPatch: packs,
+        ...(accountPlatform ? { accountPlatform } : {}),
+      });
+      expect(sent).toEqual([["twitch", { type: "saveSettings", settingsPatch: packs }]]);
+      expect(merged.accountSettings?.twitch.twitchExtensions.nopixel.autoOpenPacks).toBe(true);
+      expect(merged.accountSettings?.kick.twitchExtensions.nopixel.autoOpenPacks).toBe(false);
+    },
+  );
+
+  it("splits Twitch Extensions from Kick's own settings", async () => {
+    const { router, sent } = await afterSnapshot();
+    await router.send({
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false, ...packs },
+      accountPlatform: "kick",
+    });
+    expect(sent).toEqual([
+      ["twitch", { type: "saveSettings", settingsPatch: packs }],
+      ["kick", { type: "saveSettings", settingsPatch: { autoClaim: false } }],
+    ]);
+  });
+
+  it("ticks that account alone when no platform is named", async () => {
+    const { router, sent } = await afterSnapshot();
+    await router.send({
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false },
+      accountPlatform: "kick",
+      tickAfterSave: true,
+    });
+    expect(sent).toEqual([
+      [
+        "kick",
+        {
+          type: "saveSettings",
+          settingsPatch: { autoClaim: false },
+          tickAfterSave: true,
+          tickAfterSavePlatforms: ["kick"],
+        },
+      ],
+    ]);
+  });
+
+  it("ticks both when shared keys change too", async () => {
+    const { router, sent } = await afterSnapshot();
+    const message = {
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false, pollIntervalMinutes: 3 },
+      tickAfterSave: true,
+    } as const;
+    await router.send({ ...message, accountPlatform: "kick" });
+    expect(sent).toEqual([["kick", message]]);
+  });
+
+  it("never falls back on the other account", async () => {
+    const serve = await afterSnapshot();
+    serve.fail("twitch");
+    for (const settingsPatch of [{ autoClaim: false }, packs]) {
+      await expect(
+        serve.router.send({ type: "saveSettings", settingsPatch, accountPlatform: "twitch" }),
+      ).rejects.toMatchObject({ code: "account_unavailable" });
+    }
+    expect(serve.ids()).toEqual(["twitch", "twitch"]);
+  });
+
+  it("keeps what was saved before the second request failed", async () => {
+    const serve = await afterSnapshot();
+    serve.fail("kick", () => new ControlPlaneError(400, "settings_invalid", "bad", ["autoClaim"]));
+    await expect(
+      serve.router.send({
+        type: "saveSettings",
+        settingsPatch: { autoClaim: false, pollIntervalMinutes: 3, platform: { twitch } },
+        accountPlatform: "kick",
+      }),
+    ).rejects.toMatchObject({ code: "settings_invalid" });
+    serve.recover("kick");
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.settings.pollIntervalMinutes).toBe(3);
+    expect(merged.settings.platform.twitch.watchlistChannels).toEqual(["shroud"]);
+    expect(merged.accountSettings?.kick.autoClaim).toBe(true);
+  });
+});
+
+describe("each account's own values", () => {
+  const save = (settingsPatch: SettingsPatch) => ({ type: "saveSettings", settingsPatch }) as const;
+
+  it("shows both accounts' in one snapshot", async () => {
+    const { router, elsewhere } = fakeServe();
+    await elsewhere("twitch", save({ priorityMode: "lowest_availability" }));
+    await elsewhere("kick", save({ autoClaim: false }));
+    const { accountSettings } = await router.send<RuntimeSnapshot>(getSnapshot);
+    const defaults = accountOwnSettings(DEFAULT_SETTINGS);
+    expect(accountSettings).toEqual({
+      twitch: { ...defaults, priorityMode: "lowest_availability" },
+      kick: { ...defaults, autoClaim: false },
+    });
+  });
+
+  it("shows the defaults for an account that never answered", async () => {
+    const serve = fakeServe();
+    await serve.elsewhere("twitch", save({ autoClaim: false }));
+    await serve.elsewhere("kick", save({ preferKnownChannels: false }));
+    serve.fail("kick");
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.accountSettings?.twitch.autoClaim).toBe(false);
+    expect(merged.accountSettings?.kick).toEqual(accountOwnSettings(DEFAULT_SETTINGS));
+    expect(merged.settings.platform.kick).toEqual({
+      ...DEFAULT_SETTINGS.platform.kick,
+      enabled: true,
+    });
+  });
+
+  it("keeps an account's last known values while it cannot answer", async () => {
+    const serve = fakeServe();
+    await serve.elsewhere("kick", save({ autoClaim: false }));
+    await serve.router.send(getSnapshot);
+    serve.fail("kick");
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.accountSettings?.kick.autoClaim).toBe(false);
+  });
+
+  it("never shows a replaced account's values for the new one", async () => {
+    const serve = fakeServe();
+    await serve.elsewhere(
+      "twitch",
+      save({ autoClaim: false, platform: { twitch: { watchlistChannels: ["shroud"] } } }),
+    );
+    await serve.router.send(getSnapshot);
+    serve.replace("twitch", "twitch-2");
+    serve.fail("twitch-2");
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.accountSettings?.twitch.autoClaim).toBe(true);
+    expect(merged.settings.platform.twitch.watchlistChannels).toEqual([]);
+    expect(merged.settings.platform.twitch.enabled).toBe(true);
+  });
+
+  it("keeps Twitch's when a late answer comes from Kick", async () => {
+    const { router, hold } = fakeServe();
+    await router.send(getSnapshot);
+    const release = hold("kick", "setAutomation", "after");
+    const change = router.send<RuntimeSnapshot>({
+      type: "setAutomation",
+      platform: "kick",
+      enabled: false,
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    await router.send({ ...save({ autoClaim: false }), accountPlatform: "twitch" });
+    release();
+    const { accountSettings } = await change;
+    expect(accountSettings?.twitch.autoClaim).toBe(false);
+    expect(accountSettings?.kick.autoClaim).toBe(true);
+  });
+
+  it("keeps a change to Kick's when a poll from before it arrives", async () => {
+    const { router, hold } = fakeServe();
+    await router.send(getSnapshot);
+    const release = hold("kick", "getSnapshot", "after");
+    const poll = router.send<RuntimeSnapshot>(getSnapshot);
+    await router.send({ ...save({ autoClaim: false }), accountPlatform: "kick" });
+    release();
+    expect((await poll).accountSettings?.kick.autoClaim).toBe(false);
+    const { accountSettings } = await router.send<RuntimeSnapshot>({
+      type: "setAutomation",
+      platform: "twitch",
+      enabled: false,
+    });
+    expect(accountSettings?.kick.autoClaim).toBe(false);
+    expect(accountSettings?.twitch.autoClaim).toBe(true);
   });
 });
 
@@ -658,10 +946,10 @@ describe("requests that overlap", () => {
     const release = hold("kick", "setAutomation", "after");
     const change = router.send<RuntimeSnapshot>(kickOff);
     await new Promise((resolve) => setTimeout(resolve));
-    await router.send({ type: "saveSettings", settingsPatch: { autoClaim: false } });
+    await router.send({ type: "saveSettings", settingsPatch: { notifyRewardEarned: false } });
     release();
     const merged = await change;
-    expect(merged.settings.autoClaim).toBe(false);
+    expect(merged.settings.notifyRewardEarned).toBe(false);
     expect(merged.settings.platform.kick.enabled).toBe(false);
   });
 

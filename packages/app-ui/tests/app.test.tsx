@@ -123,7 +123,7 @@ describe("HTTP popup adapter", () => {
     const saved = await adapter.send<RuntimeSnapshot>({
       type: "saveSettings",
       settingsPatch: {
-        autoClaim: false,
+        notifyRewardEarned: false,
         platform: { twitch: { alwaysEnterChat: true }, kick: { enabled: false } },
       },
     });
@@ -133,7 +133,7 @@ describe("HTTP popup adapter", () => {
       "POST /v1/accounts/twitch-2/messages",
       "POST /v1/accounts/kick/messages",
     ]);
-    expect(saved.settings.autoClaim).toBe(false);
+    expect(saved.settings.notifyRewardEarned).toBe(false);
     expect(saved.settings.platform.twitch.alwaysEnterChat).toBe(true);
     expect(saved.settings.platform.twitch.enabled).toBe(true);
     expect(saved.settings.platform.kick.enabled).toBe(false);
@@ -156,16 +156,16 @@ describe("HTTP popup adapter", () => {
 
     await adapter.send({
       type: "saveSettings",
-      settingsPatch: { languageOverride: "fr", autoClaim: false },
+      settingsPatch: { languageOverride: "fr", notifyRewardEarned: false },
     });
     expect(client.calls.at(-1)?.body).toEqual({
       type: "saveSettings",
-      settingsPatch: { autoClaim: false },
+      settingsPatch: { notifyRewardEarned: false },
     });
 
     const polled = await adapter.send<RuntimeSnapshot>({ type: "tickNow" });
     expect(polled.settings.languageOverride).toBe("fr");
-    expect(polled.settings.autoClaim).toBe(false);
+    expect(polled.settings.notifyRewardEarned).toBe(false);
   });
 
   it("reports a refused change with serve's code and paths, and rejects", async () => {
@@ -609,12 +609,12 @@ it("still saves farming settings when language persistence fails", async () => {
   await expect(
     adapter.send({
       type: "saveSettings",
-      settingsPatch: { languageOverride: "es", autoClaim: false },
+      settingsPatch: { languageOverride: "es", notifyRewardEarned: false },
     }),
   ).rejects.toThrow("disk full");
   expect(client.calls.find(({ method }) => method === "POST")?.body).toEqual({
     type: "saveSettings",
-    settingsPatch: { autoClaim: false },
+    settingsPatch: { notifyRewardEarned: false },
   });
   expect(preferences.language()).toBe("browser");
 });

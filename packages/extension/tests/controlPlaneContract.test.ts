@@ -33,4 +33,13 @@ describe("control plane contract", () => {
       .filter((file) => declared.test(readFileSync(file, "utf8")));
     expect(copies).toEqual([]);
   });
+
+  // The app joins the accounts' answers itself: serve sees one account at a
+  // time, and the extension has one set of settings.
+  it("keeps the app's account fields out of the extension, the engine and the CLI", () => {
+    const users = ["extension/entrypoints", "extension/src", "core/src", "cli/src"]
+      .flatMap((dir) => sources(join(packagesDir, dir)))
+      .filter((file) => /\b(accountPlatform|accountSettings)\b/.test(readFileSync(file, "utf8")));
+    expect(users).toEqual([]);
+  });
 });

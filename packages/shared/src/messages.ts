@@ -11,6 +11,7 @@ import type {
 } from "./models";
 import type { NotificationChannelId } from "./notificationChannels";
 import type { SettingsPatch } from "./settings";
+import type { AccountOwnSettings } from "./settingScopes";
 
 export type CoreRuntimeMessage =
   | { type: "getSnapshot" }
@@ -22,6 +23,9 @@ export type CoreRuntimeMessage =
       settingsPatch: SettingsPatch;
       tickAfterSave?: boolean;
       tickAfterSavePlatforms?: Platform[];
+      // Whose account the patch's per-account keys outside `platform` are for.
+      // Only a host with settings per account reads it, and it never reaches serve.
+      accountPlatform?: Platform;
     }
   // One channel added to or removed from an Watchlist, applied to the
   // stored list at save time. A surface that sent its copy of the whole list
@@ -89,6 +93,9 @@ export interface CliCredentialBlob {
 export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   settings: S;
   state: SchedulerState;
+  // Each account's own values, where accounts have their own. The extension
+  // leaves it out.
+  accountSettings?: Record<Platform, AccountOwnSettings>;
 }
 
 export type NotificationTestFailure =
