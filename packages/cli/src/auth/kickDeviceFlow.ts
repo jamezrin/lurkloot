@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { accountIdFor, retryWhileLocked, signInAccount } from "../accountRegistry";
 import { createTvLinkAuthenticator } from "../transport/kick";
 import { createImpersonatingClient, type ImpersonationBackend } from "../transport/impersonation";
 import type { Logger } from "../logger";
 import { waitForDeviceApproval, type DeviceLoginFlow } from "./deviceLogin";
+import { type IdentifyUser, saveSignIn } from "./signIn";
 
 // Kick's smart-TV link flow, so a headless host can get a Kick session token
 // with no browser: generate a uuid + short code, show the user the activation
@@ -98,6 +98,7 @@ export async function startKickDeviceLogin(
 export async function kickDeviceLogin(
   authDir: string,
   logger: Logger,
+  identify: IdentifyUser,
   backend: ImpersonationBackend = "impit",
 ): Promise<void> {
   const flow = await startKickDeviceLogin({ backend });
@@ -113,9 +114,13 @@ export async function kickDeviceLogin(
       "login",
     );
     const sessionToken = await waitForDeviceApproval(flow);
-    await retryWhileLocked(() =>
-      signInAccount(authDir, accountIdFor(authDir, "kick"), "kick", flow.credentials(sessionToken)),
-    );
+    await saveSignIn({
+      authDir,
+      platform: "kick",
+      credentials: flow.credentials(sessionToken),
+      target: { kind: "match" },
+      identify,
+    });
     logger.info("Kick device login complete; token saved", "login");
   } finally {
     await flow.dispose();
