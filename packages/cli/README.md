@@ -301,7 +301,8 @@ pnpm cli config import account.json --account twitch-3
 ```
 
 With one account per platform, `config export` writes both accounts and the shared settings in one
-file, in the extension's format. The import gives each account its platform's half. The settings the
+file, in the extension's format. The extension can import it, but `config import` refuses the
+extension's own exports, because they hold settings only the extension has. The import gives each account its platform's half. The settings the
 file holds once, such as `autoClaim`, go to both accounts, and `twitchExtensions` goes to the Twitch
 account.
 
@@ -498,6 +499,7 @@ empty. If the file cannot be read, the command names it and exits with code 1.
 `auth remove <id>` signs the account out and deletes the data stored for it (see
 [Runtime storage](#runtime-storage)) and its settings in `config.json`. If it cannot change
 `config.json`, the account is removed all the same, and a warning names the entry to delete.
+A `config.json` that does not load stops the command before it changes anything.
 It refuses an account that an `SA_*` variable supplies. An unknown id exits with
 code 1 and lists the ids there are.
 

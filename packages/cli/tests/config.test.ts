@@ -1226,6 +1226,29 @@ describe("settings commands", () => {
     );
   });
 
+  it.skipIf(process.platform === "win32")(
+    "refuses to export through a link to the active config file",
+    () => {
+      write({});
+      const before = readFileSync(configPath, "utf8");
+      const link = join(dir, "link.json");
+      symlinkSync(configPath, link);
+      expect(refused(["config", "export", "--out", link])).toMatch(
+        /--out must not be the active config file/,
+      );
+      expect(readFileSync(configPath, "utf8")).toBe(before);
+    },
+  );
+
+  it("does not quote a file that is not JSON", () => {
+    write({});
+    const file = join(dir, "broken.json");
+    writeFileSync(file, '{"token":secret-value}');
+    const message = refused(["config", "import", file]);
+    expect(message).toContain(`${file} is not valid JSON`);
+    expect(message).not.toContain("secret");
+  });
+
   it("round-trips settings through export and import before the first sign-in", () => {
     write({ settings: { autoClaim: false, platform: { kick: { enabled: false } } } });
     const exportPath = join(dir, "exported.json");

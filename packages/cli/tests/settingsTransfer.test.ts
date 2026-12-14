@@ -391,7 +391,7 @@ describe("importSettings from one account's file", () => {
     );
     expect(importing(accountFile("kick", { twitchExtensions: {} }))).toContain("twitchExtensions");
     expect(importing(accountFile("twitch", { pollIntervalMinutes: 3 }))).toContain(
-      '"pollIntervalMinutes" applies to every account',
+      '"pollIntervalMinutes" applies to every account, so this file cannot hold it',
     );
     expect(importing(accountFile("youtube", {}))).toContain('"platform"');
   });

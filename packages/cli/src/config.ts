@@ -1,5 +1,5 @@
 import { parseStorageBackend, type StorageBackend } from "./runtimeStorage";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parse as parseJsonc, printParseErrorCode, type ParseError } from "jsonc-parser";
 import { resolveCompatibility } from "@lurkloot/core";
@@ -429,9 +429,11 @@ function isErrno(error: unknown, code: string): error is NodeJS.ErrnoException {
 
 // `config export --out` must never resolve to the active config file: the
 // export file carries only `settings`, not `transport`/`authDir`, so
-// writing it over config.json would silently drop both on the next load.
+// writing it over config.json would silently drop both on the next load. Links
+// to it count too.
 export function assertExportOutputPath(outputPath: string, config: CliConfig): void {
-  if (outputPath === config.configPath) {
+  const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
+  if (real(outputPath) === real(config.configPath)) {
     throw new Error(
       `--out must not be the active config file (${config.configPath}); the export envelope does not carry "transport"/"authDir" and would corrupt it`,
     );

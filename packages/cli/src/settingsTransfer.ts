@@ -154,8 +154,16 @@ function importAccountFile(
         settings: version === undefined ? {} : { [SETTINGS_SCHEMA_VERSION_KEY]: version },
         accounts: { [platform]: entry },
       }),
-    // Like those of a full file, errors leave the file's "settings" out.
-    (message) => message.replaceAll(`${root}.`, "").replaceAll(root, "settings"),
+    // Like those of a full file, errors leave the file's "settings" out. A
+    // shared setting has no other place in this kind of file.
+    (message) =>
+      message
+        .replaceAll(
+          /; it belongs in "settings", as "settings\.[^"]*"/g,
+          ", so this file cannot hold it",
+        )
+        .replaceAll(`${root}.`, "")
+        .replaceAll(root, "settings"),
   );
   return {
     document: withAccountEntry(document, account, file.accounts[platform]),

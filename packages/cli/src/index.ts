@@ -328,7 +328,7 @@ const configCommand: CommandModule = {
             file === "-"
               ? readFileSync(0, "utf8")
               : readFileSync(resolve(process.cwd(), file), "utf8");
-          const raw: unknown = JSON.parse(text);
+          const raw = parseExportFile(text, file);
           const { accounts } = configurableAccounts(authDir);
           let diagnostics: CliSettingsDiagnostic[] = [];
           const { changed, backup } = await createAccountsConfigStore(configPath).update(
@@ -360,6 +360,16 @@ const configCommand: CommandModule = {
     /* a subcommand always runs; see demandCommand above */
   },
 };
+
+// Node's own error quotes the text, which may hold a secret when the wrong file
+// was given.
+function parseExportFile(text: string, file: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${file === "-" ? "The input" : file} is not valid JSON`);
+  }
+}
 
 // The credentials of every account, and of the bare ids, which the SA_*
 // variables still supply after a failed lookup.
@@ -733,7 +743,7 @@ async function removeAccountSettings(
   } catch (error) {
     const entry = layout === "old" ? `settings.platform.${id}` : `accounts.${id}`;
     logger.warn(
-      `Could not delete the settings of ${id}: ${errorMessage(error)}. Delete "${entry}" from ${configPath} yourself`,
+      `Could not delete the settings of ${id}: ${errorMessage(error)}. If ${configPath} has "${entry}", delete it yourself`,
       "auth",
     );
   }
