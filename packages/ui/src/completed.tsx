@@ -94,7 +94,7 @@ export function CompletedPanel({
           }))}
           onChange={(value: CompletedTab) => setTab(value)}
         />
-        {onRemove && rows.length > 0 ? (
+        {onRemove && rows.length > 0 && rows.every((row) => row.canRemove !== false) ? (
           <button
             type="button"
             data-completed-remove-all
@@ -135,7 +135,11 @@ export function CompletedPanel({
                   }))
                 }
                 onRefreshCampaign={onRefreshCampaign}
-                onRemove={onRemove ? () => void onRemove([campaign.id]) : undefined}
+                onRemove={
+                  onRemove && campaign.canRemove !== false
+                    ? () => void onRemove([campaign.id])
+                    : undefined
+                }
                 terminal
               />
             </div>

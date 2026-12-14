@@ -794,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "Wenn ein Drop auf mehreren Kanälen verfügbar ist, wird ein Kanal bevorzugt, dem du folgst oder der in deiner Watchlist steht, statt eines unbekannten."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Kampagnen anhand der zu farmenden Belohnungen abschließen"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Eine Kampagne erscheint unter Abgeschlossen, sobald du alle Belohnungen hast, die deine Auswahl bei Zu farmende Belohnungen umfasst, auch wenn sie weitere Belohnungen enthält, die du nicht farmst. Das Farmen bleibt unverändert."
+  },
   "farmingTabsDescription": {
     "message": "Steuerung für Video-Tab-Farming. Tab-spezifische Optionen sind im tablosen Energiesparmodus deaktiviert."
   },

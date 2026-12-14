@@ -794,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "Bir drop birden fazla kanalda mevcut olduğunda, tanımadığınız bir kanal yerine takip ettiğiniz veya izleme listesi kanallarınızdan birini seçer."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Kampanyaları Farmlanacak ödüllere göre tamamla"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Farmlanacak ödüller seçimlerinize dahil olan tüm ödülleri aldığınızda, farmlamadığınız başka ödüller olsa bile kampanyayı Tamamlanan altında listeler. Farmlama etkilenmez."
+  },
   "farmingTabsDescription": {
     "message": "Arka planda açılan sekmelerin kontrolü."
   },

@@ -28,7 +28,12 @@ import {
   rewardFeasibility,
   rewardRequiresSubscription,
 } from "@lurkloot/shared/rewards";
-import { isCampaignExpired, isCampaignFinished } from "@lurkloot/shared/campaignFilters";
+import {
+  isCampaignExpired,
+  isCampaignOver,
+  isCampaignFinished,
+  isCampaignFinishedForDisplay,
+} from "@lurkloot/shared/campaignFilters";
 import {
   campaignFarmingBlockers,
   farmingRewardFilter,
@@ -326,7 +331,7 @@ export function campaignViewFromCampaign(
     ...(campaign.brand ? { brand: campaign.brand } : {}),
     title: campaign.name,
     status: campaign.status,
-    lifecycle: campaignLifecycleState(campaign),
+    lifecycle: campaignLifecycleState(campaign, settings),
     pinned: settings
       ? settings.platform[campaign.platform].campaignPins.includes(campaign.id)
       : false,
@@ -350,7 +355,8 @@ export function campaignViewFromCampaign(
     rankTier: settings ? campaignRankTier(campaign, settings) : "strategy",
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
     section: settings ? campaignSection(campaign, settings) : "queue",
-    completedAt: campaignCompletedAt(campaign),
+    completedAt: settings ? campaignCompletedAt(campaign, settings) : undefined,
+    canRemove: isCampaignOver(campaign),
     linked: campaign.accountLinked !== false,
     linkUrl: campaign.accountLinkUrl || undefined,
     pageUrl: campaign.url || undefined,
@@ -473,8 +479,14 @@ export function showsSubscriptionChoice(
   );
 }
 
-function campaignLifecycleState(campaign: DropCampaign): CampaignLifecycleState | undefined {
-  if (isCampaignFinished(campaign)) return "finished";
+// Finished as the popup lists it (campaignSection), so a campaign under
+// Completed reads finished wherever it shows, search results included.
+function campaignLifecycleState(
+  campaign: DropCampaign,
+  settings: ExtensionSettings | undefined,
+): CampaignLifecycleState | undefined {
+  if (settings ? isCampaignFinishedForDisplay(campaign, settings) : isCampaignFinished(campaign))
+    return "finished";
   if (isCampaignExpired(campaign)) return "expired";
   if (campaign.status === "upcoming") return "upcoming";
   return undefined;

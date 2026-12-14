@@ -794,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "当某个掉宝可在多个频道获取时，优先选择你已关注或已加入观看列表的频道，而非陌生频道。"
   },
+  "completedByRewardFilterTitle": {
+    "message": "按要挂机的奖励完成活动"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "当你获得“要挂机的奖励”中所选的全部奖励后，即使活动还包含你不挂机的其他奖励，也会将其列入“已完成”。不影响挂机。"
+  },
   "farmingTabsDescription": {
     "message": "视频标签页挂机相关设置。启用无标签页低资源模式时，标签页专用设置将不可用。"
   },

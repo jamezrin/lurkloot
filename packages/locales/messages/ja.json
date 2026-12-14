@@ -794,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "ドロップが複数チャンネルで配信中のとき、フォロー中またはウォッチリストのチャンネルを未知のチャンネルより選びます。"
   },
+  "completedByRewardFilterTitle": {
+    "message": "ファームする報酬でキャンペーンを完了扱いにする"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "「ファームする報酬」で選んだ報酬をすべて獲得すると、ファームしない他の報酬があってもキャンペーンを「完了」に表示します。ファーミングには影響しません。"
+  },
   "farmingTabsDescription": {
     "message": "動画タブでのファームの制御。タブレス低リソースモードが有効な間はタブ固有の設定は無効です。"
   },
