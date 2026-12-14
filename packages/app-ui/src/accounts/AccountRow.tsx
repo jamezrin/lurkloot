@@ -184,7 +184,7 @@ export function AccountRow({
           />
         )}
       </div>
-      <div id={bodyId} className="space-y-3 px-3 ps-14 not-empty:pb-3">
+      <div id={bodyId} className="space-y-3 px-3 not-empty:pb-3 @[480px]:ps-14">
         {panel ? (
           <p
             data-account-detail

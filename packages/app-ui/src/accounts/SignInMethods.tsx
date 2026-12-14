@@ -128,7 +128,7 @@ function Method({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="space-y-2.5 border-t border-[var(--surface-edge)] pt-3">
+    <div className="space-y-2.5 border-[var(--surface-edge)] not-first:border-t not-first:pt-3">
       <div className="flex items-start gap-2">
         <Icon size={15} className="mt-0.5 shrink-0 text-zinc-500" />
         <div className="min-w-0 space-y-0.5">
@@ -410,9 +410,11 @@ function BrowserLogin({
               {t("appTwitchBrowserLoginOpen")}
             </button>
           </li>
-          <li>{t("appTwitchBrowserLoginStepCopy", "https://www.twitch.tv/#access_token=…")}</li>
+          <li className="wrap-anywhere">
+            {t("appTwitchBrowserLoginStepCopy", "https://www.twitch.tv/#access_token=…")}
+          </li>
           <li>
-            <form onSubmit={(event) => void submit(event)} className="mt-1 flex gap-2">
+            <form onSubmit={(event) => void submit(event)} className="mt-1 flex flex-wrap gap-2">
               <input
                 ref={inputRef}
                 data-browser-login-address
@@ -426,7 +428,7 @@ function BrowserLogin({
                 aria-label={t("appTwitchBrowserLoginAddressLabel")}
                 placeholder={t("appTwitchBrowserLoginAddressLabel")}
                 onChange={(event) => setHasAddress(Boolean(event.target.value.trim()))}
-                className={INPUT}
+                className={cn(INPUT, "basis-44")}
               />
               <button
                 type="submit"
