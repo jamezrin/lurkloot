@@ -154,7 +154,11 @@ async function stopped() {
   const text = log();
   if (!/Input closed/.test(text)) throw new Error("serve did not stop through its closed input");
   if (/panicked|killing|killed/i.test(text)) throw new Error("serve was killed or crashed");
-  if (!existsSync(join(DATA, "state.json"))) throw new Error("serve saved no state.json");
+  // Each account has its own folder, and a platform nobody signed in to has one too.
+  for (const account of ["twitch", "kick"]) {
+    if (!existsSync(join(DATA, "state.json.accounts", account, "state.json")))
+      throw new Error(`serve saved no state for ${account}`);
+  }
 }
 
 /** Cmd+Q and the Dock's Quit both send the app this request. */
