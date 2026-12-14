@@ -21,7 +21,8 @@ Set the top-level `storage` field in `config.json` to `"json"` or `"sqlite"` and
 Farming settings stay editable in `config.json` and credentials stay in their private store.
 
 - `"json"` (the default) uses the existing scheduler state, activity, diagnostics and provider
-  cooldown files. The accounts **Pause all** paused are in `<state file>.paused-accounts.json`.
+  cooldown files. The accounts **Pause all** paused are in `<state file>.paused-accounts.json`
+  (with SQLite, in the same database).
   Server preferences go in `config.json.preferences.json` beside the config.
 - `"sqlite"` stores the documents in one SQLite database. Its name appends `.sqlite`
   to the state path, so the default is `state.json.sqlite` and `--state /data/team` uses
