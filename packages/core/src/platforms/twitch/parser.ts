@@ -349,10 +349,6 @@ function parseTwitchCampaignSource(source: TwitchCampaignSource): DropCampaign[]
   });
 }
 
-// Twitch's drops page asks for a link only when a campaign rewards something
-// other than its own badges or emotes; isAccountConnected is false on those too
-// (EWC 2026, #94). The link URL plays no part: Kakele links through Twitch's
-// own OAuth page (#828).
 // Twitch sends a campaign's tiers in no fixed order: a nine-tier campaign has
 // arrived as 5, 6, 7, 8, 9, 1, 2, 3 and 4 hours. The popup's reward list, its
 // "Next reward" and the scheduler's watch target all read rewards in order, so
@@ -365,19 +361,20 @@ function orderTwitchRewards<Reward extends DropReward>(rewards: readonly Reward[
     rewards.filter((reward) => isWatchReward(reward)).map((reward) => [reward.id, reward]),
   );
   const claimAt = new Map<string, number>();
-  function minuteClaimable(reward: Reward, seen: ReadonlySet<string>): number {
+  const visiting = new Set<string>();
+  function minuteClaimable(reward: Reward): number {
     const known = claimAt.get(reward.id);
     if (known !== undefined) return known;
-    // A cycle in the data would recurse forever; treat the repeat as free.
-    if (seen.has(reward.id)) return 0;
-    const inside = new Set(seen).add(reward.id);
-    const start = Math.max(
-      0,
-      ...(reward.preconditionRewardIds ?? []).flatMap((id) => {
-        const precondition = watch.get(id);
-        return precondition ? [minuteClaimable(precondition, inside)] : [];
-      }),
-    );
+    // Circular dependencies have no claim time. Tie them after reachable
+    // tiers so sorting the same cached campaign again preserves its order.
+    if (visiting.has(reward.id)) return Number.POSITIVE_INFINITY;
+    visiting.add(reward.id);
+    let start = 0;
+    for (const id of reward.preconditionRewardIds ?? []) {
+      const precondition = watch.get(id);
+      if (precondition) start = Math.max(start, minuteClaimable(precondition));
+    }
+    visiting.delete(reward.id);
     const minute = start + Math.max(0, reward.requiredMinutes);
     claimAt.set(reward.id, minute);
     return minute;
@@ -388,7 +385,7 @@ function orderTwitchRewards<Reward extends DropReward>(rewards: readonly Reward[
       reward,
       index,
       group: isWatch ? 0 : 1,
-      key: isWatch ? minuteClaimable(reward, new Set()) : (reward.requiredSubs ?? 0),
+      key: isWatch ? minuteClaimable(reward) : (reward.requiredSubs ?? 0),
     };
   });
   return keyed
@@ -398,6 +395,10 @@ function orderTwitchRewards<Reward extends DropReward>(rewards: readonly Reward[
     .map(({ reward }) => reward);
 }
 
+// Twitch's drops page asks for a link only when a campaign rewards something
+// other than its own badges or emotes; isAccountConnected is false on those too
+// (EWC 2026, #94). The link URL plays no part: Kakele links through Twitch's
+// own OAuth page (#828).
 function requiresTwitchAccountLink(campaign: TwitchCampaign): boolean {
   const types = (campaign.timeBasedDrops ?? []).flatMap((drop) =>
     (drop.benefitEdges ?? []).map((edge) => edge.benefit?.distributionType),

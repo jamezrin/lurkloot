@@ -2488,6 +2488,24 @@ describe("Twitch reward order", () => {
     expect(ids(campaign)).toEqual(["b", "a", "c"]);
   });
 
+  it("keeps circular tiers stable after reachable watch rewards on refresh", () => {
+    const [parsed] = parseTwitchCampaigns([
+      {
+        id: "circular",
+        timeBasedDrops: [
+          { ...tier(1), id: "a", preconditionDrops: [{ id: "b" }] },
+          { ...tier(1), id: "b", preconditionDrops: [{ id: "a" }] },
+          tier(3),
+        ],
+      },
+    ]);
+    const [updated] = mergeTwitchCampaignProgress([parsed], {
+      data: { currentUser: { id: "viewer", inventory: { dropCampaignsInProgress: [] } } },
+    });
+    expect(ids(updated)).toEqual(ids(parsed));
+    expect(ids(parsed)).toEqual(["tier-3h", "a", "b"]);
+  });
+
   it("orders cached details the progress is merged into", () => {
     const [parsed] = parseTwitchCampaigns([
       { id: "cached", timeBasedDrops: HOURS_AS_SENT.map(tier) },
