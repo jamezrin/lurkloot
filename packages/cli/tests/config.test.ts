@@ -159,7 +159,7 @@ describe("parseConfig", () => {
     );
     expect(config.warnings).toEqual([
       LEGACY_WARNING,
-      "accounts.twitch-2.priorityMode is from an older version; its value now belongs in accounts.twitch-2.rewardFilter.favouriteKinds and accounts.twitch-2.rewardFilter.kinds",
+      "accounts.twitch-2.priorityMode is from an older version; accounts.twitch-2.rewardFilter.favouriteKinds and accounts.twitch-2.rewardFilter.kinds are now empty",
       'accounts.twitch-2.categoryMode "exclude" is now "all", with its categories moved to accounts.twitch-2.blockedCategories',
       "accounts.twitch-2.farmingEligibility.farmSubscriptionCampaigns is now accounts.twitch-2.rewardFilter.subscriptions",
       "accounts.twitch-2.idleWatchlistChannels is deprecated; use accounts.twitch-2.watchlistChannels",
