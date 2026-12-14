@@ -927,8 +927,9 @@ The loop has three parts:
   During the first tick, snapshots show an enabled account as starting when the previous session
   still carries a restart or disabled pause. The stored pause prevents heartbeats on the old channel.
   Manual and scheduled pauses keep their own status.
-  On the first continuous CLI tick with Drops first, no current channel and no search backoff,
-  discovery checks campaigns in farming priority order. An adapter that checks channels per
+  On the first continuous CLI tick with Drops first and no current channel, discovery checks
+  campaigns in farming priority order. A saved search backoff only applies while a healthy watch
+  exists, so restart rechecks the higher-ranked campaigns. An adapter that checks channels per
   campaign can offer the tick a private view of the full inventory with just the channels checked
   so far (revision zero). The scheduler must find a watch before the tick uses this view. The
   normal commit and heartbeat path runs once, then the same scan continues. Only the finished
