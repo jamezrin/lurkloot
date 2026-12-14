@@ -233,8 +233,8 @@ export function campaignSection(campaign: DropCampaign, settings: EngineSettings
 // Completed lists: finished or over, not stored again, and earned on the
 // account signed in now. One kept while no account id was known shows for any
 // account, as all do while none is known. None while keepFinishedCampaigns is
-// off: saving it off deletes them, and this covers the moment between. The stored list itself when
-// no kept one shows.
+// off: saving it off deletes them, and this covers the moment between. The
+// stored list itself when no kept one shows.
 export function campaignsWithHistory(
   campaigns: DropCampaign[],
   history: readonly CampaignHistoryEntry[] | undefined,
