@@ -2654,6 +2654,30 @@
   "accountAdd": {
     "message": "Add account"
   },
+  "accountAddPlatform": {
+    "message": "Platform"
+  },
+  "accountAddSettings": {
+    "message": "Settings"
+  },
+  "accountAddDefaults": {
+    "message": "Start with the defaults"
+  },
+  "accountAddCopy": {
+    "message": "Copy from $1"
+  },
+  "accountAddWarning": {
+    "message": "You already have a $1 account here. $1 can see that your accounts farm from the same connection, and could act against them. Lurkloot does nothing to hide it."
+  },
+  "accountAlreadyHere": {
+    "message": "That's $1, which is already here."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "To add a different account, sign in from a private browser window."
+  },
+  "accountAdded": {
+    "message": "$1 was added."
+  },
   "accountNeedsYou": {
     "message": "Another account needs you"
   },

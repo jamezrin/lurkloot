@@ -557,6 +557,9 @@ describe("app over the control plane", () => {
     );
     await click(container.querySelector('[data-auth-action="kick"]'));
     await vi.waitFor(() => expect(container.querySelector("[data-accounts]")).not.toBeNull());
+    expect(
+      container.querySelector('[data-add-account] [data-add-platform="kick"][aria-pressed="true"]'),
+    ).not.toBeNull();
   });
 });
 

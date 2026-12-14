@@ -9,12 +9,10 @@ import type {
   DeviceLoginView,
   PauseAllAnswer,
 } from "@lurkloot/shared/controlPlane";
-import type { Platform } from "@lurkloot/shared/models";
 import { createDemoPopupAdapter } from "@lurkloot/ui";
-import { AccountsView } from "../src/accounts/AccountsView";
 import { DEVICE_LOGIN_POLL_MS, DeviceLoginFlow } from "../src/accounts/SignInMethods";
 import { ControlPlaneError } from "../src/api";
-import { type AuthApi, createAuthApi } from "../src/auth";
+import type { AuthApi } from "../src/auth";
 import {
   DESKTOP_HOST_PROPERTY,
   SIGN_IN_WINDOW_FRAGMENT,
@@ -22,18 +20,34 @@ import {
 } from "../src/desktopHost";
 import { describeAuthError } from "../src/errors";
 import { resetFixture, setFixtureDeviceToken, stopFixtureAccount } from "../fixture/controlPlane";
+import {
+  addButton,
+  addForm,
+  addTo,
+  allSwitch,
+  type Client,
+  HEALTHY,
+  i18n,
+  isOpen,
+  listing,
+  methodsFor,
+  mountPage,
+  openRow,
+  paste,
+  pick,
+  requests,
+  rowOf,
+  rows,
+  signInTo,
+  type,
+  unmountPage,
+  within,
+} from "./accountsPage";
 import { click, mountApp, unmountApp } from "./appHarness";
 import { fixtureClient } from "./helpers";
 // Not exported from the package root: the frame provides it to host views.
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 
-// Keys, with their substitutions, so the assertions do not depend on the copy.
-const i18n = {
-  t: (key: string, substitutions?: string | string[]) =>
-    substitutions === undefined ? key : `${key}:${[substitutions].flat().join("|")}`,
-  dir: "ltr" as const,
-  locale: "en",
-};
 const text = (key: string) => (en as Record<string, { message: string }>)[key]!.message;
 
 let root: Root | undefined;
@@ -48,118 +62,12 @@ beforeEach(() => {
 afterEach(() => {
   if (root) act(() => root?.unmount());
   root = undefined;
+  unmountPage();
   unmountApp();
   setFixtureDeviceToken(undefined);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
-type Client = ReturnType<typeof fixtureClient>;
-
-/** The page by itself, over the fixture or over `api`. */
-async function mountPage({ client = fixtureClient(), api = createAuthApi(client) } = {}) {
-  document.body.innerHTML = '<div id="root"></div>';
-  // The app has read the list by the time the page opens.
-  await api.accounts();
-  client.calls.length = 0;
-  const adapter = { ...createDemoPopupAdapter(), openLink: vi.fn() };
-  const frame = { openView: vi.fn(), accountsChanged: vi.fn() };
-  const viewed = { choose: vi.fn() };
-  const container = document.getElementById("root")!;
-  const opened = vi.fn();
-  const render = async (asked?: string) => {
-    await act(async () => {
-      root ??= createRoot(container);
-      root.render(
-        <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
-          <I18nContext.Provider value={i18n}>
-            <AccountsView
-              api={api}
-              viewed={viewed}
-              frame={frame}
-              asked={asked}
-              onAskedShown={opened}
-            />
-          </I18nContext.Provider>
-        </PopupRuntimeContext.Provider>,
-      );
-    });
-  };
-  await render();
-  return { container, client, api, adapter, frame, viewed, render, opened };
-}
-
-/** The page over a serve that lists these accounts. */
-function listing(accounts: () => Partial<AccountView>[], answers: Partial<AuthApi> = {}) {
-  const client = fixtureClient();
-  client.request = (async () =>
-    ({
-      accounts: accounts().map((account) => ({
-        id: "twitch",
-        platform: "twitch",
-        login: "nightowl",
-        enabled: true,
-        running: true,
-        auth: HEALTHY,
-        farming: { session: { status: "watching" } },
-        deviceLogin: null,
-        ...account,
-      })),
-      deviceLogins: { twitch: null, kick: null },
-    }) as Partial<AccountsAnswer>) as Client["request"];
-  return { client, api: { ...createAuthApi(client), ...answers } };
-}
-
-const HEALTHY: AccountView["auth"] = {
-  status: "healthy",
-  credential: { present: true, source: "stored", status: "checking" },
-};
-
-const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-account-row="${id}"]`);
-const rows = () =>
-  [...document.querySelectorAll("[data-account-row]")].map((row) =>
-    row.getAttribute("data-account-row"),
-  );
-const within = (id: string, selector: string) => rowOf(id)!.querySelector<HTMLElement>(selector);
-const openRow = (id: string) => click(within(id, "[data-account-open]"));
-const isOpen = (id: string) =>
-  within(id, "[data-account-open]")?.getAttribute("aria-expanded") === "true";
-const signInTo = (id: string) => click(within(id, "[data-account-sign-in]"));
-const methodsFor = (platform: Platform) =>
-  document.querySelector<HTMLElement>(`[data-add-account="${platform}"]`)!;
-const allSwitch = () => document.querySelector<HTMLElement>("[data-accounts-switch-all]")!;
-const requests = (client: Client) =>
-  client.calls
-    .filter(({ method, path }) => !(method === "GET" && path === "/v1/accounts"))
-    .map(({ method, path }) => `${method} ${path}`);
-
-function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  setter.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
-/** Pastes an address with this token into the sign-in steps inside `element`. */
-async function paste(element: Element, token: string) {
-  await act(async () =>
-    type(
-      element.querySelector<HTMLInputElement>("[data-browser-login-address]")!,
-      `https://www.twitch.tv/#access_token=${token}`,
-    ),
-  );
-  await click(element.querySelector("[data-browser-login-submit]"));
-}
-
-async function pick(element: Element, content: string) {
-  const input = element.querySelector<HTMLInputElement>("[data-import-file]")!;
-  Object.defineProperty(input, "files", {
-    configurable: true,
-    value: [new File([content], "lurkloot-credentials.json", { type: "application/json" })],
-  });
-  await act(async () => {
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-}
 
 /** An older account of the same user farms in the place of the new one. */
 async function addRepeated(): Promise<string> {
@@ -197,20 +105,17 @@ describe("the list of accounts", () => {
     expect(within("twitch-2", "[data-account-sign-in]")).not.toBeNull();
   });
 
-  it("never lists a stand-in, and offers to sign in to its platform", async () => {
+  it("never lists a stand-in, nor its platform", async () => {
     resetFixture("onePerPlatform");
-    await mountPage();
+    const { container } = await mountPage();
     expect(rows()).toEqual(["twitch"]);
-    expect(methodsFor("twitch")).toBeNull();
-    expect(methodsFor("kick").querySelector("[data-device-login=kick]")).not.toBeNull();
+    expect(container.querySelectorAll("[data-account-platform]")).toHaveLength(1);
   });
 
-  it("offers both platforms, and nothing to pause, when there are no accounts", async () => {
+  it("has nothing to pause when there are no accounts", async () => {
     resetFixture("none");
     await mountPage();
     expect(rows()).toEqual([]);
-    expect(methodsFor("twitch")).not.toBeNull();
-    expect(methodsFor("kick")).not.toBeNull();
     expect(allSwitch()).toBeNull();
   });
 
@@ -270,7 +175,7 @@ describe("the list of accounts", () => {
 
   it("opens the row it is asked for, once", async () => {
     const { render, opened } = await mountPage();
-    await render("kick");
+    await render({ row: "kick" });
     expect(isOpen("kick")).toBe(true);
     expect(opened).toHaveBeenCalledTimes(1);
     await openRow("kick");
@@ -779,12 +684,23 @@ describe("removing an account", () => {
       expect(document.activeElement).toBe(disclosure("twitch-2"));
     });
 
-    it("moves to the ways to sign in once the platform has no account", async () => {
+    it("moves to Add account once the platform has no account", async () => {
       await mountPage();
       await removeHere("kick");
-      expect(document.activeElement).toBe(
-        methodsFor("kick").querySelector("[data-device-login-start]"),
-      );
+      expect(document.activeElement).toBe(addButton());
+    });
+
+    it("moves into the form when that is open", async () => {
+      await mountPage();
+      await click(addButton());
+      await removeHere("kick");
+      expect(addForm().contains(document.activeElement)).toBe(true);
+    });
+
+    it("moves into the form that takes the place of the last account", async () => {
+      await mountPage();
+      for (const id of ["kick", "twitch-2", "twitch"]) await removeHere(id);
+      expect(addForm().contains(document.activeElement)).toBe(true);
     });
 
     it("moves on from an account that was removed elsewhere", async () => {
@@ -854,7 +770,7 @@ describe("signing in to a platform that has no account", () => {
 
   it("sends the pasted Twitch address once and clears it, whatever the answer", async () => {
     const { client } = await mountPage();
-    const card = methodsFor("twitch");
+    const card = await addTo("twitch");
     const input = card.querySelector<HTMLInputElement>("[data-browser-login-address]")!;
     await act(async () => type(input, "https://www.twitch.tv/"));
     await click(card.querySelector("[data-browser-login-submit]"));
@@ -865,9 +781,7 @@ describe("signing in to a platform that has no account", () => {
     await paste(card, "as_nightowl");
     await vi.waitFor(() => expect(rows()).toEqual(["twitch"]));
     expect(isOpen("twitch")).toBe(true);
-    expect(within("twitch", "[data-account-signed-in]")?.textContent).toBe(
-      "appTwitchBrowserLoginDoneAs:nightowl",
-    );
+    expect(within("twitch", "[data-account-signed-in]")?.textContent).toBe("accountAdded:nightowl");
     expect(requests(client)).toEqual([
       "POST /v1/accounts/sign-in/twitch/browser-login",
       "POST /v1/accounts/sign-in/twitch/browser-login",
@@ -888,6 +802,7 @@ describe("signing in to a platform that has no account", () => {
       return answer;
     }) as Client["request"];
     await mountPage({ client });
+    await addTo("kick");
     const submit = () =>
       pick(
         methodsFor("kick"),
@@ -940,18 +855,10 @@ describe("signing in to a platform that has no account", () => {
     expect(isOpen("kick-2")).toBe(true);
   });
 
-  it("picks up a device login that was waiting when the page opened", async () => {
-    await fixtureClient().request("POST", "/v1/accounts/sign-in/kick/device-login", {});
-    await mountPage();
-    expect(methodsFor("kick").querySelector("[data-device-login-code]")?.textContent).toBe(
-      "482913",
-    );
-  });
-
   it("shows the Kick code, polls while it is pending and stops once it ends", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const { client, api } = await mountPage();
-    await click(methodsFor("kick").querySelector("[data-device-login-start]"));
+    await click((await addTo("kick")).querySelector("[data-device-login-start]"));
     await vi.waitFor(() =>
       expect(methodsFor("kick").querySelector("[data-device-login-code]")?.textContent).toBe(
         "482913",
@@ -969,14 +876,16 @@ describe("signing in to a platform that has no account", () => {
       expect(polls()).toBe(index + 1);
     }
     await vi.waitFor(() => expect(rows()).toEqual(["kick"]));
-    expect(within("kick", "[data-account-signed-in]")?.textContent).toBe("appDeviceLoginApproved");
+    expect(within("kick", "[data-account-signed-in]")?.textContent).toBe(
+      "accountAdded:fixture_viewer",
+    );
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(polls()).toBe(15);
   });
 
   it("cancels a pending device login", async () => {
     const { client } = await mountPage();
-    const flow = methodsFor("twitch").querySelector("[data-device-login]")!;
+    const flow = (await addTo("twitch")).querySelector("[data-device-login]")!;
     await click(flow.querySelector("[data-device-login-start]"));
     await vi.waitFor(() => expect(flow.querySelector("[data-device-login-cancel]")).not.toBeNull());
     await click(flow.querySelector("[data-device-login-cancel]"));
@@ -991,7 +900,7 @@ describe("signing in to a platform that has no account", () => {
       matches: touch && query === "(any-pointer: coarse)",
     }));
     await mountPage();
-    const kick = methodsFor("kick");
+    const kick = await addTo("kick");
     await click(kick.querySelector("[data-device-login-start]"));
     await vi.waitFor(() => expect(kick.querySelector("[data-device-login-code]")).not.toBeNull());
     expect(kick.querySelector("[data-device-login-qr] path")?.getAttribute("d")).toMatch(/^M/);
@@ -1001,7 +910,7 @@ describe("signing in to a platform that has no account", () => {
 
   it("offers the Twitch device link as a link, with no QR code", async () => {
     await mountPage();
-    const twitch = methodsFor("twitch");
+    const twitch = await addTo("twitch");
     await click(twitch.querySelector("[data-device-login-start]"));
     await vi.waitFor(() => expect(twitch.querySelector("[data-device-login-open]")).not.toBeNull());
     expect(twitch.querySelector("[data-device-login-qr]")).toBeNull();
@@ -1065,7 +974,7 @@ describe("importing the extension's credentials file", () => {
 
   it("signs in to the platform and says to delete the file, until signed out", async () => {
     const { client } = await mountPage();
-    await pick(methodsFor("kick"), JSON.stringify(FILE));
+    await pick(await addTo("kick"), JSON.stringify(FILE));
     await vi.waitFor(() => expect(rows()).toEqual(["twitch", "kick"]));
     expect(client.calls.filter(({ path }) => path.endsWith("/import"))).toEqual([
       { method: "POST", path: "/v1/accounts/sign-in/kick/import", body: { ...FILE, options: {} } },
@@ -1102,7 +1011,7 @@ describe("importing the extension's credentials file", () => {
     ["is too large to be one", JSON.stringify({ ...FILE, padding: "x".repeat(70_000) })],
   ])("sends nothing when the file %s", async (_name, content) => {
     const { client } = await mountPage();
-    await pick(methodsFor("kick"), content);
+    await pick(await addTo("kick"), content);
     await vi.waitFor(() =>
       expect(methodsFor("kick").querySelector('[role="alert"]')?.textContent).toBe(
         "appErrorCredentialsFileInvalid",
@@ -1114,7 +1023,7 @@ describe("importing the extension's credentials file", () => {
   it("names the platform the file has no sign-in for, and takes another file", async () => {
     resetFixture("none");
     await mountPage();
-    await pick(methodsFor("twitch"), JSON.stringify(FILE));
+    await pick(await addTo("twitch"), JSON.stringify(FILE));
     await vi.waitFor(() =>
       expect(methodsFor("twitch").querySelector('[role="alert"]')?.textContent).toBe(
         "appErrorCredentialsFileLacksPlatform:Twitch",
@@ -1170,6 +1079,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
   it("keeps the paste flow in a plain browser", async () => {
     Reflect.deleteProperty(window, DESKTOP_HOST_PROPERTY);
     await mountPage();
+    await addTo("twitch");
     expect(document.querySelector("[data-sign-in-window]")).toBeNull();
     expect(pasteInput()).not.toBeNull();
   });
@@ -1182,6 +1092,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
 
   it("asks the desktop app for its sign-in window and shows who signed in", async () => {
     const { adapter, client } = await mountPage();
+    await addTo("twitch");
     expect(pasteInput()).toBeNull();
     await click(signInLink());
     await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalledTimes(1));
@@ -1193,7 +1104,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
     await report({ status: "signedIn", login: "nightowl", environmentOverride: false });
     await vi.waitFor(() =>
       expect(within("twitch", "[data-account-signed-in]")?.textContent).toBe(
-        "appTwitchBrowserLoginDoneAs:nightowl",
+        "accountAdded:nightowl",
       ),
     );
     expect(document.querySelector("[data-sign-in-window-waiting]")).toBeNull();
@@ -1217,6 +1128,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
 
   it("says when the window was closed early, and shows serve's refusal", async () => {
     await mountPage();
+    await addTo("twitch");
     await report({ status: "cancelled" });
     expect(error()).toBe("appTwitchSignInWindowCancelled");
     await report({
@@ -1231,6 +1143,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
     "falls back to pasting when the window cannot use Twitch's answer (%s)",
     async (code) => {
       const { adapter } = await mountPage();
+      await addTo("twitch");
       await report({ status: "failed", error: { code, message: "x" } });
       expect(error()).toBe("appTwitchSignInWindowUnreadable");
       expect(pasteInput()).not.toBeNull();
@@ -1244,6 +1157,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
 
   it("offers the paste flow on request and ignores events it cannot read", async () => {
     await mountPage();
+    await addTo("twitch");
     await report({ status: "somethingElse" });
     await report("not an object");
     expect(document.querySelector("[data-account-notice]")).toBeNull();

@@ -26,13 +26,15 @@ Every request goes to the same origin, under `/v1`
   strip's switch (`setAutomation`). Settings changes are saved to the CLI's
   `config.json`.
 - `/v1/accounts/<id>/sign-in/...` for an account, `/v1/accounts/sign-in/...`
-  for a platform with none, `DELETE /v1/accounts/<id>`, `pause-all`, `resume-all` and `/v1/accounts/<id>/logout`: Twitch browser
+  to add one, `DELETE /v1/accounts/<id>`, `pause-all`, `resume-all` and `/v1/accounts/<id>/logout`: Twitch browser
   sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
   the Kick phone app), import of the extension's credentials file, sign-out.
 
 A platform can have several accounts, and the app shows one of them at a time. It
 remembers the one viewed last, on this client only; serve farms them all whichever
-it is. Nothing in the app offers a second account of a platform yet.
+it is. **Add account** on the Accounts page takes the platform and the settings to
+start with, the defaults or a copy of another account's, and then shows the ways
+to sign in. The account it adds becomes the one shown.
 
 The Settings page has a switch between the account shown and All accounts. It
 opens on the account, a search covers both, and Reset settings acts on the one

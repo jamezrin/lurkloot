@@ -21,7 +21,8 @@ export {
   signInStatus,
 } from "./accountStatus";
 export { AccountAvatar, AccountName, accountName, AccountStatusLine } from "./accountIdentity";
-export { RunSwitch } from "./controls";
+export { RunSwitch, Segmented } from "./controls";
+export { Dropdown } from "./dropdown";
 export { ViewToolbar } from "./viewToolbar";
 export { SIDEBAR_STORAGE_KEY } from "@lurkloot/shared/preferences";
 export {

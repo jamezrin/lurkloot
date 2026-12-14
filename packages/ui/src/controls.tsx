@@ -46,6 +46,7 @@ export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
   itemAttribute,
   attributes,
 }: {
@@ -53,6 +54,7 @@ export function Segmented<T extends string>({
   value: T | undefined;
   options: Array<SegmentedOption<T>>;
   onChange(value: T): void;
+  disabled?: boolean;
   itemAttribute?: string;
   // Extra attributes for the group itself, such as a data- hook.
   attributes?: Record<string, string>;
@@ -62,6 +64,7 @@ export function Segmented<T extends string>({
     <ToggleGroup
       {...attributes}
       aria-label={label}
+      disabled={disabled}
       value={value === undefined ? [] : [value]}
       onValueChange={(next) => {
         const picked = next[0] as T | undefined;
@@ -70,6 +73,7 @@ export function Segmented<T extends string>({
       className={cn(
         "inline-flex w-fit items-center gap-0.5",
         shrinks && "min-w-0 max-w-full",
+        disabled && "pointer-events-none opacity-60",
         SEGMENT_TRACK_CLASS,
       )}
     >

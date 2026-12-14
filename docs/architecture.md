@@ -2960,8 +2960,14 @@ off. For the same reason the refusal of a sign-in that was replaced on the page 
 check (`accountSeen`). What can end after the page was closed is kept by `src/auth.ts`, not by the page:
 **Pause all** and **Resume all** with the accounts they could not change (`switchedAll`), the removed
 accounts with data left behind (`leftovers`), and the device logins started or cancelled here, which a
-list asked for before that does not undo. A failure stays until it is dismissed or no longer holds. A platform with no account shows the same ways to sign in (`SignInMethods`),
-which then add one. `packages/app-ui/tests/accounts.test.tsx` and `auth.test.ts` guard this. The adapter keeps UI-only preferences in
+list asked for before that does not undo. A failure stays until it is dismissed or no longer holds. **Add account**
+(`AddAccount`) chooses a platform and the settings to start with, and then shows the same ways to sign in
+(`SignInMethods`), with the choice disabled so that what is sent is what is shown. It opens by itself when
+there is no account at all, when nobody is signed in to the platform on screen, and for a device login
+that still waits. Each opened form is told from the next: an answer closes or changes only the form it was
+sent from, and one that comes after it was closed is told of on the row of its account, without moving the
+user to it. `abandonDeviceLogin` of `src/auth.ts` takes the login of a closed form off the list at once.
+`packages/app-ui/tests/accounts.test.tsx`, `addAccount.test.tsx` and `auth.test.ts` guard this. The adapter keeps UI-only preferences in
 browser `localStorage` or the selected runtime store and takes `languageOverride` out of every settings save, putting it back on every
 snapshot. The pasted Twitch address lives only in an uncontrolled input that is cleared before the
 request is sent. The app never stores or shows a token. In development Vite proxies `/v1` to a

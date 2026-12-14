@@ -15,6 +15,7 @@ import {
   useT,
 } from "@lurkloot/ui";
 import type { AccountView, SignInAnswer } from "@lurkloot/shared/controlPlane";
+import type { Platform } from "@lurkloot/shared/models";
 import type { AuthApi } from "../auth";
 import { describeAuthError, isUnknownAccount } from "../errors";
 import { DANGER_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../formStyles";
@@ -29,6 +30,8 @@ export type RowPanel = "details" | "signIn" | "remove";
 /** A sign-in that was completed on this page. */
 export interface SignedInHere {
   login?: string;
+  // It added the account.
+  added: boolean;
   imported: boolean;
   // When the last check before it was made, whose verdict is of the old sign-in.
   replacedCheck?: string;
@@ -215,7 +218,9 @@ export function AccountRow({
           </p>
         ) : null}
         {panel && source === "environment" ? <EnvironmentNote /> : null}
-        {panel && signedIn ? <SignedInNote account={account} signedIn={signedIn} /> : null}
+        {panel && signedIn ? (
+          <SignedInNote name={name} platform={platform} signedIn={signedIn} />
+        ) : null}
         {panel === "signIn" ? (
           <SignInMethods
             api={api}
@@ -279,14 +284,17 @@ function detail(account: AccountView, entry: AccountEntry, t: Translate): string
 }
 
 function SignedInNote({
-  account: { platform },
-  signedIn: { login, imported },
+  name,
+  platform,
+  signedIn: { login, added, imported },
 }: {
-  account: AccountView;
+  name: string;
+  platform: Platform;
   signedIn: SignedInHere;
 }): React.ReactElement {
   const t = useT();
   const twitch = login ? t("appTwitchBrowserLoginDoneAs", login) : t("appTwitchBrowserLoginDone");
+  const signedIn = platform === "twitch" ? twitch : t("appDeviceLoginApproved");
   return (
     <>
       <p
@@ -295,7 +303,7 @@ function SignedInNote({
         className="flex items-center gap-2 text-label text-zinc-700 dark:text-zinc-200"
       >
         <CircleCheck size={15} aria-hidden className="shrink-0 text-emerald-500" />
-        {platform === "twitch" ? twitch : t("appDeviceLoginApproved")}
+        {added ? t("accountAdded", name) : signedIn}
       </p>
       {imported ? <ImportedNote platform={platform} /> : null}
     </>

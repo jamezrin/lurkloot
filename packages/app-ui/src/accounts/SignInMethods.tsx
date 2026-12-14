@@ -10,7 +10,7 @@ import type {
   SignInAnswer,
 } from "@lurkloot/shared/controlPlane";
 import type { Platform } from "@lurkloot/shared/models";
-import { ControlPlaneError } from "../api";
+import { ControlPlaneError, isControlPlaneError } from "../api";
 import { type AuthApi, isDeviceLoginFinished, type SignInTarget } from "../auth";
 import {
   hasTwitchSignInWindow,
@@ -37,7 +37,7 @@ export type SignInFor =
 
 /** `imported` says the sign-in came from a credentials file, which the user
  * should delete. */
-type OnDone = (result: SignInAnswer, imported: boolean) => void;
+export type OnDone = (result: SignInAnswer, imported: boolean) => void;
 
 /** The ways to sign in to an account, or to add one. It shows what went wrong and
  * stays as it is then; what follows a sign-in is for `onDone`. */
@@ -97,17 +97,24 @@ export function SignInMethods({
 
 /** What to show of a sign-in that failed. Nothing for an account that is gone:
  * the newer list, asked for here, takes it off the page. */
-function useFailure(api: AuthApi, { platform, accountId }: SignInTarget) {
+function useFailure(api: AuthApi, { platform, accountId, options }: SignInTarget) {
   const t = useT();
+  const copies = options?.copySettingsFrom !== undefined;
   return useCallback(
     (error: unknown): Notice | undefined => {
       if (accountId !== undefined && isUnknownAccount(error)) {
         void api.accounts().catch(() => {});
         return undefined;
       }
+      // The account to copy the settings from is gone, as the newer list says. It
+      // has nothing to do with what was pasted.
+      if (copies && isControlPlaneError(error) && error.code === "invalid_request") {
+        void api.accounts().catch(() => {});
+        return { tone: "error", text: t("appErrorGeneric", error.code) };
+      }
       return { tone: "error", text: describeAuthError(error, t, platform) };
     },
-    [accountId, api, platform, t],
+    [accountId, api, copies, platform, t],
   );
 }
 
@@ -256,12 +263,15 @@ function BrowserLogin({
   const { accountId } = target;
   // Where the end of the sign-in in the window goes.
   const finishWindow = useRef<OnDone | undefined>(undefined);
+  // The accounts there were when the window was asked for. A newer list may have
+  // the one it added before the window says so.
+  const listedBefore = useRef<readonly AccountView[] | undefined>(undefined);
 
   // The window says who signed in, but not to which account: its sign-in is
   // serve's to place. The list tells, by the name.
   const windowSignedIn = useCallback(
     async (login: string | undefined, environmentOverride: boolean) => {
-      const before = api.latest();
+      const before = listedBefore.current ?? api.latest();
       const finish = finishWindow.current ?? onDone;
       await api.accounts().catch(() => {});
       const ofTwitch = api
@@ -316,7 +326,10 @@ function BrowserLogin({
   // system browser, where the address can be copied.
   const openLink = async (inWindow: boolean) => {
     setNotice(undefined);
-    if (inWindow) finishWindow.current = onSubmit?.();
+    if (inWindow) {
+      finishWindow.current = onSubmit?.();
+      listedBefore.current = api.latest();
+    }
     try {
       const link = await api.browserLoginLink();
       openHttpsLink(
@@ -590,7 +603,10 @@ export function DeviceLoginFlow({
   const cancel = async () => {
     setBusy(true);
     try {
-      show((await api.cancelDeviceLogin(target)).deviceLogin);
+      const { deviceLogin } = await api.cancelDeviceLogin(target);
+      show(deviceLogin);
+      // It was approved before that.
+      if (deviceLogin?.result) (finish.current ?? onDone)(deviceLogin.result, false);
     } catch (error) {
       setNotice(failed(error));
     } finally {
@@ -598,7 +614,9 @@ export function DeviceLoginFlow({
     }
   };
 
-  const outcome = login ? deviceOutcome(login, t, platform) : undefined;
+  // Somebody signed in, but no account was added: that is for whoever asked to say.
+  const addedNobody = target.accountId === undefined && login?.result?.outcome === "refreshed";
+  const outcome = login && !addedNobody ? deviceOutcome(login, t, platform) : undefined;
   const offerLink = !phoneOnly || isTouchScreen();
 
   return (

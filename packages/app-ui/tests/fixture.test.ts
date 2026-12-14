@@ -225,6 +225,13 @@ describe("the fixture's sign-ins", () => {
     expect(second!.farming?.watching?.channel).not.toBe(first!.farming?.watching?.channel);
   });
 
+  it("has yet to check an account that was just added", async () => {
+    await signIn("as_owl");
+    const added = async () => (await view("twitch-3"))!.auth.status;
+    expect(await added()).toBe("checking");
+    expect(await added()).toBe("healthy");
+  });
+
   it("gives the first account of a platform the stand-in's id", async () => {
     resetFixture("none");
     const file = { credentials: { kick: { sessionToken: "as_owl" } } };

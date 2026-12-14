@@ -10,10 +10,10 @@ import {
   ViewToolbar,
 } from "@lurkloot/ui";
 import type { AccountView, SignInAnswer } from "@lurkloot/shared/controlPlane";
-import type { Platform } from "@lurkloot/shared/models";
+import { type Platform, PLATFORMS } from "@lurkloot/shared/models";
 import { type AuthApi, isDeviceLoginFinished } from "../auth";
 import { describeAuthError } from "../errors";
-import { SECONDARY_BUTTON } from "../formStyles";
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "../formStyles";
 import { PLATFORM_LABEL } from "../platformLabel";
 import type { ViewedAccounts } from "../viewedAccount";
 import {
@@ -23,8 +23,8 @@ import {
   type RowPanel,
   type SignedInHere,
 } from "./AccountRow";
+import { AddAccount } from "./AddAccount";
 import { PageAlert } from "./notices";
-import { SignInMethods } from "./SignInMethods";
 
 const CARD = "rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)]";
 
@@ -34,6 +34,20 @@ interface OpenRow {
   id: string;
   panel: RowPanel;
 }
+
+/** The open form that adds an account. Each is another one, so that the answer to
+ * a sign-in finds only the form it was sent from. */
+interface AddForm {
+  key: number;
+  platform: Platform;
+  // When the device login was started that it was opened for.
+  waitingSince?: string;
+  // What `choices` was at when it was opened.
+  chosenBefore: number;
+}
+
+/** What the page is to open: a row, or the form that adds an account. */
+export type Asked = { row: string } | "add";
 
 /** The app's Accounts page: each account, what it is doing, and what can be done
  * with it. It shows the list the app reads every few seconds, and asks for it
@@ -46,15 +60,14 @@ export function AccountsView({
   onAskedShown,
 }: {
   api: AuthApi;
-  viewed: Pick<ViewedAccounts, "choose">;
+  viewed: Pick<ViewedAccounts, "choose" | "shown">;
   frame: PopupHostViewFrame;
-  // An account whose row is to be opened, until `onAskedShown`.
-  asked?: string;
+  // Until `onAskedShown`.
+  asked?: Asked;
   onAskedShown(): void;
 }): React.ReactElement {
   const t = useT();
   const listed = useSyncExternalStore(api.subscribe, api.latest);
-  const deviceLogins = useSyncExternalStore(api.subscribe, api.latestDeviceLogins);
   const [signedIn, setSignedIn] = useState<Readonly<Record<string, SignedInHere>>>({});
   const accounts = listed
     .filter(({ placeholder }) => !placeholder)
@@ -74,10 +87,79 @@ export function AccountsView({
     choices.current += 1;
     setOpen(next);
   };
+
+  const forms = useRef(0);
+  const newForm = (): AddForm => {
+    // The frame sends the user here to sign in to the platform on screen.
+    const shown = viewed.shown(listed);
+    const platform = shown?.placeholder
+      ? shown.platform
+      : PLATFORMS.find((each) => !accounts.some((account) => account.platform === each));
+    forms.current += 1;
+    return {
+      key: forms.current,
+      platform: platform ?? "twitch",
+      chosenBefore: choices.current,
+    };
+  };
+  const [form, setForm] = useState<AddForm | undefined>(() => {
+    const [waiting] = PLATFORMS.flatMap((platform) => api.latestDeviceLogins()[platform] ?? [])
+      .filter((login) => !isDeviceLoginFinished(login))
+      .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+    if (waiting)
+      return { ...newForm(), platform: waiting.platform, waitingSince: waiting.startedAt };
+    return viewed.shown(listed)?.placeholder ? newForm() : undefined;
+  });
+  // Without an account there is nothing else to do here.
+  if (!form && accounts.length === 0) setForm(newForm());
+  const latestForm = useRef<AddForm | undefined>(undefined);
+  useLayoutEffect(() => {
+    latestForm.current = form;
+    return () => {
+      latestForm.current = undefined;
+    };
+  }, [form]);
+
+  const sectionRef = useRef<HTMLElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  // Whether the form, or the button that opens it, gets the focus once it is drawn.
+  const focusAdding = useRef(form !== undefined);
+  // Not looked for in the page: the button may be drawn in the frame's header.
+  const focusOnAdding = () => {
+    const adding = sectionRef.current?.querySelector<HTMLElement>("[data-add-account]");
+    const choice = adding?.querySelector<HTMLElement>('[aria-pressed="true"]:not(:disabled)');
+    (choice ?? adding ?? addButtonRef.current)?.focus();
+  };
+  const openForm = () => {
+    if (form) {
+      focusOnAdding();
+      return;
+    }
+    focusAdding.current = true;
+    setForm(newForm());
+  };
+  const cancelForm = (closed: AddForm, signingInTo: Platform | undefined) => {
+    choices.current += 1;
+    setForm(undefined);
+    if (signingInTo === undefined) return;
+    void api.abandonDeviceLogin(signingInTo).then(
+      (result) => {
+        if (result) void onSignedIn(result, false, closed);
+      },
+      // It ends by itself, and the form shows it again until then.
+      () => {},
+    );
+  };
+
+  const latestOpenForm = useRef(openForm);
+  latestOpenForm.current = openForm;
   useEffect(() => {
     if (asked === undefined) return;
-    choices.current += 1;
-    setOpen({ id: asked, panel: "details" });
+    if (asked === "add") latestOpenForm.current();
+    else {
+      choices.current += 1;
+      setOpen({ id: asked.row, panel: "details" });
+    }
     onAskedShown();
   }, [asked, onAskedShown]);
 
@@ -100,7 +182,6 @@ export function AccountsView({
     frame.accountsChanged();
   };
 
-  const sectionRef = useRef<HTMLElement>(null);
   // The row that went away with the focus in it, and the rows as of the last
   // time they were drawn.
   const focusLost = useRef<{ id: string; platform: Platform } | undefined>(undefined);
@@ -110,54 +191,106 @@ export function AccountsView({
     drawn.current = accountsByPlatform(accounts).flatMap((group) => group.accounts);
     const gone = focusLost.current;
     focusLost.current = undefined;
-    if (!gone) return;
+    const toAdding = focusAdding.current;
+    focusAdding.current = false;
+    if (!gone) {
+      if (toAdding) focusOnAdding();
+      return;
+    }
     const siblings = before.filter(({ platform }) => platform === gone.platform);
     const at = siblings.findIndex(({ id }) => id === gone.id);
     const heir = [...siblings.slice(at + 1), ...siblings.slice(0, at).reverse()].find(({ id }) =>
       find(id),
     );
-    sectionRef.current
-      ?.querySelector<HTMLElement>(
-        heir
-          ? `[data-account-row="${heir.id}"] [data-account-open]`
-          : `[data-add-account="${gone.platform}"] button`,
-      )
-      ?.focus();
+    if (heir)
+      sectionRef.current
+        ?.querySelector<HTMLElement>(`[data-account-row="${heir.id}"] [data-account-open]`)
+        ?.focus();
+    else focusOnAdding();
   });
 
-  // `chosenBefore` is what `choices` was at when a sign-in that adds an account was
-  // sent.
-  const onSignedIn = async (result: SignInAnswer, imported: boolean, chosenBefore?: number) => {
-    const { accountId: id, login } = result;
+  // `from` is the form that a sign-in was sent from, and `chosenBefore` what
+  // `choices` was at then.
+  const onSignedIn = async (
+    result: SignInAnswer,
+    imported: boolean,
+    from?: AddForm,
+    chosenBefore?: number,
+  ) => {
+    const { accountId: id, login, platform, outcome } = result;
     const replacedCheck = api.latest().find((account) => account.id === id)?.auth.checkedAt;
     await onChanged();
+    const added = from !== undefined && outcome === "added";
     setSignedIn((before) => ({
       ...before,
       [id]: {
+        added,
         imported,
         ...(login ? { login } : {}),
         ...(replacedCheck ? { replacedCheck } : {}),
       },
     }));
     // The row of an account that was signed in to is open already, unless the user
-    // has closed it. A new one opens only if nothing was opened or closed since, and
-    // not over another sign-in or question.
+    // has closed it.
+    if (!added) return;
+    // The user is still at it.
+    if (latestForm.current === from) {
+      setForm(undefined);
+      viewed.choose({ id, platform });
+    }
+    // Only if nothing was opened or closed since, and not over another sign-in or
+    // question.
     if (choices.current === chosenBefore)
       setOpen((now) => (!now || now.panel === "details" ? { id, panel: "details" } : now));
   };
 
   return (
     <section ref={sectionRef} data-accounts className="space-y-4">
-      <SwitchAll api={api} accounts={accounts} onDone={frame.accountsChanged} />
+      {accounts.length > 0 ? (
+        <ViewToolbar>
+          <SwitchAll api={api} accounts={accounts} onDone={frame.accountsChanged} />
+          <button
+            ref={addButtonRef}
+            type="button"
+            data-accounts-add
+            onClick={openForm}
+            className={PRIMARY_BUTTON}
+          >
+            {t("accountAdd")}
+          </button>
+        </ViewToolbar>
+      ) : null}
+      <SwitchAllFailure api={api} accounts={accounts} />
       <Leftovers api={api} />
       {accounts.length === 0 ? (
         <p className="max-w-[72ch] text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
           {t("appAccountsIntro")}
         </p>
       ) : null}
-      {accountsByPlatform(accounts).map(({ platform, accounts: ofPlatform }) => (
-        <PlatformSection key={platform} platform={platform}>
-          {ofPlatform.length > 0 ? (
+      {form ? (
+        <AddAccount
+          key={form.key}
+          api={api}
+          accounts={accounts}
+          startOn={form.platform}
+          waitingSince={form.waitingSince}
+          closable={accounts.length > 0}
+          onSubmit={() => {
+            const chosenBefore = choices.current;
+            return (result, imported) => void onSignedIn(result, imported, form, chosenBefore);
+          }}
+          // One that was under way already.
+          onDone={(result, imported) => void onSignedIn(result, imported, form, form.chosenBefore)}
+          onCancel={(signingInTo) => cancelForm(form, signingInTo)}
+          onFocusLost={() => {
+            focusAdding.current = true;
+          }}
+        />
+      ) : null}
+      {accountsByPlatform(accounts)
+        .filter((group) => group.accounts.length > 0)
+        .map(({ platform, accounts: ofPlatform }) => (
+          <PlatformSection key={platform} platform={platform}>
             <ul className={`${CARD} divide-y divide-[var(--surface-edge)]`}>
               {ofPlatform.map((account) => (
                 <AccountRow
@@ -180,23 +313,8 @@ export function AccountsView({
                 />
               ))}
             </ul>
-          ) : (
-            <div data-add-account={platform} className={`${CARD} p-4`}>
-              <SignInMethods
-                api={api}
-                target={{ kind: "add", platform, options: {} }}
-                pending={deviceLogins[platform]}
-                onSubmit={() => {
-                  const chosenBefore = choices.current;
-                  return (result, imported) => void onSignedIn(result, imported, chosenBefore);
-                }}
-                // One that was under way when the page opened.
-                onDone={(result, imported) => void onSignedIn(result, imported, 0)}
-              />
-            </div>
-          )}
-        </PlatformSection>
-      ))}
+          </PlatformSection>
+        ))}
     </section>
   );
 }
@@ -223,8 +341,7 @@ const namedInFull = (account: AccountView, t: ReturnType<typeof useT>) =>
   `${accountName(accountEntry(account), t)} (${PLATFORM_LABEL[account.platform]})`;
 
 /** Pauses every account, or resumes them once all are off. serve takes them one
- * by one, so this shows that it is working until serve has answered. The answer is
- * kept by `api`, so it is shown also when the page was closed meanwhile. */
+ * by one, so this shows that it is working until serve has answered. */
 function SwitchAll({
   api,
   accounts,
@@ -233,54 +350,54 @@ function SwitchAll({
   api: AuthApi;
   accounts: readonly AccountView[];
   onDone(): void;
-}): React.ReactElement | null {
+}): React.ReactElement {
   const t = useT();
   const last = useSyncExternalStore(api.subscribe, api.switchedAll);
-  if (accounts.length === 0) return null;
   const busy = last?.busy === true;
   // One that repeats another cannot be switched.
   const anyOn = accounts.some(({ enabled, repeats }) => enabled && repeats === undefined);
   // The label stays while it works, whatever the accounts do meanwhile.
   const resume = busy ? last.enabled : !anyOn;
+  return (
+    <button
+      type="button"
+      data-accounts-switch-all
+      aria-busy={busy}
+      // Not `disabled`, which would take the focus from it.
+      aria-disabled={busy}
+      onClick={() => {
+        if (!busy) void api.switchAll(resume).then(onDone);
+      }}
+      className={`${SECONDARY_BUTTON} aria-disabled:cursor-not-allowed aria-disabled:opacity-70`}
+    >
+      {busy ? (
+        <LoaderCircle size={12} aria-hidden className="animate-spin motion-reduce:animate-none" />
+      ) : null}
+      {t(resume ? "accountsResumeAll" : "accountsPauseAll")}
+    </button>
+  );
+}
+
+/** What the last Pause all or Resume all could not do. It is kept by `api`, so it
+ * is shown also when the page was closed meanwhile. */
+function SwitchAllFailure({
+  api,
+  accounts,
+}: {
+  api: AuthApi;
+  accounts: readonly AccountView[];
+}): React.ReactElement | null {
+  const t = useT();
+  const last = useSyncExternalStore(api.subscribe, api.switchedAll);
   // One that is gone since has nothing to try again.
   const failed = accounts.filter(({ id }) => last?.failed.includes(id));
-  const failure =
-    last?.error !== undefined
-      ? describeAuthError(last.error, t)
-      : failed.length > 0
-        ? t("accountsSomeFailed", failed.map((account) => namedInFull(account, t)).join(", "))
-        : undefined;
-
+  if (accounts.length === 0 || (last?.error === undefined && failed.length === 0)) return null;
   return (
-    <>
-      <ViewToolbar>
-        <button
-          type="button"
-          data-accounts-switch-all
-          aria-busy={busy}
-          // Not `disabled`, which would take the focus from it.
-          aria-disabled={busy}
-          onClick={() => {
-            if (!busy) void api.switchAll(resume).then(onDone);
-          }}
-          className={`${SECONDARY_BUTTON} aria-disabled:cursor-not-allowed aria-disabled:opacity-70`}
-        >
-          {busy ? (
-            <LoaderCircle
-              size={12}
-              aria-hidden
-              className="animate-spin motion-reduce:animate-none"
-            />
-          ) : null}
-          {t(resume ? "accountsResumeAll" : "accountsPauseAll")}
-        </button>
-      </ViewToolbar>
-      {failure ? (
-        <PageAlert data-accounts-failed onDismiss={api.dismissSwitchedAll}>
-          {failure}
-        </PageAlert>
-      ) : null}
-    </>
+    <PageAlert data-accounts-failed onDismiss={api.dismissSwitchedAll}>
+      {last?.error !== undefined
+        ? describeAuthError(last.error, t)
+        : t("accountsSomeFailed", failed.map((account) => namedInFull(account, t)).join(", "))}
+    </PageAlert>
   );
 }
 

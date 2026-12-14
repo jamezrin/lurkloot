@@ -15,7 +15,7 @@ import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
 import { readSidebar } from "@lurkloot/shared/preferences";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
-import { AccountsView } from "./accounts/AccountsView";
+import { AccountsView, type Asked } from "./accounts/AccountsView";
 import { serverPreferences, type AppPreferences } from "./preferences";
 import {
   DESKTOP_HOST_PROPERTY,
@@ -218,9 +218,9 @@ export function App({
   const viewed = phase.kind === "ready" ? phase.viewed : undefined;
   const selection = useSelection(api, viewed);
   const accounts = useSyncExternalStore(api.subscribe, api.latest);
-  // The row the Accounts page is to open, for an account picked in the switcher.
-  const [askedRow, setAskedRow] = useState<string | undefined>();
-  const onAskedRowShown = useCallback(() => setAskedRow(undefined), []);
+  // What the Accounts page is to open, for something picked in the switcher.
+  const [asked, setAsked] = useState<Asked | undefined>();
+  const onAskedShown = useCallback(() => setAsked(undefined), []);
   const version = phase.kind === "ready" ? phase.version : undefined;
   const hostManagedNotificationFields =
     phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
@@ -290,8 +290,8 @@ export function App({
                 api={api}
                 viewed={viewed}
                 frame={frame}
-                asked={askedRow}
-                onAskedShown={onAskedRowShown}
+                asked={asked}
+                onAskedShown={onAskedShown}
               />
             ) : null,
         },
@@ -316,15 +316,14 @@ export function App({
           // Without an engine it has neither drops nor settings to show. Its row
           // says why.
           if (account.repeats !== undefined) {
-            setAskedRow(id);
+            setAsked({ row: id });
             return false;
           }
           viewed?.choose(account);
           return true;
         },
-        // The frame opens the page, which has no form of its own to add an
-        // account yet: only the ways to sign in to a platform without one.
-        onAdd: () => {},
+        // The frame opens the page, where the form is.
+        onAdd: () => setAsked("add"),
       },
       combineDropViews: true,
       initialSidebar,
@@ -346,10 +345,10 @@ export function App({
     [
       accounts,
       api,
-      askedRow,
+      asked,
       client,
       initialSidebar,
-      onAskedRowShown,
+      onAskedShown,
       onReload,
       onSignOut,
       selection,
