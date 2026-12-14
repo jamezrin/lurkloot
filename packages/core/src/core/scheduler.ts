@@ -59,6 +59,7 @@ import {
   isFarmingActive,
 } from "@lurkloot/shared/settings";
 import { normalizeWatchSourcePriority } from "@lurkloot/shared/watchSources";
+import { isChannelBlocked } from "@lurkloot/shared/blockedChannels";
 import type {
   EngineEvent,
   EventEmitter,
@@ -439,7 +440,7 @@ export async function chooseCampaignDecision(
     const deduplicated = [
       ...new Map(
         listedCandidates
-          .filter((candidate) => !excludedChannels.includes(candidate.username.toLowerCase()))
+          .filter((candidate) => !isChannelBlocked(excludedChannels, candidate.username))
           .map((candidate) => ({
             ...candidate,
             campaignId: campaign.id,
@@ -541,10 +542,11 @@ async function chooseIdleWatchlistDecision(
   signal?: AbortSignal,
   onCheck?: () => void,
 ): Promise<WatchDecision | undefined> {
+  const blocked = settings.platform[platform].excludedChannels;
   const channel = await firstValidCandidate(
     settings.platform[platform].watchlistChannels
       .map((username) => username.trim().toLowerCase())
-      .filter(Boolean)
+      .filter((username) => username && !isChannelBlocked(blocked, username))
       .map((username) => fallbackChannel(platform, username)),
     undefined,
     adapter,
@@ -1097,9 +1099,7 @@ async function* selectWatchSources(
         || target.tablessOnly !== true
         || target.channel.platform !== platform
         || target.channel.live !== true
-        || (settings.platform[platform].excludedChannels ?? []).some(
-          (username) => username.toLowerCase() === target.channel.username.toLowerCase(),
-        )
+        || isChannelBlocked(settings.platform[platform].excludedChannels, target.channel.username)
       )
         continue;
       const decision: WatchDecision = {
@@ -1328,11 +1328,12 @@ function retainHealthyWatchOnAmbiguousDiscovery(
   if (activeReward(campaign, settings)?.id !== previous.rewardId)
     return decline("its reward is no longer the campaign's active reward");
   if (
-    settings.platform[previous.platform].excludedChannels?.includes(
-      previous.channel.username.toLowerCase(),
+    isChannelBlocked(
+      settings.platform[previous.platform].excludedChannels,
+      previous.channel.username,
     )
   )
-    return decline("its channel is excluded");
+    return decline("its channel is blocked");
   const decision: WatchDecision = {
     platform: previous.platform,
     action: "watch",
@@ -2774,10 +2775,9 @@ async function knownChannelLiveForCampaign(
   if (!(await ranking.canBeOutranked())) return false;
   const platformSettings = settings.platform[previous.platform];
   const watchCampaign = campaignForWatching(campaign, platformSettings);
-  const excluded = platformSettings.excludedChannels ?? [];
   for (const candidate of await adapter.listCandidateChannels(watchCampaign, { signal })) {
     signal?.throwIfAborted();
-    if (excluded.includes(candidate.username.toLowerCase())) continue;
+    if (isChannelBlocked(platformSettings.excludedChannels, candidate.username)) continue;
     if (!(await ranking.outranks(candidate))) continue;
     const check = await adapter.checkChannel(candidate, { campaign: watchCampaign, signal });
     if (check.live && check.categoryMatches && check.campaignMatches !== false) return true;
@@ -2834,13 +2834,15 @@ async function shouldKeepWatching(
   if (nextDecision.action === "idle" || (previous.campaignId && nextDecision.action !== "watch")) {
     return stopWatching(nextDecision.reason, nextDecision.reasonCode);
   }
+  // Any watch Lurkloot chose, not only a drop's: a Watchlist channel blocked
+  // while it is watched stops too.
   if (
-    previous.campaignId
-    && settings.platform[previous.platform].excludedChannels?.includes(
-      previous.channel.username.toLowerCase(),
+    isChannelBlocked(
+      settings.platform[previous.platform].excludedChannels,
+      previous.channel.username,
     )
   ) {
-    return stopWatching("Current channel is excluded from drops", "channel_excluded");
+    return stopWatching("Current channel is blocked", "channel_excluded");
   }
   if (previous.rewardId && nextDecision.reward?.id !== previous.rewardId) {
     const { reason, reasonCode } = classifyRewardSwitch(nextDecision);

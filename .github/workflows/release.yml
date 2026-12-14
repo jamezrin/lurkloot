@@ -103,12 +103,12 @@ jobs:
           digest=$(curl --fail --silent --show-error --head \
             --header "Authorization: Bearer $registry_token" \
             --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
-            "https://ghcr.io/v2/$OWNER/lurkloot-cli/manifests/candidate-$VERSION" 2>/dev/null \
+            "https://ghcr.io/v2/$OWNER/lurkloot-cli/manifests/v$VERSION-rc" 2>/dev/null \
             | tr -d '\r' \
             | sed -n 's/^Docker-Content-Digest: //Ip' || true)
           case "$digest" in
             sha256:*) echo "promoting $image@$digest" ;;
-            *) digest=""; echo "no candidate-$VERSION image; publication will rebuild" ;;
+            *) digest=""; echo "no v$VERSION-rc image; publication will rebuild" ;;
           esac
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
@@ -130,7 +130,7 @@ jobs:
     uses: ./.github/workflows/build-docker.yml
     with:
       ref: ${{ needs.resolve.outputs.ref }}
-      image_tag: ${{ needs.resolve.outputs.version }}
+      image_tag: v${{ needs.resolve.outputs.version }}
       # Keep run_attempt in the uploaded name so a full re-run can upload again, but consume the
       # producer job's output below. Reusing a successful prior attempt must download that attempt's
       # artifact, not one named for the current attempt (which was never uploaded).
@@ -297,46 +297,42 @@ jobs:
         run: |
           major="${VERSION%%.*}"
           minor="${VERSION%.*}"
+          existing=$(docker buildx imagetools inspect "$IMAGE:v$VERSION" --format '{{.Manifest.Digest}}' 2>/dev/null || true)
           if [ -n "$CANDIDATE_DIGEST" ]; then
             # The normal path. The candidate manifest is the one the required checks passed
             # against, so the stable tags point at those exact bytes; nothing is rebuilt.
-            source="$IMAGE@$CANDIDATE_DIGEST"
+            if [ -n "$existing" ] && [ "$existing" != "$CANDIDATE_DIGEST" ]; then
+              echo "refusing to move immutable image $IMAGE:v$VERSION from $existing to $CANDIDATE_DIGEST" >&2
+              exit 1
+            fi
+            sources=("$IMAGE@$CANDIDATE_DIGEST")
             desired="$CANDIDATE_DIGEST"
+          elif [ -n "$existing" ]; then
+            # A rerun that had to rebuild found the immutable tag already published. That digest
+            # stays authoritative; the moving aliases are pointed at it rather than at the rebuild.
+            echo "$IMAGE:v$VERSION already published; aliasing the published digest $existing"
+            sources=("$IMAGE@$existing")
+            desired="$existing"
           else
             # Recovery only, when the candidate image no longer exists. A rebuild of the same
             # source is not bit-identical, so its digest is not the reviewed one.
-            staging="release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             cd docker-images
             sha256sum -c image-amd64.tar.sha256
             sha256sum -c image-arm64.tar.sha256
             for arch in amd64 arm64; do
               docker load --input "image-$arch.tar"
-              docker tag "$IMAGE:$VERSION-$arch" "$IMAGE:$staging-$arch"
-              docker push "$IMAGE:$staging-$arch"
+              docker push "$IMAGE:v$VERSION-$arch"
             done
-            docker buildx imagetools create --tag "$IMAGE:$staging" \
-              "$IMAGE:$staging-amd64" "$IMAGE:$staging-arm64"
-            source="$IMAGE:$staging"
-            desired=$(docker buildx imagetools inspect "$IMAGE:$staging" --format '{{.Manifest.Digest}}')
             cd ..
-          fi
-          existing=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}' 2>/dev/null || true)
-          if [ -n "$existing" ] && [ "$existing" != "$desired" ]; then
-            if [ -n "$CANDIDATE_DIGEST" ]; then
-              echo "refusing to move immutable image $IMAGE:$VERSION from $existing to $desired" >&2
-              exit 1
-            fi
-            # A rerun that had to rebuild found the immutable tag already published. That digest
-            # stays authoritative; the moving aliases are pointed at it rather than at the rebuild.
-            echo "$IMAGE:$VERSION already published; aliasing the published digest $existing"
-            source="$IMAGE@$existing"
-            desired="$existing"
+            sources=("$IMAGE:v$VERSION-amd64" "$IMAGE:v$VERSION-arm64")
+            desired=""
           fi
           docker buildx imagetools create \
-            --tag "$IMAGE:$VERSION" --tag "$IMAGE:$minor" --tag "$IMAGE:$major" --tag "$IMAGE:latest" \
-            "$source"
-          published=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
-          test "$published" = "$desired"
+            --tag "$IMAGE:v$VERSION" --tag "$IMAGE:v$minor" --tag "$IMAGE:v$major" \
+            --tag "$IMAGE:latest" --tag "$IMAGE:main" \
+            "${sources[@]}"
+          published=$(docker buildx imagetools inspect "$IMAGE:v$VERSION" --format '{{.Manifest.Digest}}')
+          test "$published" = "${desired:-$published}"
       - name: Publish to the Chrome Web Store
         env:
           CWS_SERVICE_ACCOUNT_JSON: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}

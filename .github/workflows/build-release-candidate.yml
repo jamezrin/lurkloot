@@ -107,7 +107,8 @@ jobs:
     uses: ./.github/workflows/build-docker.yml
     with:
       ref: ${{ inputs.ref }}
-      image_tag: candidate-${{ inputs.version }}
+      image_tag: v${{ inputs.version }}-rc
+      aliases: latest-rc
       artifact_prefix: candidate-docker-${{ inputs.version }}
       push: true
 

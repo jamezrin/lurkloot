@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Watching paused. Toggle to resume drop farming."
   },
+  "platformSwitchTitle": {
+    "message": "Show the Twitch and Kick switch"
+  },
+  "platformSwitchDescription": {
+    "message": "Keep the switch between Twitch and Kick at the top of the sidebar, as well as in the account menu."
+  },
   "hideTipsTitle": {
     "message": "Hide tips"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch Extensions"
   },
   "tourExtensionsBody": {
-    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Switch each one on to farm those too."
+    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Turn providers on in Settings → Twitch extensions. Only the ones you switch on stay in the sidebar."
   },
   "tourKickProgressTitle": {
     "message": "Your Kick level"
@@ -608,6 +614,12 @@
   "watchToGo": {
     "message": "$1 to watch"
   },
+  "estimatedCompletion": {
+    "message": "Est. completion $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "When the watch time left runs out if watching goes on without a break. It updates each time the watch time left changes."
+  },
   "left": {
     "message": "Left"
   },
@@ -782,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "When a drop is available on several channels, picks one you follow or listed in your Watchlist over an unfamiliar one."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Finish campaigns by Rewards to farm"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Lists a campaign under Completed once you have every reward your Rewards to farm choices include, even if it has other rewards you don't farm. Farming is not affected."
+  },
   "farmingTabsDescription": {
     "message": "Controls for video-tab farming. Tab-specific controls are disabled while tabless low-resource mode is enabled."
   },
@@ -864,10 +882,10 @@
     "message": "Advanced & compatibility"
   },
   "twitchSectionDescription": {
-    "message": "Watch-source priority, channel points, categories, excluded channels, and Twitch compatibility."
+    "message": "Watch-source priority, channel points, categories, blocked channels, and Twitch compatibility."
   },
   "kickSectionDescription": {
-    "message": "Watch-source priority, daily challenges, categories, excluded channels, and Kick compatibility."
+    "message": "Watch-source priority, daily challenges, categories, blocked channels, and Kick compatibility."
   },
   "twitchAdvancedDescription": {
     "message": "Campaign availability, plus the heartbeat and inventory transports Lurkloot uses. Change these only when Twitch stops working."
@@ -1041,16 +1059,16 @@
     "message": "Claim Kick's daily challenge reward once its watch-time goal is met."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Excluded channels"
+    "message": "Blocked channels"
   },
   "excludedChannelsTitle": {
-    "message": "Excluded drop channels"
+    "message": "Blocked channels"
   },
   "excludedChannelsDescription": {
-    "message": "Campaign farming will skip these streamers."
+    "message": "Lurkloot never watches these channels, for drops or anything else, so they get none of your viewership. A stream you open yourself still plays."
   },
   "excludedChannelsEmpty": {
-    "message": "No excluded drop channels."
+    "message": "No blocked channels."
   },
   "settingsGroupCategories": {
     "message": "Categories"
@@ -1713,7 +1731,7 @@
     "message": "the campaign is no longer eligible"
   },
   "activityReasonChannelExcluded": {
-    "message": "the channel is excluded"
+    "message": "the channel is blocked"
   },
   "activityReasonChannelOffline": {
     "message": "the channel went offline"
@@ -2345,6 +2363,12 @@
   "watchlistOrderHint": {
     "message": "the first live channel is watched"
   },
+  "blockedChannel": {
+    "message": "Blocked"
+  },
+  "blockedChannelHint": {
+    "message": "On your blocked channels, so Lurkloot never watches it."
+  },
   "watchlistStreakToggle": {
     "message": "Keep the watch streak on $1"
   },
@@ -2398,6 +2422,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "Add channels"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "Only channels I follow"
+  },
+  "watchStreaksSort": {
+    "message": "Sort streaks"
+  },
+  "watchStreaksSortDue": {
+    "message": "Due first"
+  },
+  "watchStreaksSortCount": {
+    "message": "Highest streak"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "You don't follow any of these channels."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot doesn't know whether you follow some of these channels, so they are hidden. Turn off Only channels I follow to see them."
   },
   "watchStreakCount": {
     "message": "Twitch streak: $1"
@@ -2779,6 +2821,126 @@
   },
   "appTokenSubmit": {
     "message": "Continue"
+  },
+  "appSignInTitle": {
+    "message": "Sign in to Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Enter the password for this Lurkloot. This browser stays signed in until you sign out."
+  },
+  "appPasswordLabel": {
+    "message": "Password"
+  },
+  "appSignInSubmit": {
+    "message": "Sign in"
+  },
+  "appSignInWrongPassword": {
+    "message": "That password is not right."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Too many wrong passwords. Try again in $1 seconds."
+  },
+  "appSignInUseToken": {
+    "message": "Use the access token instead"
+  },
+  "appSignInUsePassword": {
+    "message": "Sign in with the password"
+  },
+  "appSetupTitle": {
+    "message": "Create a password"
+  },
+  "appSetupBody": {
+    "message": "Paste the access token once (LURKLOOT_SERVE_TOKEN in .env) and choose a password. After that, this page asks for the password, and this browser stays signed in."
+  },
+  "appNewPasswordLabel": {
+    "message": "New password"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Repeat the password"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Current password"
+  },
+  "appPasswordLength": {
+    "message": "Use $1 to $2 characters."
+  },
+  "appPasswordMismatch": {
+    "message": "The two passwords are not the same."
+  },
+  "appSetupSubmit": {
+    "message": "Create password"
+  },
+  "appWebSignInTitle": {
+    "message": "Sign-in for this page"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Change password"
+  },
+  "appPasswordChanged": {
+    "message": "Password changed. Every other browser is signed out."
+  },
+  "appPasswordCreated": {
+    "message": "Password created. Sign in with it from now on."
+  },
+  "appWebSignOut": {
+    "message": "Sign out"
+  },
+  "appChooseTitle": {
+    "message": "How do you want to sign in?"
+  },
+  "appChooseBody": {
+    "message": "Choose once for this Lurkloot. You can change it later in Settings."
+  },
+  "appChoosePassword": {
+    "message": "Create a password for sign-in"
+  },
+  "appChoosePasswordHint": {
+    "message": "Paste the access token once, then sign in with a password. Each browser stays signed in until it signs out."
+  },
+  "appChooseToken": {
+    "message": "Use the access token for sign-in"
+  },
+  "appChooseTokenHint": {
+    "message": "Paste the access token in each new tab, as before."
+  },
+  "appSignInSettingsDescription": {
+    "message": "How browsers get into this page. The access token, LURKLOOT_SERVE_TOKEN in .env, always works as well."
+  },
+  "appSignInMethodTitle": {
+    "message": "Sign-in method"
+  },
+  "appSignInMethodDescription": {
+    "message": "With a password, each browser signs in once and stays signed in. With the access token, each new tab asks for it."
+  },
+  "appSignInMethodPassword": {
+    "message": "Password"
+  },
+  "appSignInMethodToken": {
+    "message": "Access token"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Choose a password. This browser stays signed in, and other browsers sign in with it once."
+  },
+  "appSwitchToTokenBody": {
+    "message": "This removes the password and signs out every browser. The page then asks for the access token, LURKLOOT_SERVE_TOKEN in .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Switch to the access token"
+  },
+  "appSignInCancel": {
+    "message": "Cancel"
+  },
+  "appChangePasswordTitle": {
+    "message": "Change password"
+  },
+  "appChangePasswordDescription": {
+    "message": "Changing it signs out every other browser. Signed in with the access token? Leave the current password empty."
+  },
+  "appSignOutTitle": {
+    "message": "Sign out of this browser"
+  },
+  "appSignOutDescription": {
+    "message": "The page asks for the password or the access token again."
   },
   "watchPauseTitle": {
     "message": "Daily watch pause"

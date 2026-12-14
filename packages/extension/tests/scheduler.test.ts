@@ -1687,19 +1687,35 @@ describe("scheduler campaign selection", () => {
     expect(decision.channel?.url).toBe("https://kick.com/fallback");
   });
 
-  it("does not apply excluded drop channels to watchlist fallback", async () => {
+  it("skips a blocked Watchlist channel for the next live one", async () => {
+    const checkChannel = vi.fn(async (candidate: ChannelCandidate) => ({
+      live: true,
+      categoryMatches: true,
+      candidate,
+    }));
     const decision = await chooseCampaignDecision(
       "kick",
       [],
       settings({
         platform: {
-          ...DEFAULT_SETTINGS.platform,
-          kick: {
-            ...DEFAULT_SETTINGS.platform.kick,
-            watchlistChannels: ["fallback"],
-            excludedChannels: ["fallback"],
-          },
+          kick: { watchlistChannels: ["blocked", "fallback"], excludedChannels: ["Blocked"] },
         },
+      }),
+      { listCandidateChannels: vi.fn(), checkChannel },
+    );
+
+    expect(decision.action).toBe("fallback");
+    expect(decision.channel?.username).toBe("fallback");
+    // Never even checked, so nothing is sent to the blocked channel.
+    expect(checkChannel.mock.calls.map(([candidate]) => candidate.username)).toEqual(["fallback"]);
+  });
+
+  it("watches no Watchlist channel when every one is blocked", async () => {
+    const decision = await chooseCampaignDecision(
+      "kick",
+      [],
+      settings({
+        platform: { kick: { watchlistChannels: ["fallback"], excludedChannels: ["fallback"] } },
       }),
       {
         listCandidateChannels: vi.fn(),
@@ -1711,8 +1727,8 @@ describe("scheduler campaign selection", () => {
       },
     );
 
-    expect(decision.action).toBe("fallback");
-    expect(decision.channel?.username).toBe("fallback");
+    expect(decision.action).toBe("idle");
+    expect(decision.channel).toBeUndefined();
   });
 
   it("keeps live-check metadata on watchlist channel decisions", async () => {
@@ -4002,9 +4018,44 @@ describe("scheduler tick", () => {
     );
 
     expect(result.state.sessions.twitch.channel?.username).toBe("new");
-    expect(result.state.sessions.twitch.message).toBe("Current channel is excluded from drops");
+    expect(result.state.sessions.twitch.message).toBe("Current channel is blocked");
     expect(twitch.prepareWatchTab).toHaveBeenCalledWith(
       expect.objectContaining({ username: "new" }),
+      expect.objectContaining({ tabId: 7 }),
+      { signal: undefined },
+    );
+  });
+
+  it("leaves a Watchlist channel that is blocked while it is watched", async () => {
+    const twitch = adapter("twitch", [], []);
+    const result = await runSchedulerTick(
+      {
+        authHealth: HEALTHY_AUTH,
+        sessions: {
+          twitch: {
+            platform: "twitch",
+            status: "watching",
+            channel: channel("old"),
+            offlineChecks: 0,
+            tabId: 7,
+          },
+          kick: { platform: "kick", status: "idle", offlineChecks: 0 },
+        },
+        campaigns: { twitch: [], kick: [] },
+      },
+      settings({
+        platform: {
+          twitch: { watchlistChannels: ["old", "next"], excludedChannels: ["old"] },
+          kick: { enabled: false, watchlistChannels: [] },
+        },
+      }),
+      { twitch, kick: adapter("kick", [], []) },
+    );
+
+    expect(result.state.sessions.twitch.channel?.username).toBe("next");
+    expect(result.state.sessions.twitch.message).toBe("Current channel is blocked");
+    expect(twitch.prepareWatchTab).toHaveBeenCalledWith(
+      expect.objectContaining({ username: "next" }),
       expect.objectContaining({ tabId: 7 }),
       { signal: undefined },
     );
