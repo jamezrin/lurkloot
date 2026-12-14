@@ -2,10 +2,10 @@ import { type ExtensionSettings, PLATFORMS, type Platform } from "@lurkloot/shar
 import { applySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
 import {
   ACCOUNT_SETTING_KEYS,
-  accountHasSetting,
   type AccountOwnSettings,
   accountOwnSettings,
   type AccountSettingKey,
+  accountSettingOwner,
   splitSettingsPatch,
 } from "@lurkloot/shared/settingScopes";
 
@@ -22,22 +22,17 @@ export function storedSettings({ settings, accountSettings }: StoredSettings): S
   return accountSettings ? { settings, accountSettings } : { settings };
 }
 
-// Whose value a view of `platform` shows and edits. Twitch Extensions are
-// Twitch's on either view, and Settings shows them on both.
-function ownerOf(key: AccountSettingKey, platform: Platform): Platform {
-  if (accountHasSetting(platform, key)) return platform;
-  return PLATFORMS.find((each) => accountHasSetting(each, key)) ?? platform;
-}
-
 // What the views of one platform read. Without accountSettings, `settings`
-// itself, so the extension renders exactly as before.
+// itself, so the extension renders exactly as before. Twitch Extensions are
+// Twitch's on either view.
 export function settingsOf(
   { settings, accountSettings }: StoredSettings,
   platform: Platform,
 ): ExtensionSettings {
   if (!accountSettings) return settings;
   const own: Partial<Record<AccountSettingKey, unknown>> = {};
-  for (const key of ACCOUNT_SETTING_KEYS) own[key] = accountSettings[ownerOf(key, platform)][key];
+  for (const key of ACCOUNT_SETTING_KEYS)
+    own[key] = accountSettings[accountSettingOwner(key, platform)][key];
   return { ...settings, ...(own as AccountOwnSettings) };
 }
 
@@ -52,7 +47,7 @@ export function withSettingsEdit(
   const edited = { ...accountSettings };
   for (const owner of PLATFORMS) {
     const own = Object.entries(account).filter(
-      ([key]) => ownerOf(key as AccountSettingKey, platform) === owner,
+      ([key]) => accountSettingOwner(key as AccountSettingKey, platform) === owner,
     );
     if (own.length > 0)
       edited[owner] = accountOwnSettings(
@@ -63,13 +58,4 @@ export function withSettingsEdit(
     settings: applySettingsPatch(settings, { ...all, ...(blocks ? { platform: blocks } : {}) }),
     accountSettings: edited,
   };
-}
-
-// The accounts that an edit made on `platform` is for, when it holds nothing
-// but accounts' own settings: no other account has anything to react to.
-export function accountsEdited(patch: SettingsPatch, platform: Platform): Platform[] | undefined {
-  const { platform: blocks, account, all } = splitSettingsPatch(patch);
-  const keys = Object.keys(account) as AccountSettingKey[];
-  if (keys.length === 0 || blocks || Object.keys(all).length > 0) return undefined;
-  return PLATFORMS.filter((each) => keys.some((key) => ownerOf(key, platform) === each));
 }

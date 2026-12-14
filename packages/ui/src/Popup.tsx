@@ -38,7 +38,6 @@ import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
 import {
-  accountsEdited,
   settingsOf,
   storedSettings,
   type StoredSettings,
@@ -1137,11 +1136,7 @@ export function PopupFrame({
             type: "saveSettings",
             settingsPatch,
             tickAfterSave: options?.tickAfterSave,
-            tickAfterSavePlatforms:
-              options?.tickAfterSavePlatforms
-              ?? (perAccount && options?.tickAfterSave
-                ? accountsEdited(settingsPatch, platform)
-                : undefined),
+            tickAfterSavePlatforms: options?.tickAfterSavePlatforms,
             ...(perAccount ? { accountPlatform: platform } : {}),
           });
         } catch (error) {

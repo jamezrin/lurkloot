@@ -3,7 +3,6 @@ import { applySettingsPatch, DEFAULT_SETTINGS } from "@lurkloot/shared/settings"
 import { accountOwnSettings } from "@lurkloot/shared/settingScopes";
 import { describe, expect, it } from "vitest";
 import {
-  accountsEdited,
   settingsOf,
   storedSettings,
   type StoredSettings,
@@ -125,22 +124,5 @@ describe("an edit to the stored settings", () => {
     expect(Object.keys(storedSettings({ ...value, accountSettings: undefined }))).toEqual([
       "settings",
     ]);
-  });
-});
-
-describe("the accounts an edit of their own settings is for", () => {
-  it("are the one on screen, and Twitch for its extensions", () => {
-    expect(accountsEdited({ priorityMode: "ending_soonest" }, "kick")).toEqual(["kick"]);
-    expect(accountsEdited({ twitchExtensions: {} }, "kick")).toEqual(["twitch"]);
-    expect(accountsEdited({ autoClaim: true, twitchExtensions: {} }, "kick")).toEqual([
-      "twitch",
-      "kick",
-    ]);
-  });
-
-  it("are not said when the edit changes anything else", () => {
-    expect(accountsEdited({ autoClaim: true, pollIntervalMinutes: 3 }, "kick")).toBeUndefined();
-    expect(accountsEdited({ autoClaim: true, platform: { kick: {} } }, "kick")).toBeUndefined();
-    expect(accountsEdited({}, "kick")).toBeUndefined();
   });
 });

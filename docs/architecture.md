@@ -2694,10 +2694,10 @@ The extension neither sends `accountPlatform` nor answers `accountSettings`
 The popup's views read the viewed account's settings through `settingsOf`, and `withSettingsEdit`
 shows an edit before serve answers (`packages/ui/src/accountSettings.ts`). An edit, its message and
 its replay over a later snapshot all belong to the platform on screen when it was made, so a slow or
-failed save never shows on the other account. Twitch Extensions are Twitch's on either view. An edit
-of per-account keys alone names its account in `tickAfterSavePlatforms`. Without `accountSettings`
-`settingsOf` returns the snapshot's `settings` itself, and no message changes
-(`accountSettings.test.ts` and `popupAccountSettings.test.tsx` in `packages/extension/tests/`).
+failed save never shows on the other account. Twitch Extensions are Twitch's on either view; the
+router and the views share that rule (`accountSettingOwner`). Without `accountSettings` `settingsOf`
+returns the snapshot's `settings` itself, and no message changes (`accountSettings.test.ts` and
+`popupAccountSettings.test.tsx` in `packages/extension/tests/`).
 
 Requests overlap, and a snapshot that may predate a change answered meanwhile, by either account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is

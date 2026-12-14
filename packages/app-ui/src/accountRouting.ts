@@ -5,7 +5,7 @@ import { PLATFORMS, type Platform, type SchedulerState } from "@lurkloot/shared/
 import { mergePlatformStates } from "@lurkloot/shared/platformState";
 import { DEFAULT_SETTINGS, type SettingsPatch } from "@lurkloot/shared/settings";
 import {
-  accountHasSetting,
+  accountSettingOwner,
   accountOwnSettings,
   type AccountSettingKey,
   splitSettingsPatch,
@@ -333,9 +333,7 @@ export function createAccountRouter(options: {
     const { platform: blocks, account } = splitSettingsPatch(settingsPatch);
     const patches: Partial<Record<Platform, SettingsPatch>> = {};
     for (const [key, value] of Object.entries(account)) {
-      const owners = PLATFORMS.filter((each) => accountHasSetting(each, key as AccountSettingKey));
-      // A setting that only one platform's account has says itself where it goes.
-      const owner = owners.length === 1 ? owners[0] : accountPlatform;
+      const owner = accountSettingOwner(key as AccountSettingKey, accountPlatform);
       if (!owner)
         throw new ControlPlaneError(
           400,

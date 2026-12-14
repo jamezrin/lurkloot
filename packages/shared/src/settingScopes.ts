@@ -1,4 +1,4 @@
-import type { EngineSettings, Platform } from "./models";
+import { type EngineSettings, PLATFORMS, type Platform } from "./models";
 import type { SettingsPatch } from "./settings";
 
 // "account": each account has its own. "all": one value for every account.
@@ -57,6 +57,21 @@ const ACCOUNT_SETTING_PLATFORMS: Partial<Record<AccountSettingKey, readonly Plat
 export function accountHasSetting(platform: Platform, key: AccountSettingKey): boolean {
   const platforms = ACCOUNT_SETTING_PLATFORMS[key];
   return platforms === undefined || platforms.includes(platform);
+}
+
+// Whose value an edit made for `platform`'s account changes. A setting that only
+// one platform's accounts have says itself whose it is.
+export function accountSettingOwner(key: AccountSettingKey, platform: Platform): Platform;
+export function accountSettingOwner(
+  key: AccountSettingKey,
+  platform: Platform | undefined,
+): Platform | undefined;
+export function accountSettingOwner(
+  key: AccountSettingKey,
+  platform: Platform | undefined,
+): Platform | undefined {
+  const owners = PLATFORMS.filter((each) => accountHasSetting(each, key));
+  return owners.length === 1 ? owners[0] : platform;
 }
 
 export function accountOwnSettings(settings: EngineSettings): AccountOwnSettings {
