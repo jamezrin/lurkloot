@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "观看已暂停。打开开关即可恢复挂机。"
   },
+  "platformSwitchTitle": {
+    "message": "显示 Twitch 和 Kick 切换"
+  },
+  "platformSwitchDescription": {
+    "message": "除账户菜单外，也在侧边栏顶部显示 Twitch 与 Kick 之间的切换。"
+  },
   "hideTipsTitle": {
     "message": "隐藏提示"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch 扩展"
   },
   "tourExtensionsBody": {
-    "message": "一些游戏通过 Twitch 扩展发放奖励，例如 NoPixel。开启每一项，即可也挂机获取这些奖励。"
+    "message": "一些游戏通过 Twitch 扩展发放奖励，例如 NoPixel。请前往设置 → Twitch 扩展开启提供商。只有开启的项目会保留在侧边栏中。"
   },
   "tourKickProgressTitle": {
     "message": "你的 Kick 等级"
@@ -608,6 +614,12 @@
   "watchToGo": {
     "message": "还需看 $1"
   },
+  "estimatedCompletion": {
+    "message": "预计完成 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "如果不间断地继续观看，剩余观看时长将在此时用完。每次剩余观看时长变化时都会更新。"
+  },
   "left": {
     "message": "剩余"
   },
@@ -781,6 +793,12 @@
   },
   "preferKnownChannelsDescription": {
     "message": "当某个掉宝可在多个频道获取时，优先选择你已关注或已加入观看列表的频道，而非陌生频道。"
+  },
+  "completedByRewardFilterTitle": {
+    "message": "按要挂机的奖励完成活动"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "当你获得“要挂机的奖励”中所选的全部奖励后，即使活动还包含你不挂机的其他奖励，也会将其列入“已完成”。不影响挂机。"
   },
   "farmingTabsDescription": {
     "message": "视频标签页挂机相关设置。启用无标签页低资源模式时，标签页专用设置将不可用。"
@@ -2785,6 +2803,126 @@
   },
   "appTokenSubmit": {
     "message": "继续"
+  },
+  "appSignInTitle": {
+    "message": "登录 Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "请输入此 Lurkloot 的密码。在您退出登录之前，此浏览器将保持登录状态。"
+  },
+  "appPasswordLabel": {
+    "message": "密码"
+  },
+  "appSignInSubmit": {
+    "message": "登录"
+  },
+  "appSignInWrongPassword": {
+    "message": "密码不正确。"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "输错密码次数过多。请在 $1 秒后重试。"
+  },
+  "appSignInUseToken": {
+    "message": "改用访问令牌"
+  },
+  "appSignInUsePassword": {
+    "message": "使用密码登录"
+  },
+  "appSetupTitle": {
+    "message": "设置密码"
+  },
+  "appSetupBody": {
+    "message": "请粘贴一次访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN），并设置一个密码。之后，此页面将要求输入密码，并且此浏览器将保持登录状态。"
+  },
+  "appNewPasswordLabel": {
+    "message": "新密码"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "重复密码"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "当前密码"
+  },
+  "appPasswordLength": {
+    "message": "请使用 $1 到 $2 个字符。"
+  },
+  "appPasswordMismatch": {
+    "message": "两次输入的密码不一致。"
+  },
+  "appSetupSubmit": {
+    "message": "设置密码"
+  },
+  "appWebSignInTitle": {
+    "message": "此页面的登录"
+  },
+  "appChangePasswordSubmit": {
+    "message": "更改密码"
+  },
+  "appPasswordChanged": {
+    "message": "密码已更改。所有其他浏览器已退出登录。"
+  },
+  "appPasswordCreated": {
+    "message": "密码已设置。今后请使用密码登录。"
+  },
+  "appWebSignOut": {
+    "message": "退出登录"
+  },
+  "appChooseTitle": {
+    "message": "您想如何登录？"
+  },
+  "appChooseBody": {
+    "message": "为此 Lurkloot 选择一次即可。之后可以在设置中更改。"
+  },
+  "appChoosePassword": {
+    "message": "创建登录密码"
+  },
+  "appChoosePasswordHint": {
+    "message": "粘贴一次访问令牌，之后使用密码登录。每个浏览器将保持登录状态，直到退出登录。"
+  },
+  "appChooseToken": {
+    "message": "登录时使用访问令牌"
+  },
+  "appChooseTokenHint": {
+    "message": "和以前一样，在每个新标签页中粘贴访问令牌。"
+  },
+  "appSignInSettingsDescription": {
+    "message": "浏览器如何进入此页面。访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN）始终可用。"
+  },
+  "appSignInMethodTitle": {
+    "message": "登录方式"
+  },
+  "appSignInMethodDescription": {
+    "message": "使用密码时，每个浏览器只需登录一次并保持登录状态。使用访问令牌时，每个新标签页都会要求输入。"
+  },
+  "appSignInMethodPassword": {
+    "message": "密码"
+  },
+  "appSignInMethodToken": {
+    "message": "访问令牌"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "请设置一个密码。此浏览器将保持登录状态，其他浏览器只需用它登录一次。"
+  },
+  "appSwitchToTokenBody": {
+    "message": "这将删除密码，并让所有浏览器退出登录。之后页面将要求输入访问令牌（.env 中的 LURKLOOT_SERVE_TOKEN）。"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "切换为访问令牌"
+  },
+  "appSignInCancel": {
+    "message": "取消"
+  },
+  "appChangePasswordTitle": {
+    "message": "更改密码"
+  },
+  "appChangePasswordDescription": {
+    "message": "更改后将使所有其他浏览器退出登录。使用访问令牌登录？请将当前密码留空。"
+  },
+  "appSignOutTitle": {
+    "message": "退出此浏览器的登录"
+  },
+  "appSignOutDescription": {
+    "message": "页面将再次要求输入密码或访问令牌。"
   },
   "watchPauseTitle": {
     "message": "每日观看暂停"

@@ -54,6 +54,7 @@ pub fn serve_args(config_path: &std::path::Path) -> Vec<OsString> {
         "0",
         "--ready-json",
         "--exit-with-stdin",
+        "--server-preferences",
         "--config",
     ]
     .into_iter()
@@ -561,6 +562,7 @@ mod tests {
                 "0",
                 "--ready-json",
                 "--exit-with-stdin",
+                "--server-preferences",
                 "--config",
                 "/data/config.json"
             ]

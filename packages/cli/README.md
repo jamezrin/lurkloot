@@ -15,6 +15,27 @@ node packages/cli/dist/index.mjs validate-config --config ./config.json
 pnpm cli validate-config --config ./config.json
 ```
 
+## Runtime storage
+
+Set the top-level `storage` field in `config.json` to `"json"` or `"sqlite"` and restart.
+Farming settings stay editable in `config.json` and credentials stay in their private store.
+
+- `"json"` (the default) uses the existing scheduler state, activity, diagnostics and provider
+  cooldown files. Server preferences go in `config.json.preferences.json` beside the config.
+- `"sqlite"` stores the documents in one SQLite database. Its name appends `.sqlite`
+  to the state path, so the default is `state.json.sqlite` and `--state /data/team` uses
+  `/data/team.sqlite`. This uses Node's built-in SQLite support (included in the standalone app).
+
+The desktop app always saves preferences through its own server. The web app defaults to
+`"uiPreferences": "browser"` with either backend. Set `"uiPreferences": "server"` at the
+top level or launch `serve --server-preferences` to share display choices across clients.
+The server leaves per-browser preferences untouched and does not import them.
+Use one running CLI or desktop instance per state path and preferences file. Multiple browsers
+can connect to that instance. Separate writers can overwrite each other's changes.
+
+Switching backends leaves the old data in place. Each backend resumes its own history.
+The JSON file descriptions below apply to the default backend.
+
 ## Standalone executables
 
 Each [GitHub release](https://github.com/jamezrin/lurkloot/releases/latest)
@@ -118,7 +139,7 @@ warning per command; use the global `--log debug|info|warn|error` option instead
 option is its sole event filter.
 
 Supported `settings` keys: `autoClaim`, `priorityMode`,
-`preferKnownChannels`, `offlineRetryLimit`, `pollIntervalMinutes`,
+`preferKnownChannels`, `completedByRewardFilter`, `offlineRetryLimit`, `pollIntervalMinutes`,
 `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
 `enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
 `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
@@ -492,8 +513,14 @@ pnpm cli serve                # App and control plane at http://127.0.0.1:8420/
 ```
 
 The app talks to the [control plane](#control-plane-serve) on the same origin.
-If `LURKLOOT_SERVE_TOKEN` is set, it asks for the token once and keeps it for
-that browser tab only. Settings changed in the app are saved to `config.json`.
+If `LURKLOOT_SERVE_TOKEN` is set, the first visit chooses how the app signs in,
+for every browser: with a password (the token is asked for once to set it, then
+a browser stays signed in, with no time limit, until it signs out), or with the
+token alone, pasted into each tab as before. Settings → Sign-in for this page
+changes the choice and the password; changing the password signs out every
+other browser. The choice and a scrypt hash of the password are kept in
+`web-login.json` in the auth directory. The token keeps working as a bearer
+token for scripts and replaces a forgotten password. Settings changed in the app are saved to `config.json`.
 
 With Docker, [`compose.yaml`](compose.yaml) runs `serve` from the published image:
 
@@ -916,6 +943,11 @@ docker run --rm -v "$PWD/data:/data" lurkloot-cli
 # one-off discovery
 docker run --rm -v "$PWD/data:/data" lurkloot-cli discover --config /data/config.json
 ```
+
+Published tags: `latest` and `main` are the newest release, `vX` and `vX.Y` are
+the newest in that line, `vX.Y.Z` is one release, `latest-rc` and `vX.Y.Z-rc`
+are release candidates, and `develop` is built from every push to the `develop`
+branch.
 
 Authenticate first — `auth twitch browser-login` (paste the address from any
 browser) and `auth twitch device-login` / `auth kick device-login` all work

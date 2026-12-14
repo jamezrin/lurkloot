@@ -70,12 +70,9 @@ export function useCollapsedSettingsSections(
           collapsed: { ...current.collapsed, [id]: collapsed },
         }));
         if (preview) return;
-        void adapter.getStorage(COLLAPSED_SETTINGS_SECTIONS_KEY).then((values) => {
-          const map = (values[COLLAPSED_SETTINGS_SECTIONS_KEY] as CollapsedMap | undefined) ?? {};
-          void adapter.setStorage({
-            [COLLAPSED_SETTINGS_SECTIONS_KEY]: { ...map, [id]: collapsed },
-          });
-        });
+        void adapter
+          .patchStorage(COLLAPSED_SETTINGS_SECTIONS_KEY, { [id]: collapsed })
+          .catch(() => {});
       },
     }),
     [adapter, preview, stored, visit.collapsed],

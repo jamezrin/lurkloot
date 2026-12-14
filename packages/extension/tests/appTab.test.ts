@@ -57,10 +57,8 @@ describe("openAppTab", () => {
 
 describe("app tab frame", () => {
   it("lays out the combined Drops page without the CLI's accounts model", () => {
-    const storage = { getItem: () => null, setItem: () => undefined };
-    const frame = appTabWindowFrame(storage);
+    const frame = appTabWindowFrame();
     expect(frame.combineDropViews).toBe(true);
-    expect(frame.storage).toBe(storage);
     // Sign-in stays the browser's: no host view takes over the Sign in action.
     expect(frame.hostViews ?? []).toHaveLength(0);
     expect(frame.signInView).toBeUndefined();

@@ -69,8 +69,14 @@ Skipped with the pin as its fix.
 
 `evaluateCampaignFarming` applies these gates and returns either
 `{ farmable: true }` or one stable rejection code plus relevant context such
-as the blocked reward and deadline. `campaignFarmable` delegates to it and
-returns only the boolean result.
+as the blocked reward and deadline. When no unclaimed reward in scope is
+currently farmable, it picks one representative reward blocker deterministically
+in platform-provided reward order (#391): first the earliest immediate or
+upcoming blocker (`insufficient_time`, `reward_not_started`,
+`subscription_required`, `action_required`), then `reward_window_ended`, and
+only last `reward_prerequisites_unmet` — so an earlier tier that cannot finish
+in time is reported ahead of a downstream tier waiting on it. `campaignFarmable`
+delegates to it and returns only the boolean result.
 
 The scheduler aggregates these results after each refresh (including an
 explicit `0 farmable` count) and emits per-campaign diagnostics for active
@@ -100,7 +106,7 @@ two. Lifecycle first, then the engine's own farmability answer.
 
 ```mermaid
 flowchart TD
-    A["campaignSection(campaign, settings)"] --> B{"finished?<br/>every reward claimed"}
+    A["campaignSection(campaign, settings)"] --> B{"finished?<br/>every reward claimed, or with<br/>completedByRewardFilter every<br/>reward in the farming scope"}
     B -- yes --> S1["completed"]
     B -- no --> C{"expired?"}
     C -- yes --> S2["expired"]
@@ -110,6 +116,16 @@ flowchart TD
     E -- yes --> S4["queue — ranked by rankCampaigns"]
     E -- no --> S5["skipped — with its rejection code<br/>and the action that fixes it"]
 ```
+
+"Finished" is `isCampaignFinishedForDisplay`. By default it is
+`isCampaignFinished`: every reward obtained. With the display-only
+`completedByRewardFilter` setting it is also true once every reward in the
+campaign's farming scope (`rewardsInFarmingScope` under `farmingRewardFilter`,
+preconditions included) is obtained and that scope is not empty. Such a
+campaign has nothing left for `evaluateCampaignFarming` to farm, so the queue
+invariant below still holds; `campaignFilters.test.ts` checks it. The card's
+lifecycle state (`campaignLifecycleState` in `viewModels.ts`) reads the same
+test, so the campaign shows finished wherever it is listed.
 
 The Queue renders its rows grouped by ranking tier (pinned, favourite games,
 then the live strategy). Skipped and Upcoming sit below it, collapsed. Completed

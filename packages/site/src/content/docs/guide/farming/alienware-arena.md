@@ -22,10 +22,10 @@ Until both are done, the popup says *Link your extension account*. **Account set
 
 ## Turning it on
 
-1. Open the Twitch platform in the popup, then **Extensions** → **Alienware Arena**.
-2. Switch it on. Your browser asks for permission to reach Alienware Arena's site. Allow it.
+1. Open the Twitch platform in the popup, then **Settings**, and find **Twitch extensions**.
+2. Switch on **Alienware Arena**. Your browser asks for permission to reach Alienware Arena's site. Allow it.
 
-It is off until you turn it on.
+It is off until you turn it on. Once it is on, **Alienware Arena** is listed under **Extensions** in the sidebar.
 
 ## What it does
 

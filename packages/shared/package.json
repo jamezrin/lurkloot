@@ -4,8 +4,10 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./preferences": "./src/preferences.ts",
     "./models": "./src/models.ts",
     "./controlPlane": "./src/controlPlane.ts",
+    "./webLogin": "./src/webLogin.ts",
     "./categories": "./src/categories.ts",
     "./campaignFilters": "./src/campaignFilters.ts",
     "./campaignFarming": "./src/campaignFarming.ts",

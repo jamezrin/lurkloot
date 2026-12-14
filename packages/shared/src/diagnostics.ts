@@ -89,7 +89,9 @@ export interface DiagnosticsExportInput {
   locale: string;
   at: string;
   coverage?: "full" | "recent";
-  history?: { source: "live buffer" } | { source: "saved sidecar"; savedAt?: string };
+  history?:
+    | { source: "live buffer" }
+    | { source: "saved sidecar" | "saved database"; savedAt?: string };
   snapshot?: RuntimeSnapshot<EngineSettings> | null;
   secrets?: DiagnosticSecrets;
 }
@@ -121,8 +123,15 @@ export function buildDiagnosticsExport(input: DiagnosticsExportInput): {
         ["events", events.length],
         ...(input.coverage ? [["coverage", input.coverage] as const] : []),
         ...(input.history ? [["diagnostic source", input.history.source] as const] : []),
-        ...(input.history?.source === "saved sidecar"
-          ? [["sidecar written at", input.history.savedAt] as const]
+        ...(input.history && input.history.source !== "live buffer"
+          ? [
+              [
+                input.history.source === "saved sidecar"
+                  ? "sidecar written at"
+                  : "record written at",
+                input.history.savedAt,
+              ] as const,
+            ]
           : []),
       ] as const
     ).map(field),

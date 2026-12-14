@@ -14,12 +14,17 @@ import {
 } from "@lurkloot/core/controller";
 import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
-import { createStateFile, stateSidecarPath } from "../storage";
+import {
+  openRuntimeStorage,
+  type DocumentStore,
+  type RuntimeStorage,
+  type StorageBackend,
+} from "../runtimeStorage";
 import { toEngineSettings, type CliSettings } from "../settings";
 import type { TransportHandle } from "../transport";
 import type { Logger } from "../logger";
 import { reportCliEvents } from "../events";
-import { createFileActivityHistory, type CliActivityHistory } from "../activityStore";
+import { createActivityHistory, type CliActivityHistory } from "../activityStore";
 import { subscriptionWaitKeys } from "./status";
 import { createNodeJobScheduler } from "./jobs";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -57,9 +62,19 @@ export interface SettingsStore {
   applyPatch?(current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 
+export type LoopStorage = Pick<
+  RuntimeStorage,
+  "state" | "diagnostics" | "preferences" | "lane" | "close"
+> & {
+  activityHistory: CliActivityHistory;
+};
+
 export interface RunOptions {
   settings: CliSettings;
   statePath: string;
+  storage?: StorageBackend | LoopStorage;
+  // The JSON adapter keeps UI preferences beside the editable config.
+  configPath?: string;
   transport: TransportHandle;
   logger: Logger;
   // Run a single tick and return (used by smoke checks); otherwise loop until a
@@ -70,20 +85,14 @@ export interface RunOptions {
   // transiently unavailable one. Stays independent of any browser cookie
   // observation — it reads only the CLI's file/env credential store.
   checkCredentialAvailability?: (platform: Platform) => Promise<CredentialAvailability>;
-  stateStore?: {
-    load(): Promise<SchedulerState>;
-    save(state: SchedulerState): Promise<void>;
-  };
   settingsStore?: SettingsStore;
-  // Where reported activity is kept (#1088). Defaults to the state file's
-  // .activity.json sidecar. The loop passes the same history to the host.
-  activityHistory?: CliActivityHistory;
   // Started once the controller exists, before startup reconciliation and the
   // first ticks. `run` passes none, so it starts no server. Ignored with `once`.
   startHost?: (
     controller: FarmingController,
     diagnostics: Pick<Awaited<ReturnType<typeof createDiagnosticsHistory>>, "recent">,
     activityHistory: ActivityHistoryRepository,
+    preferences: DocumentStore,
   ) => Promise<FarmingHost>;
   diagnosticSecrets?: () => DiagnosticSecrets;
   // The notification channel fields the environment sets, such as
@@ -100,10 +109,10 @@ const SHUTDOWN_DRAIN_MS = 5_000;
 
 const nextTurn = () => new Promise<void>((resolveTurn) => setImmediate(resolveTurn));
 
-// The file-backed activity history, with its failures reported to the log:
+// The persisted activity history, with its failures reported to the log:
 // farming goes on without it.
-function createCliActivityHistory(path: string, logger: Logger): CliActivityHistory {
-  return createFileActivityHistory(path, {
+function createCliActivityHistory(store: DocumentStore, logger: Logger): CliActivityHistory {
+  return createActivityHistory(store, {
     onLoadError: () => logger.warn("Could not load the saved activity history", "activity"),
     onSaveError: (error) =>
       logger.warn(`Could not save the activity history: ${errorMessage(error)}`, "activity"),
@@ -129,23 +138,52 @@ export function createSubscriptionWaitReporter(logger: Logger): (state: Schedule
 
 // Headless farming loop. Reuses the engine's background controller — the same
 // tick (discovery → watch decisions → claims → state persistence) the extension
-// runs — backed by file storage and Node timers instead of the extension's
-// alarms (runtime/jobs.ts). Persists state.json every tick and shuts down cleanly on
+// runs — backed by the selected runtime store and Node timers instead of the extension's
+// alarms (runtime/jobs.ts). Persists scheduler state every tick and shuts down cleanly on
 // SIGINT/SIGTERM, disposing the transport.
 export async function runLoop(options: RunOptions): Promise<void> {
-  const { settings, statePath, transport, logger } = options;
+  let storage: LoopStorage;
+  try {
+    if (typeof options.storage === "object") {
+      storage = options.storage;
+    } else {
+      const backend = await openRuntimeStorage(
+        options.storage ?? "json",
+        options.statePath,
+        options.configPath ?? options.statePath,
+      );
+      storage = {
+        ...backend,
+        activityHistory: createCliActivityHistory(backend.activity, options.logger),
+      };
+    }
+  } catch (error) {
+    await options.transport.dispose();
+    throw error;
+  }
+  try {
+    await runWithStorage(options, storage);
+  } finally {
+    await storage.close();
+  }
+}
+
+async function runWithStorage(options: RunOptions, storage: LoopStorage): Promise<void> {
+  const { settings, transport, logger } = options;
   let diagnostics: Awaited<ReturnType<typeof createDiagnosticsHistory>> | undefined;
   const restoreDiagnostics = async () => {
-    diagnostics = await createDiagnosticsHistory(statePath, logger, options.diagnosticSecrets);
+    diagnostics = await createDiagnosticsHistory(
+      storage.diagnostics,
+      logger,
+      options.diagnosticSecrets,
+    );
     return diagnostics;
   };
   // The shared engine works on the EngineSettings contract; expand the CLI's
   // schema once, pinning the headless invariants (always running, always tabless).
   const engineSettings = toEngineSettings(settings);
-  // Reads the state file only when it changed on disk (storage.ts).
-  const stateFile = createStateFile(statePath);
-  const loadRuntimeState =
-    options.stateStore?.load ?? (async (): Promise<SchedulerState> => stateFile.load());
+  const { state, activityHistory } = storage;
+  const loadRuntimeState = () => state.load();
   const configStore: SettingsStore = options.settingsStore ?? {
     load: async () => engineSettings,
     // Settings come from the config file; the run loop never mutates them.
@@ -153,9 +191,7 @@ export async function runLoop(options: RunOptions): Promise<void> {
   };
   const notificationEnv = options.notificationEnv ?? [];
   const settingsStore = withNotificationEnvOverride(configStore, notificationEnv);
-  const writeRuntimeState =
-    options.stateStore?.save
-    ?? (async (state: SchedulerState): Promise<void> => stateFile.save(state));
+  const writeRuntimeState = (next: SchedulerState) => state.save(next);
   const storageWrites = new Set<Promise<void>>();
   let storageClosed = false;
   const trackStorageWrite = async (save: () => Promise<void>): Promise<void> => {
@@ -169,10 +205,6 @@ export async function runLoop(options: RunOptions): Promise<void> {
     storageWrites.add(write);
     return write;
   };
-
-  const activityHistory =
-    options.activityHistory
-    ?? createCliActivityHistory(stateSidecarPath(statePath, "activity"), logger);
 
   // Timers fire into the controller once it exists.
   let dispatchJob: (name: string) => void = () => undefined;
@@ -220,7 +252,7 @@ export async function runLoop(options: RunOptions): Promise<void> {
   });
 
   const extensionLane = createCliTwitchExtensionLane({
-    statePath,
+    memoryStore: storage.lane,
     transport,
     loadSettings: () => settingsStore.load(),
     loadState: loadRuntimeState,
@@ -403,7 +435,13 @@ export async function runLoop(options: RunOptions): Promise<void> {
         // Record the promise before running host code, with signal handlers
         // already installed while the sidecar loads.
         startingHost = restoreDiagnostics().then((history) => {
-          if (!stopped) return options.startHost?.(farmingController, history, activityHistory);
+          if (!stopped)
+            return options.startHost?.(
+              farmingController,
+              history,
+              activityHistory,
+              storage.preferences,
+            );
         });
         started = await startingHost;
       } catch (error) {

@@ -54,7 +54,7 @@ interface FakeOptions {
   pending?: OnboardingAudience | null | "reject";
   withHook?: boolean;
   uiLanguage?: string;
-  storedSettings?: Record<string, unknown>;
+  storedSettings?: { languageOverride: import("@lurkloot/shared/models").LanguageOverride };
 }
 
 function fakeAdapter({
@@ -74,7 +74,9 @@ function fakeAdapter({
     ...demo,
     send: send as PopupAdapter["send"],
     getUiLanguage: () => uiLanguage,
-    ...(storedSettings ? { getStorage: async () => ({ settings: storedSettings }) } : {}),
+    ...(storedSettings
+      ? { getOnboardingLanguage: async () => storedSettings.languageOverride }
+      : {}),
     ...(withHook ? { getPendingOnboarding, dismissPendingOnboarding } : {}),
     resetExtension,
   };

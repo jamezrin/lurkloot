@@ -7,6 +7,10 @@ sidebar:
 
 The desktop app has the views you know from the extension's popup, in the [larger window](/guide/popup/larger-window): **Queue**, **Games**, **Watchlist**, **Extensions**, **Activity** and **Settings** all work the same.
 
+The sidebar starts expanded. Choose **Collapse sidebar** at the bottom to show just the icons. When you quit and reopen the app, it remembers how you left the sidebar, along with your [theme](/guide/settings/themes), language, selected platform and **Show the Twitch and Kick switch**.
+
+You can [choose JSON files or a SQLite database](/guide/headless/config#runtime-storage) for these preferences, your farming progress and history.
+
 ## Sign in
 
 Click the account at the bottom of the sidebar, then **Manage accounts**.
@@ -20,7 +24,7 @@ For Twitch you can also choose **Sign in with a code**, but that sign-in does no
 
 ## Keep it in the tray
 
-Closing the window keeps Lurkloot farming. Its tray icon has *Open Lurkloot*, *Launch at startup*, *Check for updates automatically* and *Quit*. Only *Quit* stops farming. On a Linux desktop with no tray, closing the window quits.
+Closing the window keeps Lurkloot farming. Its tray icon has *Open Lurkloot*, *Launch at startup*, *Check for updates automatically* and *Quit*. Only *Quit* stops farming. On a Linux desktop with no tray, closing the window quits. On a Mac, the tray is the menu bar, and Lurkloot is in the Dock only while its window is open.
 
 ## Start it with your computer
 

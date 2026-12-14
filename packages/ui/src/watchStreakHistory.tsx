@@ -151,7 +151,7 @@ export function WatchStreaksTab({
           </p>
         </>
       )}
-      {hasAnyDay(history) || rows?.some(({ kept }) => kept) ? (
+      {hasAnyDay(history) || rows?.length ? (
         <WatchStreakHistoryCard history={history} now={now} />
       ) : null}
     </div>

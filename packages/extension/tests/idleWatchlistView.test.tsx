@@ -310,6 +310,12 @@ describe("watchlist watch-streak controls (#897)", () => {
     expect(list.querySelector("[data-watch-streak-default]")).toBeNull();
   });
 
+  it("shows the history for any listed channel, even with every flame off", () => {
+    const container = mountStreaks(streaks({ rows: [row("alpha", { kept: false })] }));
+    showStreaks(container);
+    expect(container.querySelector("[data-watch-streak-history]")).not.toBeNull();
+  });
+
   it("asks for a channel when the account has no streaks", () => {
     const container = mountStreaks(streaks({ rows: [] }));
     showStreaks(container);

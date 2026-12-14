@@ -9,11 +9,12 @@ import type { EngineEvent } from "@lurkloot/shared/events";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import type { TransportHandle } from "../transport";
 import { createFortniteSockets } from "./fortniteSockets";
+import type { DocumentStore } from "../runtimeStorage";
 import { createTwitchExtensionMemory } from "./twitchExtensionMemory";
 
 export function createCliTwitchExtensionLane(options: {
   transport: TransportHandle;
-  statePath: string;
+  memoryStore: DocumentStore;
   loadSettings(): Promise<EngineSettings>;
   loadState(): Promise<SchedulerState>;
   savePatch(patch: SettingsPatch): Promise<void>;
@@ -57,7 +58,7 @@ export function createCliTwitchExtensionLane(options: {
         loadSettings: options.loadSettings,
       }),
       viewerLogin: () => access?.viewerLogin(lifetime.signal) ?? Promise.resolve(undefined),
-      memory: createTwitchExtensionMemory(options.statePath),
+      memory: createTwitchExtensionMemory(options.memoryStore),
       diagnostic,
     });
     return host;

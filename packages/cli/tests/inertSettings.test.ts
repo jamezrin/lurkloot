@@ -1,3 +1,4 @@
+import { testStorage } from "./helpers/fakeFarming";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ADAPTER_BACKED_SETTINGS,
@@ -120,6 +121,7 @@ const BACKING: Record<string, Backing> = {
   priorityMode: engine("scheduler campaign order"),
   idleWatchlistFallbackOnly: engine("watch source priority migration input"),
   preferKnownChannels: engine("scheduler channel order"),
+  completedByRewardFilter: engine("app UI Completed list"),
   offlineRetryLimit: engine("scheduler offline rotation"),
   pollIntervalMinutes: engine("cadence jobs"),
   postClaimHandoff: { feature: "postClaimHandoff", platforms: ["twitch", "kick"] },
@@ -387,7 +389,7 @@ describe("CLI run with inert settings on http (#1090)", () => {
       transport,
       logger,
       once: true,
-      stateStore,
+      storage: testStorage({ state: stateStore }),
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
     expect(openHermes).toHaveBeenCalledTimes(1);

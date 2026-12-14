@@ -1,10 +1,11 @@
 import type React from "react";
+import { SIDEBAR_STORAGE_KEY } from "@lurkloot/shared/preferences";
 import { useCallback, useState } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronsUpDown, UserRound, UsersRound } from "lucide-react";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
 import { PLATFORMS } from "./constants";
-import { useT } from "./context";
+import { usePopupRuntime, useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { cn } from "./primitives";
@@ -214,34 +215,15 @@ function AccountStatus({
   );
 }
 
-// Where a window frame remembers whether its sidebar is collapsed.
-export const SIDEBAR_STORAGE_KEY = "lurkloot.window.sidebar";
-
-/** Whether the window's sidebar is collapsed to icons, and the toggle. The
- * user's choice is kept in the host's storage; until they make one the
- * sidebar follows the window: expanded in a wide one, collapsed otherwise. */
-export function useSidebarCollapsed(
-  store: Pick<Storage, "getItem" | "setItem"> | undefined,
-  wideViewport: boolean,
-): [boolean, () => void] {
-  const [choice, setChoice] = useState<"collapsed" | "expanded" | null>(() => {
-    try {
-      const stored = store?.getItem(SIDEBAR_STORAGE_KEY);
-      return stored === "collapsed" || stored === "expanded" ? stored : null;
-    } catch {
-      return null;
-    }
-  });
-  const collapsed = choice ? choice === "collapsed" : !wideViewport;
+export function useSidebarCollapsed(expandByDefault: boolean): [boolean, () => void] {
+  const { adapter } = usePopupRuntime();
+  const [choice, setChoice] = useState<"collapsed" | "expanded" | null>(null);
+  const collapsed = choice ? choice === "collapsed" : !expandByDefault;
   const toggle = useCallback(() => {
     const next = collapsed ? "expanded" : "collapsed";
     setChoice(next);
-    try {
-      store?.setItem(SIDEBAR_STORAGE_KEY, next);
-    } catch {
-      // Storage refused (private mode, quota): the choice lasts this visit.
-    }
-  }, [collapsed, store]);
+    void adapter.setStorage({ [SIDEBAR_STORAGE_KEY]: next }).catch(() => {});
+  }, [collapsed, adapter]);
   return [collapsed, toggle];
 }
 

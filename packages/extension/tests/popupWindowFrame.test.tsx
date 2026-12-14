@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readSidebar } from "@lurkloot/shared/preferences";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -63,6 +64,7 @@ function excludeFirstTwitch(snapshot: RuntimeSnapshot): RuntimeSnapshot {
 }
 
 async function mount(options: {
+  preferences?: Pick<PopupAdapter, "getStorage" | "setStorage">;
   hostCapabilities?: PopupHostCapabilities;
   windowFrame?: PopupWindowFrame;
   signedOutTwitch?: boolean;
@@ -80,6 +82,7 @@ async function mount(options: {
   const openLink = vi.fn();
   const adapter: PopupAdapter = {
     ...demo,
+    ...options.preferences,
     getMessage: (key) => `[${key}]`,
     openLink,
     send: async <T,>(message: RuntimeMessage) => {
@@ -537,14 +540,6 @@ describe("combined drops page", () => {
 describe("window shell", () => {
   const SHELL: PopupWindowFrame = { ...ACCOUNTS, accountsView: "accounts" };
 
-  function memoryStorage(initial: Record<string, string> = {}) {
-    const values = new Map(Object.entries(initial));
-    return {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: vi.fn((key: string, value: string) => void values.set(key, value)),
-    };
-  }
-
   function stubWide(wide: boolean) {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === COMBINED_DROPS_MEDIA_QUERY && wide,
@@ -629,6 +624,118 @@ describe("window shell", () => {
       expect(container.querySelectorAll("[data-account-switcher]")).toHaveLength(1);
     },
   );
+
+  function storedPreferences(values: Record<string, unknown> = {}) {
+    return {
+      values,
+      getStorage: async () => ({ ...values }),
+      setStorage: vi.fn(async (patch: Record<string, unknown>) => {
+        Object.assign(values, patch);
+      }),
+    };
+  }
+  const platformSwitchToggle = () =>
+    document.querySelector('[role="switch"][aria-label="[platformSwitchTitle]"]');
+
+  it.each([true, false])(
+    "shows the platform switch beside the account block when the user asks for it (wide: %s)",
+    async (wide) => {
+      stubWide(wide);
+      const { container } = await mount({
+        hostCapabilities: CLI_CAPABILITIES,
+        windowFrame: SHELL,
+        preferences: storedPreferences({ "popup:showPlatformSwitch": true }),
+      });
+      const switches = container.querySelectorAll('nav [data-tour="platform-switch"]');
+      expect(switches).toHaveLength(1);
+      expect(container.querySelectorAll("[data-account-switcher]")).toHaveLength(1);
+      // Above the entries, where a sidebar with no account block has it.
+      const firstEntry = container.querySelector("nav button[data-view]")!;
+      expect(
+        switches[0]!.compareDocumentPosition(firstEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      await click(switches[0]!.querySelector('[data-platform-status="kick"]'));
+      expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
+      expect(container.querySelector('[data-account-switcher="kick"]')).not.toBeNull();
+    },
+  );
+
+  it("restores the saved switch and sidebar when a preference write fails", async () => {
+    stubWide(true);
+    const preferences = storedPreferences({ "popup:showPlatformSwitch": true });
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: SHELL,
+      preferences,
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    preferences.setStorage.mockRejectedValueOnce(new Error("offline"));
+    await click(platformSwitchToggle());
+    expect(platformSwitchToggle()!.getAttribute("aria-checked")).toBe("true");
+    expect(container.querySelectorAll('nav [data-tour="platform-switch"]')).toHaveLength(1);
+  });
+
+  it("ignores a delayed recovery read after newer switch edits", async () => {
+    stubWide(true);
+    const preferences = storedPreferences();
+    let resolveRecovery!: (values: Record<string, unknown>) => void;
+    const recovery = new Promise<Record<string, unknown>>((resolve) => {
+      resolveRecovery = resolve;
+    });
+    const getStorage = vi.fn(preferences.getStorage);
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: SHELL,
+      preferences: { ...preferences, getStorage },
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    preferences.setStorage.mockRejectedValueOnce(new Error("offline"));
+    getStorage.mockReturnValueOnce(recovery);
+    await click(platformSwitchToggle());
+    await click(platformSwitchToggle());
+    await click(platformSwitchToggle());
+    await act(async () => resolveRecovery({ "popup:showPlatformSwitch": false }));
+    expect(platformSwitchToggle()!.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("offers the platform switch in Settings beside an account block, and keeps the choice", async () => {
+    stubWide(true);
+    const preferences = storedPreferences();
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: SHELL,
+      preferences,
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    const toggle = platformSwitchToggle()!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+
+    await click(toggle);
+    expect(preferences.setStorage).toHaveBeenCalledWith({ "popup:showPlatformSwitch": true });
+    expect(platformSwitchToggle()!.getAttribute("aria-checked")).toBe("true");
+    expect(container.querySelectorAll('nav [data-tour="platform-switch"]')).toHaveLength(1);
+
+    await click(platformSwitchToggle());
+    expect(preferences.values).toEqual({ "popup:showPlatformSwitch": false });
+    expect(container.querySelector('[data-tour="platform-switch"]')).toBeNull();
+  });
+
+  it.each([
+    ["the popup", undefined],
+    ["a window with no account block", ACCOUNTS],
+  ] as const)("leaves the platform switch setting out of %s", async (_, windowFrame) => {
+    stubWide(true);
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame,
+      // A stored choice changes nothing where the switch is always shown.
+      preferences: storedPreferences({ "popup:showPlatformSwitch": false }),
+    });
+    await click(container.querySelector('button[data-view="settings"]'));
+    expect(platformSwitchToggle()).toBeNull();
+    expect(container.querySelectorAll('nav [data-tour="platform-switch"]')).toHaveLength(1);
+  });
 
   it("names the platforms with tooltips in a collapsed sidebar", async () => {
     stubWide(false);
@@ -730,20 +837,28 @@ describe("window shell", () => {
 
   it("remembers the sidebar the user chose", async () => {
     stubWide(true);
-    const storage = memoryStorage();
+    const values: Record<string, unknown> = {};
+    const preferences = {
+      getStorage: async () => ({ ...values }),
+      setStorage: vi.fn(async (patch: Record<string, unknown>) => {
+        Object.assign(values, patch);
+      }),
+    };
     const first = await mount({
       hostCapabilities: CLI_CAPABILITIES,
-      windowFrame: { ...SHELL, storage },
+      windowFrame: SHELL,
+      preferences,
     });
     await click(first.container.querySelector("[data-sidebar-toggle]"));
     expect(first.container.querySelector("nav")?.getAttribute("data-sidebar")).toBe("collapsed");
-    expect(storage.setItem).toHaveBeenCalledWith("lurkloot.window.sidebar", "collapsed");
+    expect(preferences.setStorage).toHaveBeenCalledWith({ "lurkloot.window.sidebar": "collapsed" });
     act(() => root?.unmount());
 
     // Wide as before, the stored choice wins over the window's default.
     const second = await mount({
       hostCapabilities: CLI_CAPABILITIES,
-      windowFrame: { ...SHELL, storage },
+      windowFrame: { ...SHELL, initialSidebar: await readSidebar(preferences) },
+      preferences,
     });
     expect(second.container.querySelector("nav")?.getAttribute("data-sidebar")).toBe("collapsed");
   });

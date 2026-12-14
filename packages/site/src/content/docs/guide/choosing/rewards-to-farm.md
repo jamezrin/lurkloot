@@ -53,6 +53,12 @@ See [Subscription rewards](/guide/farming/subscription-rewards).
 
 **Include**, **Skip** or **Farm last**. See [Linked game accounts](/guide/choosing/linked-accounts).
 
+## Campaigns you are done with
+
+A campaign moves to **Completed** once every one of its rewards is claimed. If you skip some of its rewards, such as one that needs a subscription, it never gets there: it stays in **Skipped** while it runs, then under **Expired**.
+
+To list it under **Completed** once you have every reward you chose, turn on **Finish campaigns by Rewards to farm** in Settings, under **Drops**. It only changes where the campaign is listed, not what Lurkloot farms or claims. A campaign with no rewards that match your choices is not listed as finished.
+
 ## In the CLI
 
 The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.json`](/guide/headless/config) instead:
@@ -77,6 +83,16 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 ```
 
 This farms everything from pinned campaigns, and items and badges from favourite games and everything else. Outside your pins, campaigns with a badge to earn go first, then those with only items. Campaigns without a linked account are farmed last.
+
+To list campaigns under **Completed** once you have every reward you chose:
+
+```jsonc title="config.json"
+{
+  "settings": {
+    "completedByRewardFilter": true
+  }
+}
+```
 
 - The three columns are `pinnedKinds` (Pinned campaigns), `favouriteKinds` (Favourite games) and `kinds` (Other campaigns).
 - The types are `"item"`, `"badge"` and `"emote"`. Kick only has `"item"`. An empty list, `[]`, farms nothing from that column.
