@@ -2499,7 +2499,15 @@ A description that lists a whole section or group is left out where the scope ha
 only part of it. Twitch Extensions are drawn outside the registry and follow the account that
 owns them (`accountSettingOwner`). A row that edits both platforms at once, such as
 Forget excluded campaigns, must keep to `accountPlatform` when the registry has one.
-Other hosts get the whole registry on one page, with no switch and no labels.
+The page's last section, in `settingsActions.tsx`, offers such a host "Reset
+settings" for the scope shown, or for each scope in a search. `resetPatch` in
+`accountSettings.ts` builds the edit from `SETTING_SCOPES` and the defaults, so a new
+setting is reset without being listed, and it is saved like any other edit. It leaves
+out an account's `enabled`, so farming stays on or off, and the notification fields
+the host sets itself, which the host refuses to change. `settingsStore.test.ts` runs it
+through the CLI's store with every key changed, and checks that the other account
+keeps its settings. Other hosts get the whole registry on one page, with no switch, no
+labels and no such reset.
 `packages/app-ui/tests/settingsScope.test.tsx` covers the page, and
 `popupHostCapabilities.test.tsx` that the extension's frames have none of it.
 

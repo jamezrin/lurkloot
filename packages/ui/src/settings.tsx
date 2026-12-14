@@ -1,5 +1,4 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Download, RotateCcw, Terminal, Upload } from "lucide-react";
 import type {
   CategorySelection,
   ExtensionSettings,
@@ -20,8 +19,14 @@ import {
   type SettingsChangeOptions,
   type SettingsSectionDef,
   settingsInScope,
-  type ShownScope,
 } from "./settingsRegistry";
+import { resetPatch, type ShownScope } from "./accountSettings";
+import {
+  hasSettingsActions,
+  SettingsActions,
+  settingsActionsSearchText,
+  type SettingsReset,
+} from "./settingsActions";
 import { filterSettingsTree } from "./settingsSearch";
 import { usePopupRuntime, useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
@@ -123,25 +128,6 @@ export function SettingsView({
   // deferred work, since swapping between the full list and the results
   // remounts every card and used to hold the keystroke up until it was done.
   const query = useDeferredValue(searchInput);
-  const [exportArmed, setExportArmed] = useState(false);
-  const [exportingSettings, setExportingSettings] = useState(false);
-  const [exportSettingsFailed, setExportSettingsFailed] = useState(false);
-  const [importArmed, setImportArmed] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [importFailed, setImportFailed] = useState(false);
-  const [resetArmed, setResetArmed] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  const [resetFailed, setResetFailed] = useState(false);
-  useEffect(() => {
-    setExportArmed(false);
-    setExportingSettings(false);
-    setExportSettingsFailed(false);
-    setImportArmed(false);
-    setImportFailed(false);
-    setResetArmed(false);
-    setResetFailed(false);
-  }, [exportConfirmationResetKey]);
-
   const rootRef = React.useRef<HTMLDivElement>(null);
   const collapsedSections = useCollapsedSettingsSections(focusGroupId);
   const sectionsReady = collapsedSections.ready;
@@ -157,53 +143,6 @@ export function SettingsView({
       ),
     );
   }, [focusGroupId, sectionsReady]);
-
-  // Export needs no arm/confirm step (it only reads, never mutates), but it
-  // still needs a busy/failure state like import and reset: a slow or failed
-  // download (disk full, permission denied) should not look identical to a
-  // successful one, and a second click while one is in flight should be a
-  // no-op rather than racing two downloads.
-  async function confirmExportSettings(): Promise<void> {
-    if (!onExportSettings || exportingSettings) return;
-    setExportingSettings(true);
-    setExportSettingsFailed(false);
-    try {
-      await onExportSettings();
-    } catch {
-      setExportSettingsFailed(true);
-    } finally {
-      setExportingSettings(false);
-    }
-  }
-
-  async function confirmImport(): Promise<void> {
-    if (!onImportSettings || importing) return;
-    setImporting(true);
-    setImportFailed(false);
-    try {
-      const applied = await onImportSettings();
-      if (applied) setImportArmed(false);
-    } catch {
-      setImportArmed(true);
-      setImportFailed(true);
-    } finally {
-      setImporting(false);
-    }
-  }
-
-  async function confirmReset(): Promise<void> {
-    if (!onReset || resetting) return;
-    setResetting(true);
-    setResetFailed(false);
-    try {
-      await onReset();
-    } catch {
-      setResetArmed(true);
-      setResetFailed(true);
-    } finally {
-      setResetting(false);
-    }
-  }
 
   const sections = useMemo(
     () =>
@@ -285,24 +224,6 @@ export function SettingsView({
   );
   const allMounted = mountBudget === Number.POSITIVE_INFINITY;
   const withinBudget = budgetTaker(mountBudget);
-  const hasActions = Boolean(onExportSettings || onImportSettings || exportCredentials || onReset);
-  // Only the actions a host offers can match a search, so a query for one it
-  // lacks does not open an Actions section with nothing in it. Every action
-  // that matches shows, as before.
-  const actionSearchText = [
-    t("settingsSectionAdvancedActions"),
-    t("settingsSectionAdvancedActionsDescription"),
-    t("settingsExportTitle"),
-    t("settingsExportHint"),
-    t("settingsExportButton"),
-    t("settingsImportButton"),
-    ...(exportCredentials ? [t("cliExportTitle"), t("cliExportHint"), t("cliExportButton")] : []),
-    t("factoryResetTitle"),
-    t("factoryResetHint"),
-    t("factoryResetButton"),
-  ]
-    .join(" ")
-    .toLocaleLowerCase();
   // Twitch Extensions are not in the registry. They are settings of the
   // account that has them.
   const extensionsInScope =
@@ -313,8 +234,6 @@ export function SettingsView({
     Boolean(extensionEnabledChange)
     && extensionsInScope
     && (!searching || twitchExtensionSearchText(t).includes(query.trim().toLocaleLowerCase()));
-  const showActions =
-    hasActions && (!searching || actionSearchText.includes(query.trim().toLocaleLowerCase()));
   const generalSection = visible.find((section) => section.id === "general");
   const platformSections = (Object.keys(PLATFORMS) as Platform[])
     .map((id) => visible.find((section) => section.id === id))
@@ -360,6 +279,35 @@ export function SettingsView({
       </span>
     );
   }
+
+  // What each scope on the page can be reset to: a search shows both.
+  const settingsResets: SettingsReset[] = accountPlatform
+    ? trees.map(({ scope: of = scope }) => ({
+        scope: of,
+        account: accountPlatform,
+        confirmation:
+          of === "all"
+            ? t("settingsResetAllConfirm")
+            : t("settingsResetAccountConfirm", accountName),
+        badge: searching ? scopeBadge(of) : undefined,
+        // One edit, so that the host stores all of it or none.
+        onReset: () =>
+          onSettingsChange(resetPatch(of, accountPlatform, hostManagedNotificationFields), {
+            tickAfterSave: true,
+          }),
+      }))
+    : [];
+  const actions = {
+    onExportSettings,
+    onImportSettings,
+    onExportCredentials: exportCredentials,
+    onReset,
+    settingsResets,
+  };
+  const showActions =
+    hasSettingsActions(actions)
+    && (!searching
+      || settingsActionsSearchText(t, actions).includes(query.trim().toLocaleLowerCase()));
 
   const extensionSettings =
     showExtensions && extensionEnabledChange ? (
@@ -568,138 +516,11 @@ export function SettingsView({
         ? extensionSettings
         : null}
 
-      {showActions && allMounted ? (
-        <SettingsSection
-          id="actions"
-          title={t("settingsSectionAdvancedActions")}
-          description={t("settingsSectionAdvancedActionsDescription")}
-        >
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-            {onExportSettings || onImportSettings ? (
-              importArmed ? (
-                <ActionRow
-                  title={t("settingsExportTitle")}
-                  hint={t("settingsImportConfirm")}
-                  tone="warning"
-                  error={importFailed ? t("settingsImportFailed") : undefined}
-                >
-                  <ActionButton
-                    disabled={importing}
-                    onClick={() => {
-                      setImportArmed(false);
-                      setImportFailed(false);
-                    }}
-                  >
-                    {t("settingsImportCancel")}
-                  </ActionButton>
-                  <ActionButton primary disabled={importing} onClick={() => void confirmImport()}>
-                    {t("settingsImportConfirmButton")}
-                  </ActionButton>
-                </ActionRow>
-              ) : (
-                <ActionRow
-                  title={t("settingsExportTitle")}
-                  hint={t("settingsExportHint")}
-                  stack
-                  error={exportSettingsFailed ? t("settingsExportFailed") : undefined}
-                >
-                  {onExportSettings ? (
-                    <ActionButton
-                      disabled={exportingSettings}
-                      onClick={() => void confirmExportSettings()}
-                    >
-                      <Download size={12} />
-                      {t("settingsExportButton")}
-                    </ActionButton>
-                  ) : null}
-                  {onImportSettings ? (
-                    <ActionButton onClick={() => setImportArmed(true)}>
-                      <Upload size={12} />
-                      {t("settingsImportButton")}
-                    </ActionButton>
-                  ) : null}
-                </ActionRow>
-              )
-            ) : null}
-
-            {exportCredentials ? (
-              exportArmed ? (
-                <ActionRow title={t("cliExportTitle")} hint={t("cliExportConfirm")} tone="warning">
-                  <ActionButton onClick={() => setExportArmed(false)}>
-                    {t("cliExportCancel")}
-                  </ActionButton>
-                  {/* The button stays secondary until here: the confirm step is
-                      the one that actually writes session tokens to disk. */}
-                  <ActionButton
-                    primary
-                    onClick={() => {
-                      setExportArmed(false);
-                      void exportCredentials();
-                    }}
-                  >
-                    {t("cliExportConfirmButton")}
-                  </ActionButton>
-                </ActionRow>
-              ) : (
-                <ActionRow title={t("cliExportTitle")} hint={t("cliExportHint")}>
-                  <ActionButton onClick={() => setExportArmed(true)}>
-                    <Terminal size={12} />
-                    {t("cliExportButton")}
-                  </ActionButton>
-                </ActionRow>
-              )
-            ) : null}
-
-            {onReset ? (
-              resetArmed ? (
-                <ActionRow
-                  title={t("factoryResetTitle")}
-                  hint={t("factoryResetConfirm")}
-                  danger
-                  error={resetFailed ? t("factoryResetFailed") : undefined}
-                >
-                  <ActionButton
-                    disabled={resetting}
-                    onClick={() => {
-                      setResetArmed(false);
-                      setResetFailed(false);
-                    }}
-                  >
-                    {t("factoryResetCancel")}
-                  </ActionButton>
-                  <ActionButton
-                    danger
-                    primary
-                    disabled={resetting}
-                    onClick={() => void confirmReset()}
-                  >
-                    {t(
-                      resetting
-                        ? "factoryResetProgress"
-                        : resetFailed
-                          ? "factoryResetRetry"
-                          : "factoryResetConfirmButton",
-                    )}
-                  </ActionButton>
-                </ActionRow>
-              ) : (
-                <ActionRow title={t("factoryResetTitle")} hint={t("factoryResetHint")} danger>
-                  <ActionButton
-                    danger
-                    onClick={() => {
-                      setResetArmed(true);
-                      setResetFailed(false);
-                    }}
-                  >
-                    <RotateCcw size={12} />
-                    {t("factoryResetButton")}
-                  </ActionButton>
-                </ActionRow>
-              )
-            ) : null}
-          </div>
-        </SettingsSection>
-      ) : null}
+      <SettingsActions
+        shown={showActions && allMounted}
+        {...actions}
+        confirmationResetKey={exportConfirmationResetKey}
+      />
 
       {version && !searching && allMounted ? <AboutSection version={version} /> : null}
     </div>
@@ -709,101 +530,5 @@ export function SettingsView({
     <CollapsedSettingsSectionsProvider value={collapsedSections}>
       {page}
     </CollapsedSettingsSectionsProvider>
-  );
-}
-
-// One action per row, laid out like a setting: what it does on the left, its
-// buttons on the right. Arming an action swaps the row's hint for the
-// confirmation and its buttons for cancel/confirm, in place.
-function ActionRow({
-  title,
-  hint,
-  tone,
-  danger = false,
-  stack = false,
-  error,
-  children,
-}: {
-  title: string;
-  hint: string;
-  tone?: "warning";
-  danger?: boolean;
-  // Two peer buttons stack, so their labels do not squeeze the hint.
-  stack?: boolean;
-  error?: string;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5">
-      <div className="min-w-0">
-        <div
-          className={cn(
-            "text-label font-semibold",
-            danger ? "text-red-600 dark:text-red-400" : "text-zinc-800 dark:text-zinc-100",
-          )}
-        >
-          {title}
-        </div>
-        <div
-          className={cn(
-            "mt-0.5 max-w-[60ch] text-body leading-snug",
-            tone === "warning"
-              ? "text-amber-700 dark:text-amber-300"
-              : "text-zinc-500 dark:text-zinc-400",
-          )}
-        >
-          {hint}
-        </div>
-        {error ? (
-          <p role="alert" className="mt-1 text-body font-medium text-red-600 dark:text-red-400">
-            {error}
-          </p>
-        ) : null}
-      </div>
-      <div
-        className={cn("flex shrink-0 gap-1.5", stack ? "flex-col items-stretch" : "items-center")}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function ActionButton({
-  primary = false,
-  danger = false,
-  disabled,
-  onClick,
-  children,
-}: {
-  primary?: boolean;
-  danger?: boolean;
-  disabled?: boolean;
-  onClick(): void;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-body font-semibold outline-none transition-colors focus-visible:ring-2 disabled:opacity-50",
-        primary
-          && danger
-          && "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-400 dark:bg-red-700 dark:hover:bg-red-600",
-        primary
-          && !danger
-          && "bg-[var(--ink)] text-[var(--ink-contrast)] focus-visible:ring-[var(--accent-ring)]",
-        !primary
-          && danger
-          && "border border-red-200 text-red-600 hover:bg-red-50 focus-visible:ring-red-400 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40",
-        !primary
-          && !danger
-          && "border border-zinc-200 text-zinc-700 hover:bg-zinc-50 focus-visible:ring-[var(--accent-ring)] dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800",
-      )}
-    >
-      {children}
-    </button>
   );
 }

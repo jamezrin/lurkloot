@@ -15,6 +15,7 @@ import {
   type SettingsPatch,
 } from "@lurkloot/shared/settings";
 import { SETTING_SCOPES } from "@lurkloot/shared/settingScopes";
+import type { ShownScope } from "./accountSettings";
 import { PLATFORMS as PLATFORM_IDS } from "@lurkloot/shared/models";
 import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
 import { PLATFORMS } from "./constants";
@@ -63,7 +64,7 @@ export interface SettingsChangeOptions {
 // This context builds the full inventory of *settings*. The CLI credential
 // export is deliberately not a registry entry: it is an action (not a
 // setting), it owns its own arm/confirm state, and it renders as a
-// standalone button at the foot of the settings view. See settings.tsx.
+// standalone button at the foot of the settings view. See settingsActions.tsx.
 export interface SettingsRegistryContext {
   t: TranslateFn;
   settings: ExtensionSettings;
@@ -98,9 +99,6 @@ export interface PlatformSwitchSetting {
   shown: boolean;
   setShown(shown: boolean): void;
 }
-
-/** Whose settings the page shows: the viewed account's, or everyone's. */
-export type ShownScope = "account" | "all";
 
 // Extension-only settings count as everyone's: that host has one value of each.
 function scopeOf(key: keyof EngineSettings): ShownScope {

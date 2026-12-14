@@ -8,6 +8,7 @@ import { resetFixture } from "../fixture/controlPlane";
 // Not exported from the package root: the popup provides them to its views.
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { SettingsView } from "../../ui/src/settings";
+import { resetPatch } from "../../ui/src/accountSettings";
 import { click, mountApp, unmountApp } from "./appHarness";
 import { fixtureClient } from "./helpers";
 
@@ -354,5 +355,165 @@ describe("opening Settings on a group", () => {
     // Opening Settings again while it is open asks for no group.
     render();
     expect(shownScope(container)).toBe("all");
+  });
+});
+
+describe("resetting the settings of the scope shown", () => {
+  type Client = ReturnType<typeof fixtureClient>;
+  type Method = Parameters<Client["request"]>[0];
+  const rows = (container: Element) =>
+    [...container.querySelectorAll<HTMLElement>("[data-reset-settings]")].map((row) => ({
+      row,
+      scope: row.dataset.resetSettings,
+      buttons: [...row.querySelectorAll<HTMLButtonElement>("button")],
+    }));
+  const reset = (container: Element) => {
+    const found = rows(container);
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  };
+  const buttonTexts = (container: Element) =>
+    reset(container).buttons.map(({ textContent }) => textContent);
+  const asks = (container: Element) => buttonTexts(container).length === 2;
+  const arm = (container: Element) => click(reset(container).buttons[0]);
+  const confirm = (container: Element) => click(reset(container).buttons[1]);
+  const ready = (container: Element) =>
+    vi.waitFor(() => expect(rows(container).length).toBeGreaterThan(0));
+  const saves = (client: Client) =>
+    client.calls.filter(({ body }) => (body as { type?: string })?.type === "saveSettings");
+
+  async function settingsPage(client = fixtureClient()) {
+    const { container } = await mountApp(client);
+    await open(container);
+    await ready(container);
+    client.calls.length = 0;
+    return { container, client };
+  }
+
+  it("asks first, and puts only the viewed account's back with one save", async () => {
+    const { container, client } = await settingsPage();
+    expect(reset(container).scope).toBe("account");
+    expect(reset(container).row.textContent).toContain(text("settingsResetTitle"));
+    expect(buttonTexts(container)).toEqual([text("settingsResetTitle")]);
+    await arm(container);
+    expect(reset(container).row.textContent).toContain(
+      text("settingsResetAccountConfirm", "fixture_viewer"),
+    );
+    expect(buttonTexts(container)).toEqual([
+      text("factoryResetCancel"),
+      text("settingsResetTitle"),
+    ]);
+    await click(reset(container).buttons[0]);
+    expect(asks(container)).toBe(false);
+    expect(saves(client)).toEqual([]);
+
+    await arm(container);
+    await confirm(container);
+    await vi.waitFor(() => expect(asks(container)).toBe(false));
+    expect(saves(client)).toHaveLength(1);
+    expect(saves(client)[0]).toMatchObject({
+      path: "/v1/accounts/twitch/messages",
+      body: { settingsPatch: resetPatch("account", "twitch"), tickAfterSave: true },
+    });
+  });
+
+  it("puts the shown account's values back, and leaves the other's", async () => {
+    const { container, client } = await settingsPage();
+    await click(container.querySelector(`[role="switch"][aria-label="${text("autoClaimTitle")}"]`));
+    await view(container, "kick");
+    // The fixture's Kick account has it off, which is not the default.
+    expect(autoClaim(container)).toBe("false");
+    await ready(container);
+    await arm(container);
+    expect(reset(container).row.textContent).toContain(text("settingsResetAccountConfirm", "Kick"));
+    await confirm(container);
+    await vi.waitFor(() => expect(autoClaim(container)).toBe("true"));
+    expect(saves(client).map(({ path }) => path)).toEqual([
+      "/v1/accounts/twitch/messages",
+      "/v1/accounts/kick/messages",
+    ]);
+    await view(container, "twitch");
+    expect(autoClaim(container)).toBe("false");
+  });
+
+  it("puts the shared settings back, but for the fields the host sets itself", async () => {
+    const client = fixtureClient();
+    const request = client.request;
+    client.request = (async (method: Method, path: string, body?: unknown) => {
+      const answer = await request<Record<string, unknown>>(method, path, body);
+      return path === "/v1/accounts"
+        ? {
+            ...answer,
+            notificationChannels: { discord: { environmentFields: ["webhookUrl"] } },
+          }
+        : answer;
+    }) as Client["request"];
+    const { container } = await settingsPage(client);
+    await click(option(container, "all"));
+    await ready(container);
+    await arm(container);
+    expect(reset(container).row.textContent).toContain(text("settingsResetAllConfirm"));
+    await confirm(container);
+    await vi.waitFor(() => expect(asks(container)).toBe(false));
+    expect(saves(client)).toHaveLength(1);
+    const { settingsPatch } = saves(client)[0]!.body as { settingsPatch: object };
+    expect(settingsPatch).toEqual(resetPatch("all", "twitch", { discord: ["webhookUrl"] }));
+    expect(JSON.stringify(settingsPatch)).not.toContain("webhookUrl");
+  });
+
+  it("takes the confirmation back when the scope or the account changes", async () => {
+    const { container, client } = await settingsPage();
+    for (const leave of [
+      () => click(option(container, "all")),
+      () => click(option(container, "account")),
+      () => view(container, "kick"),
+    ]) {
+      await arm(container);
+      expect(asks(container)).toBe(true);
+      await leave();
+      await ready(container);
+      expect(asks(container)).toBe(false);
+    }
+    expect(saves(client)).toEqual([]);
+  });
+
+  it("says when it failed, and can be tried again", async () => {
+    const { container, client } = await settingsPage();
+    const request = client.request;
+    client.request = (async (method: Method, path: string, body?: { type?: string }) => {
+      if (body?.type === "saveSettings") throw new Error("no answer");
+      return request(method, path, body);
+    }) as Client["request"];
+    await arm(container);
+    await confirm(container);
+    await vi.waitFor(() =>
+      expect(reset(container).row.querySelector("[role=alert]")?.textContent).toBe(
+        text("settingsResetFailed"),
+      ),
+    );
+    expect(buttonTexts(container)[1]).toBe(text("factoryResetRetry"));
+
+    client.request = request;
+    await confirm(container);
+    await vi.waitFor(() => expect(asks(container)).toBe(false));
+    expect(reset(container).row.querySelector("[role=alert]")).toBeNull();
+    expect(saves(client)).toHaveLength(1);
+  });
+
+  it("is found by a search, once for each scope and saying whose", async () => {
+    const { container } = await settingsPage();
+    await search(container, "reset settings");
+    expect(
+      rows(container).map(({ row, scope }) => [
+        scope,
+        row.querySelector("[data-settings-scope-badge]")?.textContent,
+      ]),
+    ).toEqual([
+      ["account", "fixture_viewer"],
+      ["all", text("settingsScopeAll")],
+    ]);
+    // This host neither exports nor imports, so there is nothing to find.
+    await search(container, "export settings");
+    expect(rows(container)).toEqual([]);
   });
 });

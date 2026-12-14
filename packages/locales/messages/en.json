@@ -1541,6 +1541,18 @@
   "factoryResetRetry": {
     "message": "Try reset again"
   },
+  "settingsResetTitle": {
+    "message": "Reset settings"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Puts every setting of $1 back to its default, its Watchlist and game lists included. Farming stays on or off as it is."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Puts the settings of all accounts back to their defaults, notification channels included. Each account's own settings stay."
+  },
+  "settingsResetFailed": {
+    "message": "The settings could not be reset. Try again."
+  },
   "diagnosticLoggingTitle": {
     "message": "Include diagnostic logs"
   },

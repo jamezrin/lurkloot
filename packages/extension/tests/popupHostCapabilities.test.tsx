@@ -123,6 +123,8 @@ describe("popup host capabilities", () => {
     const container = await mountPopup(undefined, "settings", frame);
     const marks = "[data-settings-scope], [data-settings-scope-hint], [data-settings-scope-badge]";
     expect(container.querySelector(marks)).toBeNull();
+    // Their reset is the factory one.
+    expect(container.textContent).not.toContain("settingsResetTitle");
     // Both platforms' settings, and everyone's, are on the one page.
     for (const id of ["general.drops", "general.notifications", "twitch", "kick"])
       expect(container.querySelector(`[id="settings-section-${id}"]`), id).not.toBeNull();
