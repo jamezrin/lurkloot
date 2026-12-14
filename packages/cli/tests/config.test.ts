@@ -48,12 +48,29 @@ function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   };
 }
 
+// Ends the CLI with its own exit code when a test lets it reach the network,
+// instead of leaving a request to Twitch or Kick unnoticed. It covers Node's own
+// networking, which the "http" transport uses, not impit.
+const NO_NETWORK = `data:text/javascript,${encodeURIComponent(`
+  import net from "node:net";
+  const refuse = () => {
+    process.stderr.write("A test reached the network\\n");
+    process.exit(97);
+  };
+  globalThis.fetch = refuse;
+  net.Socket.prototype.connect = refuse;
+`)}`;
+
 function runCli(configPath: string, args: string[], overrides?: NodeJS.ProcessEnv) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args, "--config", configPath], {
-    cwd: CLI_PACKAGE_DIR,
-    encoding: "utf8",
-    env: cliEnv(overrides),
-  });
+  return spawnSync(
+    process.execPath,
+    ["--import", NO_NETWORK, CLI_PATH, ...args, "--config", configPath],
+    {
+      cwd: CLI_PACKAGE_DIR,
+      encoding: "utf8",
+      env: cliEnv(overrides),
+    },
+  );
 }
 
 function writeLegacyConfig(dir: string): string {

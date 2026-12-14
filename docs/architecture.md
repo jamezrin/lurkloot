@@ -993,9 +993,9 @@ injected streams and through the built CLI.
 
 Settings reach the controllers through the loop's `AccountsSettingsStore` seam: `load`, `save` and an
 optional `applyPatch`, each for one account. The default, which `run` uses, keeps the CLI's
-long-standing behavior (the config file's settings, saves dropped, no patch). `serve` builds the config-file store from the
-config path (`serveLoop`'s `configPath`), which validates patches against the CLI schema, keeps
-the headless invariants (`pauseOnManualWatch: false`, `autoStartDropFarming: true`) and writes
+long-standing behavior (the config file's settings, saves dropped, no patch). `serve` builds the
+config-file store from the config path (`serveLoop`'s `configPath`), which validates patches against
+the CLI schema, keeps the headless invariants (`pauseOnManualWatch: false`, `autoStartDropFarming: true`) and writes
 `config.json` (#1000). The control plane refuses settings messages with `settings_read_only` only
 for a store without `applyPatch`. It checks the message fields the controller reads before the
 store sees a change (`settingsPatch` is an object, `enabled` a boolean, a watchlist `channel` a

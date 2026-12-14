@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Stats } from "node:fs";
 import { chmod, lstat, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -35,8 +36,8 @@ import {
 
 // The settings store behind `lurkloot serve` (#975, #976): each controller loads
 // and saves its account's settings in it, through the settings hub. It maps
-// engine settings back to the CLI's own schema, validates them with the rules `validate-config` uses,
-// and edits config.json atomically. `run` never uses it: the run loop reads the
+// engine settings back to the CLI's own schema, validates them with the rules
+// `validate-config` uses, and edits config.json atomically. `run` never uses it: the run loop reads the
 // config once and never writes it. `serve` builds it from the config path
 // (serveLoop's configPath), so the settings messages its control plane
 // forwards are applied and saved here.
@@ -705,16 +706,19 @@ async function backUp(
 ): Promise<string> {
   for (let count = 1; ; count += 1) {
     const path = `${configPath}.bak${count === 1 ? "" : `-${count}`}`;
-    if (!(await isTaken(path))) {
+    const taken = await nameOwner(path);
+    if (!taken) {
       await replaceFile(path, bytes, mode, fileSystem);
       return path;
     }
+    // A link may lead back to the config itself, which is about to change.
+    if (taken.isSymbolicLink()) continue;
     let existing: Buffer;
     try {
       existing = await readFile(path);
     } catch (error) {
-      // A folder, a file of another user or a broken link has the name.
-      if (["EISDIR", "EACCES", "ENOENT", "ELOOP"].includes(errorCode(error) ?? "")) continue;
+      // A folder or a file of another user has the name.
+      if (["EISDIR", "EACCES", "ENOENT"].includes(errorCode(error) ?? "")) continue;
       throw error;
     }
     if (existing.equals(bytes)) {
@@ -726,12 +730,11 @@ async function backUp(
   }
 }
 
-async function isTaken(path: string): Promise<boolean> {
+async function nameOwner(path: string): Promise<Stats | undefined> {
   try {
-    await lstat(path);
-    return true;
+    return await lstat(path);
   } catch (error) {
-    if (errorCode(error) === "ENOENT") return false;
+    if (errorCode(error) === "ENOENT") return undefined;
     throw error;
   }
 }

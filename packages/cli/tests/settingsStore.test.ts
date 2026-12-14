@@ -1109,6 +1109,15 @@ describe("converting the old layout", () => {
     },
   );
 
+  it.skipIf(process.platform === "win32")(
+    "does not take a link back to the config for a backup of it",
+    async () => {
+      symlinkSync(configPath, join(dir, "config.json.bak"));
+      await change(createAccountsConfigStore(configPath), KICK, disable);
+      expect(readFileSync(join(dir, "config.json.bak-2"), "utf8")).toBe(OLD);
+    },
+  );
+
   it("moves the value that counts when the file has a key twice", async () => {
     writeFileSync(
       configPath,
