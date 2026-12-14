@@ -1044,7 +1044,8 @@ the target `add`, see below), and below `/v1/accounts/:id/sign-in`, for that acc
 target `account`). `sign-in` can never be an account id. An unknown id is a
 404 `unknown_account`, and an account whose engine failed or is not there yet a 503
 `account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
-It reads one snapshot per account, all at once, and waits 2 seconds for them. `farming` has the fields
+It reads one snapshot per account, all at once, and waits 2 seconds for them. An engine that still owes
+one is not asked again, and an answer counts only while its engine is the account's. `farming` has the fields
 `automationPresentation` (`packages/ui/src/automationStatus.ts`) chooses a state by, so that a client
 can give every account the same status as the status strip without fetching its snapshot.
 A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it

@@ -26,6 +26,7 @@ import {
   RequestError,
 } from "./controlPlane";
 import { exportCliDiagnostics, knownNames } from "./diagnostics";
+import type { AccountEngine } from "./accountEngine";
 import type { PauseAll } from "./pauseAll";
 import {
   AccountUnavailableError,
@@ -184,6 +185,24 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     return send(account.id, message);
   };
 
+  // The snapshot each engine still owes the list. An engine that hangs is asked
+  // once, not again with every poll. By engine, so the next one of the account
+  // never gets its answer.
+  const owed = new WeakMap<AccountEngine, Promise<RuntimeSnapshot<EngineSettings>>>();
+  const isCurrent = (id: string, engine: AccountEngine) =>
+    supervisor.accounts().some((entry) => entry.account.id === id && entry.engine === engine);
+
+  // Only while the engine is the account's, because it is asked by id.
+  const snapshotForList = (id: string, engine: AccountEngine) => {
+    const pending = owed.get(engine);
+    if (pending) return pending;
+    const asked = readSnapshot(id);
+    owed.set(engine, asked);
+    const answered = () => void owed.delete(engine);
+    asked.then(answered, answered);
+    return asked;
+  };
+
   // What the list says of an account besides its settings, from one snapshot.
   // Picks named safe fields only, so nothing added to the account, the snapshot
   // or the credential reading later can leak through the list.
@@ -198,24 +217,26 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
       auth: { status, credential },
     });
     if (!engine) return withoutAnswer(failed ? "unavailable" : "checking");
-    try {
-      const snapshot = await withTimeout(readSnapshot(account.id), SNAPSHOT_WAIT_MS);
-      if (!snapshot) return withoutAnswer("unavailable");
-      const { state } = snapshot;
-      const live = state.authHealth[account.platform];
-      return {
-        auth: {
-          status: live.status,
-          ...(live.reasonCode ? { reasonCode: live.reasonCode } : {}),
-          ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
-          credential,
-        },
-        farming: describeFarming(state, account.platform),
-      };
-    } catch {
-      // One account that does not answer must not hide the others.
-      return withoutAnswer("unavailable");
-    }
+    const { id } = account;
+    // The account was removed or got another engine since the list was begun.
+    if (!isCurrent(id, engine)) return withoutAnswer("checking");
+    // One account that does not answer must not hide the others.
+    const snapshot = await withTimeout(snapshotForList(id, engine), SNAPSHOT_WAIT_MS).catch(
+      () => undefined,
+    );
+    if (!isCurrent(id, engine)) return withoutAnswer("checking");
+    if (!snapshot) return withoutAnswer("unavailable");
+    const { state } = snapshot;
+    const live = state.authHealth[account.platform];
+    return {
+      auth: {
+        status: live.status,
+        ...(live.reasonCode ? { reasonCode: live.reasonCode } : {}),
+        ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
+        credential,
+      },
+      farming: describeFarming(state, account.platform),
+    };
   };
 
   const switchAllRoute = (
