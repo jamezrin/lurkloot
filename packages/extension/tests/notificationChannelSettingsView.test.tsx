@@ -264,6 +264,27 @@ describe("Discord channel settings", () => {
     expect(status()).toBe("");
   });
 
+  it("drops the last test's answer when the saved webhook changes from elsewhere", async () => {
+    let finish = (_result: NotificationTestResult) => undefined as void;
+    const view = mountDiscord(WEBHOOK);
+    await click(view.button);
+    expect(view.status()).toBe(t("notificationChannelTestSent"));
+    // The same setup in a new object, as in every snapshot.
+    view.rerender({ webhookUrl: WEBHOOK });
+    expect(view.status()).toBe(t("notificationChannelTestSent"));
+    view.rerender({ webhookUrl: "" });
+    expect(view.status()).toBe("");
+
+    view.rerender({ webhookUrl: WEBHOOK });
+    view.send.mockImplementationOnce(
+      () => new Promise<NotificationTestResult>((resolve) => (finish = resolve)),
+    );
+    await click(view.button);
+    view.rerender({ webhookUrl: "" });
+    await act(async () => finish({ ok: true }));
+    expect(view.status()).toBe("");
+  });
+
   it("reports a failed request inline", async () => {
     const { button, status } = mountDiscord(WEBHOOK, undefined, async () => {
       throw new Error("offline");

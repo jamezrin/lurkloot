@@ -477,6 +477,47 @@ describe("resetting the settings of the scope shown", () => {
     expect(saves(client)).toEqual([]);
   });
 
+  it("keeps to its account behind a slow save, and keeps an edit made after it", async () => {
+    const { container, client } = await settingsPage();
+    const toggle = () =>
+      click(container.querySelector(`[role="switch"][aria-label="${text("autoClaimTitle")}"]`));
+    const request = client.request;
+    const held: Array<() => void> = [];
+    client.request = (async (method: Method, path: string, body?: { type?: string }) => {
+      if (body?.type === "saveSettings") await new Promise<void>((resolve) => held.push(resolve));
+      return request(method, path, body);
+    }) as Client["request"];
+    const release = async (count: number) => {
+      await vi.waitFor(() => expect(held).toHaveLength(count));
+      await act(async () => held[count - 1]!());
+      await vi.waitFor(() => expect(saves(client)).toHaveLength(count));
+    };
+
+    await toggle();
+    await arm(container);
+    await confirm(container);
+    await view(container, "kick");
+    expect(autoClaim(container)).toBe("false");
+    await view(container, "twitch");
+    await toggle();
+    const edited = autoClaim(container);
+    await release(1);
+    await release(2);
+    await release(3);
+
+    expect(saves(client).map(({ path }) => path)).toEqual(
+      Array(3).fill("/v1/accounts/twitch/messages"),
+    );
+    expect(saves(client)[1]!.body).toMatchObject({
+      settingsPatch: resetPatch("account", "twitch"),
+    });
+    // The reset put it on, and the edit after the reset turned it off.
+    expect(edited).toBe("false");
+    await vi.waitFor(() => expect(autoClaim(container)).toBe("false"));
+    await view(container, "kick");
+    expect(autoClaim(container)).toBe("false");
+  });
+
   it("says when it failed, and can be tried again", async () => {
     const { container, client } = await settingsPage();
     const request = client.request;
