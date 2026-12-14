@@ -21,11 +21,18 @@ interface Preparation {
 // `discard` may run for an id that another process took meanwhile, so it takes
 // back only the values `prepare` changed, and of those only the ones nobody
 // changed since.
+//
+// `switchedOn` says whether `prepare` switched the account on, which an engine
+// that runs for the id already has to be told.
 export function newAccountSettings(
   update: NonNullable<AccountsSettingsStore["update"]>,
   { platform, copyFrom }: { platform: AccountRef["platform"]; copyFrom?: string },
   isKnown: (id: string) => boolean,
-): { prepare(id: string): Promise<void>; discard(id: string): Promise<void> } {
+): {
+  prepare(id: string): Promise<void>;
+  discard(id: string): Promise<void>;
+  switchedOn(id: string): boolean;
+} {
   const prepared = new Map<string, Preparation>();
   return {
     async prepare(id) {
@@ -66,5 +73,6 @@ export function newAccountSettings(
       });
       prepared.delete(id);
     },
+    switchedOn: (id) => prepared.get(id)?.before.enabled === false,
   };
 }

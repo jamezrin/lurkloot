@@ -97,13 +97,15 @@ export interface AuthFlowsOptions {
   sleep?: Sleep;
   now?: () => number;
   // Called after the store changed (sign-in or logout), with the account it
-  // changed for, e.g. to have that account ticked.
-  onCredentialsChanged?: (accountId: string) => void;
+  // changed for, e.g. to have that account ticked. `switchedOn` says that the
+  // sign-in added the account and switched it on in the settings.
+  onCredentialsChanged?: (accountId: string, switchedOn: boolean) => void;
   // Writes the settings of an account that is added. Without it they are left
   // as they are, and none can be copied.
   updateSettings?: NonNullable<AccountsSettingsStore["update"]>;
   // What else goes with an account that was removed from the store.
-  deleteData: (accountId: string) => Promise<RemovalNote[]>;
+  // close() aborts the signal, so a deletion that takes long does not hold it up.
+  deleteData: (accountId: string, signal: AbortSignal) => Promise<RemovalNote[]>;
   deleteSettings: (accountId: string) => Promise<RemovalNote[]>;
 }
 
@@ -151,7 +153,11 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   // The direct sign-ins and removals that run, for close() to wait for. Aborting
   // a sign-in ends it soon, once it has undone what it prepared.
   const running = new Set<Promise<unknown>>();
-  let closed = false;
+  // Accounts being removed. A sign-in to one could outlive it.
+  const removing = new Set<string>();
+  // Accounts a sign-in switched on, until it is followed or taken back.
+  const switchedOn = new Set<string>();
+  const closing = new AbortController();
 
   const starters: Record<Platform, (signal: AbortSignal) => Promise<DeviceLoginFlow>> = {
     twitch:
@@ -181,7 +187,8 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   };
 
   const refuseWhenClosed = () => {
-    if (closed) throw new RequestError(503, "shutting_down", "The server is shutting down");
+    if (closing.signal.aborted)
+      throw new RequestError(503, "shutting_down", "The server is shutting down");
   };
 
   const isAccountOf = (platform: Platform, id: string): boolean => {
@@ -193,6 +200,7 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   // Before anything starts, so nobody signs in for nothing.
   const refuseUnusable = (target: FlowTarget) => {
     refuseWhenClosed();
+    if (target.kind === "account" && removing.has(target.id)) throw unknownAccount();
     if (target.kind !== "add" || target.copySettingsFrom === undefined) return;
     let usable: boolean;
     try {
@@ -227,12 +235,14 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       prepare: async (id: string) => {
         try {
           await settings.prepare(id);
+          if (settings.switchedOn(id)) switchedOn.add(id);
         } catch (error) {
           logger.error(errorMessage(error), "serve");
           throw new RequestError(500, "settings_not_saved", SETTINGS_NOT_SAVED);
         }
       },
       discard: async (id: string) => {
+        switchedOn.delete(id);
         try {
           await settings.discard(id);
         } catch (error) {
@@ -252,15 +262,16 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   });
 
   const changed = (accountId: string) => {
+    const wasSwitchedOn = switchedOn.delete(accountId);
     try {
-      options.onCredentialsChanged?.(accountId);
+      options.onCredentialsChanged?.(accountId, wasSwitchedOn);
     } catch (error) {
       logger.warn(errorMessage(error), "serve");
     }
   };
 
   const cancelledError = () =>
-    closed
+    closing.signal.aborted
       ? new RequestError(503, "shutting_down", "The server is shutting down")
       : new RequestError(409, "login_cancelled", "The sign-in was cancelled");
 
@@ -364,7 +375,14 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         logger.info(`${label} device login expired`, "serve");
       } else {
         fail(record, error);
-        logger.warn(`${label} device login failed: ${errorMessage(error)}`, "serve");
+        // The message of this one names who signed in, which is for the caller only.
+        const stranger = error instanceof RequestError && error.code === "other_user";
+        logger.warn(
+          stranger
+            ? `${label} device login failed for ${keyOf(target)}: ${error.code}`
+            : `${label} device login failed: ${errorMessage(error)}`,
+          "serve",
+        );
       }
     } finally {
       // Disposing (Kick's impersonating client) can reject a poll still in flight;
@@ -509,6 +527,8 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
 
     async remove({ id, platform }) {
       refuseWhenClosed();
+      if (removing.has(id)) throw unknownAccount();
+      removing.add(id);
       let notes: RemovalNote[];
       try {
         notes = await track(
@@ -519,9 +539,10 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
             // The account is off the list by now, so a sign-in to it that still
             // runs cannot save anything.
             deleteData: async () => {
+              const record = records.get(id);
               await cancel(id);
-              records.delete(id);
-              return options.deleteData(id);
+              if (records.get(id) === record) records.delete(id);
+              return options.deleteData(id, closing.signal);
             },
             deleteSettings: options.deleteSettings,
           }),
@@ -532,13 +553,19 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         throw error.reason === "unknown"
           ? unknownAccount()
           : new RequestError(409, "account_supplied_by_environment", error.message);
+      } finally {
+        removing.delete(id);
       }
+      // The device login that added the account, or signed in to it, has no more
+      // to say.
+      const adding = keyOf({ kind: "add", platform });
+      if (records.get(adding)?.view.result?.accountId === id) records.delete(adding);
       for (const { level, message } of notes) logger[level](message, "serve");
       return { platform, accountId: id, incomplete: notes.some(({ level }) => level === "warn") };
     },
 
     async close() {
-      closed = true;
+      closing.abort(new Error("Lurkloot is shutting down"));
       await Promise.all([...new Set([...records.keys(), ...direct.keys()])].map(cancel));
       await Promise.all(running);
     },

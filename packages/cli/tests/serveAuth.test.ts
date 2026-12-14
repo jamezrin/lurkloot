@@ -16,7 +16,7 @@ import type { Sleep } from "../src/auth/deviceLogin";
 import { type IdentifyUser, SignInRefusedError } from "../src/auth/signIn";
 import { startKickDeviceLogin, type TvLinkAuthenticator } from "../src/auth/kickDeviceFlow";
 import type { ControlPlaneMessage } from "../src/runtime/controlPlane";
-import { startAccountControlPlane } from "../src/runtime/serve";
+import { REMOVAL_WAIT_MS, startAccountControlPlane } from "../src/runtime/serve";
 import { deleteConfigSettings } from "../src/accountRemoval";
 import { loadConfig } from "../src/config";
 import type { Logger } from "../src/logger";
@@ -1023,13 +1023,13 @@ describe("serve: sign-ins side by side", () => {
   const statuses = (port: number) =>
     Promise.all(TARGETS.map(async (base) => (await deviceLoginOf(port, base))?.status));
 
-  async function threeRunning() {
+  async function threeRunning(fetchImpl = twitchFetch({})) {
     for (const id of ["twitch", "twitch-2"])
       signInAccount(dir, id, "twitch", { twitch: { authToken: id } }, { userId: `user-${id}` });
     const sleep = manualSleep();
     const running = await start({
       accounts: THREE,
-      fetchImpl: twitchFetch({}),
+      fetchImpl,
       sleep: sleep.sleep,
       identify: async () => ({ userId: "user-new" }),
     });
@@ -1084,6 +1084,17 @@ describe("serve: sign-ins side by side", () => {
     });
     expect(reply.status).toBe(200);
     expect(await statuses(port)).toEqual(after);
+  });
+
+  it("all end with the server", async () => {
+    const fetchImpl = twitchFetch({});
+    const { host, sleep } = await threeRunning(fetchImpl);
+    const asked = fetchImpl.mock.calls.length;
+    await host.close();
+    expect(sleep.waiting).toBe(0);
+    sleep.release();
+    await new Promise((resolveLater) => setTimeout(resolveLater, 20));
+    expect(fetchImpl).toHaveBeenCalledTimes(asked);
   });
 
   it("says in the device login which account it made", async () => {
@@ -1207,6 +1218,28 @@ describe("serve: the settings of an added account", () => {
     const { port } = await start({ store, fetchImpl: twitchFetch({}) });
     expect((await add(port)).json).toMatchObject({ accountId: "twitch-2" });
     expect(entries()["twitch-2"]).toMatchObject({ ...own, enabled: true });
+  });
+
+  it.each([
+    ["that was off", false, false, true],
+    ["that is on", true, false, false],
+    ["that has no engine", false, true, false],
+  ])("switch on a running engine %s", async (_name, enabled, failed, told) => {
+    removeAccount(dir, "twitch");
+    await write({ "twitch-2": { enabled } });
+    const { port, supervisor } = await start({
+      store,
+      fetchImpl: twitchFetch({}),
+      accounts: [{ id: "twitch-2", placeholder: true, failed }, { id: "kick" }],
+    });
+    expect((await add(port)).json).toMatchObject({ accountId: "twitch-2", outcome: "added" });
+    await vi.waitFor(() =>
+      expect(supervisor.send).toHaveBeenCalledWith("twitch-2", { type: "tickNow" }),
+    );
+    const message = { type: "setPlatformEnabled", platform: "twitch", enabled: true };
+    expect(supervisor.send.mock.calls.filter(([, sent]) => sent.type === message.type)).toEqual(
+      told ? [["twitch-2", message]] : [],
+    );
   });
 
   it("are not copied to a user who is here already", async () => {
@@ -1351,6 +1384,99 @@ describe("serve: removing an account", () => {
     expect(JSON.stringify(reply.json)).not.toContain(dir);
     expect(supervisor.remove).not.toHaveBeenCalled();
   });
+
+  it("takes no sign-in to it meanwhile, so none outlives the server", async () => {
+    const released = deferred<void>();
+    const kicks = [kickClient([]), kickClient([])];
+    // The first one is slow to go, which is when a second could slip in.
+    kicks[0]!.dispose.mockImplementation(() => released.promise);
+    let starts = 0;
+    const sleep = manualSleep();
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "a" } }, { userId: "1" });
+    const { port, host, supervisor } = await start({
+      kick: () => kicks[starts++]!.start(),
+      sleep: sleep.sleep,
+    });
+    const gone = deferred<undefined>();
+    supervisor.remove.mockImplementation(() => gone.promise);
+    const login = "/v1/accounts/kick/sign-in/device-login";
+    await send(port, "POST", login);
+    await vi.waitFor(() => expect(sleep.waiting).toBe(1));
+    // Its client exists from the first poll on.
+    sleep.release();
+    await vi.waitFor(() => expect(sleep.waiting).toBe(1));
+    const removing = remove(port, "kick");
+    await vi.waitFor(() => expect(kicks[0]!.dispose).toHaveBeenCalled());
+    expect(errorCode(await send(port, "POST", login))).toBe("unknown_account");
+    released.resolve();
+    await vi.waitFor(() => expect(supervisor.remove).toHaveBeenCalled());
+    const late = await send(port, "POST", "/v1/accounts/kick/sign-in/import", {
+      credentials: { kick: { sessionToken: KICK_TOKEN } },
+    });
+    expect(errorCode(late)).toBe("unknown_account");
+    expect(errorCode(await remove(port, "kick"))).toBe("unknown_account");
+    gone.resolve(undefined);
+    expect((await removing).status).toBe(200);
+    await host.close();
+    expect(starts).toBe(1);
+    expect(sleep.waiting).toBe(0);
+  });
+
+  it("takes sign-ins to it again when the removal was refused", async () => {
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "a" } }, { userId: USER_ID });
+    const { port } = await start({ env: { SA_KICK_SESSION_TOKEN: "env" } });
+    expect((await remove(port, "kick")).status).toBe(409);
+    const reply = await send(port, "POST", "/v1/accounts/kick/sign-in/import", {
+      credentials: { kick: { sessionToken: KICK_TOKEN } },
+    });
+    expect(reply.status).toBe(200);
+  });
+
+  it("forgets the device login that added it", async () => {
+    const { port } = await start({
+      kick: kickClient([{ token: KICK_TOKEN }]).start,
+      sleep: async () => {},
+    });
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
+    await vi.waitFor(async () =>
+      expect((await deviceLoginOf(port, "kick"))?.result?.accountId).toBe("kick"),
+    );
+    // That of another account stays.
+    await remove(port, "twitch");
+    expect(await deviceLoginOf(port, "kick")).not.toBeNull();
+    expect((await remove(port, "kick")).status).toBe(200);
+    expect(await deviceLoginOf(port, "kick")).toBeNull();
+  });
+
+  it.each(["its time is up", "the server closes"])(
+    "stops waiting for an engine that hangs once %s, and still deletes the settings",
+    async (when) => {
+      lines.length = 0;
+      const path = join(dir, "config.json");
+      await writeFile(path, JSON.stringify({ accounts: { twitch: {}, "twitch-2": {} } }));
+      const { port, host, supervisor } = await start({
+        accounts: [{ id: "twitch-2" }],
+        store: createAccountsConfigStore(path),
+      });
+      supervisor.remove.mockReturnValue(new Promise<never>(() => {}));
+      const timeout = vi.spyOn(globalThis, "setTimeout");
+      const removing = remove(port, "twitch-2").catch(() => undefined);
+      await vi.waitFor(() =>
+        expect(timeout).toHaveBeenCalledWith(expect.any(Function), REMOVAL_WAIT_MS),
+      );
+      if (when === "the server closes") await host.close();
+      else {
+        (timeout.mock.calls.find(([, ms]) => ms === REMOVAL_WAIT_MS)![0] as () => void)();
+        expect((await removing)?.json).toEqual({
+          platform: "twitch",
+          accountId: "twitch-2",
+          incomplete: true,
+        });
+        expect(lines.join("\n")).toContain("its engine has not stopped after 30 s");
+      }
+      expect(Object.keys(loadConfig(path).document.accounts)).toEqual(["twitch"]);
+    },
+  );
 
   it("ends a sign-in to it that is being checked, which then saves nothing", async () => {
     const answered = deferred<void>();
@@ -1591,6 +1717,7 @@ describe("serve: no secrets out", () => {
     await vi.waitFor(async () =>
       expect((await deviceLoginOf(own.port, "/kick/sign-in"))?.errorCode).toBe("other_user"),
     );
+    expect(lines).toContain("Kick device login failed for kick: other_user");
     await send(own.port, "GET", "/v1/accounts");
     expect((await send(own.port, "DELETE", "/v1/accounts/kick")).status).toBe(200);
 
@@ -1616,6 +1743,7 @@ describe("serve: no secrets out", () => {
       KICK_CODE,
       "ABCDEFGH",
       USER_ID,
+      "nightowl",
     ])
       expect(log).not.toContain(secret);
   });
