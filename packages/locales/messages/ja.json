@@ -2786,6 +2786,126 @@
   "appTokenSubmit": {
     "message": "続行"
   },
+  "appSignInTitle": {
+    "message": "Lurkloot にサインイン"
+  },
+  "appSignInBody": {
+    "message": "この Lurkloot のパスワードを入力してください。サインアウトするまで、このブラウザはサインインしたままになります。"
+  },
+  "appPasswordLabel": {
+    "message": "パスワード"
+  },
+  "appSignInSubmit": {
+    "message": "サインイン"
+  },
+  "appSignInWrongPassword": {
+    "message": "パスワードが正しくありません。"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "パスワードの誤りが多すぎます。$1 秒後にもう一度お試しください。"
+  },
+  "appSignInUseToken": {
+    "message": "代わりにアクセストークンを使う"
+  },
+  "appSignInUsePassword": {
+    "message": "パスワードでサインイン"
+  },
+  "appSetupTitle": {
+    "message": "パスワードを作成"
+  },
+  "appSetupBody": {
+    "message": "アクセストークン（.env の LURKLOOT_SERVE_TOKEN）を一度貼り付け、パスワードを設定してください。以降、このページではパスワードを入力します。このブラウザはサインインしたままになります。"
+  },
+  "appNewPasswordLabel": {
+    "message": "新しいパスワード"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "パスワードを再入力"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "現在のパスワード"
+  },
+  "appPasswordLength": {
+    "message": "$1 ～ $2 文字で入力してください。"
+  },
+  "appPasswordMismatch": {
+    "message": "2 つのパスワードが一致しません。"
+  },
+  "appSetupSubmit": {
+    "message": "パスワードを作成"
+  },
+  "appWebSignInTitle": {
+    "message": "このページのサインイン"
+  },
+  "appChangePasswordSubmit": {
+    "message": "パスワードを変更"
+  },
+  "appPasswordChanged": {
+    "message": "パスワードを変更しました。他のすべてのブラウザはサインアウトされました。"
+  },
+  "appPasswordCreated": {
+    "message": "パスワードを作成しました。今後はこのパスワードでサインインしてください。"
+  },
+  "appWebSignOut": {
+    "message": "サインアウト"
+  },
+  "appChooseTitle": {
+    "message": "どのようにサインインしますか？"
+  },
+  "appChooseBody": {
+    "message": "この Lurkloot では一度選択してください。後から設定で変更できます。"
+  },
+  "appChoosePassword": {
+    "message": "サインイン用のパスワードを作成"
+  },
+  "appChoosePasswordHint": {
+    "message": "アクセストークンを一度貼り付けてから、パスワードでサインインしてください。各ブラウザは、サインアウトするまでサインインしたままになります。"
+  },
+  "appChooseToken": {
+    "message": "サインインにアクセストークンを使う"
+  },
+  "appChooseTokenHint": {
+    "message": "従来どおり、新しいタブのたびにアクセストークンを貼り付けます。"
+  },
+  "appSignInSettingsDescription": {
+    "message": "ブラウザがこのページに入る方法です。アクセストークン（.env の LURKLOOT_SERVE_TOKEN）は常に使えます。"
+  },
+  "appSignInMethodTitle": {
+    "message": "サインイン方法"
+  },
+  "appSignInMethodDescription": {
+    "message": "パスワードを使うと、各ブラウザは一度サインインすればサインインしたままになります。アクセストークンを使うと、新しいタブのたびに入力を求められます。"
+  },
+  "appSignInMethodPassword": {
+    "message": "パスワード"
+  },
+  "appSignInMethodToken": {
+    "message": "アクセストークン"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "パスワードを設定してください。このブラウザはサインインしたままになり、他のブラウザは一度そのパスワードでサインインします。"
+  },
+  "appSwitchToTokenBody": {
+    "message": "パスワードを削除し、すべてのブラウザをサインアウトします。その後、このページで .env の LURKLOOT_SERVE_TOKEN のアクセストークンが求められます。"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "アクセストークンに切り替える"
+  },
+  "appSignInCancel": {
+    "message": "キャンセル"
+  },
+  "appChangePasswordTitle": {
+    "message": "パスワードを変更"
+  },
+  "appChangePasswordDescription": {
+    "message": "変更すると、他のすべてのブラウザがサインアウトされます。アクセストークンでサインインしていますか？ その場合、現在のパスワードは空欄のままにしてください。"
+  },
+  "appSignOutTitle": {
+    "message": "このブラウザからサインアウト"
+  },
+  "appSignOutDescription": {
+    "message": "ページで再びパスワードまたはアクセストークンが求められます。"
+  },
   "watchPauseTitle": {
     "message": "毎日の視聴一時停止"
   },

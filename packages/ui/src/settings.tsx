@@ -26,6 +26,7 @@ import { AboutSection } from "./about";
 import { TwitchExtensionSettings, twitchExtensionSearchText } from "./twitchExtensions";
 import type { GameItem, PopupCompatibilityRegistry, PopupCompatibilityResolution } from "./types";
 import { useHostCapabilities } from "./hostCapabilities";
+import type { PopupHostSettingsGroup } from "./hostSettings";
 import { budgetTaker, useMountBudget } from "./mountBudget";
 
 // Settings rows the view mounts before its first paint: about a screenful,
@@ -46,6 +47,7 @@ export function SettingsView({
   exportConfirmationResetKey,
   compatibilityRegistry,
   compatibilityResolution,
+  hostSettingsGroups,
   focusGroupId,
   onOpenGames,
   showSubscriptionChoice,
@@ -73,6 +75,8 @@ export function SettingsView({
   compatibilityRegistry?: PopupCompatibilityRegistry;
   compatibilityResolution?: PopupCompatibilityResolution;
   focusGroupId?: string;
+  // The host's own groups of settings (PopupWindowFrame.settingsGroups).
+  hostSettingsGroups?: readonly PopupHostSettingsGroup[];
   onOpenGames?(platform: Platform): void;
   // Per platform, whether its campaigns include a subscription reward.
   showSubscriptionChoice?: Partial<Record<Platform, boolean>>;
@@ -188,6 +192,7 @@ export function SettingsView({
         onSearchCategories,
         compatibilityRegistry,
         compatibilityResolution,
+        ...(hostSettingsGroups ? { hostGroups: hostSettingsGroups } : {}),
         onOpenGames,
         showSubscriptionChoice,
         hostCapabilities,
@@ -202,6 +207,7 @@ export function SettingsView({
       onSearchCategories,
       compatibilityRegistry,
       compatibilityResolution,
+      hostSettingsGroups,
       onOpenGames,
       showSubscriptionChoice,
       hostCapabilities,

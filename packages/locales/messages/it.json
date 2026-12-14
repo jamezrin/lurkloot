@@ -2786,6 +2786,126 @@
   "appTokenSubmit": {
     "message": "Continua"
   },
+  "appSignInTitle": {
+    "message": "Accedi a Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Inserisci la password di questo Lurkloot. Questo browser resta connesso finché non esci."
+  },
+  "appPasswordLabel": {
+    "message": "Password"
+  },
+  "appSignInSubmit": {
+    "message": "Accedi"
+  },
+  "appSignInWrongPassword": {
+    "message": "La password non è corretta."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Troppe password errate. Riprova tra $1 secondi."
+  },
+  "appSignInUseToken": {
+    "message": "Usa invece il token di accesso"
+  },
+  "appSignInUsePassword": {
+    "message": "Accedi con la password"
+  },
+  "appSetupTitle": {
+    "message": "Crea una password"
+  },
+  "appSetupBody": {
+    "message": "Incolla il token di accesso una volta (LURKLOOT_SERVE_TOKEN in .env) e scegli una password. Dopo, questa pagina chiede la password e questo browser resta connesso."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nuova password"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Ripeti la password"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Password attuale"
+  },
+  "appPasswordLength": {
+    "message": "Usa da $1 a $2 caratteri."
+  },
+  "appPasswordMismatch": {
+    "message": "Le due password non coincidono."
+  },
+  "appSetupSubmit": {
+    "message": "Crea password"
+  },
+  "appWebSignInTitle": {
+    "message": "Accesso a questa pagina"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Cambia password"
+  },
+  "appPasswordChanged": {
+    "message": "Password cambiata. Tutti gli altri browser sono disconnessi."
+  },
+  "appPasswordCreated": {
+    "message": "Password creata. Accedi con questa da ora in poi."
+  },
+  "appWebSignOut": {
+    "message": "Esci"
+  },
+  "appChooseTitle": {
+    "message": "Come vuoi accedere?"
+  },
+  "appChooseBody": {
+    "message": "Scegli una volta per questo Lurkloot. Potrai cambiarlo più avanti in Impostazioni."
+  },
+  "appChoosePassword": {
+    "message": "Crea una password per l'accesso"
+  },
+  "appChoosePasswordHint": {
+    "message": "Incolla il token di accesso una volta, poi accedi con una password. Ogni browser resta connesso finché non esce."
+  },
+  "appChooseToken": {
+    "message": "Usa il token di accesso per l'accesso"
+  },
+  "appChooseTokenHint": {
+    "message": "Incolla il token di accesso in ogni nuova scheda, come prima."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Come i browser accedono a questa pagina. Il token di accesso, LURKLOOT_SERVE_TOKEN in .env, funziona sempre."
+  },
+  "appSignInMethodTitle": {
+    "message": "Metodo di accesso"
+  },
+  "appSignInMethodDescription": {
+    "message": "Con una password, ogni browser accede una volta e resta connesso. Con il token di accesso, ogni nuova scheda lo chiede."
+  },
+  "appSignInMethodPassword": {
+    "message": "Password"
+  },
+  "appSignInMethodToken": {
+    "message": "Token di accesso"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Scegli una password. Questo browser resta connesso, e gli altri browser accedono con essa una volta."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Questo rimuove la password e disconnette ogni browser. La pagina chiederà poi il token di accesso, LURKLOOT_SERVE_TOKEN in .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Passa al token di accesso"
+  },
+  "appSignInCancel": {
+    "message": "Annulla"
+  },
+  "appChangePasswordTitle": {
+    "message": "Cambia password"
+  },
+  "appChangePasswordDescription": {
+    "message": "Cambiandola si disconnettono tutti gli altri browser. Hai effettuato l'accesso con il token di accesso? Lascia vuota la password attuale."
+  },
+  "appSignOutTitle": {
+    "message": "Esci da questo browser"
+  },
+  "appSignOutDescription": {
+    "message": "La pagina chiederà di nuovo la password o il token di accesso."
+  },
   "watchPauseTitle": {
     "message": "Pausa giornaliera della visione"
   },

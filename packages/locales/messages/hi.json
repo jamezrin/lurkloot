@@ -2786,6 +2786,126 @@
   "appTokenSubmit": {
     "message": "जारी रखें"
   },
+  "appSignInTitle": {
+    "message": "Lurkloot में साइन इन करें"
+  },
+  "appSignInBody": {
+    "message": "इस Lurkloot का पासवर्ड डालें। साइन आउट करने तक यह ब्राउज़र साइन इन रहता है।"
+  },
+  "appPasswordLabel": {
+    "message": "पासवर्ड"
+  },
+  "appSignInSubmit": {
+    "message": "साइन इन करें"
+  },
+  "appSignInWrongPassword": {
+    "message": "पासवर्ड सही नहीं है।"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "गलत पासवर्ड बहुत बार डाले गए। $1 सेकंड बाद फिर कोशिश करें।"
+  },
+  "appSignInUseToken": {
+    "message": "इसके बजाय एक्सेस टोकन का उपयोग करें"
+  },
+  "appSignInUsePassword": {
+    "message": "पासवर्ड से साइन इन करें"
+  },
+  "appSetupTitle": {
+    "message": "पासवर्ड बनाएं"
+  },
+  "appSetupBody": {
+    "message": "एक्सेस टोकन एक बार चिपकाएं (.env में LURKLOOT_SERVE_TOKEN) और एक पासवर्ड चुनें। इसके बाद यह पेज पासवर्ड माँगेगा, और यह ब्राउज़र साइन इन रहेगा।"
+  },
+  "appNewPasswordLabel": {
+    "message": "नया पासवर्ड"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "पासवर्ड दोबारा डालें"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "मौजूदा पासवर्ड"
+  },
+  "appPasswordLength": {
+    "message": "$1 से $2 अक्षरों का पासवर्ड रखें।"
+  },
+  "appPasswordMismatch": {
+    "message": "दोनों पासवर्ड एक जैसे नहीं हैं।"
+  },
+  "appSetupSubmit": {
+    "message": "पासवर्ड बनाएं"
+  },
+  "appWebSignInTitle": {
+    "message": "इस पेज के लिए साइन इन"
+  },
+  "appChangePasswordSubmit": {
+    "message": "पासवर्ड बदलें"
+  },
+  "appPasswordChanged": {
+    "message": "पासवर्ड बदल गया। बाकी सभी ब्राउज़र साइन आउट हो गए हैं।"
+  },
+  "appPasswordCreated": {
+    "message": "पासवर्ड बन गया। अब से इसी से साइन इन करें।"
+  },
+  "appWebSignOut": {
+    "message": "साइन आउट"
+  },
+  "appChooseTitle": {
+    "message": "साइन इन कैसे करना चाहते हैं?"
+  },
+  "appChooseBody": {
+    "message": "इस Lurkloot के लिए एक बार चुनें। आप इसे बाद में सेटिंग्स में बदल सकते हैं।"
+  },
+  "appChoosePassword": {
+    "message": "साइन-इन के लिए पासवर्ड बनाएं"
+  },
+  "appChoosePasswordHint": {
+    "message": "एक्सेस टोकन एक बार चिपकाएं, फिर पासवर्ड से साइन इन करें। हर ब्राउज़र तब तक साइन इन रहता है जब तक वह साइन आउट न करे।"
+  },
+  "appChooseToken": {
+    "message": "साइन-इन के लिए एक्सेस टोकन का उपयोग करें"
+  },
+  "appChooseTokenHint": {
+    "message": "हर नए टैब में पहले की तरह एक्सेस टोकन चिपकाएं।"
+  },
+  "appSignInSettingsDescription": {
+    "message": "ब्राउज़र इस पेज तक कैसे पहुँचते हैं। एक्सेस टोकन, यानी .env में LURKLOOT_SERVE_TOKEN, हमेशा काम करता है।"
+  },
+  "appSignInMethodTitle": {
+    "message": "साइन-इन विधि"
+  },
+  "appSignInMethodDescription": {
+    "message": "पासवर्ड के साथ, हर ब्राउज़र एक बार साइन इन करता है और साइन इन रहता है। एक्सेस टोकन के साथ, हर नए टैब में उसे माँगा जाता है।"
+  },
+  "appSignInMethodPassword": {
+    "message": "पासवर्ड"
+  },
+  "appSignInMethodToken": {
+    "message": "एक्सेस टोकन"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "एक पासवर्ड चुनें। यह ब्राउज़र साइन इन रहेगा, और बाकी ब्राउज़र इसी से एक बार साइन इन करेंगे।"
+  },
+  "appSwitchToTokenBody": {
+    "message": "इससे पासवर्ड हट जाएगा और हर ब्राउज़र साइन आउट हो जाएगा। फिर पेज .env में LURKLOOT_SERVE_TOKEN वाला एक्सेस टोकन माँगेगा।"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "एक्सेस टोकन पर बदलें"
+  },
+  "appSignInCancel": {
+    "message": "रद्द करें"
+  },
+  "appChangePasswordTitle": {
+    "message": "पासवर्ड बदलें"
+  },
+  "appChangePasswordDescription": {
+    "message": "इसे बदलने पर हर दूसरा ब्राउज़र साइन आउट हो जाएगा। एक्सेस टोकन से साइन इन हैं? मौजूदा पासवर्ड खाली छोड़ें।"
+  },
+  "appSignOutTitle": {
+    "message": "इस ब्राउज़र से साइन आउट करें"
+  },
+  "appSignOutDescription": {
+    "message": "पेज फिर से पासवर्ड या एक्सेस टोकन माँगेगा।"
+  },
   "watchPauseTitle": {
     "message": "रोज़ाना वॉच पॉज़"
   },

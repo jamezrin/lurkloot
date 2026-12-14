@@ -2786,6 +2786,126 @@
   "appTokenSubmit": {
     "message": "Continuar"
   },
+  "appSignInTitle": {
+    "message": "Inicia sesión en Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Introduce la contraseña de este Lurkloot. Este navegador seguirá con la sesión iniciada hasta que cierres sesión."
+  },
+  "appPasswordLabel": {
+    "message": "Contraseña"
+  },
+  "appSignInSubmit": {
+    "message": "Iniciar sesión"
+  },
+  "appSignInWrongPassword": {
+    "message": "La contraseña no es correcta."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Demasiadas contraseñas incorrectas. Vuelve a intentarlo en $1 segundos."
+  },
+  "appSignInUseToken": {
+    "message": "Usar el token de acceso en su lugar"
+  },
+  "appSignInUsePassword": {
+    "message": "Inicia sesión con la contraseña"
+  },
+  "appSetupTitle": {
+    "message": "Crea una contraseña"
+  },
+  "appSetupBody": {
+    "message": "Pega el token de acceso una vez (LURKLOOT_SERVE_TOKEN en .env) y elige una contraseña. Después, esta página pedirá la contraseña y este navegador seguirá con la sesión iniciada."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nueva contraseña"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Repite la contraseña"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Contraseña actual"
+  },
+  "appPasswordLength": {
+    "message": "Usa de $1 a $2 caracteres."
+  },
+  "appPasswordMismatch": {
+    "message": "Las dos contraseñas no coinciden."
+  },
+  "appSetupSubmit": {
+    "message": "Crear contraseña"
+  },
+  "appWebSignInTitle": {
+    "message": "Inicio de sesión para esta página"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Cambiar contraseña"
+  },
+  "appPasswordChanged": {
+    "message": "Contraseña cambiada. Se ha cerrado la sesión de todos los demás navegadores."
+  },
+  "appPasswordCreated": {
+    "message": "Contraseña creada. A partir de ahora, inicia sesión con ella."
+  },
+  "appWebSignOut": {
+    "message": "Cerrar sesión"
+  },
+  "appChooseTitle": {
+    "message": "¿Cómo quieres iniciar sesión?"
+  },
+  "appChooseBody": {
+    "message": "Elige una vez para este Lurkloot. Más adelante puedes cambiarlo en Ajustes."
+  },
+  "appChoosePassword": {
+    "message": "Crea una contraseña para iniciar sesión"
+  },
+  "appChoosePasswordHint": {
+    "message": "Pega el token de acceso una vez y luego inicia sesión con una contraseña. Cada navegador sigue con la sesión iniciada hasta que cierra sesión."
+  },
+  "appChooseToken": {
+    "message": "Usa el token de acceso para iniciar sesión"
+  },
+  "appChooseTokenHint": {
+    "message": "Pega el token de acceso en cada pestaña nueva, como antes."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Cómo entran los navegadores en esta página. El token de acceso, LURKLOOT_SERVE_TOKEN en .env, siempre funciona también."
+  },
+  "appSignInMethodTitle": {
+    "message": "Método de inicio de sesión"
+  },
+  "appSignInMethodDescription": {
+    "message": "Con una contraseña, cada navegador inicia sesión una vez y sigue con la sesión iniciada. Con el token de acceso, cada pestaña nueva lo pide."
+  },
+  "appSignInMethodPassword": {
+    "message": "Contraseña"
+  },
+  "appSignInMethodToken": {
+    "message": "Token de acceso"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Elige una contraseña. Este navegador seguirá con la sesión iniciada, y los demás navegadores iniciarán sesión con ella una vez."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Esto elimina la contraseña y cierra la sesión de todos los navegadores. Después, la página pedirá el token de acceso, LURKLOOT_SERVE_TOKEN en .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Cambiar al token de acceso"
+  },
+  "appSignInCancel": {
+    "message": "Cancelar"
+  },
+  "appChangePasswordTitle": {
+    "message": "Cambiar contraseña"
+  },
+  "appChangePasswordDescription": {
+    "message": "Al cambiarla, se cierra la sesión de todos los demás navegadores. ¿Has iniciado sesión con el token de acceso? Deja vacía la contraseña actual."
+  },
+  "appSignOutTitle": {
+    "message": "Cerrar sesión en este navegador"
+  },
+  "appSignOutDescription": {
+    "message": "La página volverá a pedir la contraseña o el token de acceso."
+  },
   "watchPauseTitle": {
     "message": "Pausa diaria de visionado"
   },

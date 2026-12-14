@@ -2786,6 +2786,126 @@
   "appTokenSubmit": {
     "message": "Продолжить"
   },
+  "appSignInTitle": {
+    "message": "Вход в Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Введите пароль для этого Lurkloot. Этот браузер остаётся в системе, пока вы не выйдете."
+  },
+  "appPasswordLabel": {
+    "message": "Пароль"
+  },
+  "appSignInSubmit": {
+    "message": "Войти"
+  },
+  "appSignInWrongPassword": {
+    "message": "Неверный пароль."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Слишком много неверных паролей. Повторите попытку через $1 с."
+  },
+  "appSignInUseToken": {
+    "message": "Использовать токен доступа"
+  },
+  "appSignInUsePassword": {
+    "message": "Войти по паролю"
+  },
+  "appSetupTitle": {
+    "message": "Создание пароля"
+  },
+  "appSetupBody": {
+    "message": "Вставьте токен доступа один раз (LURKLOOT_SERVE_TOKEN в .env) и придумайте пароль. После этого страница будет запрашивать пароль, и этот браузер останется в системе."
+  },
+  "appNewPasswordLabel": {
+    "message": "Новый пароль"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Повторите пароль"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Текущий пароль"
+  },
+  "appPasswordLength": {
+    "message": "Используйте от $1 до $2 символов."
+  },
+  "appPasswordMismatch": {
+    "message": "Пароли не совпадают."
+  },
+  "appSetupSubmit": {
+    "message": "Создать пароль"
+  },
+  "appWebSignInTitle": {
+    "message": "Вход на эту страницу"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Сменить пароль"
+  },
+  "appPasswordChanged": {
+    "message": "Пароль изменён. Все остальные браузеры вышли из системы."
+  },
+  "appPasswordCreated": {
+    "message": "Пароль создан. Дальше входите с его помощью."
+  },
+  "appWebSignOut": {
+    "message": "Выйти"
+  },
+  "appChooseTitle": {
+    "message": "Как вы хотите войти?"
+  },
+  "appChooseBody": {
+    "message": "Выберите один раз для этого Lurkloot. Позже можно изменить в настройках."
+  },
+  "appChoosePassword": {
+    "message": "Создать пароль для входа"
+  },
+  "appChoosePasswordHint": {
+    "message": "Вставьте токен доступа один раз, затем входите по паролю. Каждый браузер остаётся в системе, пока не выйдет из неё."
+  },
+  "appChooseToken": {
+    "message": "Использовать токен доступа для входа"
+  },
+  "appChooseTokenHint": {
+    "message": "Вставляйте токен доступа в каждую новую вкладку, как и раньше."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Как браузеры получают доступ к этой странице. Токен доступа, LURKLOOT_SERVE_TOKEN в .env, тоже всегда работает."
+  },
+  "appSignInMethodTitle": {
+    "message": "Способ входа"
+  },
+  "appSignInMethodDescription": {
+    "message": "С паролем каждый браузер входит один раз и остаётся в системе. С токеном доступа каждая новая вкладка запрашивает его."
+  },
+  "appSignInMethodPassword": {
+    "message": "Пароль"
+  },
+  "appSignInMethodToken": {
+    "message": "Токен доступа"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Придумайте пароль. Этот браузер останется в системе, а остальные браузеры один раз войдут с ним."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Пароль будет удалён, и все браузеры выйдут из системы. Затем страница будет запрашивать токен доступа, LURKLOOT_SERVE_TOKEN в .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Перейти на токен доступа"
+  },
+  "appSignInCancel": {
+    "message": "Отмена"
+  },
+  "appChangePasswordTitle": {
+    "message": "Сменить пароль"
+  },
+  "appChangePasswordDescription": {
+    "message": "После смены все остальные браузеры выйдут из системы. Вошли с токеном доступа? Оставьте поле текущего пароля пустым."
+  },
+  "appSignOutTitle": {
+    "message": "Выйти из этого браузера"
+  },
+  "appSignOutDescription": {
+    "message": "Страница снова запросит пароль или токен доступа."
+  },
   "watchPauseTitle": {
     "message": "Ежедневная пауза просмотра"
   },
