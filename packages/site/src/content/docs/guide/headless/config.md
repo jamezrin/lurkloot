@@ -72,7 +72,7 @@ The examples in this guide are for a file with `accounts`. To use one in an olde
 
 Lurkloot moves the settings to `accounts` for you the first time you change something of one account in the app, even just starting or stopping its farming. `lurkloot config import` and `lurkloot auth remove` can do it too. Your old file is first copied to `config.json.bak`.
 
-If you wrote comments of your own in an older file, keep a copy of it. Lurkloot can drop them the first time it saves a change there.
+If you wrote comments of your own in an older file, they stay, except those next to a setting that moves or has a new name.
 
 An older version of the CLI cannot read a file with `accounts`. To go back to one, stop the CLI and put `config.json.bak` back as `config.json`. It does not have the changes you made since. If there is no such copy, move `config.json` away, and the older version creates a new one.
 

@@ -828,7 +828,8 @@ twice counts as its last value, as it does for the parser. The text edits are in
 
 Comments are lost in two cases. A setting that moves to `accounts` leaves its comments behind, in the
 backup only. A change of a shared setting in an old-layout file that is not in the current schema form
-(an older `schemaVersion`, or none) rewrites the whole `settings` block, without a backup.
+(an older `schemaVersion`, or none) writes every setting in that form, without a backup: the other
+comments stay, but those of a renamed or removed key go with it.
 
 An older version refuses a file with `accounts`, so going back to one needs the backup.
 

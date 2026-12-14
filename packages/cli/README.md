@@ -194,8 +194,8 @@ taken, and the log says where.
 A save keeps the file's comments, with two exceptions, both for a file in the old layout:
 
 - Comments about a setting that moves to `accounts` are only in the backup.
-- If `schemaVersion` is missing or older than this version's, changing a shared setting writes the
-  `settings` block anew, without its comments. No backup is made then.
+- Comments about a setting that was renamed or removed since the file was written go with it. A
+  change of a shared setting makes no backup.
 
 An earlier version does not accept `accounts`. To go back to one, stop Lurkloot and put `config.json.bak`
 back as `config.json`.

@@ -345,7 +345,7 @@ function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
     ...Object.fromEntries(NESTED_KEYS.map((block) => [block, nested(block)])),
   };
   const settings = ordered(rawSettings, canonical, (key) => key === "enabledLogLevels");
-  return setJsoncValue(file.text, ["settings"], settings);
+  return editJsoncObject(file.text, file.raw, { ...file.raw, settings });
 }
 
 function inCurrentSchemaForm(file: ConfigFile): boolean {
