@@ -710,6 +710,17 @@ patch rules, the rejections, the atomic write and the run boundary, including a 
 receives settings messages and never writes the file; `packages/cli/tests/serve.test.ts` drives
 each settings message over HTTP.
 
+`createAccountsConfigStore` in the same file does this with settings per account, on the document
+`packages/cli/src/settingsDocument.ts` reads from either layout of `config.json`. A file without
+`accounts` keeps its layout until a write needs the other one, because an account's own setting or
+the set of entries changes. That write moves the per-account keys from `settings` to the entries
+`twitch` and `kick` and first copies the file to `config.json.bak`, or to `config.json.bak-2` and so
+on when another backup has the name. Three rules hold for every write: the edited text is parsed
+back and must give exactly the wanted document, entries of unknown accounts included; an entry that
+does not change keeps its text; and a setting the account has no place for is refused as
+`unrepresentable`. The text edits are in `packages/cli/src/jsoncEdit.ts`, which removes a property
+together with its own comments only.
+
 `createSettingsHub` (`packages/cli/src/runtime/settingsHub.ts`) lets several engines, one per
 account, share one settings store, through the
 supervisor (see "CLI control plane"). `platform.<p>` belongs to that platform's

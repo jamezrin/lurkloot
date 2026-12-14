@@ -1,5 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
-import { PLATFORMS, type Platform, type PlatformSettingsByPlatform } from "@lurkloot/shared/models";
+import {
+  PLATFORMS,
+  type EngineSettings,
+  type Platform,
+  type PlatformSettingsByPlatform,
+} from "@lurkloot/shared/models";
 import { isRecord } from "@lurkloot/shared/records";
 import {
   ACCOUNT_SETTING_KEYS,
@@ -9,6 +14,7 @@ import {
   type AccountSettingKey,
   type SettingScope,
 } from "@lurkloot/shared/settingScopes";
+import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { migrateSettings, SETTINGS_SCHEMA_VERSION_KEY } from "@lurkloot/shared/settingsSchema";
 import {
   cliAcceptedSettingPaths,
@@ -23,11 +29,21 @@ import {
 // config.json's settings, whichever layout the file uses. The old layout has
 // one `settings` block for everything; the other keeps the settings of each
 // account in `accounts`. Both are read into the same document here, so the
-// rest of the CLI does not depend on the layout. Nothing here writes.
+// rest of the CLI does not depend on the layout. Nothing here writes; the store
+// that does is in settingsStore.ts.
 
 export interface AccountRef {
   id: string;
   platform: Platform;
+}
+
+// Settings kept per account. The single-account `SettingsStore` in
+// runtime/run.ts is what one engine uses.
+export interface AccountsSettingsStore {
+  load(account: AccountRef): Promise<EngineSettings>;
+  // `settings` replaces the account's own settings and the shared ones.
+  save(account: AccountRef, settings: EngineSettings): Promise<void>;
+  applyPatch?(account: AccountRef, current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 
 type SharedSettingKey = {

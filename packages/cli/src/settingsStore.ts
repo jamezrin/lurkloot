@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { applyEdits, modify, type FormattingOptions, type JSONPath } from "jsonc-parser";
-import type { EngineSettings } from "@lurkloot/shared/models";
+import { PLATFORMS, type EngineSettings, type Platform } from "@lurkloot/shared/models";
 import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
@@ -12,7 +11,10 @@ import {
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
 import { errorMessage } from "@lurkloot/shared/errors";
+import { asRecord, isRecord } from "@lurkloot/shared/records";
+import { accountHasSetting, ACCOUNT_SETTING_KEYS } from "@lurkloot/shared/settingScopes";
 import { parseConfig, parseConfigJsonc, type CliConfig } from "./config";
+import { editJsoncObject, setJsoncValue } from "./jsoncEdit";
 import {
   CliSettingsValidationError,
   DEFAULT_CLI_SETTINGS,
@@ -20,6 +22,16 @@ import {
   toEngineSettings,
   type CliSettings,
 } from "./settings";
+import {
+  composeAccountSettings,
+  defaultAccountSettings,
+  parseSettingsDocument,
+  platformOfAccountId,
+  withAccountSettings,
+  type AccountRef,
+  type AccountsSettingsStore,
+  type CliSettingsDocument,
+} from "./settingsDocument";
 
 // The settings store `lurkloot serve` (#975) hands the controller as
 // `storage.loadSettings`/`saveSettings` (#976). It maps engine settings back to
@@ -154,10 +166,6 @@ export function cliSettingsPaths(): string[][] {
   return paths;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function valueAt(root: unknown, path: readonly string[]): unknown {
   let current = root;
   for (const segment of path) {
@@ -281,21 +289,16 @@ async function readConfigFile(configPath: string): Promise<ConfigFile> {
     );
   }
   try {
-    const raw = parseConfigJsonc(text, configPath);
-    const config = parseConfig(raw, configPath);
-    return { text, raw: raw as Record<string, unknown>, config };
+    return parseConfigFile(text, configPath);
   } catch (error) {
     throw new CliSettingsStoreError("config_unreadable", errorMessage(error));
   }
 }
 
-function formattingOf(text: string): FormattingOptions {
-  const indent = /\n([ \t]+)"/.exec(text)?.[1] ?? "  ";
-  return {
-    insertSpaces: !indent.startsWith("\t"),
-    tabSize: indent.startsWith("\t") ? 1 : indent.length,
-    eol: text.includes("\r\n") ? "\r\n" : "\n",
-  };
+function parseConfigFile(text: string, configPath: string): ConfigFile {
+  const raw = parseConfigJsonc(text, configPath);
+  const config = parseConfig(raw, configPath);
+  return { text, raw: raw as Record<string, unknown>, config };
 }
 
 // Edits only the values that change, so the file keeps its comments, key order
@@ -308,17 +311,15 @@ function formattingOf(text: string): FormattingOptions {
 // Changing the latter then changes the former on reload, so each pass reloads
 // the edited text and also writes any value that still comes back different.
 function editChangedValues(file: ConfigFile, target: CliSettings, configPath: string): string {
-  const formattingOptions = formattingOf(file.text);
   let text = file.text;
   let current: CliSettings = file.config.settings;
   for (let pass = 0; pass < 3 && !isDeepStrictEqual(current, target); pass += 1) {
     for (const path of cliSettingsPaths()) {
       const next = valueAt(target, path);
       if (isDeepStrictEqual(valueAt(current, path), next)) continue;
-      const edits = modify(text, ["settings", ...path] as JSONPath, next, { formattingOptions });
-      text = applyEdits(text, edits);
+      text = setJsoncValue(text, ["settings", ...path], next);
     }
-    current = parseConfig(parseConfigJsonc(text, configPath), configPath).settings;
+    current = parseConfigFile(text, configPath).config.settings;
   }
   return text;
 }
@@ -366,10 +367,7 @@ function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
     ...Object.fromEntries(NESTED_KEYS.map((block) => [block, nested(block)])),
   };
   const settings = ordered(rawSettings, canonical, (key) => key === "enabledLogLevels");
-  const edits = modify(file.text, ["settings"], settings, {
-    formattingOptions: formattingOf(file.text),
-  });
-  return applyEdits(file.text, edits);
+  return setJsoncValue(file.text, ["settings"], settings);
 }
 
 function inCurrentSchemaForm(file: ConfigFile): boolean {
@@ -379,41 +377,189 @@ function inCurrentSchemaForm(file: ConfigFile): boolean {
   return parseCliSettingsWithDiagnostics(rawSettings).diagnostics.length === 0;
 }
 
-// Renders the config text that holds `target`, or undefined when the file
-// already does. The result is parsed back before anything is written.
-function renderConfigWithSettings(
-  text: string,
+// Runs an edit of the config's text and parses the result back, so that only a
+// text that holds what was asked for, with every other key as it was, is ever
+// written.
+function verifiedEdit(
+  file: ConfigFile,
   configPath: string,
-  target: CliSettings,
-): string | undefined {
-  const raw = parseConfigJsonc(text, configPath);
-  const config = parseConfig(raw, configPath);
-  const file: ConfigFile = { text, raw: raw as Record<string, unknown>, config };
-  if (isDeepStrictEqual(config.settings, target)) return undefined;
+  edit: () => string,
+  holdsTarget: (config: CliConfig) => boolean,
+): string {
   let next: string;
-  let reloaded: CliConfig;
+  let reloaded: ConfigFile;
   try {
-    next = inCurrentSchemaForm(file)
-      ? editChangedValues(file, target, configPath)
-      : rewriteSettingsBlock(file, target);
-    reloaded = parseConfig(parseConfigJsonc(next, configPath), configPath);
+    next = edit();
+    reloaded = parseConfigFile(next, configPath);
   } catch (error) {
     throw new CliSettingsStoreError(
       "verification_failed",
       `The edited config would not load: ${errorMessage(error)}`,
     );
   }
-  if (
-    reloaded.transport !== config.transport
-    || reloaded.authDir !== config.authDir
-    || !isDeepStrictEqual(reloaded.settings, target)
-  ) {
+  const { settings: _old, accounts: _oldAccounts, ...others } = file.raw;
+  const { settings: _new, accounts: _newAccounts, ...reloadedOthers } = reloaded.raw;
+  if (!isDeepStrictEqual(reloadedOthers, others) || !holdsTarget(reloaded.config)) {
     throw new CliSettingsStoreError(
       "verification_failed",
       "The edited config would not load back as the saved settings",
     );
   }
   return next;
+}
+
+// Renders the config text that holds `target` in the old layout, or undefined
+// when the file already does.
+function renderConfigWithSettings(
+  file: ConfigFile,
+  configPath: string,
+  target: CliSettings,
+): string | undefined {
+  if (isDeepStrictEqual(file.config.settings, target)) return undefined;
+  return verifiedEdit(
+    file,
+    configPath,
+    () =>
+      inCurrentSchemaForm(file)
+        ? editChangedValues(file, target, configPath)
+        : rewriteSettingsBlock(file, target),
+    (config) => isDeepStrictEqual(config.settings, target),
+  );
+}
+
+// The same for a whole document, in whichever layout `target` has.
+function renderConfigWithDocument(
+  file: ConfigFile,
+  configPath: string,
+  target: CliSettingsDocument,
+): string | undefined {
+  if (isDeepStrictEqual(file.config.document, target)) return undefined;
+  if (target.layout === "old") {
+    return renderConfigWithSettings(file, configPath, {
+      ...file.config.settings,
+      ...target.shared,
+    });
+  }
+  return verifiedEdit(
+    file,
+    configPath,
+    () => {
+      // One value can change how another reads: `watchStreakChannels` leaves out
+      // the ignored ones, so a channel no longer ignored comes back there.
+      let edited = file;
+      for (let pass = 0; pass < 3; pass += 1) {
+        if (isDeepStrictEqual(edited.config.document, target)) break;
+        const text = editJsoncObject(edited.text, edited.raw, withAccountsLayout(edited, target));
+        edited = parseConfigFile(text, configPath);
+      }
+      return edited.text;
+    },
+    (config) => isDeepStrictEqual(config.document, target),
+  );
+}
+
+// Whether the file's values mean the same in the current schema version, so
+// that they can stay as written once the file says it has that version.
+function readsAsCurrentVersion({ raw, config }: ConfigFile): boolean {
+  const settings = asRecord(raw.settings) ?? {};
+  if (settings[SCHEMA_VERSION_KEY] === CURRENT_SETTINGS_SCHEMA_VERSION) return true;
+  try {
+    const { document } = parseSettingsDocument({
+      settings: { ...settings, [SCHEMA_VERSION_KEY]: CURRENT_SETTINGS_SCHEMA_VERSION },
+      accounts: raw.accounts,
+    });
+    return isDeepStrictEqual(document, config.document);
+  } catch {
+    return false;
+  }
+}
+
+// The file's content with `target` in the `accounts` layout. A block that does
+// not change stays as written. In the others, a key is there when the file had
+// it or when it is needed to get the value.
+function withAccountsLayout(
+  file: ConfigFile,
+  target: CliSettingsDocument,
+): Record<string, unknown> {
+  const { document } = file.config;
+  const rawSettings = asRecord(file.raw.settings) ?? {};
+  const rawAccounts = asRecord(file.raw.accounts);
+  const asWritten = readsAsCurrentVersion(file);
+
+  const version = { [SCHEMA_VERSION_KEY]: CURRENT_SETTINGS_SCHEMA_VERSION };
+  const settings =
+    asWritten && rawAccounts && isDeepStrictEqual(document.shared, target.shared)
+      ? { ...rawSettings, ...version }
+      : {
+          ...version,
+          ...(Object.hasOwn(rawSettings, "enabledLogLevels") && {
+            enabledLogLevels: rawSettings.enabledLogLevels,
+          }),
+          ...neededValues(
+            target.shared,
+            rawSettings,
+            asWritten ? document.shared : undefined,
+            DEFAULT_CLI_SETTINGS,
+          ),
+        };
+
+  const accounts: Record<string, unknown> = {};
+  for (const [id, entry] of Object.entries(target.accounts)) {
+    const before = document.accounts[id];
+    if (asWritten && rawAccounts && isDeepStrictEqual(before, entry)) {
+      accounts[id] = rawAccounts[id];
+      continue;
+    }
+    const platform = platformOfAccountId(id)!;
+    accounts[id] = neededValues(
+      entry,
+      rawAccounts ? rawAccounts[id] : id === platform ? oldLayoutEntry(rawSettings, platform) : {},
+      asWritten ? before : undefined,
+      defaultAccountSettings(platform),
+    );
+  }
+  return { ...file.raw, settings, accounts };
+}
+
+function oldLayoutEntry(rawSettings: Record<string, unknown>, platform: Platform) {
+  return { ...rawSettings, ...asRecord(valueAt(rawSettings, ["platform", platform])) };
+}
+
+// The keys a block of the file needs to hold `target`. `written` is what the
+// file has there, `reads` what that means (undefined when it means something
+// else in the current version) and `defaults` what a key left out means.
+function neededValues(
+  target: object,
+  written: unknown,
+  reads: unknown,
+  defaults: unknown,
+): Record<string, unknown> {
+  const needed: Record<string, unknown> = {};
+  const has = (key: string) => isRecord(written) && Object.hasOwn(written, key);
+  const compare = (key: string, value: unknown) => {
+    if (!isDeepStrictEqual(valueAt(has(key) ? reads : defaults, [key]), value)) needed[key] = value;
+    else if (has(key)) needed[key] = valueAt(written, [key]);
+  };
+  for (const [key, value] of Object.entries(target)) {
+    if (!(NESTED_KEYS as readonly string[]).includes(key)) {
+      compare(key, value);
+      continue;
+    }
+    const block: Record<string, unknown> = {};
+    for (const [group, entry] of Object.entries(value as Record<string, object>)) {
+      const at = [key, group];
+      const values = neededValues(
+        entry,
+        valueAt(written, at),
+        valueAt(reads, at),
+        valueAt(defaults, at),
+      );
+      if (Object.keys(values).length > 0 || valueAt(written, at) !== undefined)
+        block[group] = values;
+    }
+    if (Object.keys(block).length > 0 || has(key)) needed[key] = block;
+  }
+  return needed;
 }
 
 function sameKind(left: unknown, right: unknown): boolean {
@@ -530,27 +676,134 @@ const NODE_FILE_SYSTEM: SettingsStoreFileSystem = {
 };
 
 // Replaces `path` with `text` through a temporary file in the same directory,
-// so a reader sees the old file or the new one, never a partial write. A
-// symlinked config keeps its link: the link's target is replaced. The file
-// keeps its mode, except that one holding a secret loses any group and other
-// access: the temporary file is created owner-only before the secret is in it.
-async function writeAtomically(
+// so a reader sees the old file or the new one, never a partial write. The
+// temporary file has its final mode before any text is in it.
+async function replaceFile(
   path: string,
   text: string,
+  mode: number,
   fileSystem: SettingsStoreFileSystem,
-  holdsSecret: boolean,
 ): Promise<void> {
-  const target = await realpath(path);
-  const existing = (await stat(target)).mode & 0o777;
-  const mode = holdsSecret ? existing & 0o700 : existing;
-  const temp = join(dirname(target), `.${basename(target)}.${process.pid}.${randomUUID()}.tmp`);
+  const temp = join(dirname(path), `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`);
   try {
     await fileSystem.writeTempFile(temp, text, mode);
-    await fileSystem.rename(temp, target);
+    await fileSystem.rename(temp, path);
   } catch (error) {
     await rm(temp, { force: true }).catch(() => undefined);
     throw error;
   }
+}
+
+// Writes the config. A symlinked config keeps its link: the link's target is
+// replaced. The file keeps its mode, except that one holding a secret loses any
+// group and other access. `previous` is the text to back up first, if any.
+// Returns the backup's path.
+async function writeConfig(
+  configPath: string,
+  text: string,
+  fileSystem: SettingsStoreFileSystem,
+  notifications: CliSettings["notifications"],
+  previous?: ConfigFile,
+): Promise<string | undefined> {
+  const target = await realpath(configPath);
+  const existing = (await stat(target)).mode & 0o777;
+  const modeFor = (holdsSecret: boolean) => (holdsSecret ? existing & 0o700 : existing);
+  const holdsSecret = notificationSecrets(notifications).length > 0;
+  const backup =
+    previous
+    && (await backUp(
+      target,
+      previous.text,
+      modeFor(
+        holdsSecret
+          || notificationSecrets(previous.config.document.shared.notifications).length > 0,
+      ),
+      fileSystem,
+    ));
+  await replaceFile(target, text, modeFor(holdsSecret), fileSystem);
+  return backup;
+}
+
+// Copies the config beside itself, without ever replacing another backup. One
+// that already holds the same text will do, for instance after a save that
+// failed once the backup was made.
+async function backUp(
+  configPath: string,
+  text: string,
+  mode: number,
+  fileSystem: SettingsStoreFileSystem,
+): Promise<string> {
+  for (let count = 1; ; count += 1) {
+    const path = `${configPath}.bak${count === 1 ? "" : `-${count}`}`;
+    let existing: string;
+    try {
+      existing = await readFile(path, "utf8");
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === "ENOENT") {
+        await replaceFile(path, text, mode, fileSystem);
+        return path;
+      }
+      // Something else has the name.
+      if (code === "EISDIR" || code === "EACCES") continue;
+      throw error;
+    }
+    if (existing === text) {
+      // It may have been copied by hand, readable by others.
+      const found = (await stat(path)).mode & 0o777;
+      if ((found & mode) !== found) await chmod(path, found & mode);
+      return path;
+    }
+  }
+}
+
+// Reads the config again only when it changed on disk, and keeps the last one
+// that loaded while the file does not. See CliSettingsStore.load.
+function createConfigReader(
+  configPath: string,
+  onUnreadable: CliSettingsStoreOptions["onUnreadable"],
+): () => Promise<CliConfig> {
+  let cached: { key: string; config: CliConfig } | undefined;
+  let reportedUnreadable = false;
+
+  // Stat first, then read: a write landing between the two leaves a key older
+  // than the text, so the next call reads again rather than keeping stale
+  // settings. A save replaces the file by rename, which changes the inode.
+  return async () => {
+    let key: string | undefined;
+    try {
+      const info = await stat(configPath, { bigint: true });
+      key = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}`;
+    } catch {
+      key = undefined;
+    }
+    if (key !== undefined && cached?.key === key) return cached.config;
+    let config: CliConfig;
+    try {
+      ({ config } = await readConfigFile(configPath));
+    } catch (error) {
+      if (!cached || !(error instanceof CliSettingsStoreError)) throw error;
+      // The key stays the last good one, so the next call reads again.
+      if (!reportedUnreadable) {
+        reportedUnreadable = true;
+        onUnreadable?.(error);
+      }
+      return cached.config;
+    }
+    reportedUnreadable = false;
+    cached = key === undefined ? undefined : { key, config };
+    return config;
+  };
+}
+
+// Runs operations one at a time, also after one that failed.
+function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (operation) => {
+    const run = last.then(operation);
+    last = run.catch(() => undefined);
+    return run;
+  };
 }
 
 export function createCliSettingsStore(
@@ -559,62 +812,137 @@ export function createCliSettingsStore(
 ): CliSettingsStore {
   const absolute = resolve(process.cwd(), configPath);
   const fileSystem: SettingsStoreFileSystem = { ...NODE_FILE_SYSTEM, ...options.fileSystem };
-  let queue: Promise<unknown> = Promise.resolve();
-  let cached: { key: string; settings: EngineSettings } | undefined;
-  let reportedUnreadable = false;
-
-  // Stat first, then read: a write landing between the two leaves a key older
-  // than the text, so the next call reads again rather than keeping stale
-  // settings. A save replaces the file by rename, which changes the inode.
-  async function load(): Promise<EngineSettings> {
-    let key: string | undefined;
-    try {
-      const info = await stat(absolute, { bigint: true });
-      key = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}`;
-    } catch {
-      key = undefined;
-    }
-    if (key === undefined || cached?.key !== key) {
-      let settings: EngineSettings;
-      try {
-        settings = toEngineSettings((await readConfigFile(absolute)).config.settings);
-      } catch (error) {
-        if (!cached || !(error instanceof CliSettingsStoreError)) throw error;
-        // The key stays the last good one, so the next call reads again.
-        if (!reportedUnreadable) {
-          reportedUnreadable = true;
-          options.onUnreadable?.(error);
-        }
-        return structuredClone(cached.settings);
-      }
-      reportedUnreadable = false;
-      cached = key === undefined ? undefined : { key, settings };
-      return structuredClone(settings);
-    }
-    return structuredClone(cached.settings);
-  }
-
-  async function saveNow(settings: EngineSettings): Promise<void> {
-    const target = engineToCliSettings(settings);
-    const file = await readConfigFile(absolute);
-    const next = renderConfigWithSettings(file.text, absolute, target);
-    if (next === undefined) return;
-    await writeAtomically(
-      absolute,
-      next,
-      fileSystem,
-      notificationSecrets(target.notifications).length > 0,
-    );
-  }
+  const read = createConfigReader(absolute, options.onUnreadable);
+  const inOrder = createQueue();
 
   return {
     configPath: absolute,
-    load,
-    save(settings) {
-      const run = queue.then(() => saveNow(settings));
-      queue = run.catch(() => undefined);
-      return run;
-    },
+    load: async () => structuredClone(toEngineSettings((await read()).settings)),
+    save: (settings) =>
+      inOrder(async () => {
+        const target = engineToCliSettings(settings);
+        const file = await readConfigFile(absolute);
+        const next = renderConfigWithSettings(file, absolute, target);
+        if (next !== undefined) await writeConfig(absolute, next, fileSystem, target.notifications);
+      }),
     applyPatch: applyCliSettingsPatch,
+  };
+}
+
+export interface AccountsConfigStoreOptions extends CliSettingsStoreOptions {
+  // Called with the backup's path each time a write moved the file to the
+  // `accounts` layout.
+  onConverted?: (backup: string) => void;
+}
+
+// CliSettingsStore with settings per account. The file keeps the old layout, in
+// which the accounts share some settings, until a write needs the other one:
+// when an account's own settings change, or `update` asks for it.
+export interface AccountsConfigStore extends Required<AccountsSettingsStore> {
+  // Absolute path of the config file.
+  readonly configPath: string;
+  // Changes the document the file holds at that moment, in the same queue as
+  // `save`. An unchanged document writes nothing, and one the file cannot hold
+  // exactly is rejected with the file untouched. Returns the backup's path when
+  // the file was converted.
+  update(
+    change: (document: CliSettingsDocument) => CliSettingsDocument,
+  ): Promise<{ changed: boolean; backup?: string }>;
+}
+
+// A setting the account has no place for is refused rather than dropped.
+function refuseSettings(account: AccountRef, paths: string[]): void {
+  if (paths.length === 0) return;
+  throw new CliSettingsStoreError(
+    "unrepresentable",
+    `Settings account ${account.id} cannot hold:\n  - ${paths
+      .map((path) =>
+        path === "idleWatchlistFallbackOnly"
+          ? `"${path}" is only read from old configs; set "platform.${account.platform}.watchSourcePriority" instead`
+          : `"${path}" is not a setting of a ${account.platform === "twitch" ? "Twitch" : "Kick"} account`,
+      )
+      .join("\n  - ")}`,
+    paths,
+  );
+}
+
+// What a patch sets that is not for this account, whatever its value.
+function refusedPatchPaths({ platform }: AccountRef, patch: unknown): string[] {
+  return [
+    ...PLATFORMS.filter((name) => name !== platform).map((name) => ["platform", name]),
+    ...ACCOUNT_SETTING_KEYS.filter((key) => !accountHasSetting(platform, key)).map((key) => [key]),
+    ["idleWatchlistFallbackOnly"],
+  ]
+    .filter((path) => valueAt(patch, path) !== undefined)
+    .map((path) => path.join("."));
+}
+
+// The same for complete settings, which have every key: only a value other than
+// the one `load` shows would be lost.
+function refusedSettingsPaths(account: AccountRef, settings: CliSettings): string[] {
+  const empty: CliSettingsDocument = { layout: "accounts", shared: settings, accounts: {} };
+  const kept = composeAccountSettings(withAccountSettings(empty, account, settings), account);
+  return cliSettingsPaths()
+    .filter((path) => !isDeepStrictEqual(valueAt(kept, path), valueAt(settings, path)))
+    .map((path) => path.join("."));
+}
+
+export function createAccountsConfigStore(
+  configPath: string,
+  options: AccountsConfigStoreOptions = {},
+): AccountsConfigStore {
+  const absolute = resolve(process.cwd(), configPath);
+  const fileSystem: SettingsStoreFileSystem = { ...NODE_FILE_SYSTEM, ...options.fileSystem };
+  const read = createConfigReader(absolute, options.onUnreadable);
+  const inOrder = createQueue();
+
+  const update: AccountsConfigStore["update"] = (change) =>
+    inOrder(async () => {
+      const file = await readConfigFile(absolute);
+      const { document } = file.config;
+      const wanted = change(structuredClone(document));
+      const unknown = Object.keys(wanted.accounts).filter((id) => !platformOfAccountId(id));
+      if (unknown.length > 0) {
+        throw new CliSettingsStoreError(
+          "invalid",
+          `Not an account id: ${unknown.map((id) => `"${id}"`).join(", ")}`,
+          unknown.map((id) => `accounts.${id}`),
+        );
+      }
+      // Nothing moves a file back to the old layout, which has room for less.
+      const staysOld =
+        document.layout === "old"
+        && wanted.layout === "old"
+        && isDeepStrictEqual(wanted.accounts, document.accounts);
+      const target: CliSettingsDocument = { ...wanted, layout: staysOld ? "old" : "accounts" };
+      const next = renderConfigWithDocument(file, absolute, target);
+      if (next === undefined) return { changed: false };
+      const converts = document.layout !== target.layout;
+      const backup = await writeConfig(
+        absolute,
+        next,
+        fileSystem,
+        target.shared.notifications,
+        converts ? file : undefined,
+      );
+      if (backup === undefined) return { changed: true };
+      options.onConverted?.(backup);
+      return { changed: true, backup };
+    });
+
+  return {
+    configPath: absolute,
+    load: async (account) =>
+      structuredClone(toEngineSettings(composeAccountSettings((await read()).document, account))),
+    async save(account, settings) {
+      const cli = engineToCliSettings(settings);
+      refuseSettings(account, refusedSettingsPaths(account, cli));
+      await update((document) => withAccountSettings(document, account, cli));
+    },
+    applyPatch(account, current, patch) {
+      refuseSettings(account, refusedPatchPaths(account, patch));
+      return applyCliSettingsPatch(current, patch);
+    },
+    update,
   };
 }
