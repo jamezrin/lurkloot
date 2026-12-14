@@ -15,13 +15,15 @@ import {
   describeAuthError,
 } from "../src/accounts";
 import { ControlPlaneError } from "../src/api";
-import { type AuthApi, createAuthApi, shownAccountOf } from "../src/auth";
+import { type AuthApi, createAuthApi } from "../src/auth";
 import {
   DESKTOP_HOST_PROPERTY,
   SIGN_IN_WINDOW_FRAGMENT,
   TWITCH_SIGN_IN_EVENT,
 } from "../src/desktopHost";
 import { replaceFixtureAccount, resetFixture } from "../fixture/controlPlane";
+import { appPreferences } from "../src/preferences";
+import { loadViewedAccounts } from "../src/viewedAccount";
 import { fixtureClient } from "./helpers";
 import type { Platform } from "@lurkloot/shared/models";
 import { createDemoPopupAdapter } from "@lurkloot/ui";
@@ -64,12 +66,13 @@ async function mountAccounts({ signedIn = false } = {}) {
   client.calls.length = 0;
   const adapter = { ...createDemoPopupAdapter(), openLink: vi.fn() };
   const container = document.getElementById("root")!;
+  const viewed = await loadViewedAccounts(appPreferences(localStorage), []);
   await act(async () => {
     root = createRoot(container);
     root.render(
       <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
         <I18nContext.Provider value={i18n}>
-          <AccountsView api={api} />
+          <AccountsView api={api} viewed={viewed} />
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>,
     );
@@ -115,7 +118,10 @@ async function mountStatus(
     root.render(
       <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
         <I18nContext.Provider value={i18n}>
-          <AccountsView api={api} />
+          <AccountsView
+            api={api}
+            viewed={await loadViewedAccounts(appPreferences(localStorage), [])}
+          />
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>,
     );
@@ -210,10 +216,13 @@ describe("Accounts", () => {
     const client = fixtureClient();
     replaceFixtureAccount("twitch", "twitch-2");
     const { accounts } = await createAuthApi(client).accounts();
-    const twitch = accounts.find(({ platform }) => platform === "twitch")!;
-    expect(
-      shownAccountOf([{ ...twitch, id: "twitch", repeats: "twitch-2" }, twitch], "twitch"),
-    ).toBe(twitch);
+    const { placeholder: _placeholder, ...twitch } = accounts.find(
+      ({ platform }) => platform === "twitch",
+    )!;
+    const viewed = await loadViewedAccounts(appPreferences(localStorage), accounts);
+    expect(viewed.current([{ ...twitch, id: "twitch", repeats: "twitch-2" }, twitch]).twitch).toBe(
+      twitch,
+    );
 
     const mounted = await mountAccounts();
     const card = mounted.container.querySelector('[data-account="twitch"]')!;

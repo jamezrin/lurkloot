@@ -1,6 +1,6 @@
 export { Popup, screenshotVariant } from "./Popup";
 export { POPUP_FRAME_CLASS } from "./compactFrame";
-export type { PopupWindowFrame } from "./windowFrame";
+export type { PopupAccountSelection, PopupWindowFrame } from "./windowFrame";
 // For a host's own settings (PopupWindowFrame.settingsGroups).
 export type { PopupHostSettingsGroup } from "./hostSettings";
 export { SelectSettingRow } from "./settingsControls";

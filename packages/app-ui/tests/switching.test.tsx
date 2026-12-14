@@ -1,0 +1,634 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import en from "@lurkloot/locales/messages/en.json";
+import type { AccountKeys, RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import type { Platform } from "@lurkloot/shared/models";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
+import { resetFixture, stopFixtureAccount } from "../fixture/controlPlane";
+import type { ViewedAccounts } from "../src/viewedAccount";
+import { click, mountApp, unmountApp } from "./appHarness";
+import { fixtureClient } from "./helpers";
+
+// The app while the user chooses another account. Nothing of one account may show
+// under another, and nothing may be saved to another.
+
+// The app's own choice, which nothing on screen offers yet for two accounts of
+// one platform.
+const app = vi.hoisted(() => ({ viewed: undefined as unknown }));
+vi.mock("../src/viewedAccount", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/viewedAccount")>();
+  return {
+    ...original,
+    loadViewedAccounts: async (...args: Parameters<typeof original.loadViewedAccounts>) =>
+      (app.viewed = await original.loadViewedAccounts(...args)),
+  };
+});
+
+const text = (key: string) => (en as Record<string, { message: string }>)[key]!.message;
+
+const rejected = vi.fn();
+
+beforeEach(() => {
+  // A refused save rejects for a switch too, which has nobody to tell.
+  process.on("unhandledRejection", rejected);
+  resetFixture("several");
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+});
+
+afterEach(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  process.off("unhandledRejection", rejected);
+  unmountApp();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+type Client = ReturnType<typeof fixtureClient>;
+type Body = { type?: string; [key: string]: unknown } | undefined;
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+const choose = async (id: string, platform: Platform = "twitch") => {
+  await act(async () => (app.viewed as ViewedAccounts).choose({ id, platform }));
+};
+const poll = () =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(5000);
+  });
+
+/** The app, over a serve whose answers a test can hold back or replace. */
+async function openApp(view?: string) {
+  const client = fixtureClient();
+  const { request } = client;
+  const holds: Array<{ id: string; type: string; at: "before" | "after"; until: Promise<void> }> =
+    [];
+  const answers: Array<(id: string, body: Body) => unknown> = [];
+  client.request = (async (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
+    const id = /^\/v1\/accounts\/([^/]+)\/messages$/.exec(path)?.[1];
+    if (!id) return request(method, path, body);
+    const index = holds.findIndex((hold) => hold.id === id && hold.type === (body as Body)?.type);
+    const [hold] = index < 0 ? [] : holds.splice(index, 1);
+    if (hold?.at === "before") await hold.until;
+    const result = await request(method, path, body);
+    if (hold?.at === "after") await hold.until;
+    const changed = answers.map((each) => each(id, body as Body)).find((each) => each);
+    return changed ? { result: changed } : result;
+  }) as Client["request"];
+  const { container } = await mountApp(client);
+  if (view) await click(container.querySelector(`button[data-view="${view}"]`));
+  return {
+    container,
+    client,
+    /** Holds the account's next message of this type, until the returned call. */
+    hold(id: string, type: string, at: "before" | "after" = "after") {
+      let release!: () => void;
+      holds.push({ id, type, at, until: new Promise<void>((resolve) => (release = resolve)) });
+      return async () => {
+        await act(async () => release());
+        await settle();
+      };
+    },
+    answer: (change: (id: string, body: Body) => unknown) => answers.push(change),
+  };
+}
+
+/** What was sent to each account since `from`, snapshots and activity reads
+ * left out. */
+const changesSent = (client: Client, from = 0) =>
+  client.calls.slice(from).flatMap(({ path, body }) => {
+    const id = /^\/v1\/accounts\/([^/]+)\/messages$/.exec(path)?.[1];
+    const type = (body as Body)?.type;
+    return id && type && !["getSnapshot", "getActivity", "getActivitySessions"].includes(type)
+      ? [`${id} ${type}`]
+      : [];
+  });
+
+const loading = (container: Element) => container.querySelector("[data-account-loading]");
+const toggle = (container: Element, key: string) =>
+  container.querySelector<HTMLElement>(`[role="switch"][aria-label="${text(key)}"]`);
+const checked = (container: Element, key: string) =>
+  toggle(container, key)?.getAttribute("aria-checked");
+const runSwitch = (container: Element) => container.querySelector<HTMLElement>("[data-run-switch]");
+const button = (container: Element, key: string) =>
+  [...container.querySelectorAll("button")].find(({ textContent }) => textContent === text(key));
+const sessions = (container: Element) => container.querySelectorAll("[data-activity-session]");
+
+describe("choosing another account of the same platform", () => {
+  it("only asks what it has, and shows a loading line instead of the last one's data", async () => {
+    const { container, client, hold } = await openApp("settings");
+    await click(toggle(container, "autoClaimTitle"));
+    await vi.waitFor(() => expect(changesSent(client)).toEqual(["twitch saveSettings"]));
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+    const sidebar = container.querySelector("[data-account-switcher]");
+
+    const from = client.calls.length;
+    const answer = hold("twitch-2", "getSnapshot");
+    await choose("twitch-2");
+    expect(loading(container)?.textContent).toBe(text("loading"));
+    expect(toggle(container, "autoClaimTitle")).toBeNull();
+    // Not pressed for an account whose state is not known yet.
+    expect(runSwitch(container)?.hasAttribute("data-disabled")).toBe(true);
+    // The frame around the view stays.
+    expect(container.querySelector("[data-account-switcher]")).toBe(sidebar);
+
+    await answer();
+    await vi.waitFor(() => expect(loading(container)).toBeNull());
+    expect(checked(container, "autoClaimTitle")).toBe("true");
+    expect(runSwitch(container)?.hasAttribute("data-disabled")).toBe(false);
+    expect(
+      client.calls.slice(from).map(({ path, body }) => `${path} ${(body as Body)?.type}`),
+    ).toEqual(expect.arrayContaining(["/v1/accounts/twitch-2/messages getSnapshot"]));
+    expect(changesSent(client, from)).toEqual([]);
+    expect(client.calls.slice(from).some(({ path }) => path.includes("/twitch/"))).toBe(false);
+  });
+
+  it("shows an account seen before at once, and then what changed meanwhile", async () => {
+    const { container, hold, client } = await openApp("settings");
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(loading(container)).toBeNull());
+    // Another window changes the first account.
+    await client.request("POST", "/v1/accounts/twitch/messages", {
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false },
+    });
+    const answer = hold("twitch", "getSnapshot");
+    await choose("twitch");
+    expect(loading(container)).toBeNull();
+    expect(checked(container, "autoClaimTitle")).toBe("true");
+    await answer();
+    await vi.waitFor(() => expect(checked(container, "autoClaimTitle")).toBe("false"));
+  });
+
+  it("sends a save made before to the account it was made for, which still has it later", async () => {
+    const { container, client, hold } = await openApp("settings");
+    const reaches = hold("twitch", "saveSettings", "before");
+    await click(toggle(container, "autoClaimTitle"));
+    // This one waits behind it, and has not been sent when the other is chosen.
+    await click(toggle(container, "preferKnownChannelsTitle"));
+    const before = checked(container, "preferKnownChannelsTitle");
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(loading(container)).toBeNull());
+    expect(checked(container, "autoClaimTitle")).toBe("true");
+    expect(checked(container, "preferKnownChannelsTitle")).not.toBe(before);
+
+    // Back while it is still on its way: the edits show again.
+    await choose("twitch");
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+    expect(checked(container, "preferKnownChannelsTitle")).toBe(before);
+    await choose("twitch-2");
+
+    await reaches();
+    await vi.waitFor(() =>
+      expect(changesSent(client)).toEqual(["twitch saveSettings", "twitch saveSettings"]),
+    );
+    await settle();
+    expect(checked(container, "autoClaimTitle")).toBe("true");
+    expect(checked(container, "preferKnownChannelsTitle")).not.toBe(before);
+    await choose("twitch");
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+    await poll();
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+    expect(checked(container, "preferKnownChannelsTitle")).toBe(before);
+  });
+
+  it("shows a shared setting saved before on both, with one request", async () => {
+    const { container, client, hold } = await openApp("settings");
+    await click(container.querySelector('[data-settings-scope="all"]'));
+    await vi.waitFor(() => expect(toggle(container, "rewardEarnedTitle")).not.toBeNull());
+    const before = checked(container, "rewardEarnedTitle");
+    const saved = hold("twitch", "saveSettings");
+    await click(toggle(container, "rewardEarnedTitle"));
+    await choose("twitch-2");
+    await saved();
+    await click(container.querySelector('[data-settings-scope="all"]'));
+    await vi.waitFor(() => expect(toggle(container, "rewardEarnedTitle")).not.toBeNull());
+    expect(checked(container, "rewardEarnedTitle")).not.toBe(before);
+    expect(changesSent(client)).toEqual(["twitch saveSettings"]);
+  });
+
+  it("keeps a start or stop, and its late answer, with the account it was for", async () => {
+    const { container, client, hold } = await openApp();
+    expect(runSwitch(container)?.getAttribute("aria-checked")).toBe("true");
+    const answer = hold("twitch", "setAutomation");
+    await click(runSwitch(container));
+    expect(runSwitch(container)?.getAttribute("aria-checked")).toBe("false");
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(loading(container)).toBeNull());
+    expect(runSwitch(container)?.getAttribute("aria-checked")).toBe("true");
+    expect(runSwitch(container)?.hasAttribute("data-disabled")).toBe(false);
+
+    // A press of its own is still under way when the first one's answer comes.
+    const second = hold("twitch-2", "setAutomation");
+    await click(runSwitch(container));
+    await answer();
+    expect(runSwitch(container)?.hasAttribute("data-disabled")).toBe(true);
+    expect(runSwitch(container)?.getAttribute("aria-checked")).toBe("false");
+    await second();
+    await vi.waitFor(() => expect(runSwitch(container)?.hasAttribute("data-disabled")).toBe(false));
+    expect(changesSent(client)).toEqual(["twitch setAutomation", "twitch-2 setAutomation"]);
+  });
+
+  it("empties the activity list, and drops a late page and an armed Clear", async () => {
+    const { container, client, hold, answer } = await openApp();
+    answer((id, body) =>
+      id !== "twitch-2"
+        ? undefined
+        : body?.type === "getActivity"
+          ? { events: [] }
+          : body?.type === "getActivitySessions"
+            ? { sessions: [] }
+            : undefined,
+    );
+    await click(container.querySelector('button[data-view="activity"]'));
+    await vi.waitFor(() => expect(sessions(container).length).toBeGreaterThan(0));
+    await click(button(container, "clearActivityHistory"));
+    expect(button(container, "confirmClearActivityHistory")).toBeDefined();
+
+    const page = hold("twitch", "getActivity");
+    const summaries = hold("twitch", "getActivitySessions");
+    await poll();
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(loading(container)).toBeNull());
+    expect(sessions(container)).toHaveLength(0);
+    expect(button(container, "confirmClearActivityHistory")).toBeUndefined();
+    await page();
+    await summaries();
+    await settle();
+    expect(sessions(container)).toHaveLength(0);
+
+    // Two presses, and only this account's history goes.
+    await click(button(container, "clearActivityHistory"));
+    await click(button(container, "confirmClearActivityHistory"));
+    await settle();
+    expect(changesSent(client)).toEqual(["twitch-2 clearActivity"]);
+    expect(client.calls.find(({ body }) => (body as Body)?.type === "clearActivity")?.body).toEqual(
+      { type: "clearActivity", platform: "twitch" },
+    );
+    await choose("twitch");
+    await vi.waitFor(() => expect(sessions(container).length).toBeGreaterThan(0));
+  });
+
+  it("shows the new one's activity while a Clear of the last one is still running", async () => {
+    const { container, hold } = await openApp("activity");
+    await vi.waitFor(() => expect(sessions(container).length).toBeGreaterThan(0));
+    const cleared = hold("twitch", "clearActivity");
+    await click(button(container, "clearActivityHistory"));
+    await click(button(container, "confirmClearActivityHistory"));
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(sessions(container).length).toBeGreaterThan(0));
+    await click(button(container, "clearActivityHistory"));
+    await cleared();
+    expect(sessions(container).length).toBeGreaterThan(0);
+    // Its own question is still open.
+    expect(button(container, "confirmClearActivityHistory")).toBeDefined();
+  });
+
+  it("keeps the toggle of a Twitch Extension, and its check, with the account it was for", async () => {
+    const { container, client, hold } = await openApp("settings");
+    const extension = () =>
+      container.querySelector<HTMLElement>('[role="switch"][aria-label="NoPixelV"]');
+    await vi.waitFor(() => expect(extension()).not.toBeNull());
+    const done = hold("twitch", "setTwitchExtensionEnabled");
+    await click(extension());
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(extension()).not.toBeNull());
+    await done();
+    expect(extension()?.getAttribute("aria-checked")).toBe("false");
+    expect(changesSent(client)).toEqual(["twitch setTwitchExtensionEnabled"]);
+    await choose("twitch");
+    await vi.waitFor(() => expect(extension()?.getAttribute("aria-checked")).toBe("true"));
+
+    // The extension's own page has a switch that waits too.
+    await click(container.querySelector('button[data-view="nopixel"]'));
+    const first = hold("twitch", "setTwitchExtensionEnabled");
+    await click(extension());
+    expect(extension()?.hasAttribute("data-disabled")).toBe(true);
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(extension()?.hasAttribute("data-disabled")).toBe(false));
+    const second = hold("twitch-2", "setTwitchExtensionEnabled");
+    await click(extension());
+    await first();
+    expect(extension()?.hasAttribute("data-disabled")).toBe(true);
+    await second();
+    await vi.waitFor(() => expect(extension()?.hasAttribute("data-disabled")).toBe(false));
+  });
+
+  it.each([[["twitch-2"]], [["twitch-2", "kick"]]])(
+    "does not stay on the loading line for an account with no engine (stopped: %s)",
+    async (stopped) => {
+      stopped.forEach(stopFixtureAccount);
+      const { container, client } = await openApp();
+      await choose("twitch-2");
+      await vi.waitFor(() => expect(loading(container)).toBeNull());
+      expect(
+        container.querySelector("[data-account-switcher]")?.getAttribute("data-account-status"),
+      ).toBe("unavailable");
+      // Whatever is pressed there changes no other account.
+      await click(runSwitch(container));
+      await settle();
+      expect(changesSent(client)).not.toContain("twitch setAutomation");
+      await choose("twitch");
+      expect(loading(container)).toBeNull();
+      expect(
+        container.querySelector("[data-account-switcher]")?.getAttribute("data-account-status"),
+      ).toBe("healthy");
+    },
+  );
+
+  it("drops a look at the last one that comes late", async () => {
+    const { container, hold } = await openApp("settings");
+    const late = hold("twitch", "getSnapshot");
+    await poll();
+    await choose("twitch-2");
+    await vi.waitFor(() => expect(loading(container)).toBeNull());
+    await click(toggle(container, "autoClaimTitle"));
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+    await late();
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+    await poll();
+    expect(checked(container, "autoClaimTitle")).toBe("false");
+  });
+
+  it("shows the platform's other account once the chosen one is gone, without choosing it", async () => {
+    localStorage.setItem("lurkloot.app.popup:selectedAccount", '"twitch-2"');
+    const { container, client } = await openApp("settings");
+    await click(toggle(container, "autoClaimTitle"));
+    await vi.waitFor(() => expect(changesSent(client)).toEqual(["twitch-2 saveSettings"]));
+    // Removed in another window.
+    await fixtureClient().request("DELETE", "/v1/accounts/twitch-2");
+    const from = client.calls.length;
+    // A change that comes before the app knows is not made to the other one.
+    await click(toggle(container, "preferKnownChannelsTitle"));
+    await poll();
+    await vi.waitFor(() => expect(checked(container, "autoClaimTitle")).toBe("true"));
+    expect(changesSent(client, from).filter((sent) => sent.startsWith("twitch "))).toEqual([]);
+    expect(localStorage.getItem("lurkloot.app.popup:selectedAccount")).toBe('"twitch-2"');
+    await click(toggle(container, "autoClaimTitle"));
+    await vi.waitFor(() => expect(changesSent(client, from).at(-1)).toBe("twitch saveSettings"));
+  });
+
+  it("does not complain every few seconds about the activity of one with no engine", async () => {
+    stopFixtureAccount("twitch-2");
+    const { container, client } = await openApp("activity");
+    await choose("twitch-2");
+    await poll();
+    await settle();
+    expect(
+      client.calls.some(
+        ({ path, body }) => path.includes("/twitch-2/") && (body as Body)?.type === "getActivity",
+      ),
+    ).toBe(true);
+    expect(container.querySelector("[data-app-notice]")).toBeNull();
+  });
+
+  it("keeps the Accounts page open, with a card of the account chosen", async () => {
+    const { container } = await openApp();
+    await click(container.querySelector("[data-account-switcher]"));
+    await click(document.querySelector("[data-account-manage]"));
+    const login = () => container.querySelector('[data-account="twitch"] [data-account-login]');
+    await vi.waitFor(() => expect(login()?.textContent).toBe("fixture_viewer"));
+    const page = container.querySelector("[data-accounts]");
+    const card = container.querySelector('[data-account="twitch"]');
+    const kick = container.querySelector('[data-account="kick"]');
+    await choose("twitch-2");
+    expect(container.querySelector("[data-accounts]")).toBe(page);
+    expect(login()?.textContent).toBe("fixture_alt");
+    expect(container.querySelector('[data-account="twitch"]')).not.toBe(card);
+    expect(container.querySelector('[data-account="kick"]')).toBe(kick);
+  });
+});
+
+describe("the account block of one account per platform", () => {
+  const stored = () => localStorage.getItem("lurkloot.app.popup:selectedAccount");
+  async function pick(container: Element, platform: Platform) {
+    await click(container.querySelector("[data-account-switcher]"));
+    await click(document.querySelector(`[data-account-option="${platform}"]`));
+  }
+
+  it("chooses the platform's account, and comes back to the one chosen there", async () => {
+    const { container, client } = await openApp("settings");
+    await choose("twitch-2");
+    const from = client.calls.length;
+    await pick(container, "kick");
+    expect(stored()).toBe('"kick"');
+    // Both are in the snapshot already, so there is nothing to wait for.
+    expect(loading(container)).toBeNull();
+    expect(
+      container.querySelector("[data-account-switcher]")?.getAttribute("data-account-switcher"),
+    ).toBe("kick");
+    await pick(container, "twitch");
+    expect(stored()).toBe('"twitch-2"');
+    expect(changesSent(client, from)).toEqual([]);
+  });
+
+  it("opens on the account viewed last", async () => {
+    localStorage.setItem("lurkloot.app.popup:selectedAccount", '"twitch-2"');
+    const { client } = await openApp();
+    expect(client.calls.filter(({ method }) => method === "POST").map(({ path }) => path)).toEqual([
+      "/v1/accounts/twitch-2/messages",
+      "/v1/accounts/kick/messages",
+    ]);
+  });
+});
+
+// A host of the popup that has nothing to show before its accounts answer.
+describe("the popup of a host that chooses the account", () => {
+  let root: Root | undefined;
+  afterEach(() => {
+    if (root) act(() => root?.unmount());
+    root = undefined;
+  });
+
+  /** A host whose answers are about the account shown when it was asked, so
+   * that only the popup keeps them apart. */
+  async function mountHost(view?: string) {
+    document.body.innerHTML = '<div id="root"></div>';
+    const container = document.getElementById("root")!;
+    const demo = createDemoPopupAdapter();
+    let selected = "twitch";
+    let count = 0;
+    // Accounts whose answers come without their key.
+    const silent = new Set<string>();
+    const holds: Array<[type: string, until: Promise<void>]> = [];
+    const adapter: PopupAdapter = {
+      ...demo,
+      getStorage: async () => ({}),
+      async send<T>(message: RuntimeMessage): Promise<T> {
+        const key = selected;
+        const login = `${key} #${++count}`;
+        const index = holds.findIndex(([type]) => type === message.type);
+        const [hold] = index < 0 ? [] : holds.splice(index, 1);
+        const answer = await demo.send<RuntimeSnapshot>(message);
+        await hold?.[1];
+        if (!answer?.state) return answer as T;
+        const { authHealth } = answer.state;
+        return {
+          ...answer,
+          accountKeys: { ...(silent.has(key) ? {} : { twitch: key }), kick: "kick" },
+          state: {
+            ...answer.state,
+            authHealth: { ...authHealth, twitch: { status: "healthy", login } },
+          },
+        } as T;
+      },
+    };
+    const select = async (key: string) => {
+      await act(async () => {
+        selected = key;
+        root ??= createRoot(container);
+        root.render(
+          <Popup
+            adapter={adapter}
+            windowFrame={{ selection: { key, platform: "twitch" }, accountsView: "accounts" }}
+          />,
+        );
+      });
+      await settle();
+    };
+    await select("twitch");
+    const shown = () =>
+      container.querySelector("[data-account-switcher]")?.getAttribute("aria-label");
+    await vi.waitFor(() => expect(shown()).toContain("twitch #"));
+    if (view) await click(container.querySelector(`button[data-view="${view}"]`));
+    return {
+      container,
+      select,
+      silent,
+      shown,
+      hold(type: string) {
+        let release!: () => void;
+        holds.push([type, new Promise<void>((resolve) => (release = resolve))]);
+        return async () => {
+          await act(async () => release());
+          await settle();
+        };
+      },
+    };
+  }
+  const refresh = (container: Element) =>
+    container.querySelector<HTMLButtonElement>(`[aria-label="${text("refreshSchedule")}"]`);
+
+  it.each([
+    ["getSnapshot", undefined, poll],
+    ["tickNow", "queue", (container: Element) => click(refresh(container))],
+    ["setAutomation", "queue", (container: Element) => click(runSwitch(container))],
+    [
+      "saveSettings",
+      "settings",
+      (container: Element) => click(toggle(container, "autoClaimTitle")),
+    ],
+  ] as const)("leaves a late answer to %s about the last one", async (type, view, send) => {
+    const { container, select, shown, hold } = await mountHost(view);
+    const late = hold(type);
+    await send(container);
+    await select("twitch-2");
+    expect(shown()).toContain("twitch-2 #");
+    await late();
+    expect(shown()).toContain("twitch-2 #");
+  });
+
+  it("leaves one that does not say whose it is", async () => {
+    const { container, select, silent, shown, hold } = await mountHost();
+    silent.add("twitch");
+    silent.add("twitch-2");
+    const late = hold("tickNow");
+    await click(refresh(container));
+    const answer = hold("getSnapshot");
+    await select("twitch-2");
+    expect(container.querySelector("[data-window-loading]")).not.toBeNull();
+    await late();
+    expect(container.querySelector("[data-window-loading]")).not.toBeNull();
+    // Its own comes without a key too, and says what there is to know.
+    await answer();
+    expect(shown()).toContain("twitch-2 #");
+    expect(loading(container)).toBeNull();
+  });
+
+  it("leaves one from an earlier look at the same account", async () => {
+    const { select, shown, hold } = await mountHost();
+    const late = hold("getSnapshot");
+    await poll();
+    await select("twitch-2");
+    await select("twitch");
+    const latest = shown();
+    await late();
+    expect(shown()).toBe(latest);
+  });
+
+  it("keeps waiting for the new one's check when the last one's ends", async () => {
+    const { container, select, hold } = await mountHost();
+    const first = hold("tickNow");
+    await click(refresh(container));
+    await select("twitch-2");
+    expect(refresh(container)?.disabled).toBe(false);
+    const second = hold("tickNow");
+    await click(refresh(container));
+    await first();
+    expect(refresh(container)?.disabled).toBe(true);
+    await second();
+    expect(refresh(container)?.disabled).toBe(false);
+  });
+
+  it("drops a diagnostics export of the last one, and waits for the new one", async () => {
+    document.body.innerHTML = '<div id="root"></div>';
+    const container = document.getElementById("root")!;
+    const demo = createDemoPopupAdapter();
+    const sent: Array<[RuntimeMessage, AccountKeys | undefined]> = [];
+    const downloadFile = vi.fn();
+    let selected = "twitch";
+    let finishExport: (() => void) | undefined;
+    let finishSnapshot: (() => void) | undefined;
+    const adapter: PopupAdapter = {
+      ...demo,
+      downloadFile,
+      getStorage: async () => ({ "popup:selectedPlatform": "kick" }),
+      async send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
+        sent.push([message, shown]);
+        if (message.type === "exportDiagnostics") {
+          await new Promise<void>((resolve) => (finishExport = resolve));
+          return { events: [] } as T;
+        }
+        if (message.type !== "getSnapshot") return demo.send<T>(message);
+        const key = selected;
+        if (key !== "twitch") await new Promise<void>((resolve) => (finishSnapshot = resolve));
+        const snapshot = await demo.send<RuntimeSnapshot>(message);
+        return { ...snapshot, accountKeys: { twitch: key, kick: "kick" } } as T;
+      },
+    };
+    const render = (key: string) =>
+      act(async () => {
+        selected = key;
+        root ??= createRoot(container);
+        root.render(
+          <Popup adapter={adapter} windowFrame={{ selection: { key, platform: "twitch" } }} />,
+        );
+      });
+    await render("twitch");
+    const activity = () => container.querySelector('button[data-view="activity"]');
+    await vi.waitFor(() => expect(activity()).not.toBeNull());
+    await click(activity());
+    await click(container.querySelector('[data-activity-view-tab="diagnostics"]'));
+    await vi.waitFor(() => expect(button(container, "exportAllDiagnostics")).toBeDefined());
+    await click(button(container, "exportAllDiagnostics"));
+    // A read of an account's history names the account. The stored platform does
+    // not decide.
+    expect(sent.at(-1)).toEqual([
+      { type: "exportDiagnostics", platform: "twitch" },
+      { twitch: "twitch" },
+    ]);
+
+    await render("twitch-2");
+    expect(container.querySelector("[data-window-loading]")).not.toBeNull();
+    await act(async () => finishExport!());
+    expect(downloadFile).not.toHaveBeenCalled();
+    await act(async () => finishSnapshot!());
+    await vi.waitFor(() => expect(activity()).not.toBeNull());
+    expect(container.querySelector('[data-activity-view-tab="diagnostics"]')).not.toBeNull();
+    expect(
+      sent.filter(([{ type }]) => type === "getActivity").map(([, shown]) => shown),
+    ).toContainEqual({ twitch: "twitch-2" });
+  });
+});

@@ -30,6 +30,10 @@ Every request goes to the same origin, under `/v1`
   sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
   the Kick phone app), import of the extension's credentials file, sign-out.
 
+A platform can have several accounts, and the app shows one of them at a time. It
+remembers the one viewed last, on this client only; serve farms them all whichever
+it is. Nothing in the app offers a second account of a platform yet.
+
 The Settings page has a switch between the account shown and All accounts. It
 opens on the account, a search covers both, and Reset settings acts on the one
 chosen.
@@ -107,5 +111,6 @@ pnpm --filter @lurkloot/app-ui test
 ```
 
 The tests run the adapter, the token prompt, polling, the Accounts flows and
-the capability gating against the fixture control plane, and which account each
-setting is shown for and saved to.
+the capability gating against the fixture control plane, which account each
+setting is shown for and saved to, and that nothing of one account shows under
+another while the user switches.

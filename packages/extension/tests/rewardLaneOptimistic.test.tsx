@@ -67,17 +67,22 @@ function laneCampaign(equipped: string): DropCampaign {
   };
 }
 
-async function renderPopup(selectLane: () => Promise<RewardLaneSelection | undefined>) {
+// With `account`, as a host that chooses one of several accounts renders it.
+async function renderPopup(
+  selectLane: () => Promise<RewardLaneSelection | undefined>,
+  account?: string,
+) {
   document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const demo = createDemoPopupAdapter();
-  const live = { equipped: "gastly" };
+  const live = { equipped: "gastly", account };
   const send = vi.fn(async (message: RuntimeMessage) => {
     if (message.type === "selectRewardLane") return selectLane();
     const reply = await demo.send<RuntimeSnapshot>(message);
     if (message.type !== "getSnapshot" && message.type !== "tickNow") return reply;
     return {
       ...reply,
+      ...(live.account ? { accountKeys: { twitch: live.account } } : {}),
       state: {
         ...reply.state,
         campaigns: { ...reply.state.campaigns, twitch: [laneCampaign(live.equipped)] },
@@ -86,11 +91,23 @@ async function renderPopup(selectLane: () => Promise<RewardLaneSelection | undef
   });
   const adapter: PopupAdapter = { ...demo, send: send as PopupAdapter["send"] };
   const container = document.getElementById("app")!;
+  const windowFrame = () =>
+    live.account ? { selection: { key: live.account, platform: "twitch" as const } } : undefined;
   await act(async () => {
     root = createRoot(container);
-    root.render(<Popup adapter={adapter} />);
+    root.render(<Popup adapter={adapter} windowFrame={windowFrame()} />);
     await Promise.resolve();
   });
+  await openCampaign(container);
+  const choose = async (next: string) => {
+    live.account = next;
+    await act(async () => root!.render(<Popup adapter={adapter} windowFrame={windowFrame()} />));
+    await openCampaign(container);
+  };
+  return { container, send, live, choose };
+}
+
+async function openCampaign(container: HTMLElement) {
   await vi.waitFor(() => {
     if (!container.querySelector('button[data-view="queue"]')) throw new Error("not rendered");
   });
@@ -107,7 +124,6 @@ async function renderPopup(selectLane: () => Promise<RewardLaneSelection | undef
     article.textContent?.includes("Pokemon Evolutions"),
   );
   act(() => card?.querySelector<HTMLButtonElement>("button[aria-expanded]")?.click());
-  return { container, send, live };
 }
 
 const lane = (container: Element, id: string) =>
@@ -156,6 +172,19 @@ describe("reward lane picker in the popup", () => {
     expect(lane(container, "gastly")?.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector("[data-lane-failed]")).not.toBeNull();
   });
+});
+
+// Two accounts can have the same campaign.
+it("shows neither a pick nor its late refusal under another account", async () => {
+  const reply = deferred<RewardLaneSelection | undefined>();
+  const { container, choose } = await renderPopup(() => reply.promise, "twitch");
+  act(() => lane(container, "bulbasaur")?.click());
+  expect(lane(container, "bulbasaur")?.getAttribute("aria-pressed")).toBe("true");
+
+  await choose("twitch-2");
+  expect(lane(container, "gastly")?.getAttribute("aria-pressed")).toBe("true");
+  await act(async () => reply.resolve({ selected: false }));
+  expect(container.querySelector("[data-lane-failed]")).toBeNull();
 });
 
 describe("settling picked lanes", () => {

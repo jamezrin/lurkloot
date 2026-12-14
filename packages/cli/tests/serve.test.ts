@@ -1229,7 +1229,7 @@ describe("accounts of their own", () => {
       ["twitch", { type: "getActivity", category: "activity", platform: "kick" }],
       ["twitch", { type: "getActivitySessions", platform: "kick" }],
       ["kick", { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true }],
-      ["twitch", { type: "clearActivity", platform: "kick" } as never],
+      ["twitch", { type: "clearActivity", platform: "kick" }],
       [
         "twitch",
         {

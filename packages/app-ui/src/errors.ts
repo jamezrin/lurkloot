@@ -25,6 +25,14 @@ export function describeMessageError(
   t: Translate,
 ): string | undefined {
   if (message.type === "getSnapshot" || isConnectionFailure(error)) return undefined;
+  // The account has no engine, or is gone. The Activity page asks again every few
+  // seconds, and the next snapshot shows what became of the account.
+  if (
+    (message.type === "getActivity" || message.type === "getActivitySessions")
+    && isControlPlaneError(error)
+    && (error.code === "unknown_account" || error.code === "account_unavailable")
+  )
+    return undefined;
   // The Send test action shows its own failure beside the button.
   if (message.type === "testNotificationChannel") return undefined;
   if (!isControlPlaneError(error)) return t("appErrorGeneric", "unknown");

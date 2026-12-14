@@ -1,6 +1,14 @@
 import { buildDiagnosticsExport } from "@lurkloot/shared/diagnostics";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
@@ -400,9 +408,24 @@ export function PopupFrame({
   );
   const [overrideCatalog, setOverrideCatalog] = useState<MessageCatalog | undefined>();
   const [fallbackCatalog, setFallbackCatalog] = useState<MessageCatalog | undefined>();
-  const [platform, setPlatform] = useState<Platform>(
+  const [pickedPlatform, setPlatform] = useState<Platform>(
     preview && variantShowsPopup(initialVariant) ? initialVariant.platform : "twitch",
   );
+  // The account a host chose, where it chooses one. Its platform is then the one
+  // on screen.
+  const selection = windowFrame?.selection;
+  const platform = selection?.platform ?? pickedPlatform;
+  // The account whose answer came without its key: it could not answer, and the
+  // snapshot says so.
+  const [silentAccount, setSilentAccount] = useState<string>();
+  const shownKey = snapshot?.accountKeys?.[platform];
+  // The snapshot is not of the chosen account. Nothing of it may show as if it
+  // were, so the view gives way to a loading line. That also ends everything the
+  // view's own components held of the last account.
+  const accountLoading =
+    selection !== undefined
+    && shownKey !== selection.key
+    && !(shownKey === undefined && silentAccount === selection.key);
   // One destination at a time. Platform is the other axis and is independent of
   // it, so every view keeps working on either platform.
   const hostCapabilities = adapter.hostCapabilities ?? DEFAULT_HOST_CAPABILITIES;
@@ -503,6 +526,12 @@ export function PopupFrame({
   >([]);
   const settingsSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const snapshotRequestGenerationRef = useRef(0);
+  // The chosen account, for what comes back after another was chosen.
+  const selectionRef = useRef(selection);
+  // Counts the accounts shown, also when one comes back.
+  const accountVisitRef = useRef(0);
+  // The settings held here are older than this visit to the account.
+  const settingsOutdatedRef = useRef(false);
   const activityRequestScopeRef = useRef(createActivityRequestScope(platform));
   const diagnosticsExportRequestRef = useRef(createDiagnosticsExportRequest(platform));
   const activityMutationSequenceRef = useRef(createActivityMutationSequence());
@@ -610,13 +639,39 @@ export function PopupFrame({
     return { ...nextSnapshot, ...local };
   }
 
+  // Whether an answer is about the account on screen now. `visit` is that of when
+  // the message was sent. An answer without the account's key says nothing about
+  // whose it is, so it counts only when no other account came since.
+  function isForShownAccount(answer: RuntimeSnapshot, visit: number): boolean {
+    const shown = selectionRef.current;
+    if (!shown) return true;
+    const key = answer.accountKeys?.[shown.platform];
+    if (key !== undefined) return key === shown.key;
+    if (visit !== accountVisitRef.current) return false;
+    setSilentAccount(shown.key);
+    return true;
+  }
+
+  // Shows the answer to a change, or leaves it when it is not about the account
+  // on screen now: that one was asked for a snapshot when it came there.
+  function showAnswer(answer: RuntimeSnapshot, visit: number): void {
+    if (isForShownAccount(answer, visit)) setSnapshot(snapshotWithMergedSettings(answer));
+  }
+
   // Asks for a snapshot and shows it, unless something newer came meanwhile. A
   // failed one keeps the last good snapshot; the next poll retries.
   function pollSnapshot(): void {
     const generation = snapshotRequestGenerationRef.current;
+    const visit = accountVisitRef.current;
     void adapter.send<RuntimeSnapshot>({ type: "getSnapshot" }).then(
       (nextSnapshot) => {
         if (generation !== snapshotRequestGenerationRef.current) return;
+        if (!isForShownAccount(nextSnapshot, visit)) return;
+        if (settingsOutdatedRef.current) {
+          settingsOutdatedRef.current = false;
+          setSnapshot(snapshotWithMergedSettings(nextSnapshot));
+          return;
+        }
         // Keep the locally-held settings rather than the refreshed ones so an
         // in-flight edit is never clobbered mid-typing. The tradeoff: a setting
         // changed by the background (e.g. startup auto-pausing `running`) is not
@@ -646,9 +701,71 @@ export function PopupFrame({
     }
   }
 
+  // Sends a message that reads an account's history. Where the host chooses the
+  // account, that of the one on screen: the answer shows under its name.
+  function sendRead<T>(message: RuntimeMessage): Promise<T> {
+    const shown = selectionRef.current;
+    return shown
+      ? adapter.send<T>(message, { [shown.platform]: shown.key })
+      : adapter.send<T>(message);
+  }
+
+  // The host chose another account. Nothing held of the last one is true of it,
+  // and what was asked of the last one must not land on it. Edits still saving
+  // stay queued for the account they were made for.
+  //
+  // The other platform's account, when the snapshot already has it, is the change
+  // of platform every host has.
+  useLayoutEffect(() => {
+    const previous = selectionRef.current;
+    selectionRef.current = selection;
+    if (previous?.key === selection?.key) return;
+    const nextPlatform = selection?.platform ?? previous!.platform;
+    setPlatform(nextPlatform);
+    invalidateActivityRequests(nextPlatform, "");
+    diagnosticsExportRequestRef.current = beginDiagnosticsExport(
+      diagnosticsExportRequestRef.current,
+      nextPlatform,
+    );
+    setDiagnosticSearchQuery("");
+    setReportEvents([]);
+    setCampaignFocus(null);
+    setView((current: PopupView) => viewForPlatform(current, nextPlatform));
+    if (selection && !accountLoading) return;
+
+    accountVisitRef.current += 1;
+    snapshotRequestGenerationRef.current += 1;
+    activityClearInFlightRef.current = false;
+    rewardLaneRequests.current.latest = {};
+    settingsOutdatedRef.current = true;
+    setActivityStream(createActivityStream());
+    setActivitySessions([]);
+    setDiagnosticStream(createActivityStream());
+    setShowDiagnostics(false);
+    setClearActivityArmed(false);
+    setClearActivityFailed(false);
+    setClearingActivity(false);
+    setPendingAutomation({});
+    setPendingRewardLanes({});
+    setFailedRewardLanes(new Set<string>());
+    setRefreshing(false);
+    setExtensionPending(false);
+    setSettingsFocus(undefined);
+    const known = adapter.knownSnapshot?.();
+    if (known) {
+      setSnapshot(snapshotWithMergedSettings(known));
+    } else {
+      committedSettingsRef.current = null;
+      settingsRef.current = null;
+      setSnapshot(null);
+    }
+    pollSnapshot();
+  }, [selection?.key]);
+
   const previewPlatform = variantShowsPopup(initialVariant) ? initialVariant.platform : "twitch";
 
   useEffect(() => {
+    const visit = accountVisitRef.current;
     void Promise.all([
       adapter.send<RuntimeSnapshot>({ type: "getSnapshot" }),
       preview
@@ -657,7 +774,7 @@ export function PopupFrame({
     ]).then(([nextSnapshot, stored]) => {
       const savedPlatform = stored[SELECTED_PLATFORM_KEY];
       if (isPlatform(savedPlatform)) setPlatform(savedPlatform);
-      setSnapshot(snapshotWithMergedSettings(nextSnapshot));
+      showAnswer(nextSnapshot, visit);
     });
   }, [adapter, previewPlatform, preview]);
 
@@ -683,13 +800,12 @@ export function PopupFrame({
       )
         return;
       const refreshRequest = beginActivityMutation(activityMutationSequenceRef.current);
-      void adapter
-        .send<ActivityPage>({
-          type: "getActivity",
-          platform: requestScope.platform,
-          category: "activity",
-          limit: 80,
-        })
+      void sendRead<ActivityPage>({
+        type: "getActivity",
+        platform: requestScope.platform,
+        category: "activity",
+        limit: 80,
+      })
         .then((page) => {
           if (!cancelled) {
             setActivityStream((current) =>
@@ -707,11 +823,10 @@ export function PopupFrame({
         })
         .catch(() => undefined);
       // The session summaries the Activity view groups its rows under.
-      void adapter
-        .send<ActivitySessionsPage>({
-          type: "getActivitySessions",
-          platform: requestScope.platform,
-        })
+      void sendRead<ActivitySessionsPage>({
+        type: "getActivitySessions",
+        platform: requestScope.platform,
+      })
         .then((page) => {
           if (!cancelled && isActivityRequestCurrent(requestScope, activityRequestScopeRef.current))
             setActivitySessions((current) => structuralShareById(current, page?.sessions ?? []));
@@ -769,8 +884,12 @@ export function PopupFrame({
     // A host without a history has nothing to fetch; the report goes without.
     if (!criticalFailureFlagged || preview || !activityHistory) return undefined;
     let cancelled = false;
-    void adapter
-      .send<ActivityPage>({ type: "getActivity", platform, category: "activity", limit: 40 })
+    void sendRead<ActivityPage>({
+      type: "getActivity",
+      platform,
+      category: "activity",
+      limit: 40,
+    })
       .then((page) => {
         if (!cancelled) setReportEvents(page.events);
       })
@@ -778,7 +897,7 @@ export function PopupFrame({
     return () => {
       cancelled = true;
     };
-  }, [activityHistory, adapter, platform, preview, criticalFailureFlagged]);
+  }, [activityHistory, adapter, platform, selection?.key, preview, criticalFailureFlagged]);
 
   useEffect(() => {
     if (
@@ -799,14 +918,13 @@ export function PopupFrame({
       )
         return;
       const refreshRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
-      void adapter
-        .send<ActivityPage>({
-          type: "getActivity",
-          platform: requestScope.platform,
-          category: "diagnostic",
-          query: requestScope.query || undefined,
-          limit: 80,
-        })
+      void sendRead<ActivityPage>({
+        type: "getActivity",
+        platform: requestScope.platform,
+        category: "diagnostic",
+        query: requestScope.query || undefined,
+        limit: 80,
+      })
         .then((page) => {
           if (!cancelled) {
             setDiagnosticStream((current) =>
@@ -851,55 +969,51 @@ export function PopupFrame({
       const cursor = activityStream.nextCursor;
       const pageRequest = beginActivityMutation(activityMutationSequenceRef.current);
       requests.push(
-        adapter
-          .send<ActivityPage>({
-            type: "getActivity",
-            platform: requestScope.platform,
-            category: "activity",
-            cursor,
-            limit: 80,
-          })
-          .then((page) => {
-            setActivityStream((current) =>
-              applyActivityMutationForRequest(
-                current,
-                page,
-                "page",
-                requestScope,
-                activityRequestScopeRef.current,
-                activityMutationSequenceRef.current,
-                pageRequest,
-              ),
-            );
-          }),
+        sendRead<ActivityPage>({
+          type: "getActivity",
+          platform: requestScope.platform,
+          category: "activity",
+          cursor,
+          limit: 80,
+        }).then((page) => {
+          setActivityStream((current) =>
+            applyActivityMutationForRequest(
+              current,
+              page,
+              "page",
+              requestScope,
+              activityRequestScopeRef.current,
+              activityMutationSequenceRef.current,
+              pageRequest,
+            ),
+          );
+        }),
       );
     }
     if (showDiagnostics && diagnosticLogging && diagnosticStream.nextCursor) {
       const cursor = diagnosticStream.nextCursor;
       const pageRequest = beginActivityMutation(diagnosticMutationSequenceRef.current);
       requests.push(
-        adapter
-          .send<ActivityPage>({
-            type: "getActivity",
-            platform: requestScope.platform,
-            category: "diagnostic",
-            query: requestScope.query || undefined,
-            cursor,
-            limit: 80,
-          })
-          .then((page) => {
-            setDiagnosticStream((current) =>
-              applyActivityMutationForRequest(
-                current,
-                page,
-                "page",
-                requestScope,
-                activityRequestScopeRef.current,
-                diagnosticMutationSequenceRef.current,
-                pageRequest,
-              ),
-            );
-          }),
+        sendRead<ActivityPage>({
+          type: "getActivity",
+          platform: requestScope.platform,
+          category: "diagnostic",
+          query: requestScope.query || undefined,
+          cursor,
+          limit: 80,
+        }).then((page) => {
+          setDiagnosticStream((current) =>
+            applyActivityMutationForRequest(
+              current,
+              page,
+              "page",
+              requestScope,
+              activityRequestScopeRef.current,
+              diagnosticMutationSequenceRef.current,
+              pageRequest,
+            ),
+          );
+        }),
       );
     }
     if (requests.length === 0) return;
@@ -921,8 +1035,13 @@ export function PopupFrame({
     invalidateActivityRequests();
     setClearingActivity(true);
     setClearActivityFailed(false);
-    void sendChange<void>({ type: "clearActivity" })
+    const visit = accountVisitRef.current;
+    void sendChange<void>({
+      type: "clearActivity",
+      ...(selection ? { platform: selection.platform } : {}),
+    })
       .then(() => {
+        if (visit !== accountVisitRef.current) return;
         activityClearInFlightRef.current = false;
         invalidateActivityRequests();
         setActivityStream(createActivityStream());
@@ -934,6 +1053,7 @@ export function PopupFrame({
         setClearingActivity(false);
       })
       .catch(() => {
+        if (visit !== accountVisitRef.current) return;
         activityClearInFlightRef.current = false;
         setClearActivityArmed(false);
         setClearActivityFailed(true);
@@ -961,6 +1081,10 @@ export function PopupFrame({
   }, [adapter, preview]);
 
   function selectPlatform(nextPlatform: Platform): void {
+    if (selection) {
+      windowFrame?.onPlatformChange?.(nextPlatform);
+      return;
+    }
     if (nextPlatform !== activityRequestScopeRef.current.platform) {
       invalidateActivityRequests(nextPlatform, "");
       diagnosticsExportRequestRef.current = beginDiagnosticsExport(
@@ -1064,7 +1188,7 @@ export function PopupFrame({
     const request = beginDiagnosticsExport(diagnosticsExportRequestRef.current, platform);
     diagnosticsExportRequestRef.current = request;
     const exportedAt = new Date();
-    const result = await adapter.send<DiagnosticsExport>({
+    const result = await sendRead<DiagnosticsExport>({
       type: "exportDiagnostics",
       platform: request.platform,
     });
@@ -1101,11 +1225,12 @@ export function PopupFrame({
     enabled: boolean,
   ): Promise<boolean | void> {
     if (extensionPending) return;
+    const visit = accountVisitRef.current;
     setExtensionPending(true);
     try {
       return await setExtensionEnabled(provider, enabled);
     } finally {
-      setExtensionPending(false);
+      if (visit === accountVisitRef.current) setExtensionPending(false);
     }
   }
 
@@ -1113,12 +1238,15 @@ export function PopupFrame({
     provider: TwitchExtensionProviderId,
     enabled: boolean,
   ): Promise<boolean> {
+    const visit = accountVisitRef.current;
     const result = await changeTwitchExtensionEnabled(
       { ...adapter, send: sendChange },
       provider,
       enabled,
     );
     if (enabled && !result) return false;
+    const changed = visit !== accountVisitRef.current;
+    if (changed && !committedSettingsRef.current) return result;
     // The background has committed the setting; show it now. The follow-up
     // tick can take tens of seconds, and the poll never refreshes settings, so
     // waiting on it would leave the switch greyed out on its old position.
@@ -1131,10 +1259,13 @@ export function PopupFrame({
       ),
     );
     setSnapshot((current) => (current ? { ...current, ...nextSettings } : current));
+    // The check would run on the account that came since, not on this one.
+    if (changed) return result;
     const generation = snapshotRequestGenerationRef.current;
     void adapter.send<RuntimeSnapshot>({ type: "tickNow" }).then(
       (next) => {
         if (generation !== snapshotRequestGenerationRef.current) return;
+        if (!isForShownAccount(next, visit)) return;
         setSnapshot(snapshotPreservingLocalSettings(next));
       },
       () => undefined,
@@ -1165,6 +1296,7 @@ export function PopupFrame({
       .then(async () => {
         let saved: RuntimeSnapshot | undefined;
         let failure: { error: unknown } | undefined;
+        const visit = accountVisitRef.current;
         try {
           const message: RuntimeMessage = {
             type: "saveSettings",
@@ -1189,9 +1321,25 @@ export function PopupFrame({
         pendingSettingsEditsRef.current = pendingSettingsEditsRef.current.filter(
           (pending) => pending !== edit,
         );
-        const stored = adoptCommittedSettings(
-          saved ? mergedSettingsOf(saved) : committedSettingsRef.current!,
-        );
+        if (saved && !isForShownAccount(saved, visit)) {
+          // Another account came on screen. Only what this edit changed for
+          // every account is true of it, which `withSettingsEdit` sees to.
+          saved = undefined;
+          if (!failure && committedSettingsRef.current)
+            committedSettingsRef.current = withSettingsEdit(
+              committedSettingsRef.current,
+              settingsPatch,
+              edit.platform,
+              madeFor,
+            );
+        }
+        const committed = saved ? mergedSettingsOf(saved) : committedSettingsRef.current;
+        if (!committed) {
+          // There is nothing on screen to bring up to date.
+          if (failure) throw failure.error;
+          return;
+        }
+        const stored = adoptCommittedSettings(committed);
         setSnapshot((current) =>
           saved ? { ...saved, ...stored } : current ? { ...current, ...stored } : current,
         );
@@ -1205,24 +1353,25 @@ export function PopupFrame({
   // carries its own switch, so either can be toggled without selecting it first.
   async function setAutomation(pendingPlatform: Platform, enabled: boolean): Promise<void> {
     if (!snapshot || pendingAutomation[pendingPlatform] != null) return;
+    const visit = accountVisitRef.current;
     setPendingAutomation((current) => ({ ...current, [pendingPlatform]: enabled }));
     try {
-      setSnapshot(
-        snapshotWithMergedSettings(
-          await sendChange<RuntimeSnapshot>({
-            type: "setAutomation",
-            platform: pendingPlatform,
-            enabled,
-          }),
-        ),
+      showAnswer(
+        await sendChange<RuntimeSnapshot>({
+          type: "setAutomation",
+          platform: pendingPlatform,
+          enabled,
+        }),
+        visit,
       );
     } catch (error) {
       console.error("Failed to update automation", error);
     } finally {
-      setPendingAutomation((current) => {
-        const { [pendingPlatform]: _completed, ...rest } = current;
-        return rest;
-      });
+      if (visit === accountVisitRef.current)
+        setPendingAutomation((current) => {
+          const { [pendingPlatform]: _completed, ...rest } = current;
+          return rest;
+        });
     }
   }
 
@@ -1231,14 +1380,14 @@ export function PopupFrame({
   async function resumeAfterManualClose(): Promise<void> {
     if (!snapshot) return;
     const resumingPlatform = platform;
+    const visit = accountVisitRef.current;
     try {
-      setSnapshot(
-        snapshotWithMergedSettings(
-          await sendChange<RuntimeSnapshot>({
-            type: "resumeAfterManualClose",
-            platform: resumingPlatform,
-          }),
-        ),
+      showAnswer(
+        await sendChange<RuntimeSnapshot>({
+          type: "resumeAfterManualClose",
+          platform: resumingPlatform,
+        }),
+        visit,
       );
     } catch (error) {
       console.error("Failed to resume farming", error);
@@ -1248,12 +1397,14 @@ export function PopupFrame({
   // Deletes campaigns from Completed for good. A poll already in flight read
   // the list before the removal, so its answer is dropped.
   async function removeCompletedCampaigns(campaignIds: string[]): Promise<void> {
+    const visit = accountVisitRef.current;
     try {
       const next = await sendChange<RuntimeSnapshot>({
         type: "removeCompletedCampaigns",
         platform,
         campaignIds,
       });
+      if (!isForShownAccount(next, visit)) return;
       snapshotRequestGenerationRef.current += 1;
       setSnapshot(snapshotWithMergedSettings(next));
     } catch (error) {
@@ -1263,15 +1414,14 @@ export function PopupFrame({
 
   async function refreshNow(): Promise<void> {
     if (!snapshot || refreshing) return;
+    const visit = accountVisitRef.current;
     setRefreshing(true);
     try {
-      setSnapshot(
-        snapshotWithMergedSettings(await adapter.send<RuntimeSnapshot>({ type: "tickNow" })),
-      );
+      showAnswer(await adapter.send<RuntimeSnapshot>({ type: "tickNow" }), visit);
     } catch (error) {
       console.error("Failed to refresh the schedule", error);
     } finally {
-      setRefreshing(false);
+      if (visit === accountVisitRef.current) setRefreshing(false);
     }
   }
 
@@ -1860,7 +2010,7 @@ export function PopupFrame({
   const runSwitch = (
     <RunSwitch
       running={automation[platform]}
-      pending={automationPending[platform]}
+      pending={automationPending[platform] || accountLoading}
       label={t("automationTitle", PLATFORMS[platform].label)}
       onChange={(value) => setAutomation(platform, value)}
     />
@@ -1950,6 +2100,10 @@ export function PopupFrame({
         </AnimatePresence>
         {hostView ? (
           <div data-host-view-panel={hostView.id}>{hostView.render()}</div>
+        ) : accountLoading ? (
+          <p role="status" data-account-loading className="py-6 text-label text-zinc-500">
+            {t("loading")}
+          </p>
         ) : view === "settings" ? (
           <SettingsView
             suggestions={dropCategorySuggestions}
@@ -2128,8 +2282,10 @@ export function PopupFrame({
               })
             }
             onDismiss={() => {
+              const visit = accountVisitRef.current;
               void sendChange({ type: "dismissCriticalFailure", platform })
-                .then(() => refreshNow())
+                // Not on an account that came since.
+                .then(() => (visit === accountVisitRef.current ? refreshNow() : undefined))
                 .catch(() => undefined);
             }}
             openLink={adapter.openLink}

@@ -862,7 +862,7 @@ The activity messages read the [activity history](#activity-history):
 | --- | --- |
 | `{ "type": "getActivity", "category": "activity", "platform"?, "limit"?, "cursor"? }` | `{ events, nextCursor? }`, newest first, at most 100 per page (80 by default). Pass `nextCursor` back as `cursor` for the next page. `category: "diagnostic"` returns an empty activity page. Use `exportDiagnostics` for recent diagnostics. |
 | `{ "type": "getActivitySessions", "platform": "twitch" }` | `{ sessions }`: the platform's farming sessions with their point tallies and reward counts, newest first. |
-| `{ "type": "clearActivity" }` | `null`, once the history and its sessions are emptied. |
+| `{ "type": "clearActivity", "platform"? }` | `null`, once the account's history and its sessions are emptied. |
 
 A settings message is applied by the running loop and saved to the config file
 (`--config`, `config.json` by default) at once. A setting each account has for itself is saved for the

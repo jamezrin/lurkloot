@@ -34,6 +34,17 @@ export interface PopupWindowFrame {
   // accounts and opens that view, in place of the view's own rail entry and
   // of the platform switch.
   accountsView?: string;
+  // The account the host shows, where a platform can have several. Its platform
+  // is then the one shown, and `key` is that account's in a snapshot's
+  // `accountKeys`. A new one empties what the frame holds of the last account.
+  selection?: PopupAccountSelection;
+  // With `selection`: the user picked a platform. The host chooses its account.
+  onPlatformChange?(platform: Platform): void;
+}
+
+export interface PopupAccountSelection {
+  key: string;
+  platform: Platform;
 }
 
 // How many window frames are drawn in each document: the root's mark is

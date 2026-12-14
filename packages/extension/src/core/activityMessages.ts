@@ -19,6 +19,9 @@ export function createActivityMessageHandler(
       const events = await repository.exportDiagnostics(message.platform);
       return { events: selectDiagnosticRecords(events, message.platform) };
     }
+    // It empties the one store both platforms share, so it cannot clear one.
+    if (message.type === "clearActivity" && message.platform)
+      throw new Error("The extension clears the activity of both platforms at once");
     return handleHistoryMessage(message);
   };
 }

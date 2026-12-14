@@ -5,6 +5,7 @@ import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import en from "@lurkloot/locales/messages/en.json";
 import { CLI_HOST_CAPABILITIES, createHttpPopupAdapter } from "../src/adapter";
 import { createAuthApi } from "../src/auth";
+import { loadViewedAccounts } from "../src/viewedAccount";
 import { appPreferences, LANGUAGE_STORAGE_KEY, STORAGE_PREFIX } from "../src/preferences";
 import {
   DESKTOP_UPDATE_EVENT,
@@ -33,13 +34,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function adapterFor(client = fixtureClient(), onError = vi.fn()) {
+async function adapterFor(client = fixtureClient(), onError = vi.fn()) {
   return {
     client,
     onError,
     adapter: createHttpPopupAdapter({
       client,
-      accounts: createAuthApi(client).knownAccounts,
+      accounts: createAuthApi(client),
+      viewed: await loadViewedAccounts(appPreferences(localStorage), []),
       version: "2.0.0",
       preferences: appPreferences(localStorage),
       getMessage: () => "",
@@ -52,7 +54,7 @@ function adapterFor(client = fixtureClient(), onError = vi.fn()) {
 
 describe("HTTP popup adapter", () => {
   it("declares the CLI host's capabilities", async () => {
-    const { adapter } = adapterFor();
+    const { adapter } = await adapterFor();
     expect(adapter.hostCapabilities).toBe(CLI_HOST_CAPABILITIES);
     expect(CLI_HOST_CAPABILITIES).toEqual({
       tabs: false,
@@ -73,7 +75,7 @@ describe("HTTP popup adapter", () => {
   });
 
   it("posts the message to each account and returns one snapshot", async () => {
-    const { adapter, client } = adapterFor();
+    const { adapter, client } = await adapterFor();
     const snapshot = await adapter.send<RuntimeSnapshot>({ type: "getSnapshot" });
     const posts = () => client.calls.filter(({ method }) => method === "POST");
     expect(posts()).toEqual([
@@ -96,7 +98,8 @@ describe("HTTP popup adapter", () => {
     const onError = vi.fn();
     const adapter = createHttpPopupAdapter({
       client,
-      accounts: createAuthApi(client).knownAccounts,
+      accounts: createAuthApi(client),
+      viewed: await loadViewedAccounts(appPreferences(localStorage), []),
       version: "2.0.0",
       preferences: appPreferences(localStorage),
       getMessage: () => "",
@@ -113,7 +116,7 @@ describe("HTTP popup adapter", () => {
   });
 
   it("splits a save of both platforms, and never sends it to an account that came since", async () => {
-    const { adapter, client } = adapterFor();
+    const { adapter, client } = await adapterFor();
     const message = {
       type: "saveSettings",
       settingsPatch: {
@@ -145,7 +148,7 @@ describe("HTTP popup adapter", () => {
   });
 
   it("keeps the language in localStorage, out of the CLI config, and on every snapshot", async () => {
-    const { adapter, client } = adapterFor();
+    const { adapter, client } = await adapterFor();
 
     const languageOnly = await adapter.send<RuntimeSnapshot>({
       type: "saveSettings",
@@ -174,7 +177,7 @@ describe("HTTP popup adapter", () => {
   });
 
   it("reports a refused change with serve's code and paths, and rejects", async () => {
-    const { adapter, onError } = adapterFor();
+    const { adapter, onError } = await adapterFor();
     const message = { type: "saveSettings", settingsPatch: { muteFarmingTabs: false } } as const;
     await expect(adapter.send(message)).rejects.toMatchObject({
       code: "settings_unrepresentable",
@@ -187,7 +190,7 @@ describe("HTTP popup adapter", () => {
   });
 
   it("keeps UI preferences under its own prefix in localStorage", async () => {
-    const { adapter } = adapterFor();
+    const { adapter } = await adapterFor();
     await adapter.setStorage({ selectedPlatform: "kick" });
     expect(localStorage.getItem(`${STORAGE_PREFIX}selectedPlatform`)).toBe('"kick"');
     await expect(adapter.getStorage("selectedPlatform")).resolves.toEqual({
@@ -754,7 +757,8 @@ it("still saves farming settings when language persistence fails", async () => {
   vi.spyOn(preferences, "setLanguage").mockRejectedValue(new Error("disk full"));
   const adapter = createHttpPopupAdapter({
     client,
-    accounts: createAuthApi(client).knownAccounts,
+    accounts: createAuthApi(client),
+    viewed: await loadViewedAccounts(appPreferences(localStorage), []),
     preferences,
     version: "1",
     getMessage: () => "",
