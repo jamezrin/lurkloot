@@ -467,6 +467,96 @@ describe("app over the control plane", () => {
     );
   });
 
+  describe("each account's own campaign order", () => {
+    const order = (container: Element) =>
+      container.querySelector<HTMLElement>("[data-queue-strategy]")?.dataset.value;
+    const view = async (container: Element, platform: "twitch" | "kick") => {
+      await click(container.querySelector("[data-account-switcher]"));
+      await click(document.querySelector(`[data-account-option="${platform}"]`));
+    };
+    const choose = async (container: Element, value: string) => {
+      await click(container.querySelector("[data-queue-strategy]"));
+      await click(
+        [...document.querySelectorAll<HTMLElement>("[role=option]")].find(
+          (option) => option.dataset.value === value,
+        ),
+      );
+    };
+    const isSave = (body: unknown) =>
+      (body as { type?: string } | undefined)?.type === "saveSettings";
+
+    it("shows and saves the viewed account's", async () => {
+      const { container, client } = await mountApp();
+      await vi.waitFor(() => expect(order(container)).toBe("ending_soonest"));
+      await view(container, "kick");
+      expect(order(container)).toBe("lowest_availability");
+      await view(container, "twitch");
+      await choose(container, "lowest_availability");
+      await view(container, "kick");
+      await choose(container, "ending_soonest");
+      const saves = () => client.calls.filter(({ body }) => isSave(body));
+      await vi.waitFor(() => expect(saves()).toHaveLength(2));
+      // Each goes to its own account, which alone ticks.
+      expect(saves().map(({ path, body }) => [path, body])).toEqual(
+        (
+          [
+            ["twitch", "lowest_availability"],
+            ["kick", "ending_soonest"],
+          ] as const
+        ).map(([platform, priorityMode]) => [
+          `/v1/accounts/${platform}/messages`,
+          {
+            type: "saveSettings",
+            settingsPatch: { priorityMode },
+            tickAfterSave: true,
+            tickAfterSavePlatforms: [platform],
+          },
+        ]),
+      );
+      expect(order(container)).toBe("ending_soonest");
+      await view(container, "twitch");
+      expect(order(container)).toBe("lowest_availability");
+    });
+
+    it("never shows Kick's failed change on Twitch, and takes it back on Kick", async () => {
+      const client = fixtureClient();
+      const request = client.request;
+      let failing = false;
+      let fail: (() => void) | undefined;
+      client.request = (async (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
+        if (!failing || !isSave(body)) return request(method, path, body);
+        await new Promise<void>((resolve) => {
+          fail = resolve;
+        });
+        throw new ControlPlaneError(500, "internal_error", "not saved");
+      }) as typeof client.request;
+      const { container } = await mountApp(client);
+      // Both accounts start the same, so Kick's change would show on Twitch.
+      await choose(container, "lowest_availability");
+      await view(container, "kick");
+      expect(order(container)).toBe("lowest_availability");
+      failing = true;
+      await choose(container, "ending_soonest");
+      expect(order(container)).toBe("ending_soonest");
+      await view(container, "twitch");
+      expect(order(container)).toBe("lowest_availability");
+      await vi.waitFor(() => expect(fail).toBeDefined());
+      // The save itself rejects, beside the notice that it failed.
+      const unhandled = vi.fn();
+      process.on("unhandledRejection", unhandled);
+      try {
+        await act(async () => fail!());
+        await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      } finally {
+        process.off("unhandledRejection", unhandled);
+      }
+      expect(unhandled).toHaveBeenCalledTimes(1);
+      expect(order(container)).toBe("lowest_availability");
+      await view(container, "kick");
+      await vi.waitFor(() => expect(order(container)).toBe("lowest_availability"));
+    });
+  });
+
   it("names each account in the switcher by its username, with the platform beside it", async () => {
     const { container } = await mountApp();
     const switcher = () => container.querySelector("[data-account-switcher]")!;
