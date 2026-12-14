@@ -735,33 +735,38 @@ describe("auth commands", () => {
     expect(account).not.toHaveProperty("login");
   });
 
-  it("every command agrees on the account in use beside an SA_* variable", async () => {
-    signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "secret-token" } });
+  it("every command agrees on which accounts repeat another", async () => {
+    const twitch = { authToken: "secret-token" };
+    // The user stored for `twitch` is not the one the variable signs in.
+    for (const id of ["twitch", "twitch-2", "twitch-3"])
+      signInAccount(authDir, id, "twitch", { twitch }, { userId: "4242" });
+    turnOff("twitch", "twitch-2", "twitch-3", "kick");
     const env = { SA_TWITCH_AUTH_TOKEN: "env" };
     const idle = (accounts: Array<{ id: string; idle?: boolean }>) =>
       accounts.filter((account) => account.idle).map(({ id }) => id);
-    expect(status(env).accounts.map(({ id }: { id: string }) => id)).toEqual([
-      "twitch",
-      "twitch-2",
-    ]);
-    expect(idle(status(env).accounts)).toEqual(["twitch-2"]);
-    expect(idle(status().accounts)).toEqual([]);
+    expect(idle(status().accounts)).toEqual(["twitch-2", "twitch-3"]);
+    expect(idle(status(env).accounts)).toEqual(["twitch-3"]);
+    const left = /The account twitch-3 is not farmed, because it is the same user as twitch-2/g;
 
     const discover = runCli(configPath, ["discover"], env);
     expect(discover.status, discover.stderr).toBe(0);
-    expect(discover.stderr).toContain("[twitch] disabled in config");
-    expect(discover.stderr).not.toContain("[twitch-2]");
-    expect(discover.stderr.match(/The account twitch-2 is not farmed/g)).toHaveLength(1);
+    for (const id of ["twitch", "twitch-2", "kick"])
+      expect(discover.stderr).toContain(`[${id}] disabled in config`);
+    expect(discover.stderr.match(left)).toHaveLength(1);
 
-    const run = runCli(configPath, ["run", "--once"], env);
+    // Without the variable, so that it waits for no second engine.
+    const run = runCli(configPath, ["run", "--once"]);
     expect(run.status, run.stderr).toBe(0);
-    expect(run.stderr.match(/The account twitch-2 is not farmed/g)).toHaveLength(1);
+    expect(
+      run.stderr.match(/is not farmed, because it is the same user as twitch\./g),
+    ).toHaveLength(2);
     expect(readdirSync(join(dir, "state.json.accounts")).sort()).toEqual(["kick", "twitch"]);
 
     const report = runCli(configPath, ["diagnostics", "export"], env);
     expect(report.stdout.match(/^Account: .*$/gm)).toEqual([
       "Account: twitch",
-      "Account: twitch-2 (idle)",
+      "Account: twitch-2",
+      "Account: twitch-3 (repeats twitch-2)",
       "Account: kick",
     ]);
   });

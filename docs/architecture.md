@@ -850,7 +850,7 @@ setting outside `platform`. It is used while every platform has one account and 
 those values. An account's file has its own `kind`, `lurkloot-account-settings`, which the extension
 refuses, and holds that account's settings only. Both are parsed by `parseSettingsDocument`, so they
 follow the config's rules, and neither carries anything in `UNEXPORTED_SETTING_KEYS`. The accounts
-come from `farmAccounts`, whose stand-ins let the commands work before the first sign-in
+come from `farmAccounts`, whose placeholders let the commands work before the first sign-in
 (`packages/cli/tests/settingsTransfer.test.ts`). An entry no account has is kept and gets a warning
 from `validate-config`, `run` and `serve`.
 
@@ -936,11 +936,12 @@ The loop has three parts:
   account's credentials and platform only. What it built is released when the engine cannot be
   (`packages/cli/tests/runAccounts.test.ts`).
 
-The accounts are `farmAccounts` (see the credential store below): for each platform the first in the
-registry's order, where one an `SA_*` variable supplies comes first, or a signed-out stand-in when
-there is none. Any further account of a platform is `idle`: it gets no engine, one warning names it,
-and its sign-in and documents stay. `auth status`, `discover` and `diagnostics export` mark or name
-the same ones, and `GET /v1/accounts` lists only those in use. `run`, `serve` and `discover` refuse
+The accounts are `farmAccounts` (see the credential store below): every known one, and for a platform
+with none a signed-out `placeholder`, whose id and engine the first sign-in takes over. An account
+that signs in the same user as an older one of its platform **repeats** it: it has no engine, one
+warning names both, and its sign-in and documents stay. `repeatedAccounts` in `accountRegistry.ts`
+is the only rule for that. `auth status`, `discover` and `diagnostics export` apply it to what is
+stored, the supervisor to what the checks find as well. `run`, `serve` and `discover` refuse
 to start, before any file is created, when the registry cannot be read. `run` and `serve` also
 refuse when the transport's library cannot be loaded (`assertTransportLoads`), because an engine
 that fails is only tried again, which would make a broken install look like a running one. `run
@@ -953,6 +954,17 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
   later. If it cannot stop, the account stays off until Lurkloot restarts and shows as failed, also
   when its id leaves the list and comes back. An id that left the list gets no new engine until the
   old one has stopped. `stop` tries such an engine again with the others, and reports it.
+- **One engine per user.** Which accounts may have an engine is worked out again in each pass, from the
+  list and from what each account's own checks found. A check that finds another user, or that
+  changes whether the sign-in works, asks for a pass. The user found stays known while later checks
+  get no answer. The user the file has for an account an `SA_*` variable supplies never counts, and
+  neither does one an earlier run found.
+- **Only a lost sign-in lets the next account take over.** An account loses it when it is signed out or
+  refused (`invalid_credentials`), and has it again at the next healthy check. A pause, an outage, a
+  block and an engine that fails change nothing.
+- **Two accounts of one user cannot start and stop each other forever.** A refusal counts at once the first
+  time. Each time a refused sign-in turns out to work after all, twice as many refusals in a row
+  are needed, until there is a new sign-in. The tests drive two hours of ticks over this.
 - **Accounts do not wait for each other.** Reading the list and matching the engines to it is one
   step without a break, so two passes never overlap. Creating, starting and stopping run per
   account. Documents that cannot be read fail their own account only. Engines of one platform start
@@ -1105,7 +1117,8 @@ is `<authDir>/credentials.json`. It keeps these invariants, which
   and then names it. An identity that cannot be recorded waits for the next check instead. Reading
   takes no lock, and neither does a change that changes nothing, so both work in a read-only folder.
   `packages/cli/tests/accountRegistryLock.test.ts` guards this with real processes.
-- Lurkloot farms one account per platform, and `farmAccounts` and `accountsInUse` alone say which.
+- Every account is farmed, except one that repeats another. `farmAccounts` and `repeatedAccounts` alone
+  say which.
 - Ids are `twitch` and `kick`, then `twitch-2` and so on. The file remembers the highest number given out
   and the removed ids, so an id is never given to another account. Only an `SA_*` variable brings
   a removed `twitch` or `kick` back.
@@ -2854,8 +2867,8 @@ checks pass), or answers it from `fixture/controlPlane.ts`, which the app-ui tes
 against.
 
 The account router (`src/accountRouting.ts`) joins the accounts' engines into the one snapshot the
-views expect, and relies on there being at most one account per platform. It finds an account by its
-platform, never by an id. Its `ROUTES` table says where each message type goes, and a new type does
+views expect. The app shows one account per platform, the first in serve's list. The router finds it by
+its platform, never by an id. Its `ROUTES` table says where each message type goes, and a new type does
 not compile without an entry:
 
 | Message | Goes to | Answer |

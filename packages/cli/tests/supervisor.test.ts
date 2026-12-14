@@ -2,6 +2,8 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_STATE } from "@lurkloot/core/defaults";
+import { SafeFetchError } from "@lurkloot/core/fetchError";
 import type { Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
 import type { Account, AccountsReading, CheckedIdentity } from "../src/accountRegistry";
 import { createActivityHistory } from "../src/activityStore";
@@ -77,7 +79,6 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: Runtime
     failure: undefined as string | undefined,
     // Fails the reading of the removals only, as a passing failure can.
     removalsFailure: undefined as string | undefined,
-    idle: [] as Account[],
   };
   const readAccounts = vi.fn(
     (): AccountsReading =>
@@ -86,7 +87,6 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: Runtime
         : {
             accounts: registry.accounts.map((each) => ({ ...each })),
             lookupFailed: false,
-            idle: registry.idle,
           },
   );
   const log = recordingLogger();
@@ -149,8 +149,28 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: Runtime
     logger: log.logger,
   });
   supervisors.push(supervisor);
+  // The time a sign-in was changed is later than any check made before.
+  const change = (id: string, values: Partial<Account>) => {
+    registry.accounts = registry.accounts.map((each) =>
+      each.id === id ? { ...each, ...values } : each,
+    );
+  };
   return {
     supervisor,
+    change,
+    signOut: (id: string) => change(id, { signedOut: true }),
+    signIn: (id: string, userId?: string) =>
+      change(id, { signedOut: undefined, signedInAt: new Date().toISOString(), userId }),
+    repeats: () =>
+      Object.fromEntries(
+        supervisor
+          .accounts()
+          .flatMap(({ account: { id }, repeats }) =>
+            repeats === undefined ? [] : [[id, repeats]],
+          ),
+      ),
+    running: () =>
+      supervisor.accounts().flatMap(({ account: { id }, engine }) => (engine ? [id] : [])),
     registry,
     storage,
     memory,
@@ -347,17 +367,359 @@ describe("farming several accounts", () => {
   });
 });
 
-it("names an account left idle once, and keeps its data", async () => {
-  const farm = setup(["twitch", "kick"]);
-  farm.registry.idle = [account("twitch-2")];
-  farm.seed("twitch-2");
-  await farm.run();
-  await vi.advanceTimersByTimeAsync(5 * MINUTE);
-  expect(farm.about("twitch-2")).toEqual([
-    expect.stringContaining("The account twitch-2 is not farmed, because twitch is in use"),
-  ]);
-  expect(farm.count("twitch-2")).toBe(0);
-  expect(farm.storage.stored.get("account/twitch-2/lane")).toBe('"kept"');
+describe("several accounts of one user", () => {
+  const OWL = "42";
+  const healthy = (userId = OWL) => ({ status: "healthy", accountId: userId }) as const;
+  const rejected = { status: "invalid_credentials" } as const;
+  const offline = { status: "unavailable", reasonCode: "network_unavailable" } as const;
+  // The engines of these accounts answer with their user from the first check.
+  function setupUsers(users: Record<string, string | undefined>, ids = Object.keys(users)) {
+    const farm = setup(ids);
+    const answers: Record<string, Partial<PlatformAuthHealth>> = {};
+    const answer = (id: string, health: Partial<PlatformAuthHealth>) => {
+      answers[id] = health;
+      if (farm.count(id) > 0) farm.last(id).health.current = health;
+    };
+    for (const id of ids) answer(id, healthy(users[id]));
+    farm.createEngine.mockImplementation(async (...args) => {
+      const engine = await farm.build(...args);
+      const { id } = args[0];
+      if (answers[id]) farm.last(id).health.current = answers[id];
+      return engine;
+    });
+    return { ...farm, answer };
+  }
+  // As the file has them.
+  function setupKnown(ids = ["twitch", "twitch-2"]) {
+    const farm = setupUsers(Object.fromEntries(ids.map((id) => [id, OWL])));
+    for (const id of ids) farm.change(id, { userId: OWL });
+    return farm;
+  }
+  const settle = () => vi.advanceTimersByTimeAsync(MINUTE + ENGINE_START_OFFSET_MS);
+
+  it("gives none to one the file says is the same user, and keeps its data", async () => {
+    const farm = setupKnown();
+    farm.seed("twitch-2");
+    await farm.run();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(farm.count("twitch-2")).toBe(0);
+    expect(farm.supervisor.accounts()[1]).toEqual({
+      account: account("twitch-2", { userId: OWL }),
+      engine: undefined,
+      failed: false,
+      repeats: "twitch",
+    });
+    await expect(farm.supervisor.send("twitch-2", { type: "getSnapshot" })).rejects.toBeInstanceOf(
+      AccountUnavailableError,
+    );
+    expect(farm.about("twitch-2")).toEqual([
+      "warn [run] The account twitch-2 is not farmed, because it is the same user as twitch. Its sign-in and data are kept",
+    ]);
+    expect(farm.storage.stored.get("account/twitch-2/lane")).toBe('"kept"');
+  });
+
+  it("stops the newer one when its own check finds that", async () => {
+    const farm = setupUsers({ twitch: OWL, "twitch-2": OWL, kick: OWL });
+    await farm.run();
+    await settle();
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+    expect(farm.running()).toEqual(["twitch", "kick"]);
+    expect(farm.steps).toEqual(["stopped twitch-2"]);
+    const ticks = farm.ticks("twitch");
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(farm.ticks("twitch")).toBeGreaterThan(ticks + 5);
+    expect(farm.count("twitch-2")).toBe(1);
+    expect([...farm.storage.stored.keys()].join()).toContain("account/twitch-2/state");
+  });
+
+  it.each<[string, (farm: ReturnType<typeof setupKnown>) => unknown]>([
+    [
+      "paused",
+      (farm) =>
+        farm.supervisor.send("twitch", {
+          type: "setPlatformEnabled",
+          platform: "twitch",
+          enabled: false,
+        }),
+    ],
+    ["offline", (farm) => farm.answer("twitch", offline)],
+    ["blocked", (farm) => farm.answer("twitch", { status: "blocked" })],
+  ])("does not start the newer one while the older one is %s", async (_name, act) => {
+    // The user is known from its check only, as for one an SA_* variable supplies.
+    const farm = setupUsers({ twitch: OWL, "twitch-2": OWL });
+    await farm.run();
+    await settle();
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+    await act(farm);
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+    expect(farm.count("twitch-2")).toBe(1);
+  });
+
+  it("does not start the newer one while the older one's engine fails to start", async () => {
+    const farm = setupKnown();
+    farm.createEngine.mockRejectedValue(new Error("No transport"));
+    await farm.run();
+    await vi.advanceTimersByTimeAsync(10 * ENGINE_RETRY_MS);
+    expect(farm.createEngine.mock.calls.every(([{ id }]) => id === "twitch")).toBe(true);
+    expect(farm.supervisor.accounts()).toMatchObject([
+      { failed: true },
+      { failed: false, repeats: "twitch" },
+    ]);
+  });
+
+  it("starts the newer one when the older one is refused, and stops it when that works again", async () => {
+    const farm = setupKnown();
+    await farm.run();
+    await settle();
+    farm.answer("twitch", rejected);
+    await settle();
+    expect(farm.repeats()).toEqual({});
+    expect(farm.ticks("twitch-2")).toBeGreaterThan(0);
+    // No answer is not a healthy one.
+    farm.answer("twitch", offline);
+    await settle();
+    expect(farm.running()).toEqual(["twitch", "twitch-2"]);
+    farm.answer("twitch", healthy());
+    await settle();
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+    expect(farm.running()).toEqual(["twitch"]);
+    expect(farm.count("twitch-2")).toBe(1);
+    expect(farm.count("twitch")).toBe(1);
+  });
+
+  it("starts the newer one when the older one signs out, until it has signed in and works", async () => {
+    const farm = setupKnown();
+    await farm.run();
+    await settle();
+    farm.signOut("twitch");
+    farm.answer("twitch", { status: "missing_credentials" });
+    await farm.supervisor.reconcile();
+    expect(farm.running()).toEqual(["twitch", "twitch-2"]);
+    farm.answer("twitch", rejected);
+    farm.signIn("twitch", OWL);
+    await settle();
+    // That sign-in was refused, so nothing was stopped for it.
+    expect(farm.steps).toEqual([]);
+    farm.signIn("twitch", OWL);
+    farm.answer("twitch", healthy());
+    await settle();
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+    expect(farm.steps).toEqual(["stopped twitch-2"]);
+  });
+
+  it("starts the newer one when the older one is removed", async () => {
+    const farm = setupKnown();
+    farm.seed("twitch-2");
+    await farm.run();
+    farm.remove("twitch");
+    await farm.supervisor.reconcile();
+    // Ready when reconcile answers, like an added account.
+    expect(farm.running()).toEqual(["twitch-2"]);
+    await flush();
+    expect(farm.steps).toEqual(["stopped twitch", "delete twitch"]);
+    expect(farm.storage.stored.get("account/twitch-2/lane")).toBe('"kept"');
+  });
+
+  it("starts the newer one when the older one signs in as somebody else", async () => {
+    const farm = setupKnown();
+    await farm.run();
+    await settle();
+    farm.answer("twitch", healthy("7"));
+    farm.signIn("twitch", "7");
+    await settle();
+    expect(farm.repeats()).toEqual({});
+    expect(farm.running()).toEqual(["twitch", "twitch-2"]);
+  });
+
+  it("does not call a signed-out account a repeated one", async () => {
+    const farm = setupKnown();
+    farm.signOut("twitch-2");
+    await farm.run();
+    expect(farm.repeats()).toEqual({});
+    expect(farm.running()).toEqual(["twitch", "twitch-2"]);
+  });
+
+  it("deletes the data of a repeated account that is removed", async () => {
+    const farm = setupKnown();
+    farm.seed("twitch-2");
+    await farm.run();
+    farm.remove("twitch-2");
+    await settle();
+    expect(farm.steps).toEqual(["delete twitch-2"]);
+  });
+
+  it("has only the oldest of three farm, and both others name it", async () => {
+    const farm = setupUsers({ twitch: OWL, "twitch-2": OWL, "twitch-3": OWL });
+    await farm.run();
+    await settle();
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch", "twitch-3": "twitch" });
+    farm.answer("twitch", rejected);
+    await settle();
+    expect(farm.repeats()).toEqual({ "twitch-3": "twitch-2" });
+    farm.answer("twitch-2", rejected);
+    await settle();
+    expect(farm.repeats()).toEqual({});
+    farm.answer("twitch", healthy());
+    await settle();
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch", "twitch-3": "twitch" });
+    expect(farm.running()).toEqual(["twitch"]);
+  });
+
+  it("goes by the check of this run, not by the user an earlier run stored", async () => {
+    // An SA_* variable supplies `twitch`, so the list does not say who it is. It
+    // signed in the owl before, and signs in somebody else now.
+    const farm = setupUsers({ twitch: "7", "twitch-2": OWL });
+    farm.change("twitch-2", { userId: OWL });
+    const state = structuredClone(DEFAULT_STATE);
+    state.authHealth.twitch = { status: "healthy", accountId: OWL, checkedAt: at(-MINUTE) };
+    farm.seed("twitch");
+    await farm.storage.account("twitch").state.save(state);
+    await farm.run();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(farm.about("same user")).toEqual([]);
+    expect([farm.count("twitch"), farm.count("twitch-2")]).toEqual([1, 1]);
+  });
+
+  it.each(["paused", "offline"])(
+    "remembers a refusal of an earlier run while the account is %s",
+    async (what) => {
+      const farm = setupKnown();
+      const state = structuredClone(DEFAULT_STATE);
+      state.authHealth.twitch = { ...rejected, checkedAt: at(-MINUTE) };
+      farm.seed("twitch");
+      await farm.storage.account("twitch").state.save(state);
+      farm.answer("twitch", offline);
+      await farm.supervisor.open();
+      if (what === "paused")
+        await farm.supervisor.send("twitch", {
+          type: "setPlatformEnabled",
+          platform: "twitch",
+          enabled: false,
+        });
+      void farm.supervisor.start();
+      await settle();
+      expect(farm.running()).toEqual(["twitch", "twitch-2"]);
+    },
+  );
+
+  it("stays failed when an engine that has to go cannot stop", async () => {
+    const farm = setupUsers({ twitch: OWL, "twitch-2": OWL });
+    await farm.run();
+    farm.last("twitch-2").engine.stop = async () => {
+      throw new Error("Helper still running");
+    };
+    await settle();
+    expect(farm.supervisor.accounts()[1]).toMatchObject({ failed: true, repeats: "twitch" });
+    farm.answer("twitch", rejected);
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(farm.supervisor.accounts()[1]).toMatchObject({ failed: true, engine: undefined });
+    expect(farm.count("twitch-2")).toBe(1);
+    expect(farm.about("Helper still running")).toHaveLength(1);
+    await expect(farm.supervisor.stop()).rejects.toThrow("Helper still running");
+  });
+
+  it("waits for an engine that is still stopping before it gives the next", async () => {
+    const farm = setupUsers({ twitch: OWL, "twitch-2": OWL });
+    await farm.run();
+    const stopping = deferred<void>();
+    const { engine } = farm.last("twitch-2");
+    const { stop } = engine;
+    engine.stop = async () => {
+      await stopping.promise;
+      await stop();
+    };
+    await settle();
+    farm.remove("twitch");
+    await farm.supervisor.reconcile();
+    await settle();
+    expect(farm.count("twitch-2")).toBe(1);
+    stopping.resolve();
+    await settle();
+    expect(farm.count("twitch-2")).toBe(2);
+    expect(farm.ticks("twitch-2")).toBeGreaterThan(0);
+  });
+
+  it("gives a single run to one of them, and to the next when the first is refused", async () => {
+    const farm = setupUsers({ twitch: OWL, "twitch-2": OWL });
+    await farm.supervisor.open();
+    const ran = farm.supervisor.runOnce();
+    await settle();
+    await expect(ran).resolves.toEqual([]);
+    expect(farm.ticks("twitch")).toBe(1);
+
+    const refused = setupKnown();
+    refused.answer("twitch", rejected);
+    await refused.supervisor.open();
+    const second = refused.supervisor.runOnce();
+    await settle();
+    await expect(second).resolves.toEqual([]);
+    expect(refused.ticks("twitch-2")).toBe(1);
+  });
+
+  // Architecture rule "Trace failures across ticks": nothing here may go on
+  // starting and stopping an engine.
+  describe("over two hours", () => {
+    const HOURS = 2 * 60 * MINUTE;
+
+    it.each([true, false])("starts each once (known from the file: %s)", async (known) => {
+      const farm = known ? setupKnown() : setupUsers({ twitch: OWL, "twitch-2": OWL });
+      await farm.run();
+      await vi.advanceTimersByTimeAsync(HOURS);
+      expect([farm.count("twitch"), farm.count("twitch-2")]).toEqual([1, known ? 0 : 1]);
+      expect(farm.ticks("twitch")).toBeGreaterThan(100);
+    });
+
+    it("starts the newer one once more per real change of the older one's sign-in", async () => {
+      const farm = setupUsers({ twitch: OWL, "twitch-2": OWL });
+      await farm.run();
+      await vi.advanceTimersByTimeAsync(HOURS / 4);
+      farm.answer("twitch", rejected);
+      await vi.advanceTimersByTimeAsync(HOURS / 4);
+      for (let minute = 0; minute < 30; minute += 1) {
+        farm.answer("twitch", minute % 2 ? rejected : offline);
+        await vi.advanceTimersByTimeAsync(MINUTE);
+      }
+      expect(farm.count("twitch-2")).toBe(2);
+      farm.answer("twitch", healthy());
+      for (let minute = 0; minute < 30; minute += 1) {
+        farm.answer("twitch", minute % 2 ? healthy() : offline);
+        await vi.advanceTimersByTimeAsync(MINUTE);
+      }
+      expect([farm.count("twitch"), farm.count("twitch-2")]).toEqual([1, 2]);
+      expect(farm.running()).toEqual(["twitch"]);
+    });
+
+    it("settles when the check passes and the work after it is refused each time", async () => {
+      const farm = setupKnown(["kick", "kick-2"]);
+      await farm.supervisor.open();
+      const work = vi.fn(async () => {
+        throw new SafeFetchError({
+          kind: "authentication_rejected",
+          status: 401,
+          reason: "Refused",
+        });
+      });
+      farm.last("kick").transport.adapters.kick.claimChallenges = work;
+      void farm.supervisor.start();
+      await vi.advanceTimersByTimeAsync(HOURS);
+      expect(work.mock.calls.length).toBeGreaterThan(3);
+      expect([farm.count("kick"), farm.count("kick-2")]).toEqual([1, 1]);
+      expect(farm.repeats()).toEqual({ "kick-2": "kick" });
+    });
+
+    it.each([1, 3])("settles when the platform changes its answer every %s checks", async (run) => {
+      const farm = setupKnown();
+      await farm.run();
+      for (let minute = 0; minute < 120; minute += 1) {
+        farm.answer("twitch", Math.floor(minute / run) % 2 ? rejected : healthy());
+        await vi.advanceTimersByTimeAsync(MINUTE);
+      }
+      expect(farm.count("twitch")).toBe(1);
+      expect(farm.count("twitch-2")).toBeGreaterThan(0);
+      expect(farm.count("twitch-2")).toBeLessThanOrEqual(2);
+    });
+  });
 });
 
 describe("a changing account list", () => {
@@ -382,6 +744,19 @@ describe("a changing account list", () => {
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     expect([farm.count("twitch"), farm.count("twitch-2"), farm.count("kick")]).toEqual([1, 1, 1]);
     expect([...farm.storage.stored.keys()].join()).not.toContain("twitch-2");
+  });
+
+  it("keeps a placeholder's engine for the account that gets its id", async () => {
+    const farm = setup(["twitch", "kick"]);
+    farm.change("twitch", { recorded: false, placeholder: true });
+    await farm.run();
+    expect(farm.supervisor.accounts()[0]!.account.placeholder).toBe(true);
+    farm.change("twitch", { recorded: true, placeholder: undefined, userId: "42" });
+    await farm.supervisor.reconcile();
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(farm.count("twitch")).toBe(1);
+    expect(farm.supervisor.accounts()[0]!.account).toEqual(account("twitch", { userId: "42" }));
+    expect(farm.steps).toEqual([]);
   });
 
   it("has an added account ready when reconcile answers, without waiting for its start", async () => {

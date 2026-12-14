@@ -32,11 +32,9 @@ import {
 import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import {
   accountCredentialHealth,
-  accountsInUse,
   assertAccountsReadable,
   byPlatformAndNumber,
   createAvailabilityCheck,
-  describeIdle,
   farmAccounts,
   hasKickAuth,
   hasTwitchAuth,
@@ -46,9 +44,11 @@ import {
   recordIdentity,
   removeAccount,
   removedAt,
+  repeatedAccounts,
   retryWhileLocked,
   signOutAccount,
   supplyingVariable,
+  withoutSuppliedUsers,
   type Account,
   type AccountsReading,
   type PlatformCredentials,
@@ -88,13 +88,6 @@ function configOf(argv: ArgumentsCamelCase, logger: ReturnType<typeof createLogg
   const config = loadConfig((argv.config as string | undefined) ?? "config.json");
   for (const warning of config.warnings) logger.warn(warning, "config");
   return config;
-}
-
-// Every account with settings of its own: the farmed ones, with the stand-in of
-// a platform that has none yet, and the idle ones.
-function configurableAccounts(authDir: string): AccountsReading {
-  const { accounts, idle = [], ...lookup } = farmAccounts(authDir);
-  return { accounts: [...accounts, ...idle].sort(byPlatformAndNumber), ...lookup };
 }
 
 function warnAboutUnknownAccounts(
@@ -204,7 +197,7 @@ function accountOptions(
   // Every account's credentials, and the object its transport keeps current. A
   // diagnostic of one account must not show another's either.
   const credentials = new Map<string, PlatformCredentials>();
-  const reading = configurableAccounts(authDir);
+  const reading = farmAccounts(authDir);
   warnAboutUnknownAccounts(document, reading, logger);
   for (const { id } of reading.accounts) credentials.set(id, loadAccountCredentials(authDir, id));
   const checkAvailability = createAvailabilityCheck(authDir);
@@ -240,7 +233,7 @@ const validateConfigCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const { document } = config;
-    const reading = configurableAccounts(config.authDir);
+    const reading = farmAccounts(config.authDir);
     warnAboutUnknownAccounts(document, reading, logger);
     // The same shape for both layouts: every account there is, and every entry.
     const ids = new Set([
@@ -289,7 +282,7 @@ const configCommand: CommandModule = {
           if (!accountsReadableOrExit(config.authDir)) return;
           const payload = exportSettings(
             config.document,
-            configurableAccounts(config.authDir).accounts,
+            farmAccounts(config.authDir).accounts,
             argv.account as string | undefined,
           );
           const text = `${JSON.stringify(payload, null, 2)}\n`;
@@ -329,7 +322,7 @@ const configCommand: CommandModule = {
               ? readFileSync(0, "utf8")
               : readFileSync(resolve(process.cwd(), file), "utf8");
           const raw = parseExportFile(text, file);
-          const { accounts } = configurableAccounts(authDir);
+          const { accounts } = farmAccounts(authDir);
           let diagnostics: CliSettingsDiagnostic[] = [];
           const { changed, backup } = await createAccountsConfigStore(configPath).update(
             (document) => {
@@ -472,8 +465,7 @@ const discoverCommand: CommandModule = {
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
     if (!accountsReadableOrExit(config.authDir)) return;
-    const { accounts, idle = [] } = farmAccounts(config.authDir);
-    for (const account of idle) logger.warn(describeIdle(account, accounts), "discover");
+    const { accounts } = farmAccounts(config.authDir);
     const complete = await discoverAccounts({
       accounts,
       settings: config.document,
@@ -700,7 +692,7 @@ function platformAuthCommand(platform: Platform): CommandModule {
 // One account as `auth status` prints it: presence, source and the shared safe
 // status and reason code, never a credential value or the platform user id.
 // "checking" means a credential is present but unverified; `run` performs the
-// live probe. `idle` marks an account that is not farmed.
+// live probe. `idle` marks an account that is not farmed, as it repeats another.
 function describeAccount(authDir: string, { id, platform, login }: Account, idle: boolean) {
   const creds = loadAccountCredentials(authDir, id);
   const { source, status, reasonCode } = accountCredentialHealth(authDir, id);
@@ -876,9 +868,9 @@ const authCommand: CommandModule = {
           const { authDir } = configOf(argv, logger);
           assertAccountsReadable(authDir);
           const known = readAccounts(authDir).accounts;
-          const inUse = accountsInUse(known);
+          const repeated = repeatedAccounts(withoutSuppliedUsers(known));
           const accounts = known.map((account) =>
-            describeAccount(authDir, account, !inUse.includes(account)),
+            describeAccount(authDir, account, repeated.has(account.id)),
           );
           process.stdout.write(`${JSON.stringify({ authDir, accounts }, null, 2)}\n`);
         },

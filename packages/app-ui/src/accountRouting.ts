@@ -15,8 +15,8 @@ import { ControlPlaneError, isControlPlaneError } from "./api";
 // `lurkloot serve` farms each account in its own engine, and each engine
 // answers for its platform alone: it shows the other one off and empty. The
 // popup's views expect one snapshot of both platforms, so this sends every
-// message to the accounts it is about and joins what they answer. It relies on
-// serve having at most one account per platform.
+// message to the accounts it is about and joins what they answer. The app shows
+// one account per platform, the first in serve's list.
 
 type SaveSettings = Extract<RuntimeMessage, { type: "saveSettings" }>;
 
@@ -167,8 +167,9 @@ export function createAccountRouter(options: {
   // When the newest request was sent whose outcome, a snapshot or a failure,
   // counts for the platform.
   const newest: Record<Platform, number> = { twitch: 0, kick: 0 };
-  // The accounts in the order they were first asked something. An id is never
-  // given out twice, so of two on one platform the later one replaced the other.
+  // The accounts in the order they were first asked something. Only a platform's
+  // first one is asked, and an id is never given out twice, so of two on one
+  // platform the later one replaced the other.
   const met = new Set<string>();
 
   // A replaced account's answer can arrive after the new one's. It no longer

@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
-import type { Account } from "../src/accountRegistry";
+import {
+  type Account,
+  farmAccounts,
+  readAccounts,
+  recordIdentity,
+  removedAt,
+  signInAccount,
+} from "../src/accountRegistry";
 import { loadConfig } from "../src/config";
 import { createLogger } from "../src/logger";
 import type { AccountEngineOptions } from "../src/runtime/accountEngine";
@@ -120,6 +127,48 @@ describe("a single run over several accounts", () => {
     await expect(runOnceFast(run)).rejects.toThrow("Could not start twitch-2");
     expect(await savedAuth(run.storage, "twitch")).toBe("healthy");
     expect(await savedAuth(run.storage, "kick")).toBe("healthy");
+  });
+});
+
+describe("two sign-ins of one user", () => {
+  let authDir: string | undefined;
+  afterEach(async () => {
+    if (authDir) await rm(authDir, { recursive: true, force: true });
+    authDir = undefined;
+  });
+
+  it("farms an account an SA_* variable supplies by the user its check found", async () => {
+    const dir = (authDir = await mkdtemp(join(tmpdir(), "lurkloot-run-accounts-")));
+    const env = { SA_TWITCH_AUTH_TOKEN: "env" };
+    const credentials = { twitch: { authToken: "stored" } };
+    // The variable signs in the user of `twitch-2`, and not the one stored.
+    signInAccount(dir, "twitch", "twitch", credentials, { userId: "7", login: "other" });
+    signInAccount(dir, "twitch-2", "twitch", credentials, { userId: "42", login: "owl" });
+    signInAccount(dir, "twitch-3", "twitch", credentials, { userId: "7", login: "other" });
+    const ticked: string[] = [];
+    const run = options({
+      readAccounts: () => farmAccounts(dir, env),
+      removedAt: (id) => removedAt(dir, id),
+      recordIdentity: (id, identity) => recordIdentity(dir, id, identity, env),
+      createTransport: async ({ id, platform }) => {
+        const transport = idleTransport();
+        const adapter = transport.adapters[platform];
+        adapter.checkAuthHealth = async () => ({
+          status: "healthy",
+          checkedAt: new Date().toISOString(),
+          accountId: id === "twitch-3" ? "7" : "42",
+        });
+        adapter.refreshCampaigns = async () => {
+          ticked.push(id);
+          return [];
+        };
+        return transport;
+      },
+    });
+    await runOnceFast(run);
+    expect(ticked.sort()).toEqual(["kick", "twitch", "twitch-3"]);
+    // Whose sign-in is stored stays as it was.
+    expect(readAccounts(dir, env).accounts.map(({ userId }) => userId)).toEqual(["7", "42", "7"]);
   });
 });
 

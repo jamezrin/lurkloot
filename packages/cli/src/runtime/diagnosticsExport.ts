@@ -6,9 +6,10 @@ import { documentOwner, readMarker } from "../accountSeed";
 import {
   type Account,
   type AccountsReading,
-  accountsInUse,
   byPlatformAndNumber,
   platformOf,
+  repeatedAccounts,
+  withoutSuppliedUsers,
 } from "../accountRegistry";
 import { readOldState } from "../oldState";
 import type { RuntimeReader } from "../runtimeStorage";
@@ -107,9 +108,14 @@ export async function exportAccountDiagnostics(options: {
       : []),
   ]);
 
-  const inUse = accountsInUse(reading.accounts);
-  const isIdle = ({ id, platform }: Account) =>
-    inUse.some((other) => other.platform === platform && other.id !== id);
+  // An account whose sign-in was last refused has let the next one farm.
+  const refused = accounts.filter(
+    ({ id, platform }) => data.get(id)!.state.authHealth[platform].status === "invalid_credentials",
+  );
+  const repeated = repeatedAccounts(
+    withoutSuppliedUsers(reading.accounts),
+    new Set(refused.map(({ id }) => id)),
+  );
   const reports = accounts
     .filter(({ id }) => options.accountId === undefined || id === options.accountId)
     .map((account) => {
@@ -122,7 +128,8 @@ export async function exportAccountDiagnostics(options: {
         history: { source: storage.diagnosticSource, savedAt },
         names,
       });
-      return `Account: ${account.id}${isIdle(account) ? " (idle)" : ""}\n${report}`;
+      const older = repeated.get(account.id);
+      return `Account: ${account.id}${older ? ` (repeats ${older})` : ""}\n${report}`;
     });
   return { text: reports.join("\n"), warnings: warnings() };
 }

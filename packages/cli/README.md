@@ -504,10 +504,12 @@ pnpm cli auth remove twitch-2        # remove an account, its settings and its s
 
 - `idle` is `true` for an account that is not farmed, and is left out otherwise.
 
-Lurkloot farms one account per platform, the first in this list. If an `SA_*` variable
-supplies `twitch` while `twitch-2` is stored, `twitch` is farmed and `twitch-2` is idle:
-its sign-in and data stay, and `run`, `serve` and `discover` log which account they
-leave out.
+Lurkloot farms every account in this list at once. Only when two of them sign in the same
+user does the later one stay idle. Its sign-in and data stay, and `run`, `serve` and
+`discover` log which account they leave out. Pausing the first one does not start the
+other. It takes over when the first one is signed out or removed, or when the platform
+refuses its sign-in, until that works again. Who an `SA_*` variable signs in is only known
+once `run` or `serve` has checked it.
 
 An account that was signed out stays in the list. With no accounts the list is
 empty. If the file cannot be read, the command names it and exits with code 1.
@@ -1096,7 +1098,7 @@ Omit `--out` (or pass `--out -`) for stdout. A file specified with `--out` must 
 
 The command writes one report per account, each after a line `Account: <id>`. Pass
 `--account <id>` for one account; an unknown id exits with code 1 and lists the ids. An
-account that is not farmed says `(idle)` after its id. With
+account that is the same user as an earlier one says `(repeats <id>)` after its id. With
 `--out`, one file holds all the reports. With no accounts it prints a "No accounts" note.
 
 The command works while farming or after shutdown. It reads the local config,
