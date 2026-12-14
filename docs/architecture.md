@@ -1477,7 +1477,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   the fragment.
 - **Data.** `config.json` lives in the OS's app-data folder for the bundle identifier
   `name.jamezrin.lurkloot`. Beside it, serve keeps `auth/` and either the JSON documents (including
-  `state.json.accounts/` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier
+  `state.json.accounts/`, `state.json.paused-accounts.json` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier
   fixes that path, so it must never change (#1028 updates keep it).
 - **Window and tray.** Closing the window hides it and farming continues; the tray has Open and
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
