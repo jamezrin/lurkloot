@@ -347,6 +347,7 @@ and never take the commit lock or call `saveState` themselves.
   refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
   campaigns while its sign-in is unavailable (a restart checks it again) or it is paused, so the
   times live in their own record, `state.obtainedRewardTimes` (platform, campaign id, reward id).
+  Campaign and reward IDs are opaque keys, including names inherited from Object.prototype.
   Both commit paths run `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they
   replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it
   stays obtained, a newly obtained one gets the commit's time, and one stored as no longer obtained

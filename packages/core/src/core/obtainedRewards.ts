@@ -42,14 +42,15 @@ export function stampObtainedRewards(
     const stored = next.obtainedRewardTimes?.[platform] ?? {};
     const earlier = previous.obtainedRewardTimes?.[platform] ?? {};
     const replaced = timesOnCampaigns(previous, platform);
-    const times: PlatformTimes = { ...earlier, ...stored };
+    // IDs are opaque, including names inherited by ordinary objects.
+    const times: PlatformTimes = Object.assign(Object.create(null), earlier, stored);
     let recordChanged = Object.keys(times).length !== Object.keys(stored).length;
     // State stored before the record existed carries its times only on the
     // rewards. Record them all now, the campaigns this commit drops too: the
     // first commit after an update may be one that empties the list.
     for (const [campaignId, rewardTimes] of replaced) {
       for (const [rewardId, time] of rewardTimes) {
-        if (times[campaignId]?.[rewardId] !== undefined) continue;
+        if (Object.hasOwn(times[campaignId] ?? {}, rewardId)) continue;
         times[campaignId] = { ...times[campaignId], [rewardId]: time };
         recordChanged = true;
       }
@@ -59,12 +60,15 @@ export function stampObtainedRewards(
       let campaignTimes = times[campaign.id];
       let rewardsChanged = false;
       const rewards = campaign.rewards.map((reward): DropReward => {
-        const recorded = campaignTimes?.[reward.id];
+        const recorded =
+          campaignTimes && Object.hasOwn(campaignTimes, reward.id)
+            ? campaignTimes[reward.id]
+            : undefined;
         const time = isRewardObtained(reward)
           ? (recorded ?? reward.obtainedAt ?? replaced.get(campaign.id)?.get(reward.id) ?? now)
           : undefined;
         if (time !== recorded) {
-          const updated: CampaignTimes = { ...campaignTimes };
+          const updated: CampaignTimes = Object.assign(Object.create(null), campaignTimes);
           if (time === undefined) delete updated[reward.id];
           else updated[reward.id] = time;
           campaignTimes = updated;
@@ -143,10 +147,10 @@ export function normalizeObtainedRewardTimes(
   for (const platform of PLATFORMS) {
     const campaigns = value[platform];
     if (!isRecord(campaigns)) continue;
-    const platformTimes: PlatformTimes = {};
+    const platformTimes: PlatformTimes = Object.create(null);
     for (const [campaignId, rewards] of Object.entries(campaigns)) {
       if (!campaignId || !isRecord(rewards)) continue;
-      const campaignTimes: CampaignTimes = {};
+      const campaignTimes: CampaignTimes = Object.create(null);
       for (const [rewardId, time] of Object.entries(rewards)) {
         if (rewardId && typeof time === "string" && Number.isFinite(Date.parse(time)))
           campaignTimes[rewardId] = time;

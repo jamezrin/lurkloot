@@ -105,6 +105,15 @@ describe("stampObtainedRewards", () => {
     expect(rewardsOf(stamped, "a").map((reward) => reward.obtainedAt)).toEqual([T1, undefined]);
   });
 
+  it("preserves opaque campaign and reward IDs across storage round trips", () => {
+    const next = stateWith([campaign("__proto__", [badge({ id: "constructor" })])]);
+    const stamped = stampObtainedRewards(stateWith([]), next, T1);
+    const restored = mergeSchedulerState(JSON.parse(JSON.stringify(stamped)));
+    expect(restored.obtainedRewardTimes?.twitch?.["__proto__"]?.["constructor"]).toBe(T1);
+    const refreshed = stampObtainedRewards(restored, next, T2);
+    expect(rewardsOf(refreshed, "__proto__")[0]?.obtainedAt).toBe(T1);
+  });
+
   it("keeps the earlier time on a refreshed copy that carries none", () => {
     const previous = stateWith([campaign("a", [badge({ obtainedAt: T1 })])]);
     const refreshed = stateWith([campaign("a", [badge()])]);
