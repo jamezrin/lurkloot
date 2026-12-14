@@ -2682,7 +2682,7 @@
     "message": "$1 no longer accepts this sign-in, so this account has stopped farming. Its settings and history are kept."
   },
   "accountRepeatsDetail": {
-    "message": "This is the same user as $1, which is farming already. Remove it, or sign out and sign in as someone else."
+    "message": "This is the same user as $1, which is farming already, so this one does not farm. You can remove it."
   },
   "accountOtherUser": {
     "message": "You signed in as $1, which is not this account. Nothing was changed."
