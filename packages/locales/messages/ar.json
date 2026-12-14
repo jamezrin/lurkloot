@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "المشاهدة متوقفة مؤقتًا. فعّل المفتاح لاستئناف فارم Drops."
   },
+  "platformSwitchTitle": {
+    "message": "إظهار مبدّل Twitch وKick"
+  },
+  "platformSwitchDescription": {
+    "message": "أبقِ أيضًا المبدّل بين Twitch وKick في أعلى الشريط الجانبي، إلى جانب قائمة الحساب."
+  },
   "hideTipsTitle": {
     "message": "إخفاء النصائح"
   },
@@ -420,7 +426,7 @@
     "message": "إضافات Twitch"
   },
   "tourExtensionsBody": {
-    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل كل إضافة لتُفارَم هذه المكافآت أيضًا."
+    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل المزوّدين من الإعدادات → إضافات Twitch. لا يبقى في الشريط الجانبي إلا ما فعّلته منها."
   },
   "tourKickProgressTitle": {
     "message": "مستواك في Kick"

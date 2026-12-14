@@ -12,6 +12,9 @@ export const APPEARANCE_KEY = "popup:appearance";
 export const SELECTED_PLATFORM_KEY = "popup:selectedPlatform";
 export const COLLAPSED_SETTINGS_SECTIONS_KEY = "popup:collapsedSettingsSections";
 export const SIDEBAR_STORAGE_KEY = "lurkloot.window.sidebar";
+// Whether a sidebar with an account block also shows the Twitch/Kick switch at
+// its top. Off by default: picking an account already picks its platform.
+export const PLATFORM_SWITCH_KEY = "popup:showPlatformSwitch";
 
 // Resolve before mounting the frame to avoid flashing the viewport default.
 export async function readSidebar(
@@ -33,6 +36,7 @@ export interface UiPreferences {
   platform?: Platform;
   appearance?: { mode?: "light" | "dark" | "system"; light?: string; dark?: string };
   collapsedSections?: Record<string, boolean>;
+  platformSwitch?: boolean;
 }
 
 export const PREFERENCE_FIELDS = {
@@ -40,4 +44,5 @@ export const PREFERENCE_FIELDS = {
   [SELECTED_PLATFORM_KEY]: "platform",
   [APPEARANCE_KEY]: "appearance",
   [COLLAPSED_SETTINGS_SECTIONS_KEY]: "collapsedSections",
+  [PLATFORM_SWITCH_KEY]: "platformSwitch",
 } as const satisfies Record<string, keyof UiPreferences>;

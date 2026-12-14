@@ -13,7 +13,11 @@ import {
   useCollapsedSettingsSections,
 } from "./collapsedSettingsSections";
 import { SettingsGroup, SettingsSearchBox, SettingsSection } from "./settingsControls";
-import { buildSettingsRegistry, type SettingsChangeOptions } from "./settingsRegistry";
+import {
+  buildSettingsRegistry,
+  type PlatformSwitchSetting,
+  type SettingsChangeOptions,
+} from "./settingsRegistry";
 import { filterSettingsTree } from "./settingsSearch";
 import { usePopupRuntime, useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
@@ -47,6 +51,7 @@ export function SettingsView({
   focusGroupId,
   onOpenGames,
   showSubscriptionChoice,
+  platformSwitch,
   version,
 }: {
   suggestions: Record<Platform, GameItem[]>;
@@ -75,6 +80,9 @@ export function SettingsView({
   onOpenGames?(platform: Platform): void;
   // Per platform, whether its campaigns include a subscription reward.
   showSubscriptionChoice?: Partial<Record<Platform, boolean>>;
+  // Set only where the sidebar has an account block: the "Show the platform
+  // switch" preference, which only means something there.
+  platformSwitch?: PlatformSwitchSetting;
   // The extension version, shown with the project links in the About section.
   version?: string;
 }) {
@@ -188,6 +196,7 @@ export function SettingsView({
         onOpenGames,
         showSubscriptionChoice,
         hostCapabilities,
+        ...(platformSwitch ? { platformSwitch } : {}),
         ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
       }),
     [
@@ -202,6 +211,7 @@ export function SettingsView({
       onOpenGames,
       showSubscriptionChoice,
       hostCapabilities,
+      platformSwitch,
       hostManagedNotificationFields,
     ],
   );

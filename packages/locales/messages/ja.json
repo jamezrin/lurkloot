@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "視聴は一時停止中です。トグルでドロップのファームを再開できます。"
   },
+  "platformSwitchTitle": {
+    "message": "Twitch と Kick の切り替えを表示"
+  },
+  "platformSwitchDescription": {
+    "message": "アカウントメニューに加えて、Twitch と Kick の切り替えをサイドバーの上部にも表示します。"
+  },
   "hideTipsTitle": {
     "message": "ヒントを非表示"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch エクステンション"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。それぞれをオンにすると、それらの報酬もファームできます。"
+    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。プロバイダーを有効にするには、設定 → Twitch 拡張機能を開いてください。オンにしたエクステンションだけがサイドバーに残ります。"
   },
   "tourKickProgressTitle": {
     "message": "Kick のレベル"

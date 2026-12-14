@@ -63,6 +63,24 @@ docker compose pull && docker compose up -d
 
 Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept.
 
+## Choosing a version
+
+The part after the colon in the image name, the tag, decides which version you get:
+
+| Tag | What you get |
+| --- | --- |
+| `latest` or `main` | The newest release. Use this unless you have a reason not to. |
+| `v2` | The newest 2.x release. It never moves to version 3. |
+| `v2.0` | The newest 2.0.x release, so only fixes. |
+| `v2.0.0` | That release, and nothing newer. |
+| `latest-rc` | The newest release candidate: the next release while it is still being tested. |
+| `v2.0.0-rc` | The candidate for that release. |
+| `develop` | The newest development build. It changes often and can break. |
+
+With Compose, change the tag in the `image:` line of `compose.yaml`, then update as above.
+
+Tags without the `v`, such as `1.25.0`, `1.25` and `1`, stop at version 1.25. If you use one, switch to `latest` or to a tag from the table to keep getting updates.
+
 ## More than one account
 
 Run one container per account, each with its own data folder (and its own port, for `serve`).

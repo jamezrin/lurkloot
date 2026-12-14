@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "시청이 일시 중지되었습니다. 토글하여 드롭 파밍을 재개하세요."
   },
+  "platformSwitchTitle": {
+    "message": "Twitch 및 Kick 전환 표시"
+  },
+  "platformSwitchDescription": {
+    "message": "계정 메뉴와 함께 사이드바 상단에도 Twitch와 Kick 전환을 표시합니다."
+  },
   "hideTipsTitle": {
     "message": "팁 숨기기"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch 익스텐션"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel처럼 일부 게임은 Twitch 익스텐션을 통해 보상을 줍니다. 각각을 켜면 이런 보상도 파밍할 수 있습니다."
+    "message": "NoPixel처럼 일부 게임은 Twitch 익스텐션을 통해 보상을 줍니다. 설정 → Twitch 확장 프로그램에서 프로바이더를 켜세요. 켜 둔 것만 사이드바에 남습니다."
   },
   "tourKickProgressTitle": {
     "message": "Kick 레벨"

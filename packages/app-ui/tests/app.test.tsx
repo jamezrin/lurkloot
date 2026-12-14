@@ -237,9 +237,10 @@ describe("app over the control plane", () => {
   it("shows no extension-only control anywhere", async () => {
     const { container } = await mountApp();
 
-    // The rail includes Twitch Extension providers and Accounts.
-    expect(container.querySelector('[data-rail-group="navExtensions"]')).not.toBeNull();
-    expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
+    // The rail lists a Twitch Extension provider once it is switched on, and
+    // the fixture has none on, so no Extensions group yet. Accounts is there.
+    expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
+    expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
     // Fortnite is retired: its extension is gone from Twitch.
     expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
     expect(container.querySelector("[data-account-switcher]")).not.toBeNull();
@@ -309,10 +310,13 @@ describe("app over the control plane", () => {
     await vi.waitFor(() => expect(sessions()).toHaveLength(0));
   });
 
-  it("enables NoPixelV from its provider view through the control plane", async () => {
+  it("enables NoPixelV in Settings through the control plane, then lists it", async () => {
     const { container, client } = await mountApp();
-    await click(container.querySelector('button[data-view="nopixel"]'));
-    const toggle = () => container.querySelector('[role="switch"][aria-label="NoPixelV"]');
+    await click(container.querySelector('button[data-view="settings"]'));
+    const toggle = () =>
+      container.querySelector(
+        '[id="settings-section-twitch.extensions"] [role="switch"][aria-label="NoPixelV"]',
+      );
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("false"));
     await click(toggle());
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("true"));
@@ -321,6 +325,9 @@ describe("app over the control plane", () => {
       path: "/v1/session/messages",
       body: { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true },
     });
+    await vi.waitFor(() =>
+      expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull(),
+    );
   });
 
   it("saves a Discord webhook and sends a test message through the control plane", async () => {

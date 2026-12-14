@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Visione in pausa. Attiva l’interruttore per riprendere il farming dei drop."
   },
+  "platformSwitchTitle": {
+    "message": "Mostra il selettore Twitch e Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Mantiene il selettore tra Twitch e Kick anche in cima alla barra laterale, oltre al menu dell'account."
+  },
   "hideTipsTitle": {
     "message": "Nascondi suggerimenti"
   },
@@ -420,7 +426,7 @@
     "message": "Estensioni Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Alcuni giochi distribuiscono ricompense tramite le Estensioni Twitch, come NoPixel. Attiva ciascuna per farmare anche quelle."
+    "message": "Alcuni giochi distribuiscono ricompense tramite le Estensioni Twitch, come NoPixel. Attiva i provider in Impostazioni → Estensioni Twitch. Restano nella barra laterale solo quelle che attivi."
   },
   "tourKickProgressTitle": {
     "message": "Il tuo livello Kick"

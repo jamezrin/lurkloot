@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Watching paused. Toggle to resume drop farming."
   },
+  "platformSwitchTitle": {
+    "message": "Show the Twitch and Kick switch"
+  },
+  "platformSwitchDescription": {
+    "message": "Keep the switch between Twitch and Kick at the top of the sidebar, as well as in the account menu."
+  },
   "hideTipsTitle": {
     "message": "Hide tips"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch Extensions"
   },
   "tourExtensionsBody": {
-    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Switch each one on to farm those too."
+    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Turn providers on in Settings → Twitch extensions. Only the ones you switch on stay in the sidebar."
   },
   "tourKickProgressTitle": {
     "message": "Your Kick level"

@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "İzleme duraklatıldı. Devam etmek için tekrar başlatın."
   },
+  "platformSwitchTitle": {
+    "message": "Twitch ve Kick geçişini göster"
+  },
+  "platformSwitchDescription": {
+    "message": "Twitch ve Kick arasındaki geçişi hesap menüsünün yanı sıra kenar çubuğunun üstünde de gösterir."
+  },
   "hideTipsTitle": {
     "message": "İpuçlarını gizle"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch Eklentileri"
   },
   "tourExtensionsBody": {
-    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Bunları da farmlamak için her birini aç."
+    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Sağlayıcıları Ayarlar → Twitch uzantıları bölümünden açın. Kenar çubuğunda yalnızca açtıklarınız kalır."
   },
   "tourKickProgressTitle": {
     "message": "Kick seviyen"

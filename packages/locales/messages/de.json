@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Schauen pausiert. Schalter aktivieren, um Drop-Farming fortzusetzen."
   },
+  "platformSwitchTitle": {
+    "message": "Umschalter für Twitch und Kick anzeigen"
+  },
+  "platformSwitchDescription": {
+    "message": "Zeigt den Umschalter zwischen Twitch und Kick zusätzlich zum Kontomenü oben in der Seitenleiste."
+  },
   "hideTipsTitle": {
     "message": "Tipps ausblenden"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch-Erweiterungen"
   },
   "tourExtensionsBody": {
-    "message": "Manche Spiele verteilen Belohnungen über Twitch-Erweiterungen, etwa NoPixel. Aktiviere eine davon, um auch diese Belohnungen zu farmen."
+    "message": "Manche Spiele verteilen Belohnungen über Twitch-Erweiterungen, etwa NoPixel. Aktiviere die Anbieter unter Einstellungen → Twitch-Erweiterungen. Nur die, die du aktivierst, bleiben in der Seitenleiste."
   },
   "tourKickProgressTitle": {
     "message": "Dein Kick-Level"

@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Oglądanie wstrzymane. Przełącz, aby wznowić farmienie dropów."
   },
+  "platformSwitchTitle": {
+    "message": "Pokaż przełącznik Twitch i Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Pozostaw przełącznik między Twitch i Kick także u góry panelu bocznego, obok menu konta."
+  },
   "hideTipsTitle": {
     "message": "Ukryj wskazówki"
   },
@@ -420,7 +426,7 @@
     "message": "Rozszerzenia Twitcha"
   },
   "tourExtensionsBody": {
-    "message": "Niektóre gry, jak NoPixel, rozdają nagrody przez rozszerzenia Twitcha. Włącz każde z nich, aby farmić także te nagrody."
+    "message": "Niektóre gry, jak NoPixel, rozdają nagrody przez rozszerzenia Twitcha. Włącz dostawców w Ustawienia → Rozszerzenia Twitch. W panelu bocznym zostaną tylko te, które włączysz."
   },
   "tourKickProgressTitle": {
     "message": "Twój poziom na Kicku"

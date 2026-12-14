@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Просмотр приостановлен. Включите переключатель, чтобы продолжить фарм drops."
   },
+  "platformSwitchTitle": {
+    "message": "Показывать переключатель Twitch и Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Показывает переключатель между Twitch и Kick также вверху боковой панели, а не только в меню аккаунта."
+  },
   "hideTipsTitle": {
     "message": "Скрыть советы"
   },
@@ -420,7 +426,7 @@
     "message": "Расширения Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Некоторые игры выдают награды через расширения Twitch, например NoPixel. Включите каждое, чтобы фармить и эти награды."
+    "message": "Некоторые игры выдают награды через расширения Twitch, например NoPixel. Включите провайдеров в Настройки → Расширения Twitch. На боковой панели останутся только те, которые вы включите."
   },
   "tourKickProgressTitle": {
     "message": "Ваш уровень на Kick"

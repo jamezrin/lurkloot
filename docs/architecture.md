@@ -1024,8 +1024,8 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   preferences after authentication and before mounting the frame. A failed load shows a
   notice and uses defaults while allowing future saves. Only desktop defaults to an expanded
   sidebar at every width. The access token stays in session storage.
-  The version 1 document stores `sidebar`, `language`, `platform`, `appearance` and
-  `collapsedSections` as native JSON values. The server validates edits, serializes writes
+  The version 1 document stores `sidebar`, `language`, `platform`, `appearance`,
+  `collapsedSections` and `platformSwitch` as native JSON values. The server validates edits, serializes writes
   and merges individual theme and section fields. It omits unknown keys from responses,
   preserves them on disk and refuses to overwrite a newer document version.
 - **Sidecar.** The whole executable folder ships as the app's `sidecar/` resource, not as a
@@ -1084,7 +1084,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
   the session bus (`tray.rs`), checked at start and again on each close; without one, closing
   the window quits instead. A second launch
-  focuses the running window (the single-instance plugin).
+  focuses the running window (the single-instance plugin). On macOS the Dock icon shows only while
+  a window is open (`dock.rs`): every path that shows or hides a window records it with
+  `set_window_open`, and the app's activation policy follows.
 - **Updates (#1028).** `updates.rs` and `tauri-plugin-updater`, from Rust only: no capability gives
   the page its commands.
   - **Checks:** a found update is announced, never installed. The tray item and the window get
@@ -2321,7 +2323,11 @@ The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. T
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
 the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry and of the
-platform switch, since picking an account picks its platform. It reads the
+platform switch, since picking an account picks its platform. The user can keep the platform
+switch as well: General → Appearance offers **Show the Twitch and Kick switch** only in a frame
+with `accountsView`. It is a UI preference (`PLATFORM_SWITCH_KEY`, `platformSwitch` in the
+preferences document), off by default, read by `usePlatformSwitchPreference` and passed to
+`WorkspaceRail` as `platformSwitch`. It reads the
 sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
 uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
 platform, and "Manage accounts", which opens the view. A platform has one account today; a second

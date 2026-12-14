@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Menonton dijeda. Aktifkan untuk melanjutkan farming drop."
   },
+  "platformSwitchTitle": {
+    "message": "Tampilkan pengalih Twitch dan Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Pertahankan juga pengalih antara Twitch dan Kick di bagian atas bilah sisi, selain di menu akun."
+  },
   "hideTipsTitle": {
     "message": "Sembunyikan tips"
   },
@@ -420,7 +426,7 @@
     "message": "Ekstensi Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan masing-masing untuk memfarm hadiah itu juga."
+    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan penyedia di Pengaturan → Ekstensi Twitch. Hanya yang kamu aktifkan yang tetap ada di bilah sisi."
   },
   "tourKickProgressTitle": {
     "message": "Level Kick Anda"
