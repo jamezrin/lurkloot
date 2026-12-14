@@ -7,6 +7,7 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -1224,6 +1225,22 @@ describe("settings commands", () => {
     expect(refused(["config", "export", "--out", configPath])).toMatch(
       /--out must not be the active config file/,
     );
+  });
+
+  it("refuses to export over a hard link to the active config file", () => {
+    write({});
+    const before = readFileSync(configPath, "utf8");
+    const link = join(dir, "link.json");
+    linkSync(configPath, link);
+    expect(refused(["config", "export", "--out", link])).toMatch(
+      /--out must not be the active config file/,
+    );
+    expect(readFileSync(configPath, "utf8")).toBe(before);
+    // Another file that exists is replaced, also one with the same content.
+    const copy = join(dir, "copy.json");
+    writeFileSync(copy, before, "utf8");
+    run(["config", "export", "--out", copy]);
+    expect(JSON.parse(readFileSync(copy, "utf8"))).toHaveProperty("kind");
   });
 
   it.skipIf(process.platform === "win32")(
