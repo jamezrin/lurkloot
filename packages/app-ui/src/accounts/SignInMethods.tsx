@@ -52,8 +52,9 @@ export function SignInMethods({
   target: SignInFor;
   // The device login this one may have under way already.
   pending: DeviceLoginView | null;
-  // The user has started one, whose `onDone` may take minutes.
-  onSubmit?(): void;
+  // The user has started one, which may take minutes. Its end goes to what this
+  // returns instead of to `onDone`, so that each is told from the others.
+  onSubmit?(): OnDone;
   onDone: OnDone;
 }): React.ReactElement {
   const t = useT();
@@ -157,7 +158,7 @@ function ImportCredentials({
 }: {
   api: AuthApi;
   target: SignInTarget;
-  onSubmit?(): void;
+  onSubmit?(): OnDone;
   onDone: OnDone;
 }): React.ReactElement {
   const t = useT();
@@ -170,9 +171,9 @@ function ImportCredentials({
   const importFile = async (file: File) => {
     setBusy(true);
     setNotice(undefined);
-    onSubmit?.();
+    const finish = onSubmit?.() ?? onDone;
     try {
-      onDone(await api.importCredentials(target, await readCredentialsFile(file)), true);
+      finish(await api.importCredentials(target, await readCredentialsFile(file)), true);
     } catch (error) {
       setNotice(failed(error));
     } finally {
@@ -239,7 +240,7 @@ function BrowserLogin({
 }: {
   api: AuthApi;
   target: SignInTarget;
-  onSubmit?(): void;
+  onSubmit?(): OnDone;
   onDone: OnDone;
 }): React.ReactElement {
   const t = useT();
@@ -253,6 +254,8 @@ function BrowserLogin({
   const [notice, setNotice] = useState<Notice | undefined>();
   const failed = useFailure(api, target);
   const { accountId } = target;
+  // Where the end of the sign-in in the window goes.
+  const finishWindow = useRef<OnDone | undefined>(undefined);
 
   // The window says who signed in, but not to which account: its sign-in is
   // serve's to place. The list tells, by the name.
@@ -269,7 +272,7 @@ function BrowserLogin({
         ?? ofTwitch.at(-1);
       if (!account) return;
       const known = before.some(({ id, placeholder }) => id === account.id && !placeholder);
-      onDone(
+      (finishWindow.current ?? onDone)(
         {
           platform: "twitch",
           accountId: account.id,
@@ -312,7 +315,7 @@ function BrowserLogin({
   // system browser, where the address can be copied.
   const openLink = async (inWindow: boolean) => {
     setNotice(undefined);
-    if (inWindow) onSubmit?.();
+    if (inWindow) finishWindow.current = onSubmit?.();
     try {
       const link = await api.browserLoginLink();
       openHttpsLink(
@@ -337,9 +340,9 @@ function BrowserLogin({
     if (!address) return;
     setBusy(true);
     setNotice(undefined);
-    onSubmit?.();
+    const finish = onSubmit?.() ?? onDone;
     try {
-      onDone(await api.completeBrowserLogin(target, address), false);
+      finish(await api.completeBrowserLogin(target, address), false);
     } catch (error) {
       setNotice(failed(error));
     } finally {
@@ -509,7 +512,7 @@ export function DeviceLoginFlow({
   target: SignInTarget;
   // The newest one known, whoever started it.
   initial?: DeviceLoginView | null;
-  onSubmit?(): void;
+  onSubmit?(): OnDone;
   onDone: OnDone;
   phoneOnly?: boolean;
 }): React.ReactElement {
@@ -525,6 +528,8 @@ export function DeviceLoginFlow({
   // Bumped with each login shown, so a poll sent before cannot bring back an
   // older one, or one that was cancelled.
   const pollGeneration = useRef(0);
+  // Where the end of the one started here goes.
+  const finish = useRef<OnDone | undefined>(undefined);
   const show = useCallback((next: DeviceLoginView | null) => {
     pollGeneration.current += 1;
     if (next) newest.current = Date.parse(next.startedAt);
@@ -536,7 +541,9 @@ export function DeviceLoginFlow({
   // list may still have what was cancelled here as pending.
   useEffect(() => {
     if (!initial || isDeviceLoginFinished(initial)) return;
-    if (Date.parse(initial.startedAt) > newest.current) show(initial);
+    if (Date.parse(initial.startedAt) <= newest.current) return;
+    finish.current = undefined;
+    show(initial);
   }, [initial, show]);
 
   const pending = Boolean(login && !isDeviceLoginFinished(login));
@@ -549,7 +556,8 @@ export function DeviceLoginFlow({
         (answer) => {
           if (cancelled || generation !== pollGeneration.current) return;
           show(answer.deviceLogin);
-          if (answer.deviceLogin?.result) onDone(answer.deviceLogin.result, false);
+          if (answer.deviceLogin?.result)
+            (finish.current ?? onDone)(answer.deviceLogin.result, false);
         },
         // Only a missed poll, which the next one makes up for, unless the account
         // is gone.
@@ -567,9 +575,10 @@ export function DeviceLoginFlow({
   const start = async () => {
     setBusy(true);
     setNotice(undefined);
-    onSubmit?.();
+    const submitted = onSubmit?.();
     try {
       show((await api.startDeviceLogin(target)).deviceLogin);
+      finish.current = submitted;
     } catch (error) {
       setNotice(failed(error));
     } finally {

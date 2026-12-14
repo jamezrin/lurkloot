@@ -65,7 +65,7 @@ function withDeviceLogin(
 export interface SwitchedAll {
   enabled: boolean;
   busy: boolean;
-  // The ids of the accounts it could not change.
+  // The ids of the accounts it could not change, as long as the list agrees.
   failed: readonly string[];
   // Why serve did not do it at all.
   error?: unknown;
@@ -82,7 +82,13 @@ export function createAuthApi(client: ControlPlaneClient) {
   let newest = 0;
   // Device logins started or cancelled here. `asOf` is the last list asked for
   // before that was answered: it, and any older one, may still say otherwise.
-  const deviceLogins = new Map<string, { login: DeviceLoginView | null; asOf: number }>();
+  // `sent` orders them, as a start may be answered after the cancel that followed.
+  const deviceLogins = new Map<
+    string,
+    { login: DeviceLoginView | null; asOf: number; sent: number }
+  >();
+  let changesSent = 0;
+  let changesOpen = 0;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
@@ -101,18 +107,38 @@ export function createAuthApi(client: ControlPlaneClient) {
     if (request > newest) {
       newest = request;
       known = answer;
+      // No older list counts from here on, and no older change is to come.
+      if (changesOpen === 0)
+        for (const [key, { asOf }] of deviceLogins) if (asOf < request) deviceLogins.delete(key);
+      dropSwitched(answer.accounts);
       notify();
     }
-    return answer;
+    // For one that was overtaken, the newer list.
+    return known ?? answer;
+  };
+
+  // Leaves only the accounts that are still not as they were to be. The list says
+  // so whoever changed them, and in whatever order the answers came.
+  const dropSwitched = (listed: readonly AccountView[]): void => {
+    if (!switched || switched.busy || switched.failed.length === 0) return;
+    const { enabled } = switched;
+    const failed = switched.failed.filter((id) =>
+      listed.some((account) => account.id === id && account.enabled !== enabled),
+    );
+    if (failed.length < switched.failed.length)
+      switched = failed.length > 0 ? { ...switched, failed } : undefined;
   };
 
   const changedDeviceLogin = async <Answer extends DeviceLoginAnswer>(
     target: SignInTarget,
     answering: Promise<Answer>,
   ): Promise<Answer> => {
-    const answer = await answering;
+    const sent = ++changesSent;
+    changesOpen += 1;
+    const answer = await answering.finally(() => (changesOpen -= 1));
     const key = targetKey(target);
-    deviceLogins.set(key, { login: answer.deviceLogin, asOf: requested });
+    if (sent < (deviceLogins.get(key)?.sent ?? 0)) return answer;
+    deviceLogins.set(key, { login: answer.deviceLogin, asOf: requested, sent });
     if (known) {
       known = withDeviceLogin(known, key, answer.deviceLogin);
       notify();
@@ -133,12 +159,13 @@ export function createAuthApi(client: ControlPlaneClient) {
       problem = { error };
     }
     // Before it counts as done, or what is on screen is still of before.
-    await accounts().catch(() => {});
+    const listed = await accounts().catch(() => undefined);
     switching = undefined;
     switched =
       failed.length > 0 || "error" in problem
         ? { enabled, busy: false, failed, ...problem }
         : undefined;
+    if (listed) dropSwitched(listed.accounts);
     notify();
   };
 
@@ -218,11 +245,6 @@ export function createAuthApi(client: ControlPlaneClient) {
         platform,
         enabled,
       } satisfies RuntimeMessage);
-      // That it could not be changed is over.
-      if (!switched?.failed.includes(id)) return;
-      const failed = switched.failed.filter((each) => each !== id);
-      switched = failed.length > 0 ? { ...switched, failed } : undefined;
-      notify();
     },
     // Pause all, or Resume all. serve switches the accounts one after another, so
     // this can take minutes. Until then a second call sends nothing. It never

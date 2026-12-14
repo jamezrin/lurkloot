@@ -86,6 +86,29 @@ describe("a device login under way", () => {
     await api.accounts();
     expect(loginIn(api)?.status).toBe("pending");
   });
+
+  it("is not brought back by a start that is answered after it was cancelled", async () => {
+    const client = fixtureClient();
+    const api = createAuthApi(client);
+    const { request } = client;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    client.request = (async (method: "POST", path: string, body?: unknown) => {
+      const answer = structuredClone(await request(method, path, body));
+      if (method === "POST") await held;
+      return answer;
+    }) as typeof client.request;
+    const starting = api.startDeviceLogin(target);
+    // The row was opened again, and has it from the list.
+    await api.accounts();
+    expect(loginIn(api)?.status).toBe("pending");
+    await api.cancelDeviceLogin(target);
+    // Nor when a list was read in between.
+    await api.accounts();
+    release();
+    await starting;
+    expect(loginIn(api)?.status).toBe("cancelled");
+  });
 });
 
 describe("pausing and resuming every account", () => {
@@ -139,8 +162,13 @@ describe("pausing and resuming every account", () => {
     await fail(["twitch", "kick"]);
     expect(api.switchedAll()).toEqual({ enabled: false, busy: false, failed: ["twitch", "kick"] });
     listener.mockClear();
-    // Switched by itself since.
+    // Switched by itself since, as the next list says.
     await api.setEnabled({ id: "kick", platform: "kick" }, false);
+    await api.accounts();
+    expect(api.switchedAll()?.failed).toEqual(["twitch"]);
+    // It is not brought back once the account is on again.
+    await api.setEnabled({ id: "kick", platform: "kick" }, true);
+    await api.accounts();
     expect(api.switchedAll()?.failed).toEqual(["twitch"]);
     expect(listener).toHaveBeenCalled();
     api.dismissSwitchedAll();
@@ -148,6 +176,23 @@ describe("pausing and resuming every account", () => {
     await fail(["kick"]);
     void api.switchAll(false);
     expect(api.switchedAll()).toEqual({ enabled: false, busy: true, failed: [] });
+  });
+
+  it("goes by the list for what still failed, not by the order of the answers", async () => {
+    const { api, answer } = holding();
+    await api.accounts();
+    // Changed by hand while it worked.
+    const overtaken = api.switchAll(false);
+    await api.setEnabled({ id: "kick", platform: "kick" }, false);
+    answer({ changed: [], failed: ["kick"] });
+    await overtaken;
+    expect(api.switchedAll()).toBeUndefined();
+    // Switched on, and on still: an older change does not hide that.
+    const done = api.switchAll(false);
+    await api.setEnabled({ id: "kick", platform: "kick" }, true);
+    answer({ changed: [], failed: ["kick"] });
+    await done;
+    expect(api.switchedAll()?.failed).toEqual(["kick"]);
   });
 
   it("keeps why serve did not do it, and can be asked again", async () => {

@@ -710,7 +710,7 @@ describe("removing an account", () => {
     await click(confirm("kick")!.querySelector("[data-account-remove-yes]"));
     await vi.waitFor(() => expect(rows()).toEqual(["twitch", "twitch-2"]));
     const left = () => container.querySelector("[data-accounts-left]");
-    expect(left()?.textContent).toBe("accountRemoveIncomplete:fixture_viewer");
+    expect(left()?.textContent).toBe("accountRemoveIncomplete:fixture_viewer (Kick)");
     expect(left()?.getAttribute("role")).toBe("alert");
     await act(async () => void (await api.accounts()));
     expect(left()).not.toBeNull();
@@ -919,6 +919,16 @@ describe("signing in to a platform that has no account", () => {
     await openRow("twitch");
     await openRow("twitch");
     await finish();
+    expect(isOpen("kick-2")).toBe(false);
+  });
+
+  it("is not taken for a sign-in that was started later", async () => {
+    const { submit, finish } = await importSlowly();
+    await submit();
+    await openRow("twitch");
+    await click(methodsFor("kick").querySelector("[data-device-login-start]"));
+    await finish();
+    expect(isOpen("twitch")).toBe(true);
     expect(isOpen("kick-2")).toBe(false);
   });
 

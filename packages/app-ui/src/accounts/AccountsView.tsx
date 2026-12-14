@@ -68,10 +68,8 @@ export function AccountsView({
     );
     return waiting && { id: waiting.id, panel: "signIn" };
   });
-  // Counts what the user has opened and closed, and what it was at when a sign-in
-  // that adds an account was sent.
+  // Counts what the user has opened and closed.
   const choices = useRef(0);
-  const choicesAtSubmit = useRef<Record<Platform, number>>({ twitch: 0, kick: 0 });
   const choose = (next: OpenRow | undefined) => {
     choices.current += 1;
     setOpen(next);
@@ -127,8 +125,9 @@ export function AccountsView({
       ?.focus();
   });
 
-  // `added` is the platform whose sign-in was to add an account.
-  const onSignedIn = async (result: SignInAnswer, imported: boolean, added?: Platform) => {
+  // `chosenBefore` is what `choices` was at when a sign-in that adds an account was
+  // sent.
+  const onSignedIn = async (result: SignInAnswer, imported: boolean, chosenBefore?: number) => {
     const { accountId: id, login } = result;
     const replacedCheck = api.latest().find((account) => account.id === id)?.auth.checkedAt;
     await onChanged();
@@ -143,7 +142,7 @@ export function AccountsView({
     // The row of an account that was signed in to is open already, unless the user
     // has closed it. A new one opens only if nothing was opened or closed since, and
     // not over another sign-in or question.
-    if (added && choices.current === choicesAtSubmit.current[added])
+    if (choices.current === chosenBefore)
       setOpen((now) => (!now || now.panel === "details" ? { id, panel: "details" } : now));
   };
 
@@ -188,9 +187,11 @@ export function AccountsView({
                 target={{ kind: "add", platform, options: {} }}
                 pending={deviceLogins[platform]}
                 onSubmit={() => {
-                  choicesAtSubmit.current[platform] = choices.current;
+                  const chosenBefore = choices.current;
+                  return (result, imported) => void onSignedIn(result, imported, chosenBefore);
                 }}
-                onDone={(result, imported) => void onSignedIn(result, imported, platform)}
+                // One that was under way when the page opened.
+                onDone={(result, imported) => void onSignedIn(result, imported, 0)}
               />
             </div>
           )}
@@ -291,9 +292,7 @@ function Leftovers({ api }: { api: AuthApi }): React.ReactElement | null {
   return (
     <PageAlert data-accounts-left onDismiss={api.dismissLeftovers}>
       {accounts.map((account) => (
-        <p key={account.id}>
-          {t("accountRemoveIncomplete", accountName(accountEntry(account), t))}
-        </p>
+        <p key={account.id}>{t("accountRemoveIncomplete", namedInFull(account, t))}</p>
       ))}
     </PageAlert>
   );
