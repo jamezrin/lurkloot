@@ -169,12 +169,13 @@ describe("an account shown without being chosen", () => {
     expect(viewed.shown(all)).toBe(twitch2);
   });
 
-  it("is not a choice the user made on the other platform before", async () => {
+  it("gives way to the account that the one now chosen repeats", async () => {
     const viewed = await loadViewedAccounts(memoryStore(), all);
-    viewed.choose(kick);
-    viewed.shown(all);
-    // What they choose now repeats another account, which shows in its place.
     viewed.choose(twitch2);
+    expect(viewed.shown([noTwitch, kick])).toBe(kick);
+    viewed.choose(account("twitch-3"));
+    viewed.choose(twitch2);
+    // What they choose now repeats another account, which shows in its place.
     const repeating = { ...twitch2, repeats: "twitch", running: false };
     expect(viewed.shown([twitch, repeating, kick])).toBe(twitch);
   });

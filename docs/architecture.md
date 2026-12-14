@@ -2799,13 +2799,24 @@ platform, and "Manage accounts", which opens the view.
 
 A host whose platforms can have several accounts passes the one it shows as
 `PopupWindowFrame.selection` (`key` and `platform`). The popup then shows that platform, stores no
-platform of its own, and hands a pick of the other one to `onPlatformChange`. When `selection`
-changes to an account the snapshot is not of, the popup drops what it holds of the last one:
-activity, sessions, the diagnostics request, an armed Clear, picks and presses under way. The view
+platform of its own, and hands a pick of the other one to `onPlatformChange`. Two things can change,
+and each takes its own state with it:
+
+- **What is on screen** (every change of `selection.key`, also to the other platform): activity,
+  sessions, the diagnostics request, and a Clear, armed or running. A Clear that ends later does
+  nothing unless its account is on screen then (`clearActivityHistory`).
+- **Which account a platform shows** (`startAccountVisit`, when it is not the one last shown there):
+  picks and presses under way. A look at the other platform alone takes none of them back, unless the
+  account was replaced meanwhile. A message keeps the visits of when it was sent, and its late answer
+  or end counts only for the same visit.
+
+When `selection` changes to an account the snapshot is not of, the popup also drops the snapshot. The view
 gives way to a loading line, which also ends the state of its own components. The sidebar and an
 open host view stay. `PopupAdapter.knownSnapshot` is what the host last heard of the new account, so
 one seen before shows at once while the popup asks again. An answer about another account, or one
-without a key from an earlier visit, is left alone (`isForShownAccount`). Edits still saving stay
+without a key from an earlier visit, is left alone (`isForShownAccount`). The first answer of the new
+account brings its settings too, unlike a later poll. One that cannot say what they are now is not the
+first: that of an account with no engine, or one a Twitch Extension's toggle overtook. Edits still saving stay
 queued for the account they were made for. The other platform's account, when the snapshot already
 has it, is the ordinary change of platform. The extension passes no `selection`, and none of this
 runs there. `packages/app-ui/tests/switching.test.tsx` guards it, and `rewardLaneOptimistic.test.tsx`
