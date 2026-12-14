@@ -10,6 +10,7 @@ import {
   isSubscriptionReward,
   isWaitingSubscriptionReward,
   isWatchReward,
+  orderRewardsByRequirement,
 } from "@lurkloot/shared/rewards";
 
 interface TwitchInventory {
@@ -308,7 +309,7 @@ function parseTwitchCampaignSource(source: TwitchCampaignSource): DropCampaign[]
         earnedBenefitIds,
       ),
     );
-    const rewards = parsedRewards.map((reward) => ({
+    const rewards = orderRewardsByRequirement(parsedRewards).map((reward) => ({
       ...reward,
       preconditionsMet: (reward.preconditionRewardIds ?? []).every((id) =>
         parsedRewards.some((candidate) => candidate.id === id && candidate.status === "claimed"),
@@ -522,7 +523,8 @@ export function mergeTwitchCampaignProgress(
       earnedCounts?.get(campaign.id),
     );
     const earnedBenefitIds = new Set(earnedCounts?.get(campaign.id)?.keys() ?? []);
-    const rewards = campaign.rewards.map((reward) => {
+    // Details may be cached from before rewards were ordered on parse.
+    const mergedRewards = campaign.rewards.map((reward) => {
       const progressReward = progress?.rewards.find((item) => item.id === reward.id);
       // A claim never reverts, and the details only report one from this user's
       // own self edge. A progress entry without that edge, as a subscription
@@ -575,6 +577,7 @@ export function mergeTwitchCampaignProgress(
       }
       return merged;
     });
+    const rewards = orderRewardsByRequirement(mergedRewards);
     const allClaimed = rewards.length > 0 && rewards.every((reward) => reward.status === "claimed");
     const status = allClaimed
       ? "completed"

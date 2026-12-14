@@ -68,7 +68,7 @@ If your `config.json` is from an older version, you do not need to change it. It
 }
 ```
 
-The examples in this guide are for a file with `accounts`. To use one in an older file, put what it has in `twitch` or `kick` into the one of the same name under `platform`. Six settings go straight under `settings` instead: `autoClaim`, `priorityMode`, `preferKnownChannels`, `skipUnfinishableRewards`, `deadlineSafetyMarginMinutes` and `twitchExtensions`.
+The examples in this guide are for a file with `accounts`. To use one in an older file, put what it has in `twitch` or `kick` into the one of the same name under `platform`. Seven settings go straight under `settings` instead: `autoClaim`, `priorityMode`, `preferKnownChannels`, `completedByRewardFilter`, `skipUnfinishableRewards`, `deadlineSafetyMarginMinutes` and `twitchExtensions`.
 
 Lurkloot moves the settings to `accounts` for you the first time you change something of one account in the app, even just starting or stopping its farming. `lurkloot config import` and `lurkloot auth remove` can do it too. Your old file is first copied to `config.json.bak`, or to `config.json.bak-2` if you already have one. The log says where.
 
