@@ -78,6 +78,12 @@ export function AddAccount({
     };
   }, []);
 
+  // The way to sign in that was used may be far above it.
+  const hereRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (here) hereRef.current?.scrollIntoView({ block: "nearest" });
+  }, [here]);
+
   // The button that was pressed is gone.
   const pressed = useRef(false);
   useLayoutEffect(() => {
@@ -172,7 +178,7 @@ export function AddAccount({
         </div>
       ) : null}
       {here ? (
-        <>
+        <div ref={hereRef} className="space-y-3">
           <p
             role="alert"
             data-add-already-here
@@ -183,7 +189,7 @@ export function AddAccount({
             {DESKTOP_HOST_PROPERTY in window ? null : ` ${t("accountAlreadyHerePrivateWindow")}`}
           </p>
           {here.imported ? <ImportedNote platform={platform} /> : null}
-        </>
+        </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
         {signingIn ? null : (
@@ -225,7 +231,10 @@ function Field({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {/* The control carries the same name itself. */}
-      <span aria-hidden className="w-24 shrink-0 text-label text-zinc-500 dark:text-zinc-400">
+      <span
+        aria-hidden
+        className="w-full shrink-0 text-label text-zinc-500 @[480px]:w-24 dark:text-zinc-400"
+      >
         {label}
       </span>
       {children}

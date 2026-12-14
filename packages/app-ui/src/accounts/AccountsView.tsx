@@ -108,9 +108,9 @@ export function AccountsView({
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
     if (waiting)
       return { ...newForm(), platform: waiting.platform, waitingSince: waiting.startedAt };
-    return viewed.shown(listed)?.placeholder ? newForm() : undefined;
+    return viewed.shown(listed)?.placeholder || accounts.length === 0 ? newForm() : undefined;
   });
-  // Without an account there is nothing else to do here.
+  // Without an account there is nothing else to do here, so it is never closed then.
   if (!form && accounts.length === 0) setForm(newForm());
   const latestForm = useRef<AddForm | undefined>(undefined);
   useLayoutEffect(() => {
@@ -124,12 +124,15 @@ export function AccountsView({
   const addButtonRef = useRef<HTMLButtonElement>(null);
   // Whether the form, or the button that opens it, gets the focus once it is drawn.
   const focusAdding = useRef(form !== undefined);
-  // Not looked for in the page: the button may be drawn in the frame's header.
-  const focusOnAdding = () => {
-    const adding = sectionRef.current?.querySelector<HTMLElement>("[data-add-account]");
-    const choice = adding?.querySelector<HTMLElement>('[aria-pressed="true"]:not(:disabled)');
-    (choice ?? adding ?? addButtonRef.current)?.focus();
-  };
+  const focusOnAdding = () =>
+    // The platform choice of a form that was only just drawn does not know its place
+    // in the group yet, and the first arrow key would then do nothing.
+    queueMicrotask(() => {
+      const adding = sectionRef.current?.querySelector<HTMLElement>("[data-add-account]");
+      const choice = adding?.querySelector<HTMLElement>('[aria-pressed="true"]:not(:disabled)');
+      // Not looked for in the page: the button may be drawn in the frame's header.
+      (choice ?? adding ?? addButtonRef.current)?.focus();
+    });
   const openForm = () => {
     if (form) {
       focusOnAdding();

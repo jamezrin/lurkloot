@@ -117,6 +117,8 @@ describe("the first step", () => {
     await mountPage();
     await click(addButton());
     expect(document.activeElement).toBe(platformOption("twitch"));
+    // The arrow keys go on from there.
+    expect(platformOption("twitch").tabIndex).toBe(0);
     // Pressed again, it only goes back there.
     await click(platformOption("kick"));
     addButton().focus();
@@ -348,6 +350,7 @@ describe("an account that is added", () => {
 
 describe("a user who is here already", () => {
   it("is named in the form, which stays, and nothing else changes", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     const { viewed } = await mountPage();
     await paste(await addTo("twitch"), "as_fixture_viewer");
     await vi.waitFor(() =>
@@ -355,6 +358,8 @@ describe("a user who is here already", () => {
         "accountAlreadyHere:fixture_viewer accountAlreadyHerePrivateWindow",
       ),
     );
+    expect(scrolled.mock.contexts).toEqual([inForm("[data-add-already-here]")!.parentElement]);
+    scrolled.mockRestore();
     expect(viewed.choose).not.toHaveBeenCalled();
     expect(isOpen("twitch")).toBe(false);
     expect(inForm("[data-import-done]")).toBeNull();
@@ -604,6 +609,12 @@ describe("with no account at all", () => {
     expect(addForm().contains(document.activeElement)).toBe(true);
     const { deviceLogins } = await fixtureClient().request<AccountsAnswer>("GET", "/v1/accounts");
     expect(deviceLogins.kick?.status).toBe("cancelled");
+  });
+
+  it("has the focus ready for the arrow keys when it is asked for", async () => {
+    await mountPage({ asked: "add" });
+    expect(document.activeElement).toBe(platformOption("twitch"));
+    expect(platformOption("twitch").tabIndex).toBe(0);
   });
 
   it("is gone once there is one", async () => {
