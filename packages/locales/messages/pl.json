@@ -2654,8 +2654,71 @@
   "accountAdd": {
     "message": "Dodaj konto"
   },
+  "accountAddPlatform": {
+    "message": "Platforma"
+  },
+  "accountAddSettings": {
+    "message": "Ustawienia"
+  },
+  "accountAddDefaults": {
+    "message": "Zacznij od domyślnych ustawień"
+  },
+  "accountAddCopy": {
+    "message": "Kopiuj z: $1"
+  },
+  "accountAddWarning": {
+    "message": "Masz już tu konto $1. $1 może zobaczyć, że Twoje konta farmią z tego samego połączenia, i może podjąć wobec nich kroki. Lurkloot nic nie robi, aby to ukryć."
+  },
+  "accountAlreadyHere": {
+    "message": "Konto $1 jest już tutaj."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Aby dodać inne konto, zaloguj się w prywatnym oknie przeglądarki."
+  },
+  "accountAdded": {
+    "message": "Konto $1 zostało dodane."
+  },
   "accountNeedsYou": {
     "message": "Inne konto wymaga uwagi"
+  },
+  "accountsPauseAll": {
+    "message": "Wstrzymaj wszystkie"
+  },
+  "accountsResumeAll": {
+    "message": "Wznów wszystkie"
+  },
+  "accountsSomeFailed": {
+    "message": "Nie udało się zmienić: $1. Spróbuj ponownie."
+  },
+  "accountViewDrops": {
+    "message": "Zobacz dropy"
+  },
+  "accountSettingsAction": {
+    "message": "Ustawienia konta"
+  },
+  "accountRemove": {
+    "message": "Usuń"
+  },
+  "accountRemoveConfirm": {
+    "message": "Konto $1 zostanie usunięte z Lurkloot wraz z logowaniem, ustawieniami i historią farmienia. Tej operacji nie można cofnąć."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Konto $1 zostało usunięte i wylogowane z Lurkloot, ale część jego danych nie mogła zostać usunięta. Dziennik Lurkloot pokazuje, co pozostało."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 nie przyjmuje już tego logowania, więc to konto przestało farmić. Jego ustawienia i historia są zachowane."
+  },
+  "accountRepeatsDetail": {
+    "message": "To ten sam użytkownik co $1, więc to konto nie farmi. Możesz je usunąć."
+  },
+  "accountOtherUser": {
+    "message": "Zalogowano jako $1, a to nie jest to konto. Nic nie zostało zmienione."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Zalogowano jako ktoś inny, a nie jako to konto. Nic nie zostało zmienione."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot nie mógł sprawdzić, kto się zalogował, więc nic nie zostało zmienione. Spróbuj ponownie."
   },
   "appAccountsIntro": {
     "message": "Zaloguj Lurkloot do Twitcha i Kicka. Logowanie jest zapisywane w prywatnym magazynie Lurkloot na komputerze, na którym działa. Ta strona nigdy nie pokazuje ani nie zapisuje tokenów."

@@ -2654,8 +2654,71 @@
   "accountAdd": {
     "message": "Přidat účet"
   },
+  "accountAddPlatform": {
+    "message": "Platforma"
+  },
+  "accountAddSettings": {
+    "message": "Nastavení"
+  },
+  "accountAddDefaults": {
+    "message": "Začít s výchozím nastavením"
+  },
+  "accountAddCopy": {
+    "message": "Kopírovat z: $1"
+  },
+  "accountAddWarning": {
+    "message": "Už tu máte účet na $1. $1 může vidět, že vaše účty farmí ze stejného připojení, a může proti nim zakročit. Lurkloot nic nedělá, aby to skryl."
+  },
+  "accountAlreadyHere": {
+    "message": "Účet $1 tu už je."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Chcete-li přidat jiný účet, přihlaste se v okně soukromého prohlížení."
+  },
+  "accountAdded": {
+    "message": "Účet $1 byl přidán."
+  },
   "accountNeedsYou": {
     "message": "Jiný účet vyžaduje vaši pozornost"
+  },
+  "accountsPauseAll": {
+    "message": "Pozastavit vše"
+  },
+  "accountsResumeAll": {
+    "message": "Obnovit vše"
+  },
+  "accountsSomeFailed": {
+    "message": "Nepodařilo se změnit: $1. Zkuste to znovu."
+  },
+  "accountViewDrops": {
+    "message": "Zobrazit drops"
+  },
+  "accountSettingsAction": {
+    "message": "Nastavení účtu"
+  },
+  "accountRemove": {
+    "message": "Odebrat"
+  },
+  "accountRemoveConfirm": {
+    "message": "Účet $1 bude odebrán z Lurkloot i s přihlášením, nastavením a historií farmení. Nelze to vrátit zpět."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Účet $1 byl odebrán a odhlášen z Lurkloot, ale některá jeho data se nepodařilo smazat. Záznam v Lurkloot ukazuje, co zůstalo."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 už toto přihlášení nepřijímá, takže tento účet přestal farmit. Jeho nastavení a historie se zachovají."
+  },
+  "accountRepeatsDetail": {
+    "message": "Jde o stejného uživatele jako $1, takže tento účet nefarmí. Můžete ho odebrat."
+  },
+  "accountOtherUser": {
+    "message": "Přihlásili jste se jako $1, což není tento účet. Nic se nezměnilo."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Přihlásili jste se jako někdo jiný, ne jako tento účet. Nic se nezměnilo."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot nemohl ověřit, kdo se přihlásil, takže se nic nezměnilo. Zkuste to znovu."
   },
   "appAccountsIntro": {
     "message": "Přihlaste Lurkloot k Twitchi a Kicku. Vaše přihlášení se ukládá do soukromého úložiště Lurkloot na počítači, kde běží. Tato stránka nikdy token nezobrazuje ani neukládá."

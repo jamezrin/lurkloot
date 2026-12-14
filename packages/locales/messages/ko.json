@@ -2654,8 +2654,71 @@
   "accountAdd": {
     "message": "계정 추가"
   },
+  "accountAddPlatform": {
+    "message": "플랫폼"
+  },
+  "accountAddSettings": {
+    "message": "설정"
+  },
+  "accountAddDefaults": {
+    "message": "기본 설정으로 시작"
+  },
+  "accountAddCopy": {
+    "message": "$1에서 복사"
+  },
+  "accountAddWarning": {
+    "message": "여기에 이미 $1 계정이 있습니다. 계정들이 같은 연결에서 파밍하고 있다는 것을 $1 측에서 알 수 있으며, 이들에 대해 조치를 취할 수도 있습니다. Lurkloot는 이를 숨기기 위해 아무것도 하지 않습니다."
+  },
+  "accountAlreadyHere": {
+    "message": "$1 계정은 이미 추가되어 있습니다."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "다른 계정을 추가하려면 비공개 브라우저 창에서 로그인하세요."
+  },
+  "accountAdded": {
+    "message": "$1 계정이 추가되었습니다."
+  },
   "accountNeedsYou": {
     "message": "다른 계정을 확인해 주세요"
+  },
+  "accountsPauseAll": {
+    "message": "모두 일시 중지"
+  },
+  "accountsResumeAll": {
+    "message": "모두 재개"
+  },
+  "accountsSomeFailed": {
+    "message": "변경하지 못했습니다: $1. 다시 시도하세요."
+  },
+  "accountViewDrops": {
+    "message": "Drops 보기"
+  },
+  "accountSettingsAction": {
+    "message": "계정 설정"
+  },
+  "accountRemove": {
+    "message": "제거"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 계정은 로그인, 설정, 파밍 기록과 함께 Lurkloot에서 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 계정은 삭제되어 Lurkloot에서 로그아웃되었지만, 일부 데이터는 삭제하지 못했습니다. 남은 항목은 Lurkloot 로그에 나와 있습니다."
+  },
+  "accountRejectedDetail": {
+    "message": "$1에서 더 이상 이 로그인을 허용하지 않아 이 계정은 파밍을 멈췄습니다. 설정과 기록은 유지됩니다."
+  },
+  "accountRepeatsDetail": {
+    "message": "$1 계정과 같은 사용자이므로 이 계정은 파밍하지 않습니다. 삭제할 수 있습니다."
+  },
+  "accountOtherUser": {
+    "message": "로그인한 대상: $1. 이 계정이 아닙니다. 아무것도 변경되지 않았습니다."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "다른 사용자로 로그인했습니다. 이 계정이 아닙니다. 아무것도 변경되지 않았습니다."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot가 로그인한 사용자를 확인하지 못해 아무것도 변경되지 않았습니다. 다시 시도하세요."
   },
   "appAccountsIntro": {
     "message": "Lurkloot이 Twitch와 Kick에 로그인하도록 하세요. 로그인 정보는 Lurkloot이 실행되는 컴퓨터의 Lurkloot 전용 저장소에 저장됩니다. 이 페이지는 토큰을 표시하거나 보관하지 않습니다."

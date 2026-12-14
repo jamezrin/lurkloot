@@ -2654,8 +2654,71 @@
   "accountAdd": {
     "message": "Añadir cuenta"
   },
+  "accountAddPlatform": {
+    "message": "Plataforma"
+  },
+  "accountAddSettings": {
+    "message": "Ajustes"
+  },
+  "accountAddDefaults": {
+    "message": "Empezar con los ajustes predeterminados"
+  },
+  "accountAddCopy": {
+    "message": "Copiar de $1"
+  },
+  "accountAddWarning": {
+    "message": "Ya tienes una cuenta de $1 aquí. $1 puede ver que tus cuentas farmean desde la misma conexión, y podría actuar contra ellas. Lurkloot no hace nada para ocultarlo."
+  },
+  "accountAlreadyHere": {
+    "message": "La cuenta $1 ya está aquí."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Para añadir otra cuenta, inicia sesión desde una ventana privada del navegador."
+  },
+  "accountAdded": {
+    "message": "La cuenta $1 se ha añadido."
+  },
   "accountNeedsYou": {
     "message": "Otra cuenta necesita tu atención"
+  },
+  "accountsPauseAll": {
+    "message": "Pausar todas"
+  },
+  "accountsResumeAll": {
+    "message": "Reanudar todas"
+  },
+  "accountsSomeFailed": {
+    "message": "No se pudo cambiar: $1. Inténtalo de nuevo."
+  },
+  "accountViewDrops": {
+    "message": "Ver drops"
+  },
+  "accountSettingsAction": {
+    "message": "Ajustes de la cuenta"
+  },
+  "accountRemove": {
+    "message": "Quitar"
+  },
+  "accountRemoveConfirm": {
+    "message": "Se quitará la cuenta $1 de Lurkloot, con su inicio de sesión, ajustes e historial de farmeo. No se puede deshacer."
+  },
+  "accountRemoveIncomplete": {
+    "message": "La cuenta $1 se quitó y ya no tiene la sesión iniciada en Lurkloot, pero no se pudieron borrar algunos de sus datos. El registro de Lurkloot indica lo que queda."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 ya no acepta este inicio de sesión, así que esta cuenta ha dejado de farmear. Sus ajustes y su historial se conservan."
+  },
+  "accountRepeatsDetail": {
+    "message": "Es el mismo usuario que $1, así que esta cuenta no farmea. Puedes quitarla."
+  },
+  "accountOtherUser": {
+    "message": "Has iniciado sesión como $1, que no es esta cuenta. No se ha cambiado nada."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Has iniciado sesión como otra persona, no con esta cuenta. No se ha cambiado nada."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot no pudo comprobar quién inició sesión, así que no se cambió nada. Inténtalo de nuevo."
   },
   "appAccountsIntro": {
     "message": "Inicia sesión en Lurkloot con Twitch y Kick. Tu sesión se guarda en el almacén privado de Lurkloot, en la máquina donde se ejecuta. Esta página nunca muestra ni guarda un token."

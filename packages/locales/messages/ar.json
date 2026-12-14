@@ -2654,8 +2654,71 @@
   "accountAdd": {
     "message": "إضافة حساب"
   },
+  "accountAddPlatform": {
+    "message": "المنصة"
+  },
+  "accountAddSettings": {
+    "message": "الإعدادات"
+  },
+  "accountAddDefaults": {
+    "message": "ابدأ بالإعدادات الافتراضية"
+  },
+  "accountAddCopy": {
+    "message": "نسخ من $1"
+  },
+  "accountAddWarning": {
+    "message": "لديك بالفعل حساب $1 هنا. يستطيع $1 أن يرى أن حساباتك تفارم من الاتصال نفسه، وقد يتخذ إجراءً ضدها. لا يفعل Lurkloot شيئًا لإخفاء ذلك."
+  },
+  "accountAlreadyHere": {
+    "message": "الحساب $1 موجود هنا بالفعل."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "لإضافة حساب مختلف، سجّل الدخول من نافذة تصفح خاصة."
+  },
+  "accountAdded": {
+    "message": "تمت إضافة الحساب $1."
+  },
   "accountNeedsYou": {
     "message": "حساب آخر يحتاج إليك"
+  },
+  "accountsPauseAll": {
+    "message": "إيقاف الكل مؤقتًا"
+  },
+  "accountsResumeAll": {
+    "message": "استئناف الكل"
+  },
+  "accountsSomeFailed": {
+    "message": "تعذّر تغيير $1. حاول مرة أخرى."
+  },
+  "accountViewDrops": {
+    "message": "عرض الجوائز"
+  },
+  "accountSettingsAction": {
+    "message": "إعدادات الحساب"
+  },
+  "accountRemove": {
+    "message": "إزالة"
+  },
+  "accountRemoveConfirm": {
+    "message": "سيُحذف الحساب $1 من Lurkloot مع تسجيل دخوله وإعداداته وسجلّ الفارم الخاص به. لا يمكن التراجع عن ذلك."
+  },
+  "accountRemoveIncomplete": {
+    "message": "أُزيل الحساب $1 وخرج من Lurkloot، لكن تعذّر حذف بعض بياناته. يوضّح سجل Lurkloot ما تبقّى."
+  },
+  "accountRejectedDetail": {
+    "message": "تسجيل الدخول هذا لم يعد مقبولًا لدى $1، لذلك توقّف هذا الحساب عن الفارم. تُحفظ إعداداته وسجلّه."
+  },
+  "accountRepeatsDetail": {
+    "message": "هذا هو نفس مستخدم $1، لذلك لا يفارم هذا الحساب. يمكنك إزالته."
+  },
+  "accountOtherUser": {
+    "message": "سجّلت الدخول باسم $1، وليس باسم هذا الحساب. لم يتم تغيير أي شيء."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "سجّلت الدخول بحساب آخر، وليس بهذا الحساب. لم يتم تغيير أي شيء."
+  },
+  "accountUnknownUser": {
+    "message": "تعذّر على Lurkloot التحقق من هوية من سجّل الدخول، لذلك لم يتم تغيير أي شيء. حاول مرة أخرى."
   },
   "appAccountsIntro": {
     "message": "سجّل دخول Lurkloot إلى Twitch وKick. يُحفظ تسجيل دخولك في المخزن الخاص بـ Lurkloot على الجهاز الذي يعمل عليه. هذه الصفحة لا تعرض أي رمز ولا تحتفظ به."

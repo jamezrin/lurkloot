@@ -2654,8 +2654,71 @@
   "accountAdd": {
     "message": "Добавить аккаунт"
   },
+  "accountAddPlatform": {
+    "message": "Платформа"
+  },
+  "accountAddSettings": {
+    "message": "Настройки"
+  },
+  "accountAddDefaults": {
+    "message": "Начать с настроек по умолчанию"
+  },
+  "accountAddCopy": {
+    "message": "Скопировать из: $1"
+  },
+  "accountAddWarning": {
+    "message": "У вас здесь уже есть аккаунт $1. $1 может видеть, что ваши аккаунты фармят с одного подключения, и может действовать против них. Lurkloot ничего не делает, чтобы это скрыть."
+  },
+  "accountAlreadyHere": {
+    "message": "Аккаунт $1 уже добавлен."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Чтобы добавить другой аккаунт, войдите из окна приватного просмотра браузера."
+  },
+  "accountAdded": {
+    "message": "Аккаунт $1 добавлен."
+  },
   "accountNeedsYou": {
     "message": "Другой аккаунт требует внимания"
+  },
+  "accountsPauseAll": {
+    "message": "Приостановить все"
+  },
+  "accountsResumeAll": {
+    "message": "Возобновить все"
+  },
+  "accountsSomeFailed": {
+    "message": "Не удалось изменить: $1. Попробуйте ещё раз."
+  },
+  "accountViewDrops": {
+    "message": "Посмотреть дропы"
+  },
+  "accountSettingsAction": {
+    "message": "Настройки аккаунта"
+  },
+  "accountRemove": {
+    "message": "Удалить"
+  },
+  "accountRemoveConfirm": {
+    "message": "Аккаунт $1 будет удалён из Lurkloot вместе с входом, настройками и историей фарма. Это нельзя отменить."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Аккаунт $1 удалён и вышел из Lurkloot, но часть его данных удалить не удалось. В журнале Lurkloot указано, что осталось."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 больше не принимает этот вход, поэтому аккаунт перестал фармить. Его настройки и история сохранены."
+  },
+  "accountRepeatsDetail": {
+    "message": "Это тот же пользователь, что и $1, поэтому этот аккаунт не фармит. Его можно удалить."
+  },
+  "accountOtherUser": {
+    "message": "Вы вошли как $1, а не под этим аккаунтом. Ничего не изменилось."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Вы вошли как другой пользователь, а не под этим аккаунтом. Ничего не изменилось."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot не смог проверить, кто вошёл, поэтому ничего не изменилось. Попробуйте ещё раз."
   },
   "appAccountsIntro": {
     "message": "Войдите в Lurkloot в Twitch и Kick. Вход сохраняется в собственном закрытом хранилище Lurkloot на машине, где он работает. Эта страница никогда не показывает и не хранит токены."
