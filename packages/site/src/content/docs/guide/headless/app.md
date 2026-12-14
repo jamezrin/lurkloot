@@ -39,11 +39,19 @@ The choice, and the password as a scrypt hash (never the password itself), are k
 
 The access token still works as before for scripts, which send it as `Authorization: Bearer`, and the desktop app uses it without asking. Without a token there is nothing to sign in to, and the page does not ask.
 
+## Manage accounts
+
+Open the account menu at the top of the sidebar and choose **Manage accounts**. Each row shows what that account is doing. Use its switch to pause or resume just that account. To [add another account](/guide/accounts/multiple-accounts#in-the-desktop-app), choose **Add account**.
+
+- **Sign in again** renews the selected account. If you sign in as someone else, Lurkloot keeps the original sign-in.
+- **Remove** deletes that account’s sign-in, settings, progress and history from Lurkloot. It leaves the account on Twitch or Kick intact.
+- **Pause all** remembers which accounts were running, even across a restart. **Resume all** starts those accounts again. If there are no remembered accounts left, it starts every signed-in account.
+
 ## Settings for one account or all
 
-Your Twitch account and your Kick account each have their own settings. At the top of Settings, choose whose you are changing:
+Each Twitch or Kick account has its own settings. At the top of Settings, choose whose you are changing:
 
-- **Your username,** or Twitch or Kick if Lurkloot does not know it yet: the account you are viewing. These are the settings for choosing and claiming drops, its Watchlist and game lists, and Twitch extensions. To see the other account's, switch to it in the sidebar.
+- **Your username,** or Twitch or Kick if Lurkloot does not know it yet: the account you are viewing. These are the settings for choosing and claiming drops, its Watchlist and game lists, and Twitch extensions. To edit another account, switch to it in the sidebar.
 - **All accounts:** what every account shares, such as notifications and the daily pause.
 
 Searching looks in both, and each result says whose setting it is.

@@ -61,7 +61,7 @@ export async function loadViewedAccounts(
     last = { platform: found.platform, id: found.id };
     chosen[found.platform] = found.id;
   } else if (storedId === undefined) {
-    // Versions with one account per platform stored the platform.
+    // Earlier versions stored the platform instead of the selected account ID.
     const platform = PLATFORMS.find((each) => each === stored[SELECTED_PLATFORM_KEY]);
     if (platform) last = { platform };
   }

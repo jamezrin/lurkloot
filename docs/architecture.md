@@ -1000,6 +1000,11 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 `stopJobs` and `stop` work as on an engine, so the loop can close its host between them. `stop` ends
 every wait, such as the start offset, and stops the engines side by side.
 
+`packages/cli/tests/accountBoundary.test.ts` guards three ownership rules. Only
+`accountRemoval.ts` requests removal from the registry. Storage cleanup is separate and can
+retry after removal. Only the pause owner writes the remembered account list. The shared UI
+can import control plane types, while the app UI owns the HTTP client.
+
 **Pause all** (`packages/cli/src/runtime/pauseAll.ts`) belongs to the loop, like the storage and the
 settings hub. It runs one request at a time, and the accounts of a request one after the other, each
 with 30 seconds of its own. It switches an account with the `setPlatformEnabled` message the header's
@@ -3015,7 +3020,7 @@ checks pass), or answers it from `fixture/controlPlane.ts`, which the app-ui tes
 against.
 
 The account router (`src/accountRouting.ts`) joins the accounts' engines into the one snapshot the
-views expect. The app shows one account per platform at a time. Which one is
+views expect. The app remembers which account is in view for each platform. Which one is
 `src/viewedAccount.ts`'s to say: the one the user chose there, or without a choice, or once that one is
 gone, the one shown until now, else the platform's first that farms, else its first, else its
 placeholder. An account that repeats another has no engine, so the one it repeats shows instead. An

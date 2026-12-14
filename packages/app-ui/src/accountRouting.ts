@@ -17,7 +17,7 @@ import type { ViewedAccounts } from "./viewedAccount";
 // answers for its platform alone: it shows the other one off and empty. The
 // popup's views expect one snapshot of both platforms, so this sends every
 // message to the accounts it is about and joins what they answer. The app shows
-// one account per platform at a time (viewedAccount.ts). "The platform's
+// the selected account for each platform (viewedAccount.ts). "The platform's
 // account" below is that one.
 
 type SaveSettings = Extract<RuntimeMessage, { type: "saveSettings" }>;
