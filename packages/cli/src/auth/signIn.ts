@@ -27,7 +27,8 @@ export interface SignInUser {
 
 // Undefined when the platform did not answer. Throws SignInRefusedError
 // "rejected" when it refused the credentials. `credentials` gets a Kasada cookie
-// rotated meanwhile. Always disposes its transport.
+// rotated meanwhile. Always disposes its transport. A transport whose library
+// does not load is a fault of this machine, so that error is thrown as it is.
 export type IdentifyUser = (
   platform: Platform,
   credentials: PlatformCredentials,
@@ -100,9 +101,7 @@ export function createIdentifyUser(transport: Transport): IdentifyUser {
           if (credentials.twitch) credentials.twitch.kasadaSessionCookie = value;
         },
       },
-      // Without its library nobody can be asked. `run` and `serve` name that failure.
-    ).catch(() => undefined);
-    if (!handle) return undefined;
+    );
     try {
       signal?.throwIfAborted();
       // A request on cycletls ignores the signal.

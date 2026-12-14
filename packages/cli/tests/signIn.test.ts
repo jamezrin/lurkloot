@@ -462,8 +462,14 @@ describe("createIdentifyUser", () => {
     expect(await createIdentifyUser("http")("twitch", twitch)).toBeUndefined();
     kickAnswers(200, {});
     expect(await createIdentifyUser("http")("kick", kick)).toBeUndefined();
+  });
+
+  it("names a library that does not load, and nothing is saved", async () => {
     impersonated.create.mockRejectedValue(new Error("impit did not load"));
-    expect(await createIdentifyUser("http")("kick", kick)).toBeUndefined();
+    const identify = createIdentifyUser("http");
+    const saving = save(ADD, identify, { platform: "kick", credentials: kick });
+    await expect(saving).rejects.toThrow("impit did not load");
+    expect(text()).toBeUndefined();
   });
 
   it("keeps its answer when the library fails to close", async () => {
