@@ -94,12 +94,22 @@ export function createControlPlaneClient(options: {
   const { tokenStore } = options;
   // Every request that meets a 401 while the prompt is open waits on this one
   // prompt, so a poll, a save and a sign-in never stack dialogs.
+  let signInRevision = 0;
   let pendingPrompt: Promise<{ token?: string } | null> | undefined;
 
   const askForToken = (reason: "required" | "rejected"): Promise<{ token?: string } | null> => {
-    pendingPrompt ??= options.promptToken(reason).finally(() => {
-      pendingPrompt = undefined;
-    });
+    pendingPrompt ??= options
+      .promptToken(reason)
+      .then((result) => {
+        if (result) {
+          if (result.token) tokenStore.set(result.token);
+          signInRevision++;
+        }
+        return result;
+      })
+      .finally(() => {
+        pendingPrompt = undefined;
+      });
     return pendingPrompt;
   };
 
@@ -134,11 +144,15 @@ export function createControlPlaneClient(options: {
   return {
     async request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown) {
       for (;;) {
+        const revision = signInRevision;
         const token = tokenStore.get();
         const response = await send(method, path, body, token);
         // Only "not let in" asks: a wrong password is the caller's to show.
         const error = response.status === 401 ? await errorFrom(response) : undefined;
         if (error && error.code === "unauthorized") {
+          // A password sign-in changes only the cookie. Retry a stale 401
+          // even when there is no new bearer token to compare.
+          if (revision !== signInRevision) continue;
           const current = tokenStore.get();
           // Another request already replaced the token this one was sent
           // with: try again with the new one before asking anybody.
@@ -146,7 +160,6 @@ export function createControlPlaneClient(options: {
           if (token) tokenStore.clear();
           const next = await askForToken(token ? "rejected" : "required");
           if (next === null) throw error;
-          if (next.token) tokenStore.set(next.token);
           continue;
         }
         if (error) throw error;

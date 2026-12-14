@@ -13,13 +13,10 @@ const tokens = createTokenPromptBridge();
 const tokenStore = sessionTokenStore(session);
 const client = createControlPlaneClient({ tokenStore, promptToken: tokens.prompt });
 const webLogin = createWebLoginApi();
-// Signing out ends the session cookie and forgets a token this tab was given,
-// then starts over at the sign-in.
+// The server has cleared the cookie. Forget this tab's token too.
 const signOut = () => {
-  void webLogin.signOut().finally(() => {
-    tokenStore.clear();
-    window.location.reload();
-  });
+  tokenStore.clear();
+  window.location.reload();
 };
 const local = appPreferences(storageOrMemory(() => localStorage));
 const uiLanguage = navigator.language;

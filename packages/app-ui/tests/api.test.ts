@@ -110,6 +110,30 @@ describe("control plane client", () => {
     ]);
   });
 
+  it("retries a late 401 after another request signed in with a cookie", async () => {
+    sessionStorage.clear();
+    let release!: (response: Response) => void;
+    const delayed = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const refused = () => json(401, { error: { code: "unauthorized", message: "Sign in" } });
+    const fetchImpl = vi
+      .fn(async () => json(200, { ok: true }))
+      .mockReturnValueOnce(delayed)
+      .mockResolvedValueOnce(refused());
+    const promptToken = vi.fn<TokenPrompt>(async () => ({}));
+    const client = createControlPlaneClient({
+      tokenStore: sessionTokenStore(sessionStorage),
+      promptToken,
+      fetchImpl,
+    });
+    const pending = client.request("GET", "/v1/session");
+    await client.request("GET", "/v1/session");
+    release(refused());
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(promptToken).toHaveBeenCalledTimes(1);
+  });
+
   it("retries with no token once the sign-in set a session cookie", async () => {
     sessionStorage.clear();
     let signedIn = false;

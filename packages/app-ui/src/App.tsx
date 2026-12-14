@@ -245,6 +245,7 @@ export function App({
                 status: signIn,
                 client,
                 onStatusChange: setSignIn,
+                webLogin,
                 onSignOut,
                 onReload,
               }),
@@ -252,7 +253,7 @@ export function App({
           }
         : {}),
     }),
-    [api, client, initialSidebar, onReload, onSignOut, signIn],
+    [api, client, initialSidebar, onReload, onSignOut, signIn, webLogin],
   );
 
   return (

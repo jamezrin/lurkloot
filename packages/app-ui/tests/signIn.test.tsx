@@ -256,7 +256,15 @@ describe("Settings: sign-in for this page", () => {
     const onStatusChange = vi.fn();
     const onSignOut = vi.fn();
     const onReload = vi.fn();
-    const group = signInSettingsGroup({ status, client, onStatusChange, onSignOut, onReload });
+    const webLogin = fakeApi(status);
+    const group = signInSettingsGroup({
+      status,
+      client,
+      webLogin,
+      onStatusChange,
+      onSignOut,
+      onReload,
+    });
     const adapter = createDemoPopupAdapter();
     const container = await render(
       <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
@@ -269,7 +277,7 @@ describe("Settings: sign-in for this page", () => {
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>,
     );
-    return { container, group, request, onStatusChange, onSignOut, onReload };
+    return { container, group, request, onStatusChange, onSignOut, onReload, webLogin };
   }
   const notice = (container: Element) =>
     container.querySelector("[data-sign-in-notice]")?.textContent;
@@ -397,6 +405,16 @@ describe("Settings: sign-in for this page", () => {
     fill(container, "[data-confirm-password]", "new password");
     await submitForm(container, "[data-change-password]");
     expect(notice(container)).toBe("appSignInWrongPassword");
+  });
+
+  it("shows a failed sign-out and lets the user retry before reloading", async () => {
+    const { container, webLogin, onSignOut } = await mountGroup(signedIn("password"));
+    vi.mocked(webLogin.signOut).mockResolvedValueOnce({ ok: false, code: "network_error" });
+    await click(container.querySelector("[data-sign-out]"));
+    expect(onSignOut).not.toHaveBeenCalled();
+    expect(notice(container)).toBe("appErrorNetwork");
+    await click(container.querySelector("[data-sign-out]"));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
   });
 
   it("signs this browser out", async () => {

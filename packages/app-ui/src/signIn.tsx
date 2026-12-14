@@ -586,15 +586,43 @@ function ChangePasswordSetting({ client }: { client: ControlPlaneClient }): Reac
   );
 }
 
-function SignOutSetting({ onSignOut }: { onSignOut(): void }): React.ReactElement {
+function SignOutSetting({
+  webLogin,
+  onSignOut,
+}: {
+  webLogin: WebLoginApi;
+  onSignOut(): void;
+}): React.ReactElement {
   const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>();
+  const signOut = async () => {
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      const result = await webLogin.signOut();
+      if (result.ok) onSignOut();
+      else setNotice({ tone: "error", text: describeRefusal(t, result) });
+    } catch (error) {
+      setNotice({ tone: "error", text: describeError(t, error) });
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="flex items-center gap-4 py-2.5">
       <div className="min-w-0 flex-1">
         <div className={ROW_TITLE}>{t("appSignOutTitle")}</div>
         <div className={ROW_DESCRIPTION}>{t("appSignOutDescription")}</div>
+        <NoticeLine notice={notice} />
       </div>
-      <button type="button" data-sign-out onClick={onSignOut} className={SECONDARY_BUTTON}>
+      <button
+        type="button"
+        data-sign-out
+        disabled={busy}
+        onClick={signOut}
+        className={SECONDARY_BUTTON}
+      >
         <LogOut size={14} />
         {t("appWebSignOut")}
       </button>
@@ -609,12 +637,14 @@ export function signInSettingsGroup({
   status,
   client,
   onStatusChange,
+  webLogin,
   onSignOut,
   onReload,
 }: {
   status: WebLoginStatus;
   client: ControlPlaneClient;
   onStatusChange(next: WebLoginStatus): void;
+  webLogin: WebLoginApi;
   onSignOut(): void;
   onReload(): void;
 }): PopupHostSettingsGroup {
@@ -652,7 +682,7 @@ export function signInSettingsGroup({
         id: "general.signIn.signOut",
         titleKey: "appSignOutTitle",
         descriptionKey: "appSignOutDescription",
-        render: () => <SignOutSetting onSignOut={onSignOut} />,
+        render: () => <SignOutSetting webLogin={webLogin} onSignOut={onSignOut} />,
       },
     ],
   };
