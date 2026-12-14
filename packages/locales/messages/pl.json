@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "Do obejrzenia: $1"
   },
+  "estimatedCompletion": {
+    "message": "Szac. ukończenie $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Moment, w którym skończy się pozostały czas oglądania, jeśli oglądanie będzie trwać bez przerwy. Aktualizuje się przy każdej zmianie pozostałego czasu oglądania."
+  },
   "left": {
     "message": "Pozostało"
   },

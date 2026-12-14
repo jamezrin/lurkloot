@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "$1 por ver"
   },
+  "estimatedCompletion": {
+    "message": "Compl. est. $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Cuando se agota el tiempo de visionado restante si se sigue viendo sin pausas. Se actualiza cada vez que cambia el tiempo de visionado restante."
+  },
   "left": {
     "message": "Restante"
   },

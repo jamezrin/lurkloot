@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "还需看 $1"
   },
+  "estimatedCompletion": {
+    "message": "预计完成 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "如果不间断地继续观看，剩余观看时长将在此时用完。每次剩余观看时长变化时都会更新。"
+  },
   "left": {
     "message": "剩余"
   },

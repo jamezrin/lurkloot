@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "시청 $1 남음"
   },
+  "estimatedCompletion": {
+    "message": "예상 완료 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "중간에 쉬지 않고 계속 시청할 경우 남은 시청 시간이 다 소진되는 시점입니다. 남은 시청 시간이 바뀔 때마다 업데이트됩니다."
+  },
   "left": {
     "message": "남음"
   },

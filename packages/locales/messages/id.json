@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "$1 lagi untuk ditonton"
   },
+  "estimatedCompletion": {
+    "message": "Est. selesai $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Saat sisa waktu tonton habis jika menonton terus tanpa jeda. Diperbarui setiap kali sisa waktu tonton berubah."
+  },
   "left": {
     "message": "Tersisa"
   },

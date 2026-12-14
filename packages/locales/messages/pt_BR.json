@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "$1 para assistir"
   },
+  "estimatedCompletion": {
+    "message": "Concl. est. $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Quando o tempo de exibição restante acabar, se você continuar assistindo sem pausas. É atualizado sempre que o tempo de exibição restante muda."
+  },
   "left": {
     "message": "Restante"
   },
