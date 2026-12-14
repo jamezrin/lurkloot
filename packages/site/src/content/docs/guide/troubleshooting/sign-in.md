@@ -33,7 +33,7 @@ Kick has strict security checks that sometimes refuse a browser. When they block
 
 ## In the desktop app and the CLI
 
-Both keep their own sign-in. If one reports a sign-in problem, sign in again: click the account at the bottom of the sidebar, then **Manage accounts**, or use the CLI's commands.
+Both keep their own sign-in. If one reports a sign-in problem, sign in again: click the account at the top of the sidebar, then **Manage accounts**, or use the CLI's commands.
 
 In the desktop app, **Sign in to Twitch** opens a window of its own, which closes by itself when you are done. If it cannot read Twitch's answer, the app shows steps to paste the address instead.
 

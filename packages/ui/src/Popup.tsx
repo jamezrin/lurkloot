@@ -471,7 +471,7 @@ export function PopupFrame({
   const hostViews = windowFrame?.hostViews ?? [];
   const platformSwitch = usePlatformSwitchPreference(
     adapter,
-    Boolean(windowFrame?.accountsView),
+    Boolean(windowFrame?.accounts),
     preview,
   );
   const [hostViewId, setHostViewId] = useState<string | undefined>();
@@ -2373,7 +2373,6 @@ export function PopupFrame({
                     combinedPage={combinedDropsPage || combinedWatchlistPage}
                     hostView={hostView?.id}
                     onHostViewChange={openHostView}
-                    accountAuthOf={(id) => snapshot.state.authHealth[id]}
                     platformSwitch={platformSwitch.shown}
                   />
                 ) : (

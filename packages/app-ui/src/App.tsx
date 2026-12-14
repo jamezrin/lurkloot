@@ -2,6 +2,7 @@ import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { UserRound, X } from "lucide-react";
 import {
+  accountEntry,
   openHttpsLink,
   Popup,
   type PopupAccountSelection,
@@ -31,6 +32,7 @@ import type { TokenRequest } from "./tokenPrompt";
 import { SignInDialog, signInSettingsGroup } from "./signIn";
 import { createWebLoginApi, type WebLoginApi } from "./webLogin";
 import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import { loadViewedAccounts, type ViewedAccounts } from "./viewedAccount";
 
@@ -45,6 +47,17 @@ type Phase =
       initialSidebar?: PopupWindowFrame["initialSidebar"];
       hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
     };
+
+// How often the list of accounts is read, as often as the popup reads a snapshot.
+const ACCOUNTS_POLL_MS = 5000;
+
+// The messages that change what an account is doing, after which the list is read
+// at once, so that the switcher does not lag behind the status strip.
+const CHANGES_FARMING: ReadonlySet<RuntimeMessage["type"]> = new Set([
+  "setAutomation",
+  "tickNow",
+  "dismissCriticalFailure",
+]);
 
 // How long a request error stays up unless dismissed.
 const NOTICE_MS = 8000;
@@ -156,6 +169,18 @@ export function App({
     };
   }, [ready, inDesktop, webLogin]);
 
+  // What every account is doing, for the switcher. The snapshots are only of the
+  // accounts shown.
+  const readAccounts = useCallback(() => {
+    // The snapshots, read as often, say when the connection is lost.
+    void api.accounts().catch(() => {});
+  }, [api]);
+  useEffect(() => {
+    if (!ready) return;
+    const interval = setInterval(readAccounts, ACCOUNTS_POLL_MS);
+    return () => clearInterval(interval);
+  }, [ready, readAccounts]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(undefined), NOTICE_MS);
@@ -184,6 +209,7 @@ export function App({
   const initialSidebar = phase.kind === "ready" ? phase.initialSidebar : undefined;
   const viewed = phase.kind === "ready" ? phase.viewed : undefined;
   const selection = useSelection(api, viewed);
+  const accounts = useSyncExternalStore(api.subscribe, api.latest);
   const version = phase.kind === "ready" ? phase.version : undefined;
   const hostManagedNotificationFields =
     phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
@@ -202,7 +228,10 @@ export function App({
               uiLanguage,
               openLink: openExternal,
               onLanguageChange,
-              onSuccess: () => setConnectionLost(false),
+              onSuccess: ({ type }) => {
+                setConnectionLost(false);
+                if (CHANGES_FARMING.has(type)) readAccounts();
+              },
               onError: (error, message) => {
                 if (isConnectionFailure(error)) {
                   setConnectionLost(true);
@@ -230,6 +259,7 @@ export function App({
       initialCatalogs.browserMessage,
       onLanguageChange,
       preferences,
+      readAccounts,
       uiLanguage,
       version,
       viewed,
@@ -252,7 +282,22 @@ export function App({
         if (account) viewed?.choose(account);
       },
       signInView: "accounts",
-      accountsView: "accounts",
+      accounts: {
+        view: "accounts",
+        entries: viewed
+          ? accounts
+              .filter(({ placeholder }) => !placeholder)
+              .map((account) => accountEntry(account, accounts))
+          : undefined,
+        selected: selection?.key,
+        onSelect: (id) => {
+          const account = accounts.find((each) => each.id === id);
+          if (account) viewed?.choose(account);
+        },
+        // The frame opens the page, which has no form of its own to add an
+        // account yet: only the ways to sign in to a platform without one.
+        onAdd: () => {},
+      },
       combineDropViews: true,
       initialSidebar,
       ...(signIn?.available
@@ -270,7 +315,18 @@ export function App({
           }
         : {}),
     }),
-    [api, client, initialSidebar, onReload, onSignOut, selection, signIn, viewed, webLogin],
+    [
+      accounts,
+      api,
+      client,
+      initialSidebar,
+      onReload,
+      onSignOut,
+      selection,
+      signIn,
+      viewed,
+      webLogin,
+    ],
   );
 
   return (

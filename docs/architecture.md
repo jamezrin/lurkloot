@@ -2757,7 +2757,7 @@ so the background stays continuous behind the sidebar toggle.
 `Popup.tsx` holds the runtime and the views, and draws them in one of two frames that take the same
 `FrameProps` (`frame.tsx`): `CompactFrame` (`compactFrame.tsx`) for the toolbar popup, the in-page
 panel, the site demo and the tour, and `WindowFrame` (`windowFrame.tsx`) for the extension's app tab
-and the serve app. Sizes, the header, the sidebar, the account block and Open in tab belong to the
+and the serve app. Sizes, the header, the sidebar, the account switcher and Open in tab belong to the
 frame that has them; `Popup.tsx` only picks the frame, and reads from `useWindowFrameLayout` whether
 the drops and Watchlist views are combined. What one host alone has stays out of `@lurkloot/ui`:
 Accounts, serve sign-in and the HTTP adapter in `app-ui`, extension messaging, browser sign-in and
@@ -2781,25 +2781,39 @@ play and pause in one track at the end of the strip, as in the popup. In both fr
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and
 the other views have none. The rail becomes a sidebar
 (`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. In a host
-with no account block its platform switch is the popup rail's own (`PlatformRail`), in the same
+with no accounts its platform switch is the popup rail's own (`PlatformRail`), in the same
 place: under the brand row and above the entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
 tooltips. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
-so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
-the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry and of the
-platform switch, since picking an account picks its platform. The user can keep the platform
-switch as well: General → Appearance offers **Show the Twitch and Kick switch** only in a frame
-with `accountsView`. It is a UI preference (`PLATFORM_SWITCH_KEY`, `platformSwitch` in the
-preferences document), off by default, read by `usePlatformSwitchPreference` and passed to
-`WorkspaceRail` as `platformSwitch`. It reads the
-sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
-uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
-platform, and "Manage accounts", which opens the view.
+so the popup's DOM is unchanged.
+
+`PopupWindowFrame.accounts` is how a host with accounts of its own lists them: `entries`, the id
+`selected`, what picking and adding one do, and the host `view` that manages them. With it the sidebar
+shows `AccountSwitcher` (`accountSwitcher.tsx`) under the brand row, in place of that view's own entry
+and of the platform switch, since picking an account picks its platform. Closed, it names the account
+shown with its platform and status, and an amber mark says that another account needs the user. Its menu
+groups all accounts by platform; only they scroll, so **Add account** and **Manage accounts** stay in
+reach. Adding opens `view` first and then tells the host (`onAdd`). With no entries the button itself does
+that. A host leaves the signed-out stand-in of a platform with no account out of `entries`, so it is never
+shown as an account.
+
+`accountEntry` (`accountStatus.ts`) turns an `AccountView` of `GET /v1/accounts` into an entry. The status
+comes from `automationPresentation`, the status strip's own mapping, shortened, so the two cannot
+disagree. An account that repeats another is told apart first, because it has no engine. `needsUser` is for
+what only the user can end: a refused sign-in, a critical failure, a repeated account. An account the user
+turned off waits for nobody, unless it repeats another. The Accounts page still shows the sign-in alone
+(`accountStatusDisplay`). `tests/accountStatus.test.ts` and `packages/app-ui/tests/switcher.test.tsx`
+guard these.
+
+The user can keep the platform switch as well, under the account switcher: General → Appearance offers
+**Show the Twitch and Kick switch** only in a frame with `accounts`. It is a UI preference
+(`PLATFORM_SWITCH_KEY`, `platformSwitch` in the preferences document), off by default, read by
+`usePlatformSwitchPreference` and passed to `WorkspaceRail` as `platformSwitch`.
 
 A host whose platforms can have several accounts passes the one it shows as
 `PopupWindowFrame.selection` (`key` and `platform`). The popup then shows that platform, stores no
-platform of its own, and hands a pick of the other one to `onPlatformChange`. Two things can change,
+platform of its own, and hands a pick on the platform switch to `onPlatformChange`. Two things can change,
 and each takes its own state with it:
 
 - **What is on screen** (every change of `selection.key`, also to the other platform): activity,
@@ -2901,7 +2915,7 @@ built on, so it has the extension's host capabilities and every action, and neve
 `@lurkloot/app-ui`. Its frame is `appTabWindowFrame` in `src/core/appTab.ts`: `combineDropViews`,
 the sidebar choice in `browser.storage.local`, and no host views. The extension signs in with the
 browser's own sessions, so there is no Accounts view, no `signInView` (the status line's Sign in
-opens the platform's sign-in page, as in the popup) and no `accountsView` (no account block). The
+opens the platform's sign-in page, as in the popup) and no `accounts` (no account switcher). The
 toolbar popup reaches it through the optional `PopupAdapter.openInTab`, which only its adapter
 (`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside the Lurkloot name
 in the rail, and a window frame never does. `openAppTab` focuses an open app tab, and its window,
@@ -2913,7 +2927,9 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends each
 `RuntimeMessage` through the account router, and the Accounts view (`src/accounts.tsx`) polls
-`GET /v1/accounts` and drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
+`GET /v1/accounts` and drives the sign-in routes. The app itself polls that list too, every five
+seconds and after a change of what an account is doing, for the switcher: a snapshot says nothing of the
+accounts that are not shown. On a 401 `unauthorized` the client asks the user to
 sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
 `src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
 one) or the access token (recorded for every browser); with a password chosen it asks for that;

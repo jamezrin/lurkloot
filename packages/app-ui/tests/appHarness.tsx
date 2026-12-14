@@ -1,9 +1,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { expect, vi } from "vitest";
+import type { Platform } from "@lurkloot/shared/models";
+import { PLATFORM_SWITCH_KEY } from "@lurkloot/shared/preferences";
 import { App } from "../src/App";
 import { loadAppCatalogs } from "../src/i18n";
-import { appPreferences } from "../src/preferences";
+import { appPreferences, STORAGE_PREFIX } from "../src/preferences";
 import { createTokenPromptBridge } from "../src/tokenPrompt";
 import type { WebLoginApi } from "../src/webLogin";
 import { fixtureClient } from "./helpers";
@@ -54,6 +56,15 @@ export async function mountApp(
   );
   return { container, client };
 }
+
+/** Shows a platform's account, or the page of one nobody is signed in to, which
+ * the account switcher does not list. The test has turned the switch on. */
+export const viewPlatform = (container: Element, platform: Platform) =>
+  click(container.querySelector(`[data-platform-status="${platform}"]`));
+
+/** Turns on "Show the Twitch and Kick switch", before the app is mounted. */
+export const showPlatformSwitch = () =>
+  localStorage.setItem(STORAGE_PREFIX + PLATFORM_SWITCH_KEY, "true");
 
 export async function click(element: Element | null | undefined) {
   if (!element) throw new Error("element missing");

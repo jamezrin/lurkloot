@@ -221,10 +221,10 @@ export function WorkspaceRail({
   combineDropViews?: boolean;
   // Set in a window frame: the rail is its collapsible sidebar.
   sidebar?: RailSidebar;
-  // The sidebar's account block, kept in view at its foot. It picks the
-  // platform too, so it replaces the platform switch.
+  // The sidebar's account switcher, under the brand row. It picks the platform
+  // too, so it replaces the platform switch.
   account?: React.ReactNode;
-  // Keeps the platform switch beside an account block: the user's
+  // Keeps the platform switch beside the account switcher: the user's
   // "Show the platform switch" preference (PLATFORM_SWITCH_KEY).
   platformSwitch?: boolean;
 }): React.ReactElement {
@@ -330,8 +330,9 @@ export function WorkspaceRail({
             ) : null}
           </div>
 
+          {account}
           {/* Above the entries, because it decides what they hold: their counts,
-          and which of them exist at all. With an account block the sidebar has
+          and which of them exist at all. With an account switcher the sidebar has
           none unless the user asks for it: picking an account picks its
           platform, and two switches for the same thing read as two different
           choices. */}
@@ -429,9 +430,8 @@ export function WorkspaceRail({
           // rounded corners bent its ends.
           <div
             data-sidebar-foot
-            className="-mx-2 flex shrink-0 flex-col gap-1 border-t border-[var(--rail-edge)] px-2 py-2"
+            className="-mx-2 shrink-0 border-t border-[var(--rail-edge)] px-2 py-2"
           >
-            {account}
             <SidebarToggle sidebar={sidebar} />
           </div>
         ) : null}

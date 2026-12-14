@@ -9,14 +9,13 @@ import { resetFixture, stopFixtureAccount } from "../fixture/controlPlane";
 import { ControlPlaneError } from "../src/api";
 import { CLI_HOST_CAPABILITIES } from "../src/adapter";
 import type { ViewedAccounts } from "../src/viewedAccount";
-import { click, mountApp, unmountApp } from "./appHarness";
+import { click, mountApp, showPlatformSwitch, unmountApp, viewPlatform } from "./appHarness";
 import { fixtureClient } from "./helpers";
 
 // The app while the user chooses another account. Nothing of one account may show
 // under another, and nothing may be saved to another.
 
-// The app's own choice, which nothing on screen offers yet for two accounts of
-// one platform.
+// The app's own choice, made without the account switcher (switcher.test.tsx).
 const app = vi.hoisted(() => ({ viewed: undefined as unknown }));
 vi.mock("../src/viewedAccount", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/viewedAccount")>();
@@ -522,7 +521,7 @@ describe("choosing another account of the same platform", () => {
       await vi.waitFor(() => expect(loading(container)).toBeNull());
       expect(
         container.querySelector("[data-account-switcher]")?.getAttribute("data-account-status"),
-      ).toBe("unavailable");
+      ).toBe("appAccountUnavailable");
       // Whatever is pressed there changes no other account.
       await click(runSwitch(container));
       await settle();
@@ -531,7 +530,7 @@ describe("choosing another account of the same platform", () => {
       expect(loading(container)).toBeNull();
       expect(
         container.querySelector("[data-account-switcher]")?.getAttribute("data-account-status"),
-      ).toBe("healthy");
+      ).toBe("accountFarming");
     },
   );
 
@@ -598,25 +597,22 @@ describe("choosing another account of the same platform", () => {
   });
 });
 
-describe("the account block of one account per platform", () => {
+describe("the account of each platform", () => {
   const stored = () => localStorage.getItem("lurkloot.app.popup:selectedAccount");
-  async function pick(container: Element, platform: Platform) {
-    await click(container.querySelector("[data-account-switcher]"));
-    await click(document.querySelector(`[data-account-option="${platform}"]`));
-  }
 
-  it("chooses the platform's account, and comes back to the one chosen there", async () => {
+  it("is the one chosen there, also after a look at the other platform", async () => {
+    showPlatformSwitch();
     const { container, client } = await openApp("settings");
     await choose("twitch-2");
     const from = client.calls.length;
-    await pick(container, "kick");
+    await viewPlatform(container, "kick");
     expect(stored()).toBe('"kick"');
     // Both are in the snapshot already, so there is nothing to wait for.
     expect(loading(container)).toBeNull();
     expect(
       container.querySelector("[data-account-switcher]")?.getAttribute("data-account-switcher"),
     ).toBe("kick");
-    await pick(container, "twitch");
+    await viewPlatform(container, "twitch");
     expect(stored()).toBe('"twitch-2"');
     expect(changesSent(client, from)).toEqual([]);
   });
@@ -660,7 +656,7 @@ describe("the popup of a host that chooses the account", () => {
       ...(remembers ? { knownSnapshot: () => heard.get(selected)! } : {}),
       async send<T>(message: RuntimeMessage): Promise<T> {
         const key = selected;
-        const login = `${key} #${++count}`;
+        const answered = `${key} #${++count}`;
         const index = holds.findIndex(([type]) => type === message.type);
         const [hold] = index < 0 ? [] : holds.splice(index, 1);
         if (message.type === "setTwitchExtensionEnabled") {
@@ -679,13 +675,21 @@ describe("the popup of a host that chooses the account", () => {
           };
         await hold?.[1];
         if (!answer?.state) return answer as T;
-        const { authHealth } = answer.state;
+        const { authHealth, sessions } = answer.state;
         const shown = {
           ...answer,
           accountKeys: { ...(silent.has(key) ? {} : { twitch: key }), kick: "kick" },
           state: {
             ...answer.state,
-            authHealth: { ...authHealth, twitch: { status: "healthy", login } },
+            authHealth: { ...authHealth, twitch: { status: "healthy" } },
+            // In the header whatever the view is, so it tells which answer shows.
+            sessions: {
+              ...sessions,
+              twitch: {
+                ...sessions.twitch,
+                channel: { ...sessions.twitch.channel!, displayName: answered },
+              },
+            },
           },
         } as RuntimeSnapshot;
         if (!heard.has(key)) heard.set(key, shown);
@@ -697,17 +701,13 @@ describe("the popup of a host that chooses the account", () => {
         selected = key;
         root ??= createRoot(container);
         root.render(
-          <Popup
-            adapter={adapter}
-            windowFrame={{ selection: { key, platform: "twitch" }, accountsView: "accounts" }}
-          />,
+          <Popup adapter={adapter} windowFrame={{ selection: { key, platform: "twitch" } }} />,
         );
       });
       await settle();
     };
     await select("twitch");
-    const shown = () =>
-      container.querySelector("[data-account-switcher]")?.getAttribute("aria-label");
+    const shown = () => container.querySelector("[data-window-header]")?.textContent;
     await vi.waitFor(() => expect(shown()).toContain("twitch #"));
     if (view) await click(container.querySelector(`button[data-view="${view}"]`));
     return {

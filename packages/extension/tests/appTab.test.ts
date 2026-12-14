@@ -62,7 +62,7 @@ describe("app tab frame", () => {
     // Sign-in stays the browser's: no host view takes over the Sign in action.
     expect(frame.hostViews ?? []).toHaveLength(0);
     expect(frame.signInView).toBeUndefined();
-    expect(frame.accountsView).toBeUndefined();
+    expect(frame.accounts).toBeUndefined();
   });
 
   // @lurkloot/app-ui is the HTTP host for `lurkloot serve`; the tab reuses the

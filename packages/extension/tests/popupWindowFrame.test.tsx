@@ -539,7 +539,22 @@ describe("combined drops page", () => {
 });
 
 describe("window shell", () => {
-  const SHELL: PopupWindowFrame = { ...ACCOUNTS, accountsView: "accounts" };
+  const SHELL: PopupWindowFrame = {
+    ...ACCOUNTS,
+    accounts: {
+      view: "accounts",
+      entries: (["twitch", "kick"] as const).map((platform) => ({
+        id: platform,
+        platform,
+        login: "nightowl",
+        status: { labelKey: "accountFarming", tone: "ok" },
+        needsUser: false,
+      })),
+      selected: "twitch",
+      onSelect: () => undefined,
+      onAdd: () => undefined,
+    },
+  };
 
   function stubWide(wide: boolean) {
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -598,7 +613,7 @@ describe("window shell", () => {
     expect(container.querySelectorAll('[aria-label="[refreshSchedule]"]')).toHaveLength(1);
   });
 
-  it("puts the platform switch above the entries of a sidebar with no account block", async () => {
+  it("puts the platform switch above the entries of a sidebar with no account switcher", async () => {
     stubWide(true);
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,
@@ -617,7 +632,7 @@ describe("window shell", () => {
   });
 
   it.each([true, false])(
-    "leaves picking the platform to the account block where there is one (wide: %s)",
+    "leaves picking the platform to the account switcher where there is one (wide: %s)",
     async (wide) => {
       stubWide(wide);
       const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
@@ -639,7 +654,7 @@ describe("window shell", () => {
     document.querySelector('[role="switch"][aria-label="[platformSwitchTitle]"]');
 
   it.each([true, false])(
-    "shows the platform switch beside the account block when the user asks for it (wide: %s)",
+    "shows the platform switch beside the account switcher when the user asks for it (wide: %s)",
     async (wide) => {
       stubWide(wide);
       const { container } = await mount({
@@ -650,7 +665,7 @@ describe("window shell", () => {
       const switches = container.querySelectorAll('nav [data-tour="platform-switch"]');
       expect(switches).toHaveLength(1);
       expect(container.querySelectorAll("[data-account-switcher]")).toHaveLength(1);
-      // Above the entries, where a sidebar with no account block has it.
+      // Above the entries, where a sidebar with no account switcher has it.
       const firstEntry = container.querySelector("nav button[data-view]")!;
       expect(
         switches[0]!.compareDocumentPosition(firstEntry) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -658,7 +673,6 @@ describe("window shell", () => {
 
       await click(switches[0]!.querySelector('[data-platform-status="kick"]'));
       expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
-      expect(container.querySelector('[data-account-switcher="kick"]')).not.toBeNull();
     },
   );
 
@@ -700,7 +714,7 @@ describe("window shell", () => {
     expect(platformSwitchToggle()!.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("offers the platform switch in Settings beside an account block, and keeps the choice", async () => {
+  it("offers the platform switch in Settings beside an account switcher, and keeps the choice", async () => {
     stubWide(true);
     const preferences = storedPreferences();
     const { container } = await mount({
@@ -724,7 +738,7 @@ describe("window shell", () => {
 
   it.each([
     ["the popup", undefined],
-    ["a window with no account block", ACCOUNTS],
+    ["a window with no account switcher", ACCOUNTS],
   ] as const)("leaves the platform switch setting out of %s", async (_, windowFrame) => {
     stubWide(true);
     const { container } = await mount({
@@ -772,46 +786,7 @@ describe("window shell", () => {
     expect(toggle.closest(".overflow-y-auto")).toBeNull();
   });
 
-  it("puts the account block at the foot of the sidebar, in place of the Accounts entry", async () => {
-    stubWide(true);
-    const { container } = await mount({
-      hostCapabilities: CLI_CAPABILITIES,
-      windowFrame: SHELL,
-      signedOutTwitch: true,
-    });
-    const account = container.querySelector(
-      'nav [data-sidebar-foot] [data-account-switcher="twitch"]',
-    )!;
-    expect(account.getAttribute("data-account-status")).toBe("missing_credentials");
-    expect(account.textContent).toContain("[appAccountSignedOut]");
-    expect(container.querySelector("[data-window-header] [data-account-switcher]")).toBeNull();
-    expect(container.querySelector('button[data-host-view="accounts"]')).toBeNull();
-
-    await click(account);
-    await click(document.querySelector("[data-account-manage]"));
-    expect(container.querySelector("[data-accounts-body]")).not.toBeNull();
-    expect(account.getAttribute("aria-current")).toBe("page");
-  });
-
-  it("lists each platform's account, and shows the platform of the one picked", async () => {
-    stubWide(true);
-    const { container } = await mount({ hostCapabilities: CLI_CAPABILITIES, windowFrame: SHELL });
-    await click(container.querySelector("[data-account-switcher]"));
-    expect(
-      [...document.querySelectorAll("[data-account-option]")].map((row) => [
-        row.getAttribute("data-account-option"),
-        row.getAttribute("aria-checked"),
-      ]),
-    ).toEqual([
-      ["twitch", "true"],
-      ["kick", "false"],
-    ]);
-    await click(document.querySelector('[data-account-option="kick"]'));
-    expect(container.querySelector("main")?.getAttribute("data-platform")).toBe("kick");
-    expect(container.querySelector('[data-account-switcher="kick"]')).not.toBeNull();
-  });
-
-  it("leaves the account block out without a host accounts view", async () => {
+  it("leaves the account switcher out where the host has no accounts", async () => {
     stubWide(true);
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PLATFORM_SWITCH_KEY, type PreferenceStore } from "@lurkloot/shared/preferences";
 
 /** The "Show the platform switch" preference. Only a window frame with an
- * account block (`accountsView`) offers it: everywhere else the platform
+ * account switcher (`accounts`) offers it: everywhere else the platform
  * switch is always there. Off until the stored value says otherwise. */
 export interface PlatformSwitchPreference {
-  // The host has an account block, so the choice means something.
+  // The host has an account switcher, so the choice means something.
   available: boolean;
   shown: boolean;
   setShown(shown: boolean): void;

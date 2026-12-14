@@ -92,7 +92,7 @@ export interface SettingsRegistryContext {
   // Set only where each account has its own settings: the one the page shows. A
   // general row of that account's then changes nothing of another's.
   accountPlatform?: Platform;
-  // Set only where the window frame's sidebar has an account block, which
+  // Set only where the window frame's sidebar has an account switcher, which
   // replaces the platform switch: whether to show that switch as well. A UI
   // preference of the host, not an engine setting.
   platformSwitch?: PlatformSwitchSetting;

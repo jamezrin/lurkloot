@@ -829,14 +829,14 @@ describe("what each account is doing", () => {
     url: "https://www.twitch.tv/rivalspilot",
   };
   const campaign = { id: "c1", platform: "twitch", name: "Summer Drops", rewards: [] };
-  const farmingOf = async (change: (state: Snapshot["state"]) => void) => {
+  const farmingOf = async (change: (state: Snapshot["state"], answer: Snapshot) => void) => {
     const { port } = await start({
       accounts: [
         {
           id: "twitch",
           handleMessage: async () => {
             const answer = snapshot();
-            change(answer.state);
+            change(answer.state, answer);
             return answer;
           },
         },
@@ -851,7 +851,7 @@ describe("what each account is doing", () => {
     Object.assign(state.sessions.twitch, { status: "watching", channel, ...session });
   };
 
-  it.each<[string, (state: Snapshot["state"]) => void, AccountFarmingView]>([
+  it.each<[string, (state: Snapshot["state"], answer: Snapshot) => void, AccountFarmingView]>([
     [
       "the session's status and reason",
       (state) => {
@@ -872,6 +872,14 @@ describe("what each account is doing", () => {
         state.criticalHealth = { twitch: { ...DEFAULT_CRITICAL_HEALTH, status: "flagged" } };
       },
       { session: { status: "idle" }, failing: true },
+    ],
+    [
+      "no critical failure found before the user turned the check off",
+      (state, answer) => {
+        state.criticalHealth = { twitch: { ...DEFAULT_CRITICAL_HEALTH, status: "flagged" } };
+        answer.settings = { ...answer.settings, criticalFailurePromptEnabled: false };
+      },
+      { session: { status: "idle" } },
     ],
     [
       "critical health that is fine",

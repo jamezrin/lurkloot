@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "Manage accounts"
   },
+  "accountFarming": {
+    "message": "Farming"
+  },
+  "accountNothingToFarm": {
+    "message": "Nothing to farm"
+  },
+  "accountSignInAgain": {
+    "message": "Sign in again"
+  },
+  "accountRepeats": {
+    "message": "Same user as $1"
+  },
+  "accountAddFirst": {
+    "message": "Add an account"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch or Kick"
+  },
+  "accountAdd": {
+    "message": "Add account"
+  },
+  "accountNeedsYou": {
+    "message": "Another account needs you"
+  },
   "appAccountsIntro": {
     "message": "Sign Lurkloot in to Twitch and Kick. Your sign-in is saved in Lurkloot's own private store on the machine it runs on. This page never shows or keeps a token."
   },

@@ -109,7 +109,7 @@ export function SettingsView({
   // accountSettings): the one `settings` is of, with its username once known.
   // `key` says when it is another account (see AccountKeys).
   viewedAccount?: { platform: Platform; login?: string; key?: string };
-  // Set only where the sidebar has an account block: the "Show the platform
+  // Set only where the sidebar has an account switcher: the "Show the platform
   // switch" preference, which only means something there.
   platformSwitch?: PlatformSwitchSetting;
   // The extension version, shown with the project links in the About section.

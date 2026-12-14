@@ -7,7 +7,7 @@ sidebar:
 
 The desktop app has the views you know from the extension's popup, in the [larger window](/guide/popup/larger-window): **Queue**, **Games**, **Watchlist**, **Extensions**, **Activity** and **Settings** all work the same.
 
-The sidebar starts expanded. Choose **Collapse sidebar** at the bottom to show just the icons. When you quit and reopen the app, it remembers how you left the sidebar, along with your [theme](/guide/settings/themes), language, selected platform and **Show the Twitch and Kick switch**.
+The sidebar starts expanded. Choose **Collapse sidebar** at the bottom to show just the icons. When you quit and reopen the app, it remembers how you left the sidebar, along with your [theme](/guide/settings/themes), language, the account you viewed last and **Show the Twitch and Kick switch**.
 
 In Settings, choose at the top whether you are changing the account you are viewing or **All accounts**. See [Settings for one account or all](/guide/headless/app#settings-for-one-account-or-all).
 
@@ -15,7 +15,7 @@ You can [choose JSON files or a SQLite database](/guide/headless/config#runtime-
 
 ## Sign in
 
-Click the account at the bottom of the sidebar, then **Manage accounts**.
+Click **Add an account** at the top of the sidebar, or the account there and then **Manage accounts** once you have one.
 
 - **Twitch:** choose **Sign in to Twitch**. Twitch's own sign-in page opens in a separate window, which closes by itself when you are done. There is nothing to paste.
 - **Kick:** the app shows a QR code and a 6-digit code. Scan the QR code with a phone where you are signed in to the Kick app, and confirm the code there.
