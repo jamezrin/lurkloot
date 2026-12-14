@@ -73,6 +73,7 @@ export function openJsonStorage(path: string, configPath: string): RuntimeDocume
     activity: jsonDocument(stateSidecarPath(path, "activity")),
     diagnostics: jsonDocument(stateSidecarPath(path, "diagnostics")),
     preferences: jsonDocument(`${configPath}.preferences.json`),
+    pausedAccounts: jsonDocument(stateSidecarPath(path, "paused-accounts")),
     lane: laneDocument(path),
     account(id) {
       const file = (name: string) => join(accounts, id, `${name}.json`);

@@ -177,6 +177,14 @@ export interface DeviceLoginAnswer<Login extends DeviceLoginView | null = Device
   deviceLogin: Login;
 }
 
+/** The answer to `POST /v1/accounts/pause-all` and `/v1/accounts/resume-all`. */
+export interface PauseAllAnswer {
+  // The ids of the accounts it switched.
+  changed: string[];
+  // Those it could not switch. serve's log says why.
+  failed: string[];
+}
+
 /** The answer to `GET` on the `browser-login` routes. */
 export interface BrowserLoginLink {
   platform: "twitch";

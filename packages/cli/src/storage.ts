@@ -81,7 +81,10 @@ export function cachedStateDocument(path: string): DocumentStore {
 }
 
 // Append the sidecar suffix to the full state path for both histories.
-export function stateSidecarPath(statePath: string, kind: "activity" | "diagnostics"): string {
+export function stateSidecarPath(
+  statePath: string,
+  kind: "activity" | "diagnostics" | "paused-accounts",
+): string {
   return `${statePath}.${kind}.json`;
 }
 

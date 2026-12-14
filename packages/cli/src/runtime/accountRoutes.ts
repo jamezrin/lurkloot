@@ -5,6 +5,7 @@ import type {
   AccountView,
   DeviceLoginView,
   MessageAnswer,
+  PauseAllAnswer,
   PlatformAuthHealthView,
 } from "@lurkloot/shared/controlPlane";
 import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
@@ -24,6 +25,7 @@ import {
   RequestError,
 } from "./controlPlane";
 import { exportCliDiagnostics, knownNames } from "./diagnostics";
+import type { PauseAll } from "./pauseAll";
 import {
   AccountUnavailableError,
   type SupervisedAccount,
@@ -31,13 +33,15 @@ import {
   UnknownAccountError,
 } from "./supervisor";
 
-// `serve`'s routes for the accounts it farms: the list of them, and the
-// messages each account's engine answers.
+// `serve`'s routes for the accounts it farms: the list of them, pausing and
+// resuming them all, and the messages each account's engine answers.
 
 type NotificationEnvironmentFields = Partial<Record<NotificationChannelId, readonly string[]>>;
 
 export interface AccountRoutesOptions {
   supervisor: Pick<Supervisor, "accounts" | "send">;
+  // Answers the pause-all routes. Without it there are none.
+  pauseAll?: Pick<PauseAll, "pause" | "resume">;
   loadSettings(account: AccountRef): Promise<EngineSettings>;
   // The network-free credential reading `auth status` reports.
   describeCredentials(account: Account): LocalCredentialHealth;
@@ -90,7 +94,7 @@ function refuseOtherPlatform(message: ControlPlaneMessage, { platform }: Account
 }
 
 export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[] {
-  const { supervisor } = options;
+  const { supervisor, pauseAll } = options;
 
   const send = async (id: string, message: ControlPlaneMessage): Promise<unknown> => {
     try {
@@ -180,7 +184,30 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     }
   };
 
+  const switchAllRoute = (
+    path: string,
+    switchAll: () => Promise<PauseAllAnswer>,
+  ): ControlPlaneRoute => ({
+    method: "POST",
+    path,
+    handle: async () => {
+      if (!options.settingsWritable)
+        throw new RequestError(
+          409,
+          "settings_read_only",
+          "This changes settings, which this host reads from its config file only",
+        );
+      return { body: await switchAll() };
+    },
+  });
+
   return [
+    ...(pauseAll
+      ? [
+          switchAllRoute("/v1/accounts/pause-all", pauseAll.pause),
+          switchAllRoute("/v1/accounts/resume-all", pauseAll.resume),
+        ]
+      : []),
     {
       method: "GET",
       path: "/v1/accounts",

@@ -21,7 +21,8 @@ Set the top-level `storage` field in `config.json` to `"json"` or `"sqlite"` and
 Farming settings stay editable in `config.json` and credentials stay in their private store.
 
 - `"json"` (the default) uses the existing scheduler state, activity, diagnostics and provider
-  cooldown files. Server preferences go in `config.json.preferences.json` beside the config.
+  cooldown files. The accounts **Pause all** paused are in `<state file>.paused-accounts.json`.
+  Server preferences go in `config.json.preferences.json` beside the config.
 - `"sqlite"` stores the documents in one SQLite database. Its name appends `.sqlite`
   to the state path, so the default is `state.json.sqlite` and `--state /data/team` uses
   `/data/team.sqlite`. This uses Node's built-in SQLite support (included in the standalone app).
@@ -760,6 +761,8 @@ server. On SIGINT/SIGTERM the server closes first, then the loop shuts down as
 | --- | --- |
 | `GET /v1/health` | `{ "status": "ok" }`, for liveness checks. |
 | `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. `deviceLogin` is the last device login to that account, or null, and `deviceLogins` has the one that adds an account per platform. `placeholder: true` marks the stand-in of a platform with no account, and `repeats` names the account whose user this one has too, which is why it does not farm. Never a token, cookie or platform user id. |
+| `POST /v1/accounts/pause-all` | Pauses every account that is on, and remembers which, also across a restart. Body: `{}`. Answers `{ changed, failed }`, two lists of account ids. The log says why an account failed. |
+| `POST /v1/accounts/resume-all` | Resumes the accounts `pause-all` paused, except those switched on since. With none of those, it resumes every signed-in account. Same body and answer. |
 | `POST /v1/accounts/:id/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
 
 Each account is farmed by its own engine, and a message goes to the engine of the account in

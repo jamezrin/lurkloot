@@ -42,6 +42,8 @@ export interface RuntimeDocuments {
   activity: DocumentStore;
   diagnostics: DocumentStore;
   preferences: DocumentStore;
+  // The accounts Pause all paused (runtime/pauseAll.ts).
+  pausedAccounts: DocumentStore;
   lane: DocumentStore;
   account(id: string): RawAccountDocuments;
   // Also fine when nothing is stored.

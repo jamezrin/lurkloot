@@ -6,7 +6,7 @@ import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/setti
 import { platformOf } from "../accountRegistry";
 import type { Logger } from "../logger";
 import type { AccountRef, AccountsSettingsStore } from "../settingsDocument";
-import { CliSettingsStoreError, NESTED_KEYS } from "../settingsStore";
+import { CliSettingsStoreError, createQueue, NESTED_KEYS } from "../settingsStore";
 import type { SettingsStore } from "./run";
 
 // One settings document for several engines, one per account. Each account has
@@ -99,16 +99,14 @@ function describeFailure(error: unknown): string {
   return error instanceof Error ? error.name : "unknown error";
 }
 
-function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
-  let last: Promise<unknown> = Promise.resolve();
-  return (operation) => {
-    const run = last.then(operation);
-    last = run.catch(() => undefined);
-    return run;
-  };
-}
-
-export function createSettingsHub(store: AccountsSettingsStore, logger: Logger): SettingsHub {
+// `accountIsOn` is called each time an account's settings, as they are stored
+// then, have it switched on, whoever did that: any message, or a hand edit of the
+// config file. It is called in the order of the saves, and has to return at once.
+export function createSettingsHub(
+  store: AccountsSettingsStore,
+  logger: Logger,
+  accountIsOn: (id: string) => void = () => {},
+): SettingsHub {
   const inWriteOrder = createQueue();
   const withDocument = createQueue();
   const adopters = new Map<string, Adopter>();
@@ -178,11 +176,16 @@ export function createSettingsHub(store: AccountsSettingsStore, logger: Logger):
     const patchedFrom = new WeakMap<EngineSettings, EngineSettings>();
     let lastSeen: EngineSettings | undefined;
     const { applyPatch } = store;
+    const noteSwitch = (stored: EngineSettings) => {
+      if (stored.platform[platform].enabled) accountIsOn(id);
+    };
 
     return {
       load: () =>
         withDocument(async () => {
-          lastSeen = shownTo(id, await store.load(account));
+          const stored = await store.load(account);
+          noteSwitch(stored);
+          lastSeen = shownTo(id, stored);
           return structuredClone(lastSeen);
         }),
       save: (settings) => {
@@ -190,12 +193,14 @@ export function createSettingsHub(store: AccountsSettingsStore, logger: Logger):
         const sent = structuredClone(settings);
         return withDocument(async () => {
           const previous = await store.load(account);
+          noteSwitch(previous);
           const changes = settingsChanges(base ?? shownTo(id, previous), sent);
           if (changes.platform) changes.platform = { [platform]: changes.platform[platform] };
           const next = overlaySettingsPatch(previous, changes);
           const adopted = adoptions.has(settings);
           // An adoption alone has nothing to write.
           if (!adopted || !isDeepStrictEqual(next, previous)) await store.save(account, changes);
+          noteSwitch(next);
           lastSeen = sent;
           // The engine knows what it just saved or adopted. Values held for it
           // that this save did not touch stay held.
