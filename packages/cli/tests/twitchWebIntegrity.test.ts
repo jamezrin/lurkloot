@@ -31,7 +31,8 @@ describe("Kasada SDK proof", () => {
     expect(decodeKasadaSaltCandidates(packedSample)).toEqual(["a".repeat(64), "b".repeat(64)]);
   });
 
-  it("reads the SDK version from the string pool", () => {
+  // The fixture's pool follows the version with "30uz", as a later SDK could.
+  it("reads the SDK version without the digits of the next pooled string", () => {
     expect(decodeKasadaScript(packedSample)).toMatchObject({
       salts: ["a".repeat(64), "b".repeat(64)],
       sdkVersion: "j-1.2.900",
@@ -42,8 +43,8 @@ describe("Kasada SDK proof", () => {
     const renamed = packedSample
       .replace('var c="length";var t=A(H,', 'var l="length";var t=D(p,')
       .replace("var H=", "var p=")
-      .replace("if(f===a[3]){if(v!=null&&v.V)", "if(f===a[3]){if(v!=null&&v.t)")
-      .replace("var y=[24,50,14,40,22,38];{P.V=", "var m=[24,50,14,40,22,38];{var O;d.t=");
+      .replace("if(f===a[3]){if(v!=null&&v.V)", "if(n===$[3]){if(e$!=null&&e$.ab)")
+      .replace("var y=[24,50,14,40,22,38];{P.V=", "var $m=[24,50,14,40,22,38];{var O;d.t=");
     expect(decodeKasadaSaltCandidates(renamed)).toEqual(["a".repeat(64), "b".repeat(64)]);
   });
 
@@ -215,42 +216,93 @@ describe("TwitchWebIntegrityManager", () => {
     expect([...userAgents][0]).not.toMatch(/Headless/);
   });
 
-  it("aborts the sibling version fetch when the other fails and still backs off", async () => {
-    const now = 1_000_000;
+  it("aborts the page fetch when the SDK script fails and still backs off", async () => {
     let scriptCalls = 0;
-    let scriptAborted = false;
+    let pageAborted = false;
     const manager = new TwitchWebIntegrityManager({
       authToken: "web-token",
       deviceId: "device-id",
       kasadaSessionCookie: "seed",
-      now: () => now,
+      now: () => 1_000_000,
       fetcher: async (input, init) => {
         const url = new URL(input);
-        if (url.hostname === "www.twitch.tv") return new Response("missing", { status: 500 });
         if (url.pathname === "/oauth2/validate")
           return Response.json({ client_id: "kimne78kx3ncx6brgo4mv6wki5h1ko" });
         if (url.pathname.endsWith("/p.js")) {
           scriptCalls++;
+          return new Response("missing", { status: 500 });
+        }
+        if (url.hostname === "www.twitch.tv") {
           return new Promise<Response>((_, reject) => {
-            const abort = () => {
-              scriptAborted = true;
-              reject(
-                init?.signal?.reason
-                  ?? new DOMException("This operation was aborted", "AbortError"),
-              );
-            };
-            if (init?.signal?.aborted) abort();
-            else init?.signal?.addEventListener("abort", abort, { once: true });
+            init?.signal?.addEventListener(
+              "abort",
+              () => {
+                pageAborted = true;
+                reject(init.signal?.reason);
+              },
+              { once: true },
+            );
           });
         }
         throw new Error(`Unexpected request ${url.pathname}`);
       },
     });
 
-    await expect(manager.ensure()).rejects.toThrow(/client version failed: HTTP 500/);
-    expect(scriptAborted).toBe(true);
+    const warnings: string[] = [];
+    await expect(manager.ensure({}, (message) => warnings.push(message))).rejects.toThrow(
+      /SDK script failed: HTTP 500/,
+    );
+    expect(pageAborted).toBe(true);
+    expect(warnings).toEqual([]);
     expect(await manager.ensure()).toBe(false);
     expect(scriptCalls).toBe(1);
+  });
+
+  it("still mints when twitch.tv cannot be read, reusing the last build id", async () => {
+    let page = (): Response => new Response("down", { status: 503 });
+    let minted = 0;
+    const clientVersions: Array<string | null> = [];
+    const manager = new TwitchWebIntegrityManager({
+      authToken: "web-token",
+      deviceId: "device-id",
+      kasadaSessionCookie: "seed",
+      fetcher: async (input, init) => {
+        const url = new URL(input);
+        if (url.hostname === "www.twitch.tv") return page();
+        if (url.pathname === "/oauth2/validate")
+          return Response.json({ client_id: "kimne78kx3ncx6brgo4mv6wki5h1ko" });
+        if (url.pathname.endsWith("/p.js")) return new Response(packedSample);
+        if (url.pathname.endsWith("/fp"))
+          return new Response("", { headers: { "x-kpsdk-ct": "clearance" } });
+        if (url.pathname === "/integrity") {
+          clientVersions.push(new Headers(init?.headers).get("client-version"));
+          return Response.json({ token: `mint-${++minted}`, expiration: Date.now() + 60_000 });
+        }
+        if (url.pathname === "/gql")
+          return Response.json({ data: { currentUser: { dropCampaigns: [] } } });
+        throw new Error(`Unexpected request ${url.pathname}`);
+      },
+    });
+    const warnings: string[] = [];
+    const refresh = () =>
+      manager.ensure({ forceRefresh: true }, (message) => warnings.push(message));
+
+    expect(await refresh()).toBe(true);
+    expect(manager.current()).not.toHaveProperty("clientVersion");
+    page = () => new Response(`<script>window.__twilightBuildID="${TWITCH_BUILD_ID}"</script>`);
+    expect(await refresh()).toBe(true);
+    page = () => new Response("<html>interstitial</html>");
+    expect(await refresh()).toBe(true);
+
+    expect(clientVersions).toEqual([null, TWITCH_BUILD_ID, TWITCH_BUILD_ID]);
+    expect(manager.current()).toMatchObject({
+      integrity: "mint-3",
+      clientVersion: TWITCH_BUILD_ID,
+    });
+    expect(warnings).toEqual([
+      expect.stringMatching(/HTTP 503.*without it/),
+      expect.stringMatching(/no build id.*last one read/),
+    ]);
   });
 
   it("does not back off when every waiter cancelled the mint", async () => {

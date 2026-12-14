@@ -851,7 +851,8 @@ the Twitch Client-ID when it is built. An unreadable store keeps the last good c
 integrity manager belongs to the web session the process started with. Each mint reads the Kasada
 SDK version from the script it decoded and the web client's build id from twitch.tv, and the bundle
 keeps that build id and the user agent the mint used so later Twitch GQL requests replay both with
-the token. Adapters use the manager only while
+the token. If twitch.tv cannot be read, the mint reuses the last build id it read, or sends none, and
+logs a warning. Adapters use the manager only while
 the current Twitch client is the web client, so switching *to* an imported web session still needs a
 restart. `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the request level.
 

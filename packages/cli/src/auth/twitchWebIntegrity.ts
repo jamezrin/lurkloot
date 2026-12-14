@@ -58,14 +58,15 @@ function codeUnitIndexes(text: string): Map<string, number> {
 }
 
 function readPackedLayout(source: string): PackedLayout | undefined {
-  const encoded = /var \w+="([^"]+)";var \w+="length";var \w+=\w+\(\w+,"([^"]+)",(\d+)\)/.exec(
-    source,
-  );
-  const stringTag = /if\(f===a\[(\d+)\]\)\{if\(v!=null&&v\.[A-Za-z]\)/.exec(source);
+  const encoded =
+    /var [\w$]+="([^"]+)";var [\w$]+="length";var [\w$]+=[\w$]+\([\w$]+,"([^"]+)",(\d+)\)/.exec(
+      source,
+    );
+  const stringTag = /if\([\w$]+===[\w$]+\[(\d+)\]\)\{if\(([\w$]+)!=null&&\2\.[\w$]+\)/.exec(source);
   if (!encoded || stringTag?.index === undefined) return undefined;
   let tags: number[] | undefined;
   let nearest = Number.POSITIVE_INFINITY;
-  for (const match of source.matchAll(/var \w+=\[(\d+(?:,\d+){5})\];\{/g)) {
+  for (const match of source.matchAll(/var [\w$]+=\[(\d+(?:,\d+){5})\];\{/g)) {
     if (match.index === undefined) continue;
     const distance = Math.abs(match.index - stringTag.index);
     if (distance < nearest) {
@@ -160,11 +161,26 @@ export function decodeKasadaScript(source: string): KasadaScript {
   ];
   if (candidates.length === 0 || candidates.length > 12)
     throw new Error("Twitch SDK salt layout changed");
-  const versions = [...new Set([...pool.matchAll(/j-\d+\.\d+\.\d+/g)].map((match) => match[0]))];
-  const sdkVersion = versions[0];
-  if (versions.length !== 1 || sdkVersion === undefined)
+  return { salts: candidates, sdkVersion: readSdkVersion(values, pool, tags[stringTagIndex]) };
+}
+
+// The pool runs its strings together with no separator, so a string that starts
+// with a digit would extend a version matched in the pool text. The bytecode
+// refers to each string as `tag, length, start`, which gives the exact bounds.
+function readSdkVersion(values: number[], pool: string, stringTag: number | undefined): string {
+  const versions = new Set<string>();
+  for (let index = 0; index + 2 < values.length; index++) {
+    if (values[index] !== stringTag) continue;
+    const length = values[index + 1] ?? 0;
+    const start = values[index + 2] ?? -1;
+    if (length <= 0 || start < 0 || start + length > pool.length) continue;
+    const text = pool.slice(start, start + length);
+    if (/^j-\d+\.\d+\.\d+$/.test(text)) versions.add(text);
+  }
+  const [sdkVersion] = versions;
+  if (versions.size !== 1 || sdkVersion === undefined)
     throw new Error("Twitch SDK version changed");
-  return { salts: candidates, sdkVersion };
+  return sdkVersion;
 }
 
 export function decodeKasadaSaltCandidates(source: string): string[] {
@@ -249,6 +265,7 @@ export class TwitchWebIntegrityManager {
   private readonly fetcher: NonNullable<TwitchWebIntegrityOptions["fetcher"]>;
   private readonly sessionId = randomBytes(8).toString("hex");
   private sessionCookie?: string;
+  private clientVersion?: string;
   private bundle?: TwitchIntegrity;
   private inFlight?: { promise: Promise<boolean>; controller: AbortController; waiters: number };
   private failures = 0;
@@ -267,7 +284,12 @@ export class TwitchWebIntegrityManager {
       : undefined;
   }
 
-  async ensure(request: TwitchIntegrityRequest = {}): Promise<boolean> {
+  // onWarning hears problems a mint got past. Callers share one mint, so only
+  // the caller that started it is told.
+  async ensure(
+    request: TwitchIntegrityRequest = {},
+    onWarning?: (message: string) => void,
+  ): Promise<boolean> {
     request.signal?.throwIfAborted();
     const current = this.current();
     if (
@@ -288,7 +310,7 @@ export class TwitchWebIntegrityManager {
         waiters: 0,
         promise: undefined as unknown as Promise<boolean>,
       };
-      flight.promise = this.mint(flight.controller.signal)
+      flight.promise = this.mint(flight.controller.signal, onWarning)
         .then(
           (minted) => {
             this.failures = 0;
@@ -346,29 +368,47 @@ export class TwitchWebIntegrityManager {
     });
   }
 
-  private async fetchClientVersion(signal: AbortSignal): Promise<string> {
-    const page = await this.fetchBounded(
-      "https://www.twitch.tv/",
-      { headers: { "User-Agent": WEB_USER_AGENT, Accept: "text/html" } },
-      signal,
-    );
-    if (!page.ok) throw new Error(`Twitch client version failed: HTTP ${page.status}`);
-    const buildId = (await page.text()).match(TWITCH_BUILD_ID)?.[1];
-    if (!buildId) throw new Error("Twitch client version is missing from the page");
-    return buildId;
+  // A problem with the page alone must not stop the mint. It falls back to the
+  // last build id read, or to no Client-Version at all; the dashboard check at
+  // the end of the mint still decides whether the token is usable.
+  private async fetchClientVersion(
+    signal: AbortSignal,
+    onWarning?: (message: string) => void,
+  ): Promise<string | undefined> {
+    try {
+      const page = await this.fetchBounded(
+        "https://www.twitch.tv/",
+        { headers: { "User-Agent": WEB_USER_AGENT, Accept: "text/html" } },
+        signal,
+      );
+      if (!page.ok) throw new Error(`HTTP ${page.status}`);
+      const buildId = (await page.text()).match(TWITCH_BUILD_ID)?.[1];
+      if (!buildId) throw new Error("the page has no build id");
+      this.clientVersion = buildId;
+    } catch (error) {
+      signal.throwIfAborted();
+      const reason = error instanceof Error ? error.message : String(error);
+      onWarning?.(
+        `Could not read the Twitch web client version (${reason}); ${
+          this.clientVersion ? "reusing the last one read" : "minting integrity without it"
+        }`,
+      );
+    }
+    return this.clientVersion;
   }
 
-  // Either request failing abandons the other. Aborting here, rather than the
-  // mint's own signal, keeps the original error and leaves the retry backoff
+  // The script failing abandons the page request. Aborting here, rather than
+  // the mint's own signal, keeps the original error and leaves the retry backoff
   // in place: that backoff is skipped only when the caller cancelled the mint.
   private async fetchMintVersions(
     signal: AbortSignal,
-  ): Promise<{ clientVersion: string; sdkSource: string }> {
+    onWarning?: (message: string) => void,
+  ): Promise<{ clientVersion: string | undefined; sdkSource: string }> {
     const cancelSibling = new AbortController();
     const either = AbortSignal.any([signal, cancelSibling.signal]);
     try {
       const [clientVersion, sdkSource] = await Promise.all([
-        this.fetchClientVersion(either),
+        this.fetchClientVersion(either, onWarning),
         this.fetchSdkScript(either),
       ]);
       return { clientVersion, sdkSource };
@@ -378,8 +418,7 @@ export class TwitchWebIntegrityManager {
     }
   }
 
-  // The script names its own SDK version. Asking for it with a stale
-  // x-kpsdk-v would pin an old build, so the request carries none.
+  // The script names its own SDK version, so the request does not carry one.
   private async fetchSdkScript(signal: AbortSignal): Promise<string> {
     const sdk = await this.fetchBounded(
       `${SDK_BASE}/p.js`,
@@ -390,7 +429,7 @@ export class TwitchWebIntegrityManager {
     return sdk.text();
   }
 
-  private async mint(signal: AbortSignal): Promise<boolean> {
+  private async mint(signal: AbortSignal, onWarning?: (message: string) => void): Promise<boolean> {
     const { authToken, deviceId } = this.options;
     if (!this.sessionCookie) {
       throw new Error(
@@ -413,7 +452,7 @@ export class TwitchWebIntegrityManager {
     if (identity.client_id !== WEB_CLIENT_ID)
       throw new Error("Twitch OAuth token does not belong to the web client");
 
-    const { clientVersion, sdkSource } = await this.fetchMintVersions(signal);
+    const { clientVersion, sdkSource } = await this.fetchMintVersions(signal, onWarning);
     const { salts, sdkVersion } = decodeKasadaScript(sdkSource);
 
     const fpStart = Date.now();
@@ -448,7 +487,7 @@ export class TwitchWebIntegrityManager {
       Authorization: authorization,
       "X-Device-Id": deviceId,
       "Client-Session-Id": this.sessionId,
-      "Client-Version": clientVersion,
+      ...(clientVersion ? { "Client-Version": clientVersion } : {}),
       "User-Agent": WEB_USER_AGENT,
       Origin: "https://www.twitch.tv",
       Referer: "https://www.twitch.tv/",
@@ -534,7 +573,7 @@ export class TwitchWebIntegrityManager {
         integrity: token,
         deviceId,
         clientSessionId: this.sessionId,
-        clientVersion,
+        ...(clientVersion ? { clientVersion } : {}),
         userAgent: WEB_USER_AGENT,
         expiresAt: expirationOf(issued, token),
       };
