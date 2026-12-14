@@ -342,6 +342,22 @@ and never take the commit lock or call `saveState` themselves.
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
+- **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
+  as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
+  refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
+  campaigns while its sign-in is unavailable (a restart checks it again) or it is paused, so the
+  times live in their own record, `state.obtainedRewardTimes` (platform, campaign id, reward id).
+  Campaign and reward IDs are opaque keys, including names inherited from Object.prototype.
+  Both commit paths run `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they
+  replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it
+  stays obtained, a newly obtained one gets the commit's time, and one stored as no longer obtained
+  loses it. A campaign missing from the stored list keeps its times; past 500 such campaigns per
+  platform the oldest are dropped. Both commit paths filter removed campaigns before counting
+  absent records. The key is `global`, since a tick's copy may predate a stamp.
+  State stored before the record existed is moved into it from the rewards' own times. The
+  Completed list's Finished tab orders by
+  `campaignCompletedAt`, the latest time among the rewards that finish a campaign. Expired orders by end time
+  (`completedTabOrder` in `viewModels.ts`). Both are newest first.
 - **Things that already happened (#599):** a claim or a tab change is recorded even after its
   operation was superseded. A watch decision commits only while its selection is current and nothing
   it depended on changed; see "Scheduler tick effects".

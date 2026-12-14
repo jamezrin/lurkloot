@@ -121,6 +121,12 @@ export interface DropReward {
   // reward as subscribed, never by a platform parser. The reward's status stays
   // the platform's report.
   subscriptionMarked?: boolean;
+  // When Lurkloot first stored this reward as obtained (claimed, or marked as
+  // subscribed), not the platform's claim time. Set by stampObtainedRewards on
+  // every state commit from SchedulerState.obtainedRewardTimes, never by a
+  // platform parser, and cleared when the reward is no longer obtained. The
+  // Completed list orders by it (campaignCompletedAt).
+  obtainedAt?: string;
   isCurrentReward?: boolean;
   claimGuidance?: ClaimGuidance;
   // A reward earned again in each window (a Twitch reward-campaign group earned
@@ -131,6 +137,9 @@ export interface DropReward {
   // Only the equipped lane earns; the others are action rewards.
   lane?: RewardLaneRef;
 }
+
+// Platform -> campaign id -> reward id -> ISO time the reward was obtained.
+export type ObtainedRewardTimes = Partial<Record<Platform, Record<string, Record<string, string>>>>;
 
 export interface RewardRepeat {
   grantCount: number;
@@ -830,6 +839,11 @@ export interface SchedulerState {
   // or expired it is never stored in `campaigns` again. Kept through a reset of
   // Lurkloot, and never pruned: a pruned one would come back.
   removedCampaigns?: Partial<Record<Platform, RemovedCampaign[]>>;
+  // When each reward was first stored as obtained, by platform, campaign id and
+  // reward id: the record DropReward.obtainedAt is filled from. Kept apart from
+  // `campaigns`, which every refresh replaces and the scheduler empties while a
+  // platform is signed out or paused. Written only by stampObtainedRewards.
+  obtainedRewardTimes?: ObtainedRewardTimes;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak attempts and their day history (#1272), read and written only
   // by the streak lane. Runtime only: never exported with the settings.

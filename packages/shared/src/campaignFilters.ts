@@ -43,6 +43,19 @@ export function isCampaignFinished(campaign: DropCampaign): boolean {
   return campaign.rewards.length > 0 && campaign.rewards.every(isRewardObtained);
 }
 
+// A newly marked reward has no timestamp until the next state commit.
+// Leave its campaign undated so the Finished tab puts it first.
+export function campaignCompletedAt(campaign: DropCampaign): string | undefined {
+  if (!isCampaignFinished(campaign)) return undefined;
+  const rewards = campaign.rewards.filter(isRewardObtained);
+  let latest: string | undefined;
+  for (const { obtainedAt } of rewards) {
+    if (!obtainedAt || Number.isNaN(Date.parse(obtainedAt))) return undefined;
+    if (!latest || Date.parse(obtainedAt) > Date.parse(latest)) latest = obtainedAt;
+  }
+  return latest;
+}
+
 // Whether the campaign is upcoming — not yet started, nothing earnable now. The
 // engine treats both status "upcoming" and eligibility "upcoming" as such, so
 // the display categorisation matches. Non-farmable, so filtering it cannot hide
