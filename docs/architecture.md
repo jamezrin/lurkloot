@@ -1090,8 +1090,9 @@ string) and maps `CliSettingsStoreError`: `unrepresentable` and `invalid` give a
 offending settings `paths`, `config_unreadable` and `config_busy` a 503 and `verification_failed` a 500, whose
 details go to the log only.
 
-Sign-in over the control plane (#978) lives in `packages/cli/src/runtime/controlPlaneAuth.ts`,
-which runs the CLI's own login modules and adds no credential path.
+Sign-in over the control plane (#978) has its routes in `packages/cli/src/runtime/controlPlaneAuth.ts`
+and what they do in `authFlows.ts` beside it, which runs the CLI's own login modules and adds no
+credential path.
 The Twitch device-code flow and the Kick TV link share one start/poll shape
 (`packages/cli/src/auth/deviceLogin.ts`: a `DeviceLoginFlow` started by `startTwitchDeviceLogin` or
 `startKickDeviceLogin`, driven by `waitForDeviceApproval`), and the `auth … device-login` commands

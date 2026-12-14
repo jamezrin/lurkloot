@@ -2,8 +2,8 @@ import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus } from "./mod
 import type { NotificationChannelId } from "./notificationChannels";
 
 // What a client of `lurkloot serve` sees on the wire under /v1 (#975, #978):
-// the answers the CLI serializes (controlPlane.ts, accountRoutes.ts and
-// controlPlaneAuth.ts in packages/cli/src/runtime/) and the app UI reads
+// the answers the CLI serializes (controlPlane.ts, accountRoutes.ts,
+// controlPlaneAuth.ts and authFlows.ts in packages/cli/src/runtime/) and the app UI reads
 // (packages/app-ui/src/auth.ts and accountRouting.ts).
 // Types only. Request handling and the sign-in flows stay in the CLI; fetch and
 // browser storage stay in the app UI. No answer carries a token or a cookie, nor
