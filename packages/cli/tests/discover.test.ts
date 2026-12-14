@@ -106,6 +106,22 @@ describe("discover", () => {
     ]);
   });
 
+  it("looks once for a user with two accounts", async () => {
+    const { logger, lines } = recorder();
+    const createTransport = vi.fn(async ({ id }: { id: string }) => transportFor(id));
+    const complete = await discoverAccounts({
+      accounts: ACCOUNTS.map((each) => ({ ...each, userId: "42" })),
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
+      logger,
+      createTransport,
+    });
+    expect(complete).toBe(true);
+    expect(createTransport.mock.calls.map(([{ id }]) => id)).toEqual(["twitch", "kick"]);
+    expect(lines.filter(([scope]) => scope === "twitch-2")).toEqual([
+      ["twitch-2", expect.stringContaining("it is the same user as twitch")],
+    ]);
+  });
+
   it("goes on with the other accounts when one has no transport, and says so", async () => {
     const { logger, lines } = recorder();
     const complete = await discoverAccounts({

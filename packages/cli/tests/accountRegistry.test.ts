@@ -29,6 +29,7 @@ import {
   refreshAccountCredentials,
   removeAccount,
   removedAt,
+  repeatedAccounts,
   signInAccount,
   signOutAccount,
   updateSessionCookie,
@@ -443,17 +444,24 @@ describe("createAvailabilityCheck", () => {
 });
 
 describe("farmAccounts", () => {
-  it("farms the first account of a platform and names the ones left idle", () => {
+  it("has every account of a platform, in order", () => {
+    signInAccount(dir, "twitch-10", "twitch", { twitch: { authToken: "b" } });
     signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "a" } });
-    expect(farmAccounts(dir, {}).accounts.map(({ id }) => id)).toEqual(["twitch-2", "kick"]);
-    expect(farmAccounts(dir, {}).idle).toBeUndefined();
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "c" } });
+    expect(ids(farmAccounts(dir, {}))).toEqual(["twitch-2", "twitch-10", "kick"]);
     const env = { SA_TWITCH_AUTH_TOKEN: "env" };
-    const reading = farmAccounts(dir, env);
-    expect(reading.accounts.map(({ id }) => id)).toEqual(["twitch", "kick"]);
-    expect(reading.idle?.map(({ id }) => id)).toEqual(["twitch-2"]);
-    // Both are still known, and the idle one keeps its sign-in.
-    expect(ids(readAccounts(dir, env))).toEqual(["twitch", "twitch-2"]);
-    expect(loadAccountCredentials(dir, "twitch-2", env)).toEqual({ twitch: { authToken: "a" } });
+    expect(ids(farmAccounts(dir, env))).toEqual(["twitch", "twitch-2", "twitch-10", "kick"]);
+  });
+
+  it("says which accounts are signed out", () => {
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } });
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
+    const signedOut = (env: NodeJS.ProcessEnv) =>
+      farmAccounts(dir, env).accounts.flatMap((each) => (each.signedOut ? [each.id] : []));
+    expect(signedOut({})).toEqual([]);
+    signOutAccount(dir, "twitch");
+    expect(signedOut({})).toEqual(["twitch"]);
+    expect(signedOut({ SA_TWITCH_AUTH_TOKEN: "env" })).toEqual([]);
   });
 
   it("leaves out whose sign-in is stored while an SA_* variable supplies another", () => {
@@ -469,8 +477,8 @@ describe("farmAccounts", () => {
 
   it("stands in for a platform with no account", () => {
     const accounts: Account[] = [
-      { id: "twitch", platform: "twitch", recorded: false },
-      { id: "kick", platform: "kick", recorded: false },
+      { id: "twitch", platform: "twitch", recorded: false, placeholder: true },
+      { id: "kick", platform: "kick", recorded: false, placeholder: true },
     ];
     expect(farmAccounts(dir, {})).toEqual({ accounts, lookupFailed: false });
   });
@@ -479,9 +487,37 @@ describe("farmAccounts", () => {
     writeFileAs(OLD_FILE);
     removeAccount(dir, "twitch");
     expect(farmAccounts(dir, {}).accounts).toEqual([
-      { id: "twitch-2", platform: "twitch", recorded: false },
+      { id: "twitch-2", platform: "twitch", recorded: false, placeholder: true },
       { id: "kick", platform: "kick", recorded: true },
     ]);
+  });
+});
+
+describe("repeatedAccounts", () => {
+  const known = (id: string, userId?: string, extra: Partial<Account> = {}): Account => ({
+    id,
+    platform: id.startsWith("kick") ? "kick" : "twitch",
+    recorded: true,
+    userId,
+    ...extra,
+  });
+  const repeated = (accounts: Account[], lost: string[] = []) =>
+    Object.fromEntries(repeatedAccounts(accounts, new Set(lost)));
+
+  it("names the oldest account of the same user on the platform", () => {
+    const three = [known("twitch", "1"), known("twitch-2", "1"), known("twitch-3", "1")];
+    expect(repeated([...three, known("kick", "1")])).toEqual({
+      "twitch-2": "twitch",
+      "twitch-3": "twitch",
+    });
+    expect(repeated(three, ["twitch"])).toEqual({ "twitch-3": "twitch-2" });
+  });
+
+  it("leaves out accounts that are signed out or whose user is not known", () => {
+    const out = { signedOut: true } as const;
+    expect(repeated([known("twitch"), known("twitch-2")])).toEqual({});
+    expect(repeated([known("twitch", "1", out), known("twitch-2", "1")])).toEqual({});
+    expect(repeated([known("twitch", "1"), known("twitch-2", "1", out)])).toEqual({});
   });
 });
 

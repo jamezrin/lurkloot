@@ -1,7 +1,7 @@
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
-import type { Account } from "../accountRegistry";
+import { type Account, describeRepeated, repeatedAccounts } from "../accountRegistry";
 import { reportCliEvents } from "../events";
 import type { Logger } from "../logger";
 import { type CliSettings, toEngineSettings } from "../settings";
@@ -10,8 +10,9 @@ import type { TransportHandle } from "../transport";
 import { formatDiscoveredCampaign } from "./status";
 
 // `lurkloot discover`: one discovery pass per account, one after another, with
-// each account's lines logged under its id. Resolves with whether every account
-// could try; a pass that finds nothing or is refused is only logged.
+// each account's lines logged under its id. One that repeats another is left
+// out, as `run` leaves it out. Resolves with whether every account could try; a
+// pass that finds nothing or is refused is only logged.
 export async function discoverAccounts(options: {
   accounts: readonly Account[];
   settings: CliSettingsDocument;
@@ -19,9 +20,15 @@ export async function discoverAccounts(options: {
   createTransport(account: Account): Promise<TransportHandle>;
 }): Promise<boolean> {
   const { accounts, logger } = options;
+  const repeated = repeatedAccounts(accounts);
   let complete = true;
   for (const account of accounts) {
     const { id, platform } = account;
+    const older = repeated.get(id);
+    if (older !== undefined) {
+      logger.warn(describeRepeated(id, older), id);
+      continue;
+    }
     const settings = composeAccountSettings(options.settings, account);
     if (!settings.platform[platform].enabled) {
       logger.info("disabled in config — skipping", id);

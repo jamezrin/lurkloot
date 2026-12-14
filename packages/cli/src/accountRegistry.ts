@@ -42,8 +42,12 @@ export interface Account {
   userId?: string;
   signedInAt?: string;
   // False for an account that has no record in the file: one supplied by an
-  // SA_* variable, or a signed-out stand-in (see farmAccounts).
+  // SA_* variable, or a placeholder.
   recorded: boolean;
+  // Nothing signs the account in: no stored credential and no SA_* variable.
+  signedOut?: true;
+  // The signed-out stand-in of a platform with no account (see farmAccounts).
+  placeholder?: true;
 }
 
 export interface AccountsReading {
@@ -53,8 +57,6 @@ export interface AccountsReading {
   lookupFailed: boolean;
   // Why the lookup failed. Names the file, and quotes nothing of it.
   failure?: string;
-  // Known accounts that are not farmed (see farmAccounts).
-  idle?: Account[];
 }
 
 export interface CheckedIdentity {
@@ -66,7 +68,7 @@ export interface CheckedIdentity {
 // The fields of one account in the file. Only those of its platform are set.
 type StoredCredentials = TwitchCredentials & KickCredentials;
 
-interface AccountRecord extends Omit<Account, "recorded"> {
+interface AccountRecord extends Omit<Account, "recorded" | "signedOut" | "placeholder"> {
   // Absent while the account is signed out.
   credentials?: StoredCredentials;
 }
@@ -107,11 +109,10 @@ export function readAccounts(
   return { accounts: knownAccounts(registry, env), ...lookup };
 }
 
-// The known accounts, plus a signed-out stand-in for a platform with none. It
-// has the id a sign-in would get. A failed lookup adds no stand-in, because it
-// does not say that the platform has no account. An account signed in by an SA_*
-// variable comes without the stored name, which may be another user's. One
-// account per platform is farmed, and `idle` has the others.
+// The known accounts, plus a signed-out placeholder for a platform with none. It
+// has the id a sign-in would get. A failed lookup adds no placeholder, because
+// it does not say that the platform has no account. An account signed in by an
+// SA_* variable comes without the stored user, who may be somebody else.
 export function farmAccounts(
   authDir: string,
   env: NodeJS.ProcessEnv = process.env,
@@ -119,17 +120,16 @@ export function farmAccounts(
   const { registry, ...lookup } = lookUp(authDir);
   const accounts = withoutSuppliedUsers(knownAccounts(registry, env), env);
   if (lookup.lookupFailed) return { accounts, ...lookup };
-  const inUse = accountsInUse(accounts);
-  const idle = accounts.filter((account) => !inUse.includes(account));
   for (const platform of PLATFORMS) {
-    if (inUse.some((account) => account.platform === platform)) continue;
-    inUse.push({ id: nextId(registry, platform), platform, recorded: false });
+    if (accounts.some((account) => account.platform === platform)) continue;
+    accounts.push({
+      id: nextId(registry, platform),
+      platform,
+      recorded: false,
+      placeholder: true,
+    });
   }
-  return {
-    accounts: inUse.sort(byPlatformAndNumber),
-    ...lookup,
-    ...(idle.length > 0 ? { idle } : {}),
-  };
+  return { accounts: accounts.sort(byPlatformAndNumber), ...lookup };
 }
 
 // The accounts, without the stored user of one an SA_* variable signs in: the
@@ -145,19 +145,29 @@ export function withoutSuppliedUsers(
   );
 }
 
-// The account in use on each platform: its first. An account an SA_* variable
-// supplies has the bare id, so it goes before any other, as the variable goes
-// before a stored sign-in. Takes the known accounts, in their order.
-export function accountsInUse<T extends Pick<Account, "platform">>(accounts: readonly T[]): T[] {
-  return PLATFORMS.flatMap(
-    (platform) => accounts.find((account) => account.platform === platform) ?? [],
-  );
+// The accounts that sign in the same user as an older one, each with the id of
+// the one it repeats. Only the oldest farms. An account that is signed out, or
+// whose user is not known, repeats none. Nobody repeats an account in `lost`,
+// whose sign-in does not work. Takes the accounts in their order.
+export function repeatedAccounts(
+  accounts: readonly Account[],
+  lost: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const repeated = new Map<string, string>();
+  const farming: Account[] = [];
+  for (const account of accounts) {
+    const { id, platform, userId } = account;
+    if (account.signedOut || userId === undefined) continue;
+    const older = farming.find((other) => other.platform === platform && other.userId === userId);
+    if (older) repeated.set(id, older.id);
+    else if (!lost.has(id)) farming.push(account);
+  }
+  return repeated;
 }
 
-// The warning for an account that is left idle.
-export function describeIdle({ id, platform }: Account, accounts: readonly Account[]): string {
-  const inUse = accounts.find((account) => account.platform === platform);
-  return `The account ${id} is not farmed, because ${inUse?.id ?? "another"} is in use and Lurkloot farms one account per platform. Its sign-in and data are kept`;
+// The log line for an account that is left out.
+export function describeRepeated(id: string, older: string): string {
+  return `The account ${id} is not farmed, because it is the same user as ${older}. Its sign-in and data are kept`;
 }
 
 // The SA_* variable that signs the account in, if one does.
@@ -507,9 +517,15 @@ function effectiveCredentials(
 }
 
 function knownAccounts(registry: Registry, env: NodeJS.ProcessEnv): Account[] {
-  const accounts = registry.accounts.map(
-    ({ credentials: _credentials, ...account }): Account => ({ ...account, recorded: true }),
-  );
+  const accounts = registry.accounts.map(({ credentials, ...account }): Account => {
+    const { id, platform } = account;
+    const { present } = credentialPresence(
+      platform,
+      { [platform]: credentials },
+      accountEnvironment(id, env),
+    );
+    return { ...account, recorded: true, ...(present ? {} : { signedOut: true }) };
+  });
   for (const platform of PLATFORMS) {
     if (!env[PRIMARY_ENV_KEY[platform]]) continue;
     if (accounts.some((account) => account.id === platform)) continue;

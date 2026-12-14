@@ -82,7 +82,7 @@ interface AccountCard extends AccountView {
   deviceLogin: DeviceLoginView | null;
 }
 
-// serve has at most one account per platform.
+// The platform's first account, which is the one the app shows.
 function cardOf(answer: AccountsAnswer, platform: Platform): AccountCard | undefined {
   const account = answer.accounts.find((candidate) => candidate.platform === platform);
   return account && { ...account, deviceLogin: answer.deviceLogins[platform] };

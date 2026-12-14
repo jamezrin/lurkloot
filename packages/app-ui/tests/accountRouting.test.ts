@@ -164,7 +164,10 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
     router: {
       send: <T>(
         message: RuntimeMessage,
-        shown: AccountKeys = Object.fromEntries(read.map(({ platform, id }) => [platform, id])),
+        shown: AccountKeys = Object.fromEntries(
+          // The first of a platform wins, as in the snapshot.
+          read.map(({ platform, id }) => [platform, id]).reverse(),
+        ),
       ) => router.send<T>(message, shown),
     },
     accounts,
@@ -184,6 +187,10 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
     },
     replace: (id: string, next: string) => {
       listed = listed.map((entry) => (entry.id === id ? { ...entry, id: next } : entry));
+    },
+    addTwitch: (...ids: string[]) => {
+      const [twitch, ...others] = listed;
+      listed = read = [twitch!, ...ids.map((id) => account("twitch", id)), ...others];
     },
     remove: (id: string) => {
       listed = listed.filter((entry) => entry.id !== id);
@@ -227,6 +234,25 @@ describe("one snapshot from two accounts", () => {
     expect(merged.settings.platform.kick.enabled).toBe(false);
     expect(merged.settings.platform.twitch.enabled).toBe(true);
     expect(merged.state.campaigns.twitch.map(({ id }) => id)).toEqual(["twitch-campaign"]);
+  });
+
+  it("shows and changes a platform's first account when it has several", async () => {
+    const { router, addTwitch, remove, fail, ids, sent } = fakeServe();
+    addTwitch("twitch-2", "twitch-3");
+    const campaigns = async () =>
+      (await router.send<RuntimeSnapshot>(getSnapshot)).state.campaigns.twitch.map(({ id }) => id);
+    expect(await campaigns()).toEqual(["twitch-campaign"]);
+    await router.send(twitchSave);
+    await router.send({ type: "clearActivity" });
+    expect(new Set(ids())).toEqual(new Set(["twitch", "kick"]));
+    // Also while that one does not run: the next one is somebody else.
+    fail("twitch");
+    const merged = await router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.state.authHealth.twitch.status).toBe("unavailable");
+    expect(ids()).not.toContain("twitch-2");
+    sent.length = 0;
+    remove("twitch");
+    expect(await campaigns()).toEqual(["twitch-2-campaign"]);
   });
 
   it("asks for the other account's snapshot when it has none yet", async () => {
