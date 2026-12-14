@@ -1244,7 +1244,13 @@ export function createTwitchGqlTransport(
         });
       }
       if (pageError)
-        throw stamp(new TwitchGqlFailure(pageError.kind, `${operationName}: ${pageError.message}`));
+        throw stamp(
+          new TwitchGqlFailure(
+            pageError.kind,
+            `${operationName}: ${pageError.message}`,
+            pageError.status,
+          ),
+        );
       return normalizeTwitchGqlResponse<T>(raw);
     };
     let activeQuery = query;
@@ -1326,6 +1332,7 @@ export function createTwitchGqlTransport(
 
 export class TwitchAdapter implements PlatformAdapter {
   platform = "twitch" as const;
+  readonly candidateLookupConcurrency = 3 as const;
   readonly knownChannelLimit = FOLLOWED_CHANNELS_LIMIT;
   readonly compatibility?: ResolvedCompatibility["twitch"];
   readonly channelPointsPushRevision?: symbol;
@@ -2644,7 +2651,11 @@ export class TwitchAdapter implements PlatformAdapter {
         );
       } catch (error) {
         signal?.throwIfAborted();
-        if (authHealthFromError(error)) throw error;
+        if (
+          authHealthFromError(error)
+          || (error instanceof TwitchGqlFailure && error.status === 429)
+        )
+          throw error;
         diagnostic(
           this.emit,
           "warn",
