@@ -2654,9 +2654,6 @@
   "accountAdd": {
     "message": "Додати обліковий запис"
   },
-  "accountAddPlatform": {
-    "message": "Платформа"
-  },
   "accountAddSettings": {
     "message": "Налаштування"
   },

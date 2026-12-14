@@ -2654,9 +2654,6 @@
   "accountAdd": {
     "message": "Add account"
   },
-  "accountAddPlatform": {
-    "message": "Platform"
-  },
   "accountAddSettings": {
     "message": "Settings"
   },

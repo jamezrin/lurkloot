@@ -2654,9 +2654,6 @@
   "accountAdd": {
     "message": "アカウントを追加"
   },
-  "accountAddPlatform": {
-    "message": "プラットフォーム"
-  },
   "accountAddSettings": {
     "message": "設定"
   },

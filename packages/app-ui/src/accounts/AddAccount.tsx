@@ -147,9 +147,9 @@ export function AddAccount({
       <h2 id={titleId} className="text-title font-semibold text-zinc-900 dark:text-zinc-50">
         {t("accountAddFirst")}
       </h2>
-      <Field label={t("accountAddPlatform")}>
+      <Field label={t("navPlatform")}>
         <Segmented<Platform>
-          label={t("accountAddPlatform")}
+          label={t("navPlatform")}
           value={platform}
           disabled={signingIn}
           options={PLATFORMS.map((each) => ({ value: each, label: PLATFORM_LABEL[each] }))}

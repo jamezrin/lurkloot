@@ -2654,9 +2654,6 @@
   "accountAdd": {
     "message": "افزودن حساب"
   },
-  "accountAddPlatform": {
-    "message": "پلتفرم"
-  },
   "accountAddSettings": {
     "message": "تنظیمات"
   },

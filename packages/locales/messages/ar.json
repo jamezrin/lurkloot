@@ -2654,9 +2654,6 @@
   "accountAdd": {
     "message": "إضافة حساب"
   },
-  "accountAddPlatform": {
-    "message": "المنصة"
-  },
   "accountAddSettings": {
     "message": "الإعدادات"
   },

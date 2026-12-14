@@ -2654,9 +2654,6 @@
   "accountAdd": {
     "message": "Přidat účet"
   },
-  "accountAddPlatform": {
-    "message": "Platforma"
-  },
   "accountAddSettings": {
     "message": "Nastavení"
   },
