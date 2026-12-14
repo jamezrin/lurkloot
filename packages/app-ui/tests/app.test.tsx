@@ -21,7 +21,7 @@ const english = en as Record<string, { message: string }>;
 const text = (key: string) => english[key]!.message;
 
 beforeEach(() => {
-  resetFixture();
+  resetFixture("onePerPlatform");
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

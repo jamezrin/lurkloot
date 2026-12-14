@@ -1,4 +1,4 @@
-import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus } from "./models";
+import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus, WatchSession } from "./models";
 import type { NotificationChannelId } from "./notificationChannels";
 
 // What a client of `lurkloot serve` sees on the wire under /v1 (#975, #978):
@@ -108,6 +108,19 @@ export interface PlatformAuthHealthView {
   };
 }
 
+/** What an account's engine is doing. With `enabled` and `auth` it is all that
+ * automationPresentation in @lurkloot/ui needs to choose a state, so the list and
+ * the status strip cannot disagree. */
+export interface AccountFarmingView {
+  session: Pick<WatchSession, "status" | "reasonCode">;
+  manualClosePaused?: true;
+  // Its critical health is flagged.
+  failing?: true;
+  // `title` is the campaign's, or the id of the Twitch Extension it is for. A
+  // channel of the watchlist has none.
+  watching?: { channel: string; title?: string };
+}
+
 export interface AccountView {
   // Lurkloot's own id, such as `twitch` or `twitch-2`.
   id: string;
@@ -118,6 +131,8 @@ export interface AccountView {
   // False while its engine could not start, or is not there yet.
   running: boolean;
   auth: PlatformAuthHealthView;
+  // Absent without an engine, or when its engine did not answer in time.
+  farming?: AccountFarmingView;
   // The signed-out stand-in of a platform with no account. It has the id a
   // sign-in would get, and the routes of an account to sign in to or remove
   // refuse it.

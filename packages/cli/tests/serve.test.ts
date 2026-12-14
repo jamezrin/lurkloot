@@ -11,9 +11,11 @@ import {
   InvalidActivityCursorError,
 } from "@lurkloot/shared/activityHistory";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
-import type { AccountsAnswer } from "@lurkloot/shared/controlPlane";
+import type { AccountFarmingView, AccountsAnswer } from "@lurkloot/shared/controlPlane";
+import { DEFAULT_CRITICAL_HEALTH } from "@lurkloot/shared/criticalHealth";
 import type { ChannelCandidate, EngineSettings } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
+import { accountRoutes } from "../src/runtime/accountRoutes";
 import {
   type ControlPlane,
   type ControlPlaneMessage,
@@ -793,6 +795,7 @@ describe("the list of accounts", () => {
             checkedAt: "2026-11-03T00:00:00.000Z",
             credential: { present: true, source: "environment", status: "checking" },
           },
+          farming: { session: { status: "idle" } },
           deviceLogin: null,
         },
         {
@@ -804,6 +807,7 @@ describe("the list of accounts", () => {
             status: "checking",
             credential: { present: false, source: "none", status: "missing_credentials" },
           },
+          farming: { session: { status: "idle" } },
           deviceLogin: null,
         },
       ],
@@ -813,6 +817,185 @@ describe("the list of accounts", () => {
     // It picks safe fields only, never the platform's user id.
     expect(reply.text).not.toContain(ACCOUNT_SECRET);
     expect(CLI_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+  });
+});
+
+describe("what each account is doing", () => {
+  type Snapshot = ReturnType<typeof snapshot>;
+  const channel: ChannelCandidate = {
+    platform: "twitch",
+    username: "rivalspilot",
+    displayName: "RivalsPilot",
+    url: "https://www.twitch.tv/rivalspilot",
+  };
+  const campaign = { id: "c1", platform: "twitch", name: "Summer Drops", rewards: [] };
+  const farmingOf = async (change: (state: Snapshot["state"]) => void) => {
+    const { port } = await start({
+      accounts: [
+        {
+          id: "twitch",
+          handleMessage: async () => {
+            const answer = snapshot();
+            change(answer.state);
+            return answer;
+          },
+        },
+      ],
+    });
+    const reply = await send(port, { path: "/v1/accounts" });
+    expect(reply.status).toBe(200);
+    return { farming: (reply.json as AccountsAnswer).accounts[0]!.farming, text: reply.text };
+  };
+  const watch = (state: Snapshot["state"], session: object) => {
+    state.campaigns.twitch = [campaign as never];
+    Object.assign(state.sessions.twitch, { status: "watching", channel, ...session });
+  };
+
+  it.each<[string, (state: Snapshot["state"]) => void, AccountFarmingView]>([
+    [
+      "the session's status and reason",
+      (state) => {
+        Object.assign(state.sessions.twitch, { status: "paused", reasonCode: "scheduled_pause" });
+      },
+      { session: { status: "paused", reasonCode: "scheduled_pause" } },
+    ],
+    [
+      "a pause from closing the watch tab",
+      (state) => {
+        state.manualClosePause = { twitch: { pausedAt: "2026-11-03T00:00:00.000Z" } as never };
+      },
+      { session: { status: "idle" }, manualClosePaused: true },
+    ],
+    [
+      "a critical failure",
+      (state) => {
+        state.criticalHealth = { twitch: { ...DEFAULT_CRITICAL_HEALTH, status: "flagged" } };
+      },
+      { session: { status: "idle" }, failing: true },
+    ],
+    [
+      "critical health that is fine",
+      (state) => {
+        state.criticalHealth = { twitch: DEFAULT_CRITICAL_HEALTH };
+      },
+      { session: { status: "idle" } },
+    ],
+    [
+      "the campaign it watches for",
+      (state) => watch(state, { campaignId: "c1", reasonCode: "eligible_campaign" }),
+      {
+        session: { status: "watching", reasonCode: "eligible_campaign" },
+        watching: { channel: "RivalsPilot", title: "Summer Drops" },
+      },
+    ],
+    [
+      "the Twitch Extension it watches for",
+      (state) => watch(state, { supplementalWatch: { id: "nopixel", tablessOnly: true } }),
+      {
+        session: { status: "watching" },
+        watching: { channel: "RivalsPilot", title: "nopixel" },
+      },
+    ],
+    [
+      "a channel of the watchlist, by username when it has no other name",
+      (state) => watch(state, { channel: { ...channel, displayName: undefined } }),
+      { session: { status: "watching" }, watching: { channel: "rivalspilot" } },
+    ],
+    [
+      "no channel once it is not watched any more",
+      (state) => watch(state, { status: "error", campaignId: "c1" }),
+      { session: { status: "error" } },
+    ],
+    [
+      "nothing of the other platform",
+      (state) => {
+        Object.assign(state.sessions.kick, { status: "watching", channel });
+        state.manualClosePause = { kick: { pausedAt: "2026-11-03T00:00:00.000Z" } as never };
+        state.criticalHealth = { kick: { ...DEFAULT_CRITICAL_HEALTH, status: "flagged" } };
+      },
+      { session: { status: "idle" } },
+    ],
+  ])("says %s", async (_name, change, expected) => {
+    expect((await farmingOf(change)).farming).toEqual(expected);
+  });
+
+  it("says nothing else of the state", async () => {
+    const { farming, text } = await farmingOf((state) => {
+      watch(state, {
+        campaignId: "c1",
+        rewardId: ACCOUNT_SECRET,
+        message: `oauth ${TWITCH_SECRET}`,
+        channel: { ...channel, broadcastId: ACCOUNT_SECRET, title: TWITCH_SECRET },
+      });
+      state.authHealth.twitch.message = TWITCH_SECRET as never;
+      state.criticalHealth = {
+        twitch: {
+          ...DEFAULT_CRITICAL_HEALTH,
+          status: "flagged",
+          records: [{ at: "2026-11-03", platform: "twitch", kind: "auth", detail: TWITCH_SECRET }],
+        },
+      };
+    });
+    expect(farming).toEqual({
+      session: { status: "watching" },
+      failing: true,
+      watching: { channel: "RivalsPilot", title: "Summer Drops" },
+    });
+    expect(text).not.toContain(ACCOUNT_SECRET);
+    expect(text).not.toContain(TWITCH_SECRET);
+  });
+
+  it("asks each of five accounts for one snapshot", async () => {
+    const ids = ["twitch", "twitch-2", "twitch-3", "kick", "kick-2"];
+    const { port, handleMessage } = await start({ accounts: ids.map((id) => ({ id })) });
+    const { json } = await send(port, { path: "/v1/accounts" });
+    expect((json as AccountsAnswer).accounts.map(({ farming }) => farming?.session.status)).toEqual(
+      ids.map(() => "idle"),
+    );
+    expect(handleMessage.mock.calls).toEqual(ids.map(() => [{ type: "getSnapshot" }]));
+  });
+
+  it("waits 2 s in all for accounts that do not answer, and lists them without it", async () => {
+    vi.useFakeTimers();
+    try {
+      const silent = () => new Promise<never>(() => {});
+      const supervisor = fakeSupervisor(
+        async () => snapshot(),
+        [
+          { id: "twitch", handleMessage: silent },
+          { id: "twitch-2" },
+          { id: "twitch-3", running: false },
+          { id: "kick", handleMessage: silent },
+        ],
+      );
+      const route = accountRoutes({
+        supervisor,
+        loadSettings: async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
+        describeCredentials: noCredentials,
+        deviceLogin: () => null,
+        settingsWritable: false,
+        serverPreferences: false,
+        notificationEnvironmentFields: {},
+      }).find(({ method, path }) => method === "GET" && path === "/v1/accounts")!;
+      const done = vi.fn();
+      const answer = route.handle(undefined, {});
+      void answer.then(done);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalled();
+      const { accounts } = (await answer).body as AccountsAnswer;
+      expect(
+        accounts.map(({ id, auth, farming }) => [id, auth.status, farming !== undefined]),
+      ).toEqual([
+        ["twitch", "unavailable", false],
+        ["twitch-2", "healthy", true],
+        ["twitch-3", "checking", false],
+        ["kick", "unavailable", false],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -917,6 +1100,12 @@ describe("accounts of their own", () => {
     const reply = await send(port, { path: "/v1/accounts" });
     expect(reply.status).toBe(200);
     const { accounts } = reply.json as AccountsAnswer;
+    expect(accounts.map(({ farming }) => farming?.session.status)).toEqual([
+      "idle",
+      undefined,
+      undefined,
+      undefined,
+    ]);
     expect(accounts.map(({ id, running, auth }) => [id, running, auth.status])).toEqual([
       ["twitch", true, "healthy"],
       ["twitch-2", false, "unavailable"],

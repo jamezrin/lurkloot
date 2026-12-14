@@ -1044,6 +1044,9 @@ the target `add`, see below), and below `/v1/accounts/:id/sign-in`, for that acc
 target `account`). `sign-in` can never be an account id. An unknown id is a
 404 `unknown_account`, and an account whose engine failed or is not there yet a 503
 `account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
+It reads one snapshot per account, all at once, and waits 2 seconds for them. `farming` has the fields
+`automationPresentation` (`packages/ui/src/automationStatus.ts`) chooses a state by, so that a client
+can give every account the same status as the status strip without fetching its snapshot.
 A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it
 (`packages/cli/tests/serve.test.ts`).
 
@@ -1241,7 +1244,7 @@ The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETW
 from a trusted network or carry a session cookie of the app's own sign-in; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and
-`GET /v1/accounts` is assembled from named fields of the registry's account, the snapshot's auth health
+`GET /v1/accounts` is assembled from named fields of the registry's account, the snapshot's auth health, what it is farming
 and the credential store's presence reading, never by spreading objects. It names a user by login, never
 by the platform's user id. A `getSnapshot` answer is the popup's full snapshot, that user id included.
 Other messages that answer with a snapshot, such as `saveSettings`, give that same snapshot behind the

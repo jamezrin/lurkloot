@@ -1,15 +1,16 @@
+import { withTimeout } from "@lurkloot/core/abort";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { createActivityMessageHandler } from "@lurkloot/shared/activityHistory";
 import type {
+  AccountFarmingView,
   AccountsAnswer,
   AccountView,
   DeviceLoginView,
   MessageAnswer,
   PauseAllAnswer,
-  PlatformAuthHealthView,
 } from "@lurkloot/shared/controlPlane";
 import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
-import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import {
   NOTIFICATION_CHANNEL_IDS,
   type NotificationChannelId,
@@ -35,6 +36,10 @@ import {
 
 // `serve`'s routes for the accounts it farms: the list of them, pausing and
 // resuming them all, and the messages each account's engine answers.
+
+// How long the list waits for an account's snapshot. They are asked at the same
+// time, so one that hangs costs the whole list no more.
+const SNAPSHOT_WAIT_MS = 2_000;
 
 type NotificationEnvironmentFields = Partial<Record<NotificationChannelId, readonly string[]>>;
 
@@ -91,6 +96,26 @@ function refuseOtherPlatform(message: ControlPlaneMessage, { platform }: Account
       "invalid_message",
       `${message.type} is not about ${platform}, the platform of this account`,
     );
+}
+
+function describeFarming(state: SchedulerState, platform: Platform): AccountFarmingView {
+  const { status, reasonCode, channel, campaignId, supplementalWatch } = state.sessions[platform];
+  const title =
+    supplementalWatch?.id
+    ?? state.campaigns[platform].find((campaign) => campaign.id === campaignId)?.name;
+  return {
+    session: { status, ...(reasonCode ? { reasonCode } : {}) },
+    ...(state.manualClosePause?.[platform] ? { manualClosePaused: true } : {}),
+    ...(state.criticalHealth?.[platform]?.status === "flagged" ? { failing: true } : {}),
+    ...(status === "watching" && channel
+      ? {
+          watching: {
+            channel: channel.displayName ?? channel.username,
+            ...(title ? { title } : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[] {
@@ -159,28 +184,37 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     return send(account.id, message);
   };
 
+  // What the list says of an account besides its settings, from one snapshot.
   // Picks named safe fields only, so nothing added to the account, the snapshot
   // or the credential reading later can leak through the list.
-  const describeHealth = async ({
+  const describeAccount = async ({
     account,
     engine,
     failed,
-  }: SupervisedAccount): Promise<PlatformAuthHealthView> => {
+  }: SupervisedAccount): Promise<Pick<AccountView, "auth" | "farming">> => {
     const { present, source, status } = options.describeCredentials(account);
     const credential = { present, source, status };
-    if (!engine) return { status: failed ? "unavailable" : "checking", credential };
+    const withoutAnswer = (status: "checking" | "unavailable") => ({
+      auth: { status, credential },
+    });
+    if (!engine) return withoutAnswer(failed ? "unavailable" : "checking");
     try {
-      const { state } = await readSnapshot(account.id);
+      const snapshot = await withTimeout(readSnapshot(account.id), SNAPSHOT_WAIT_MS);
+      if (!snapshot) return withoutAnswer("unavailable");
+      const { state } = snapshot;
       const live = state.authHealth[account.platform];
       return {
-        status: live.status,
-        ...(live.reasonCode ? { reasonCode: live.reasonCode } : {}),
-        ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
-        credential,
+        auth: {
+          status: live.status,
+          ...(live.reasonCode ? { reasonCode: live.reasonCode } : {}),
+          ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
+          credential,
+        },
+        farming: describeFarming(state, account.platform),
       };
     } catch {
       // One account that does not answer must not hide the others.
-      return { status: "unavailable", credential };
+      return withoutAnswer("unavailable");
     }
   };
 
@@ -222,7 +256,7 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
               ...(login ? { login } : {}),
               enabled: settings.platform[platform].enabled,
               running: entry.engine !== undefined,
-              auth: await describeHealth(entry),
+              ...(await describeAccount(entry)),
               ...(placeholder ? { placeholder } : {}),
               ...(entry.repeats === undefined ? {} : { repeats: entry.repeats }),
               deviceLogin: options.deviceLogin({ id }),

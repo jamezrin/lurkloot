@@ -20,7 +20,7 @@ const text = (key: string, ...substitutions: string[]) =>
   );
 
 beforeEach(() => {
-  resetFixture();
+  resetFixture("onePerPlatform");
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
