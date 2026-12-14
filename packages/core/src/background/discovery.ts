@@ -166,6 +166,9 @@ export function createDiscovery<S extends EngineSettings>(
                   rememberedClaims(state, platform),
                   settings.platform[platform].subscribedRewardMarks ?? [],
                 ),
+              tickAdapter?.onRankedPrefix
+                ? (snapshot) => tickAdapter.onRankedPrefix!(snapshot, signal)
+                : undefined,
             );
           } finally {
             tickAdapter?.drain(emit);

@@ -264,6 +264,8 @@ export interface BackgroundHostPorts<S extends EngineSettings = EngineSettings> 
   storage: StoragePort<S>;
   events: EventsPort;
   jobs: JobSchedulerPort;
+  // A continuous host can start the watch before the first channel scan ends.
+  startingAccount?(platform: Platform): boolean;
   adapters: AdaptersPort<S>;
   credentials?: CredentialsPort;
   tabs?: BrowserTabsPort;

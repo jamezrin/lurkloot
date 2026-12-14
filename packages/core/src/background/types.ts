@@ -217,6 +217,7 @@ export interface SettingsCommitOptions {
 }
 
 export interface TickAdapterHandle<S extends EngineSettings> {
+  onRankedPrefix?(snapshot: DiscoverySnapshot, signal: AbortSignal): Promise<boolean>;
   readonly platform: Platform;
   adapter(settings: S, emit: EventEmitter, reportCompatibility?: boolean): PlatformAdapter;
   // The adapter this tick already built for `settings`, without building one.
