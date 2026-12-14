@@ -100,12 +100,16 @@ export function formatClockTime(at: number, locale: string, now: number = Date.n
   const date = new Date(at);
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
-  const days = (date.getTime() - midnight.getTime()) / 86_400_000;
-  if (days >= 6) return formatDateTime(date.toISOString(), locale);
+  // Local calendar days can have 23 or 25 hours.
+  const tomorrow = new Date(midnight);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const cutoff = new Date(midnight);
+  cutoff.setDate(cutoff.getDate() + 6);
+  if (date >= cutoff) return formatDateTime(date.toISOString(), locale);
   try {
     return dateTimeFormat(
       locale.replace(/_/g, "-"),
-      days >= 0 && days < 1 ? CLOCK_TIME : WEEKDAY_CLOCK_TIME,
+      date >= midnight && date < tomorrow ? CLOCK_TIME : WEEKDAY_CLOCK_TIME,
     ).format(date);
   } catch {
     return date.toLocaleTimeString();

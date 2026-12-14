@@ -1245,7 +1245,7 @@ describe("campaign boundaries", () => {
 
   describe("estimated completion", () => {
     const estimate = (row: Element) => row.querySelector("[data-campaign-estimated-completion]");
-    // The campaign being farmed: 20 of 30 minutes watched, two days to go.
+    // The campaign being farmed: 10 of 30 minutes watched, two days to go.
     function farming(watchedMinutes = 10, endsAt = at(2 * 24 * 60)): CampaignView[] {
       const settings = mergeSettings(undefined);
       const running = campaign("running", { startsAt: at(-3 * 60), endsAt });
@@ -1303,6 +1303,19 @@ describe("campaign boundaries", () => {
       expect(estimate(card(container, "running"))).toBeNull();
     });
 
+    it("starts the estimate when farming starts, even without a progress change", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
+      const settings = mergeSettings(undefined);
+      const idle = farming().map(({ farmingChannel: _channel, ...view }) => view);
+      const { container } = queue(idle, settings);
+      vi.setSystemTime(new Date("2026-10-16T13:00:00Z"));
+      rerenderQueue(farming(), settings);
+      expect(estimate(card(container, "running"))?.textContent).toBe(
+        `estimatedCompletion:${formatClockTime(Date.parse("2026-10-16T13:20:00Z"), "en")}`,
+      );
+    });
+
     it("is left out when the watching cannot fit before the end", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-10-16T12:00:00Z"));
@@ -1335,6 +1348,18 @@ describe("campaign boundaries", () => {
 });
 
 describe("formatClockTime", () => {
+  it("uses the local date across the spring clock change", () => {
+    const start = new Date(2026, 2, 29, 12).getTime();
+    const tomorrow = new Date(2026, 2, 30, 0, 15);
+    expect(formatClockTime(tomorrow.getTime(), "en", start)).toBe(
+      new Intl.DateTimeFormat("en", {
+        weekday: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(tomorrow),
+    );
+  });
+
   // Local times, as the popup shows them.
   const now = new Date(2026, 9, 16, 12, 0).getTime();
   const later = (days: number, hours: number) => new Date(2026, 9, 16 + days, hours, 30).getTime();

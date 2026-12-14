@@ -233,15 +233,15 @@ export function CampaignCard({
   const outOfTime =
     watchLeft !== undefined && minutesToEnd !== undefined && watchLeft > minutesToEnd;
   // When the campaign being farmed should be done: now plus the watch time
-  // left. It is worked out again only when that watch time changes, not as the
+  // left. Recalculate when farming starts or the watch time changes, not as the
   // clock runs, so while the platform is slow to credit watching the estimate
   // stays put, and it moves once the credit comes in. None when the watching
   // cannot fit before the end: the watch time already warns of that.
   const estimatedCompletion = React.useMemo(
-    () => (watchLeft === undefined ? undefined : Date.now() + watchLeft * 60_000),
-    [watchLeft],
+    () => (farmingNow && watchLeft !== undefined ? Date.now() + watchLeft * 60_000 : undefined),
+    [farmingNow, watchLeft],
   );
-  const showEstimate = farmingNow && estimatedCompletion !== undefined && !outOfTime;
+  const showEstimate = estimatedCompletion !== undefined && !outOfTime;
   // The watch time as words: what is left, against the whole when some of it is
   // done, and whether it still fits before the end.
   const watchTimeValue = stats.complete
