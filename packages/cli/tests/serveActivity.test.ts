@@ -24,6 +24,7 @@ import {
   loopStorage,
   noCredentials,
 } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 // Lets a test put its own history in place of the one an engine is given.
 const made = vi.hoisted(() => ({ history: undefined as unknown }));
@@ -130,7 +131,7 @@ async function serve(statePath: string, transport: TransportHandle) {
   let port = 0;
   const running = serveLoop({
     binding: { host: "127.0.0.1", port: 0 },
-    settings: DEFAULT_CLI_SETTINGS,
+    settings: settingsDocument(DEFAULT_CLI_SETTINGS),
     statePath,
     storage: loopStorage({
       activity: jsonDocument(stateSidecarPath(statePath, "activity")),
@@ -229,7 +230,7 @@ describe("serve activity history", () => {
   it("keeps what `run` reports beside its state file", async () => {
     dir = await mkdtemp(join(tmpdir(), "run-activity-"));
     await runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: join(dir, "state.json"),
       storage: loopStorage({
         activity: jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),
@@ -275,7 +276,7 @@ describe("serve activity history", () => {
       },
     } satisfies CliActivityHistory;
     const running = runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath,
       storage: loopStorage({
         state: {
@@ -329,7 +330,7 @@ describe("serve activity history", () => {
       let port = 0;
       const running = serveLoop({
         binding: { host: "127.0.0.1", port: 0 },
-        settings: DEFAULT_CLI_SETTINGS,
+        settings: settingsDocument(DEFAULT_CLI_SETTINGS),
         statePath,
         storage: loopStorage({
           diagnostics: jsonDocument(stateSidecarPath(statePath, "diagnostics")),

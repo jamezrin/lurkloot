@@ -6,7 +6,7 @@ import {
   type NotificationSettings,
 } from "@lurkloot/shared/notificationChannels";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
-import type { SettingsStore } from "./runtime/run";
+import type { AccountsSettingsStore } from "./settingsDocument";
 import { CliSettingsStoreError } from "./settingsStore";
 
 // Notification channel fields set from the environment (#1214), such as
@@ -150,9 +150,9 @@ function patchedValue(
 // change or clear one is refused (the control plane answers 400
 // settings_unrepresentable).
 export function withNotificationEnvOverride(
-  store: SettingsStore,
+  store: AccountsSettingsStore,
   values: readonly NotificationEnvValue[],
-): SettingsStore {
+): AccountsSettingsStore {
   if (values.length === 0) return store;
   const refuse = (value: NotificationEnvValue) => {
     const path = `notifications.${value.channel}.${value.field}`;
@@ -163,10 +163,10 @@ export function withNotificationEnvOverride(
     );
   };
   return {
-    load: async () => withNotificationEnv(await store.load(), values),
-    save: async (settings) => {
-      const saved = (await store.load()).notifications;
-      await store.save({
+    load: async (account) => withNotificationEnv(await store.load(account), values),
+    save: async (account, settings) => {
+      const saved = (await store.load(account)).notifications;
+      await store.save(account, {
         ...settings,
         notifications: withFields(
           settings.notifications,
@@ -177,12 +177,12 @@ export function withNotificationEnvOverride(
     },
     ...(store.applyPatch
       ? {
-          applyPatch: (current, patch: SettingsPatch) => {
+          applyPatch: (account, current, patch) => {
             for (const value of values) {
               const sent = patchedValue(current, patch, value);
               if (sent !== undefined && sent !== value.value) throw refuse(value);
             }
-            return withNotificationEnv(store.applyPatch!(current, patch), values);
+            return withNotificationEnv(store.applyPatch!(account, current, patch), values);
           },
         }
       : {}),

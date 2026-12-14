@@ -45,6 +45,7 @@ import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { accountFile, accountsOn } from "./helpers/fakeFarming";
 import { runLoop } from "../src/runtime/run";
 import type { Logger } from "../src/logger";
+import { settingsDocument } from "./helpers/settings";
 
 const logger: Logger = {
   level: "error",
@@ -99,14 +100,14 @@ describe.each(transports)("%s transport bootstrap", (_name, createTransport) => 
       return created;
     };
     await runLoop({
-      settings: {
+      settings: settingsDocument({
         ...DEFAULT_CLI_SETTINGS,
         platform: {
           ...DEFAULT_CLI_SETTINGS.platform,
           twitch: { ...DEFAULT_CLI_SETTINGS.platform.twitch, enabled: true },
           kick: { ...DEFAULT_CLI_SETTINGS.platform.kick, enabled: false },
         },
-      },
+      }),
       statePath,
       ...accountsOn(transport),
       logger,

@@ -14,6 +14,7 @@ import {
   memoryStateStore,
   testStorage,
 } from "./helpers/fakeFarming";
+import { memorySettings, settingsDocument } from "./helpers/settings";
 
 function settingsStore(): SettingsStore & { current: EngineSettings } {
   const initial = structuredClone(DEFAULT_CLI_SETTINGS);
@@ -415,9 +416,9 @@ describe("runLoop", () => {
     const close = vi.fn(() => closing.promise);
     const stop = new AbortController();
     const running = runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: "unused",
-      settingsStore: settingsStore(),
+      settingsStore: memorySettings(settingsStore().current).store,
       storage: loopStorage(),
       ...accountsOn(transport),
       logger: quietLogger(),

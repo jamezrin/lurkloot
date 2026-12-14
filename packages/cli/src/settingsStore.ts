@@ -33,9 +33,9 @@ import {
   type CliSettingsDocument,
 } from "./settingsDocument";
 
-// The settings store `lurkloot serve` (#975) hands the controller as
-// `storage.loadSettings`/`saveSettings` (#976). It maps engine settings back to
-// the CLI's own schema, validates them with the rules `validate-config` uses,
+// The settings store behind `lurkloot serve` (#975, #976): each controller loads
+// and saves its account's settings in it, through the settings hub. It maps
+// engine settings back to the CLI's own schema, validates them with the rules `validate-config` uses,
 // and edits config.json atomically. `run` never uses it: the run loop reads the
 // config once and never writes it. `serve` builds it from the config path
 // (serveLoop's configPath), so the settings messages its control plane
@@ -83,38 +83,6 @@ export class CliSettingsStoreError extends Error {
 interface SettingsStoreFileSystem {
   writeTempFile(path: string, content: string | Uint8Array, mode: number): Promise<void>;
   rename(from: string, to: string): Promise<void>;
-}
-
-export interface CliSettingsStoreOptions {
-  fileSystem?: Partial<SettingsStoreFileSystem>;
-  // Called once when load keeps the last settings it read because the file
-  // stopped loading (a bad hand edit, an editor caught mid-write), and again
-  // only after the file has loaded once more.
-  onUnreadable?: (error: CliSettingsStoreError) => void;
-}
-
-export interface CliSettingsStore {
-  // Absolute path of the config file.
-  readonly configPath: string;
-  // The engine settings the config file currently describes, as toEngineSettings
-  // builds them for `run`. Parses the file again only when it changed on disk
-  // (another inode, size or modification time), so a save or a hand edit is
-  // seen by the next call. Each call returns its own copy. Once it has read the
-  // file, a file that stops loading leaves it on the last settings it read, so
-  // a broken hand edit does not fail every tick; save still refuses to write
-  // over it.
-  load(): Promise<EngineSettings>;
-  // Writes `settings` to the config file. Resolves once the file is replaced, or
-  // at once when the file already describes these settings. Rejects with
-  // CliSettingsStoreError, leaving the file untouched, when the settings cannot
-  // be represented or validated. Saves are applied one at a time.
-  save(settings: EngineSettings): Promise<void>;
-  // The controller's applySettingsPatch for this store: layers `patch` over
-  // `current` with the shared overlay, then validates the result with the rules
-  // save uses. Throws CliSettingsStoreError (unrepresentable or invalid, with
-  // the offending paths) instead of dropping or correcting what the patch
-  // carries, so a rejected change never reaches save.
-  applyPatch(current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 
 // The blocks overlaySettingsPatch layers group by group ([block, group, key]).
@@ -641,7 +609,7 @@ function withCanonicalNotifications(current: EngineSettings, patch: SettingsPatc
 }
 
 // Applies a settings patch for the CLI: the shared overlay, then the rules
-// save checks. See CliSettingsStore.applyPatch.
+// save checks. See AccountsConfigStore.applyPatch.
 function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): EngineSettings {
   const input: unknown = sent;
   if (!isRecord(input)) {
@@ -773,10 +741,10 @@ function errorCode(error: unknown): string | undefined {
 }
 
 // Reads the config again only when it changed on disk, and keeps the last one
-// that loaded while the file does not. See CliSettingsStore.load.
+// that loaded while the file does not. See AccountsConfigStore.load.
 function createConfigReader(
   configPath: string,
-  onUnreadable: CliSettingsStoreOptions["onUnreadable"],
+  onUnreadable: AccountsConfigStoreOptions["onUnreadable"],
 ): () => Promise<CliConfig> {
   let cached: { key: string; config: CliConfig } | undefined;
   let reportedUnreadable = false;
@@ -821,41 +789,43 @@ function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
   };
 }
 
-export function createCliSettingsStore(
-  configPath: string,
-  options: CliSettingsStoreOptions = {},
-): CliSettingsStore {
-  const absolute = resolve(process.cwd(), configPath);
-  const fileSystem: SettingsStoreFileSystem = { ...NODE_FILE_SYSTEM, ...options.fileSystem };
-  const read = createConfigReader(absolute, options.onUnreadable);
-  const inOrder = createQueue();
-
-  return {
-    configPath: absolute,
-    load: async () => structuredClone(toEngineSettings((await read()).settings)),
-    save: (settings) =>
-      inOrder(async () => {
-        const target = engineToCliSettings(settings);
-        const file = await readConfigFile(absolute);
-        const next = renderConfigWithSettings(file, absolute, target);
-        if (next !== undefined) await writeConfig(absolute, next, fileSystem, target.notifications);
-      }),
-    applyPatch: applyCliSettingsPatch,
-  };
-}
-
-export interface AccountsConfigStoreOptions extends CliSettingsStoreOptions {
+export interface AccountsConfigStoreOptions {
+  fileSystem?: Partial<SettingsStoreFileSystem>;
+  // Called once when load keeps the last settings it read because the file
+  // stopped loading (a bad hand edit, an editor caught mid-write), and again
+  // only after the file has loaded once more.
+  onUnreadable?: (error: CliSettingsStoreError) => void;
   // Called with the backup's path each time a write moved the file to the
   // `accounts` layout.
   onConverted?: (backup: string) => void;
 }
 
-// CliSettingsStore with settings per account. The file keeps the old layout, in
-// which the accounts share some settings, until a write needs the other one:
-// when an account's own settings change, or `update` asks for it.
+// The file keeps the old layout, in which the accounts share some settings,
+// until a write needs the other one: when an account's own settings change, or
+// `update` asks for it.
 export interface AccountsConfigStore extends Required<AccountsSettingsStore> {
   // Absolute path of the config file.
   readonly configPath: string;
+  // The engine settings the config file currently describes for the account, as
+  // `run` builds them. Parses the file again only when it changed on disk
+  // (another inode, size or modification time), so a save or a hand edit is
+  // seen by the next call. Each call returns its own copy. Once it has read the
+  // file, a file that stops loading leaves it on the last settings it read, so
+  // a broken hand edit does not fail every tick; save still refuses to write
+  // over it.
+  load(account: AccountRef): Promise<EngineSettings>;
+  // Writes the account's settings and the shared ones to the config file.
+  // Resolves once the file is replaced, or at once when the file already
+  // describes these settings. Rejects with CliSettingsStoreError, leaving the
+  // file untouched, when the settings cannot be represented or validated. Saves
+  // are applied one at a time.
+  save(account: AccountRef, settings: EngineSettings): Promise<void>;
+  // The controller's applySettingsPatch for this store: layers `patch` over
+  // `current` with the shared overlay, then validates the result with the rules
+  // save uses. Throws CliSettingsStoreError (unrepresentable or invalid, with
+  // the offending paths) instead of dropping or correcting what the patch
+  // carries, so a rejected change never reaches save.
+  applyPatch(account: AccountRef, current: EngineSettings, patch: SettingsPatch): EngineSettings;
   // Changes the document the file holds at that moment, in the same queue as
   // `save`. An unchanged document writes nothing, and one the file cannot hold
   // exactly is rejected with the file untouched. Returns the backup's path when

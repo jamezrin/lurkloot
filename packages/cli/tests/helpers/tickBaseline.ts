@@ -19,6 +19,7 @@ import type { Logger } from "../../src/logger";
 import { runLoop } from "../../src/runtime/run";
 import { loadState, saveState } from "../../src/storage";
 import type { TransportHandle } from "../../src/transport";
+import { settingsDocument } from "./settings";
 
 type Scenario =
   | "idle"
@@ -284,7 +285,7 @@ export async function runCliBaselineCell(
   }
 
   await runLoop({
-    settings,
+    settings: settingsDocument(settings),
     statePath,
     ...accountsOn(transport, [platform]),
     logger: silentLogger,
@@ -541,7 +542,7 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
   });
 
   const running = runLoop({
-    settings,
+    settings: settingsDocument(settings),
     statePath,
     ...accountsOn(transport, [platform]),
     logger,

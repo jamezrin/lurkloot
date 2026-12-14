@@ -18,8 +18,8 @@ import {
   parseCliSettingsImportPayload,
   redactCliSettingsForDisplay,
   withLocalUnexportedSettings,
-  type CliSettings,
 } from "./settings";
+import type { CliSettingsDocument } from "./settingsDocument";
 import {
   type NotificationEnvValue,
   NotificationEnvError,
@@ -72,7 +72,6 @@ import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
 import { createLogger, tolerateClosedReader } from "./logger";
-import { toEngineSettings } from "./settings";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { errorMessage } from "@lurkloot/shared/errors";
 
@@ -112,10 +111,10 @@ function notificationEnvOrExit(): NotificationEnvValue[] | null {
 // app later is still caught by the shared redaction, which drops any line
 // matching a channel's secret pattern (a webhook path, say).
 function notificationDiagnosticSecrets(
-  settings: CliSettings,
+  { shared }: CliSettingsDocument,
   environment: readonly NotificationEnvValue[],
 ): string[] {
-  return [...notificationSecrets(settings.notifications), ...environment.map(({ value }) => value)];
+  return [...notificationSecrets(shared.notifications), ...environment.map(({ value }) => value)];
 }
 
 function statePath(stateArg: string | undefined, config: CliConfig): string {
@@ -328,7 +327,7 @@ const diagnosticsCommand: CommandModule = {
           const secrets = [
             process.env[SERVE_TOKEN_ENV]?.trim(),
             ...storedCredentialValues(config.authDir),
-            ...notificationSecrets(config.settings.notifications),
+            ...notificationSecrets(config.document.shared.notifications),
             ...notificationEnvSecrets(),
           ];
           const storage = await openRuntimeReader(
@@ -342,7 +341,7 @@ const diagnosticsCommand: CommandModule = {
               reading: readAccounts(config.authDir),
               storage,
               removedAt: (id) => removedAt(config.authDir, id),
-              settings: toEngineSettings(config.settings),
+              settings: config.document,
               secrets,
               accountId: argv.account,
             });
@@ -396,7 +395,7 @@ const discoverCommand: CommandModule = {
     for (const account of idle) logger.warn(describeIdle(account, accounts), "discover");
     const complete = await discoverAccounts({
       accounts,
-      settings: config.settings,
+      settings: config.document,
       logger,
       createTransport: async (account) =>
         (await createAccountTransport(transport, config.authDir, account, logger)).handle,
@@ -433,7 +432,7 @@ const runCommand: CommandModule = {
     await runLoop({
       notificationEnv,
       configPath: config.configPath,
-      settings: config.settings,
+      settings: config.document,
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
       ...options,
@@ -442,7 +441,7 @@ const runCommand: CommandModule = {
       diagnosticSecrets: () => [
         process.env[SERVE_TOKEN_ENV]?.trim(),
         ...credentialValues(),
-        ...notificationDiagnosticSecrets(config.settings, notificationEnv),
+        ...notificationDiagnosticSecrets(config.document, notificationEnv),
       ],
     });
   },
@@ -517,14 +516,14 @@ const serveCommand: CommandModule = {
     await serveLoop({
       binding,
       configPath: config.configPath,
-      settings: config.settings,
+      settings: config.document,
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
       ...options,
       logger,
       diagnosticSecrets: () => [
         ...credentialValues(),
-        ...notificationDiagnosticSecrets(config.settings, notificationEnv),
+        ...notificationDiagnosticSecrets(config.document, notificationEnv),
       ],
       notificationEnv,
       describeCredentials: ({ id }) => accountCredentialHealth(config.authDir, id),

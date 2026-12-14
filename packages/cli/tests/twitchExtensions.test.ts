@@ -21,6 +21,7 @@ import {
   TWITCH_WEB_CLIENT_ID,
 } from "../src/twitch";
 import { accountsOn, controllerOf, idleTransport, loopStorage } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 const login = "sample_viewer";
 const channelId = "123";
@@ -195,7 +196,7 @@ it("farms a NoPixel lane with chat, publishes a pack, snapshots completion and r
   let controller: FarmingController | undefined;
   const done = runLoop({
     statePath,
-    settings,
+    settings: settingsDocument(settings),
     ...accountsOn(transport),
     logger,
     stopSignal: stop.signal,

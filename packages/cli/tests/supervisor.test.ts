@@ -2,8 +2,7 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EngineSettings, Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
-import { overlaySettingsPatch } from "@lurkloot/shared/settings";
+import type { Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
 import type { Account, AccountsReading, CheckedIdentity } from "../src/accountRegistry";
 import { createActivityHistory } from "../src/activityStore";
 import type { Logger } from "../src/logger";
@@ -26,6 +25,7 @@ import {
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { deferred } from "./helpers/deferred";
 import { idleTransport, memoryRuntimeStorage } from "./helpers/fakeFarming";
+import { memorySettings } from "./helpers/settings";
 
 const MINUTE = 60_000;
 const T0 = Date.parse("2026-12-13T12:00:00.000Z");
@@ -59,15 +59,7 @@ function settingsMemory() {
   initial.autoClaim = true;
   initial.platform.twitch.enabled = true;
   initial.platform.kick.enabled = true;
-  const memory = { current: toEngineSettings(initial) };
-  const store: SettingsStore = {
-    load: async () => structuredClone(memory.current),
-    save: async (next: EngineSettings) => {
-      memory.current = next;
-    },
-    applyPatch: overlaySettingsPatch,
-  };
-  return { memory, store };
+  return memorySettings(toEngineSettings(initial));
 }
 
 // One engine as the supervisor got it, with the real controller in it.
@@ -98,8 +90,8 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: Runtime
           },
   );
   const log = recordingLogger();
-  const { memory, store } = settingsMemory();
-  const hub = createSettingsHub(store, log.logger);
+  const memory = settingsMemory();
+  const hub = createSettingsHub(memory.store, log.logger);
   const write = vi.spyOn(hub, "write");
   const storage = Object.assign(memoryRuntimeStorage(), backing);
   const steps: string[] = [];
@@ -331,17 +323,17 @@ describe("farming several accounts", () => {
     await pause(false);
     await flush();
     const before = farm.ticks("twitch");
-    const kick = farm.ticks("kick");
+    const others = ["twitch-2", "kick"].map((id) => [id, farm.ticks(id)] as const);
     await vi.advanceTimersByTimeAsync(2 * MINUTE);
     expect(farm.ticks("twitch")).toBe(before);
-    expect(farm.ticks("kick")).toBeGreaterThanOrEqual(kick + 2);
-    // Accounts of one platform still share its settings, so `twitch-2` has
-    // nothing to farm meanwhile. Its own jobs go on, and no message reaches it:
-    // only they can find that the pause is over.
-    const paused = farm.ticks("twitch-2");
+    for (const [id, ticks] of others) expect(farm.ticks(id)).toBeGreaterThanOrEqual(ticks + 2);
+    expect(["twitch", "twitch-2"].map((id) => farm.memory.of(id).platform.twitch.enabled)).toEqual([
+      false,
+      true,
+    ]);
     await pause(true);
     await vi.advanceTimersByTimeAsync(MINUTE);
-    expect(farm.ticks("twitch-2")).toBeGreaterThan(paused);
+    expect(farm.ticks("twitch")).toBeGreaterThan(before);
   });
 
   it("ticks every account once and starts nothing else with runOnce", async () => {
@@ -1005,7 +997,8 @@ describe("messages", () => {
       action: "add",
     });
     expect(farm.write.mock.calls.map(([id]) => id)).toEqual(["twitch", "kick", "kick", "twitch-2"]);
-    expect(farm.memory.current.platform.twitch.watchlistChannels).toEqual(["someone"]);
+    expect(farm.memory.of("twitch-2").platform.twitch.watchlistChannels).toEqual(["someone"]);
+    expect(farm.memory.of("twitch").platform.twitch.watchlistChannels).toEqual([]);
   });
 
   it("switch a Twitch Extension through the hub once, without waiting on themselves", async () => {
@@ -1045,7 +1038,7 @@ describe("messages", () => {
     expect(farm.ticks("kick")).toBe(ticks);
     await vi.advanceTimersByTimeAsync(1);
     expect(farm.ticks("kick")).toBe(ticks + 1);
-    expect(farm.memory.current.pollIntervalMinutes).toBe(3);
+    expect(farm.memory.of("kick").pollIntervalMinutes).toBe(3);
   });
 
   it("that ask for a tick tick the other engines too, unless they name platforms", async () => {
@@ -1080,7 +1073,7 @@ describe("messages", () => {
     await farm.run();
     farm.last("kick").engine.controller.handleMessage = () => new Promise(() => undefined);
     const handled = vi.spyOn(farm.last("twitch").engine.controller, "handleMessage");
-    const settingsPatch = { autoClaim: false };
+    const settingsPatch = { criticalFailurePromptEnabled: false };
     const stuck = farm.supervisor.send("kick", { type: "saveSettings", settingsPatch });
     stuck.catch(() => undefined);
     const waiting = farm.supervisor.send("twitch", { type: "saveSettings", settingsPatch });
@@ -1090,7 +1083,7 @@ describe("messages", () => {
     await refused;
     await vi.advanceTimersByTimeAsync(SETTINGS_TURN_MS);
     expect(handled).not.toHaveBeenCalled();
-    expect(farm.memory.current.autoClaim).toBe(true);
+    expect(farm.memory.of("twitch").criticalFailurePromptEnabled).toBe(true);
   });
 
   it("to an account nobody has are refused", async () => {
@@ -1108,14 +1101,17 @@ describe("messages", () => {
       await farm.run();
       const stuck = farm.last("twitch-2").engine.controller;
       stuck.handleMessage = () => new Promise(() => undefined);
-      const save = (id: string, autoClaim: boolean) =>
-        farm.supervisor.send(id, { type: "saveSettings", settingsPatch: { autoClaim } });
+      const save = (id: string, criticalFailurePromptEnabled: boolean) =>
+        farm.supervisor.send(id, {
+          type: "saveSettings",
+          settingsPatch: { criticalFailurePromptEnabled },
+        });
       const own = what === "message" ? save("twitch-2", true) : undefined;
       const refused = own && expect(own).rejects.toBeInstanceOf(AccountUnavailableError);
       const saved = save("kick", false);
       await vi.advanceTimersByTimeAsync(2 * SETTINGS_TURN_MS);
       await saved;
-      expect(farm.memory.current.autoClaim).toBe(false);
+      expect(farm.memory.of("kick").criticalFailurePromptEnabled).toBe(false);
 
       const done = vi.fn();
       void save("kick", true).then(done);
@@ -1124,7 +1120,7 @@ describe("messages", () => {
       await flush();
       await flush();
       expect(done).toHaveBeenCalled();
-      expect(farm.memory.current.autoClaim).toBe(true);
+      expect(farm.memory.of("kick").criticalFailurePromptEnabled).toBe(true);
       await refused;
     },
   );
@@ -1158,11 +1154,11 @@ describe("messages", () => {
     });
     await vi.advanceTimersByTimeAsync(SETTINGS_TURN_MS);
     await saved;
-    expect(farm.memory.current.pollIntervalMinutes).toBe(3);
-    farm.memory.current = { ...farm.memory.current, pollIntervalMinutes: 5 };
+    expect(farm.memory.of("kick").pollIntervalMinutes).toBe(3);
+    farm.memory.edit({ pollIntervalMinutes: 5 });
     loading.resolve();
     // The controller is the real one, so this is what its own path makes of it.
     await expect(adoptions.mock.results[0]!.value).rejects.toThrow("came too late");
-    expect(farm.memory.current.pollIntervalMinutes).toBe(5);
+    expect(farm.memory.of("kick").pollIntervalMinutes).toBe(5);
   });
 });

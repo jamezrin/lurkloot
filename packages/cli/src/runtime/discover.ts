@@ -5,6 +5,7 @@ import type { Account } from "../accountRegistry";
 import { reportCliEvents } from "../events";
 import type { Logger } from "../logger";
 import { type CliSettings, toEngineSettings } from "../settings";
+import { type CliSettingsDocument, composeAccountSettings } from "../settingsDocument";
 import type { TransportHandle } from "../transport";
 import { formatDiscoveredCampaign } from "./status";
 
@@ -13,14 +14,15 @@ import { formatDiscoveredCampaign } from "./status";
 // could try; a pass that finds nothing or is refused is only logged.
 export async function discoverAccounts(options: {
   accounts: readonly Account[];
-  settings: CliSettings;
+  settings: CliSettingsDocument;
   logger: Logger;
   createTransport(account: Account): Promise<TransportHandle>;
 }): Promise<boolean> {
-  const { accounts, settings, logger } = options;
+  const { accounts, logger } = options;
   let complete = true;
   for (const account of accounts) {
     const { id, platform } = account;
+    const settings = composeAccountSettings(options.settings, account);
     if (!settings.platform[platform].enabled) {
       logger.info("disabled in config — skipping", id);
       continue;

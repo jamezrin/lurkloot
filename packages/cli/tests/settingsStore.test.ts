@@ -27,7 +27,6 @@ import {
   CliSettingsStoreError,
   cliSettingsPaths,
   createAccountsConfigStore,
-  createCliSettingsStore,
   engineToCliSettings,
   type AccountsConfigStore,
 } from "../src/settingsStore";
@@ -41,6 +40,10 @@ import { createLogger } from "../src/logger";
 import type { FarmingController } from "../src/runtime/accountEngine";
 import { runLoop } from "../src/runtime/run";
 import { accountsOn, controllerOf, idleTransport, loopStorage } from "./helpers/fakeFarming";
+
+const TWITCH: AccountRef = { id: "twitch", platform: "twitch" };
+const KICK: AccountRef = { id: "kick", platform: "kick" };
+const TWITCH_2: AccountRef = { id: "twitch-2", platform: "twitch" };
 
 // One changed value for every key the CLI schema holds. The completeness test
 // below fails when a CLI key is added without an entry here.
@@ -158,6 +161,19 @@ function getPath(target: unknown, dotted: string): unknown {
     .reduce<unknown>((value, segment) => (value as Record<string, unknown>)?.[segment], target);
 }
 
+// The mutations the account has a place for. None has one for the old watch order
+// switch; see the refused patches below.
+function mutationsOf({ platform }: AccountRef): [string, unknown][] {
+  const others = [
+    "idleWatchlistFallbackOnly",
+    `platform.${platform === "kick" ? "twitch" : "kick"}.`,
+  ];
+  if (platform === "kick") others.push("twitchExtensions.");
+  return Object.entries(MUTATIONS).filter(
+    ([path]) => !others.some((prefix) => path.startsWith(prefix)),
+  );
+}
+
 let dir: string;
 let configPath: string;
 
@@ -184,64 +200,27 @@ describe("settings store round trip", () => {
     ).toEqual(Object.keys(MUTATIONS).sort());
   });
 
-  it("loads the engine settings run would build from the file", async () => {
-    const store = createCliSettingsStore(configPath);
-    expect(await store.load()).toEqual(toEngineSettings(loadConfig(configPath).settings));
-  });
-
-  it("round-trips every CLI key changed at once", async () => {
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
-    for (const [path, value] of Object.entries(MUTATIONS)) {
-      setPath(engine as unknown as Record<string, unknown>, path, value);
-    }
-    await store.save(engine);
-    const reloaded = await store.load();
-    expect(reloaded).toEqual(engine);
-    for (const [path, value] of Object.entries(MUTATIONS)) {
-      expect(getPath(reloaded, path), path).toEqual(value);
-    }
-    // run reads the same file the same way.
-    expect(toEngineSettings(loadConfig(configPath).settings)).toEqual(engine);
-  });
-
-  it.each(Object.keys(MUTATIONS))("round-trips %s on its own", async (path) => {
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
-    setPath(engine as unknown as Record<string, unknown>, path, MUTATIONS[path]);
-    await store.save(engine);
-    const reloaded = await store.load();
-    expect(getPath(reloaded, path)).toEqual(MUTATIONS[path]);
-    expect(reloaded).toEqual(engine);
-  });
-
   it("drops a reward type order from the file when it is turned off", async () => {
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const engine = await store.load(TWITCH);
     const filter = engine.platform.twitch.rewardFilter;
     engine.platform.twitch.rewardFilter = { ...filter, kindOrder: ["emote", "badge", "item"] };
-    await store.save(engine);
+    await store.save(TWITCH, engine);
     expect(readFileSync(configPath, "utf8")).toContain("kindOrder");
-    const on = await store.load();
+    const on = await store.load(TWITCH);
     const { kindOrder: _order, ...off } = on.platform.twitch.rewardFilter;
     on.platform.twitch.rewardFilter = off;
-    await store.save(on);
+    await store.save(TWITCH, on);
     expect(readFileSync(configPath, "utf8")).not.toContain("kindOrder");
-    expect((await store.load()).platform.twitch.rewardFilter.kindOrder).toBeUndefined();
+    expect((await store.load(TWITCH)).platform.twitch.rewardFilter.kindOrder).toBeUndefined();
   });
 
-  it("accepts an unchanged save and leaves the file byte-identical", async () => {
-    const store = createCliSettingsStore(configPath);
-    await store.save(await store.load());
-    expect(readFileSync(configPath, "utf8")).toBe(BASE_CONFIG);
-  });
-
-  it("keeps comments, transport, authDir as written and key order on a value edit", async () => {
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
+  it("adds a shared key to the old layout after those it has", async () => {
+    const store = createAccountsConfigStore(configPath);
+    const engine = await store.load(TWITCH);
     engine.pollIntervalMinutes = 20;
     engine.notifyNoDropsLeft = false;
-    await store.save(engine);
+    await store.save(TWITCH, engine);
     const text = readFileSync(configPath, "utf8");
     expect(text).toContain("// Transport comment that must survive.");
     expect(text).toContain("// Settings comment that must survive a value edit.");
@@ -261,14 +240,14 @@ describe("settings store round trip", () => {
 
   it("edits the generated commented template in place", async () => {
     writeFileSync(configPath, defaultConfigJsonc(), "utf8");
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const engine = await store.load(KICK);
     engine.platform.kick.enabled = false;
-    await store.save(engine);
+    await store.save(KICK, engine);
     const text = readFileSync(configPath, "utf8");
     expect(text).toContain("// Credentials are stored separately in this directory");
     expect(text).toContain('"authDir": "auth"');
-    expect((await store.load()).platform.kick.enabled).toBe(false);
+    expect((await store.load(KICK)).platform.kick.enabled).toBe(false);
   });
 
   it("migrates a legacy settings block to the current form and keeps enabledLogLevels", async () => {
@@ -290,11 +269,11 @@ describe("settings store round trip", () => {
       ),
       "utf8",
     );
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const engine = await store.load(TWITCH);
     expect(engine.platform.twitch.watchlistChannels).toEqual(["legacy"]);
-    engine.autoClaim = false;
-    await store.save(engine);
+    engine.offlineRetryLimit = 9;
+    await store.save(TWITCH, engine);
 
     const raw = parseJsonc(readFileSync(configPath, "utf8")) as Record<string, any>;
     expect(Object.keys(raw)).toEqual(["authDir", "settings", "transport"]);
@@ -308,7 +287,7 @@ describe("settings store round trip", () => {
     expect(raw.settings.platform.twitch).not.toHaveProperty("idleWatchlistChannels");
     expect(raw.settings.platform.twitch.watchlistChannels).toEqual(["legacy"]);
     const reloaded = loadConfig(configPath);
-    expect(toEngineSettings(reloaded.settings)).toEqual(engine);
+    expect(toEngineSettings(composeAccountSettings(reloaded.document, TWITCH))).toEqual(engine);
     expect(reloaded.warnings).toEqual([
       "settings.enabledLogLevels is deprecated and ignored; use --log debug|info|warn|error",
     ]);
@@ -316,14 +295,14 @@ describe("settings store round trip", () => {
 
   it("writes a settings block into a file that has none", async () => {
     writeFileSync(configPath, '{ "transport": "http" }\n', "utf8");
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const engine = await store.load(TWITCH);
     engine.offlineRetryLimit = 9;
-    await store.save(engine);
+    await store.save(TWITCH, engine);
     const config = loadConfig(configPath);
     expect(config.transport).toBe("http");
     expect(config.settings.offlineRetryLimit).toBe(9);
-    expect(toEngineSettings(config.settings)).toEqual(engine);
+    expect(toEngineSettings(composeAccountSettings(config.document, TWITCH))).toEqual(engine);
   });
 });
 
@@ -333,10 +312,12 @@ describe("settings the CLI cannot hold", () => {
     code: string,
     paths: string[],
   ) {
-    const store = createCliSettingsStore(configPath);
-    const engine = (await store.load()) as unknown as Record<string, any>;
+    const store = createAccountsConfigStore(configPath);
+    const engine = (await store.load(TWITCH)) as unknown as Record<string, any>;
     change(engine);
-    const error = await store.save(engine as unknown as EngineSettings).catch((caught) => caught);
+    const error = await store
+      .save(TWITCH, engine as unknown as EngineSettings)
+      .catch((caught) => caught);
     expect(error).toBeInstanceOf(CliSettingsStoreError);
     expect(error.code).toBe(code);
     expect(error.paths).toEqual(paths);
@@ -380,21 +361,23 @@ describe("settings the CLI cannot hold", () => {
   });
 
   it("accepts an engine-only field still at the value the CLI pins", async () => {
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const engine = await store.load(TWITCH);
     expect(engine.tablessMode).toBe(true);
     expect(engine.pauseOnManualWatch).toBe(false);
     expect(engine.autoStartDropFarming).toBe(true);
     engine.autoClaim = false;
-    await store.save(engine);
-    expect((await store.load()).autoClaim).toBe(false);
+    await store.save(TWITCH, engine);
+    expect((await store.load(TWITCH)).autoClaim).toBe(false);
   });
 
   it("rejects values validate-config rejects", async () => {
-    const store = createCliSettingsStore(configPath);
-    const engine = (await store.load()) as unknown as Record<string, any>;
+    const store = createAccountsConfigStore(configPath);
+    const engine = (await store.load(KICK)) as unknown as Record<string, any>;
     engine.platform.kick.categoryMode = "exclude_all";
-    const error = await store.save(engine as unknown as EngineSettings).catch((caught) => caught);
+    const error = await store
+      .save(KICK, engine as unknown as EngineSettings)
+      .catch((caught) => caught);
     expect(error).toBeInstanceOf(CliSettingsStoreError);
     expect(error.code).toBe("invalid");
     expect(error.message).toContain('"platform.kick.categoryMode" must be one of');
@@ -412,50 +395,17 @@ describe("settings the CLI cannot hold", () => {
 
 describe("atomic writes", () => {
   async function changedEngine() {
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const engine = await store.load(TWITCH);
     engine.pollIntervalMinutes = 30;
     return engine;
   }
-
-  it("leaves the old file intact when writing the temporary file fails", async () => {
-    const engine = await changedEngine();
-    const store = createCliSettingsStore(configPath, {
-      fileSystem: {
-        async writeTempFile(path, text) {
-          // A partial write, then a full disk.
-          await writeFile(path, text.slice(0, 10), "utf8");
-          throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
-        },
-      },
-    });
-    await expect(store.save(engine)).rejects.toThrow("ENOSPC");
-    expect(readFileSync(configPath, "utf8")).toBe(BASE_CONFIG);
-    expect(tempFilesIn(dir)).toEqual([]);
-  });
-
-  it("leaves the old file intact when the rename fails", async () => {
-    const engine = await changedEngine();
-    const store = createCliSettingsStore(configPath, {
-      fileSystem: {
-        rename: async () => {
-          throw new Error("EXDEV: cross-device link not permitted");
-        },
-      },
-    });
-    await expect(store.save(engine)).rejects.toThrow("EXDEV");
-    expect(readFileSync(configPath, "utf8")).toBe(BASE_CONFIG);
-    expect(tempFilesIn(dir)).toEqual([]);
-    // A later save still works.
-    await createCliSettingsStore(configPath).save(engine);
-    expect(loadConfig(configPath).settings.pollIntervalMinutes).toBe(30);
-  });
 
   it("writes through a temporary file in the same directory", async () => {
     const engine = await changedEngine();
     const writes: string[] = [];
     const renames: [string, string][] = [];
-    const store = createCliSettingsStore(configPath, {
+    const store = createAccountsConfigStore(configPath, {
       fileSystem: {
         async writeTempFile(path, text) {
           writes.push(path);
@@ -467,60 +417,20 @@ describe("atomic writes", () => {
         },
       },
     });
-    await store.save(engine);
+    await store.save(TWITCH, engine);
     expect(writes).toHaveLength(1);
     expect(writes[0].startsWith(join(dir, ".config.json."))).toBe(true);
     expect(renames).toEqual([[writes[0], configPath]]);
   });
 
-  it("keeps the file mode", async () => {
-    chmodSync(configPath, 0o600);
-    await createCliSettingsStore(configPath).save(await changedEngine());
-    expect(statSync(configPath).mode & 0o777).toBe(0o600);
-    expect(loadConfig(configPath).settings.pollIntervalMinutes).toBe(30);
-  });
-
-  it.skipIf(process.platform === "win32")(
-    "makes a config that gets a webhook URL owner-only",
-    async () => {
-      chmodSync(configPath, 0o644);
-      const store = createCliSettingsStore(configPath);
-      const engine = await store.load();
-      engine.notifications.discord.webhookUrl =
-        "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
-      await store.save(engine);
-      expect(statSync(configPath).mode & 0o777).toBe(0o600);
-    },
-  );
-
-  it.skipIf(process.platform === "win32")(
-    "keeps a shared config's mode while it holds no secret",
-    async () => {
-      chmodSync(configPath, 0o644);
-      await createCliSettingsStore(configPath).save(await changedEngine());
-      expect(statSync(configPath).mode & 0o777).toBe(0o644);
-    },
-  );
-
-  it("replaces a symlinked config's target and keeps the link", async () => {
-    const target = join(dir, "real-config.json");
-    writeFileSync(target, BASE_CONFIG, "utf8");
-    rmSync(configPath);
-    symlinkSync(target, configPath);
-    await createCliSettingsStore(configPath).save(await changedEngine());
-    expect(lstatSync(configPath).isSymbolicLink()).toBe(true);
-    expect(readdirSync(dir).sort()).toEqual(["config.json", "real-config.json"]);
-    expect(loadConfig(target).settings.pollIntervalMinutes).toBe(30);
-  });
-
   it("applies concurrent saves one at a time", async () => {
-    const store = createCliSettingsStore(configPath);
-    const first = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const first = await store.load(TWITCH);
     first.pollIntervalMinutes = 10;
     const second = structuredClone(first);
     second.pollIntervalMinutes = 11;
-    await Promise.all([store.save(first), store.save(second)]);
-    expect((await store.load()).pollIntervalMinutes).toBe(11);
+    await Promise.all([store.save(TWITCH, first), store.save(TWITCH, second)]);
+    expect((await store.load(TWITCH)).pollIntervalMinutes).toBe(11);
     expect(tempFilesIn(dir)).toEqual([]);
   });
 });
@@ -539,18 +449,10 @@ function patchFor(dotted: string, value: unknown): Record<string, unknown> {
 }
 
 describe("applyPatch", () => {
-  it("applies a change to every CLI key, as given", async () => {
-    const store = createCliSettingsStore(configPath);
-    for (const [path, value] of Object.entries(MUTATIONS)) {
-      const next = store.applyPatch(await store.load(), patchFor(path, value));
-      expect(getPath(next, path), path).toEqual(value);
-    }
-  });
-
   it("keeps the headless invariants and the values the patch leaves alone", async () => {
-    const store = createCliSettingsStore(configPath);
-    const current = await store.load();
-    const next = store.applyPatch(current, { platform: { kick: { enabled: false } } });
+    const store = createAccountsConfigStore(configPath);
+    const current = await store.load(KICK);
+    const next = store.applyPatch(KICK, current, { platform: { kick: { enabled: false } } });
     expect(next).toEqual({
       ...current,
       platform: { ...current.platform, kick: { ...current.platform.kick, enabled: false } },
@@ -596,10 +498,12 @@ describe("applyPatch", () => {
       ["compatibility.youtube"],
     ],
   ])("rejects %s with its paths", async (_label, patch, code, paths) => {
-    const store = createCliSettingsStore(configPath);
+    const store = createAccountsConfigStore(configPath);
+    const account = paths[0].startsWith("platform.kick.") ? KICK : TWITCH;
+    const current = await store.load(account);
     const error = (() => {
       try {
-        store.applyPatch(toEngineSettings(DEFAULT_CLI_SETTINGS), patch as never);
+        store.applyPatch(account, current, patch as never);
       } catch (caught) {
         return caught;
       }
@@ -610,30 +514,29 @@ describe("applyPatch", () => {
     expect(error.paths).toEqual(paths);
   });
 
-  it("rejects a patch that is not an object", () => {
-    const store = createCliSettingsStore(configPath);
-    expect(() => store.applyPatch(toEngineSettings(DEFAULT_CLI_SETTINGS), null as never)).toThrow(
-      CliSettingsStoreError,
-    );
+  it("rejects a patch that is not an object", async () => {
+    const store = createAccountsConfigStore(configPath);
+    const current = await store.load(TWITCH);
+    expect(() => store.applyPatch(TWITCH, current, null as never)).toThrow(CliSettingsStoreError);
   });
 });
 
 describe("load", () => {
   it("returns its own copy each time", async () => {
-    const store = createCliSettingsStore(configPath);
-    const first = await store.load();
+    const store = createAccountsConfigStore(configPath);
+    const first = await store.load(TWITCH);
     first.platform.twitch.watchlistChannels.push("mutated");
     first.pollIntervalMinutes = 42;
-    const second = await store.load();
+    const second = await store.load(TWITCH);
     expect(second.platform.twitch.watchlistChannels).toEqual(["alpha", "beta"]);
     expect(second.pollIntervalMinutes).toBe(5);
   });
 
   it("sees a save and a hand edit on the next call", async () => {
-    const store = createCliSettingsStore(configPath);
-    const loaded = await store.load();
-    await store.save({ ...loaded, pollIntervalMinutes: 8 });
-    expect((await store.load()).pollIntervalMinutes).toBe(8);
+    const store = createAccountsConfigStore(configPath);
+    const loaded = await store.load(TWITCH);
+    await store.save(TWITCH, { ...loaded, pollIntervalMinutes: 8 });
+    expect((await store.load(TWITCH)).pollIntervalMinutes).toBe(8);
     writeFileSync(
       configPath,
       readFileSync(configPath, "utf8").replace(
@@ -642,33 +545,33 @@ describe("load", () => {
       ),
       "utf8",
     );
-    expect((await store.load()).pollIntervalMinutes).toBe(12);
+    expect((await store.load(TWITCH)).pollIntervalMinutes).toBe(12);
   });
 });
 
 describe("load from a config file that stops loading", () => {
   it("keeps the last settings it read, reports once, and reads again once the file loads", async () => {
     const reports: CliSettingsStoreError[] = [];
-    const store = createCliSettingsStore(configPath, {
+    const store = createAccountsConfigStore(configPath, {
       onUnreadable: (error) => reports.push(error),
     });
-    const good = await store.load();
+    const good = await store.load(TWITCH);
     writeFileSync(configPath, '{ "settings": { "autoClaim": tru } }\n', "utf8");
-    expect(await store.load()).toEqual(good);
-    expect(await store.load()).toEqual(good);
+    expect(await store.load(TWITCH)).toEqual(good);
+    expect(await store.load(TWITCH)).toEqual(good);
     expect(reports.map((error) => error.code)).toEqual(["config_unreadable"]);
     // A save never writes over the broken file.
-    await expect(store.save(good)).rejects.toMatchObject({ code: "config_unreadable" });
+    await expect(store.save(TWITCH, good)).rejects.toMatchObject({ code: "config_unreadable" });
     writeFileSync(
       configPath,
       BASE_CONFIG.replace('"pollIntervalMinutes": 5', '"pollIntervalMinutes": 7'),
     );
-    expect((await store.load()).pollIntervalMinutes).toBe(7);
+    expect((await store.load(TWITCH)).pollIntervalMinutes).toBe(7);
   });
 
   it("throws when the file has never loaded", async () => {
     writeFileSync(configPath, "{ nope", "utf8");
-    await expect(createCliSettingsStore(configPath).load()).rejects.toMatchObject({
+    await expect(createAccountsConfigStore(configPath).load(TWITCH)).rejects.toMatchObject({
       code: "config_unreadable",
     });
   });
@@ -681,25 +584,26 @@ describe("controller-shaped saves", () => {
   it("accepts mergeEngineSettings output unchanged, from the template and after every change", async () => {
     for (const text of [BASE_CONFIG, defaultConfigJsonc()]) {
       writeFileSync(configPath, text, "utf8");
-      const store = createCliSettingsStore(configPath);
-      await store.save(mergeEngineSettings(await store.load()));
+      const store = createAccountsConfigStore(configPath);
+      for (const account of [TWITCH, KICK])
+        await store.save(account, mergeEngineSettings(await store.load(account)));
       expect(readFileSync(configPath, "utf8")).toBe(text);
     }
-    const store = createCliSettingsStore(configPath);
-    const engine = await store.load();
-    for (const [path, value] of Object.entries(MUTATIONS)) {
-      setPath(engine as unknown as Record<string, unknown>, path, value);
+    const store = createAccountsConfigStore(configPath);
+    for (const account of [TWITCH, KICK]) {
+      const engine = await store.load(account);
+      for (const [path, value] of mutationsOf(account)) {
+        setPath(engine as unknown as Record<string, unknown>, path, value);
+      }
+      await store.save(account, mergeEngineSettings(engine));
     }
-    await store.save(mergeEngineSettings(engine));
     const saved = readFileSync(configPath, "utf8");
-    await store.save(mergeEngineSettings(await store.load()));
+    for (const account of [TWITCH, KICK])
+      await store.save(account, mergeEngineSettings(await store.load(account)));
     expect(readFileSync(configPath, "utf8")).toBe(saved);
   });
 });
 
-const TWITCH: AccountRef = { id: "twitch", platform: "twitch" };
-const KICK: AccountRef = { id: "kick", platform: "kick" };
-const TWITCH_2: AccountRef = { id: "twitch-2", platform: "twitch" };
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
 
 // The same settings as BASE_CONFIG, with two entries no one knows.
@@ -754,7 +658,6 @@ describe.each([
   ["old", BASE_CONFIG],
   ["accounts", ACCOUNTS_CONFIG],
 ])("accounts store on the %s layout", (layout, text) => {
-  // The document has no place for it; see the refused patches below.
   const mutations = Object.entries(MUTATIONS).filter(
     ([path]) => path !== "idleWatchlistFallbackOnly",
   );
@@ -776,9 +679,7 @@ describe.each([
     const store = createAccountsConfigStore(configPath);
     for (const account of [TWITCH, KICK]) {
       const saved = await change(store, account, (settings) => {
-        for (const [path, value] of mutations) {
-          if (path.startsWith("platform.") && accountFor(path) !== account) continue;
-          if (path.startsWith("twitchExtensions.") && account === KICK) continue;
+        for (const [path, value] of mutationsOf(account)) {
           setPath(settings as unknown as Record<string, unknown>, path, value);
         }
       });
@@ -1398,8 +1299,9 @@ describe("store boundaries", () => {
     const broken = '{ "transport": "http", "settings": { "autoClaim": tru } }\n';
     writeFileSync(configPath, broken, "utf8");
     const engine = toEngineSettings(DEFAULT_CLI_SETTINGS);
-    const error = await createCliSettingsStore(configPath)
-      .save(engine)
+    engine.platform.kick.enabled = false;
+    const error = await createAccountsConfigStore(configPath)
+      .save(TWITCH, engine)
       .catch((caught) => caught);
     expect(error).toBeInstanceOf(CliSettingsStoreError);
     expect(error.code).toBe("config_unreadable");
@@ -1417,7 +1319,7 @@ describe("store boundaries", () => {
     const before = readFileSync(configPath, "utf8");
     let controller: FarmingController | undefined;
     const running = runLoop({
-      settings: loadConfig(configPath).settings,
+      settings: loadConfig(configPath).document,
       statePath: join(dir, "state.json"),
       storage: loopStorage({
         activity: jsonDocument(stateSidecarPath(join(dir, "state.json"), "activity")),

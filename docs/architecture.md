@@ -676,7 +676,7 @@ of optional hooks:
 
 | Port | Extension | CLI |
 | --- | --- | --- |
-| `storage` | `browser.storage.local` | JSON or SQLite runtime storage, settings through an injectable `SettingsStore`: under `run` the config file's, never written; under `serve` the config-file store (`src/settingsStore.ts`, #1000), which saves them to `config.json` |
+| `storage` | `browser.storage.local` | JSON or SQLite runtime storage, settings through an injectable `AccountsSettingsStore`, with each account's own: under `run` the config file's, never written; under `serve` the config-file store (`src/settingsStore.ts`, #1000), which saves them to `config.json` |
 | `events` | Activity store (IndexedDB), OS notifications, locale catalogs | The logger and bounded activity and diagnostics histories |
 | `jobs` | `browser.alarms` (`src/core/jobs.ts`) | Node timers (`src/runtime/jobs.ts`) |
 | `adapters` | Browser transports and compatibility resolution | Node transports |
@@ -686,18 +686,37 @@ of optional hooks:
 | `twitch.supplementalSources` | Twitch Extensions host | Same host, with Node transports and config-based opt-in |
 | `notifications` (capability `notificationChannels`, #1214) | Absent: the extensions send to no notification channel | Node's `fetch` |
 
-The CLI settings store (`packages/cli/src/settingsStore.ts`, #976) is what `serve` (#975) gives
-the controller as `storage.loadSettings`/`saveSettings`. It maps engine settings back to the CLI
-schema with `engineToCliSettings`, validates them with the rules `validate-config` uses, and edits
-`config.json` through a temporary file in the same directory and a rename, keeping the file mode,
-comments, key order, `transport` and `authDir` as written. A field the CLI schema has no key for is
-saved only while it holds the value `toEngineSettings` gives it (`tablessMode`, the pinned
-`pauseOnManualWatch` and `autoStartDropFarming`); any other value, or an extension-only field such
-as `muteFarmingTabs`, is rejected with `CliSettingsStoreError` and the file is left untouched.
-The store also provides the controller's `applySettingsPatch` (#1000): it layers the patch over the
-current settings with the shared `overlaySettingsPatch` (the same overlay the extension's
-`applySettingsPatch` normalizes), then runs the result through `engineToCliSettings`, so the patch
-is checked by the rules a save uses rather than a second copy of them. Where the extension
+In the CLI each account has its own value of some settings, and the rest are shared by every
+account. `SETTING_SCOPES` in `packages/shared/src/settingScopes.ts` is the one table that says which:
+`account` (`autoClaim`, `priorityMode`, everything in `platform.<p>` and so on), `all`, `extension`
+for what the CLI pins, or `old-layout` for `idleWatchlistFallbackOnly`, which is only read from old
+configs. `twitchExtensions` belongs to Twitch accounts alone. The table is typed over
+`EngineSettings`, so a new engine setting without a scope fails the typecheck, and
+`packages/cli/tests/settingScopes.test.ts` checks that every key the CLI accepts has one. There are no
+layers: a key an account does not set has the default, never another account's value.
+
+`config.json` has two layouts. With `accounts`, `settings` holds the shared settings and each account
+has a flat entry under its id. Without it, the file has the old layout: one `settings` block, whose
+per-account values apply to the accounts `twitch` and `kick`, while any other account has the defaults.
+Both stay valid. `packages/cli/src/settingsDocument.ts` reads either into one `CliSettingsDocument`
+(`CliConfig.document`), and nothing after it depends on the layout. `composeAccountSettings` makes one
+account's settings from it, in the shape an engine takes, with the other platform at its defaults and
+off. `run`, `serve`, `discover` and `diagnostics export` compose per account.
+
+The CLI settings store, `createAccountsConfigStore` (`packages/cli/src/settingsStore.ts`, #976), is
+what `serve` (#975) reads and saves settings with, through the settings hub below. It maps engine
+settings back to the CLI schema with `engineToCliSettings`, validates them with the rules
+`validate-config` uses, and edits `config.json` through a temporary file in the same directory and a
+rename, keeping the file mode, comments, key order, `transport` and `authDir` as written. A field the
+CLI schema has no key for is saved only while it holds the value `toEngineSettings` gives it
+(`tablessMode`, the pinned `pauseOnManualWatch` and `autoStartDropFarming`); any other value, or an
+extension-only field such as `muteFarmingTabs`, is rejected with `CliSettingsStoreError` and the file is
+left untouched. So is a setting the account has no place for: the other platform's, or
+`twitchExtensions` on a Kick account.
+The store also provides `applyPatch` for the controller's `applySettingsPatch` (#1000): it layers the
+patch over the current settings with the shared `overlaySettingsPatch` (the same overlay the
+extension's `applySettingsPatch` normalizes), then runs the result through `engineToCliSettings`, so
+the patch is checked by the rules a save uses rather than a second copy of them. Where the extension
 normalizes silently, the CLI rejects: a value the patch sets must come back from the CLI rules as
 given, so a wrong type, an out-of-range number or an unknown choice is `invalid` instead of being
 clamped or defaulted. A rejected patch throws inside the settings commit before anything is saved,
@@ -705,30 +724,29 @@ and a save that fails leaves the file as it was; the controller has no settings 
 what `load` returns, so in both cases its settings stay unchanged. `load` re-parses the file only
 when its inode, size or modification time changed, so a save or a hand edit is seen on the next
 call. `run` never uses the store. `config import` (`saveConfigSettings`) is the only other writer of
-the file. `packages/cli/tests/settingsStore.test.ts` guards the round trip for every CLI key, the
-patch rules, the rejections, the atomic write and the run boundary, including a `run` loop that
-receives settings messages and never writes the file; `packages/cli/tests/serve.test.ts` drives
-each settings message over HTTP.
+the file.
 
-`createAccountsConfigStore` in the same file does this with settings per account, on the document
-`packages/cli/src/settingsDocument.ts` reads from either layout of `config.json`. A file without
-`accounts` keeps its layout until a write needs the other one, because an account's own setting or
-the set of entries changes. That write moves the per-account keys from `settings` to the entries
-`twitch` and `kick` and first copies the file to `config.json.bak`, or to `config.json.bak-2` and so
-on when another backup has the name. Three rules hold for every write: the edited text is parsed
-back and must give exactly the wanted document, entries of unknown accounts included; an entry that
-does not change keeps its text; and a setting the account has no place for is refused as
-`unrepresentable`. The text edits are in `packages/cli/src/jsoncEdit.ts`, which removes a property
-together with its own comments only.
+A file in the old layout keeps it until a write needs the other one, because an account's own setting
+or the set of entries changes. That write moves the per-account keys from `settings` to the entries
+`twitch` and `kick` and first copies the file, byte for byte, to `config.json.bak`, or to
+`config.json.bak-2` and so on when something else has the name. `serve` logs where the copy is. Three
+rules hold for every write: the edited text is parsed back and must give exactly the wanted document,
+entries of unknown accounts included; an entry that does not change keeps its text; and a key written
+twice counts as its last value, as it does for the parser. The text edits are in
+`packages/cli/src/jsoncEdit.ts`, which removes a property together with its own comments only.
+
+`packages/cli/tests/settingsStore.test.ts` guards the round trip for every CLI key in both layouts, the
+patch rules, the rejections, the conversion, the atomic write and the run boundary, including a `run`
+loop that receives settings messages and never writes the file; `packages/cli/tests/serve.test.ts`
+drives each settings message over HTTP.
 
 `createSettingsHub` (`packages/cli/src/runtime/settingsHub.ts`) lets several engines, one per
-account, share one settings store, through the
-supervisor (see "CLI control plane"). `platform.<p>` belongs to that platform's
-engines and every other key is shared. It keeps these invariants, which
+account, use one settings store, through the supervisor (see "CLI control plane"). The scope table
+decides what counts as shared. It keeps these invariants, which
 `packages/cli/tests/settingsHub.test.ts` guards:
 
-- **Views.** Each controller gets `view(id, platform)`, which shows the other platform switched off,
-  refuses a patch to it, and never writes its block.
+- **Views.** Each controller gets `view(id, platform)`, which shows that account's settings. A change
+  of a setting the account has for itself, a pause included, never reaches another account.
 - **A save writes only what its engine changed**, compared with the settings it patched or last
   loaded, so it never puts back another engine's older shared value.
 - **One message at a time.** `write` runs a message that may save settings, then gives the changed
@@ -842,7 +860,7 @@ The loop has three parts:
   `open` or `start`, and nothing starts after it. `stopJobs` stops the timers alone, so the loop can
   close the host while messages are still answered. An engine never assumes it is the only one: it
   registers no process-wide handler, and it leaves the storage behind its documents open.
-  Its controller also ticks the platform the account is not on, switched off by the settings view, so
+  Its controller also ticks the platform the account is not on, switched off in its settings, so
   the engine drops every event about that platform. For the same reason core takes an engine's own
   platform being off for all of farming being off; `disabledReason.ts` turns that `automation_disabled`
   into `platform_disabled` in events, answers and the saved state, also when every platform is off.
@@ -973,9 +991,9 @@ turn a log line into an EPIPE crash midway through shutdown. Both options are of
 `run` has neither. `packages/cli/tests/serveLauncher.test.ts` drives them with
 injected streams and through the built CLI.
 
-Settings reach the controller through the loop's `SettingsStore` seam: `load`, `save` and an
-optional `applyPatch`. The default, which `run` uses, keeps the CLI's long-standing behavior (the
-config file's settings, saves dropped, no patch). `serve` builds the config-file store from the
+Settings reach the controllers through the loop's `AccountsSettingsStore` seam: `load`, `save` and an
+optional `applyPatch`, each for one account. The default, which `run` uses, keeps the CLI's
+long-standing behavior (the config file's settings, saves dropped, no patch). `serve` builds the config-file store from the
 config path (`serveLoop`'s `configPath`), which validates patches against the CLI schema, keeps
 the headless invariants (`pauseOnManualWatch: false`, `autoStartDropFarming: true`) and writes
 `config.json` (#1000). The control plane refuses settings messages with `settings_read_only` only

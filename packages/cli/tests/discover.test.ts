@@ -3,8 +3,10 @@ import type { DropCampaign } from "@lurkloot/shared/models";
 import type { Logger } from "../src/logger";
 import { discoverAccounts } from "../src/runtime/discover";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
+import { parseSettingsDocument } from "../src/settingsDocument";
 import type { TransportHandle } from "../src/transport";
 import { idleTransport, testAccount } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 const campaign = (platform: "twitch" | "kick", name: string): DropCampaign => ({
   id: name,
@@ -56,7 +58,7 @@ describe("discover", () => {
     const transports = new Map(ACCOUNTS.map(({ id }) => [id, transportFor(id)]));
     const complete = await discoverAccounts({
       accounts: ACCOUNTS,
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       logger,
       createTransport: async ({ id }) => transports.get(id)!,
     });
@@ -71,29 +73,44 @@ describe("discover", () => {
     expect(new Set(lines.map(([scope]) => scope))).toEqual(new Set(["twitch", "twitch-2", "kick"]));
   });
 
-  it("skips the accounts of a platform that is off, and opens no transport for them", async () => {
+  it("looks with each account's own settings, and skips one that is off", async () => {
     const { logger, lines } = recorder();
-    const createTransport = vi.fn(async ({ id }: { id: string }) => transportFor(id));
-    const { platform } = DEFAULT_CLI_SETTINGS;
+    const built: Array<[string, string]> = [];
+    const createTransport = vi.fn(async ({ id }: { id: string }) => {
+      const transport = transportFor(id);
+      const { createAdapter } = transport;
+      transport.createAdapter = (platform, emit, settings) => {
+        built.push([id, settings.priorityMode]);
+        return createAdapter(platform, emit, settings);
+      };
+      return transport;
+    });
     await discoverAccounts({
       accounts: ACCOUNTS,
-      settings: {
-        ...DEFAULT_CLI_SETTINGS,
-        platform: { ...platform, twitch: { ...platform.twitch, enabled: false } },
-      },
+      settings: parseSettingsDocument({
+        accounts: {
+          twitch: { enabled: false },
+          "twitch-2": { priorityMode: "lowest_availability" },
+        },
+      }).document,
       logger,
       createTransport,
     });
-    expect(createTransport.mock.calls.map(([{ id }]) => id)).toEqual(["kick"]);
-    for (const id of ["twitch", "twitch-2"])
-      expect(lines).toContainEqual([id, "disabled in config — skipping"]);
+    expect(createTransport.mock.calls.map(([{ id }]) => id)).toEqual(["twitch-2", "kick"]);
+    expect(lines.filter(([scope]) => scope === "twitch")).toEqual([
+      ["twitch", "disabled in config — skipping"],
+    ]);
+    expect(built).toEqual([
+      ["twitch-2", "lowest_availability"],
+      ["kick", DEFAULT_CLI_SETTINGS.priorityMode],
+    ]);
   });
 
   it("goes on with the other accounts when one has no transport, and says so", async () => {
     const { logger, lines } = recorder();
     const complete = await discoverAccounts({
       accounts: ACCOUNTS,
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       logger,
       createTransport: async ({ id }) => {
         if (id === "twitch") throw new Error("no transport");

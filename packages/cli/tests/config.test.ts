@@ -589,6 +589,16 @@ describe("auth commands", () => {
   let dir: string;
   let configPath: string;
   let authDir: string;
+  // The old layout turns off `twitch` and `kick` only. A test that runs the CLI
+  // with another account needs this, so that nothing reaches the network.
+  const turnOff = (...ids: string[]) =>
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        transport: "http",
+        accounts: Object.fromEntries(ids.map((id) => [id, { enabled: false }])),
+      }),
+    );
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
     configPath = writeLegacyConfig(dir);
@@ -745,6 +755,7 @@ describe("auth commands", () => {
     ])("deletes the sign-in and the stored data at %s", (_name, stateArgs) => {
       const args = stateArgs.map((arg) => (arg === "custom.json" ? join(dir, arg) : arg));
       const statePath = args[1] ?? join(dir, "state.json");
+      turnOff("twitch", "kick", "twitch-2");
       signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
       // The previous version's history, which `twitch` takes over.
       const old = JSON.stringify({
@@ -880,6 +891,7 @@ describe("auth commands", () => {
   });
 
   it("discover covers every account", () => {
+    turnOff("twitch-2", "kick");
     signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
     signInAccount(authDir, "kick", "kick", { kick: { sessionToken: "a" } });
     const result = runCli(configPath, ["discover"]);

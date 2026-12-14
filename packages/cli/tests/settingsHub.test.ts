@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import { splitSettingsPatch } from "@lurkloot/shared/settingScopes";
 import {
   DEFAULT_ENGINE_SETTINGS,
   overlaySettingsPatch,
@@ -9,36 +10,16 @@ import {
 } from "@lurkloot/shared/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Logger } from "../src/logger";
-import type { SettingsStore } from "../src/runtime/run";
 import { createSettingsHub, SETTINGS_TURN_MS, type SettingsHub } from "../src/runtime/settingsHub";
-import { CliSettingsStoreError, createCliSettingsStore } from "../src/settingsStore";
+import type { AccountsSettingsStore } from "../src/settingsDocument";
+import { CliSettingsStoreError, createAccountsConfigStore } from "../src/settingsStore";
+import { memorySettings } from "./helpers/settings";
 
 const SECRET = "AbC_def-1234567890123456";
 const WEBHOOK = `https://discord.com/api/webhooks/123456789012345678/${SECRET}`;
 
 function settingsWith(patch: SettingsPatch = {}): EngineSettings {
   return structuredClone(overlaySettingsPatch(DEFAULT_ENGINE_SETTINGS, patch));
-}
-
-// Hands out the object it holds and replaces it on save.
-function memoryStore(initial: EngineSettings, { patches = true } = {}) {
-  let current = initial;
-  const store: SettingsStore = {
-    load: async () => current,
-    save: async (settings) => {
-      current = settings;
-    },
-    ...(patches ? { applyPatch: overlaySettingsPatch } : {}),
-  };
-  return {
-    store,
-    get current() {
-      return current;
-    },
-    edit(patch: SettingsPatch) {
-      current = settingsWith(overlaySettingsPatch(current, patch));
-    },
-  };
 }
 
 function recordingLogger() {
@@ -79,7 +60,7 @@ function fakeEngine(hub: SettingsHub, id: string, platform: Platform) {
 }
 
 function setup(patch: SettingsPatch = {}) {
-  const memory = memoryStore(
+  const memory = memorySettings(
     settingsWith({ platform: { twitch: { enabled: true }, kick: { enabled: true } }, ...patch }),
   );
   const log = recordingLogger();
@@ -90,28 +71,16 @@ function setup(patch: SettingsPatch = {}) {
     lines: log.lines,
     twitch: fakeEngine(hub, "twitch", "twitch"),
     kick: fakeEngine(hub, "kick", "kick"),
+    second: fakeEngine(hub, "twitch-2", "twitch"),
   };
 }
 
 describe("a settings hub view", () => {
-  it("shows the other platform switched off, whatever the store holds", async () => {
-    const { memory, twitch, kick } = setup();
-    expect((await twitch.view.load()).platform).toMatchObject({
-      twitch: { enabled: true },
-      kick: { enabled: false },
-    });
-    expect((await kick.view.load()).platform).toMatchObject({
-      twitch: { enabled: false },
-      kick: { enabled: true },
-    });
-    expect(memory.current.platform.kick.enabled).toBe(true);
-  });
-
   it("gives each load its own copy", async () => {
     const { memory, twitch } = setup();
     (await twitch.view.load()).platform.twitch.watchlistChannels.push("someone");
     expect((await twitch.view.load()).platform.twitch.watchlistChannels).toEqual([]);
-    expect(memory.current.platform.twitch.watchlistChannels).toEqual([]);
+    expect(memory.of("twitch").platform.twitch.watchlistChannels).toEqual([]);
   });
 
   it("leaves the other platform's block alone when it saves", async () => {
@@ -121,26 +90,14 @@ describe("a settings hub view", () => {
         kick: { enabled: true, watchlistChannels: ["streamer"] },
       },
     });
-    const kickBlock = structuredClone(memory.current.platform.kick);
+    const kick = memory.of("kick");
     const settings = await twitch.view.load();
     settings.platform.twitch.enabled = false;
     settings.platform.kick.watchlistChannels = [];
+    settings.platform.kick.enabled = true;
     await twitch.view.save(settings);
-    expect(memory.current.platform.twitch.enabled).toBe(false);
-    expect(memory.current.platform.kick).toEqual(kickBlock);
-  });
-
-  it("refuses a patch to the other platform", async () => {
-    const { twitch } = setup();
-    const current = await twitch.view.load();
-    let error: unknown;
-    try {
-      twitch.view.applyPatch!(current, { platform: { kick: { enabled: true } } });
-    } catch (caught) {
-      error = caught;
-    }
-    expect(error).toBeInstanceOf(CliSettingsStoreError);
-    expect(error).toMatchObject({ code: "unrepresentable", paths: ["platform.kick"] });
+    expect(memory.of("twitch").platform.twitch.enabled).toBe(false);
+    expect(memory.of("kick")).toEqual(kick);
   });
 
   it("writes only what its engine changed, not shared values it loaded earlier", async () => {
@@ -149,7 +106,7 @@ describe("a settings hub view", () => {
     const fresh = await kick.view.load();
     await kick.view.save({
       ...fresh,
-      autoClaim: false,
+      criticalFailurePromptEnabled: false,
       compatibility: {
         ...fresh.compatibility,
         kick: { ...fresh.compatibility.kick, profile: "changed" },
@@ -157,15 +114,15 @@ describe("a settings hub view", () => {
     });
     await twitch.view.save({
       ...stale,
-      priorityMode: "lowest_availability",
+      offlineRetryLimit: 7,
       compatibility: {
         ...stale.compatibility,
         twitch: { ...stale.compatibility.twitch, profile: "changed" },
       },
     });
-    expect(memory.current).toMatchObject({
-      autoClaim: false,
-      priorityMode: "lowest_availability",
+    expect(memory.of("twitch")).toMatchObject({
+      criticalFailurePromptEnabled: false,
+      offlineRetryLimit: 7,
       compatibility: { twitch: { profile: "changed" }, kick: { profile: "changed" } },
     });
   });
@@ -174,11 +131,11 @@ describe("a settings hub view", () => {
     const { memory, twitch } = setup();
     const current = await twitch.view.load();
     const patched = twitch.view.applyPatch!(current, { priorityMode: "lowest_availability" });
-    memory.edit({ autoClaim: false });
+    memory.edit({ criticalFailurePromptEnabled: false });
     await twitch.view.load(); // a tick reading in the middle of the commit
     await twitch.view.save(patched);
-    expect(memory.current).toMatchObject({
-      autoClaim: false,
+    expect(memory.of("twitch")).toMatchObject({
+      criticalFailurePromptEnabled: false,
       priorityMode: "lowest_availability",
     });
   });
@@ -187,47 +144,56 @@ describe("a settings hub view", () => {
     const { memory, twitch, kick } = setup();
     const [first, second] = await Promise.all([twitch.view.load(), kick.view.load()]);
     await Promise.all([
-      twitch.view.save({ ...first, autoClaim: false }),
+      twitch.view.save({ ...first, criticalFailurePromptEnabled: false }),
       kick.view.save({ ...second, offlineRetryLimit: 7 }),
     ]);
-    expect(memory.current).toMatchObject({ autoClaim: false, offlineRetryLimit: 7 });
+    expect(memory.of("kick")).toMatchObject({
+      criticalFailurePromptEnabled: false,
+      offlineRetryLimit: 7,
+    });
   });
 
   it("can save a value and then put it back without loading again", async () => {
     const { memory, twitch } = setup();
     const settings = await twitch.view.load();
-    await twitch.view.save({ ...settings, autoClaim: false });
-    await twitch.view.save({ ...settings, autoClaim: true });
-    expect(memory.current.autoClaim).toBe(true);
+    const shown = { autoClaim: true, criticalFailurePromptEnabled: true };
+    await twitch.view.save({
+      ...settings,
+      autoClaim: false,
+      criticalFailurePromptEnabled: false,
+    });
+    expect(memory.of("twitch")).not.toMatchObject(shown);
+    await twitch.view.save({ ...settings, ...shown });
+    expect(memory.of("twitch")).toMatchObject(shown);
   });
 
   it("sees a change made directly in the store", async () => {
     const { memory, twitch, kick } = setup();
     await Promise.all([twitch.view.load(), kick.view.load()]);
-    memory.edit({ autoClaim: false });
-    expect((await twitch.view.load()).autoClaim).toBe(false);
-    expect((await kick.view.load()).autoClaim).toBe(false);
+    memory.edit({ pollIntervalMinutes: 9 });
+    expect((await twitch.view.load()).pollIntervalMinutes).toBe(9);
+    expect((await kick.view.load()).pollIntervalMinutes).toBe(9);
   });
 
   it("passes on a failed save and keeps working", async () => {
-    const { memory, hub, kick, twitch } = setup();
+    const { memory, hub, kick, twitch } = setup({ pollIntervalMinutes: 5 });
     vi.spyOn(memory.store, "save").mockRejectedValueOnce(new Error("disk full"));
-    await expect(twitch.write({ autoClaim: false })).rejects.toThrow("disk full");
+    await expect(twitch.write({ pollIntervalMinutes: 3 })).rejects.toThrow("disk full");
     expect(kick.adopt).not.toHaveBeenCalled();
-    expect((await hub.view("kick", "kick").load()).autoClaim).toBe(true);
-    await twitch.write({ autoClaim: false });
-    expect(memory.current.autoClaim).toBe(false);
+    expect((await hub.view("kick", "kick").load()).pollIntervalMinutes).toBe(5);
+    await twitch.write({ pollIntervalMinutes: 3 });
+    expect(memory.of("kick").pollIntervalMinutes).toBe(3);
   });
 
   it("has no applyPatch when the store has none, and still saves", async () => {
-    const memory = memoryStore(settingsWith(), { patches: false });
+    const memory = memorySettings(settingsWith(), { patches: false });
     const hub = createSettingsHub(memory.store, recordingLogger().logger);
     const view = hub.view("twitch", "twitch");
     expect(view.applyPatch).toBeUndefined();
     const settings = await view.load();
     settings.platform.twitch.enabled = true;
     await view.save(settings);
-    expect(memory.current.platform.twitch.enabled).toBe(true);
+    expect(memory.of("twitch").platform.twitch.enabled).toBe(true);
   });
 });
 
@@ -242,22 +208,21 @@ describe("a settings hub write", () => {
   it("lands two engines' changes made at the same time, and settles both alike", async () => {
     const { memory, twitch, kick } = setup();
     await Promise.all([
-      twitch.write({ autoClaim: false }),
-      kick.write({ priorityMode: "lowest_availability" }),
+      twitch.write({ pollIntervalMinutes: 3 }),
+      kick.write({ offlineRetryLimit: 7 }),
     ]);
-    expect(memory.current).toMatchObject({
-      autoClaim: false,
-      priorityMode: "lowest_availability",
-      platform: { twitch: { enabled: true }, kick: { enabled: true } },
-    });
-    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
-    expect(twitch.adopt.mock.calls).toEqual([[{ priorityMode: "lowest_availability" }, false]]);
+    expect(kick.adopt.mock.calls).toEqual([[{ pollIntervalMinutes: 3 }, false]]);
+    expect(twitch.adopt.mock.calls).toEqual([[{ offlineRetryLimit: 7 }, false]]);
 
-    const { platform: twitchPlatform, ...twitchShared } = await twitch.view.load();
-    const { platform: kickPlatform, ...kickShared } = await kick.view.load();
-    expect(twitchShared).toEqual(kickShared);
-    expect(twitchPlatform.twitch).toEqual(memory.current.platform.twitch);
-    expect(kickPlatform.kick).toEqual(memory.current.platform.kick);
+    const [ofTwitch, ofKick] = await Promise.all([twitch.view.load(), kick.view.load()]);
+    expect(splitSettingsPatch(ofTwitch).all).toMatchObject({
+      pollIntervalMinutes: 3,
+      offlineRetryLimit: 7,
+    });
+    expect(splitSettingsPatch(ofTwitch).all).toEqual(splitSettingsPatch(ofKick).all);
+    expect(ofTwitch).toEqual(memory.of("twitch"));
+    expect(ofKick).toEqual(memory.of("kick"));
+    expect(ofTwitch.platform.twitch.enabled && ofKick.platform.kick.enabled).toBe(true);
   });
 
   it("runs messages one at a time", async () => {
@@ -279,67 +244,115 @@ describe("a settings hub write", () => {
   });
 
   it("shows another engine the old value until it adopts the new one", async () => {
-    const { memory, hub, twitch } = setup();
+    const { memory, hub, twitch } = setup({ pollIntervalMinutes: 5 });
     const view = hub.view("kick", "kick");
-    const seen: boolean[] = [];
+    const seen: number[] = [];
     const adopt = vi.fn(async (patch: SettingsPatch) => {
       const before = await view.load();
-      seen.push(before.autoClaim, (await view.load()).autoClaim);
+      seen.push(before.pollIntervalMinutes, (await view.load()).pollIntervalMinutes);
       await view.save(view.applyPatch!(before, patch));
-      seen.push((await view.load()).autoClaim);
+      seen.push((await view.load()).pollIntervalMinutes);
     });
     hub.register("kick", adopt);
     await hub.write("twitch", async () => {
-      await twitch.commit({ autoClaim: false });
+      await twitch.commit({ pollIntervalMinutes: 3 });
       // Between the save and the adoption, a tick of the other engine reads.
-      seen.push((await view.load()).autoClaim);
+      seen.push((await view.load()).pollIntervalMinutes);
     });
-    expect(adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
-    expect(seen).toEqual([true, true, true, false]);
-    expect((await view.load()).autoClaim).toBe(false);
-    expect(memory.current.autoClaim).toBe(false);
+    expect(adopt.mock.calls).toEqual([[{ pollIntervalMinutes: 3 }, false]]);
+    expect(seen).toEqual([5, 5, 5, 3]);
+    expect((await view.load()).pollIntervalMinutes).toBe(3);
+    expect(memory.of("kick").pollIntervalMinutes).toBe(3);
     expect(twitch.adopt).not.toHaveBeenCalled();
   });
 
   it("keeps the old value for an engine through a save that does not adopt it", async () => {
-    const { hub, memory, twitch, kick } = setup();
+    const { hub, memory, twitch, kick } = setup({ pollIntervalMinutes: 5 });
     await hub.write("twitch", async () => {
-      await twitch.commit({ autoClaim: false });
+      await twitch.commit({ pollIntervalMinutes: 3 });
       await kick.commit({ platform: { kick: { enabled: false } } });
     });
     expect(kick.reactions.at(-1)).toMatchObject({
-      before: { autoClaim: true },
-      patch: { autoClaim: false },
-      after: { autoClaim: false },
+      before: { pollIntervalMinutes: 5 },
+      patch: { pollIntervalMinutes: 3 },
+      after: { pollIntervalMinutes: 3 },
     });
-    expect(memory.current).toMatchObject({
-      autoClaim: false,
+    expect(memory.of("kick")).toMatchObject({
+      pollIntervalMinutes: 3,
       platform: { kick: { enabled: false } },
     });
   });
 
   it("gives every other engine its own old value, whichever adopts first", async () => {
-    const { hub, twitch, kick } = setup();
-    const third = fakeEngine(hub, "twitch-2", "twitch");
-    await twitch.write({ autoClaim: false });
-    for (const engine of [kick, third]) {
+    const { twitch, kick, second } = setup({ pollIntervalMinutes: 5 });
+    await twitch.write({ pollIntervalMinutes: 3 });
+    for (const engine of [kick, second]) {
       expect(engine.adopt).toHaveBeenCalledTimes(1);
-      expect(engine.reactions[0].before.autoClaim).toBe(true);
-      expect(engine.reactions[0].after.autoClaim).toBe(false);
+      expect(engine.reactions[0].before.pollIntervalMinutes).toBe(5);
+      expect(engine.reactions[0].after.pollIntervalMinutes).toBe(3);
     }
   });
 
   it("gives only the changed keys of a nested block", async () => {
     const { twitch, kick } = setup();
+    const { heartbeatTransport } = DEFAULT_ENGINE_SETTINGS.compatibility.twitch;
     await twitch.write({
       offlineRetryLimit: DEFAULT_ENGINE_SETTINGS.offlineRetryLimit,
       watchPauseSchedule: structuredClone(DEFAULT_ENGINE_SETTINGS.watchPauseSchedule),
-      twitchExtensions: { fortnite: { enabled: true, allowTakeovers: false } },
+      compatibility: { twitch: { profile: "changed", heartbeatTransport } },
       platform: { twitch: { alwaysEnterChat: true } },
     });
     expect(kick.adopt.mock.calls).toEqual([
-      [{ twitchExtensions: { fortnite: { enabled: true } } }, false],
+      [{ compatibility: { twitch: { profile: "changed" } } }, false],
     ]);
+  });
+
+  it("keeps an account's own settings from every other account", async () => {
+    const { memory, twitch, kick, second } = setup({ autoClaim: true });
+    // Values of their own, so that one from `twitch` would be a change.
+    const { platform } = memory.of("twitch-2");
+    await kick.write({ autoClaim: false, priorityMode: "lowest_availability" });
+    await second.write({
+      autoClaim: false,
+      twitchExtensions: { nopixel: { enabled: true } },
+      platform: { twitch: { alwaysEnterChat: !platform.twitch.alwaysEnterChat } },
+    });
+    const others = [memory.of("kick"), memory.of("twitch-2")];
+    const own: SettingsPatch[] = [
+      { autoClaim: false },
+      { priorityMode: "lowest_availability", skipUnfinishableRewards: false },
+      { twitchExtensions: { nopixel: { enabled: true } } },
+      // A pause.
+      { platform: { twitch: { enabled: false } } },
+    ];
+    for (const patch of own) {
+      await twitch.write(patch);
+      expect(memory.of("twitch")).toMatchObject(patch);
+    }
+    expect(twitch.adopt).not.toHaveBeenCalled();
+    expect(kick.adopt).not.toHaveBeenCalled();
+    expect(second.adopt).not.toHaveBeenCalled();
+    expect([memory.of("kick"), memory.of("twitch-2")]).toEqual(others);
+    expect(await kick.view.load()).toEqual(others[0]);
+    expect(await second.view.load()).toEqual(others[1]);
+  });
+
+  it("gives the others only the shared part of a change that has both", async () => {
+    const { memory, twitch, kick, second } = setup({ autoClaim: false });
+    await twitch.write({ autoClaim: true });
+    await twitch.write({
+      autoClaim: false,
+      pollIntervalMinutes: 3,
+      platform: { twitch: { watchlistChannels: ["streamer"] } },
+    });
+    for (const [id, engine] of [
+      ["kick", kick],
+      ["twitch-2", second],
+    ] as const) {
+      expect(engine.adopt.mock.calls).toEqual([[{ pollIntervalMinutes: 3 }, false]]);
+      expect(memory.of(id)).toMatchObject({ autoClaim: false, pollIntervalMinutes: 3 });
+      expect(memory.of(id).platform.twitch.watchlistChannels).toEqual([]);
+    }
   });
 
   it("does not undo an edit of the same key made while an engine adopts", async () => {
@@ -353,7 +366,8 @@ describe("a settings hub write", () => {
     });
     await twitch.write({ pollIntervalMinutes: 3 });
     expect(kick.adopt.mock.calls[0]?.[0]).toEqual({ pollIntervalMinutes: 3 });
-    expect(memory.current).toMatchObject({ pollIntervalMinutes: 9, autoClaim: false });
+    expect(memory.of("kick")).toMatchObject({ pollIntervalMinutes: 9, autoClaim: false });
+    expect(memory.of("twitch").autoClaim).toBe(true);
     expect(await kick.view.load()).toMatchObject({ pollIntervalMinutes: 9, autoClaim: false });
   });
 
@@ -380,15 +394,15 @@ describe("a settings hub write", () => {
     expect(twitch.adopt).not.toHaveBeenCalled();
   });
 
-  it("asks nobody to adopt a change of one platform, or no change", async () => {
+  it("asks nobody to adopt a change of one account, or no change", async () => {
     const { memory, hub, twitch, kick } = setup();
     await twitch.write({ platform: { twitch: { watchlistChannels: ["streamer"] } } });
-    await twitch.write({ autoClaim: true });
+    await twitch.write({ criticalFailurePromptEnabled: true });
     await hub.write("twitch", async () => {
-      await twitch.commit({ autoClaim: false });
-      await twitch.commit({ autoClaim: true });
+      await twitch.commit({ criticalFailurePromptEnabled: false });
+      await twitch.commit({ criticalFailurePromptEnabled: true });
     });
-    expect(memory.current.platform.twitch.watchlistChannels).toEqual(["streamer"]);
+    expect(memory.of("twitch").platform.twitch.watchlistChannels).toEqual(["streamer"]);
     expect(kick.adopt).not.toHaveBeenCalled();
     expect(twitch.adopt).not.toHaveBeenCalled();
   });
@@ -396,16 +410,16 @@ describe("a settings hub write", () => {
   it("stops asking an engine that unregistered", async () => {
     const { twitch, kick } = setup();
     kick.unregister();
-    await twitch.write({ autoClaim: false });
+    await twitch.write({ criticalFailurePromptEnabled: false });
     expect(kick.adopt).not.toHaveBeenCalled();
-    expect((await kick.view.load()).autoClaim).toBe(false);
+    expect((await kick.view.load()).criticalFailurePromptEnabled).toBe(false);
   });
 
   it("keeps an engine registered again under its id", async () => {
     const { hub, twitch, kick } = setup();
     const restarted = fakeEngine(hub, "kick", "kick");
     kick.unregister();
-    await twitch.write({ autoClaim: false });
+    await twitch.write({ criticalFailurePromptEnabled: false });
     expect(kick.adopt).not.toHaveBeenCalled();
     expect(restarted.adopt).toHaveBeenCalledTimes(1);
   });
@@ -417,7 +431,7 @@ describe("a settings hub write", () => {
       throw new Error(`cannot use ${WEBHOOK}`);
     });
     await twitch.write({ notifications: { discord: { webhookUrl: WEBHOOK } } });
-    expect(memory.current.notifications.discord.webhookUrl).toBe(WEBHOOK);
+    expect(memory.of("kick").notifications.discord.webhookUrl).toBe(WEBHOOK);
     expect((await view.load()).notifications.discord.webhookUrl).toBe(WEBHOOK);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("kick");
@@ -429,13 +443,13 @@ describe("a settings hub write", () => {
     const { hub, twitch, kick } = setup();
     await expect(
       hub.write("twitch", async () => {
-        await twitch.commit({ autoClaim: false });
+        await twitch.commit({ criticalFailurePromptEnabled: false });
         throw new Error("reschedule failed");
       }),
     ).rejects.toThrow("reschedule failed");
-    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
-    await twitch.write({ autoClaim: true });
-    expect(kick.adopt).toHaveBeenLastCalledWith({ autoClaim: true }, false);
+    expect(kick.adopt.mock.calls).toEqual([[{ criticalFailurePromptEnabled: false }, false]]);
+    await twitch.write({ criticalFailurePromptEnabled: true });
+    expect(kick.adopt).toHaveBeenLastCalledWith({ criticalFailurePromptEnabled: true }, false);
   });
 });
 
@@ -449,14 +463,14 @@ describe("an engine that never settles", () => {
   });
 
   it("holds up the next message for a limited time with its own", async () => {
-    const { hub, twitch, kick, memory, lines } = setup({ autoClaim: true });
+    const { hub, twitch, kick, memory, lines } = setup({ criticalFailurePromptEnabled: true });
     void hub.write("twitch", never);
-    const next = kick.write({ autoClaim: false });
+    const next = kick.write({ criticalFailurePromptEnabled: false });
     await vi.advanceTimersByTimeAsync(SETTINGS_TURN_MS - 1);
-    expect(memory.current.autoClaim).toBe(true);
+    expect(memory.of("kick").criticalFailurePromptEnabled).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
     await next;
-    expect(memory.current.autoClaim).toBe(false);
+    expect(memory.of("kick").criticalFailurePromptEnabled).toBe(false);
     expect(twitch.adopt).toHaveBeenCalledTimes(1);
     expect(lines).toEqual([expect.stringMatching(/^settings: .*twitch/)]);
     expect(vi.getTimerCount()).toBe(0);
@@ -473,7 +487,7 @@ describe("an engine that never settles", () => {
   });
 
   it("holds up the next message for a limited time with an adoption, which then changes nothing", async () => {
-    const { twitch, kick, memory } = setup({ autoClaim: true });
+    const { twitch, kick, memory } = setup({ criticalFailurePromptEnabled: true });
     let resume!: () => void;
     const blocked = new Promise<void>((resolve) => {
       resume = resolve;
@@ -483,24 +497,24 @@ describe("an engine that never settles", () => {
       late = blocked.then(() => twitch.commit(patch));
       return late;
     });
-    const first = kick.write({ autoClaim: false });
+    const first = kick.write({ criticalFailurePromptEnabled: false });
     await vi.advanceTimersByTimeAsync(SETTINGS_TURN_MS);
     await first;
-    await kick.write({ autoClaim: true });
+    await kick.write({ criticalFailurePromptEnabled: true });
     resume();
     await expect(late).rejects.toThrow(/too late/);
-    expect(memory.current.autoClaim).toBe(true);
+    expect(memory.of("kick").criticalFailurePromptEnabled).toBe(true);
   });
 
   it.each(["message", "adoption"])("ends its %s at once when it unregisters", async (what) => {
-    const { hub, twitch, kick, memory, lines } = setup({ autoClaim: true });
+    const { hub, twitch, kick, memory, lines } = setup({ criticalFailurePromptEnabled: true });
     if (what === "message") void hub.write("twitch", never);
     else twitch.adopt.mockImplementationOnce(never);
-    const next = kick.write({ autoClaim: false });
+    const next = kick.write({ criticalFailurePromptEnabled: false });
     await vi.advanceTimersByTimeAsync(0);
     twitch.unregister();
     await next;
-    expect(memory.current.autoClaim).toBe(false);
+    expect(memory.of("kick").criticalFailurePromptEnabled).toBe(false);
     expect(lines).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -513,24 +527,79 @@ describe("a settings hub over config.json", () => {
     directory = undefined;
   });
 
-  it("saves both engines' changes to one file", async () => {
+  async function fileHub(config: object) {
     directory = await mkdtemp(join(tmpdir(), "lurkloot-settings-hub-"));
     const path = join(directory, "config.json");
-    await writeFile(path, JSON.stringify({ settings: { platform: { kick: { enabled: true } } } }));
+    await writeFile(path, JSON.stringify(config));
     const { logger, lines } = recordingLogger();
-    const hub = createSettingsHub(createCliSettingsStore(path), logger);
-    const twitch = fakeEngine(hub, "twitch", "twitch");
-    const kick = fakeEngine(hub, "kick", "kick");
-    await Promise.all([
-      twitch.write({ platform: { twitch: { enabled: true } }, autoClaim: false }),
-      kick.write({ priorityMode: "lowest_availability" }),
-    ]);
-    expect(JSON.parse(await readFile(path, "utf8")).settings).toMatchObject({
-      autoClaim: false,
-      priorityMode: "lowest_availability",
-      platform: { twitch: { enabled: true }, kick: { enabled: true } },
+    const store: AccountsSettingsStore = createAccountsConfigStore(path);
+    const hub = createSettingsHub(store, logger);
+    return {
+      lines,
+      read: async () => JSON.parse(await readFile(path, "utf8")),
+      twitch: fakeEngine(hub, "twitch", "twitch"),
+      second: fakeEngine(hub, "twitch-2", "twitch"),
+      kick: fakeEngine(hub, "kick", "kick"),
+    };
+  }
+
+  it("shows each account its own settings, with the other platform switched off", async () => {
+    const { twitch, second, kick } = await fileHub({
+      accounts: { twitch: { autoClaim: false }, "twitch-2": { enabled: false } },
     });
-    expect(kick.adopt.mock.calls).toEqual([[{ autoClaim: false }, false]]);
+    const shown = async ({ view }: typeof twitch) => {
+      const { autoClaim, platform } = await view.load();
+      return [autoClaim, platform.twitch.enabled, platform.kick.enabled];
+    };
+    expect(await shown(twitch)).toEqual([false, true, false]);
+    expect(await shown(second)).toEqual([true, false, false]);
+    expect(await shown(kick)).toEqual([true, false, true]);
+  });
+
+  it("refuses a patch to what the account has no place for", async () => {
+    const { twitch, kick } = await fileHub({});
+    const refusal = async ({ view }: typeof twitch, patch: SettingsPatch) => {
+      const current = await view.load();
+      try {
+        view.applyPatch!(current, patch);
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    };
+    for (const [engine, patch, path] of [
+      [twitch, { platform: { kick: { enabled: true } } }, "platform.kick"],
+      [kick, { platform: { twitch: { enabled: true } } }, "platform.twitch"],
+      [kick, { twitchExtensions: { nopixel: { enabled: true } } }, "twitchExtensions"],
+    ] as const) {
+      const error = await refusal(engine, patch);
+      expect(error).toBeInstanceOf(CliSettingsStoreError);
+      expect(error).toMatchObject({ code: "unrepresentable", paths: [path] });
+    }
+  });
+
+  it("saves the engines' changes, made at once, to one file", async () => {
+    const { lines, read, twitch, second, kick } = await fileHub({
+      settings: { platform: { kick: { enabled: true }, twitch: { enabled: false } } },
+    });
+    const watchPauseSchedule = { enabled: true, start: "22:30", end: "06:15", timeZone: "UTC" };
+    await Promise.all([
+      twitch.write({ platform: { twitch: { enabled: true } }, pollIntervalMinutes: 3 }),
+      second.write({ priorityMode: "lowest_availability" }),
+      kick.write({ watchPauseSchedule }),
+    ]);
+    const { settings, accounts } = await read();
+    expect(settings).toMatchObject({ pollIntervalMinutes: 3, watchPauseSchedule });
+    expect(accounts).toEqual({
+      twitch: { enabled: true },
+      kick: { enabled: true },
+      "twitch-2": { priorityMode: "lowest_availability" },
+    });
+    expect(kick.adopt.mock.calls).toEqual([[{ pollIntervalMinutes: 3 }, false]]);
+    expect(second.adopt.mock.calls).toEqual([
+      [{ pollIntervalMinutes: 3 }, false],
+      [{ watchPauseSchedule }, false],
+    ]);
     expect(lines).toEqual([]);
   });
 });

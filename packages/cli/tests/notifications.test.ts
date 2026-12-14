@@ -23,7 +23,7 @@ import {
   toEngineSettings,
   withLocalUnexportedSettings,
 } from "../src/settings";
-import { CliSettingsStoreError, createCliSettingsStore } from "../src/settingsStore";
+import { CliSettingsStoreError, createAccountsConfigStore } from "../src/settingsStore";
 import { accountRoutes } from "../src/runtime/accountRoutes";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { AccountsAnswer } from "@lurkloot/shared/controlPlane";
@@ -38,6 +38,7 @@ import {
   loopStorage,
   noCredentials,
 } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 // A throwaway shape only: no such webhook exists.
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
@@ -194,6 +195,7 @@ describe("notification environment variables", () => {
 });
 
 describe("settings store with the environment's webhook", () => {
+  const TWITCH = { id: "twitch", platform: "twitch" } as const;
   let dir: string | undefined;
   afterEach(() => {
     if (dir) rmSync(dir, { recursive: true, force: true });
@@ -204,7 +206,7 @@ describe("settings store with the environment's webhook", () => {
     dir = mkdtempSync(join(tmpdir(), "lurkloot-discord-webhook-"));
     const configPath = join(dir, "config.json");
     writeFileSync(configPath, JSON.stringify({ settings: discord(webhook) }, null, 2), "utf8");
-    const store = createCliSettingsStore(configPath);
+    const store = createAccountsConfigStore(configPath);
     const savedWebhook = () =>
       webhookOf(
         (parseJsonc(readFileSync(configPath, "utf8")) as { settings: ReturnType<typeof discord> })
@@ -216,22 +218,22 @@ describe("settings store with the environment's webhook", () => {
   it("loads the environment's URL and never saves it", async () => {
     const { store, savedWebhook } = configStore(OTHER);
     const overridden = withNotificationEnvOverride(store, environment(WEBHOOK));
-    const loaded = await overridden.load();
+    const loaded = await overridden.load(TWITCH);
     expect(webhookOf(loaded)).toBe(WEBHOOK);
-    await overridden.save({ ...loaded, autoClaim: false });
+    await overridden.save(TWITCH, { ...loaded, autoClaim: false });
     expect(savedWebhook()).toBe(OTHER);
-    expect((await store.load()).autoClaim).toBe(false);
+    expect((await store.load(TWITCH)).autoClaim).toBe(false);
   });
 
   it("refuses a patch that changes it, and accepts one that leaves it alone", async () => {
     const { store } = configStore();
     const overridden = withNotificationEnvOverride(store, environment(WEBHOOK));
-    const current = await overridden.load();
+    const current = await overridden.load(TWITCH);
     // Changing it, clearing it, or sending something that is not a webhook.
     for (const value of [OTHER, "", "   ", "nope"]) {
       let error: unknown;
       try {
-        overridden.applyPatch!(current, discord(value) as never);
+        overridden.applyPatch!(TWITCH, current, discord(value) as never);
       } catch (caught) {
         error = caught;
       }
@@ -240,13 +242,14 @@ describe("settings store with the environment's webhook", () => {
       expect((error as CliSettingsStoreError).paths).toEqual(["notifications.discord.webhookUrl"]);
       expect((error as Error).message).not.toContain(SECRET_TOKEN);
     }
-    expect(() => overridden.applyPatch!(current, discord("") as never)).toThrow(
+    expect(() => overridden.applyPatch!(TWITCH, current, discord("") as never)).toThrow(
       expect.objectContaining({ code: "unrepresentable" }),
     );
     // The same webhook in another accepted form is not a change.
     expect(
       webhookOf(
         overridden.applyPatch!(
+          TWITCH,
           current,
           discord(
             `https://canary.discord.com/api/v10/webhooks/123456789012345678/${SECRET_TOKEN}`,
@@ -254,8 +257,10 @@ describe("settings store with the environment's webhook", () => {
         ),
       ),
     ).toBe(WEBHOOK);
-    expect(webhookOf(overridden.applyPatch!(current, discord(WEBHOOK) as never))).toBe(WEBHOOK);
-    expect(overridden.applyPatch!(current, { autoClaim: false })).toMatchObject({
+    expect(webhookOf(overridden.applyPatch!(TWITCH, current, discord(WEBHOOK) as never))).toBe(
+      WEBHOOK,
+    );
+    expect(overridden.applyPatch!(TWITCH, current, { autoClaim: false })).toMatchObject({
       autoClaim: false,
       ...discord(WEBHOOK),
     });
@@ -263,36 +268,37 @@ describe("settings store with the environment's webhook", () => {
 
   it("validates a patch from the app strictly, without echoing it", async () => {
     const { store, savedWebhook } = configStore();
-    const current = await store.load();
+    const current = await store.load(TWITCH);
     const bad = `https://example.com/api/webhooks/123456789012345678/${SECRET_TOKEN}`;
     let error: unknown;
     try {
-      store.applyPatch(current, discord(bad) as never);
+      store.applyPatch(TWITCH, current, discord(bad) as never);
     } catch (caught) {
       error = caught;
     }
     expect(error).toBeInstanceOf(CliSettingsStoreError);
     expect((error as Error).message).not.toContain(SECRET_TOKEN);
-    const next = store.applyPatch(current, discord(WEBHOOK) as never);
-    await store.save(next);
+    const next = store.applyPatch(TWITCH, current, discord(WEBHOOK) as never);
+    await store.save(TWITCH, next);
     expect(savedWebhook()).toBe(WEBHOOK);
     // Another accepted host and an API version are saved in canonical form,
     // and blank means none.
     const canary = store.applyPatch(
+      TWITCH,
       current,
       discord(
         ` https://canary.discord.com/api/v10/webhooks/123456789012345678/${SECRET_TOKEN} `,
       ) as never,
     );
     expect(webhookOf(canary)).toBe(WEBHOOK);
-    expect(webhookOf(store.applyPatch(current, discord("   ") as never))).toBe("");
+    expect(webhookOf(store.applyPatch(TWITCH, current, discord("   ") as never))).toBe("");
   });
 
   it("refuses a patch to an unknown channel or field", async () => {
     const { store } = configStore();
-    const current = await store.load();
+    const current = await store.load(TWITCH);
     for (const notifications of [{ slack: { token: "t" } }, { discord: { colour: "red" } }]) {
-      expect(() => store.applyPatch(current, { notifications } as never)).toThrow(
+      expect(() => store.applyPatch(TWITCH, current, { notifications } as never)).toThrow(
         CliSettingsStoreError,
       );
     }
@@ -343,7 +349,7 @@ describe("runLoop with the environment's webhook", () => {
     const dir = mkdtempSync(join(tmpdir(), "lurkloot-discord-loop-"));
     let controller: FarmingController | undefined;
     const running = runLoop({
-      settings: parseCliSettings(discord(OTHER)),
+      settings: settingsDocument(parseCliSettings(discord(OTHER))),
       notificationEnv: environment(WEBHOOK),
       statePath: join(dir, "state.json"),
       storage: loopStorage(),

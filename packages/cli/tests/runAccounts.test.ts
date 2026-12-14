@@ -1,6 +1,11 @@
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SchedulerState } from "@lurkloot/shared/models";
+import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
+import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import type { Account } from "../src/accountRegistry";
+import { loadConfig } from "../src/config";
 import { createLogger } from "../src/logger";
 import type { AccountEngineOptions } from "../src/runtime/accountEngine";
 import { type RunOptions, runLoop } from "../src/runtime/run";
@@ -13,6 +18,7 @@ import {
   idleTransport,
   memoryRuntimeStorage,
 } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 // What the run loop does with several accounts. supervisor.test.ts covers the
 // supervisor itself.
@@ -42,7 +48,7 @@ const IDS = ["twitch", "twitch-2", "kick"];
 
 function options(overrides: Partial<RunOptions> = {}): RunOptions & { storage: RuntimeStorage } {
   return {
-    settings: DEFAULT_CLI_SETTINGS,
+    settings: settingsDocument(DEFAULT_CLI_SETTINGS),
     statePath: "/nonexistent-lurkloot-state.json",
     storage: memoryRuntimeStorage(),
     ...accountsOn(idleTransport(), IDS),
@@ -114,6 +120,88 @@ describe("a single run over several accounts", () => {
     await expect(runOnceFast(run)).rejects.toThrow("Could not start twitch-2");
     expect(await savedAuth(run.storage, "twitch")).toBe("healthy");
     expect(await savedAuth(run.storage, "kick")).toBe("healthy");
+  });
+});
+
+describe("the settings of a run", () => {
+  let directory: string | undefined;
+  afterEach(async () => {
+    if (directory) await rm(directory, { recursive: true, force: true });
+    directory = undefined;
+  });
+
+  const version = `"schemaVersion": ${CURRENT_SETTINGS_SCHEMA_VERSION}`;
+  it.each([
+    [
+      "old",
+      `{
+  // The old layout: \`twitch\` and \`kick\` share what is not in their block.
+  "settings": { ${version}, "pollIntervalMinutes": 7, "autoClaim": false,
+    "platform": { "twitch": { "watchlistChannels": ["alpha"] }, "kick": { "enabled": false } } }
+}
+`,
+      {
+        twitch: [7, false, true, ["alpha"]],
+        "twitch-2": [7, true, true, []],
+        kick: [7, false, false, []],
+      },
+    ],
+    [
+      "accounts",
+      `{
+  "settings": { ${version}, "pollIntervalMinutes": 7 },
+  "accounts": { // One entry each.
+    "twitch": { "watchlistChannels": ["alpha"], "autoClaim": false },
+    "twitch-2": { "enabled": false, "watchlistChannels": ["beta"] }
+  }
+}
+`,
+      {
+        twitch: [7, false, true, ["alpha"]],
+        "twitch-2": [7, true, false, ["beta"]],
+        kick: [7, true, true, []],
+      },
+    ],
+  ])("are each account's own, and the %s layout stays as written", async (_name, text, own) => {
+    directory = await mkdtemp(join(tmpdir(), "lurkloot-run-settings-"));
+    const configPath = join(directory, "config.json");
+    await writeFile(configPath, text);
+    const stop = new AbortController();
+    let supervisor: Supervisor | undefined;
+    const running = runLoop(
+      options({
+        settings: loadConfig(configPath).document,
+        configPath,
+        stopSignal: stop.signal,
+        startHost: async (started) => {
+          supervisor = started;
+          return { close: async () => {} };
+        },
+      }),
+    );
+    try {
+      await vi.waitFor(() => expect(supervisor).toBeDefined());
+      const found: Record<string, unknown> = {};
+      for (const id of IDS) {
+        const { settings } = (await supervisor!.send(id, { type: "getSnapshot" })) as {
+          settings: EngineSettings;
+        };
+        const platform = id === "kick" ? "kick" : "twitch";
+        const { enabled, watchlistChannels } = settings.platform[platform];
+        found[id] = [settings.pollIntervalMinutes, settings.autoClaim, enabled, watchlistChannels];
+        expect(settings.platform[platform === "kick" ? "twitch" : "kick"].enabled).toBe(false);
+        // A run takes no settings, from any account.
+        await expect(
+          supervisor!.send(id, { type: "saveSettings", settingsPatch: { autoClaim: false } }),
+        ).rejects.toThrow(/applySettingsPatch/);
+      }
+      expect(found).toEqual(own);
+    } finally {
+      stop.abort();
+      await running;
+    }
+    expect(await readFile(configPath, "utf8")).toBe(text);
+    expect(await readdir(directory)).toEqual(["config.json"]);
   });
 });
 

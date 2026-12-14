@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { request as httpRequest } from "node:http";
 import { createServer, type Server } from "node:net";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,7 +38,7 @@ import {
 } from "../src/accountRegistry";
 import { loadConfig } from "../src/config";
 import { createLogger } from "../src/logger";
-import { createCliSettingsStore, type CliSettingsStoreOptions } from "../src/settingsStore";
+import { createAccountsConfigStore, type AccountsConfigStoreOptions } from "../src/settingsStore";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { TWITCH_ANDROID_CLIENT_ID } from "../src/twitch";
 import { CLI_VERSION } from "../src/version";
@@ -50,6 +50,7 @@ import {
   memoryRuntimeStorage,
   noCredentials,
 } from "./helpers/fakeFarming";
+import { memorySettings, settingsDocument } from "./helpers/settings";
 
 const TOKEN = "serve-token-sentinel-0123456789";
 const TWITCH_SECRET = "twitch-secret-sentinel-abcdef";
@@ -1034,7 +1035,7 @@ describe("serveLoop", () => {
     let port = 0;
     const running = serveLoop({
       binding: { host: "127.0.0.1", port: 0, token: TOKEN },
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: join(tempDir, "state.json"),
       storage: loopStorage(),
       ...accountsOn(transport),
@@ -1085,21 +1086,15 @@ describe("serveLoop", () => {
 
   it("reads and writes settings through an injected settings store", async () => {
     tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
-    let stored = toEngineSettings(DEFAULT_CLI_SETTINGS);
-    const save = vi.fn(async (next: EngineSettings) => {
-      stored = next;
-    });
+    const { store } = memorySettings(toEngineSettings(DEFAULT_CLI_SETTINGS));
+    const save = vi.spyOn(store, "save");
     let port = 0;
     const running = serveLoop({
       binding: { host: "127.0.0.1", port: 0 },
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: join(tempDir, "state.json"),
       storage: loopStorage(),
-      settingsStore: {
-        load: async () => stored,
-        save,
-        applyPatch: (current, patch) => ({ ...current, ...patch }) as EngineSettings,
-      },
+      settingsStore: store,
       ...accountsOn(idleTransport()),
       logger: quiet,
       describeCredentials: noCredentials,
@@ -1114,7 +1109,10 @@ describe("serveLoop", () => {
         settingsPatch: { autoClaim: false },
       });
       expect(reply.status).toBe(200);
-      expect(save).toHaveBeenCalledWith(expect.objectContaining({ autoClaim: false }));
+      expect(save).toHaveBeenCalledWith(
+        { id: "twitch", platform: "twitch" },
+        expect.objectContaining({ autoClaim: false }),
+      );
       expect(
         (reply.json as { result: { settings: EngineSettings } }).result.settings.autoClaim,
       ).toBe(false);
@@ -1135,7 +1133,7 @@ describe("serveLoop", () => {
     const running = serveLoop({
       binding: { host: "127.0.0.1", port: 0 },
       configPath,
-      settings: loadConfig(configPath).settings,
+      settings: loadConfig(configPath).document,
       statePath: join(tempDir, "state.json"),
       storage,
       ...accountsOn(idleTransport()),
@@ -1160,10 +1158,15 @@ describe("serveLoop", () => {
       await vi.waitFor(() => expect(port).not.toBe(0));
       expect((await list()).map(({ id }) => id)).toEqual(["twitch-2", "kick"]);
       // A shared setting changed through one account reaches the others.
-      const patch = { type: "saveSettings", settingsPatch: { autoClaim: false } };
+      const settingsPatch = { pollIntervalMinutes: 7, platform: { twitch: { enabled: false } } };
+      const patch = { type: "saveSettings", settingsPatch };
       expect((await postMessage(port, patch, {}, "twitch-2")).status).toBe(200);
       for (const id of ["twitch-2", "kick"])
-        expect((await currentSettings(port, id)).autoClaim).toBe(false);
+        expect((await currentSettings(port, id)).pollIntervalMinutes).toBe(7);
+      expect(await list()).toMatchObject([
+        { id: "twitch-2", enabled: false },
+        { id: "kick", enabled: true },
+      ]);
 
       removeAccount(authDir, "twitch-2");
       const address = `https://www.twitch.tv/#access_token=${TWITCH_SECRET.replaceAll("-", "")}&token_type=bearer`;
@@ -1181,6 +1184,11 @@ describe("serveLoop", () => {
           { id: "kick" },
         ]),
       );
+      // It has no entry in the file, so it farms with the defaults.
+      expect(loadConfig(configPath).document.accounts).not.toHaveProperty("twitch-3");
+      expect((await list())[0]).toMatchObject({ enabled: true });
+      const { platform } = await currentSettings(port, "twitch-3");
+      expect(platform.twitch).toEqual(toEngineSettings(DEFAULT_CLI_SETTINGS).platform.twitch);
       await vi.waitFor(async () => expect(await storage.accountIds()).not.toContain("twitch-2"));
     } finally {
       process.emit("SIGTERM");
@@ -1197,7 +1205,7 @@ describe("serveLoop", () => {
       await expect(
         serveLoop({
           binding: { host: "127.0.0.1", port: taken },
-          settings: DEFAULT_CLI_SETTINGS,
+          settings: settingsDocument(DEFAULT_CLI_SETTINGS),
           statePath: "/nonexistent-lurkloot-state.json",
           storage: loopStorage(),
           ...accountsOn(transport),
@@ -1235,29 +1243,37 @@ const SERVE_CONFIG = `{
 interface ServingConfig {
   port: number;
   configPath: string;
+  logged: string[];
   stop(): Promise<void>;
 }
 
 // serveLoop as `lurkloot serve` starts it: settings from the config file, and
 // the config-file store built from its path unless a test injects one.
 async function serveConfig(
-  options: { storeOptions?: CliSettingsStoreOptions } = {},
+  options: {
+    storeOptions?: AccountsConfigStoreOptions;
+    ids?: string[];
+    // Serves a file that is there already, as after a restart.
+    configPath?: string;
+  } = {},
 ): Promise<ServingConfig> {
-  tempDir = await mkdtemp(join(tmpdir(), "serve-settings-"));
-  const configPath = join(tempDir, "config.json");
-  writeFileSync(configPath, SERVE_CONFIG, "utf8");
+  const { ids = ["twitch", "kick"] } = options;
+  tempDir ??= await mkdtemp(join(tmpdir(), "serve-settings-"));
+  const configPath = options.configPath ?? join(tempDir, "config.json");
+  if (!options.configPath) writeFileSync(configPath, SERVE_CONFIG, "utf8");
+  const logged: string[] = [];
   let port = 0;
   const running = serveLoop({
     binding: { host: "127.0.0.1", port: 0 },
     configPath,
     ...(options.storeOptions
-      ? { settingsStore: createCliSettingsStore(configPath, options.storeOptions) }
+      ? { settingsStore: createAccountsConfigStore(configPath, options.storeOptions) }
       : {}),
-    settings: loadConfig(configPath).settings,
+    settings: loadConfig(configPath).document,
     statePath: join(tempDir, "state.json"),
     storage: loopStorage(),
-    ...accountsOn(idleTransport(), ["twitch", "kick"]),
-    logger: quiet,
+    ...accountsOn(idleTransport(), ids),
+    logger: { ...quiet, info: (message) => logged.push(message) },
     checkCredentialAvailability: async () => ({ status: "available" }),
     describeCredentials: noCredentials,
     onListening: (address) => {
@@ -1269,11 +1285,16 @@ async function serveConfig(
   await vi.waitFor(async () => {
     const reply = await send(port, { path: "/v1/accounts" });
     const { accounts } = reply.json as AccountsAnswer;
-    expect(accounts.map(({ auth }) => auth.status)).toEqual(["healthy", "healthy"]);
+    expect(accounts.map(({ id }) => id)).toEqual(ids);
+    // One that is off is not checked, and a second one of a platform is only
+    // checked seconds later.
+    const checked = accounts.filter(({ id, platform, enabled }) => enabled && id === platform);
+    expect(checked.map(({ auth }) => auth.status)).toEqual(checked.map(() => "healthy"));
   });
   return {
     port,
     configPath,
+    logged,
     stop: async () => {
       process.emit("SIGTERM");
       await running;
@@ -1286,7 +1307,8 @@ async function currentSettings(port: number, id = "twitch"): Promise<EngineSetti
   return (reply.json as { result: { settings: EngineSettings } }).result.settings;
 }
 
-function expectCommentsAndOrderKept(text: string): void {
+// The per-account keys have moved, out of the settings and into the entries.
+function expectCommentsAndOrderKept(text: string, converted: boolean): void {
   expect(text).toContain("// Transport comment that must survive.");
   expect(text).toContain("// Settings comment that must survive a value edit.");
   const order = [
@@ -1294,8 +1316,7 @@ function expectCommentsAndOrderKept(text: string): void {
     '"authDir"',
     '"schemaVersion"',
     '"pollIntervalMinutes"',
-    '"autoClaim"',
-    '"platform"',
+    ...(converted ? ['"accounts"', '"autoClaim"'] : ['"autoClaim"', '"platform"']),
   ].map((key) => text.indexOf(key));
   expect(order.every((index) => index >= 0)).toBe(true);
   expect(order).toEqual([...order].sort((left, right) => left - right));
@@ -1314,6 +1335,7 @@ describe("serve saves settings to config.json", () => {
 
   const changes: Array<{
     message: ControlPlaneMessage;
+    converts?: true;
     check: (settings: EngineSettings) => void;
   }> = [
     {
@@ -1322,34 +1344,47 @@ describe("serve saves settings to config.json", () => {
     },
     {
       message: { type: "updateIdleWatchlist", platform: "twitch", channel: "Gamma", action: "add" },
+      converts: true,
       check: (settings) =>
         expect(settings.platform.twitch.watchlistChannels).toEqual(["alpha", "beta", "gamma"]),
     },
     {
       message: { type: "setPlatformEnabled", platform: "kick", enabled: false },
+      converts: true,
       check: (settings) => expect(settings.platform.kick.enabled).toBe(false),
     },
     {
       message: { type: "setAutomation", platform: "twitch", enabled: false },
+      converts: true,
       check: (settings) => expect(settings.platform.twitch.enabled).toBe(false),
     },
   ];
 
-  it.each(changes)("applies and saves $message.type", async ({ message, check }) => {
-    const serving = await serveConfig();
-    try {
-      const reply = await postMessage(serving.port, message);
-      expect(reply.status).toBe(200);
-      check((reply.json as { result: { settings: EngineSettings } }).result.settings);
-      check(await currentSettings(serving.port, accountOf(message)));
-      const text = readFileSync(serving.configPath, "utf8");
-      expect(text).not.toBe(SERVE_CONFIG);
-      check(toEngineSettings(loadConfig(serving.configPath).settings));
-      expectCommentsAndOrderKept(text);
-    } finally {
-      await serving.stop();
-    }
-  });
+  it.each(changes)(
+    "applies and saves $message.type",
+    async ({ message, converts = false, check }) => {
+      const serving = await serveConfig();
+      try {
+        const reply = await postMessage(serving.port, message);
+        expect(reply.status).toBe(200);
+        check((reply.json as { result: { settings: EngineSettings } }).result.settings);
+        check(await currentSettings(serving.port, accountOf(message)));
+        const text = readFileSync(serving.configPath, "utf8");
+        expect(text).not.toBe(SERVE_CONFIG);
+        check(toEngineSettings(loadConfig(serving.configPath).settings));
+        expectCommentsAndOrderKept(text, converts);
+        // The first change of one account's own setting moves the file to the
+        // layout that has room for it, and says where the old one is.
+        const backup = `${serving.configPath}.bak`;
+        const named = serving.logged.filter((line) => line.includes(backup));
+        expect(named).toHaveLength(converts ? 1 : 0);
+        expect(existsSync(backup)).toBe(converts);
+        if (converts) expect(readFileSync(backup, "utf8")).toBe(SERVE_CONFIG);
+      } finally {
+        await serving.stop();
+      }
+    },
+  );
 
   it("validates and persists Twitch Extension toggles", async () => {
     const serving = await serveConfig();
@@ -1384,13 +1419,43 @@ describe("serve saves settings to config.json", () => {
     }
   });
 
-  it.each([
-    ["twitch", "kick"],
-    ["kick", "twitch"],
-  ])("refuses, through %s, a patch with the %s settings", async (id, other) => {
+  it("pauses one of two Twitch accounts, also across a restart", async () => {
+    const ids = ["twitch", "twitch-2", "kick"];
+    const expectPaused = async (port: number) => {
+      const reply = await send(port, { path: "/v1/accounts" });
+      const { accounts } = reply.json as AccountsAnswer;
+      expect(accounts.map(({ id, enabled }) => [id, enabled])).toEqual([
+        ["twitch", false],
+        ["twitch-2", true],
+        ["kick", true],
+      ]);
+      expect((await currentSettings(port, "twitch")).platform.twitch.enabled).toBe(false);
+      expect((await currentSettings(port, "twitch-2")).platform.twitch.enabled).toBe(true);
+    };
+    const serving = await serveConfig({ ids });
+    try {
+      const message = { type: "setPlatformEnabled", platform: "twitch", enabled: false };
+      expect((await postMessage(serving.port, message, {}, "twitch")).status).toBe(200);
+      await expectPaused(serving.port);
+    } finally {
+      await serving.stop();
+    }
+    const restarted = await serveConfig({ ids, configPath: serving.configPath });
+    try {
+      await expectPaused(restarted.port);
+    } finally {
+      await restarted.stop();
+    }
+  });
+
+  it.each<[string, string, Record<string, unknown>]>([
+    ["twitch", "platform.kick", { platform: { kick: { enabled: false } } }],
+    ["kick", "platform.twitch", { platform: { twitch: { enabled: false } } }],
+    ["kick", "twitchExtensions", { twitchExtensions: { nopixel: { enabled: true } } }],
+  ])("refuses, through %s, a patch with %s", async (id, path, patch) => {
     const serving = await serveConfig();
     try {
-      const settingsPatch = { autoClaim: false, platform: { [other]: { enabled: false } } };
+      const settingsPatch = { autoClaim: false, ...patch };
       const reply = await postMessage(
         serving.port,
         { type: "saveSettings", settingsPatch },
@@ -1399,7 +1464,7 @@ describe("serve saves settings to config.json", () => {
       );
       expect(reply.status).toBe(400);
       expect(reply.json).toMatchObject({
-        error: { code: "settings_unrepresentable", paths: [`platform.${other}`] },
+        error: { code: "settings_unrepresentable", paths: [path] },
       });
       expect(readFileSync(serving.configPath, "utf8")).toBe(SERVE_CONFIG);
     } finally {
