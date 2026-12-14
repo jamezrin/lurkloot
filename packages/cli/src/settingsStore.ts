@@ -19,6 +19,7 @@ import { editJsoncObject, setJsoncValue } from "./jsoncEdit";
 import {
   CliSettingsValidationError,
   DEFAULT_CLI_SETTINGS,
+  parseCliSettings,
   parseCliSettingsWithDiagnostics,
   toEngineSettings,
   type CliSettings,
@@ -40,7 +41,8 @@ import {
 // `validate-config` uses, and edits config.json atomically. `run` never uses it: the run loop reads the
 // config once and never writes it. `serve` builds it from the config path
 // (serveLoop's configPath), so the settings messages its control plane
-// forwards are applied and saved here.
+// forwards are applied and saved here. `config import` and `auth remove` write
+// the config through `update`.
 //
 // Two rules decide what a save may contain:
 // - Every CLI key round-trips: load, change, save, load gives back the change.
@@ -272,6 +274,11 @@ function parseConfigFile(text: string, configPath: string): ConfigFile {
   return { text, raw: raw as Record<string, unknown>, config };
 }
 
+// What an old-layout file says, with both platforms and the key only it has.
+function oldLayoutSettings({ raw }: ConfigFile): CliSettings {
+  return parseCliSettings(raw.settings);
+}
+
 // Edits only the values that change, so the file keeps its comments, key order
 // and formatting. Safe only when the settings block is already in the current
 // schema form: an older schemaVersion would replay migrations over the keys
@@ -283,14 +290,14 @@ function parseConfigFile(text: string, configPath: string): ConfigFile {
 // the edited text and also writes any value that still comes back different.
 function editChangedValues(file: ConfigFile, target: CliSettings, configPath: string): string {
   let text = file.text;
-  let current: CliSettings = file.config.settings;
+  let current = oldLayoutSettings(file);
   for (let pass = 0; pass < 3 && !isDeepStrictEqual(current, target); pass += 1) {
     for (const path of cliSettingsPaths()) {
       const next = valueAt(target, path);
       if (isDeepStrictEqual(valueAt(current, path), next)) continue;
       text = setJsoncValue(text, ["settings", ...path], next);
     }
-    current = parseConfigFile(text, configPath).config.settings;
+    current = oldLayoutSettings(parseConfigFile(text, configPath));
   }
   return text;
 }
@@ -355,7 +362,7 @@ function verifiedEdit(
   file: ConfigFile,
   configPath: string,
   edit: () => string,
-  holdsTarget: (config: CliConfig) => boolean,
+  holdsTarget: (reloaded: ConfigFile) => boolean,
 ): string {
   let next: string;
   let reloaded: ConfigFile;
@@ -370,7 +377,7 @@ function verifiedEdit(
   }
   const { settings: _old, accounts: _oldAccounts, ...others } = file.raw;
   const { settings: _new, accounts: _newAccounts, ...reloadedOthers } = reloaded.raw;
-  if (!isDeepStrictEqual(reloadedOthers, others) || !holdsTarget(reloaded.config)) {
+  if (!isDeepStrictEqual(reloadedOthers, others) || !holdsTarget(reloaded)) {
     throw new CliSettingsStoreError(
       "verification_failed",
       "The edited config would not load back as the saved settings",
@@ -386,7 +393,7 @@ function renderConfigWithSettings(
   configPath: string,
   target: CliSettings,
 ): string | undefined {
-  if (isDeepStrictEqual(file.config.settings, target)) return undefined;
+  if (isDeepStrictEqual(oldLayoutSettings(file), target)) return undefined;
   return verifiedEdit(
     file,
     configPath,
@@ -394,7 +401,7 @@ function renderConfigWithSettings(
       inCurrentSchemaForm(file)
         ? editChangedValues(file, target, configPath)
         : rewriteSettingsBlock(file, target),
-    (config) => isDeepStrictEqual(config.settings, target),
+    (reloaded) => isDeepStrictEqual(oldLayoutSettings(reloaded), target),
   );
 }
 
@@ -407,7 +414,7 @@ function renderConfigWithDocument(
   if (isDeepStrictEqual(file.config.document, target)) return undefined;
   if (target.layout === "old") {
     return renderConfigWithSettings(file, configPath, {
-      ...file.config.settings,
+      ...oldLayoutSettings(file),
       ...target.shared,
     });
   }
@@ -425,7 +432,7 @@ function renderConfigWithDocument(
       }
       return edited.text;
     },
-    (config) => isDeepStrictEqual(config.document, target),
+    ({ config }) => isDeepStrictEqual(config.document, target),
   );
 }
 
@@ -792,6 +799,10 @@ function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
   };
 }
 
+export function describeConversion(backup: string): string {
+  return `The config file now keeps each account's settings under "accounts"; the file as it was is in ${backup}`;
+}
+
 export interface AccountsConfigStoreOptions {
   fileSystem?: Partial<SettingsStoreFileSystem>;
   // Called once when load keeps the last settings it read because the file
@@ -831,10 +842,13 @@ export interface AccountsConfigStore extends Required<AccountsSettingsStore> {
   applyPatch(account: AccountRef, current: EngineSettings, patch: SettingsPatch): EngineSettings;
   // Changes the document the file holds at that moment, in the same queue as
   // `save`. An unchanged document writes nothing, and one the file cannot hold
-  // exactly is rejected with the file untouched. Returns the backup's path when
-  // the file was converted.
+  // exactly is rejected with the file untouched. `raw` is what the file has as
+  // written. Returns the backup's path when the file was converted.
   update(
-    change: (document: CliSettingsDocument) => CliSettingsDocument,
+    change: (
+      document: CliSettingsDocument,
+      raw: Readonly<Record<string, unknown>>,
+    ) => CliSettingsDocument,
   ): Promise<{ changed: boolean; backup?: string }>;
 }
 
@@ -888,7 +902,7 @@ export function createAccountsConfigStore(
     inOrder(async () => {
       const file = await readConfigFile(absolute);
       const { document } = file.config;
-      const wanted = change(structuredClone(document));
+      const wanted = change(structuredClone(document), file.raw);
       const unknown = Object.keys(wanted.accounts).filter((id) => !platformOfAccountId(id));
       if (unknown.length > 0) {
         throw new CliSettingsStoreError(

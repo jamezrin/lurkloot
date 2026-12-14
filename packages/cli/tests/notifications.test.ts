@@ -15,13 +15,10 @@ import {
 } from "../src/notificationEnv";
 import { NOTIFICATION_CHANNELS } from "@lurkloot/shared/notificationChannels";
 import {
-  buildCliSettingsExportPayload,
   DEFAULT_CLI_SETTINGS,
   parseCliSettings,
-  parseCliSettingsImportPayload,
   redactCliSettingsForDisplay,
   toEngineSettings,
-  withLocalUnexportedSettings,
 } from "../src/settings";
 import { CliSettingsStoreError, createAccountsConfigStore } from "../src/settingsStore";
 import { accountRoutes } from "../src/runtime/accountRoutes";
@@ -114,26 +111,7 @@ describe("CLI notifications.discord.webhookUrl setting (#1214)", () => {
     expect(text).toContain('"webhookUrl"');
     expect(text).toContain("LURKLOOT_DISCORD_WEBHOOK_URL");
     const config = parseConfig(parseConfigJsonc(text, "/tmp/config.json"), "/tmp/config.json");
-    expect(webhookOf(config.settings)).toBe("");
-  });
-
-  it("is never exported, and an import keeps the local one", () => {
-    const local = parseCliSettings(discord(WEBHOOK));
-    const payload = buildCliSettingsExportPayload(local);
-    expect(JSON.stringify(payload)).not.toContain(SECRET_TOKEN);
-    expect(payload.settings).not.toHaveProperty("notifications");
-
-    const tampered = { ...payload, settings: { ...payload.settings, ...discord(OTHER) } };
-    const { settings: imported } = parseCliSettingsImportPayload(tampered);
-    expect(webhookOf(imported)).toBe("");
-    expect(webhookOf(withLocalUnexportedSettings(imported, local))).toBe(WEBHOOK);
-
-    // An invalid block in the file is ignored too, not an import error.
-    const broken = {
-      ...payload,
-      settings: { ...payload.settings, notifications: { slack: {}, discord: "nope" } },
-    };
-    expect(() => parseCliSettingsImportPayload(broken)).not.toThrow();
+    expect(webhookOf(config.document.shared)).toBe("");
   });
 
   it("is masked for display", () => {

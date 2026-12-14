@@ -301,7 +301,7 @@ describe("settings store round trip", () => {
     await store.save(TWITCH, engine);
     const config = loadConfig(configPath);
     expect(config.transport).toBe("http");
-    expect(config.settings.offlineRetryLimit).toBe(9);
+    expect(config.document.shared.offlineRetryLimit).toBe(9);
     expect(toEngineSettings(composeAccountSettings(config.document, TWITCH))).toEqual(engine);
   });
 });
@@ -1025,7 +1025,7 @@ describe("converting the old layout", () => {
     },
   );
 
-  it("converts the generated template and every old settings version", async () => {
+  it("converts every old settings version", async () => {
     const legacy = JSON.stringify({
       settings: {
         enabledLogLevels: ["info"],
@@ -1040,20 +1040,17 @@ describe("converting the old layout", () => {
       },
       accounts: undefined,
     });
-    for (const text of [defaultConfigJsonc(), legacy]) {
-      rmSync(join(dir, "config.json.bak"), { force: true });
-      writeFileSync(configPath, text, "utf8");
-      const store = createAccountsConfigStore(configPath);
-      const kick = await store.load(KICK);
-      const saved = await change(store, TWITCH, (settings) => (settings.autoClaim = false));
-      expect(await store.load(TWITCH)).toEqual(saved);
-      expect(await store.load(KICK)).toEqual(kick);
-      const raw = readRaw();
-      expect(raw.settings.schemaVersion).toBe(CURRENT_SETTINGS_SCHEMA_VERSION);
-      expect(raw.settings).not.toHaveProperty("platform");
-      expect(raw.settings).not.toHaveProperty("tablessMode");
-      expect(raw.settings.enabledLogLevels).toEqual(text === legacy ? ["info"] : undefined);
-    }
+    writeFileSync(configPath, legacy, "utf8");
+    const store = createAccountsConfigStore(configPath);
+    const kick = await store.load(KICK);
+    const saved = await change(store, TWITCH, (settings) => (settings.autoClaim = false));
+    expect(await store.load(TWITCH)).toEqual(saved);
+    expect(await store.load(KICK)).toEqual(kick);
+    const raw = readRaw();
+    expect(raw.settings.schemaVersion).toBe(CURRENT_SETTINGS_SCHEMA_VERSION);
+    expect(raw.settings).not.toHaveProperty("platform");
+    expect(raw.settings).not.toHaveProperty("tablessMode");
+    expect(raw.settings.enabledLogLevels).toEqual(["info"]);
   });
 
   it("converts without a change to the settings when the document asks for it", async () => {

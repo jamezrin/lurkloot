@@ -50,7 +50,7 @@ import {
   memoryRuntimeStorage,
   noCredentials,
 } from "./helpers/fakeFarming";
-import { memorySettings, settingsDocument } from "./helpers/settings";
+import { combinedSettings, memorySettings, settingsDocument } from "./helpers/settings";
 
 const TOKEN = "serve-token-sentinel-0123456789";
 const TWITCH_SECRET = "twitch-secret-sentinel-abcdef";
@@ -1371,7 +1371,7 @@ describe("serve saves settings to config.json", () => {
         check(await currentSettings(serving.port, accountOf(message)));
         const text = readFileSync(serving.configPath, "utf8");
         expect(text).not.toBe(SERVE_CONFIG);
-        check(toEngineSettings(loadConfig(serving.configPath).settings));
+        check(toEngineSettings(combinedSettings(loadConfig(serving.configPath).document)));
         expectCommentsAndOrderKept(text, converts);
         // The first change of one account's own setting moves the file to the
         // layout that has room for it, and says where the old one is.
@@ -1410,9 +1410,10 @@ describe("serve saves settings to config.json", () => {
         expect((await currentSettings(serving.port)).twitchExtensions.nopixel.enabled).toBe(
           enabled,
         );
-        expect(loadConfig(serving.configPath).settings.twitchExtensions.nopixel.enabled).toBe(
-          enabled,
-        );
+        expect(
+          combinedSettings(loadConfig(serving.configPath).document).twitchExtensions.nopixel
+            .enabled,
+        ).toBe(enabled);
       }
     } finally {
       await serving.stop();
@@ -1542,7 +1543,9 @@ describe("serve saves settings to config.json", () => {
         settingsPatch: { autoClaim: false },
       });
       expect(reply.status).toBe(200);
-      expect(toEngineSettings(loadConfig(serving.configPath).settings).autoClaim).toBe(false);
+      expect(
+        toEngineSettings(combinedSettings(loadConfig(serving.configPath).document)).autoClaim,
+      ).toBe(false);
     } finally {
       await serving.stop();
     }

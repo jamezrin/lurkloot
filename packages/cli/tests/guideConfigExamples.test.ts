@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseConfig, parseConfigJsonc } from "../src/config";
+import { combinedSettings } from "./helpers/settings";
 
 // The user guide (packages/site/src/content/docs/guide) shows config.json
 // examples for the CLI. Each one is meant to be copied as it is, so each must
@@ -47,6 +48,6 @@ describe("guide config.json examples", () => {
     const raw = parseConfigJsonc(text, "/data/config.json") as { settings?: unknown };
     const config = parseConfig(raw, "/data/config.json");
     expect(config.warnings).toEqual([]);
-    expectSubset(raw.settings ?? {}, config.settings, "settings");
+    expectSubset(raw.settings ?? {}, combinedSettings(config.document), "settings");
   });
 });
