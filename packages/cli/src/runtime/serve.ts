@@ -103,7 +103,7 @@ export async function startAccountControlPlane(
     | "readyOutput"
     | "diagnosticSecrets"
   > &
-    Pick<AccountRoutesOptions, "loadSettings"> &
+    Pick<AccountRoutesOptions, "loadSettings" | "pauseAll"> &
     Pick<AuthFlowsOptions, "updateSettings"> &
     Partial<Pick<AuthFlowsOptions, "deleteSettings">> & {
       // What nothing deletes of an account that is removed.
@@ -179,10 +179,11 @@ export async function startAccountControlPlane(
       ...options.binding,
       logger: options.logger,
       routes: [
-        // Its `sign-in` goes before an account id.
-        ...(flows ? createAuthRoutes(flows, supervisor) : []),
+        // A fixed path goes before one with an account id in the same place: these
+        // before the sign-in routes, and there `sign-in` before the rest.
         ...accountRoutes({
           supervisor,
+          pauseAll: options.pauseAll,
           loadSettings: options.loadSettings,
           describeCredentials: options.describeCredentials,
           registryAccounts: options.registryAccounts,
@@ -197,6 +198,7 @@ export async function startAccountControlPlane(
           notificationEnvironmentFields: options.notificationEnvironmentFields ?? {},
           diagnosticSecrets: options.diagnosticSecrets,
         }),
+        ...(flows ? createAuthRoutes(flows, supervisor) : []),
         ...(options.preferences ? preferenceRoutes(options.preferences) : []),
       ],
       ...(appRoot ? { appRoot } : {}),
@@ -290,9 +292,10 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
               : stop.signal,
           }
         : {}),
-      startHost: (supervisor, preferences) =>
+      startHost: (supervisor, preferences, pauseAll) =>
         startAccountControlPlane(supervisor, {
           binding,
+          pauseAll,
           describeCredentials,
           registryAccounts,
           logger: runOptions.logger,

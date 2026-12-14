@@ -31,6 +31,7 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
         first.diagnostics.write([{ message: "test" }]),
         first.preferences.write({ version: 1, sidebar: "expanded" }),
         first.lane.write({ deadlines: [] }),
+        first.pausedAccounts.write({ version: 1, accounts: ["twitch"] }),
       ]);
     } finally {
       await first.close();
@@ -45,6 +46,12 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
         sidebar: "expanded",
       });
       expect((await second.lane.read())?.value).toEqual({ deadlines: [] });
+      expect((await second.pausedAccounts.read())?.value).toEqual({
+        version: 1,
+        accounts: ["twitch"],
+      });
+      // It is no account's document.
+      expect(await second.accountIds()).toEqual([]);
     } finally {
       await second.close();
     }

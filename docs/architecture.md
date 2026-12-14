@@ -37,7 +37,7 @@ Package-qualified paths below are written as `packages/<package>/...` when owner
 The CLI selects its runtime backend once at startup. `packages/cli/src/runtimeStorage.ts`
 owns the factory registry and derives the valid `storage` config values from it. A backend
 provides separate `DocumentStore` instances for scheduler state, activity,
-diagnostics, UI preferences and Twitch Extension cooldowns, and a close operation. A shared
+diagnostics, UI preferences, the accounts Pause all paused and Twitch Extension cooldowns, and a close operation. A shared
 `schedulerStore` wraps the state document and normalizes it with `mergeSchedulerState`. The
 loop accepts a backend name or one complete injected store. A missing
 document reads as undefined. Other failures reach the owner, which handles validation, versioning,
@@ -998,6 +998,19 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 `stopJobs` and `stop` work as on an engine, so the loop can close its host between them. `stop` ends
 every wait, such as the start offset, and stops the engines side by side.
 
+**Pause all** (`packages/cli/src/runtime/pauseAll.ts`) belongs to the loop, like the storage and the
+settings hub. It runs one request at a time and switches each account with the `setPlatformEnabled`
+message the header's switch sends. It alone writes the `pausedAccounts` document, the accounts it
+paused. Placeholders and repeated accounts are left alone. `packages/cli/tests/pauseAll.test.ts`
+guards its rules:
+
+- The memory is written before the first account is paused, so a crash on the way forgets none.
+- An account that is on is not in the memory, except while it is being paused. The hub reports every
+  account it sees on, at each load and save, so no message type or edit of the config file has to be
+  listed. That also puts the memory right after a crash.
+- Whether an account was switched is read from the settings when its message failed, because the save
+  may have come first.
+
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
 `saveExtensionSettings`, so that inner save goes through the hub. The outer message must not, or it
@@ -1011,6 +1024,7 @@ keeps the request guard, body handling, dispatch and the checks of a message's s
 | --- | --- |
 | `GET /v1/health` | `controlPlane.ts` |
 | `GET /v1/accounts`, `POST /v1/accounts/:id/messages` | `accountRoutes.ts` |
+| `POST /v1/accounts/pause-all`, `POST /v1/accounts/resume-all` | `accountRoutes.ts`, through `pauseAll.ts` |
 | `POST /v1/accounts/:id/logout`, `DELETE /v1/accounts/:id` | `controlPlaneAuth.ts` |
 | `GET`, `POST …/browser-login` | `controlPlaneAuth.ts` |
 | `POST`, `GET`, `DELETE …/device-login` | `controlPlaneAuth.ts` |

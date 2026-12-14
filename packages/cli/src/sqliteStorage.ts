@@ -97,6 +97,7 @@ export async function openSqliteStorage(
       activity: document("activity"),
       diagnostics: document("diagnostics"),
       preferences: document("preferences"),
+      pausedAccounts: document("paused-accounts"),
       lane: document("twitch-extension-lane", LANE_BYTES),
       account: (id) => ({
         state: document(`account/${id}/state`),

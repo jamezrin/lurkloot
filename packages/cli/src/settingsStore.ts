@@ -802,7 +802,7 @@ function createConfigReader(
 }
 
 // Runs operations one at a time, also after one that failed.
-function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
+export function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
   let last: Promise<unknown> = Promise.resolve();
   return (operation) => {
     const run = last.then(operation);
