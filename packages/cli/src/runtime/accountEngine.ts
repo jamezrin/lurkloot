@@ -135,7 +135,9 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   // Timers fire into the controller once it exists.
   let dispatchJob: (name: string) => void = () => undefined;
   const jobs = createNodeJobScheduler((name) => dispatchJob(name));
+  const firstTicks = new Set<Platform>();
   const controller = createBackgroundController({
+    startingAccount: (platform) => firstTicks.has(platform),
     // No browser tabs or integrity capture.
     capabilities: CLI_CAPABILITIES,
     // Node's fetch, for the notification channels. Each channel's adapter
@@ -213,7 +215,6 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   const stopExtensionCommits = controller.onCommit(extensionLane.onCommit);
   // Reconciliation retires the previous watch. Keep that pause in storage so
   // heartbeat recovery cannot reuse it while discovery selects a new channel.
-  const firstTicks = new Set<Platform>();
   const farmingController: FarmingController = {
     ...controller,
     async handleMessage(message) {

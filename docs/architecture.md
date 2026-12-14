@@ -927,6 +927,13 @@ The loop has three parts:
   During the first tick, snapshots show an enabled account as starting when the previous session
   still carries a restart or disabled pause. The stored pause prevents heartbeats on the old channel.
   Manual and scheduled pauses keep their own status.
+  On the first continuous CLI tick with Drops first, no current channel and no search backoff,
+  discovery checks campaigns in farming priority order. An adapter that checks channels per
+  campaign can offer the tick a private view of the full inventory with just the channels checked
+  so far (revision zero). The scheduler must find a watch before the tick uses this view. The
+  normal commit and heartbeat path runs once, then the same scan continues. Only the finished
+  scan enters the discovery lane cache. A later directory failure cannot undo the published
+  watch. Adapters that check all campaigns together wait for their batch, as before.
   Its controller also ticks the platform the account is not on, switched off in its settings, so
   the engine drops every event about that platform. For the same reason core takes an engine's own
   platform being off for all of farming being off; `disabledReason.ts` turns that `automation_disabled`

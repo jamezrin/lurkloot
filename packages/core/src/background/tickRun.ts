@@ -15,6 +15,7 @@ import type {
 import { syncManagedTabBreakers } from "../core/tabRegistry";
 import type { PlatformAdapter } from "../platforms/adapter";
 import {
+  type DiscoverySnapshotState,
   adapterFromDiscoverySnapshot,
   selectionAdapterFromDiscoverySnapshot,
 } from "../core/discoverySnapshot";
@@ -41,6 +42,8 @@ import type {
   TickDiagnosticContext,
   TickTrigger,
 } from "./types";
+import { selectWatchTargetFromSnapshot } from "../core/scheduler";
+import { rememberedClaims } from "../core/removedCampaigns";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 // One platform tick: selection, the scheduler tick and what runs around it.
@@ -358,9 +361,91 @@ export function createTickRun<S extends EngineSettings>(
       trigger === "ranking_changed" || trigger === "tick_superseded"
         ? discoveryPlatforms.filter((platform) => !discoverySnapshot(platform).snapshot)
         : discoveryPlatforms;
+    const apply = (readDiscovery: typeof discoverySnapshot) =>
+      applyDiscovery({
+        tickContext,
+        signal,
+        trigger,
+        tickAdapters,
+        heldRewardClaims,
+        onPersisted,
+        schedulerPlatforms,
+        discoveryPlatforms,
+        currentState,
+        settings,
+        discoverySnapshot: readDiscovery,
+      });
+    const first = refreshPlatforms[0];
+    const handle = first && tickAdapters[first];
+    let startup: Promise<ClaimedRewards> | undefined;
+    if (
+      handle
+      && ports.startingAccount?.(first)
+      && trigger === "alarm"
+      && !discoverySnapshot(first).snapshot
+      && !currentState.sessions[first].channel
+      && !currentState.campaignSearchBackoffs?.[first]
+      && settings.platform[first].watchSourcePriority[0] === "drops"
+    ) {
+      const generation = selectionGeneration(first);
+      handle.onRankedPrefix = async (snapshot, scanSignal) => {
+        if (startup || generation !== selectionGeneration(first)) return false;
+        signal.throwIfAborted();
+        const selection = await selectWatchTargetFromSnapshot({
+          snapshot,
+          previous: currentState.sessions[first],
+          previousCampaigns: rememberedClaims(currentState, first),
+          settings,
+          signal,
+        });
+        if (selection.decision.action !== "watch" || generation !== selectionGeneration(first))
+          return false;
+        scanSignal.throwIfAborted();
+        // Keep this view local to the deciding tick. Invalidation must still
+        // withdraw it at each publication gate, even under the state lock.
+        const view: DiscoverySnapshotState = { snapshot };
+        startup = apply((platform) =>
+          platform === first && !scanSignal.aborted ? view : discoverySnapshot(platform),
+        );
+        await startup;
+        return true;
+      };
+    }
     await refreshDiscovery(refreshPlatforms, selectionBypassesBackoff(trigger), tickAdapters);
-    signal.throwIfAborted();
+    // The lane records refresh failures. Propagate a failed tick separately
+    // and never run its effects a second time after the remaining scan.
+    if (!startup) return apply(discoverySnapshot);
+    await reportBestEffort(correlateTickDiagnostics(drainDiscoveryEvents(first), tickContext));
+    return startup;
+  }
 
+  async function applyDiscovery({
+    tickContext,
+    signal,
+    trigger,
+    tickAdapters,
+    heldRewardClaims,
+    onPersisted,
+    schedulerPlatforms,
+    discoveryPlatforms,
+    currentState,
+    settings,
+    discoverySnapshot,
+  }: {
+    tickContext: TickDiagnosticContext;
+    signal: AbortSignal;
+    trigger: TickTrigger;
+    tickAdapters: Partial<Record<Platform, TickAdapterHandle<S>>>;
+    heldRewardClaims: Record<Platform, Set<string>>;
+    onPersisted?: (state: SchedulerState) => void;
+    schedulerPlatforms: Platform[];
+    discoveryPlatforms: Platform[];
+    currentState: SchedulerState;
+    settings: S;
+    discoverySnapshot: ControllerCalls<S>["discoverySnapshot"];
+  }): Promise<ClaimedRewards> {
+    const claimedRewards: ClaimedRewards = {};
+    signal.throwIfAborted();
     const preparedSelections: Partial<Record<Platform, CommittedSelection>> = {};
     await Promise.all(
       discoveryPlatforms.map(async (selectionPlatform) => {

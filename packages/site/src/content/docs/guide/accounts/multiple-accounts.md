@@ -23,7 +23,7 @@ These steps also work in the [CLI web app](/guide/headless/app).
 
 Choose a username in the sidebar menu to see that account’s drops, Watchlist and activity. The others keep farming. Choose **Manage accounts** to [pause, renew or remove an account](/guide/headless/app#manage-accounts).
 
-After a restart, **Starting** means Lurkloot is checking campaigns and looking for a stream. Each account can finish at a different time. You don’t need to press play.
+After a restart, **Starting** means Lurkloot is checking campaigns and looking for a stream. Each account can finish at a different time. You don’t need to press play. When Drops come first, Lurkloot can start watching the highest-priority campaign with a live stream while it checks the rest of the queue.
 
 ## In the CLI
 
