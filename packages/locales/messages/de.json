@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Kanäle hinzufügen"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Nur Kanäle, denen ich folge"
+  },
+  "watchStreaksSort": {
+    "message": "Streaks sortieren"
+  },
+  "watchStreaksSortDue": {
+    "message": "Ausstehend zuerst"
+  },
+  "watchStreaksSortCount": {
+    "message": "Höchster Streak"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Du folgst keinem dieser Kanäle."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot kann nicht feststellen, ob du manchen dieser Kanäle folgst, daher sind sie ausgeblendet. Deaktiviere „Nur Kanäle, denen ich folge“, um sie anzuzeigen."
+  },
   "watchStreakCount": {
     "message": "Twitch-Watch-Streak: $1"
   },

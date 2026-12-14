@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "チャンネルを追加"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "フォロー中のチャンネルのみ"
+  },
+  "watchStreaksSort": {
+    "message": "連続視聴の並べ替え"
+  },
+  "watchStreaksSortDue": {
+    "message": "未カウントを優先"
+  },
+  "watchStreaksSortCount": {
+    "message": "連続数が多い順"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "これらのチャンネルはどれもフォローしていません。"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot はこれらのチャンネルの一部をフォローしているかどうか判断できないため、非表示になっています。表示するには「フォロー中のチャンネルのみ」をオフにしてください。"
+  },
   "watchStreakCount": {
     "message": "Twitch ストリーク: $1"
   },

@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "चैनल जोड़ें"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "सिर्फ़ फ़ॉलो किए गए चैनल"
+  },
+  "watchStreaksSort": {
+    "message": "स्ट्रीक क्रमबद्ध करें"
+  },
+  "watchStreaksSortDue": {
+    "message": "बाकी वाले पहले"
+  },
+  "watchStreaksSortCount": {
+    "message": "सबसे ऊँची स्ट्रीक"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "आप इनमें से कोई भी चैनल फ़ॉलो नहीं करते।"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot यह नहीं जान पाता कि आप इनमें से कुछ चैनल फ़ॉलो करते हैं या नहीं, इसलिए वे छिपा दिए गए हैं। उन्हें देखने के लिए «सिर्फ़ फ़ॉलो किए गए चैनल» का विकल्प बंद करें।"
+  },
   "watchStreakCount": {
     "message": "Twitch स्ट्रीक: $1"
   },

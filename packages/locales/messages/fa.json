@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "افزودن کانال‌ها"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "فقط کانال‌هایی که دنبال می‌کنم"
+  },
+  "watchStreaksSort": {
+    "message": "مرتب‌سازی تداوم‌ها"
+  },
+  "watchStreaksSortDue": {
+    "message": "ابتدا در انتظار"
+  },
+  "watchStreaksSortCount": {
+    "message": "بیشترین تداوم"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "هیچ‌کدام از این کانال‌ها را دنبال نمی‌کنی."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot نمی‌تواند تشخیص دهد که آیا برخی از این کانال‌ها را دنبال می‌کنی، بنابراین پنهان شده‌اند. برای دیدن آن‌ها، «فقط کانال‌هایی که دنبال می‌کنم» را خاموش کن."
+  },
   "watchStreakCount": {
     "message": "تداوم Twitch: $1"
   },

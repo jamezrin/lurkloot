@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Aggiungi canali"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Solo i canali che segui"
+  },
+  "watchStreaksSort": {
+    "message": "Ordina serie"
+  },
+  "watchStreaksSortDue": {
+    "message": "Prima quelle da contare"
+  },
+  "watchStreaksSortCount": {
+    "message": "Serie più alta"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Non segui nessuno di questi canali."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot non riesce a stabilire se segui alcuni di questi canali, quindi sono nascosti. Disattiva «Solo i canali che segui» per vederli."
+  },
   "watchStreakCount": {
     "message": "Serie Twitch: $1"
   },

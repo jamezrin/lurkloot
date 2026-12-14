@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Adicionar canais"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Apenas canais que você segue"
+  },
+  "watchStreaksSort": {
+    "message": "Ordenar sequências"
+  },
+  "watchStreaksSortDue": {
+    "message": "Pendentes primeiro"
+  },
+  "watchStreaksSortCount": {
+    "message": "Maior sequência"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Você não segue nenhum destes canais."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "O Lurkloot não consegue determinar se você segue alguns destes canais, por isso eles estão ocultos. Desmarque “Apenas canais que você segue” para vê-los."
+  },
   "watchStreakCount": {
     "message": "Sequência Twitch: $1"
   },

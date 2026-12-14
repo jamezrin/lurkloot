@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "إضافة قنوات"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "القنوات التي تتابعها فقط"
+  },
+  "watchStreaksSort": {
+    "message": "ترتيب السلاسل"
+  },
+  "watchStreaksSortDue": {
+    "message": "في الانتظار أولاً"
+  },
+  "watchStreaksSortCount": {
+    "message": "أعلى سلسلة"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "لا تتابع أيًّا من هذه القنوات."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "لا يستطيع Lurkloot معرفة ما إذا كنت تتابع بعض هذه القنوات، لذلك تم إخفاؤها. ألغِ تحديد «القنوات التي تتابعها فقط» لعرضها."
+  },
   "watchStreakCount": {
     "message": "سلسلة Twitch: $1"
   },

@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Přidat kanály"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Jen sledované kanály"
+  },
+  "watchStreaksSort": {
+    "message": "Řadit série"
+  },
+  "watchStreaksSortDue": {
+    "message": "Nejdřív čekající"
+  },
+  "watchStreaksSortCount": {
+    "message": "Nejvyšší série"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Nesledujete žádný z těchto kanálů."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot neumí zjistit, zda některé z těchto kanálů sledujete, proto jsou skryté. Chcete-li je zobrazit, vypněte možnost Jen sledované kanály."
+  },
   "watchStreakCount": {
     "message": "Série Twitch: $1"
   },

@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Añadir canales"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Solo canales que sigo"
+  },
+  "watchStreaksSort": {
+    "message": "Ordenar rachas"
+  },
+  "watchStreaksSortDue": {
+    "message": "Pendientes primero"
+  },
+  "watchStreaksSortCount": {
+    "message": "Racha más alta"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "No sigues ninguno de estos canales."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot no puede saber si sigues algunos de estos canales, así que están ocultos. Desmarca «Solo canales que sigo» para verlos."
+  },
   "watchStreakCount": {
     "message": "Racha de Twitch: $1"
   },

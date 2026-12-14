@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Add channels"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Only channels I follow"
+  },
+  "watchStreaksSort": {
+    "message": "Sort streaks"
+  },
+  "watchStreaksSortDue": {
+    "message": "Due first"
+  },
+  "watchStreaksSortCount": {
+    "message": "Highest streak"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "You don't follow any of these channels."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot doesn't know whether you follow some of these channels, so they are hidden. Turn off Only channels I follow to see them."
+  },
   "watchStreakCount": {
     "message": "Twitch streak: $1"
   },

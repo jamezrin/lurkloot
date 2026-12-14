@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Додати канали"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Лише підписані канали"
+  },
+  "watchStreaksSort": {
+    "message": "Сортувати серії"
+  },
+  "watchStreaksSortDue": {
+    "message": "Спочатку ті, що очікують"
+  },
+  "watchStreaksSortCount": {
+    "message": "Спочатку з найдовшою серією"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Ви не підписані на жоден із цих каналів."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot не може визначити, на які з цих каналів ви підписані, тому вони приховані. Щоб їх побачити, вимкніть опцію «Лише підписані канали»."
+  },
   "watchStreakCount": {
     "message": "Серія Twitch: $1"
   },

@@ -11,8 +11,10 @@ import {
   keepsWatchStreak,
   setWatchStreakKept,
   type WatchStreakChoice,
+  type WatchStreakRow,
   watchStreakChoiceFor,
   watchStreakRows,
+  viewWatchStreakRows,
 } from "@lurkloot/shared/watchStreaks";
 
 const NOW = Date.parse("2026-12-12T12:00:00Z");
@@ -222,5 +224,94 @@ describe("the rows of the Streaks tab", () => {
     expect(watchStreakRows(list([], { fetchedAt: undefined }), [], choice(), NOW)).toBeUndefined();
     expect(watchStreakRows(list([], { fetchedAt: ago(15) }), [], choice(), NOW)).toBeUndefined();
     expect(watchStreakRows(list([], { fetchedAt: ago(14) }), [], choice(), NOW)).toHaveLength(1);
+  });
+});
+
+describe("the Streaks tab's view of its rows", () => {
+  // Built the way the popup builds them: the live due channel first, then the
+  // rest by count, equal counts in the list's order.
+  const entry = (
+    login: string,
+    count: number,
+    followed?: boolean,
+    live = false,
+  ): WatchStreakEntry => ({
+    channelId: `${login}-id`,
+    login,
+    count,
+    due: live,
+    ...(followed !== undefined ? { followed } : {}),
+    ...(live ? { stream: { broadcastId: `${login}-b` } } : {}),
+  });
+  const rows = watchStreakRows(
+    {
+      accountId: "42",
+      checkedAt: ago(1),
+      fetchedAt: ago(1),
+      entries: [
+        entry("due", 2, true, true),
+        entry("big", 70, false),
+        entry("mid", 9),
+        entry("top", 70, true),
+      ],
+    },
+    [],
+    choice({ watchlistChannels: [] }),
+    NOW,
+  )!;
+  const logins = (shown: WatchStreakRow[]) => shown.map(({ login }) => login);
+
+  it("keeps the rows' order and every channel by default", () => {
+    expect(logins(rows)).toEqual(["due", "big", "top", "mid"]);
+    expect(logins(viewWatchStreakRows(rows, {}))).toEqual(["due", "big", "top", "mid"]);
+    expect(logins(viewWatchStreakRows(rows, { sort: "due", followedOnly: false }))).toEqual([
+      "due",
+      "big",
+      "top",
+      "mid",
+    ]);
+  });
+
+  it("shows only channels known to be followed", () => {
+    expect(logins(viewWatchStreakRows(rows, { followedOnly: true }))).toEqual(["due", "top"]);
+  });
+
+  it("orders by the highest streak, equal counts in the rows' order", () => {
+    expect(logins(viewWatchStreakRows(rows, { sort: "count" }))).toEqual([
+      "big",
+      "top",
+      "mid",
+      "due",
+    ]);
+    expect(logins(viewWatchStreakRows(rows, { sort: "count", followedOnly: true }))).toEqual([
+      "top",
+      "due",
+    ]);
+  });
+
+  it("never changes the rows it is given", () => {
+    const before = structuredClone(rows);
+    viewWatchStreakRows(rows, { sort: "count", followedOnly: true });
+    expect(rows).toEqual(before);
+  });
+
+  it("carries the follow from the list to the row, and leaves it out while unknown", () => {
+    const list: WatchStreakList = {
+      accountId: "42",
+      checkedAt: ago(1),
+      fetchedAt: ago(1),
+      entries: [
+        { channelId: "a-id", login: "a", count: 3, due: false, followed: true },
+        { channelId: "b-id", login: "b", count: 2, due: false, followed: false },
+        { channelId: "c-id", login: "c", count: 1, due: false },
+      ],
+    };
+    const shown = watchStreakRows(list, [], choice({ watchlistChannels: [] }), NOW)!;
+    expect(shown.map(({ login, followed }) => [login, followed])).toEqual([
+      ["a", true],
+      ["b", false],
+      ["c", undefined],
+    ]);
+    expect(shown[2]).not.toHaveProperty("followed");
   });
 });

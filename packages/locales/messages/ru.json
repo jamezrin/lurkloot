@@ -2423,6 +2423,24 @@
   "watchStreaksAddChannels": {
     "message": "Добавить каналы"
   },
+  "watchStreaksFollowedOnly": {
+    "message": "Только подписанные каналы"
+  },
+  "watchStreaksSort": {
+    "message": "Сортировка серий"
+  },
+  "watchStreaksSortDue": {
+    "message": "Сначала ожидающие"
+  },
+  "watchStreaksSortCount": {
+    "message": "Сначала с наибольшей серией"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Вы не подписаны ни на один из этих каналов."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot не может определить, подписаны ли вы на некоторые из этих каналов, поэтому они скрыты. Чтобы их увидеть, отключите параметр «Только подписанные каналы»."
+  },
   "watchStreakCount": {
     "message": "Серия Twitch: $1"
   },

@@ -1047,6 +1047,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   `collapsedSections` and `platformSwitch` as native JSON values. The server validates edits, serializes writes
   and merges individual theme and section fields. It omits unknown keys from responses,
   preserves them on disk and refuses to overwrite a newer document version.
+  The Streaks tab's view, `watchStreakView`, is stored the same way and merged field by field.
 - **Sidecar.** The whole executable folder ships as the app's `sidecar/` resource, not as a
   Tauri `externalBin`, so `app/`, `impit/` and `cycletls/` stay beside `lurkloot` as the
   executable expects. `packages/desktop/scripts/prepareSidecar.mjs` builds it with the CLI's
@@ -1820,12 +1821,15 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
 - **Seam.** An adapter with watch streaks has the optional `watchStreaks`, a `WatchStreakSource`.
   It reads the account's list (`read`), finds live channels that have no streak yet
   (`findStreams`), sends one watch event (`sendEvent`) and states the platform's `limits`: how many
-  channels it credits at once, and after how many events a streak may already count. The source
-  reports facts. The lane decides what is due, when to retry and what is confirmed.
+  channels it credits at once, and after how many events a streak may already count. The optional
+  `findFollows` says which listed channels the account follows, for the popup's filter only. The
+  source reports facts. The lane decides what is due, when to retry and what is confirmed.
 - **Twitch's source.** `read` asks `batchGetWatchStreaks` twice, for `ALL` and for `NEEDS_PROGRESS`,
   which marks an entry `due`, and skips rows it cannot read. `findStreams` uses the anonymous
   `StreamInfo` batch. `sendEvent` sends the signed-in web player's `minute-watched` through
-  `sendSpadeEvents`. All are plain requests, not `gqlWithIntegrityRetry`: a background request must
+  `sendSpadeEvents`. `findFollows` asks `users(ids:)` for `self.follower`, at most 100 channels a
+  request and 500 in all. It is a request of its own because any error in a GQL answer fails the
+  whole request, and a follow lookup must never cost the list. All are plain requests, not `gqlWithIntegrityRetry`: a background request must
   never open a twitch.tv tab for a new token.
 - **The job.** `lurkloot.watch-streaks` wakes every minute on every host, never inside a tick. A run
   needs an enabled platform and a healthy sign-in that names its account. It holds no lock during a
@@ -1839,6 +1843,10 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   keeps the last entries, which are used for 15 minutes after they were fetched. Then streaks stop
   and the popup says so. Another account's list is dropped, and an answer for another account is
   discarded.
+- **Follows.** After a read, entries carry `followed` where it is known. All of them are looked up
+  again once `followsCheckedAt` is 15 minutes old, and in between only channels new to the list.
+  A failed lookup is a debug diagnostic and keeps what the stored list knew. Nothing that decides
+  which streak is kept reads it.
 - **Which streaks are kept.** `keepsWatchStreak` (`@lurkloot/shared/watchStreaks`) is the one
   answer for the engine, the popup and the CLI: a click (`watchStreakChannels`,
   `watchStreakIgnoredChannels`) wins over `watchStreakDefault` (`picked`, `watchlist` or `all`).
@@ -1879,7 +1887,10 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   miss. The helpers the popup draws it with are in `@lurkloot/shared/watchStreakHistory`. It is
   Lurkloot's own record. The counts in the rows are the platform's.
 - **Popup.** `watchStreakRows` joins the list with the Watchlist and gives each row its status. There
-  are no rows for another account's list, or for one older than 15 minutes.
+  are no rows for another account's list, or for one older than 15 minutes. `viewWatchStreakRows`
+  applies the Streaks tab's view: only followed channels (a channel not known to be followed is
+  left out), and the order, the rows' own or the highest count first. The view is a UI preference
+  (`popup:watchStreakView`), not a setting.
 - **One writer.** Both state keys merge as `global`, so a tick that started before a run never
   restores the older copy.
 
