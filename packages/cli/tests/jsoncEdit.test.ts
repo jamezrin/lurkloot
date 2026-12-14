@@ -113,6 +113,22 @@ describe("setting a property", () => {
   });
 });
 
+// The parser uses the last of two properties with one name.
+describe("a key written twice", () => {
+  it.each([
+    ['{ "a": 1, "b": 2, "a": 3 }', ["a"], 4, '{ "a": 1, "b": 2, "a": 4 }'],
+    ['{ "a": { "x": 1 }, "a": { "x": 2 } }', ["a", "x"], 3, '{ "a": { "x": 1 }, "a": { "x": 3 } }'],
+    ['{ "a": { "x": 1 }, "a": {} }', ["a", "x"], 3, '{ "a": { "x": 1 }, "a": {\n  "x": 3\n} }'],
+    ['{ "a": 1, "b": 2, "a": 3 }', ["a"], undefined, '{ "b": 2 }'],
+    ['{ "a": 1, "a": 2 }', ["a"], undefined, "{ }"],
+    ['{\n  "a": 1,\n  "b": 2,\n  "a": 3\n}', ["a"], undefined, '{\n  "b": 2\n}'],
+  ])("edits the last in %j, or removes them all", (text, path, value, expected) => {
+    const edited = setJsoncValue(text, path, value);
+    expect(edited).toBe(expected);
+    expect(path.reduce((found, key) => found?.[key], parse(edited))).toEqual(value);
+  });
+});
+
 it("edits only the values that differ", () => {
   const from = parse(FILE);
   expect(editJsoncObject(FILE, from, structuredClone(from))).toBe(FILE);

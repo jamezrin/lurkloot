@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmod, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
+import { chmod, lstat, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { PLATFORMS, type EngineSettings, type Platform } from "@lurkloot/shared/models";
@@ -78,10 +78,10 @@ export class CliSettingsStoreError extends Error {
 }
 
 // The two file operations a save performs, injectable so tests can fail either
-// one. `writeTempFile` creates `path` (it must not exist), writes `text`, makes
+// one. `writeTempFile` creates `path` (it must not exist), writes `content`, makes
 // its permission bits exactly `mode` and flushes it to disk.
 interface SettingsStoreFileSystem {
-  writeTempFile(path: string, text: string, mode: number): Promise<void>;
+  writeTempFile(path: string, content: string | Uint8Array, mode: number): Promise<void>;
   rename(from: string, to: string): Promise<void>;
 }
 
@@ -273,15 +273,17 @@ export function engineToCliSettings(engine: EngineSettings): CliSettings {
 }
 
 interface ConfigFile {
+  // Only on a file that was read, not on an edited text.
+  bytes?: Buffer;
   text: string;
   raw: Record<string, unknown>;
   config: CliConfig;
 }
 
 async function readConfigFile(configPath: string): Promise<ConfigFile> {
-  let text: string;
+  let bytes: Buffer;
   try {
-    text = await readFile(configPath, "utf8");
+    bytes = await readFile(configPath);
   } catch (error) {
     throw new CliSettingsStoreError(
       "config_unreadable",
@@ -289,7 +291,7 @@ async function readConfigFile(configPath: string): Promise<ConfigFile> {
     );
   }
   try {
-    return parseConfigFile(text, configPath);
+    return { ...parseConfigFile(bytes.toString("utf8"), configPath), bytes };
   } catch (error) {
     throw new CliSettingsStoreError("config_unreadable", errorMessage(error));
   }
@@ -661,10 +663,10 @@ function applyCliSettingsPatch(current: EngineSettings, sent: SettingsPatch): En
 }
 
 const NODE_FILE_SYSTEM: SettingsStoreFileSystem = {
-  async writeTempFile(path, text, mode) {
+  async writeTempFile(path, content, mode) {
     const handle = await open(path, "wx", mode);
     try {
-      await handle.writeFile(text, "utf8");
+      await handle.writeFile(content);
       await handle.sync();
     } finally {
       await handle.close();
@@ -675,18 +677,18 @@ const NODE_FILE_SYSTEM: SettingsStoreFileSystem = {
   rename: (from, to) => rename(from, to),
 };
 
-// Replaces `path` with `text` through a temporary file in the same directory,
+// Replaces `path` with `content` through a temporary file in the same directory,
 // so a reader sees the old file or the new one, never a partial write. The
-// temporary file has its final mode before any text is in it.
+// temporary file has its final mode before anything is in it.
 async function replaceFile(
   path: string,
-  text: string,
+  content: string | Uint8Array,
   mode: number,
   fileSystem: SettingsStoreFileSystem,
 ): Promise<void> {
   const temp = join(dirname(path), `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`);
   try {
-    await fileSystem.writeTempFile(temp, text, mode);
+    await fileSystem.writeTempFile(temp, content, mode);
     await fileSystem.rename(temp, path);
   } catch (error) {
     await rm(temp, { force: true }).catch(() => undefined);
@@ -696,7 +698,7 @@ async function replaceFile(
 
 // Writes the config. A symlinked config keeps its link: the link's target is
 // replaced. The file keeps its mode, except that one holding a secret loses any
-// group and other access. `previous` is the text to back up first, if any.
+// group and other access. `previous` is the file to back up first, if any.
 // Returns the backup's path.
 async function writeConfig(
   configPath: string,
@@ -710,10 +712,10 @@ async function writeConfig(
   const modeFor = (holdsSecret: boolean) => (holdsSecret ? existing & 0o700 : existing);
   const holdsSecret = notificationSecrets(notifications).length > 0;
   const backup =
-    previous
+    previous?.bytes
     && (await backUp(
       target,
-      previous.text,
+      previous.bytes,
       modeFor(
         holdsSecret
           || notificationSecrets(previous.config.document.shared.notifications).length > 0,
@@ -725,36 +727,49 @@ async function writeConfig(
 }
 
 // Copies the config beside itself, without ever replacing another backup. One
-// that already holds the same text will do, for instance after a save that
+// that already holds the same bytes will do, for instance after a save that
 // failed once the backup was made.
 async function backUp(
   configPath: string,
-  text: string,
+  bytes: Buffer,
   mode: number,
   fileSystem: SettingsStoreFileSystem,
 ): Promise<string> {
   for (let count = 1; ; count += 1) {
     const path = `${configPath}.bak${count === 1 ? "" : `-${count}`}`;
-    let existing: string;
+    if (!(await isTaken(path))) {
+      await replaceFile(path, bytes, mode, fileSystem);
+      return path;
+    }
+    let existing: Buffer;
     try {
-      existing = await readFile(path, "utf8");
+      existing = await readFile(path);
     } catch (error) {
-      const { code } = error as NodeJS.ErrnoException;
-      if (code === "ENOENT") {
-        await replaceFile(path, text, mode, fileSystem);
-        return path;
-      }
-      // Something else has the name.
-      if (code === "EISDIR" || code === "EACCES") continue;
+      // A folder, a file of another user or a broken link has the name.
+      if (["EISDIR", "EACCES", "ENOENT", "ELOOP"].includes(errorCode(error) ?? "")) continue;
       throw error;
     }
-    if (existing === text) {
+    if (existing.equals(bytes)) {
       // It may have been copied by hand, readable by others.
       const found = (await stat(path)).mode & 0o777;
       if ((found & mode) !== found) await chmod(path, found & mode);
       return path;
     }
   }
+}
+
+async function isTaken(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return false;
+    throw error;
+  }
+}
+
+function errorCode(error: unknown): string | undefined {
+  return (error as NodeJS.ErrnoException).code;
 }
 
 // Reads the config again only when it changed on disk, and keeps the last one
@@ -926,7 +941,11 @@ export function createAccountsConfigStore(
         converts ? file : undefined,
       );
       if (backup === undefined) return { changed: true };
-      options.onConverted?.(backup);
+      try {
+        options.onConverted?.(backup);
+      } catch {
+        // The file is saved by now, so the save did not fail.
+      }
       return { changed: true, backup };
     });
 

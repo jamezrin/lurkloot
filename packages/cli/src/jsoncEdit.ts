@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { applyEdits, findNodeAtLocation, parseTree, type Edit, type Node } from "jsonc-parser";
+import { applyEdits, parseTree, type Edit, type Node } from "jsonc-parser";
 import { isRecord } from "@lurkloot/shared/records";
 
 // Text edits that leave every other property of a commented JSON file as it is.
@@ -18,18 +18,34 @@ function styleOf(text: string): TextStyle {
   };
 }
 
+// The value at `path`. Of two properties with one name the parser uses the last,
+// where jsonc-parser's `findNodeAtLocation` finds the first.
+function findValue(root: Node | undefined, path: readonly string[]): Node | undefined {
+  let node = root;
+  for (const key of path) {
+    if (node?.type !== "object") return undefined;
+    const named = node.children?.filter((property) => property.children?.[0]?.value === key);
+    node = named?.at(-1)?.children?.[1];
+  }
+  return node;
+}
+
 // Sets the value at `path`, adding the objects on the way that are missing;
 // `undefined` removes the property.
 export function setJsoncValue(text: string, path: readonly string[], value: unknown): string {
   const root = parseTree(text, [], { allowTrailingComma: true });
-  const existing = root && findNodeAtLocation(root, [...path]);
-  if (value === undefined) return existing?.parent ? removeProperty(text, existing.parent) : text;
+  const existing = findValue(root, path);
+  if (value === undefined) {
+    if (!existing?.parent) return text;
+    // Another property with the same name would count next.
+    return setJsoncValue(removeProperty(text, existing.parent), path, undefined);
+  }
   if (existing) {
     const content = render(value, lineIndent(text, existing.offset), styleOf(text));
     return applyEdits(text, [{ offset: existing.offset, length: existing.length, content }]);
   }
   for (let depth = path.length - 1; depth >= 0; depth -= 1) {
-    const parent = root && findNodeAtLocation(root, path.slice(0, depth));
+    const parent = findValue(root, path.slice(0, depth));
     if (!parent) continue;
     if (parent.type !== "object") break;
     const nested = path

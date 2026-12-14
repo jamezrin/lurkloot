@@ -3,11 +3,13 @@ import { stateSidecarPath } from "../src/storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -1099,14 +1101,26 @@ describe("converting the old layout", () => {
       const store = createAccountsConfigStore(configPath);
       await change(store, TWITCH, (settings) => (settings.pollIntervalMinutes = 9));
       expect(readText()).toContain(line);
+      const orders = async () => [
+        (await store.load(TWITCH)).platform.twitch.watchSourcePriority,
+        (await store.load(KICK)).platform.kick.watchSourcePriority,
+      ];
       const { platform } = await store.load(TWITCH);
+      const before = await orders();
       await change(store, KICK, disable);
       const { settings, accounts } = readRaw();
       expect(settings).not.toHaveProperty("idleWatchlistFallbackOnly");
       expect((await store.load(TWITCH)).platform).toEqual(platform);
-      if (fallbackOnly) return;
-      expect(accounts.twitch.watchSourcePriority?.[0]).toBe("watchlist");
-      expect(accounts.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
+      expect(await orders()).toEqual(before);
+      if (fallbackOnly) {
+        // The order is the default one, so there is nothing to write.
+        expect(before.map((order) => order[0])).toEqual(["drops", "drops"]);
+        expect(accounts.twitch).not.toHaveProperty("watchSourcePriority");
+        expect(accounts.kick).not.toHaveProperty("watchSourcePriority");
+      } else {
+        expect(accounts.twitch.watchSourcePriority?.[0]).toBe("watchlist");
+        expect(accounts.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
+      }
     },
   );
 
@@ -1152,6 +1166,60 @@ describe("converting the old layout", () => {
     writeFileSync(configPath, OLD, "utf8");
     expect(await store.update((document) => ({ ...document, layout: "accounts" }))).toEqual(result);
     expect(loadConfig(configPath).document.layout).toBe("accounts");
+  });
+
+  it("has saved, whatever the one told about the conversion does", async () => {
+    const store = createAccountsConfigStore(configPath, {
+      onConverted: () => {
+        throw new Error("the log is gone");
+      },
+    });
+    await change(store, KICK, disable);
+    expect((await store.load(KICK)).platform.kick.enabled).toBe(false);
+    writeFileSync(configPath, OLD, "utf8");
+    const { changed, backup } = await store.update((document) => ({
+      ...document,
+      layout: "accounts",
+    }));
+    expect([changed, backup]).toEqual([true, join(dir, "config.json.bak")]);
+  });
+
+  it("copies the file's bytes into the backup, also those that are not valid text", async () => {
+    const [start, end] = OLD.split("About the poll.");
+    const bytes = Buffer.concat([Buffer.from(start), Buffer.from([0xe9]), Buffer.from(end)]);
+    // The second time it finds its own backup.
+    for (let count = 0; count < 2; count += 1) {
+      writeFileSync(configPath, bytes);
+      await change(createAccountsConfigStore(configPath), KICK, disable);
+      expect(readFileSync(join(dir, "config.json.bak")).equals(bytes)).toBe(true);
+      expect(backupsIn(dir)).toEqual(["config.json.bak"]);
+    }
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "leaves a broken link alone that has the backup's name",
+    async () => {
+      const link = join(dir, "config.json.bak");
+      symlinkSync(join(dir, "gone"), link);
+      await change(createAccountsConfigStore(configPath), KICK, disable);
+      expect(readlinkSync(link)).toBe(join(dir, "gone"));
+      expect(readFileSync(join(dir, "config.json.bak-2"), "utf8")).toBe(OLD);
+      expect(existsSync(join(dir, "gone"))).toBe(false);
+    },
+  );
+
+  it("moves the value that counts when the file has a key twice", async () => {
+    writeFileSync(
+      configPath,
+      OLD.replace('"offlineRetryLimit": 7', '"offlineRetryLimit": 7,\n    "autoClaim": true'),
+      "utf8",
+    );
+    const store = createAccountsConfigStore(configPath);
+    expect((await store.load(TWITCH)).autoClaim).toBe(true);
+    await change(store, KICK, disable);
+    expect(readRaw().settings).not.toHaveProperty("autoClaim");
+    expect(readRaw().accounts.kick.autoClaim).toBe(true);
+    expect((await store.load(TWITCH)).autoClaim).toBe(true);
   });
 
   it("takes the first backup name that is free or holds the same text", async () => {
