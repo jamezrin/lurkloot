@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
-import { I18nContext } from "../../ui/src/context";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { WATCH_STREAK_VIEW_KEY } from "@lurkloot/shared/preferences";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../ui/src/idleWatchlist";
-import type { StreamerItem, TFunction } from "../../ui/src/types";
+import type { PopupAdapter, StreamerItem, TFunction } from "../../ui/src/types";
 import { streamerItemFromFallback } from "../../ui/src/viewModels";
 import { useWatchlistStatusNow } from "../../ui/src/watchlistStatusClock";
 
@@ -118,7 +119,11 @@ describe("watchlist watch-streak controls (#897)", () => {
     streaks: Parameters<typeof IdleWatchlistPanel>[0]["streaks"],
     platform: "twitch" | "kick" = "twitch",
     watchOrder?: WatchSourceId[],
-    { cards = false, streamers = [streamer("alpha"), streamer("beta")] } = {},
+    {
+      cards = false,
+      streamers = [streamer("alpha"), streamer("beta")],
+      blockedChannels,
+    }: { cards?: boolean; streamers?: StreamerItem[]; blockedChannels?: string[] } = {},
   ) {
     document.body.innerHTML = "<div id=app></div>";
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -133,6 +138,7 @@ describe("watchlist watch-streak controls (#897)", () => {
             cards={cards}
             onChange={vi.fn()}
             streaks={streaks}
+            blockedChannels={blockedChannels}
             watchOrder={watchOrder}
             onChangeOrder={watchOrder ? vi.fn() : undefined}
           />
@@ -153,6 +159,7 @@ describe("watchlist watch-streak controls (#897)", () => {
     login,
     count: 4,
     kept: false,
+    blocked: false,
     status: "due",
     ...overrides,
   });
@@ -179,6 +186,30 @@ describe("watchlist watch-streak controls (#897)", () => {
     [...container.querySelectorAll("[data-watchlist-streak-toggle]")].map((button) =>
       button.getAttribute("aria-checked"),
     );
+
+  it("marks a blocked channel on both tabs, with no flame to press", () => {
+    const given = streaks(
+      { rows: [row("alpha", { blocked: true }), row("beta")] },
+      { excludedChannels: ["alpha"] },
+    );
+    const container = mountStreaks(given, "twitch", undefined, { blockedChannels: ["Alpha"] });
+    const blockedRows = () =>
+      [...container.querySelectorAll("[data-channel-blocked]")].map((pill) =>
+        pill.getAttribute("aria-label"),
+      );
+    expect(blockedRows()).toEqual(["blockedChannelHint"]);
+    expect(container.textContent).toContain("blockedChannel");
+    expect(flames(container)).toEqual(["false"]);
+
+    showStreaks(container);
+    expect(blockedRows()).toEqual(["blockedChannelHint"]);
+    expect(
+      container.querySelector('[data-watch-streak-row="alpha"] [data-watchlist-streak-toggle]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-watch-streak-row="beta"] [data-watchlist-streak-toggle]'),
+    ).not.toBeNull();
+  });
 
   it("offers a labelled switch per row on the Channels tab", () => {
     const given = streaks(
@@ -244,6 +275,169 @@ describe("watchlist watch-streak controls (#897)", () => {
 
     act(() => rows[1]!.querySelector<HTMLButtonElement>("[data-watchlist-streak-toggle]")!.click());
     expect(given.onToggle).toHaveBeenCalledWith("other", true);
+  });
+
+  describe("only followed channels, and the order", () => {
+    const listed = () =>
+      streaks({
+        rows: [
+          row("alpha", { count: 3, followed: true }),
+          row("other", { count: 80, followed: false }),
+          row("beta", { count: 12 }),
+          row("gamma", { count: 40, followed: true }),
+        ],
+      });
+    const shown = (container: Element) =>
+      [...container.querySelectorAll("[data-watch-streak-row]")].map((item) =>
+        item.getAttribute("data-watch-streak-row"),
+      );
+    const followedOnly = (container: Element) =>
+      container.querySelector<HTMLButtonElement>("[data-watch-streaks-followed-only]")!;
+    const sortBy = (container: Element, sort: "due" | "count") =>
+      act(() =>
+        container.querySelector<HTMLButtonElement>(`[data-watch-streaks-sort="${sort}"]`)!.click(),
+      );
+
+    it("shows every channel in the rows' order until asked otherwise", () => {
+      const container = mountStreaks(listed());
+      showStreaks(container);
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+      expect(followedOnly(container).getAttribute("aria-checked")).toBe("false");
+      expect(followedOnly(container).textContent).toBe("watchStreaksFollowedOnly");
+    });
+
+    it("keeps only channels known to be followed, and orders by the highest streak", () => {
+      const container = mountStreaks(listed());
+      showStreaks(container);
+
+      act(() => followedOnly(container).click());
+      expect(shown(container)).toEqual(["alpha", "gamma"]);
+      sortBy(container, "count");
+      expect(shown(container)).toEqual(["gamma", "alpha"]);
+      act(() => followedOnly(container).click());
+      expect(shown(container)).toEqual(["other", "gamma", "beta", "alpha"]);
+      sortBy(container, "due");
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+    });
+
+    it("says when none is followed, or that follows are not known yet", () => {
+      const none = mountStreaks(streaks({ rows: [row("alpha", { followed: false })] }));
+      showStreaks(none);
+      act(() => followedOnly(none).click());
+      expect(none.querySelector("[data-watch-streak-rows]")).toBeNull();
+      expect(none.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
+        "watchStreaksNoneFollowed",
+      );
+      // The setting and the filter stay, so it can be turned off again.
+      expect(followedOnly(none)).not.toBeNull();
+      act(() => root?.unmount());
+
+      const unknown = mountStreaks(streaks({ rows: [row("alpha"), row("beta")] }));
+      showStreaks(unknown);
+      act(() => followedOnly(unknown).click());
+      expect(unknown.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
+        "watchStreaksFollowsUnknown",
+      );
+      act(() => root?.unmount());
+
+      // One known not followed, one unknown: the unknown one may be followed,
+      // so the list cannot say none is.
+      const mixed = mountStreaks(
+        streaks({ rows: [row("alpha", { followed: false }), row("beta")] }),
+      );
+      showStreaks(mixed);
+      act(() => followedOnly(mixed).click());
+      expect(mixed.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
+        "watchStreaksFollowsUnknown",
+      );
+    });
+
+    it("keeps the choice with the host's UI preferences", async () => {
+      const getStorage = vi.fn(async () => ({
+        [WATCH_STREAK_VIEW_KEY]: { followedOnly: true, sort: "count", future: 1 },
+      }));
+      const patchStorage = vi.fn(async () => undefined);
+      const adapter = { getStorage, patchStorage } as unknown as PopupAdapter;
+      document.body.innerHTML = "<div id=app></div>";
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.getElementById("app")!;
+      act(() => {
+        root = createRoot(container);
+        root.render(
+          <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+            <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+              <IdleWatchlistPanel
+                platform="twitch"
+                streamers={[streamer("alpha"), streamer("beta")]}
+                onChange={vi.fn()}
+                streaks={listed()}
+              />
+            </I18nContext.Provider>
+          </PopupRuntimeContext.Provider>,
+        );
+      });
+      showStreaks(container);
+      await act(async () => {});
+
+      expect(getStorage).toHaveBeenCalledWith(WATCH_STREAK_VIEW_KEY);
+      expect(shown(container)).toEqual(["gamma", "alpha"]);
+
+      act(() => followedOnly(container).click());
+      sortBy(container, "due");
+      expect(patchStorage.mock.calls).toEqual([
+        [WATCH_STREAK_VIEW_KEY, { followedOnly: false }],
+        [WATCH_STREAK_VIEW_KEY, { sort: "due" }],
+      ]);
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+    });
+
+    // The host answers with the old value until a save lands. The narrow
+    // popup's tab switch mounts the Streaks tab again, and it must show the
+    // choice just made, not read back the stale one and keep it.
+    it("keeps a choice whose save has not landed when the tab mounts again", async () => {
+      const getStorage = vi.fn(async (_keys?: string | string[]) => ({
+        [WATCH_STREAK_VIEW_KEY]: { sort: "count" },
+      }));
+      const patchStorage = vi.fn(() => new Promise<void>(() => {}));
+      const adapter = { getStorage, patchStorage } as unknown as PopupAdapter;
+      document.body.innerHTML = "<div id=app></div>";
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.getElementById("app")!;
+      const mountWithHost = async () => {
+        act(() => {
+          root = createRoot(container);
+          root.render(
+            <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+              <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+                <IdleWatchlistPanel
+                  platform="twitch"
+                  streamers={[streamer("alpha"), streamer("beta")]}
+                  onChange={vi.fn()}
+                  streaks={listed()}
+                />
+              </I18nContext.Provider>
+            </PopupRuntimeContext.Provider>,
+          );
+        });
+        showStreaks(container);
+        await act(async () => {});
+      };
+
+      await mountWithHost();
+      expect(shown(container)).toEqual(["other", "gamma", "beta", "alpha"]);
+      sortBy(container, "due");
+      act(() => root?.unmount());
+
+      await mountWithHost();
+      // Once per mount. Other cards on the page read keys of their own.
+      expect(getStorage.mock.calls.filter(([key]) => key === WATCH_STREAK_VIEW_KEY)).toHaveLength(
+        2,
+      );
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+      expect(
+        container.querySelector(`[data-watch-streaks-sort="due"]`)?.getAttribute("aria-pressed"),
+      ).toBe("true");
+    });
   });
 
   it("shows and changes the default on the Streaks tab", () => {

@@ -22,10 +22,10 @@ Until both are done, the popup says *Link your extension account*. **Account set
 
 ## Turning it on
 
-1. Open the Twitch platform in the popup, then **Extensions** → **Alienware Arena**.
-2. Switch it on. Your browser asks for permission to reach Alienware Arena's site. Allow it.
+1. Open the Twitch platform in the popup, then **Settings**, and find **Twitch extensions**.
+2. Switch on **Alienware Arena**. Your browser asks for permission to reach Alienware Arena's site. Allow it.
 
-It is off until you turn it on.
+It is off until you turn it on. Once it is on, **Alienware Arena** is listed under **Extensions** in the sidebar.
 
 ## What it does
 
@@ -58,4 +58,4 @@ The CLI does not need to ask for permission first. Link your accounts in a brows
 - **Rates differ by streamer.** Arena pays some of its streamers' viewers twice as fast as others. Lurkloot tries Arena's own teams first, where the faster ones usually are.
 - **Order against drops.** By default, drops come first, then the Twitch extensions, then your Watchlist. Change it in [Watch-source priority](/guide/choosing/watch-source-priority).
 - **No tab fallback.** Alienware Arena is always watched in the background. If a channel stops working, Lurkloot rests it for a few minutes and tries another channel or another source.
-- Excluded drop channels and pausing while you watch apply here too.
+- Blocked channels and pausing while you watch apply here too.

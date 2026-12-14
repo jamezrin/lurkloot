@@ -14,6 +14,7 @@ import {
 } from "../src/desktopHost";
 import { loadAppCatalogs } from "../src/i18n";
 import { createTokenPromptBridge } from "../src/tokenPrompt";
+import type { WebLoginApi } from "../src/webLogin";
 import { resetFixture } from "../fixture/controlPlane";
 import { fixtureClient } from "./helpers";
 
@@ -132,9 +133,22 @@ describe("HTTP popup adapter", () => {
   });
 });
 
-async function mountApp(client = fixtureClient()) {
+// A serve without the page's own sign-in, so a test that does not ask for one
+// sends no request for it.
+const NO_SIGN_IN: WebLoginApi = {
+  status: async () => ({ available: false, method: null, signedIn: false }),
+  signIn: async () => ({ ok: false, code: "not_found" }),
+  setUp: async () => ({ ok: false, code: "not_found" }),
+  chooseToken: async () => ({ ok: false, code: "not_found" }),
+  signOut: async () => ({ ok: false, code: "not_found" }),
+};
+
+async function mountApp(
+  client = fixtureClient(),
+  tokens = createTokenPromptBridge(),
+  webLogin?: WebLoginApi,
+) {
   document.body.innerHTML = '<div id="root"></div>';
-  const tokens = createTokenPromptBridge();
   const catalogs = await loadAppCatalogs("browser", "en-US");
   const container = document.getElementById("root")!;
   await act(async () => {
@@ -146,6 +160,7 @@ async function mountApp(client = fixtureClient()) {
         initialCatalogs={catalogs}
         preferences={appPreferences(localStorage)}
         uiLanguage="en-US"
+        webLogin={webLogin ?? NO_SIGN_IN}
       />,
     );
   });
@@ -222,9 +237,10 @@ describe("app over the control plane", () => {
   it("shows no extension-only control anywhere", async () => {
     const { container } = await mountApp();
 
-    // The rail includes Twitch Extension providers and Accounts.
-    expect(container.querySelector('[data-rail-group="navExtensions"]')).not.toBeNull();
-    expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
+    // The rail lists a Twitch Extension provider once it is switched on, and
+    // the fixture has none on, so no Extensions group yet. Accounts is there.
+    expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
+    expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
     // Fortnite is retired: its extension is gone from Twitch.
     expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
     expect(container.querySelector("[data-account-switcher]")).not.toBeNull();
@@ -294,10 +310,13 @@ describe("app over the control plane", () => {
     await vi.waitFor(() => expect(sessions()).toHaveLength(0));
   });
 
-  it("enables NoPixelV from its provider view through the control plane", async () => {
+  it("enables NoPixelV in Settings through the control plane, then lists it", async () => {
     const { container, client } = await mountApp();
-    await click(container.querySelector('button[data-view="nopixel"]'));
-    const toggle = () => container.querySelector('[role="switch"][aria-label="NoPixelV"]');
+    await click(container.querySelector('button[data-view="settings"]'));
+    const toggle = () =>
+      container.querySelector(
+        '[id="settings-section-twitch.extensions"] [role="switch"][aria-label="NoPixelV"]',
+      );
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("false"));
     await click(toggle());
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("true"));
@@ -306,6 +325,9 @@ describe("app over the control plane", () => {
       path: "/v1/session/messages",
       body: { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true },
     });
+    await vi.waitFor(() =>
+      expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull(),
+    );
   });
 
   it("saves a Discord webhook and sends a test message through the control plane", async () => {
@@ -401,6 +423,83 @@ describe("app over the control plane", () => {
     );
     await click(container.querySelector('[data-auth-action="kick"]'));
     await vi.waitFor(() => expect(container.querySelector("[data-accounts]")).not.toBeNull());
+  });
+});
+
+describe("the sign-in prompt", () => {
+  const webLogin = (): WebLoginApi => ({
+    status: vi.fn(async () => ({
+      available: true,
+      method: "password" as const,
+      signedIn: false,
+    })),
+    signIn: vi.fn(async () => ({ ok: true as const })),
+    setUp: vi.fn(async () => ({ ok: true as const })),
+    chooseToken: vi.fn(async () => ({ ok: true as const })),
+    signOut: vi.fn(async () => ({ ok: true as const })),
+  });
+  const prompt = async (tokens: ReturnType<typeof createTokenPromptBridge>) => {
+    await act(async () => {
+      void tokens.prompt("required");
+    });
+  };
+
+  it("asks a browser for the password once one is set", async () => {
+    const tokens = createTokenPromptBridge();
+    const api = webLogin();
+    const { container } = await mountApp(fixtureClient(), tokens, api);
+    await prompt(tokens);
+    await vi.waitFor(() =>
+      expect(container.querySelector("dialog")?.getAttribute("data-sign-in")).toBe("password"),
+    );
+    expect(api.status).toHaveBeenCalled();
+  });
+
+  it("asks the desktop window for the token alone, as before", async () => {
+    vi.stubGlobal("lurklootDesktop", {});
+    const tokens = createTokenPromptBridge();
+    const api = webLogin();
+    const { container } = await mountApp(fixtureClient(), tokens, api);
+    await prompt(tokens);
+    const dialog = container.querySelector("dialog");
+    expect(dialog?.getAttribute("data-sign-in")).toBe("token");
+    expect(container.querySelector("[data-use-password]")).toBeNull();
+    expect(container.querySelector("[data-password-input]")).toBeNull();
+    expect(api.status).not.toHaveBeenCalled();
+  });
+
+  it("puts this page's sign-in in Settings after Appearance, and not in the desktop app", async () => {
+    const sections = (container: Element) =>
+      [...container.querySelectorAll('[id^="settings-section-general."]')].map((section) =>
+        section.id.replace("settings-section-", ""),
+      );
+    const browser = await mountApp(fixtureClient(), createTokenPromptBridge(), webLogin());
+    await click(browser.container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() => expect(sections(browser.container)).toContain("general.signIn"));
+    expect(sections(browser.container).slice(0, 2)).toEqual([
+      "general.appearance",
+      "general.signIn",
+    ]);
+    expect(browser.container.querySelector("[data-sign-in-method]")).not.toBeNull();
+    act(() => root?.unmount());
+    root = undefined;
+
+    vi.stubGlobal("lurklootDesktop", {});
+    const api = webLogin();
+    const desktop = await mountApp(fixtureClient(), createTokenPromptBridge(), api);
+    await click(desktop.container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() => expect(sections(desktop.container)).toContain("general.appearance"));
+    expect(sections(desktop.container)).not.toContain("general.signIn");
+    expect(api.status).not.toHaveBeenCalled();
+  });
+
+  it("leaves sign-in out of Settings where serve has none", async () => {
+    const api = webLogin();
+    api.status = vi.fn(async () => ({ available: false, method: null, signedIn: false }));
+    const { container } = await mountApp(fixtureClient(), createTokenPromptBridge(), api);
+    await click(container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() => expect(api.status).toHaveBeenCalled());
+    expect(container.querySelector('[id="settings-section-general.signIn"]')).toBeNull();
   });
 });
 

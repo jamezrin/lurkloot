@@ -136,6 +136,7 @@ import { CompactFrame, PopupLoadingShell } from "./compactFrame";
 import type { FrameProps } from "./frame";
 import { WindowLoading } from "./windowLoading";
 import { type PopupWindowFrame, useWindowFrameLayout, WindowFrame } from "./windowFrame";
+import { usePlatformSwitchPreference } from "./platformSwitchPreference";
 import { automationPresentation, type AutomationPresentation } from "./automationStatus";
 import { watchPauseWindowAt } from "@lurkloot/shared/watchPauseSchedule";
 import { formatWatchPauseInstant } from "./watchPauseSettings";
@@ -439,6 +440,11 @@ export function PopupFrame({
   // One of the host's own destinations, open over the current view. Choosing
   // any built-in view closes it.
   const hostViews = windowFrame?.hostViews ?? [];
+  const platformSwitch = usePlatformSwitchPreference(
+    adapter,
+    Boolean(windowFrame?.accountsView),
+    preview,
+  );
   const [hostViewId, setHostViewId] = useState<string | undefined>();
   const hostView = hostViews.find((entry) => entry.id === hostViewId);
   const [settingsOpenGeneration, setSettingsOpenGeneration] = useState(0);
@@ -1818,6 +1824,7 @@ export function PopupFrame({
       counts: railCounts,
       sourceOrder,
       liveSource,
+      twitchExtensions: settings.twitchExtensions,
       presentation: automationPresentationByPlatform,
       version: adapter.version,
       onViewChange: changeView,
@@ -1912,12 +1919,14 @@ export function PopupFrame({
               changeView("games");
             }}
             version={adapter.version}
+            hostSettingsGroups={windowFrame?.settingsGroups}
             focusGroupId={
               preview && variantShowsPopup(initialVariant) && initialVariant.view === "settings"
                 ? "general.drops"
                 : settingsFocus
             }
             showSubscriptionChoice={subscriptionChoice}
+            platformSwitch={platformSwitch.available ? platformSwitch : undefined}
           />
         ) : view === "activity" && !activityHistory ? (
           <ActivityHostSummary
@@ -1963,6 +1972,7 @@ export function PopupFrame({
             key={platform}
             platform={platform}
             streamers={screenshotWatchlist}
+            blockedChannels={settings.platform[platform].excludedChannels}
             cards={combinedWatchlistPage}
             watchOrder={settings.platform[platform].watchSourcePriority}
             onChangeOrder={() => changeView("settings", `${platform}.watchSourcePriority`)}
@@ -2099,6 +2109,7 @@ export function PopupFrame({
                     hostView={hostView?.id}
                     onHostViewChange={openHostView}
                     accountStatusOf={(id) => snapshot.state.authHealth[id]?.status}
+                    platformSwitch={platformSwitch.shown}
                   />
                 ) : (
                   <CompactFrame {...frame} onOpenInTab={adapter.openInTab} />
