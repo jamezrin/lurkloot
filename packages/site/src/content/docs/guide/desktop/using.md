@@ -26,7 +26,7 @@ For Twitch you can also choose **Sign in with a code**, but that sign-in does no
 
 ## Keep it in the tray
 
-Closing the window keeps Lurkloot farming. Its tray icon has *Open Lurkloot*, *Launch at startup*, *Check for updates automatically* and *Quit*. Only *Quit* stops farming. On a Linux desktop with no tray, closing the window quits.
+Closing the window keeps Lurkloot farming. Its tray icon has *Open Lurkloot*, *Launch at startup*, *Check for updates automatically* and *Quit*. Only *Quit* stops farming. On a Linux desktop with no tray, closing the window quits. On a Mac, the tray is the menu bar, and Lurkloot is in the Dock only while its window is open.
 
 ## Start it with your computer
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
 import { CampaignCard } from "./drops";
-import { fallbackGame } from "./viewModels";
+import { completedTabOrder, fallbackGame } from "./viewModels";
 import type { CampaignView, GameItem } from "./types";
 import { EmptyPanel, cn } from "./primitives";
 import { Segmented, TEXT_ACTION_CLASS } from "./controls";
@@ -16,6 +16,9 @@ type CompletedTab = "finished" | "expired";
  * drag handle, no "Later" pill and no farming-rejection warning — a finished
  * campaign is not waiting for anything, so nothing here may suggest it is.
  * Rewards still expand, which is the reason to come back to this view at all.
+ *
+ * Each tab lists the newest first: Finished by when Lurkloot saw a campaign
+ * finished, Expired by when it ended (completedTabOrder).
  *
  * Rows can be removed for good (#1238), one at a time or a whole tab at once.
  * There is no way back, so removing a tab asks for a second click. */
@@ -39,11 +42,19 @@ export function CompletedPanel({
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
   const finished = useMemo(
-    () => campaigns.filter((campaign) => campaign.section === "completed"),
+    () =>
+      completedTabOrder(
+        campaigns.filter((campaign) => campaign.section === "completed"),
+        "finished",
+      ),
     [campaigns],
   );
   const expired = useMemo(
-    () => campaigns.filter((campaign) => campaign.section === "expired"),
+    () =>
+      completedTabOrder(
+        campaigns.filter((campaign) => campaign.section === "expired"),
+        "expired",
+      ),
     [campaigns],
   );
   const rows = tab === "finished" ? finished : expired;
@@ -83,7 +94,7 @@ export function CompletedPanel({
           }))}
           onChange={(value: CompletedTab) => setTab(value)}
         />
-        {onRemove && rows.length > 0 ? (
+        {onRemove && rows.length > 0 && rows.every((row) => row.canRemove !== false) ? (
           <button
             type="button"
             data-completed-remove-all
@@ -124,7 +135,11 @@ export function CompletedPanel({
                   }))
                 }
                 onRefreshCampaign={onRefreshCampaign}
-                onRemove={onRemove ? () => void onRemove([campaign.id]) : undefined}
+                onRemove={
+                  onRemove && campaign.canRemove !== false
+                    ? () => void onRemove([campaign.id])
+                    : undefined
+                }
                 terminal
               />
             </div>

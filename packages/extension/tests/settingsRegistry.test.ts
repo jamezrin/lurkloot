@@ -13,7 +13,9 @@ import {
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
 import { DEFAULT_HOST_CAPABILITIES } from "../../ui/src/hostCapabilities";
+import type { PopupHostSettingsGroup } from "../../ui/src/hostSettings";
 import { buildSettingsRegistry, settingsInScope } from "../../ui/src/settingsRegistry";
+import { filterSettingsTree } from "../../ui/src/settingsSearch";
 import { splitSettingsPatch } from "@lurkloot/shared/settingScopes";
 import { PLATFORMS } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
@@ -159,6 +161,7 @@ describe("settings registry", () => {
         "general.drops.autoClaim",
         "general.drops.skipUnfinishable",
         "general.drops.preferKnownChannels",
+        "general.drops.completedByRewardFilter",
         "general.drops.forgetExcluded",
         "general.farmingTabs.tabless",
         "general.farmingTabs.autoClose",
@@ -377,5 +380,84 @@ describe("the scope of each settings entry", () => {
     // A group that one scope has whole keeps it.
     expect(described("all", "twitch")).toContain("general.notifications");
     expect(described("account", "kick")).toContain("general.drops");
+  });
+});
+
+describe("a host's own settings groups", () => {
+  const hostGroup: PopupHostSettingsGroup = {
+    id: "general.hostOwn",
+    titleKey: "appWebSignInTitle",
+    descriptionKey: "appSignInSettingsDescription",
+    entries: [
+      {
+        id: "general.hostOwn.method",
+        titleKey: "appSignInMethodTitle",
+        descriptionKey: "appSignInMethodDescription",
+        searchKeys: ["appSignInMethodToken"],
+        render: () => null,
+      },
+      {
+        id: "general.hostOwn.signOut",
+        titleKey: "appSignOutTitle",
+        descriptionKey: "appSignOutDescription",
+        render: () => null,
+      },
+    ],
+  };
+  const english = (key: string) => {
+    const entry = (
+      JSON.parse(readFileSync(englishPath, "utf8")) as Record<string, { message: string }>
+    )[key];
+    return entry?.message ?? key;
+  };
+  const withHost = (t: (key: string) => string = (key) => key) =>
+    buildSettingsRegistry({
+      t,
+      settings: DEFAULT_SETTINGS,
+      onSettingsChange: async () => undefined,
+      suggestions: { twitch: [], kick: [] },
+      onSearchCategories: async () => [],
+      hostGroups: [hostGroup],
+    });
+
+  it("leaves the tree as it is for a host that adds none", () => {
+    const groups = registry()[0]!.groups.map((group) => group.id);
+    expect(groups).not.toContain("general.hostOwn");
+  });
+
+  it("puts them after Appearance with their description translated", () => {
+    const general = withHost()[0]!;
+    expect(general.groups.slice(0, 2).map((group) => group.id)).toEqual([
+      "general.appearance",
+      "general.hostOwn",
+    ]);
+    const group = general.groups[1]!;
+    expect(group.description).toBe("appSignInSettingsDescription");
+    expect(group.entries.map((entry) => entry.id)).toEqual([
+      "general.hostOwn.method",
+      "general.hostOwn.signOut",
+    ]);
+  });
+
+  it("shows them with the settings of every account", () => {
+    const groupIds = (scope: "account" | "all") =>
+      settingsInScope(withHost(), scope, "twitch").flatMap(({ groups }) =>
+        groups.map(({ id }) => id),
+      );
+    expect(groupIds("all")).toContain("general.hostOwn");
+    expect(groupIds("account")).not.toContain("general.hostOwn");
+  });
+
+  it("lets search find their entries by title and by their search keys", () => {
+    for (const query of ["Sign-in method", "Access token"]) {
+      const found = filterSettingsTree(withHost(english), {
+        t: english,
+        query,
+        showAdvanced: true,
+      }).flatMap((section) =>
+        section.groups.flatMap((group) => group.entries.map((entry) => entry.id)),
+      );
+      expect(found, query).toContain("general.hostOwn.method");
+    }
   });
 });

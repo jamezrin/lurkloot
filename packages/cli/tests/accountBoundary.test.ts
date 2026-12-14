@@ -119,8 +119,11 @@ describe("CLI config file boundary", () => {
   it("gives the document writer no path of the config itself", () => {
     expect(filesMatching(cliSrc, /\bwriteJsonAtomically\b/)).toEqual([
       "jsonStorage.ts",
+      // The app's own sign-in, in its file in the auth directory.
+      "runtime/webLogin.ts",
       "storage.ts",
     ]);
+    expect(sourceOf("runtime/webLogin.ts")).not.toMatch(/\bconfigPath\b/);
     // The preferences sit beside the config, in a file of their own.
     const uses = sourceOf("jsonStorage.ts").match(/\bconfigPath\b[^;,)]*/g);
     expect(uses).toEqual(["configPath: string", "configPath}.preferences.json`"]);

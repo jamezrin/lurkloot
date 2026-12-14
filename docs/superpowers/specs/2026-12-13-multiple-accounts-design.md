@@ -142,7 +142,7 @@ account is shown.
 | everything in `platform.<platform>`, `enabled` included | `pollIntervalMinutes`, `offlineRetryLimit` |
 | `autoClaim` | `postClaimHandoff` and its two timings |
 | `priorityMode` | `criticalFailurePromptEnabled` |
-| `preferKnownChannels` | `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications` |
+| `preferKnownChannels`, `completedByRewardFilter` | `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications` |
 | `skipUnfinishableRewards`, `deadlineSafetyMarginMinutes` | `watchPauseSchedule` |
 | `twitchExtensions` (Twitch accounts only) | `compatibility` |
 

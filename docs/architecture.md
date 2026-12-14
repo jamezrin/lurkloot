@@ -383,6 +383,25 @@ and never take the commit lock or call `saveState` themselves.
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
+- **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
+  as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
+  refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
+  campaigns while its sign-in is unavailable (a restart checks it again) or it is paused, so the
+  times live in their own record, `state.obtainedRewardTimes` (platform, campaign id, reward id).
+  Campaign and reward IDs are opaque keys, including names inherited from Object.prototype.
+  Both commit paths run `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they
+  replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it
+  stays obtained, a newly obtained one gets the commit's time, and one stored as no longer obtained
+  loses it. A campaign missing from the stored list keeps its times; past 500 such campaigns per
+  platform the oldest are dropped. Both commit paths filter removed campaigns before counting
+  absent records. The key is `global`, since a tick's copy may predate a stamp.
+  State stored before the record existed is moved into it from the rewards' own times. The
+  Completed list's Finished tab orders by
+  `campaignCompletedAt`, the latest time among the rewards that finish a campaign. For a campaign finished only
+  by the reward filter, only rewards in farming scope count. Permanent removal still uses
+  `isCampaignOver` in the UI and engine so an active campaign stays available if choices change.
+  Expired orders by end time
+  (`completedTabOrder` in `viewModels.ts`). Both are newest first.
 - **Things that already happened (#599):** a claim or a tab change is recorded even after its
   operation was superseded. A watch decision commits only while its selection is current and nothing
   it depended on changed; see "Scheduler tick effects".
@@ -1120,7 +1139,7 @@ switching *to* an imported web session still needs a restart.
 
 The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETWORKS` or
 `LURKLOOT_SERVE_INSECURE` is set; a token, when set, is required on every request that does not come
-from a trusted network; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
+from a trusted network or carry a session cookie of the app's own sign-in; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and
 `GET /v1/accounts` is assembled from named fields of the registry's account, the snapshot's auth health
@@ -1128,6 +1147,33 @@ and the credential store's presence reading, never by spreading objects. It name
 by the platform's user id. A `getSnapshot` answer is the popup's full snapshot, that user id included.
 Other messages that answer with a snapshot, such as `saveSettings`, give that same snapshot behind the
 same guards.
+
+The app's own sign-in (`src/runtime/webLogin.ts`) lets a browser in without handing it the token.
+It exists only when a token is set and serve has an auth directory. Each install chooses its method
+once, for every browser: `password`, or `token`, the token alone pasted into each tab as before;
+until someone chooses, `GET /v1/login` reports `method: null` and the page asks. `POST
+/v1/login/setup` sets a password, so chooses `password`, for a caller the access check lets in
+without one: the token holder, a trusted network, or insecure mode. `POST /v1/login/method` with
+`{method: "token"}` chooses the token, for any caller let in; it removes a password, which signs out
+every browser, except that a first-visit choice (`firstChoice: true`) is refused with
+`password_already_set` where another browser set one meanwhile. `POST /v1/login` checks the
+password; `POST /v1/login/password` changes it, with the current password unless the caller holds
+the token, which is how a forgotten one is replaced; `POST /v1/logout` clears the cookie. These
+answer before the access check, behind the Host and Origin checks. `web-login.json` in the auth
+directory keeps the method and, for a password, a scrypt hash (N=2^14, r=8, p=1, 16-byte salt) and
+the key that signs session cookies, never the password; no file, or one that does not parse, counts
+as nothing chosen, so the token can choose again. With `token` chosen no cookie passes. A session cookie is `<issued>.<HMAC-SHA256>`, `HttpOnly`,
+`SameSite=Strict`, and not `Secure`, since serve is plain HTTP. It is named by a random id kept
+with the password, not by the port, which every container shares, so two installs on one host keep
+apart. It has no expiry or idle timeout: the server re-sends it once it is a week old,
+whenever the browser next calls, so the browser's own cookie cap (400 days) is never reached.
+Changing the password draws a new signing key, which signs out every browser. Five wrong passwords
+from one address, at sign-in or as the current one when changing it, are free; then that address
+waits 30 s, doubling to 15 minutes, until a success. Behind a reverse proxy every browser shares the
+proxy's address, so they wait together; the token still lets one in. The desktop app's serve has a
+token and an auth directory too, but its window is let in by the launch token, asks for that alone if
+it is ever refused, and shows no sign-in settings, so no method is ever chosen there.
+`packages/cli/tests/serveWebLogin.test.ts` covers it.
 
 Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
 in `controlPlane.ts` decides, from three things: the socket peer's address is in the list, no
@@ -1289,6 +1335,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   `collapsedSections` and `platformSwitch` as native JSON values. The server validates edits, serializes writes
   and merges individual theme and section fields. It omits unknown keys from responses,
   preserves them on disk and refuses to overwrite a newer document version.
+  The Streaks tab's view, `watchStreakView`, is stored the same way and merged field by field.
 - **Sidecar.** The whole executable folder ships as the app's `sidecar/` resource, not as a
   Tauri `externalBin`, so `app/`, `impit/` and `cycletls/` stay beside `lurkloot` as the
   executable expects. `packages/desktop/scripts/prepareSidecar.mjs` builds it with the CLI's
@@ -1345,7 +1392,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
   the session bus (`tray.rs`), checked at start and again on each close; without one, closing
   the window quits instead. A second launch
-  focuses the running window (the single-instance plugin).
+  focuses the running window (the single-instance plugin). On macOS the Dock icon shows only while
+  a window is open (`dock.rs`): every path that shows or hides a window records it with
+  `set_window_open`, and the app's activation policy follows.
 - **Updates (#1028).** `updates.rs` and `tauri-plugin-updater`, from Rust only: no capability gives
   the page its commands.
   - **Checks:** a found update is announced, never installed. The tray item and the window get
@@ -1835,9 +1884,12 @@ strategy, then name and id, and last the unlinked campaigns of a platform set to
 farm them last. Channel ordering within the selected campaign is also shared.
 Allow-listed channels rank first. With `preferKnownChannels` (on by default),
 Watchlist channels rank ahead of live follows, and live follows rank ahead of
-other channels. Viewer count breaks ties. Per-platform excluded drop channels
-filter campaign and supplemental provider candidates; explicitly listed
-Watchlist channels remain available for idle watching. The per-platform
+other channels. Viewer count breaks ties. Per-platform blocked channels
+(`excludedChannels`) are never watched: they filter campaign, supplemental
+provider and idle Watchlist candidates, stop a watch already on one, and keep
+watch streaks off them. The streak job reloads settings after fetching the list
+so a channel blocked during discovery receives no watch event. `isChannelBlocked` in `@lurkloot/shared/blockedChannels`
+is the one check; only a watch the user starts ignores it. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
 narrow eligibility before ranking.
 
@@ -1938,6 +1990,7 @@ which set their headers directly:
 
 - Campaign discovery calls `Inventory` and `ViewerDropsDashboard`, then fetches campaign details for active/upcoming connected campaigns.
 - Progress refresh re-reads `Inventory`; while watching, it also queries `DropCurrentSessionContext` to update the current reward's watched minutes.
+- Reward order: Twitch sends a campaign's `timeBasedDrops` in no fixed order, but the popup's reward list, its "Next reward" and the scheduler's watch target (`activeReward`) all read `campaign.rewards` in order. The Twitch parser uses `orderRewardsByRequirement` in `shared/src/rewards.ts` on parse and after merging progress into cached details. Applying or removing a subscription mark runs the same ordering when it changes a reward’s watch requirement. The order is watch tiers by the minute of watching at which each can be claimed (its own minutes after its preconditions'), then subscription and action tiers by `requiredSubs`. Ties keep Twitch's order. Circular prerequisites sort after reachable watch tiers and keep their order across refreshes. `parsers.test.ts` ("Twitch reward order") enforces it.
 - Candidate discovery prefers campaign allowed-channel data. If none exists, it queries `GameDirectory` with the DropsEnabled tag and sorts by viewer count. An allow list Twitch reports with `allow.isEnabled: false` counts as none.
 - Followed channels come from an inline `FollowedLiveChannels` query (`currentUser.followedLiveUsers`), cached for 5 minutes in `TwitchDiscoveryState` (injected, so the cache survives the extension reconstructing `TwitchAdapter` every tick). A tick never blocks on this: a cached value, even a stale one, is returned immediately and refreshed in the background; only the very first lookup ever (nothing cached yet) awaits the request. A signed-out session or a failed lookup answers with an empty list, and selection falls back to viewer count.
 - Channel validation calls `StreamInfo` with an inline public query and anonymous credentials to avoid logged-in integrity-token failures. For live category matches, it briefly caches `DropsHighlightService_AvailableDrops` results to confirm the selected campaign; unavailable or malformed confirmation data falls back to the live/category result. If `StreamInfo` fails, validation falls back to parsing channel page HTML.
@@ -2057,12 +2110,15 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
 - **Seam.** An adapter with watch streaks has the optional `watchStreaks`, a `WatchStreakSource`.
   It reads the account's list (`read`), finds live channels that have no streak yet
   (`findStreams`), sends one watch event (`sendEvent`) and states the platform's `limits`: how many
-  channels it credits at once, and after how many events a streak may already count. The source
-  reports facts. The lane decides what is due, when to retry and what is confirmed.
+  channels it credits at once, and after how many events a streak may already count. The optional
+  `findFollows` says which listed channels the account follows, for the popup's filter only. The
+  source reports facts. The lane decides what is due, when to retry and what is confirmed.
 - **Twitch's source.** `read` asks `batchGetWatchStreaks` twice, for `ALL` and for `NEEDS_PROGRESS`,
   which marks an entry `due`, and skips rows it cannot read. `findStreams` uses the anonymous
   `StreamInfo` batch. `sendEvent` sends the signed-in web player's `minute-watched` through
-  `sendSpadeEvents`. All are plain requests, not `gqlWithIntegrityRetry`: a background request must
+  `sendSpadeEvents`. `findFollows` asks `users(ids:)` for `self.follower`, at most 100 channels a
+  request and 500 in all. It is a request of its own because any error in a GQL answer fails the
+  whole request, and a follow lookup must never cost the list. All are plain requests, not `gqlWithIntegrityRetry`: a background request must
   never open a twitch.tv tab for a new token.
 - **The job.** `lurkloot.watch-streaks` wakes every minute on every host, never inside a tick. A run
   needs an enabled platform and a healthy sign-in that names its account. It holds no lock during a
@@ -2076,6 +2132,10 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   keeps the last entries, which are used for 15 minutes after they were fetched. Then streaks stop
   and the popup says so. Another account's list is dropped, and an answer for another account is
   discarded.
+- **Follows.** After a read, entries carry `followed` where it is known. All of them are looked up
+  again once `followsCheckedAt` is 15 minutes old, and in between only channels new to the list.
+  A failed lookup is a debug diagnostic and keeps what the stored list knew. Nothing that decides
+  which streak is kept reads it.
 - **Which streaks are kept.** `keepsWatchStreak` (`@lurkloot/shared/watchStreaks`) is the one
   answer for the engine, the popup and the CLI: a click (`watchStreakChannels`,
   `watchStreakIgnoredChannels`) wins over `watchStreakDefault` (`picked`, `watchlist` or `all`).
@@ -2116,7 +2176,10 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   miss. The helpers the popup draws it with are in `@lurkloot/shared/watchStreakHistory`. It is
   Lurkloot's own record. The counts in the rows are the platform's.
 - **Popup.** `watchStreakRows` joins the list with the Watchlist and gives each row its status. There
-  are no rows for another account's list, or for one older than 15 minutes.
+  are no rows for another account's list, or for one older than 15 minutes. `viewWatchStreakRows`
+  applies the Streaks tab's view: only followed channels (a channel not known to be followed is
+  left out), and the order, the rows' own or the highest count first. The view is a UI preference
+  (`popup:watchStreakView`), not a setting.
 - **One writer.** Both state keys merge as `global`, so a tick that started before a run never
   restores the older copy.
 
@@ -2423,7 +2486,11 @@ falls back to the Queue when the platform changes under it.
 
 `campaignSection` in `@lurkloot/shared/campaignFilters` puts every campaign in
 exactly one list — queue, skipped, upcoming, completed or expired — so a campaign
-is never missing from the popup and never in two places. The Queue groups its
+is never missing from the popup and never in two places. With the display-only
+`completedByRewardFilter` setting, a campaign whose farmed rewards are all
+obtained counts as completed too (see
+[`campaign-farmability-visibility.md`](campaign-farmability-visibility.md)).
+The Queue groups its
 rows by ranking tier, and Skipped rows carry the reason the engine gave plus the
 single action that resolves it. Changes that can affect the active scheduler
 target can request a targeted tick for the affected platform.
@@ -2518,7 +2585,7 @@ Every entry of `settingsRegistry.tsx` has a required `scope`: `account` for a
 setting each account has its own value of, `all` for one they share. An entry
 that edits an engine setting takes it from `SETTING_SCOPES` through `scopeOf`, so
 the page and the CLI cannot disagree. Rows without an engine setting, such as the
-language and the theme, are `all`. `settingsRegistry.test.ts` edits every row and
+language and the theme, are `all`, and so are a host's own groups. `settingsRegistry.test.ts` edits every row and
 compares its scope with where `splitSettingsPatch` sends the patch.
 
 On a host with `accountSettings`, `Popup.tsx` gives `SettingsView` the
@@ -2719,9 +2786,20 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends each
 `RuntimeMessage` through the account router, and the Accounts view (`src/accounts.tsx`) polls
-`GET /v1/accounts` and drives the sign-in routes. On a 401 the client asks for the access token once,
-through one shared prompt however many requests are waiting, keeps it in `sessionStorage` and sends
-it as `Authorization: Bearer`; a refused token is cleared and asked for again. Typed errors become
+`GET /v1/accounts` and drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
+sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
+`src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
+one) or the access token (recorded for every browser); with a password chosen it asks for that;
+with the token chosen, or where serve offers no sign-in, for the token alone, which it keeps in
+`sessionStorage` and sends as `Authorization: Bearer` (a refused token is cleared and asked for
+again). Every request is
+sent with `credentials: "same-origin"`, so the session cookie rides along. Another 401, such as
+`wrong_password`, is the caller's to show and never opens the prompt. Settings carries a
+**Sign-in for this page** group after Appearance (`signInSettingsGroup`, passed as the window
+frame's `settingsGroups`, which the shared registry places and searches like its own): the method,
+switching to a password by setting one and to the token after a warning; changing the password; and
+signing this browser out. In the desktop app's window (`DESKTOP_HOST_PROPERTY`), let in by its launch
+token, the group is not shown and the prompt asks for the token alone (`tokenOnly`), as before. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
 connection as one warning rather than per request. An account card shows either the ways to sign in
 or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth

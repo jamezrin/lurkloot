@@ -34,6 +34,18 @@ See [Themes](/guide/settings/themes) for the looks you can choose from.
 | **Hide tips** | Off | Remove tips from the Queue. | No |
 | **Show panel on Twitch and Kick** | On | Add an **Open Lurkloot** button to twitch.tv and kick.com. | No |
 
+## Sign-in for this page
+
+Shared by all accounts.
+
+Only in the [CLI web app](/guide/headless/app) with an access token set. See [Signing in](/guide/headless/app#signing-in).
+
+| Setting | Default | What it does | CLI |
+| --- | --- | --- | --- |
+| **Sign-in method** | Chosen on the first visit | **Password**: each browser signs in once and stays signed in. **Access token**: each new tab asks for the token. | Only the CLI web app |
+| **Change password** | | Set a new password. Signs out every other browser. Only with **Password**. | Only the CLI web app |
+| **Sign out of this browser** | | End the sign-in in this browser. | Only the CLI web app |
+
 ## Notifications
 
 Shared by all accounts.
@@ -54,6 +66,7 @@ Each account has its own.
 | **Auto-claim drops** | On | Claim rewards as soon as they are earned. | Yes |
 | **Skip rewards that cannot be completed** | On | Skip rewards that need more watch time than is left before they end. | Yes |
 | **Prefer followed and Watchlist channels** | On | Pick a channel you know over an unfamiliar one. See [Channels and chat](/guide/choosing/channels). | Yes |
+| **Finish campaigns by Rewards to farm** | Off | List a campaign under **Completed** once you have every reward you chose to farm from it. See [Rewards to farm](/guide/choosing/rewards-to-farm#campaigns-you-are-done-with). | Yes |
 | **Forget excluded campaigns** | A button | Put back every campaign you excluded. | Yes |
 
 ## Farming tabs
@@ -73,7 +86,7 @@ Each account has its own. Each platform has its own section with:
 | **Games and categories** | Both | [Games and categories](/guide/choosing/games) | Yes |
 | **Rewards to farm** | Both | [Rewards to farm](/guide/choosing/rewards-to-farm) | Yes |
 | **Campaigns without a linked account** | Both | [Linked game accounts](/guide/choosing/linked-accounts) | Yes |
-| **Excluded drop channels** | Both | [Channels and chat](/guide/choosing/channels) | Yes |
+| **Blocked channels** | Both | [Channels and chat](/guide/choosing/channels) | Yes |
 | **Always enter channel chat** | Both | [Channels and chat](/guide/choosing/channels) | Yes |
 | **Twitch extensions** | Twitch | [NoPixel](/guide/farming/nopixel), [Alienware Arena](/guide/farming/alienware-arena) ([Fortnite](/guide/farming/fortnite) is paused) | Yes |
 

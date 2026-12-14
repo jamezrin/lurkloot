@@ -441,7 +441,7 @@
     "message": "افزونه‌های Twitch"
   },
   "tourExtensionsBody": {
-    "message": "بعضی بازی‌ها از راه افزونه‌های Twitch پاداش می‌دهند؛ مثل NoPixel. هرکدام را روشن کنید تا آن‌ها هم فارم شوند."
+    "message": "بعضی بازی‌ها از راه افزونه‌های Twitch پاداش می‌دهند؛ مثل NoPixel. ارائه‌دهنده‌ها را از تنظیمات → اکستنشن‌های Twitch روشن کنید. فقط مواردی که روشن می‌کنید در نوار کناری می‌مانند."
   },
   "tourKickProgressTitle": {
     "message": "سطح Kick شما"
@@ -629,6 +629,12 @@
   "watchToGo": {
     "message": "$1 تماشای دیگر"
   },
+  "estimatedCompletion": {
+    "message": "تکمیل حدودی $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "زمانی که مدت تماشای باقی‌مانده تمام می‌شود، اگر تماشا بدون وقفه ادامه یابد. هر بار که مدت تماشای باقی‌مانده تغییر کند، به‌روز می‌شود."
+  },
   "left": {
     "message": "باقی‌مانده"
   },
@@ -803,6 +809,12 @@
   "preferKnownChannelsDescription": {
     "message": "اگر دراپ در چند کانال باشد، کانالی را که دنبال می‌کنید یا در فهرست تماشا است به کانال ناآشنا ترجیح می‌دهد."
   },
+  "completedByRewardFilterTitle": {
+    "message": "تکمیل کمپین‌ها با پاداش‌های قابل فارم"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "کمپین را پس از دریافت همه پاداش‌هایی که در انتخاب‌های پاداش‌های قابل فارم شما قرار دارند، در بخش تکمیل‌شده نشان می‌دهد، حتی اگر پاداش‌های دیگری داشته باشد که فارم نمی‌کنید. فارم‌کردن تغییری نمی‌کند."
+  },
   "farmingTabsDescription": {
     "message": "تنظیمات فارم با تبِ ویدیو. وقتی حالت کم‌مصرف بدون تب روشن باشد، تنظیمات ویژهٔ تب غیرفعال می‌شوند."
   },
@@ -885,10 +897,10 @@
     "message": "پیشرفته و سازگاری"
   },
   "twitchSectionDescription": {
-    "message": "اولویت منبع تماشا، امتیاز کانال، دسته‌بندی‌ها، کانال‌های مستثنا و سازگاری با Twitch."
+    "message": "اولویت منبع تماشا، امتیاز کانال، دسته‌بندی‌ها، کانال‌های مسدودشده و سازگاری با Twitch."
   },
   "kickSectionDescription": {
-    "message": "اولویت منبع تماشا، چالش‌های روزانه، دسته‌بندی‌ها، کانال‌های مستثنا و سازگاری با Kick."
+    "message": "اولویت منبع تماشا، چالش‌های روزانه، دسته‌بندی‌ها، کانال‌های مسدودشده و سازگاری با Kick."
   },
   "twitchAdvancedDescription": {
     "message": "دسترس‌پذیری کمپین‌ها و روش‌های ارتباطی ضربان و موجودی که Lurkloot استفاده می‌کند. فقط وقتی Twitch از کار افتاد تغییر دهید."
@@ -1062,16 +1074,16 @@
     "message": "پس از رسیدن زمان تماشای لازم، پاداش چالش روزانهٔ Kick را دریافت کن."
   },
   "settingsGroupExcludedChannels": {
-    "message": "کانال‌های مستثنا"
+    "message": "کانال‌های مسدودشده"
   },
   "excludedChannelsTitle": {
-    "message": "کانال‌های مستثنا از دراپ"
+    "message": "کانال‌های مسدودشده"
   },
   "excludedChannelsDescription": {
-    "message": "این استریمرها هنگام فارم کمپین رد می‌شوند."
+    "message": "Lurkloot هرگز این کانال‌ها را تماشا نمی‌کند، نه برای دراپ و نه برای هیچ چیز دیگر، پس هیچ بخشی از مشاهده‌ی شما به آن‌ها نمی‌رسد. استریمی که خودتان باز کنید همچنان پخش می‌شود."
   },
   "excludedChannelsEmpty": {
-    "message": "کانال مستثناشده‌ای برای دراپ وجود ندارد."
+    "message": "کانال مسدودی وجود ندارد."
   },
   "settingsGroupCategories": {
     "message": "دسته‌بندی‌ها"
@@ -1746,7 +1758,7 @@
     "message": "این کمپین دیگر واجد شرایط نیست"
   },
   "activityReasonChannelExcluded": {
-    "message": "کانال مستثنا شده است"
+    "message": "کانال مسدود شده است"
   },
   "activityReasonChannelOffline": {
     "message": "کانال آفلاین شد"
@@ -2378,6 +2390,12 @@
   "watchlistOrderHint": {
     "message": "اولین کانال زنده تماشا می‌شود"
   },
+  "blockedChannel": {
+    "message": "مسدود شده"
+  },
+  "blockedChannelHint": {
+    "message": "در کانال‌های مسدودشده‌ی شما، بنابراین Lurkloot هرگز آن را تماشا نمی‌کند."
+  },
   "watchlistStreakToggle": {
     "message": "تداوم تماشا را روی $1 روشن نگه دار"
   },
@@ -2431,6 +2449,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "افزودن کانال‌ها"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "فقط کانال‌هایی که دنبال می‌کنم"
+  },
+  "watchStreaksSort": {
+    "message": "مرتب‌سازی تداوم‌ها"
+  },
+  "watchStreaksSortDue": {
+    "message": "ابتدا در انتظار"
+  },
+  "watchStreaksSortCount": {
+    "message": "بیشترین تداوم"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "هیچ‌کدام از این کانال‌ها را دنبال نمی‌کنی."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot نمی‌تواند تشخیص دهد که آیا برخی از این کانال‌ها را دنبال می‌کنی، بنابراین پنهان شده‌اند. برای دیدن آن‌ها، «فقط کانال‌هایی که دنبال می‌کنم» را خاموش کن."
   },
   "watchStreakCount": {
     "message": "تداوم Twitch: $1"
@@ -2812,6 +2848,126 @@
   },
   "appTokenSubmit": {
     "message": "ادامه"
+  },
+  "appSignInTitle": {
+    "message": "ورود به Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "گذرواژه این Lurkloot را وارد کنید. این مرورگر تا زمانی که خارج شوید وارد باقی می‌ماند."
+  },
+  "appPasswordLabel": {
+    "message": "گذرواژه"
+  },
+  "appSignInSubmit": {
+    "message": "ورود"
+  },
+  "appSignInWrongPassword": {
+    "message": "گذرواژه درست نیست."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "گذرواژه‌های نادرست زیاد بود. $1 ثانیه دیگر دوباره تلاش کنید."
+  },
+  "appSignInUseToken": {
+    "message": "به‌جای آن از توکن دسترسی استفاده کنید"
+  },
+  "appSignInUsePassword": {
+    "message": "ورود با گذرواژه"
+  },
+  "appSetupTitle": {
+    "message": "ایجاد گذرواژه"
+  },
+  "appSetupBody": {
+    "message": "توکن دسترسی را یک بار وارد کنید (LURKLOOT_SERVE_TOKEN در فایل .env) و یک گذرواژه انتخاب کنید. از این به بعد این صفحه گذرواژه را می‌خواهد و این مرورگر وارد باقی می‌ماند."
+  },
+  "appNewPasswordLabel": {
+    "message": "گذرواژه جدید"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "تکرار گذرواژه"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "گذرواژه فعلی"
+  },
+  "appPasswordLength": {
+    "message": "از $1 تا $2 نویسه استفاده کنید."
+  },
+  "appPasswordMismatch": {
+    "message": "دو گذرواژه یکسان نیستند."
+  },
+  "appSetupSubmit": {
+    "message": "ایجاد گذرواژه"
+  },
+  "appWebSignInTitle": {
+    "message": "ورود به این صفحه"
+  },
+  "appChangePasswordSubmit": {
+    "message": "تغییر گذرواژه"
+  },
+  "appPasswordChanged": {
+    "message": "گذرواژه تغییر کرد. همه مرورگرهای دیگر خارج شدند."
+  },
+  "appPasswordCreated": {
+    "message": "گذرواژه ساخته شد. از این به بعد با آن وارد شوید."
+  },
+  "appWebSignOut": {
+    "message": "خروج"
+  },
+  "appChooseTitle": {
+    "message": "چطور می‌خواهید وارد شوید؟"
+  },
+  "appChooseBody": {
+    "message": "برای این Lurkloot یک بار انتخاب کنید. بعداً می‌توانید آن را در تنظیمات تغییر دهید."
+  },
+  "appChoosePassword": {
+    "message": "ایجاد گذرواژه برای ورود"
+  },
+  "appChoosePasswordHint": {
+    "message": "توکن دسترسی را یک بار وارد کنید و سپس با گذرواژه وارد شوید. هر مرورگر تا زمان خروج وارد باقی می‌ماند."
+  },
+  "appChooseToken": {
+    "message": "استفاده از توکن دسترسی برای ورود"
+  },
+  "appChooseTokenHint": {
+    "message": "مانند قبل، توکن دسترسی را در هر برگهٔ جدید وارد کنید."
+  },
+  "appSignInSettingsDescription": {
+    "message": "مرورگرها چگونه به این صفحه دسترسی پیدا می‌کنند. توکن دسترسی، یعنی LURKLOOT_SERVE_TOKEN در فایل .env، همیشه همچنان کار می‌کند."
+  },
+  "appSignInMethodTitle": {
+    "message": "روش ورود"
+  },
+  "appSignInMethodDescription": {
+    "message": "با گذرواژه، هر مرورگر یک بار وارد می‌شود و وارد باقی می‌ماند. با توکن دسترسی، هر برگهٔ جدید آن را می‌خواهد."
+  },
+  "appSignInMethodPassword": {
+    "message": "گذرواژه"
+  },
+  "appSignInMethodToken": {
+    "message": "توکن دسترسی"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "یک گذرواژه انتخاب کنید. این مرورگر وارد باقی می‌ماند و مرورگرهای دیگر یک بار با آن وارد می‌شوند."
+  },
+  "appSwitchToTokenBody": {
+    "message": "با این کار گذرواژه حذف می‌شود و از همهٔ مرورگرها خارج می‌شوید. سپس این صفحه توکن دسترسی، یعنی LURKLOOT_SERVE_TOKEN در فایل .env، را می‌خواهد."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "تغییر به توکن دسترسی"
+  },
+  "appSignInCancel": {
+    "message": "لغو"
+  },
+  "appChangePasswordTitle": {
+    "message": "تغییر گذرواژه"
+  },
+  "appChangePasswordDescription": {
+    "message": "با تغییر آن، از همهٔ مرورگرهای دیگر خارج می‌شوید. با توکن دسترسی وارد شده‌اید؟ گذرواژهٔ فعلی را خالی بگذارید."
+  },
+  "appSignOutTitle": {
+    "message": "خروج از این مرورگر"
+  },
+  "appSignOutDescription": {
+    "message": "این صفحه دوباره گذرواژه یا توکن دسترسی را می‌خواهد."
   },
   "watchPauseTitle": {
     "message": "توقف روزانه تماشا"
