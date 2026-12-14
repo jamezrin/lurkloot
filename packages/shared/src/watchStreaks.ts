@@ -6,6 +6,7 @@ import type {
   WatchStreakEntry,
   WatchStreakList,
 } from "./models";
+import { isChannelBlocked } from "./blockedChannels";
 
 // Which channels' watch streaks Lurkloot keeps (#1272). The engine, the popup
 // and the CLI all ask here, so a flame always shows what the engine will do.
@@ -19,6 +20,8 @@ export interface WatchStreakChoice {
   // Channels the user turned off by hand. Wins over the list above.
   watchStreakIgnoredChannels: readonly string[];
   watchlistChannels: readonly string[];
+  // The platform's blocked channels. Wins over everything above.
+  excludedChannels?: readonly string[];
 }
 
 const normalized = (login: string) => login.trim().toLowerCase();
@@ -28,6 +31,7 @@ const normalized = (login: string) => login.trim().toLowerCase();
 export function keepsWatchStreak(choice: WatchStreakChoice, login: string): boolean {
   const channel = normalized(login);
   if (!channel || choice.watchStreakIgnoredChannels.includes(channel)) return false;
+  if (isChannelBlocked(choice.excludedChannels, channel)) return false;
   if (choice.watchStreakChannels.includes(channel)) return true;
   if (choice.watchStreakDefault === "all") return true;
   return choice.watchStreakDefault === "watchlist" && choice.watchlistChannels.includes(channel);
@@ -84,7 +88,11 @@ export interface WatchStreakRow {
   // The platform's own count. 0 for a Watchlist channel without a streak.
   count: number;
   kept: boolean;
+  // On the platform's blocked channels, so never kept whatever its flame says.
+  blocked: boolean;
   status: WatchStreakRowStatus;
+  // Whether the account follows the channel. Unset while unknown.
+  followed?: boolean;
 }
 
 // The account's streaks and the Watchlist channels without one: the ones being
@@ -121,7 +129,7 @@ export function watchStreakRows(
         && attempt?.outcome === "pending"
         && now - Date.parse(attempt.lastSentAt ?? "") < WATCH_STREAK_KEEPING_MS;
       const kept = keepsWatchStreak(choice, entry.login);
-      const { login, displayName, imageUrl, count } = entry;
+      const { login, displayName, imageUrl, count, followed } = entry;
       return {
         row: {
           login,
@@ -129,7 +137,9 @@ export function watchStreakRows(
           ...(imageUrl ? { imageUrl } : {}),
           count,
           kept,
+          blocked: isChannelBlocked(choice.excludedChannels, login),
           status: rowStatus(entry, attempt, kept && sending),
+          ...(followed !== undefined ? { followed } : {}),
         },
         rank: sending ? 0 : entry.due && entry.stream ? 1 : 2,
       };
@@ -147,4 +157,26 @@ function rowStatus(
   if (keeping) return "keeping";
   if (attempt?.outcome === "not_confirmed") return "not_confirmed";
   return entry.stream ? "due" : "offline";
+}
+
+// How the Streaks tab shows its rows. A view choice kept with the UI's own
+// preferences, never a setting: it changes nothing the engine does.
+export type WatchStreakSort = "due" | "count";
+export const WATCH_STREAK_SORTS: readonly WatchStreakSort[] = ["due", "count"];
+
+export interface WatchStreakView {
+  // Only channels the account follows. A channel not known to be followed is
+  // left out.
+  followedOnly?: boolean;
+  // "due" keeps the order of watchStreakRows; "count" is the highest first.
+  sort?: WatchStreakSort;
+}
+
+export function viewWatchStreakRows(
+  rows: readonly WatchStreakRow[],
+  { followedOnly = false, sort = "due" }: WatchStreakView,
+): WatchStreakRow[] {
+  const shown = followedOnly ? rows.filter(({ followed }) => followed === true) : [...rows];
+  // Stable, so equal counts keep their order from watchStreakRows.
+  return sort === "count" ? shown.sort((left, right) => right.count - left.count) : shown;
 }

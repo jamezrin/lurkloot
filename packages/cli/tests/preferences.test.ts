@@ -40,6 +40,10 @@ it("stores logical values and serializes object patches across clients", async (
 });
 
 it.each([
+  { watchStreakView: { followedOnly: "yes" } },
+  { watchStreakView: { sort: "name" } },
+  { watchStreakView: { other: true } },
+  { watchStreakView: "count" },
   { sidebar: "banana" },
   { platform: '"kick"' },
   { language: "unknown" },
@@ -73,4 +77,18 @@ it("retains future theme fields without exposing them or blocking edits", async 
   expect(await store.read()).toEqual({ appearance: { mode: "dark" } });
   await store.save({ appearance: { dark: "vice-city" } });
   expect(store.disk().appearance).toEqual({ mode: "dark", future: "keep", dark: "vice-city" });
+});
+
+it("keeps the Streaks tab's view, merging each field across clients", async () => {
+  const store = fixture({ version: 1, watchStreakView: { sort: "due", future: 3 } });
+  expect(await store.read()).toEqual({ watchStreakView: { sort: "due" } });
+  await Promise.all([
+    store.save({ watchStreakView: { followedOnly: true } }),
+    store.save({ watchStreakView: { sort: "count" } }),
+  ]);
+  expect(store.disk()).toEqual({
+    version: 1,
+    watchStreakView: { followedOnly: true, sort: "count", future: 3 },
+  });
+  expect(await store.read()).toEqual({ watchStreakView: { followedOnly: true, sort: "count" } });
 });

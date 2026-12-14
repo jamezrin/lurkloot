@@ -36,6 +36,7 @@
     "./watchCreditSlots": "./src/core/watchCreditSlots.ts",
     "./watchStreaks": "./src/core/watchStreaks.ts",
     "./removedCampaigns": "./src/core/removedCampaigns.ts",
+    "./obtainedRewards": "./src/core/obtainedRewards.ts",
     "./adapter": "./src/platforms/adapter.ts",
     "./twitch": "./src/platforms/twitch/index.ts",
     "./twitch/channelPointsPush": "./src/platforms/twitch/channelPointsPush.ts",

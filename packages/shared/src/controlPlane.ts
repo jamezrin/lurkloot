@@ -37,7 +37,25 @@ export type ControlPlaneErrorCode =
   | "invalid_redirect"
   | "login_rejected"
   | "login_cancelled"
-  | "upstream_unavailable";
+  | "upstream_unavailable"
+  // The app's own sign-in (password and session cookie).
+  | "wrong_password"
+  | "too_many_attempts"
+  | "password_not_set"
+  | "password_already_set"
+  | "invalid_password";
+
+/** How the app's page lets a browser in: a password it signs in with once,
+ * or the access token pasted into each tab. */
+export type WebLoginMethod = "password" | "token";
+
+/** `GET /v1/login`: whether the app has its own sign-in, the method chosen
+ * (null before anyone chose), and whether this request is already let in. */
+export interface WebLoginStatus {
+  available: boolean;
+  method: WebLoginMethod | null;
+  signedIn: boolean;
+}
 
 /** The body of every refused request. */
 export interface ControlPlaneErrorBody {

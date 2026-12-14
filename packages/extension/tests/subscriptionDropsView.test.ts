@@ -774,3 +774,49 @@ describe("the exclude button on a campaign with nothing to watch", () => {
     expect(match?.[1]).toContain("campaignCategoryBlocked");
   });
 });
+
+describe("a campaign finished by its Rewards to farm", () => {
+  // A claimed badge beside a subscriber item the filter skips.
+  const source = campaign("partly-claimed", [
+    reward({
+      id: "badge",
+      benefits: [{ type: "badge" }],
+      requiredMinutes: 60,
+      watchedMinutes: 60,
+      requirement: "watch",
+      isWatchBased: true,
+      status: "claimed",
+    }),
+    reward({ id: "sub", requirement: "subscription", requiredSubs: 1 }),
+  ]);
+  const withOption = (on: boolean) => {
+    const base = mergeSettings(undefined);
+    return {
+      ...base,
+      completedByRewardFilter: on,
+      platform: {
+        ...base.platform,
+        twitch: {
+          ...base.platform.twitch,
+          rewardFilter: { ...defaultRewardFilter("twitch"), subscriptions: "skip" as const },
+        },
+      },
+    };
+  };
+  const view = (on: boolean) =>
+    campaignViewFromCampaign(source, idleSession, false, {
+      skipUnfinishableRewards: true,
+      deadlineSafetyMarginMinutes: 0,
+      settings: withOption(on),
+    });
+
+  it("reads finished, in Completed, while the option is on", () => {
+    expect(view(true)).toMatchObject({ section: "completed", lifecycle: "finished" });
+  });
+
+  it("stays a skipped campaign with no lifecycle while it is off", () => {
+    const off = view(false);
+    expect(off.section).toBe("skipped");
+    expect(off.lifecycle).toBeUndefined();
+  });
+});

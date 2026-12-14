@@ -589,6 +589,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
           accountId: "1",
           checkedAt: new Date(now - 90_000).toISOString(),
           fetchedAt: new Date(now - 90_000).toISOString(),
+          followsCheckedAt: new Date(now - 90_000).toISOString(),
           entries: [
             {
               channelId: "1001",
@@ -596,6 +597,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
               displayName: "RivalsPilot",
               count: 74,
               due: true,
+              followed: true,
               stream: { broadcastId: "9001" },
             },
             {
@@ -604,6 +606,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
               displayName: "LootForge",
               count: 9,
               due: false,
+              followed: false,
             },
             {
               channelId: "1003",
@@ -611,6 +614,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
               displayName: "StarboundKat",
               count: 31,
               due: true,
+              followed: true,
               stream: { broadcastId: "9003" },
             },
             {
@@ -619,6 +623,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
               displayName: "PixelForgeLive",
               count: 5,
               due: true,
+              followed: true,
             },
           ],
         },

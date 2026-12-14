@@ -27,6 +27,9 @@ import { createAuthApi } from "./auth";
 import { describeMessageError, isConnectionFailure } from "./errors";
 import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
+import { SignInDialog, signInSettingsGroup } from "./signIn";
+import { createWebLoginApi, type WebLoginApi } from "./webLogin";
+import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
 
 type Phase =
   | { kind: "connecting" }
@@ -48,20 +51,35 @@ function openExternal(url: string): void {
   });
 }
 
+const defaultWebLogin = createWebLoginApi();
+const reloadPage = () => window.location.reload();
+
 export function App({
   client,
   subscribeTokenRequests,
   initialCatalogs,
   preferences: localPreferences,
   uiLanguage,
+  webLogin = defaultWebLogin,
+  onSignOut = reloadPage,
+  onReload = reloadPage,
 }: {
   client: ControlPlaneClient;
   subscribeTokenRequests(listener: (request: TokenRequest | null) => void): () => void;
   initialCatalogs: AppCatalogs;
   preferences: AppPreferences;
   uiLanguage: string;
+  // The page's own sign-in (password and session cookie).
+  webLogin?: WebLoginApi;
+  // Ends this browser's sign-in: the cookie, and a token it was given.
+  onSignOut?: () => void;
+  // Starts the page over, as after switching the sign-in to the token.
+  onReload?: () => void;
 }): React.ReactElement {
   const [catalogs, setCatalogs] = useState(initialCatalogs);
+  // The desktop app's window, which its launch token lets in: it keeps the
+  // token prompt and never offers the page's own password.
+  const inDesktop = DESKTOP_HOST_PROPERTY in window;
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
   const [tokenRequest, setTokenRequest] = useState<TokenRequest | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
@@ -72,6 +90,8 @@ export function App({
   const tRef = useRef(t);
   tRef.current = t;
   const api = useMemo(() => createAuthApi(client), [client]);
+  // The page's own sign-in, for its settings. Never read in the desktop app.
+  const [signIn, setSignIn] = useState<WebLoginStatus | undefined>();
 
   useEffect(() => subscribeTokenRequests(setTokenRequest), [subscribeTokenRequests]);
   // The desktop app says when an update is ready (#1028); nothing else does.
@@ -117,6 +137,18 @@ export function App({
   useEffect(() => {
     void connect();
   }, [connect]);
+
+  const ready = phase.kind === "ready";
+  useEffect(() => {
+    if (!ready || inDesktop) return;
+    let current = true;
+    void webLogin.status().then((next) => {
+      if (current) setSignIn(next);
+    });
+    return () => {
+      current = false;
+    };
+  }, [ready, inDesktop, webLogin]);
 
   useEffect(() => {
     if (!notice) return;
@@ -208,8 +240,22 @@ export function App({
       accountsView: "accounts",
       combineDropViews: true,
       initialSidebar,
+      ...(signIn?.available
+        ? {
+            settingsGroups: [
+              signInSettingsGroup({
+                status: signIn,
+                client,
+                onStatusChange: setSignIn,
+                webLogin,
+                onSignOut,
+                onReload,
+              }),
+            ],
+          }
+        : {}),
     }),
-    [api, initialSidebar],
+    [api, client, initialSidebar, onReload, onSignOut, signIn, webLogin],
   );
 
   return (
@@ -256,7 +302,9 @@ export function App({
           {update ? <UpdateBar update={update} t={t} /> : null}
         </div>
       ) : null}
-      {tokenRequest ? <TokenDialog request={tokenRequest} t={t} /> : null}
+      {tokenRequest ? (
+        <SignInDialog request={tokenRequest} api={webLogin} t={t} tokenOnly={inDesktop} />
+      ) : null}
     </div>
   );
 }
@@ -324,75 +372,5 @@ function BootScreen({
         </button>
       </div>
     </main>
-  );
-}
-
-/** Asks for serve's access token once a request comes back 401. The token is
- * a password-style field that is never echoed back; the client keeps it in
- * sessionStorage. There is no way to dismiss it: nothing works without it. */
-function TokenDialog({
-  request,
-  t,
-}: {
-  request: TokenRequest;
-  t: AppCatalogs["t"];
-}): React.ReactElement {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal?.();
-    inputRef.current?.focus();
-  }, []);
-  return (
-    <dialog
-      ref={dialogRef}
-      data-token-dialog
-      aria-labelledby="token-dialog-title"
-      onCancel={(event) => event.preventDefault()}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-zinc-200 bg-white p-5 text-zinc-800 shadow-2xl backdrop:bg-black/50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
-    >
-      <form
-        method="dialog"
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = inputRef.current?.value.trim();
-          if (!value) return;
-          if (inputRef.current) inputRef.current.value = "";
-          request.submit(value);
-        }}
-      >
-        <h2 id="token-dialog-title" className="font-display text-base font-bold">
-          {t("appTokenTitle")}
-        </h2>
-        <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
-          {t("appTokenBody")}
-        </p>
-        {request.reason === "rejected" ? (
-          <p role="alert" className="text-label text-amber-700 dark:text-amber-400">
-            {t("appTokenRejected")}
-          </p>
-        ) : null}
-        <input
-          ref={inputRef}
-          data-token-input
-          type="password"
-          autoComplete="off"
-          aria-label={t("appTokenLabel")}
-          placeholder={t("appTokenLabel")}
-          className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-950"
-        />
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            data-token-submit
-            className="rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
-          >
-            {t("appTokenSubmit")}
-          </button>
-        </div>
-      </form>
-    </dialog>
   );
 }

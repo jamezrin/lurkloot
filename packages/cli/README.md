@@ -150,7 +150,7 @@ warning per command; use the global `--log debug|info|warn|error` option instead
 option is its sole event filter.
 
 Supported `settings` keys: `autoClaim`, `priorityMode`,
-`preferKnownChannels`, `offlineRetryLimit`, `pollIntervalMinutes`,
+`preferKnownChannels`, `completedByRewardFilter`, `offlineRetryLimit`, `pollIntervalMinutes`,
 `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
 `enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
 `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
@@ -198,8 +198,9 @@ each platform. Twitch defaults to
 Kick defaults to `["drops", "watchlist"]`. Reorder the array to prefer a
 source, including while already watching. Unknown, duplicate and wrong-platform
 entries are discarded; missing sources append in their default order. Idle
-Watchlist keeps its own channel order. Excluded drop channels also apply to
-supplemental providers; explicitly listed Watchlist channels remain allowed.
+Watchlist keeps its own channel order. `excludedChannels` (Blocked channels in
+the app) apply to every source: Drops, supplemental providers, the Watchlist
+and watch streaks. A blocked channel is never watched.
 
 The deprecated `idleWatchlistFallbackOnly` field remains accepted for existing
 configs. When a platform has no explicit priority and that field is `false`, it
@@ -616,8 +617,14 @@ pnpm cli serve                # App and control plane at http://127.0.0.1:8420/
 ```
 
 The app talks to the [control plane](#control-plane-serve) on the same origin.
-If `LURKLOOT_SERVE_TOKEN` is set, it asks for the token once and keeps it for
-that browser tab only. Settings changed in the app are saved to `config.json`.
+If `LURKLOOT_SERVE_TOKEN` is set, the first visit chooses how the app signs in,
+for every browser: with a password (the token is asked for once to set it, then
+a browser stays signed in, with no time limit, until it signs out), or with the
+token alone, pasted into each tab as before. Settings → Sign-in for this page
+changes the choice and the password; changing the password signs out every
+other browser. The choice and a scrypt hash of the password are kept in
+`web-login.json` in the auth directory. The token keeps working as a bearer
+token for scripts and replaces a forgotten password. Settings changed in the app are saved to `config.json`.
 
 With Docker, [`compose.yaml`](compose.yaml) runs `serve` from the published image:
 

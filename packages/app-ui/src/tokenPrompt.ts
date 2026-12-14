@@ -2,7 +2,8 @@ import type { TokenPrompt } from "./api";
 
 export interface TokenRequest {
   reason: "required" | "rejected";
-  submit(token: string): void;
+  // A token to send from now on, or none once a session cookie was set.
+  submit(result: { token?: string }): void;
 }
 
 /** Connects the API client's token prompt to the React dialog. The client
@@ -19,13 +20,13 @@ export function createTokenPromptBridge(): {
   };
   return {
     prompt: (reason) =>
-      new Promise<string | null>((resolve) => {
+      new Promise<{ token?: string } | null>((resolve) => {
         current = {
           reason,
-          submit: (token) => {
+          submit: (result) => {
             current = null;
             publish();
-            resolve(token);
+            resolve(result);
           },
         };
         publish();

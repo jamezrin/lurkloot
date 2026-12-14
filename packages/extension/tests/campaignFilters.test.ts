@@ -488,3 +488,113 @@ describe("campaignSection keeps reward-timing rejections in Skipped", () => {
     expect(section(c)).toBe("queue");
   });
 });
+
+describe("completedByRewardFilter lists a campaign done by the Rewards to farm", () => {
+  // The reported shape: a badge earned by watching and an item that needs a
+  // subscription, with Rewards to farm set to skip subscriptions. Once the
+  // badge is claimed nothing the user farms is left, but the item keeps the
+  // campaign out of Completed for good.
+  const badge = {
+    id: "badge",
+    name: "Badge",
+    benefits: [{ type: "badge" as const }],
+    requiredMinutes: 60,
+    requirement: "watch" as const,
+    isWatchBased: true,
+    watchedMinutes: 60,
+    status: "claimed" as const,
+  };
+  const subscriberItem = {
+    id: "sub-item",
+    name: "Subscriber item",
+    benefits: [{ type: "item" as const }],
+    requiredMinutes: 0,
+    requirement: "subscription" as const,
+    requiredSubs: 1,
+    watchedMinutes: 0,
+    status: "locked" as const,
+  };
+  const SKIP_SUBS_ALL_KINDS: RewardFilter = {
+    kinds: ["item", "badge", "emote"],
+    subscriptions: "skip",
+    pinnedKinds: ["item", "badge", "emote"],
+    favouriteKinds: ["item", "badge", "emote"],
+  };
+  const partlyClaimed = (overrides: Partial<DropCampaign> = {}) =>
+    campaign({ platform: "twitch", rewards: [badge, subscriberItem], ...overrides });
+  const withOption = (
+    on: boolean,
+    overrides: Parameters<typeof settings>[0] = { rewardFilter: SKIP_SUBS_ALL_KINDS },
+  ): ExtensionSettings => ({ ...settings(overrides), completedByRewardFilter: on });
+
+  it("is off by default", () => {
+    expect(mergeSettings(undefined).completedByRewardFilter).toBe(false);
+  });
+
+  it("leaves a partly claimed campaign out of Completed while off", () => {
+    expect(campaignSection(partlyClaimed(), withOption(false))).toBe("skipped");
+    expect(
+      campaignSection(partlyClaimed({ endsAt: "2026-01-01T00:00:00.000Z" }), withOption(false)),
+    ).toBe("expired");
+  });
+
+  it("lists it under Completed while on, running or ended", () => {
+    expect(campaignSection(partlyClaimed(), withOption(true))).toBe("completed");
+    expect(
+      campaignSection(partlyClaimed({ endsAt: "2026-01-01T00:00:00.000Z" }), withOption(true)),
+    ).toBe("completed");
+  });
+
+  it("does not list it while a reward the user farms is still unclaimed", () => {
+    // Subscriptions included: the subscriber item is one the user farms.
+    const includeSubs = withOption(true, {
+      rewardFilter: { ...SKIP_SUBS_ALL_KINDS, subscriptions: "include" },
+    });
+    expect(campaignSection(partlyClaimed(), includeSubs)).toBe("skipped");
+    // The badge is still being earned.
+    const earning = partlyClaimed({
+      rewards: [{ ...badge, watchedMinutes: 10, status: "locked" }, subscriberItem],
+    });
+    expect(campaignSection(earning, withOption(true))).toBe("queue");
+  });
+
+  it("does not list a campaign none of whose rewards the user farms", () => {
+    const badgesOnly: RewardFilter = {
+      kinds: ["badge"],
+      subscriptions: "include",
+      pinnedKinds: ["badge"],
+      favouriteKinds: ["badge"],
+    };
+    const itemOnly = campaign({
+      platform: "twitch",
+      rewards: [{ ...subscriberItem, id: "item", requirement: "watch", requiredSubs: 0 }],
+    });
+    expect(campaignSection(itemOnly, withOption(true, { rewardFilter: badgesOnly }))).not.toBe(
+      "completed",
+    );
+  });
+
+  it("counts a subscription reward the user marked as obtained", () => {
+    const marked = partlyClaimed({
+      rewards: [badge, { ...subscriberItem, subscriptionMarked: true }],
+    });
+    const includeSubs = withOption(true, {
+      rewardFilter: { ...SKIP_SUBS_ALL_KINDS, subscriptions: "include" },
+    });
+    expect(campaignSection(marked, includeSubs)).toBe("completed");
+  });
+
+  it("never moves a campaign the engine would farm out of the queue", () => {
+    const on = withOption(true);
+    for (const c of [
+      campaign(),
+      partlyClaimed({ rewards: [{ ...badge, watchedMinutes: 10, status: "locked" }] }),
+      partlyClaimed({
+        rewards: [badge, { ...badge, id: "second-badge", watchedMinutes: 0, status: "locked" }],
+      }),
+    ]) {
+      expect(campaignFarmable(c, on)).toBe(true);
+      expect(campaignSection(c, on)).toBe("queue");
+    }
+  });
+});
