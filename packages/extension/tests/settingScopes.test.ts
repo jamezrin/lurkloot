@@ -101,6 +101,7 @@ describe("setting scopes", () => {
   it("adds no keys the patch lacks", () => {
     const split = splitSettingsPatch({ autoClaim: true });
     expect("platform" in split).toBe(false);
+    expect("platform" in splitSettingsPatch({ platform: undefined })).toBe(false);
     expect(split.all).toEqual({});
     expect(Object.keys(splitSettingsPatch({}))).toEqual(["account", "all"]);
   });

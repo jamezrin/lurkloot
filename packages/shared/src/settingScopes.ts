@@ -84,7 +84,7 @@ export function splitSettingsPatch(patch: SettingsPatch): {
   };
   for (const [key, value] of Object.entries(patch)) {
     if (key === "platform") {
-      result.platform = value as SettingsPatch["platform"];
+      if (value !== undefined) result.platform = value as SettingsPatch["platform"];
     } else if (
       Object.hasOwn(SETTING_SCOPES, key)
       && SETTING_SCOPES[key as keyof typeof SETTING_SCOPES] === "account"
