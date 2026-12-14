@@ -2957,8 +2957,10 @@ with the next list, and nothing is said. One row is open at a time, kept by id, 
 half-done sign-in is never put to the account that takes its place in the list. A sign-in is asked for by
 `credential.source` (the local store) and not by auth health alone, which is stale for an account that is
 off. For the same reason the refusal of a sign-in that was replaced on the page stops counting until a later
-check (`accountSeen`). **Pause all** and **Resume all** wait for as long as serve takes, also while the page
-is closed (`switchAll`). A platform with no account shows the same ways to sign in (`SignInMethods`),
+check (`accountSeen`). What can end after the page was closed is kept by `src/auth.ts`, not by the page:
+**Pause all** and **Resume all** with the accounts they could not change (`switchedAll`), the removed
+accounts with data left behind (`leftovers`), and the device logins started or cancelled here, which a
+list asked for before that does not undo. A failure stays until it is dismissed or no longer holds. A platform with no account shows the same ways to sign in (`SignInMethods`),
 which then add one. `packages/app-ui/tests/accounts.test.tsx` and `auth.test.ts` guard this. The adapter keeps UI-only preferences in
 browser `localStorage` or the selected runtime store and takes `languageOverride` out of every settings save, putting it back on every
 snapshot. The pasted Twitch address lives only in an uncontrolled input that is cleared before the
