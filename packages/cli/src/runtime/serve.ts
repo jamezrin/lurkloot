@@ -12,7 +12,8 @@ import { createAccountsConfigStore, describeConversion } from "../settingsStore"
 import { accountRoutes, type AccountRoutesOptions } from "./accountRoutes";
 import { defaultAppRoot } from "./appAssets";
 import { startControlPlane, type ControlPlane, type ServeBinding } from "./controlPlane";
-import { createAuthFlows, createAuthRoutes, type AuthFlowsOptions } from "./controlPlaneAuth";
+import { createAuthFlows, type AuthFlowsOptions } from "./authFlows";
+import { createAuthRoutes } from "./controlPlaneAuth";
 import { preferenceRoutes } from "./preferences";
 import { runLoop, type FarmingHost, type RunOptions } from "./run";
 import type { Supervisor } from "./supervisor";
