@@ -698,6 +698,7 @@ function fakeHeartbeatWatcher(
 }
 
 interface HeartbeatDriverHarnessOptions {
+  campaignSearchBackoffs?: SchedulerState["campaignSearchBackoffs"];
   selectCandidates?: PlatformAdapter["selectCandidateChannel"];
   listCandidates?: PlatformAdapter["listCandidateChannels"];
   checkAuthHealth?: PlatformAdapter["checkAuthHealth"];
@@ -737,6 +738,7 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
   // these jobs commit. File I/O would require a separate completion barrier.
   let state: SchedulerState = {
     ...structuredClone(DEFAULT_STATE),
+    campaignSearchBackoffs: options.campaignSearchBackoffs,
     authHealth: {
       ...DEFAULT_STATE.authHealth,
       twitch: HEALTHY,
@@ -842,37 +844,49 @@ describe("runLoop heartbeat driver", () => {
     vi.setSystemTime(HEARTBEAT_TEST_START);
   });
 
-  it("starts the pinned watch and sends heartbeats while lower-ranked discovery is blocked", async () => {
-    const slow = deferred<ChannelCandidate[]>();
-    const calls: string[] = [];
-    const { running, readState, watcher } = await startHeartbeatDriver({
-      twitchSettings: { campaignPins: ["pinned"] },
-      selectCandidates: async (channels) => ({ channel: channels[0], checked: channels.length }),
-      refreshCampaigns: async () => [
-        HEARTBEAT_TEST_CAMPAIGN,
-        { ...HEARTBEAT_TEST_CAMPAIGN, id: "pinned" },
-      ],
-      listCandidates: async ({ id }) => {
-        calls.push(id);
-        return id === "pinned" ? [HEARTBEAT_TEST_CHANNEL] : slow.promise;
-      },
-    });
-    try {
-      expect(calls).toEqual(["pinned", HEARTBEAT_TEST_CAMPAIGN.id]);
-      expect(readState().sessions.twitch.campaignId).toBe("pinned");
-      expect(readState().campaigns.twitch).toHaveLength(2);
-      expect(watcher.start).toHaveBeenCalledOnce();
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(watcher.tick).toHaveBeenCalledOnce();
-      slow.resolve([]);
-      await vi.advanceTimersByTimeAsync(0);
-      expect(watcher.start).toHaveBeenCalledOnce();
-    } finally {
-      slow.resolve([]);
-      process.emit("SIGTERM");
-      await running;
-    }
-  });
+  it.each([false, true])(
+    "starts the pinned watch before lower-ranked discovery finishes (saved backoff: %s)",
+    async (saved) => {
+      const slow = deferred<ChannelCandidate[]>();
+      const calls: string[] = [];
+      const { running, readState, watcher } = await startHeartbeatDriver({
+        campaignSearchBackoffs: saved
+          ? {
+              twitch: {
+                campaignId: "pinned",
+                retryAt: new Date(Date.now() + 300_000).toISOString(),
+                fingerprint: "old",
+              },
+            }
+          : undefined,
+        twitchSettings: { campaignPins: ["pinned"] },
+        selectCandidates: async (channels) => ({ channel: channels[0], checked: channels.length }),
+        refreshCampaigns: async () => [
+          HEARTBEAT_TEST_CAMPAIGN,
+          { ...HEARTBEAT_TEST_CAMPAIGN, id: "pinned" },
+        ],
+        listCandidates: async ({ id }) => {
+          calls.push(id);
+          return id === "pinned" ? [HEARTBEAT_TEST_CHANNEL] : slow.promise;
+        },
+      });
+      try {
+        expect(calls).toEqual(["pinned", HEARTBEAT_TEST_CAMPAIGN.id]);
+        expect(readState().sessions.twitch.campaignId).toBe("pinned");
+        expect(readState().campaigns.twitch).toHaveLength(2);
+        expect(watcher.start).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(watcher.tick).toHaveBeenCalledOnce();
+        slow.resolve([]);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(watcher.start).toHaveBeenCalledOnce();
+      } finally {
+        slow.resolve([]);
+        process.emit("SIGTERM");
+        await running;
+      }
+    },
+  );
 
   it("passes over an offline pin and keeps the first live watch if later discovery fails", async () => {
     const calls: string[] = [];

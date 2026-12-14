@@ -384,7 +384,6 @@ export function createTickRun<S extends EngineSettings>(
       && trigger === "alarm"
       && !discoverySnapshot(first).snapshot
       && !currentState.sessions[first].channel
-      && !currentState.campaignSearchBackoffs?.[first]
       && settings.platform[first].watchSourcePriority[0] === "drops"
     ) {
       const generation = selectionGeneration(first);
@@ -394,6 +393,7 @@ export function createTickRun<S extends EngineSettings>(
         const selection = await selectWatchTargetFromSnapshot({
           snapshot,
           previous: currentState.sessions[first],
+          previousBackoff: currentState.campaignSearchBackoffs?.[first],
           previousCampaigns: rememberedClaims(currentState, first),
           settings,
           signal,
