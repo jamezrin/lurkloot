@@ -2678,14 +2678,20 @@
   "accountRemoveConfirm": {
     "message": "Removes $1 from Lurkloot with its sign-in, settings and history. This cannot be undone."
   },
+  "accountRemoveIncomplete": {
+    "message": "$1 was removed and is signed out of Lurkloot, but some of its data could not be deleted. Lurkloot's log says what is left."
+  },
   "accountRejectedDetail": {
     "message": "$1 no longer accepts this sign-in, so this account has stopped farming. Its settings and history are kept."
   },
   "accountRepeatsDetail": {
-    "message": "This is the same user as $1, which is farming already, so this one does not farm. You can remove it."
+    "message": "This is the same user as $1, so this one does not farm. You can remove it."
   },
   "accountOtherUser": {
     "message": "You signed in as $1, which is not this account. Nothing was changed."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "You signed in as someone else, not as this account. Nothing was changed."
   },
   "accountUnknownUser": {
     "message": "Lurkloot could not check who signed in, so nothing was changed. Try again."

@@ -445,6 +445,41 @@ describe("signing in to an account", () => {
     expect(requests(client)[0]).toBe("POST /v1/accounts/twitch-2/sign-in/device-login");
   });
 
+  it("says that it was somebody else when the platform does not say who", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const client = fixtureClient();
+    const { request } = client;
+    const error = { message: "x" };
+    client.request = (async (method: "GET" | "POST", path: string, body?: unknown) => {
+      if (path.endsWith("/browser-login") && method === "POST")
+        throw new ControlPlaneError(409, "other_user", "x");
+      const answer = await request<{ deviceLogin?: DeviceLoginView }>(method, path, body);
+      return path.endsWith("/device-login") && method === "GET"
+        ? {
+            deviceLogin: {
+              ...answer.deviceLogin,
+              status: "failed",
+              errorCode: "other_user",
+              error,
+            },
+          }
+        : answer;
+    }) as Client["request"];
+    await mountPage({ client });
+    await signInTo("twitch-2");
+    const said = () =>
+      [...rowOf("twitch-2")!.querySelectorAll('[data-account-notice="error"]')].map(
+        ({ textContent }) => textContent,
+      );
+    await paste(rowOf("twitch-2")!, "as_somebody");
+    await vi.waitFor(() => expect(said()).toEqual(["accountOtherUserUnnamed"]));
+    await click(within("twitch-2", "[data-device-login-start]"));
+    await act(() => vi.advanceTimersByTimeAsync(DEVICE_LOGIN_POLL_MS));
+    await vi.waitFor(() =>
+      expect(said()).toEqual(["accountOtherUserUnnamed", "accountOtherUserUnnamed"]),
+    );
+  });
+
   it("is never carried over to another account", async () => {
     await fixtureClient().request("POST", "/v1/accounts/kick/logout", {});
     const { api, client } = await mountPage();
@@ -537,6 +572,61 @@ describe("signing in to an account", () => {
   });
 });
 
+describe("a device login whose row was closed", () => {
+  it("shows the code of a start that was answered after the row was opened again", async () => {
+    const client = fixtureClient();
+    const { request } = client;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    client.request = (async (method: "GET" | "POST", path: string, body?: unknown) => {
+      const answer = await request(method, path, body);
+      if (method === "POST" && path.endsWith("/device-login")) await held;
+      return answer;
+    }) as Client["request"];
+    await mountPage({ client });
+    await signInTo("twitch-2");
+    await click(within("twitch-2", "[data-device-login-start]"));
+    await openRow("twitch-2");
+    await signInTo("twitch-2");
+    expect(within("twitch-2", "[data-device-login-code]")).toBeNull();
+    await act(async () => release());
+    await vi.waitFor(() =>
+      expect(within("twitch-2", "[data-device-login-code]")?.textContent).toBe("WDJB-MJHT"),
+    );
+    await click(within("twitch-2", "[data-device-login-cancel]"));
+    await vi.waitFor(() =>
+      expect(
+        within("twitch-2", "[data-device-login]")?.getAttribute("data-device-login-status"),
+      ).toBe("cancelled"),
+    );
+    const { accounts } = await fixtureClient().request<AccountsAnswer>("GET", "/v1/accounts");
+    expect(accounts.find(({ id }) => id === "twitch-2")?.deviceLogin?.status).toBe("cancelled");
+  });
+
+  it("shows one that another window started, but never one cancelled here", async () => {
+    const { api } = await mountPage();
+    const elsewhere = fixtureClient();
+    const path = "/v1/accounts/twitch-2/sign-in/device-login";
+    const reread = () => act(async () => void (await api.accounts()));
+    await signInTo("twitch-2");
+    await elsewhere.request("POST", path, {});
+    await reread();
+    expect(within("twitch-2", "[data-device-login-code]")).not.toBeNull();
+    const before = structuredClone(api.latest());
+    await click(within("twitch-2", "[data-device-login-cancel]"));
+    await vi.waitFor(() => expect(within("twitch-2", "[data-device-login-start]")).not.toBeNull());
+    // An answer from before the cancel.
+    await act(async () => {
+      const list = vi.spyOn(api, "latest").mockReturnValue(before);
+      await api.accounts();
+      list.mockRestore();
+    });
+    expect(within("twitch-2", "[data-device-login-code]")).toBeNull();
+    await reread();
+    expect(within("twitch-2", "[data-device-login-code]")).toBeNull();
+  });
+});
+
 describe("signing out", () => {
   it("keeps the row, which then asks to sign in", async () => {
     const { client, api } = await mountPage();
@@ -604,6 +694,118 @@ describe("removing an account", () => {
     expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
+  const leavingData = () => {
+    const client = fixtureClient();
+    const { request } = client;
+    client.request = (async (method: "DELETE", path: string, body?: unknown) => {
+      const answer = await request<object>(method, path, body);
+      return method === "DELETE" ? { ...answer, incomplete: true } : answer;
+    }) as Client["request"];
+    return client;
+  };
+
+  it("says when some of its data is left, also once the row is gone", async () => {
+    const { container, api } = await mountPage({ client: leavingData() });
+    await ask("kick");
+    await click(confirm("kick")!.querySelector("[data-account-remove-yes]"));
+    await vi.waitFor(() => expect(rows()).toEqual(["twitch", "twitch-2"]));
+    const left = () => container.querySelector("[data-accounts-left]");
+    expect(left()?.textContent).toBe("accountRemoveIncomplete:fixture_viewer");
+    expect(left()?.getAttribute("role")).toBe("alert");
+    await act(async () => void (await api.accounts()));
+    expect(left()).not.toBeNull();
+    await click(left()!.querySelector("[data-dismiss]"));
+    expect(left()).toBeNull();
+  });
+
+  describe("keeps the keyboard's place", () => {
+    const disclosure = (id: string) => within(id, "[data-account-open]");
+    const removeElsewhere = async (api: AuthApi, id: string) => {
+      await fixtureClient().request("DELETE", `/v1/accounts/${id}`);
+      await act(async () => void (await api.accounts()));
+    };
+    const removeHere = async (id: string) => {
+      await ask(id);
+      const yes = confirm(id)!.querySelector<HTMLElement>("[data-account-remove-yes]")!;
+      yes.focus();
+      await click(yes);
+      await vi.waitFor(() => expect(rowOf(id)).toBeNull());
+    };
+
+    it("goes back to the row when the question is cancelled", async () => {
+      await mountPage();
+      await ask("twitch");
+      const cancel = confirm("twitch")!.querySelector("[data-account-remove-cancel]");
+      expect(document.activeElement).toBe(cancel);
+      await click(cancel);
+      expect(document.activeElement).toBe(disclosure("twitch"));
+    });
+
+    it("moves to the next row of an account removed here, or else to the one before", async () => {
+      const client = fixtureClient();
+      await client.request("POST", "/v1/accounts/sign-in/twitch/browser-login", {
+        address: "https://www.twitch.tv/#access_token=as_third",
+      });
+      await mountPage();
+      expect(rows()).toEqual(["twitch", "twitch-2", "twitch-3", "kick"]);
+      await removeHere("twitch-3");
+      expect(document.activeElement).toBe(disclosure("twitch-2"));
+      await removeHere("twitch");
+      expect(document.activeElement).toBe(disclosure("twitch-2"));
+    });
+
+    it("moves on also when the browser took it from the button that is at work", async () => {
+      const client = fixtureClient();
+      const { request } = client;
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      client.request = (async (method: "DELETE", path: string, body?: unknown) => {
+        if (method === "DELETE") await held;
+        return request(method, path, body);
+      }) as Client["request"];
+      await mountPage({ client });
+      await ask("twitch");
+      const yes = confirm("twitch")!.querySelector<HTMLButtonElement>("[data-account-remove-yes]")!;
+      yes.focus();
+      await click(yes);
+      expect(yes.disabled).toBe(true);
+      // As Chrome does with a disabled button.
+      yes.disabled = false;
+      yes.blur();
+      yes.disabled = true;
+      expect(document.activeElement).toBe(document.body);
+      await act(async () => release());
+      await vi.waitFor(() => expect(rowOf("twitch")).toBeNull());
+      expect(document.activeElement).toBe(disclosure("twitch-2"));
+    });
+
+    it("moves to the ways to sign in once the platform has no account", async () => {
+      await mountPage();
+      await removeHere("kick");
+      expect(document.activeElement).toBe(
+        methodsFor("kick").querySelector("[data-device-login-start]"),
+      );
+    });
+
+    it("moves on from an account that was removed elsewhere", async () => {
+      const { api } = await mountPage();
+      await signInTo("twitch-2");
+      within("twitch-2", "[data-browser-login-address]")!.focus();
+      await removeElsewhere(api, "twitch-2");
+      expect(document.activeElement).toBe(disclosure("twitch"));
+    });
+
+    it("stays where it is when it was not in that row", async () => {
+      const { api } = await mountPage();
+      disclosure("kick")!.focus();
+      await removeElsewhere(api, "twitch");
+      expect(document.activeElement).toBe(disclosure("kick"));
+      (document.activeElement as HTMLElement).blur();
+      await removeElsewhere(api, "twitch-2");
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
   it("says nothing while the list still has an account that is gone", async () => {
     await mountPage(
       listing(() => [{}], {
@@ -615,6 +817,7 @@ describe("removing an account", () => {
     await ask("twitch");
     await click(confirm("twitch")!.querySelector("[data-account-remove-yes]"));
     expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.querySelector("[data-accounts-left]")).toBeNull();
   });
 
   it("says nothing when it was gone already", async () => {
@@ -669,6 +872,62 @@ describe("signing in to a platform that has no account", () => {
       "POST /v1/accounts/sign-in/twitch/browser-login",
       "POST /v1/accounts/sign-in/twitch/browser-login",
     ]);
+  });
+
+  // Signs in to Kick with a file, and answers only on `release`.
+  async function importSlowly() {
+    resetFixture("several");
+    await fixtureClient().request("DELETE", "/v1/accounts/kick");
+    const client = fixtureClient();
+    const { request } = client;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    client.request = (async (method: "POST", path: string, body?: unknown) => {
+      const answer = await request(method, path, body);
+      if (path.endsWith("/import")) await held;
+      return answer;
+    }) as Client["request"];
+    await mountPage({ client });
+    const submit = () =>
+      pick(
+        methodsFor("kick"),
+        JSON.stringify({ credentials: { kick: { sessionToken: "as_nightowl" } } }),
+      );
+    return {
+      submit,
+      finish: async () => {
+        await act(async () => release());
+        await vi.waitFor(() => expect(rowOf("kick-2")).not.toBeNull());
+      },
+    };
+  }
+
+  it("leaves a row open that was opened while it worked, and keeps what it has to say", async () => {
+    const { submit, finish } = await importSlowly();
+    await submit();
+    await openRow("twitch");
+    await finish();
+    expect(isOpen("twitch")).toBe(true);
+    expect(isOpen("kick-2")).toBe(false);
+    await openRow("kick-2");
+    expect(within("kick-2", "[data-import-done]")).not.toBeNull();
+  });
+
+  it("opens nothing when a row was opened and closed while it worked", async () => {
+    const { submit, finish } = await importSlowly();
+    await submit();
+    await openRow("twitch");
+    await openRow("twitch");
+    await finish();
+    expect(isOpen("kick-2")).toBe(false);
+  });
+
+  it("opens the new row when only an older choice stands", async () => {
+    const { submit, finish } = await importSlowly();
+    await openRow("twitch");
+    await submit();
+    await finish();
+    expect(isOpen("kick-2")).toBe(true);
   });
 
   it("picks up a device login that was waiting when the page opened", async () => {
@@ -767,7 +1026,6 @@ describe("signing in to a platform that has no account", () => {
               api={api}
               target={{ platform: "twitch" }}
               initial={pendingLogin}
-              onChanged={() => undefined}
               onDone={() => undefined}
             />
           </I18nContext.Provider>
@@ -872,6 +1130,8 @@ describe("describeAuthError", () => {
   it("says who signed in instead, and when nobody could tell", () => {
     const other = new ControlPlaneError(409, "other_user", "", undefined, "nightowl");
     expect(describeAuthError(other, i18n.t, "twitch")).toBe("accountOtherUser:nightowl");
+    const unnamed = new ControlPlaneError(409, "other_user", "");
+    expect(describeAuthError(unnamed, i18n.t, "twitch")).toBe("accountOtherUserUnnamed");
     const unknown = new ControlPlaneError(409, "unknown_user", "");
     expect(describeAuthError(unknown, i18n.t, "twitch")).toBe("accountUnknownUser");
   });
@@ -1070,19 +1330,39 @@ describe("in the app", () => {
     }
   });
 
-  it("still knows that all are being paused when the page is opened again", async () => {
+  it("still knows that all are being paused, and then which failed, when the page is opened again", async () => {
     const client = fixtureClient();
     const { request } = client;
+    let answer!: (value: PauseAllAnswer) => void;
     client.request = ((method: "POST", path: string, body?: unknown) =>
       path.endsWith("-all")
-        ? new Promise(() => {})
+        ? new Promise((resolve) => (answer = resolve as typeof answer))
         : request(method, path, body)) as Client["request"];
     const { container } = await openPage(client);
+    const failure = () => container.querySelector("[data-accounts-failed]");
+    const leave = () => click(container.querySelector('button[data-view="queue"]'));
+    const comeBack = async () => {
+      await click(switcher());
+      await click(document.querySelector("[data-account-manage]"));
+    };
     await click(allSwitch());
-    await click(container.querySelector('button[data-view="queue"]'));
-    await click(switcher());
-    await click(document.querySelector("[data-account-manage]"));
+    await leave();
+    await comeBack();
     expect(allSwitch().getAttribute("aria-busy")).toBe("true");
+    await act(async () => answer({ changed: [], failed: ["kick"] }));
+    await vi.waitFor(() => expect(failure()?.textContent).toContain("fixture_viewer (Kick)"));
+    expect(failure()?.getAttribute("role")).toBe("alert");
+    expect(allSwitch().getAttribute("aria-busy")).toBe("false");
+
+    // Also when the answer comes while the page is closed.
+    await click(allSwitch());
+    expect(failure()).toBeNull();
+    await leave();
+    await act(async () => answer({ changed: [], failed: ["twitch-2"] }));
+    await comeBack();
+    expect(failure()?.textContent).toContain("fixture_alt (Twitch)");
+    await click(failure()!.querySelector("[data-dismiss]"));
+    expect(failure()).toBeNull();
   });
 
   it("sends no list request of its own", async () => {

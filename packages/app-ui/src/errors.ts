@@ -75,7 +75,7 @@ export function describeAuthError(error: unknown, t: Translate, platform?: Platf
     case "login_rejected":
       return t("appErrorLoginRejected");
     case "other_user":
-      return error.login ? t("accountOtherUser", error.login) : t("appErrorGeneric", error.code);
+      return error.login ? t("accountOtherUser", error.login) : t("accountOtherUserUnnamed");
     case "unknown_user":
       return t("accountUnknownUser");
     case "account_supplied_by_environment":

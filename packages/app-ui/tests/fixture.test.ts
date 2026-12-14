@@ -42,6 +42,13 @@ const refusal = async (answer: ReturnType<typeof handleFixtureRequest>) => {
 // The app is developed and tested against this stand-in, so it has to refuse
 // what serve refuses (packages/cli/tests/serve.test.ts).
 describe("fixture control plane", () => {
+  it("offers no sign-in of the page's own", async () => {
+    expect(await handleFixtureRequest("GET", "/v1/login", undefined)).toEqual({
+      status: 200,
+      body: { available: false, method: null, signedIn: false },
+    });
+  });
+
   it("lists two Twitch accounts, one to sign in again, and one of Kick", async () => {
     const answer = await list();
     expect(answer.accounts).toMatchObject([

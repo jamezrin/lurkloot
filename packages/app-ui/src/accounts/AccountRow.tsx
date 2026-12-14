@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, CircleCheck, LogOut } from "lucide-react";
 import {
   AccountAvatar,
@@ -68,6 +68,7 @@ export function AccountRow({
   onView,
   onSignedIn,
   onChanged,
+  onFocusLost,
 }: {
   api: AuthApi;
   // As `accountSeen` has it.
@@ -80,9 +81,12 @@ export function AccountRow({
   onSignedIn(result: SignInAnswer, imported: boolean): void;
   // Reads the list again, and never fails.
   onChanged(): Promise<void>;
+  // The row goes away with the focus in it.
+  onFocusLost(): void;
 }): React.ReactElement {
   const t = useT();
   const bodyId = useId();
+  const rowRef = useRef<HTMLLIElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
@@ -95,6 +99,21 @@ export function AccountRow({
     wasStored.current = stored;
   }, [stored]);
 
+  // A browser takes the focus from a button that is disabled while it works, so
+  // what had it then counts too.
+  const workedWithFocus = useRef(false);
+  const latestOnFocusLost = useRef(onFocusLost);
+  latestOnFocusLost.current = onFocusLost;
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    // Runs while the row is still in the page.
+    return () => {
+      const { activeElement, body } = document;
+      if (row?.contains(activeElement) || (workedWithFocus.current && activeElement === body))
+        latestOnFocusLost.current();
+    };
+  }, []);
+
   const entry = accountEntry(account, accounts);
   const name = accountName(entry, t);
   const { platform } = account;
@@ -104,6 +123,7 @@ export function AccountRow({
     work: () => Promise<Notice | undefined>,
     failure = (error: unknown) => describeAuthError(error, t, platform),
   ) => {
+    workedWithFocus.current = Boolean(rowRef.current?.contains(document.activeElement));
     setBusy(true);
     setNotice(undefined);
     try {
@@ -113,6 +133,7 @@ export function AccountRow({
     }
     // Also after a failure: the account may be gone.
     await onChanged();
+    workedWithFocus.current = false;
     setBusy(false);
   };
   const show = (next: RowPanel | undefined) => {
@@ -121,7 +142,7 @@ export function AccountRow({
   };
 
   return (
-    <li data-account-row={account.id}>
+    <li ref={rowRef} data-account-row={account.id}>
       <div className="flex items-center gap-3 p-3">
         <button
           ref={toggleRef}

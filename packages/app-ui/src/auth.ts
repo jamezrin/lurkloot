@@ -42,6 +42,35 @@ function signInPath({ platform, accountId }: SignInTarget, method: string): stri
 
 const optionsOf = ({ options }: SignInTarget) => (options ? { options } : {});
 
+const targetKey = ({ platform, accountId }: SignInTarget) => accountId ?? `add:${platform}`;
+
+/** The list with another device login for `key`. */
+function withDeviceLogin(
+  list: AccountsAnswer,
+  key: string,
+  login: DeviceLoginView | null,
+): AccountsAnswer {
+  const platform = key.startsWith("add:") ? (key.slice("add:".length) as Platform) : undefined;
+  return platform
+    ? { ...list, deviceLogins: { ...list.deviceLogins, [platform]: login } }
+    : {
+        ...list,
+        accounts: list.accounts.map((account) =>
+          account.id === key ? { ...account, deviceLogin: login } : account,
+        ),
+      };
+}
+
+/** The last Pause all or Resume all: under way, or what it could not do. */
+export interface SwitchedAll {
+  enabled: boolean;
+  busy: boolean;
+  // The ids of the accounts it could not change.
+  failed: readonly string[];
+  // Why serve did not do it at all.
+  error?: unknown;
+}
+
 const NO_ACCOUNTS: readonly AccountView[] = [];
 const NO_DEVICE_LOGINS: AccountsAnswer["deviceLogins"] = { twitch: null, kick: null };
 
@@ -51,22 +80,66 @@ export function createAuthApi(client: ControlPlaneClient) {
   let known: AccountsAnswer | undefined;
   let requested = 0;
   let newest = 0;
+  // Device logins started or cancelled here. `asOf` is the last list asked for
+  // before that was answered: it, and any older one, may still say otherwise.
+  const deviceLogins = new Map<string, { login: DeviceLoginView | null; asOf: number }>();
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
   };
-  // The Pause all or Resume all that serve is working on.
-  let switching: { enabled: boolean; answer: Promise<PauseAllAnswer> } | undefined;
+  // Both outlive the page that asked, which may be closed by the time of the
+  // answer.
+  let switched: SwitchedAll | undefined;
+  let switching: Promise<void> | undefined;
+  let leftovers = NO_ACCOUNTS;
 
   const accounts = async (): Promise<AccountsAnswer> => {
     const request = ++requested;
-    const answer = await client.request<AccountsAnswer>("GET", "/v1/accounts");
+    let answer = await client.request<AccountsAnswer>("GET", "/v1/accounts");
+    for (const [key, { login, asOf }] of deviceLogins)
+      if (request <= asOf) answer = withDeviceLogin(answer, key, login);
     if (request > newest) {
       newest = request;
       known = answer;
       notify();
     }
     return answer;
+  };
+
+  const changedDeviceLogin = async <Answer extends DeviceLoginAnswer>(
+    target: SignInTarget,
+    answering: Promise<Answer>,
+  ): Promise<Answer> => {
+    const answer = await answering;
+    const key = targetKey(target);
+    deviceLogins.set(key, { login: answer.deviceLogin, asOf: requested });
+    if (known) {
+      known = withDeviceLogin(known, key, answer.deviceLogin);
+      notify();
+    }
+    return answer;
+  };
+
+  const runSwitchAll = async (enabled: boolean): Promise<void> => {
+    let failed: readonly string[] = [];
+    let problem: { error?: unknown } = {};
+    try {
+      ({ failed } = await client.request<PauseAllAnswer>(
+        "POST",
+        `/v1/accounts/${enabled ? "resume" : "pause"}-all`,
+        {},
+      ));
+    } catch (error) {
+      problem = { error };
+    }
+    // Before it counts as done, or what is on screen is still of before.
+    await accounts().catch(() => {});
+    switching = undefined;
+    switched =
+      failed.length > 0 || "error" in problem
+        ? { enabled, busy: false, failed, ...problem }
+        : undefined;
+    notify();
   };
 
   return {
@@ -79,7 +152,7 @@ export function createAuthApi(client: ControlPlaneClient) {
     latest: (): readonly AccountView[] => known?.accounts ?? NO_ACCOUNTS,
     // The sign-ins under way that add an account, as of the same list.
     latestDeviceLogins: () => known?.deviceLogins ?? NO_DEVICE_LOGINS,
-    // Called after each newer list, and when `switchingAll` changes.
+    // Called after each newer list, and when any of what is below changes.
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -101,44 +174,73 @@ export function createAuthApi(client: ControlPlaneClient) {
         target.options && isRecord(file) ? { ...file, ...optionsOf(target) } : file,
       ),
     startDeviceLogin: (target: SignInTarget) =>
-      client.request<DeviceLoginAnswer<DeviceLoginView>>(
-        "POST",
-        signInPath(target, "device-login"),
-        optionsOf(target),
+      changedDeviceLogin(
+        target,
+        client.request<DeviceLoginAnswer<DeviceLoginView>>(
+          "POST",
+          signInPath(target, "device-login"),
+          optionsOf(target),
+        ),
       ),
     deviceLogin: (target: SignInTarget) =>
       client.request<DeviceLoginAnswer>("GET", signInPath(target, "device-login")),
     cancelDeviceLogin: (target: SignInTarget) =>
-      client.request<DeviceLoginAnswer>("DELETE", signInPath(target, "device-login")),
+      changedDeviceLogin(
+        target,
+        client.request<DeviceLoginAnswer>("DELETE", signInPath(target, "device-login")),
+      ),
     logout: (accountId: string) =>
       client.request<LogoutAnswer>("POST", `${accountPath(accountId)}/logout`, {}),
     // With all that Lurkloot has of the account.
-    remove: (accountId: string) =>
-      client.request<RemoveAccountAnswer>("DELETE", accountPath(accountId)),
+    remove: async (accountId: string): Promise<RemoveAccountAnswer> => {
+      // The answer has no name, and the next list no account.
+      const account = known?.accounts.find(({ id }) => id === accountId);
+      const answer = await client.request<RemoveAccountAnswer>("DELETE", accountPath(accountId));
+      if (answer.incomplete && account) {
+        leftovers = [...leftovers, account];
+        notify();
+      }
+      return answer;
+    },
+    // The removed accounts that serve could not delete everything of.
+    leftovers: () => leftovers,
+    dismissLeftovers: (): void => {
+      leftovers = NO_ACCOUNTS;
+      notify();
+    },
     // Whether one account farms, whichever is on screen.
-    setEnabled: ({ id, platform }: Pick<AccountView, "id" | "platform">, enabled: boolean) =>
-      client.request<MessageAnswer<unknown>>("POST", `${accountPath(id)}/messages`, {
+    setEnabled: async (
+      { id, platform }: Pick<AccountView, "id" | "platform">,
+      enabled: boolean,
+    ): Promise<void> => {
+      await client.request<MessageAnswer<unknown>>("POST", `${accountPath(id)}/messages`, {
         type: "setAutomation",
         platform,
         enabled,
-      } satisfies RuntimeMessage),
-    // Pause all, or Resume all. serve switches the accounts one after another, so
-    // the answer can take minutes. Until then a second call sends nothing, also
-    // one from a page that was opened again meanwhile.
-    switchAll: (enabled: boolean): Promise<PauseAllAnswer> => {
-      if (switching) return switching.answer;
-      const answer = client
-        .request<PauseAllAnswer>("POST", `/v1/accounts/${enabled ? "resume" : "pause"}-all`, {})
-        .finally(() => {
-          switching = undefined;
-          notify();
-        });
-      switching = { enabled, answer };
+      } satisfies RuntimeMessage);
+      // That it could not be changed is over.
+      if (!switched?.failed.includes(id)) return;
+      const failed = switched.failed.filter((each) => each !== id);
+      switched = failed.length > 0 ? { ...switched, failed } : undefined;
       notify();
-      return answer;
     },
-    // Which way they are being switched, or undefined when none is under way.
-    switchingAll: (): boolean | undefined => switching?.enabled,
+    // Pause all, or Resume all. serve switches the accounts one after another, so
+    // this can take minutes. Until then a second call sends nothing. It never
+    // fails: `switchedAll` says what went wrong.
+    switchAll: (enabled: boolean): Promise<void> => {
+      if (switching) return switching;
+      switched = { enabled, busy: true, failed: [] };
+      switching = runSwitchAll(enabled);
+      notify();
+      return switching;
+    },
+    // Undefined once everything was changed, or it was dismissed.
+    switchedAll: (): SwitchedAll | undefined => switched,
+    dismissSwitchedAll: (): void => {
+      if (switched?.busy) return;
+      switched = undefined;
+      notify();
+    },
   };
 }
 

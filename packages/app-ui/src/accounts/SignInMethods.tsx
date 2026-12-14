@@ -45,12 +45,15 @@ export function SignInMethods({
   api,
   target: signInFor,
   pending,
+  onSubmit,
   onDone,
 }: {
   api: AuthApi;
   target: SignInFor;
   // The device login this one may have under way already.
   pending: DeviceLoginView | null;
+  // The user has started one, whose `onDone` may take minutes.
+  onSubmit?(): void;
   onDone: OnDone;
 }): React.ReactElement {
   const t = useT();
@@ -72,9 +75,7 @@ export function SignInMethods({
   const done = useCallback<OnDone>((result, imported) => {
     latestOnDone.current(result, imported);
   }, []);
-  // The list says which device login an account has when these are opened again.
-  const reread = useCallback(() => void api.accounts().catch(() => {}), [api]);
-  const methods = { api, target, onDone: done };
+  const methods = { api, target, onSubmit, onDone: done };
 
   return (
     <div data-sign-in-methods={accountId ?? platform} className="space-y-3">
@@ -86,12 +87,7 @@ export function SignInMethods({
           platform === "kick" ? "appKickDeviceLoginDescription" : "appTwitchDeviceLoginDescription",
         )}
       >
-        <DeviceLoginFlow
-          {...methods}
-          initial={pending}
-          onChanged={reread}
-          phoneOnly={platform === "kick"}
-        />
+        <DeviceLoginFlow {...methods} initial={pending} phoneOnly={platform === "kick"} />
       </Method>
       <ImportCredentials {...methods} />
     </div>
@@ -156,10 +152,12 @@ function Method({
 function ImportCredentials({
   api,
   target,
+  onSubmit,
   onDone,
 }: {
   api: AuthApi;
   target: SignInTarget;
+  onSubmit?(): void;
   onDone: OnDone;
 }): React.ReactElement {
   const t = useT();
@@ -172,6 +170,7 @@ function ImportCredentials({
   const importFile = async (file: File) => {
     setBusy(true);
     setNotice(undefined);
+    onSubmit?.();
     try {
       onDone(await api.importCredentials(target, await readCredentialsFile(file)), true);
     } catch (error) {
@@ -235,10 +234,12 @@ async function readCredentialsFile(file: File): Promise<unknown> {
 function BrowserLogin({
   api,
   target,
+  onSubmit,
   onDone,
 }: {
   api: AuthApi;
   target: SignInTarget;
+  onSubmit?(): void;
   onDone: OnDone;
 }): React.ReactElement {
   const t = useT();
@@ -311,6 +312,7 @@ function BrowserLogin({
   // system browser, where the address can be copied.
   const openLink = async (inWindow: boolean) => {
     setNotice(undefined);
+    if (inWindow) onSubmit?.();
     try {
       const link = await api.browserLoginLink();
       openHttpsLink(
@@ -335,6 +337,7 @@ function BrowserLogin({
     if (!address) return;
     setBusy(true);
     setNotice(undefined);
+    onSubmit?.();
     try {
       onDone(await api.completeBrowserLogin(target, address), false);
     } catch (error) {
@@ -498,15 +501,15 @@ export function DeviceLoginFlow({
   api,
   target,
   initial,
-  onChanged,
+  onSubmit,
   onDone,
   phoneOnly = false,
 }: {
   api: AuthApi;
   target: SignInTarget;
+  // The newest one known, whoever started it.
   initial?: DeviceLoginView | null;
-  // A login was started or cancelled here.
-  onChanged(): void;
+  onSubmit?(): void;
   onDone: OnDone;
   phoneOnly?: boolean;
 }): React.ReactElement {
@@ -517,18 +520,24 @@ export function DeviceLoginFlow({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
   const failed = useFailure(api, target);
-  const adopted = useRef(false);
-  // Bumped when a cancel goes through, so a poll sent before it cannot bring
-  // the cancelled login back.
+  // When the newest login shown here was started, which tells it from others.
+  const newest = useRef(Number.NEGATIVE_INFINITY);
+  // Bumped with each login shown, so a poll sent before cannot bring back an
+  // older one, or one that was cancelled.
   const pollGeneration = useRef(0);
+  const show = useCallback((next: DeviceLoginView | null) => {
+    pollGeneration.current += 1;
+    if (next) newest.current = Date.parse(next.startedAt);
+    setLogin(next);
+  }, []);
 
-  // Pick up a login already running when the view opens (another tab, a
-  // reload), but only once: later status polls must not undo a cancel.
+  // Pick up one that is running already: started in another tab, before a reload,
+  // or here just before the row was closed. Only a newer one than any shown: the
+  // list may still have what was cancelled here as pending.
   useEffect(() => {
-    if (adopted.current || initial === undefined) return;
-    adopted.current = true;
-    if (initial && !isDeviceLoginFinished(initial)) setLogin(initial);
-  }, [initial]);
+    if (!initial || isDeviceLoginFinished(initial)) return;
+    if (Date.parse(initial.startedAt) > newest.current) show(initial);
+  }, [initial, show]);
 
   const pending = Boolean(login && !isDeviceLoginFinished(login));
   useEffect(() => {
@@ -539,7 +548,7 @@ export function DeviceLoginFlow({
       void api.deviceLogin(target).then(
         (answer) => {
           if (cancelled || generation !== pollGeneration.current) return;
-          setLogin(answer.deviceLogin);
+          show(answer.deviceLogin);
           if (answer.deviceLogin?.result) onDone(answer.deviceLogin.result, false);
         },
         // Only a missed poll, which the next one makes up for, unless the account
@@ -553,14 +562,14 @@ export function DeviceLoginFlow({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [api, failed, onDone, pending, target]);
+  }, [api, failed, onDone, pending, show, target]);
 
   const start = async () => {
     setBusy(true);
     setNotice(undefined);
+    onSubmit?.();
     try {
-      setLogin((await api.startDeviceLogin(target)).deviceLogin);
-      onChanged();
+      show((await api.startDeviceLogin(target)).deviceLogin);
     } catch (error) {
       setNotice(failed(error));
     } finally {
@@ -571,10 +580,7 @@ export function DeviceLoginFlow({
   const cancel = async () => {
     setBusy(true);
     try {
-      const answer = await api.cancelDeviceLogin(target);
-      pollGeneration.current += 1;
-      setLogin(answer.deviceLogin);
-      onChanged();
+      show((await api.cancelDeviceLogin(target)).deviceLogin);
     } catch (error) {
       setNotice(failed(error));
     } finally {

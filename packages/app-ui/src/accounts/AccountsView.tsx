@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LoaderCircle } from "lucide-react";
 import {
   accountEntry,
@@ -23,6 +23,7 @@ import {
   type RowPanel,
   type SignedInHere,
 } from "./AccountRow";
+import { PageAlert } from "./notices";
 import { SignInMethods } from "./SignInMethods";
 
 const CARD = "rounded-2xl border border-[var(--surface-edge)] bg-[var(--surface)]";
@@ -67,8 +68,17 @@ export function AccountsView({
     );
     return waiting && { id: waiting.id, panel: "signIn" };
   });
+  // Counts what the user has opened and closed, and what it was at when a sign-in
+  // that adds an account was sent.
+  const choices = useRef(0);
+  const choicesAtSubmit = useRef<Record<Platform, number>>({ twitch: 0, kick: 0 });
+  const choose = (next: OpenRow | undefined) => {
+    choices.current += 1;
+    setOpen(next);
+  };
   useEffect(() => {
     if (asked === undefined) return;
+    choices.current += 1;
     setOpen({ id: asked, panel: "details" });
     onAskedShown();
   }, [asked, onAskedShown]);
@@ -92,7 +102,33 @@ export function AccountsView({
     frame.accountsChanged();
   };
 
-  const onSignedIn = async (result: SignInAnswer, imported: boolean) => {
+  const sectionRef = useRef<HTMLElement>(null);
+  // The row that went away with the focus in it, and the rows as of the last
+  // time they were drawn.
+  const focusLost = useRef<{ id: string; platform: Platform } | undefined>(undefined);
+  const drawn = useRef<readonly AccountView[]>([]);
+  useLayoutEffect(() => {
+    const before = drawn.current;
+    drawn.current = accountsByPlatform(accounts).flatMap((group) => group.accounts);
+    const gone = focusLost.current;
+    focusLost.current = undefined;
+    if (!gone) return;
+    const siblings = before.filter(({ platform }) => platform === gone.platform);
+    const at = siblings.findIndex(({ id }) => id === gone.id);
+    const heir = [...siblings.slice(at + 1), ...siblings.slice(0, at).reverse()].find(({ id }) =>
+      find(id),
+    );
+    sectionRef.current
+      ?.querySelector<HTMLElement>(
+        heir
+          ? `[data-account-row="${heir.id}"] [data-account-open]`
+          : `[data-add-account="${gone.platform}"] button`,
+      )
+      ?.focus();
+  });
+
+  // `added` is the platform whose sign-in was to add an account.
+  const onSignedIn = async (result: SignInAnswer, imported: boolean, added?: Platform) => {
     const { accountId: id, login } = result;
     const replacedCheck = api.latest().find((account) => account.id === id)?.auth.checkedAt;
     await onChanged();
@@ -104,15 +140,17 @@ export function AccountsView({
         ...(replacedCheck ? { replacedCheck } : {}),
       },
     }));
-    // The user may be at another account by now.
-    setOpen((now) =>
-      !now || now.id === id || now.panel === "details" ? { id, panel: "details" } : now,
-    );
+    // The row of an account that was signed in to is open already, unless the user
+    // has closed it. A new one opens only if nothing was opened or closed since, and
+    // not over another sign-in or question.
+    if (added && choices.current === choicesAtSubmit.current[added])
+      setOpen((now) => (!now || now.panel === "details" ? { id, panel: "details" } : now));
   };
 
   return (
-    <section data-accounts className="space-y-4">
-      <SwitchAll api={api} accounts={accounts} onChanged={onChanged} />
+    <section ref={sectionRef} data-accounts className="space-y-4">
+      <SwitchAll api={api} accounts={accounts} onDone={frame.accountsChanged} />
+      <Leftovers api={api} />
       {accounts.length === 0 ? (
         <p className="max-w-[72ch] text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
           {t("appAccountsIntro")}
@@ -130,13 +168,16 @@ export function AccountsView({
                   accounts={accounts}
                   signedIn={signedIn[account.id]}
                   panel={open?.id === account.id ? open.panel : undefined}
-                  onPanel={(panel) => setOpen(panel && { id: account.id, panel })}
+                  onPanel={(panel) => choose(panel && { id: account.id, panel })}
                   onView={(view) => {
                     viewed.choose(account);
                     frame.openView(view);
                   }}
                   onSignedIn={(result, imported) => void onSignedIn(result, imported)}
                   onChanged={onChanged}
+                  onFocusLost={() => {
+                    focusLost.current = { id: account.id, platform };
+                  }}
                 />
               ))}
             </ul>
@@ -146,7 +187,10 @@ export function AccountsView({
                 api={api}
                 target={{ kind: "add", platform, options: {} }}
                 pending={deviceLogins[platform]}
-                onDone={(result, imported) => void onSignedIn(result, imported)}
+                onSubmit={() => {
+                  choicesAtSubmit.current[platform] = choices.current;
+                }}
+                onDone={(result, imported) => void onSignedIn(result, imported, platform)}
               />
             </div>
           )}
@@ -173,48 +217,38 @@ function PlatformSection({
   );
 }
 
+/** An account by its name and platform, where it has no row to stand in. */
+const namedInFull = (account: AccountView, t: ReturnType<typeof useT>) =>
+  `${accountName(accountEntry(account), t)} (${PLATFORM_LABEL[account.platform]})`;
+
 /** Pauses every account, or resumes them once all are off. serve takes them one
- * by one, so this shows that it is working until serve has answered. */
+ * by one, so this shows that it is working until serve has answered. The answer is
+ * kept by `api`, so it is shown also when the page was closed meanwhile. */
 function SwitchAll({
   api,
   accounts,
-  onChanged,
+  onDone,
 }: {
   api: AuthApi;
   accounts: readonly AccountView[];
-  onChanged(): Promise<void>;
+  onDone(): void;
 }): React.ReactElement | null {
   const t = useT();
-  const switching = useSyncExternalStore(api.subscribe, api.switchingAll);
-  const [reading, setReading] = useState<boolean | undefined>();
-  const [failure, setFailure] = useState<string | undefined>();
+  const last = useSyncExternalStore(api.subscribe, api.switchedAll);
   if (accounts.length === 0) return null;
-  // Until the list says how they ended, so the label does not go back and forth.
-  const to = switching ?? reading;
-  const busy = to !== undefined;
+  const busy = last?.busy === true;
   // One that repeats another cannot be switched.
   const anyOn = accounts.some(({ enabled, repeats }) => enabled && repeats === undefined);
-  const resume = to ?? !anyOn;
-
-  const press = async () => {
-    setFailure(undefined);
-    setReading(resume);
-    let failed: readonly string[] = [];
-    try {
-      ({ failed } = await api.switchAll(resume));
-    } catch (error) {
-      setFailure(describeAuthError(error, t));
-    }
-    await onChanged();
-    const named = failed.flatMap((id) => {
-      const account = api.latest().find((each) => each.id === id);
-      return account
-        ? [`${accountName(accountEntry(account), t)} (${PLATFORM_LABEL[account.platform]})`]
-        : [];
-    });
-    if (named.length > 0) setFailure(t("accountsSomeFailed", named.join(", ")));
-    setReading(undefined);
-  };
+  // The label stays while it works, whatever the accounts do meanwhile.
+  const resume = busy ? last.enabled : !anyOn;
+  // One that is gone since has nothing to try again.
+  const failed = accounts.filter(({ id }) => last?.failed.includes(id));
+  const failure =
+    last?.error !== undefined
+      ? describeAuthError(last.error, t)
+      : failed.length > 0
+        ? t("accountsSomeFailed", failed.map((account) => namedInFull(account, t)).join(", "))
+        : undefined;
 
   return (
     <>
@@ -226,7 +260,7 @@ function SwitchAll({
           // Not `disabled`, which would take the focus from it.
           aria-disabled={busy}
           onClick={() => {
-            if (!busy) void press();
+            if (!busy) void api.switchAll(resume).then(onDone);
           }}
           className={`${SECONDARY_BUTTON} aria-disabled:cursor-not-allowed aria-disabled:opacity-70`}
         >
@@ -241,14 +275,26 @@ function SwitchAll({
         </button>
       </ViewToolbar>
       {failure ? (
-        <p
-          role="alert"
-          data-accounts-failed
-          className="text-label text-amber-700 dark:text-amber-400"
-        >
+        <PageAlert data-accounts-failed onDismiss={api.dismissSwitchedAll}>
           {failure}
-        </p>
+        </PageAlert>
       ) : null}
     </>
+  );
+}
+
+/** The removed accounts with data left behind, which have no row to say so. */
+function Leftovers({ api }: { api: AuthApi }): React.ReactElement | null {
+  const t = useT();
+  const accounts = useSyncExternalStore(api.subscribe, api.leftovers);
+  if (accounts.length === 0) return null;
+  return (
+    <PageAlert data-accounts-left onDismiss={api.dismissLeftovers}>
+      {accounts.map((account) => (
+        <p key={account.id}>
+          {t("accountRemoveIncomplete", accountName(accountEntry(account), t))}
+        </p>
+      ))}
+    </PageAlert>
   );
 }

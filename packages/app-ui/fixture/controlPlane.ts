@@ -35,6 +35,7 @@ import type {
   PlatformAuthHealthView,
   RemoveAccountAnswer,
   SignInAnswer,
+  WebLoginStatus,
 } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import {
@@ -784,6 +785,9 @@ export async function handleFixtureRequest(
   body: unknown,
   authorization?: string,
 ): Promise<Answer> {
+  // Read before the app is let in. The fixture has no password of the page's own.
+  if (method === "GET" && url === "/v1/login")
+    return ok<WebLoginStatus>({ available: false, method: null, signedIn: false });
   const token = process.env.LURKLOOT_FIXTURE_TOKEN;
   if (token && authorization !== `Bearer ${token}`)
     return error(401, "unauthorized", "A valid bearer token is required");
