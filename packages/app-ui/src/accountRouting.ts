@@ -167,8 +167,21 @@ export function createAccountRouter(options: {
   // When the newest request was sent whose outcome, a snapshot or a failure,
   // counts for the platform.
   const newest: Record<Platform, number> = { twitch: 0, kick: 0 };
+  // The accounts in the order they were first asked something. An id is never
+  // given out twice, so of two on one platform the later one replaced the other.
+  const met = new Set<string>();
+
+  // A replaced account's answer can arrive after the new one's. It no longer
+  // says anything about the platform.
+  function isReplaced(platform: Platform, accountId: string): boolean {
+    const current = last[platform]?.accountId;
+    if (current === undefined || current === accountId) return false;
+    const order = [...met];
+    return order.indexOf(accountId) < order.indexOf(current);
+  }
 
   function apply(platform: Platform, accountId: string, sent: number, snapshot: RuntimeSnapshot) {
+    if (isReplaced(platform, accountId)) return;
     last[platform] = { accountId, snapshot };
     newestSettings = snapshot.settings;
     newest[platform] = Math.max(newest[platform], sent);
@@ -191,6 +204,7 @@ export function createAccountRouter(options: {
   async function sendTo<T>(platform: Platform, message: RuntimeMessage, only?: string): Promise<T> {
     const post = async (id: string): Promise<T> => {
       const isChange = CHANGES.has(message.type);
+      met.add(id);
       const sent = ++clock;
       let overtaken: boolean;
       let result: T;

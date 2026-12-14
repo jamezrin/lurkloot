@@ -192,6 +192,11 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
 }
 
 const getSnapshot = { type: "getSnapshot" } as const;
+const kickOff = { type: "setAutomation", platform: "kick", enabled: false } as const;
+const twitchSave: RuntimeMessage = {
+  type: "saveSettings",
+  settingsPatch: { platform: { twitch: { watchlistChannels: ["shroud"] } } },
+};
 
 describe("one snapshot from two accounts", () => {
   it("asks both accounts and takes each platform's settings and state from its own", async () => {
@@ -894,12 +899,6 @@ describe("who receives a message", () => {
 });
 
 describe("requests that overlap", () => {
-  const kickOff = { type: "setAutomation", platform: "kick", enabled: false } as const;
-  const twitchSave: RuntimeMessage = {
-    type: "saveSettings",
-    settingsPatch: { platform: { twitch: { watchlistChannels: ["shroud"] } } },
-  };
-
   it("ignores a snapshot that arrives after the answer to a later change", async () => {
     const { router, hold } = fakeServe();
     await router.send(getSnapshot);
@@ -1328,6 +1327,30 @@ describe("an account replaced by another", () => {
     expect(failed.state.campaigns.twitch).toEqual([]);
     expect(failed.state.authHealth.twitch).toEqual({ status: "unavailable" });
   });
+
+  it.each([
+    ["poll", "getSnapshot"],
+    ["change", "setAutomation"],
+  ] as const)(
+    "ignores a late answer to a %s from the account that was replaced",
+    async (_, type) => {
+      const serve = fakeServe();
+      await serve.router.send(getSnapshot);
+      const release = serve.hold("kick", type, "after");
+      const late = serve.router.send<RuntimeSnapshot>(
+        type === "getSnapshot" ? getSnapshot : kickOff,
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+      serve.replace("kick", "kick-2");
+      const replaced = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+      expect(replaced.accountKeys?.kick).toBe("kick-2");
+      release();
+      for (const merged of [await late, await serve.router.send<RuntimeSnapshot>(twitchSave)]) {
+        expect(merged.accountKeys?.kick).toBe("kick-2");
+        expect(merged.state.campaigns.kick.map(({ id }) => id)).toEqual(["kick-2-campaign"]);
+      }
+    },
+  );
 
   it("gives up after one retry", async () => {
     const serve = fakeServe();
