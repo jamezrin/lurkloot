@@ -1824,6 +1824,7 @@ export function PopupFrame({
       counts: railCounts,
       sourceOrder,
       liveSource,
+      twitchExtensions: settings.twitchExtensions,
       presentation: automationPresentationByPlatform,
       version: adapter.version,
       onViewChange: changeView,

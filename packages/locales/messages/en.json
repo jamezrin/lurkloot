@@ -426,7 +426,7 @@
     "message": "Twitch Extensions"
   },
   "tourExtensionsBody": {
-    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Switch each one on to farm those too."
+    "message": "Some games hand out rewards through Twitch Extensions, like NoPixel. Turn providers on in Settings → Twitch extensions. Only the ones you switch on stay in the sidebar."
   },
   "tourKickProgressTitle": {
     "message": "Your Kick level"

@@ -426,7 +426,7 @@
     "message": "Estensioni Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Alcuni giochi distribuiscono ricompense tramite le Estensioni Twitch, come NoPixel. Attiva ciascuna per farmare anche quelle."
+    "message": "Alcuni giochi distribuiscono ricompense tramite le Estensioni Twitch, come NoPixel. Attiva i provider in Impostazioni → Estensioni Twitch. Restano nella barra laterale solo quelle che attivi."
   },
   "tourKickProgressTitle": {
     "message": "Il tuo livello Kick"
