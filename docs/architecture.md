@@ -1468,7 +1468,11 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   The main window's initialization script also defines `window.lurklootDesktop`
   (`{ twitchSignInWindow: true }`), and the app UI's Twitch card then shows one **Sign in to
   Twitch** button (`packages/app-ui/src/desktopHost.ts`). It opens the sign-in link marked with
-  `#lurkloot-sign-in-window`; the shell catches that in `on_new_window`, takes the link from
+  `#lurkloot-sign-in-window`. The fragment carries a random request ID and optionally one
+  Twitch ID in `account` (sign in again) or `copy-from` (add with starting settings). The shell
+  rejects invalid IDs, unknown fields and conflicting targets. It keeps the original target through
+  window destruction and completion. A different request closes the old window and waits its turn.
+  The shell catches the link in `on_new_window`, takes the link from
   serve's `GET /v1/accounts/sign-in/twitch/browser-login` itself (never the page's), adds a fresh
   `state`, and opens it in a second, incognito window with no token script, whose web data is
   discarded when it closes. That window may load any https page and `about:blank` frames, since
@@ -1477,7 +1481,8 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   the sign-in's `state` back is kept; the shell closes the window and posts that one address to
   serve's `POST` route, the one the paste flow uses, over loopback HTTP with the launch token and
   no proxy (`serve_api.rs`). The main window is told the outcome with a `lurkloot:twitch-sign-in`
-  event (signed in as whom, cancelled when the window was closed early, or serve's refusal), which
+  event keyed by request ID. The UI uses serve's account ID and outcome directly. Only an
+  `other_user` refusal can include the other login. The event
   never carries the token or the address. An answer the web view hid (no fragment) or one without
   this sign-in's `state` is not posted, and the app UI switches to the paste steps, whose unmarked
   link opens in the system browser. In a plain browser there is no signal and nothing changes.
@@ -1492,7 +1497,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   `state.json.accounts/`, `state.json.paused-accounts.json` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier
   fixes that path, so it must never change (#1028 updates keep it).
 - **Window and tray.** Closing the window hides it and farming continues; the tray has Open and
-  Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
+  Quit, plus Pause all and Resume all. The latter two POST to serve off the main thread with the
+  launch token. Only serve owns the list of accounts to resume. A failed request or partial
+  failure is logged without account details. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
   the session bus (`tray.rs`), checked at start and again on each close; without one, closing
   the window quits instead. A second launch
   focuses the running window (the single-instance plugin). On macOS the Dock icon shows only while

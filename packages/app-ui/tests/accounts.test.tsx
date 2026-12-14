@@ -1064,9 +1064,23 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
   const signInLink = () => document.querySelector<HTMLButtonElement>("[data-sign-in-window-open]");
   const pasteInput = () => document.querySelector("[data-browser-login-address]");
   const error = () => document.querySelector('[data-account-notice="error"]')?.textContent;
+  let requestId: string;
+  const launch = async (adapter: Awaited<ReturnType<typeof mountPage>>["adapter"]) => {
+    const count = adapter.openLink.mock.calls.length;
+    await click(signInLink());
+    await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalledTimes(count + 1));
+    const hash = new URL(adapter.openLink.mock.calls[count]![0] as string).hash;
+    requestId = new URLSearchParams(hash.slice(1)).get("request") ?? "";
+    expect(requestId).toMatch(/^[a-f0-9]{32}$/);
+    return hash;
+  };
   const report = async (detail: unknown) =>
     act(async () => {
-      window.dispatchEvent(new CustomEvent(TWITCH_SIGN_IN_EVENT, { detail }));
+      window.dispatchEvent(
+        new CustomEvent(TWITCH_SIGN_IN_EVENT, {
+          detail: typeof detail === "object" ? { requestId, ...detail } : detail,
+        }),
+      );
     });
 
   beforeEach(() => {
@@ -1098,14 +1112,18 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
     const { adapter, client } = await mountPage();
     await addTo("twitch");
     expect(pasteInput()).toBeNull();
-    await click(signInLink());
-    await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalledTimes(1));
-    const opened = new URL(adapter.openLink.mock.calls[0]![0] as string);
-    expect(opened.hash).toBe(`#${SIGN_IN_WINDOW_FRAGMENT}`);
+    expect(await launch(adapter)).toBe(`#${SIGN_IN_WINDOW_FRAGMENT}&request=${requestId}`);
+    expect(document.querySelector("[data-device-login-start]")).toBeNull();
     expect(document.querySelector("[data-sign-in-window-waiting]")).not.toBeNull();
 
     await signInThroughWindow("nightowl");
-    await report({ status: "signedIn", login: "nightowl", environmentOverride: false });
+    await report({
+      status: "signedIn",
+      accountId: "twitch",
+      outcome: "added",
+      login: "nightowl",
+      environmentOverride: false,
+    });
     await vi.waitFor(() =>
       expect(within("twitch", "[data-account-signed-in]")?.textContent).toBe(
         "accountAdded:nightowl",
@@ -1116,25 +1134,31 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
     expect(requests(client).filter((request) => request.startsWith("POST"))).toEqual([]);
   });
 
-  it("tells by the name which account the window signed in to", async () => {
+  it("targets a row and ignores a late result for another window", async () => {
     resetFixture("several");
-    await mountPage();
+    const { adapter } = await mountPage();
     await signInTo("twitch-2");
-    await signInThroughWindow("fixture_viewer");
-    await report({ status: "signedIn", login: "fixture_viewer", environmentOverride: false });
-    // Not the one it was for, which still waits.
-    expect(rowOf("twitch-2")!.textContent).toContain("accountSignInAgain");
-    expect(within("twitch-2", "[data-account-signed-in]")).toBeNull();
-    expect(signInLink()).not.toBeNull();
-    await openRow("twitch");
-    expect(within("twitch", "[data-account-signed-in]")).not.toBeNull();
+    expect(await launch(adapter)).toContain("&account=twitch-2");
+    const first = requestId;
+    await launch(adapter);
+    expect(requestId).toBe(first);
+    await report({ requestId: "older", status: "cancelled" });
+    expect(error()).toBeUndefined();
+    expect(document.querySelector("[data-sign-in-window-waiting]")).not.toBeNull();
+    await report({
+      status: "failed",
+      error: { code: "other_user", login: "nightowl", status: 409 },
+    });
+    expect(error()).toBe("accountOtherUser:nightowl");
   });
 
   it("says when the window was closed early, and shows serve's refusal", async () => {
-    await mountPage();
+    const { adapter } = await mountPage();
     await addTo("twitch");
+    await launch(adapter);
     await report({ status: "cancelled" });
     expect(error()).toBe("appTwitchSignInWindowCancelled");
+    await launch(adapter);
     await report({
       status: "failed",
       error: { status: 400, code: "login_rejected", message: "Twitch rejected the token" },
@@ -1148,14 +1172,15 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
     async (code) => {
       const { adapter } = await mountPage();
       await addTo("twitch");
+      await launch(adapter);
       await report({ status: "failed", error: { code, message: "x" } });
       expect(error()).toBe("appTwitchSignInWindowUnreadable");
       expect(pasteInput()).not.toBeNull();
       // The paste steps' link is unmarked, so the desktop app opens it in the
       // system browser, where the address can be copied.
       await click(document.querySelector("[data-browser-login-open]"));
-      await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalledTimes(1));
-      expect(new URL(adapter.openLink.mock.calls[0]![0] as string).hash).toBe("");
+      await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalledTimes(2));
+      expect(new URL(adapter.openLink.mock.calls[1]![0] as string).hash).toBe("");
     },
   );
 
