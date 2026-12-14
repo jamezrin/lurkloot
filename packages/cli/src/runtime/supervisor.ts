@@ -22,6 +22,8 @@ export const ENGINE_START_OFFSET_MS = 5_000;
 export const REGISTRY_CHECK_MS = 5_000;
 // How long after a failure an engine is created again.
 export const ENGINE_RETRY_MS = 60_000;
+// How long a sign-in has to work until its next refusal counts at once again.
+export const REFUSAL_MEMORY_MS = 60 * 60_000;
 
 export interface SupervisedAccount {
   // As in the registry, with the user the engine's healthy check found.
@@ -128,6 +130,9 @@ interface Entry {
   // be, `ready` once it is open too, has failed or is to go.
   creating: Promise<void>;
   ready: Promise<void>;
+  // Settles once the last engine taken down has stopped, or could not, and the
+  // entry has its next one if it may have one. Never rejects.
+  stopping: Promise<void>;
   unregister?: () => void;
   retry?: ReturnType<typeof setTimeout>;
   identity?: CheckedIdentity;
@@ -138,10 +143,15 @@ interface Entry {
   // is healthy again. Another account with the same user farms meanwhile.
   lost: boolean;
   // Refusals since the last healthy check, and how many make the sign-in lost.
-  // That doubles each time one turns out to work after all, so a platform that
-  // keeps changing its answer cannot start and stop the other account forever.
+  // That doubles each time one turns out to work after all, and is one again
+  // once it has worked for REFUSAL_MEMORY_MS. So a platform that keeps changing
+  // its answer does not keep starting and stopping the other account. One whose
+  // checks pass while the work after them is refused stays with this account.
+  // That is meant: the sign-in works, and its drops are farmed.
   refusals: number;
   refusalsNeeded: number;
+  // The first healthy check after the last refusal, on the monotonic clock.
+  workingSince?: number;
   // What recordIdentity last accepted, the check it last failed to save, and
   // whether a failure since it last accepted one was logged.
   recorded?: string;
@@ -260,14 +270,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     if (gone.aborted) return;
     entry.failed = true;
     logger.error(`Could not start the account: ${errorMessage(error)}`, entry.account.id);
-    void takeDown(entry);
+    takeDown(entry);
   }
 
   // Stops the entry's engine. What comes next depends on where the entry stands
   // once it has stopped, not on why it was stopped.
-  async function takeDown(entry: Entry): Promise<void> {
+  function takeDown(entry: Entry): void {
     if (entry.phase !== "up") return;
     entry.phase = "stopping";
+    entry.stopping = replaceEngine(entry);
+  }
+
+  async function replaceEngine(entry: Entry): Promise<void> {
     const { id } = entry.account;
     try {
       await close(entry);
@@ -301,7 +315,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     clearTimeout(entry.retry);
     entry.retry = undefined;
     if (entry.phase !== "stuck") entry.failed = false;
-    void takeDown(entry);
+    takeDown(entry);
   }
 
   // Runs `action` on the entry's engine at its turn. Resolves with whether it
@@ -386,6 +400,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         if (known.account.signedInAt !== account.signedInAt) {
           known.refusals = 0;
           known.refusalsNeeded = 1;
+          known.workingSince = undefined;
         }
         known.account = account;
         if (account.signedOut) known.lost = true;
@@ -413,6 +428,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         gone: new AbortController(),
         creating: Promise.resolve(),
         ready: Promise.resolve(),
+        stopping: Promise.resolve(),
         warnedIdentity: false,
         ...unchecked(account),
       });
@@ -545,8 +561,13 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       if (entry.refusals >= entry.refusalsNeeded) entry.refusalsNeeded *= 2;
       entry.refusals = 0;
       entry.lost = false;
+      entry.workingSince ??= performance.now();
       if (accountId !== undefined) entry.user = { userId: accountId, checkedAt };
     } else if (status === "invalid_credentials") {
+      const { workingSince } = entry;
+      if (workingSince !== undefined && performance.now() - workingSince >= REFUSAL_MEMORY_MS)
+        entry.refusalsNeeded = 1;
+      entry.workingSince = undefined;
       entry.refusals += 1;
       if (entry.refusals >= entry.refusalsNeeded) entry.lost = true;
     }
@@ -601,20 +622,24 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         );
       })()),
     async runOnce() {
-      const asked = new Set<Entry>();
+      // Those that ran or failed. One that was set aside did neither.
+      const done = new Set<Entry>();
       const failed: string[] = [];
-      // Again for an account that took over from one whose sign-in was refused.
+      // Again for an account that may farm now, as the one it repeats was refused.
       for (;;) {
         const next = [...entries.values()].filter(
-          (entry) => entry.repeats === undefined && !asked.has(entry),
+          (entry) => entry.repeats === undefined && !done.has(entry),
         );
         if (next.length === 0 || halted.signal.aborted) return failed;
         await Promise.all(
           next.map(async (entry) => {
-            asked.add(entry);
+            // It gets its next engine only then.
+            await entry.stopping;
+            const { signal } = entry.gone;
             const ran = await launch(entry, (engine) => engine.runOnce());
-            // One that turned out to repeat another was stopped on purpose.
-            if (!ran && entry.repeats === undefined) failed.push(entry.account.id);
+            if (!ran && signal.aborted && !entry.failed) return;
+            done.add(entry);
+            if (!ran) failed.push(entry.account.id);
           }),
         );
       }
@@ -623,10 +648,11 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       listed.flatMap(({ id }) => {
         const entry = entries.get(id);
         if (!entry) return [];
-        const { account, identity, failed, repeats } = entry;
+        const { account, identity, failed, phase, repeats } = entry;
         return {
           account: identity ? withIdentity(account, identity) : account,
-          engine: failed || repeats !== undefined ? undefined : entry.engine,
+          // One that is being stopped is nobody's to use.
+          engine: phase === "up" ? entry.engine : undefined,
           failed,
           ...(repeats === undefined ? {} : { repeats }),
         };
@@ -678,8 +704,15 @@ function userOf(account: Account, found: CheckedIdentity | undefined): string | 
 }
 
 // Where an account stands before any check. Its sign-in counts as working.
-function unchecked(account: Account): Pick<Entry, "lost" | "refusals" | "refusalsNeeded"> {
-  return { lost: account.signedOut === true, refusals: 0, refusalsNeeded: 1 };
+function unchecked(
+  account: Account,
+): Pick<Entry, "lost" | "refusals" | "refusalsNeeded" | "workingSince"> {
+  return {
+    lost: account.signedOut === true,
+    refusals: 0,
+    refusalsNeeded: 1,
+    workingSince: undefined,
+  };
 }
 
 // As recordIdentity would leave the account.

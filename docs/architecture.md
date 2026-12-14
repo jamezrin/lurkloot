@@ -962,9 +962,14 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 - **Only a lost sign-in lets the next account take over.** An account loses it when it is signed out or
   refused (`invalid_credentials`), and has it again at the next healthy check. A pause, an outage, a
   block and an engine that fails change nothing.
-- **Two accounts of one user cannot start and stop each other forever.** A refusal counts at once the first
-  time. Each time a refused sign-in turns out to work after all, twice as many refusals in a row
-  are needed, until there is a new sign-in. The tests drive two hours of ticks over this.
+- **Two accounts of one user do not keep starting and stopping each other.** The first refusal counts at
+  once. Each time a refused sign-in turns out to work after all, twice as many refusals in a row are
+  needed, with no limit. A new sign-in, or an hour with no refusal since the first healthy check
+  after the last one (`REFUSAL_MEMORY_MS`), makes it one again. So the newer account can start
+  again and again only if the older one works for an hour in between, and otherwise after 1, 2, 4, 8
+  and so on refusals. An account whose checks pass while the work after them is refused keeps
+  farming, and the newer one stays off: the sign-in works. The tests drive two hours of ticks
+  over this.
 - **Accounts do not wait for each other.** Reading the list and matching the engines to it is one
   step without a break, so two passes never overlap. Creating, starting and stopping run per
   account. Documents that cannot be read fail their own account only. Engines of one platform start
