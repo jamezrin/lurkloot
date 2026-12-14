@@ -188,8 +188,12 @@ account settings, with each platform's under `settings.platform.twitch` and `set
 They apply to the accounts `twitch` and `kick`, and any other account has the defaults. The file
 moves to the new layout when `serve`, `config import` or `auth remove` has to change one account's
 settings. A change of a shared setting does not move it, and `run` never writes the file. The file as it
-was is first copied to `config.json.bak` beside it, or to `config.json.bak-2` and so on if that name is
+was is kept as `config.json.bak` beside it, or as `config.json.bak-2` and so on if that name is
 taken, and the log says where.
+
+`config import`, `auth remove` and your editor can change the file while `serve` runs. A save changes
+only the settings it is about, and starts over when the file changed in the meantime. If the file
+keeps changing, the save fails and writes nothing.
 
 A save keeps the file's comments, with two exceptions, both for a file in the old layout:
 
@@ -820,6 +824,7 @@ also carries `paths`, the dotted settings paths it is about (for example
 | 422 | `unsupported_message` | A message type the CLI host does not support, including the extension-only ones (`getTabId`, `playbackTelemetry`, `getPlaybackControl`, `exportCliCredentials`, `resumeAfterManualClose`, `resetExtension`). |
 | 500 | `internal_error` | The controller failed; the details go to the log only. |
 | 500 | `settings_not_saved` | The edited config would not load back as the new settings; nothing was written. Details in the log. |
+| 503 | `settings_not_saved` | Something else kept writing the config file; nothing was written. Retry. |
 | 503 | `settings_unavailable` | The config file cannot be read or parsed (fix it, then retry); nothing was written. Details in the log. |
 
 ### Security model

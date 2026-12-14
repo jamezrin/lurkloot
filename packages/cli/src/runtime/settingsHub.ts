@@ -195,7 +195,7 @@ export function createSettingsHub(store: AccountsSettingsStore, logger: Logger):
           const next = overlaySettingsPatch(previous, changes);
           const adopted = adoptions.has(settings);
           // An adoption alone has nothing to write.
-          if (!adopted || !isDeepStrictEqual(next, previous)) await store.save(account, next);
+          if (!adopted || !isDeepStrictEqual(next, previous)) await store.save(account, changes);
           lastSeen = sent;
           // The engine knows what it just saved or adopted. Values held for it
           // that this save did not touch stay held.

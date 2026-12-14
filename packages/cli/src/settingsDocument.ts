@@ -41,8 +41,9 @@ export interface AccountRef {
 // runtime/run.ts is what one engine uses.
 export interface AccountsSettingsStore {
   load(account: AccountRef): Promise<EngineSettings>;
-  // `settings` replaces the account's own settings and the shared ones.
-  save(account: AccountRef, settings: EngineSettings): Promise<void>;
+  // Changes only the values in `changes`. The store may have moved on since the
+  // caller loaded it, so a value the caller did not change is not for it to save.
+  save(account: AccountRef, changes: SettingsPatch): Promise<void>;
   applyPatch?(account: AccountRef, current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 

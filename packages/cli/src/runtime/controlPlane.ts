@@ -262,6 +262,14 @@ function settingsStoreRequestError(error: CliSettingsStoreError): RequestError {
         {},
         error.paths,
       );
+    case "config_busy":
+      return new RequestError(
+        503,
+        "settings_not_saved",
+        "The config file kept changing; settings were not changed",
+        {},
+        error.paths,
+      );
     case "verification_failed":
       return new RequestError(
         500,

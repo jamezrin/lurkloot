@@ -64,7 +64,9 @@ export type CliSettingsStoreErrorCode =
   | "config_unreadable"
   // The edited file would not load back as the settings being saved. Nothing
   // was written.
-  | "verification_failed";
+  | "verification_failed"
+  // Something else kept writing the config file. Nothing was written.
+  | "config_busy";
 
 export class CliSettingsStoreError extends Error {
   readonly code: CliSettingsStoreErrorCode;
@@ -244,14 +246,16 @@ export function engineToCliSettings(engine: EngineSettings): CliSettings {
 }
 
 interface ConfigFile {
-  // Only on a file that was read, not on an edited text.
-  bytes?: Buffer;
   text: string;
   raw: Record<string, unknown>;
   config: CliConfig;
 }
 
-async function readConfigFile(configPath: string): Promise<ConfigFile> {
+interface ReadConfigFile extends ConfigFile {
+  bytes: Buffer;
+}
+
+async function readConfigFile(configPath: string): Promise<ReadConfigFile> {
   let bytes: Buffer;
   try {
     bytes = await readFile(configPath);
@@ -653,87 +657,98 @@ const NODE_FILE_SYSTEM: SettingsStoreFileSystem = {
   rename: (from, to) => rename(from, to),
 };
 
-// Replaces `path` with `content` through a temporary file in the same directory,
-// so a reader sees the old file or the new one, never a partial write. The
-// temporary file has its final mode before anything is in it.
-async function replaceFile(
-  path: string,
-  content: string | Uint8Array,
-  mode: number,
+// How often a write starts over because the config file changed meanwhile.
+const MAX_WRITE_ATTEMPTS = 10;
+
+// Replaces the config with `text`, unless it changed since `file` was read: then
+// it resolves with false, nothing is written, and the edit has to start over. A
+// reader sees the old file or the new one, never a partial write. A symlinked
+// config keeps its link: the link's target is replaced. The file keeps its mode,
+// except that one holding a secret loses any group and other access. With
+// `keepCopy` the file as it was stays beside it, and its path is returned.
+//
+// Another process can still write between the check and the rename, and lose
+// that write. Nothing but a lock would close that gap of microseconds, and a
+// lock left behind by a crash would stop every later save.
+async function replaceConfig(
+  configPath: string,
+  file: ReadConfigFile,
+  text: string,
+  notifications: CliSettings["notifications"],
+  keepCopy: boolean,
   fileSystem: SettingsStoreFileSystem,
-): Promise<void> {
-  const temp = join(dirname(path), `.${basename(path)}.${process.pid}.${randomUUID()}.tmp`);
+): Promise<{ backup?: string } | false> {
+  const target = await realpath(configPath);
+  const mode = (await stat(target)).mode & 0o777;
+  const holdsSecret = notificationSecrets(notifications).length > 0;
+  const heldSecret = notificationSecrets(file.config.document.shared.notifications).length > 0;
+  const copyMode = holdsSecret || heldSecret ? mode & 0o700 : mode;
+  const next = temporaryPath(target);
+  const copy = temporaryPath(target);
   try {
-    await fileSystem.writeTempFile(temp, content, mode);
-    await fileSystem.rename(temp, path);
+    if (keepCopy) await fileSystem.writeTempFile(copy, file.bytes, copyMode);
+    await fileSystem.writeTempFile(next, text, holdsSecret ? mode & 0o700 : mode);
+    if (!(await holdsBytes(target, file.bytes))) {
+      await removeTemporary(next, copy);
+      return false;
+    }
+    await fileSystem.rename(next, target);
   } catch (error) {
-    await rm(temp, { force: true }).catch(() => undefined);
+    await removeTemporary(next, copy);
     throw error;
+  }
+  return keepCopy
+    ? { backup: await nameBackup(target, copy, copyMode, file.bytes, fileSystem) }
+    : {};
+}
+
+function temporaryPath(target: string): string {
+  return join(dirname(target), `.${basename(target)}.${process.pid}.${randomUUID()}.tmp`);
+}
+
+async function removeTemporary(...paths: string[]): Promise<void> {
+  for (const path of paths) await rm(path, { force: true }).catch(() => undefined);
+}
+
+async function holdsBytes(path: string, bytes: Buffer): Promise<boolean> {
+  try {
+    return (await readFile(path)).equals(bytes);
+  } catch {
+    // Reading it again says what is wrong.
+    return false;
   }
 }
 
-// Writes the config. A symlinked config keeps its link: the link's target is
-// replaced. The file keeps its mode, except that one holding a secret loses any
-// group and other access. `previous` is the file to back up first, if any.
-// Returns the backup's path.
-async function writeConfig(
+// Gives the copy of a config that was converted its name, without ever replacing
+// another backup. A backup that already holds the same bytes will do, for
+// instance after the config was put back by hand. Only a conversion that went
+// through gets here, so one that started over leaves no backup. The config is
+// saved by now, so a copy that cannot be renamed stays where it is.
+async function nameBackup(
   configPath: string,
-  text: string,
-  fileSystem: SettingsStoreFileSystem,
-  notifications: CliSettings["notifications"],
-  previous?: ConfigFile,
-): Promise<string | undefined> {
-  const target = await realpath(configPath);
-  const existing = (await stat(target)).mode & 0o777;
-  const modeFor = (holdsSecret: boolean) => (holdsSecret ? existing & 0o700 : existing);
-  const holdsSecret = notificationSecrets(notifications).length > 0;
-  const backup =
-    previous?.bytes
-    && (await backUp(
-      target,
-      previous.bytes,
-      modeFor(
-        holdsSecret
-          || notificationSecrets(previous.config.document.shared.notifications).length > 0,
-      ),
-      fileSystem,
-    ));
-  await replaceFile(target, text, modeFor(holdsSecret), fileSystem);
-  return backup;
-}
-
-// Copies the config beside itself, without ever replacing another backup. One
-// that already holds the same bytes will do, for instance after a save that
-// failed once the backup was made.
-async function backUp(
-  configPath: string,
-  bytes: Buffer,
+  copy: string,
   mode: number,
+  bytes: Buffer,
   fileSystem: SettingsStoreFileSystem,
 ): Promise<string> {
-  for (let count = 1; ; count += 1) {
-    const path = `${configPath}.bak${count === 1 ? "" : `-${count}`}`;
-    const taken = await nameOwner(path);
-    if (!taken) {
-      await replaceFile(path, bytes, mode, fileSystem);
-      return path;
-    }
-    // A link may lead back to the config itself, which is about to change.
-    if (taken.isSymbolicLink()) continue;
-    let existing: Buffer;
-    try {
-      existing = await readFile(path);
-    } catch (error) {
-      // A folder or a file of another user has the name.
-      if (["EISDIR", "EACCES", "ENOENT"].includes(errorCode(error) ?? "")) continue;
-      throw error;
-    }
-    if (existing.equals(bytes)) {
+  try {
+    for (let count = 1; ; count += 1) {
+      const path = `${configPath}.bak${count === 1 ? "" : `-${count}`}`;
+      const taken = await nameOwner(path);
+      if (!taken) {
+        await fileSystem.rename(copy, path);
+        return path;
+      }
+      // A link may lead back to the config itself, and a folder has the name.
+      if (!taken.isFile() || !(await holdsBytes(path, bytes))) continue;
       // It may have been copied by hand, readable by others.
-      const found = (await stat(path)).mode & 0o777;
+      const found = taken.mode & 0o777;
       if ((found & mode) !== found) await chmod(path, found & mode);
+      await removeTemporary(copy);
       return path;
     }
+  } catch {
+    return copy;
   }
 }
 
@@ -828,12 +843,13 @@ export interface AccountsConfigStore extends Required<AccountsSettingsStore> {
   // a broken hand edit does not fail every tick; save still refuses to write
   // over it.
   load(account: AccountRef): Promise<EngineSettings>;
-  // Writes the account's settings and the shared ones to the config file.
-  // Resolves once the file is replaced, or at once when the file already
+  // Changes the account's settings and the shared ones that `changes` holds, in
+  // the config file as it is then: every other value is the file's, whoever wrote
+  // it. Resolves once the file is replaced, or at once when the file already
   // describes these settings. Rejects with CliSettingsStoreError, leaving the
   // file untouched, when the settings cannot be represented or validated. Saves
   // are applied one at a time.
-  save(account: AccountRef, settings: EngineSettings): Promise<void>;
+  save(account: AccountRef, changes: SettingsPatch): Promise<void>;
   // The controller's applySettingsPatch for this store: layers `patch` over
   // `current` with the shared overlay, then validates the result with the rules
   // save uses. Throws CliSettingsStoreError (unrepresentable or invalid, with
@@ -844,6 +860,10 @@ export interface AccountsConfigStore extends Required<AccountsSettingsStore> {
   // `save`. An unchanged document writes nothing, and one the file cannot hold
   // exactly is rejected with the file untouched. `raw` is what the file has as
   // written. Returns the backup's path when the file was converted.
+  //
+  // Never replaces a version of the file it has not read. When another process
+  // writes the file meanwhile, `change` runs again on the new one, so it must
+  // have no effect of its own. Rejects with `config_busy` when that never ends.
   update(
     change: (
       document: CliSettingsDocument,
@@ -898,52 +918,69 @@ export function createAccountsConfigStore(
   const read = createConfigReader(absolute, options.onUnreadable);
   const inOrder = createQueue();
 
+  // Resolves with undefined when the file changed before it could be replaced.
+  async function tryUpdate(
+    change: Parameters<AccountsConfigStore["update"]>[0],
+  ): Promise<{ changed: boolean; backup?: string } | undefined> {
+    const file = await readConfigFile(absolute);
+    const { document } = file.config;
+    const wanted = change(structuredClone(document), file.raw);
+    const unknown = Object.keys(wanted.accounts).filter((id) => !platformOfAccountId(id));
+    if (unknown.length > 0) {
+      throw new CliSettingsStoreError(
+        "invalid",
+        `Not an account id: ${unknown.map((id) => `"${id}"`).join(", ")}`,
+        unknown.map((id) => `accounts.${id}`),
+      );
+    }
+    // Nothing moves a file back to the old layout, which has room for less.
+    const staysOld =
+      document.layout === "old"
+      && wanted.layout === "old"
+      && isDeepStrictEqual(wanted.accounts, document.accounts);
+    const target: CliSettingsDocument = { ...wanted, layout: staysOld ? "old" : "accounts" };
+    const next = renderConfigWithDocument(file, absolute, target);
+    if (next === undefined) return { changed: false };
+    const converts = document.layout !== target.layout;
+    const { notifications } = target.shared;
+    const written = await replaceConfig(absolute, file, next, notifications, converts, fileSystem);
+    return written ? { changed: true, ...written } : undefined;
+  }
+
   const update: AccountsConfigStore["update"] = (change) =>
     inOrder(async () => {
-      const file = await readConfigFile(absolute);
-      const { document } = file.config;
-      const wanted = change(structuredClone(document), file.raw);
-      const unknown = Object.keys(wanted.accounts).filter((id) => !platformOfAccountId(id));
-      if (unknown.length > 0) {
-        throw new CliSettingsStoreError(
-          "invalid",
-          `Not an account id: ${unknown.map((id) => `"${id}"`).join(", ")}`,
-          unknown.map((id) => `accounts.${id}`),
-        );
+      for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+        const result = await tryUpdate(change);
+        if (!result) continue;
+        if (result.backup === undefined) return result;
+        try {
+          options.onConverted?.(result.backup);
+        } catch {
+          // The file is saved by now, so the save did not fail.
+        }
+        return result;
       }
-      // Nothing moves a file back to the old layout, which has room for less.
-      const staysOld =
-        document.layout === "old"
-        && wanted.layout === "old"
-        && isDeepStrictEqual(wanted.accounts, document.accounts);
-      const target: CliSettingsDocument = { ...wanted, layout: staysOld ? "old" : "accounts" };
-      const next = renderConfigWithDocument(file, absolute, target);
-      if (next === undefined) return { changed: false };
-      const converts = document.layout !== target.layout;
-      const backup = await writeConfig(
-        absolute,
-        next,
-        fileSystem,
-        target.shared.notifications,
-        converts ? file : undefined,
+      throw new CliSettingsStoreError(
+        "config_busy",
+        `${absolute} kept changing while it was being saved, so nothing was written`,
       );
-      if (backup === undefined) return { changed: true };
-      try {
-        options.onConverted?.(backup);
-      } catch {
-        // The file is saved by now, so the save did not fail.
-      }
-      return { changed: true, backup };
     });
 
   return {
     configPath: absolute,
     load: async (account) =>
       structuredClone(toEngineSettings(composeAccountSettings((await read()).document, account))),
-    async save(account, settings) {
-      const cli = engineToCliSettings(settings);
-      refuseSettings(account, refusedSettingsPaths(account, cli));
-      await update((document) => withAccountSettings(document, account, cli));
+    async save(account, changes) {
+      await update((document) => {
+        const current = toEngineSettings(composeAccountSettings(document, account));
+        const next = overlaySettingsPatch(current, changes);
+        // The overlay drops a group `compatibility` does not have, which is to be
+        // refused instead.
+        next.compatibility = { ...changes.compatibility, ...next.compatibility };
+        const cli = engineToCliSettings(next);
+        refuseSettings(account, refusedSettingsPaths(account, cli));
+        return withAccountSettings(document, account, cli);
+      });
     },
     applyPatch(account, current, patch) {
       refuseSettings(account, refusedPatchPaths(account, patch));

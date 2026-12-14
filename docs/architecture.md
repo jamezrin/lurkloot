@@ -807,6 +807,24 @@ store's `update`, so every write is atomic, and nothing else writes it once `loa
 from `defaultConfigJsonc()`, in the `accounts` layout. `packages/cli/tests/accountBoundary.test.ts`
 guards that.
 
+These commands run beside a `serve`, so the file has several writers in different processes, and an
+editor. Two rules keep them from undoing each other
+(`packages/cli/tests/settingsStoreRaces.test.ts`):
+
+- **A write never replaces a version of the file it has not read.** Right before the rename, `update`
+  checks that the file still has the bytes the change was based on. If not, it runs the change again on
+  the new file, a limited number of times, and then rejects with `config_busy`. A `change` given to
+  `update` may therefore run more than once. A write that lands in the moment between the check and the
+  rename is still lost. There is no lock file, because one left behind by a crash would stop every save.
+- **A save names what changed.** `save` takes a patch and not complete settings, so every other value is
+  the file's own at that moment, whoever wrote it. The settings hub works the patch out from what the
+  engine last loaded.
+
+`auth remove` takes the account off the list first and then deletes its entry. A `serve` that still has
+its engine shows that engine the defaults from then on, and stops it at its next look at the list,
+within seconds. Nothing the engine saves in between brings the old entry back: a shared setting leaves
+the account without one, and a change of its own setting writes that value alone.
+
 `packages/cli/src/settingsTransfer.ts` is the export and import. A full file has the format the
 extension shares, which holds one set of settings per platform and one value of each per-account
 setting outside `platform`. It is used while every platform has one account and the two agree on
@@ -819,8 +837,10 @@ from `validate-config`, `run` and `serve`.
 
 A file in the old layout keeps it until a write needs the other one, because an account's own setting
 or the set of entries changes. That write moves the per-account keys from `settings` to the entries
-`twitch` and `kick` and first copies the file, byte for byte, to `config.json.bak`, or to
-`config.json.bak-2` and so on when something else has the name. The writer logs where the copy is. Three
+`twitch` and `kick` and keeps the file as it was, byte for byte, as `config.json.bak`, or as
+`config.json.bak-2` and so on when something else has the name. The copy is on disk before the config is
+replaced, and gets its name after, so a conversion that fails or starts over leaves no backup. The
+writer logs where the copy is. Three
 rules hold for every write: the edited text is parsed back and must give exactly the wanted document,
 entries of unknown accounts included; an entry that does not change keeps its text; and a key written
 twice counts as its last value, as it does for the parser. The text edits are in
@@ -847,7 +867,8 @@ decides what counts as shared. It keeps these invariants, which
 - **Views.** Each controller gets `view(id, platform)`, which shows that account's settings. A change
   of a setting the account has for itself, a pause included, never reaches another account.
 - **A save writes only what its engine changed**, compared with the settings it patched or last
-  loaded, so it never puts back another engine's older shared value.
+  loaded, so it never puts back another engine's older shared value, or anything another process has
+  changed since.
 - **One message at a time.** `write` runs a message that may save settings, then gives the changed
   shared keys to every other registered engine through `adopt`. Until an engine saves them, its view
   shows the old values, because `commitSettings` works out its reactions from that difference. The
@@ -1023,7 +1044,7 @@ the CLI schema, keeps the headless invariants (`pauseOnManualWatch: false`, `aut
 for a store without `applyPatch`. It checks the message fields the controller reads before the
 store sees a change (`settingsPatch` is an object, `enabled` a boolean, a watchlist `channel` a
 string) and maps `CliSettingsStoreError`: `unrepresentable` and `invalid` give a 400 carrying the
-offending settings `paths`, `config_unreadable` a 503 and `verification_failed` a 500, whose
+offending settings `paths`, `config_unreadable` and `config_busy` a 503 and `verification_failed` a 500, whose
 details go to the log only.
 
 Sign-in over the control plane (#978) lives in `packages/cli/src/runtime/controlPlaneAuth.ts`,
