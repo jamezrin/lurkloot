@@ -36,6 +36,7 @@ export interface AccountEngineOptions {
   // Says in the log which engine wrote a line: it takes the platform's place as
   // a scope, and goes before the engine's own scopes, as in "twitch-2/tick".
   label?: string;
+  accountName?(): string | undefined;
   // The ones it farms: whose first ticks `start` and `runOnce` run, and whose
   // events it reports.
   platforms: readonly Platform[];
@@ -140,7 +141,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     // Node's fetch, for the notification channels. Each channel's adapter
     // builds the URL and the request options (core/src/notifications/),
     // redirect: "error" included.
-    notifications: { fetch: (url, init) => fetch(url, init) },
+    notifications: { fetch: (url, init) => fetch(url, init), accountName: options.accountName },
     storage: {
       loadSettings: () => settingsStore.load(),
       saveSettings: (next) => trackStorageWrite(() => settingsStore.save(next)),
@@ -164,7 +165,11 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
           reportCliEvents(events, logger, options.label),
         ]);
       },
-      notify: async ({ title, message }) => logger.info(`${title}: ${message}`, scoped("notify")),
+      notify: async ({ title, message, accountName }) =>
+        logger.info(
+          `${accountName ? `[${accountName}] ` : ""}${title}: ${message}`,
+          scoped("notify"),
+        ),
     },
     jobs,
     adapters: {

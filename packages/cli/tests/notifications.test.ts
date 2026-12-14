@@ -330,6 +330,44 @@ describe("runLoop with the environment's webhook", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(["nightowl_alt", undefined])(
+    "names the checked user in CLI and Discord alerts when known (%s)",
+    async (login) => {
+      const transport = idleTransport();
+      transport.adapters.kick.checkAuthHealth = async () => ({
+        status: "healthy",
+        checkedAt: new Date().toISOString(),
+        accountId: "42",
+        login,
+      });
+      transport.adapters.kick.claimChallenges = async () => [
+        { id: "daily", rarity: "mythic", recurrence: "daily" },
+      ];
+      const info = vi.fn();
+      const posts: string[] = [];
+      vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+        posts.push(String(init.body));
+        return new Response(null, { status: 204 });
+      });
+      await runLoop({
+        settings: settingsDocument(parseCliSettings(discord(WEBHOOK))),
+        statePath: "unused",
+        storage: loopStorage(),
+        once: true,
+        ...accountsOn(transport, ["kick"]),
+        logger: { ...createLogger("error"), info },
+        checkCredentialAvailability: async () => ({ status: "available" }),
+      });
+      expect(info).toHaveBeenCalledWith(
+        `${login ? `[${login}] ` : ""}Challenge reward claimed: You won a mythic card from your daily challenge.`,
+        "kick/notify",
+      );
+      expect(posts).toHaveLength(1);
+      if (login) expect(posts[0]).toContain("nightowl\\\\_alt");
+      else expect(posts[0]).not.toContain("-#");
+    },
+  );
+
   it("posts the test message to it and leaves it out of snapshots", async () => {
     const fetch = vi.fn(
       async (_url: string | URL | Request, _init?: RequestInit) =>

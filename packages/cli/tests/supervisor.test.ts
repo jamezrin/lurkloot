@@ -1327,6 +1327,27 @@ describe("documents left from an earlier run", () => {
 describe("who an account is", () => {
   const signedIn = { status: "healthy", accountId: "42", login: "nightowl" } as const;
 
+  it("logs the first healthy check once per user, without logging platform IDs", async () => {
+    const farm = setup(["twitch-2"]);
+    await farm.supervisor.open();
+    const health = farm.last("twitch-2").health;
+    health.current = { ...signedIn, login: "nightowl_alt" };
+    void farm.supervisor.start();
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    health.current = { status: "unavailable" };
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    health.current = { ...signedIn, login: "nightowl_alt" };
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    health.current = { ...signedIn, accountId: "99", login: "dayowl" };
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    health.current = { ...signedIn, login: "nightowl_alt" };
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(farm.about("is signed in as")).toEqual([
+      "info [run] twitch-2 is signed in as nightowl_alt",
+      "info [run] twitch-2 is signed in as dayowl",
+    ]);
+  });
+
   it("is recorded once per change, with the time the check began", async () => {
     const farm = setup(["twitch"]);
     await farm.supervisor.open();

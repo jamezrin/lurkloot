@@ -87,6 +87,7 @@ interface SupervisorOptions {
     account: Account,
     settings: SettingsStore,
     documents: AccountDocuments,
+    accountName: () => string | undefined,
   ): Promise<AccountEngine>;
   logger: Logger;
 }
@@ -143,6 +144,8 @@ interface Entry {
   // The user of the newest healthy check of this run. It stays while later checks
   // get no answer, or an outage would make an account look like nobody's.
   user?: CheckedIdentity;
+  // Only for the local log, never part of a diagnostic or persisted state.
+  announcedUsers: Set<string>;
   // Set when the account is signed out or its sign-in is refused, until a check
   // is healthy again. Another account with the same user farms meanwhile.
   lost: boolean;
@@ -228,6 +231,10 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         },
       },
       storage.account(id),
+      () => {
+        if (signal.aborted || entry.account.signedOut) return undefined;
+        return entry.user ? withIdentity(entry.account, entry.user).login : entry.account.login;
+      },
     );
     entry.engine = engine;
     // Whoever aborted waits for this and stops the engine.
@@ -465,6 +472,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         ready: Promise.resolve(),
         stopping: Promise.resolve(),
         warnedIdentity: false,
+        announcedUsers: new Set(),
         ...unchecked(account),
       });
     }
@@ -597,7 +605,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       entry.refusals = 0;
       entry.lost = false;
       entry.workingSince ??= performance.now();
-      if (accountId !== undefined) entry.user = { userId: accountId, checkedAt };
+      if (accountId !== undefined) {
+        const login =
+          health.login
+          ?? (entry.user?.userId === accountId && isOfSignIn(account, entry.user)
+            ? entry.user.login
+            : undefined);
+        entry.user = { userId: accountId, checkedAt, login };
+        if (login && !entry.announcedUsers.has(accountId)) {
+          logger.info(`${account.id} is signed in as ${login}`, "run");
+          entry.announcedUsers.add(accountId);
+        }
+      }
     } else if (status === "invalid_credentials") {
       const { workingSince } = entry;
       if (workingSince !== undefined && performance.now() - workingSince >= REFUSAL_MEMORY_MS)

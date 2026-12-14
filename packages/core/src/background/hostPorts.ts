@@ -86,7 +86,7 @@ export interface StoragePort<S extends EngineSettings> {
 
 export interface EventsPort {
   report: EventReporter;
-  notify(notification: { title: string; message: string }): Promise<void>;
+  notify(notification: { title: string; message: string; accountName?: string }): Promise<void>;
   // Localizes notification copy. Without it the engine uses the message key.
   translate?(key: string, substitutions?: string | string[]): string | Promise<string>;
 }
@@ -96,6 +96,8 @@ export interface EventsPort {
 // channel's adapter builds the URL and every request option; the host only
 // performs the request.
 export interface NotificationsPort {
+  // A single-account host can identify the sender without changing the localized copy.
+  accountName?(): string | undefined;
   fetch(url: string, init: RequestInit): Promise<Response>;
 }
 

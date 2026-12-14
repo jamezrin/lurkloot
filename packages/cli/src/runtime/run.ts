@@ -140,6 +140,7 @@ async function createEngine(
   settings: SettingsStore,
   documents: AccountDocuments,
   hub: SettingsHub,
+  accountName: () => string | undefined,
 ): Promise<AccountEngine> {
   const { logger } = options;
   const { id, platform } = account;
@@ -149,6 +150,7 @@ async function createEngine(
   try {
     return createAccountEngine({
       label: id,
+      accountName,
       platforms: [platform],
       settings,
       storage: { ...documents, activityHistory },
@@ -205,8 +207,8 @@ async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Pro
     recordIdentity: options.recordIdentity,
     storage,
     settings: hub,
-    createEngine: (account, view, documents) =>
-      createEngine(options, account, view, documents, hub),
+    createEngine: (account, view, documents, accountName) =>
+      createEngine(options, account, view, documents, hub, accountName),
     logger,
   });
   const pauseAll = await createPauseAll({

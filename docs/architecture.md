@@ -1053,8 +1053,9 @@ A message that names the other platform is a 400 `invalid_message`, because the 
 
 `accountRoutes.ts` answers activity through the shared history handler, from the account's own history,
 and `exportDiagnostics` from its diagnostics ring, before forwarding core messages to its engine.
-Log lines from an engine carry its account id as their scope (`[twitch-2]`, `[twitch-2/run]`), never
-a username. `diagnostics export` (`packages/cli/src/runtime/diagnosticsExport.ts`) reads the
+Log lines from an engine carry its account id as their scope (`[twitch-2]`, `[twitch-2/run]`).
+The supervisor logs the account ID and login once per checked user during the run. This line
+and the CLI's named alerts go directly to the logger, outside the diagnostic history. `diagnostics export` (`packages/cli/src/runtime/diagnosticsExport.ts`) reads the
 accounts the registry and the `SA_*` variables give and writes one report per account, with every
 stored username and platform user id replaced by its account id. It cannot remove a percent-encoded
 name, or one that nothing stores any more, so the CLI documentation tells the user to check the
@@ -2395,7 +2396,10 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   types) and answers a `NotificationDeliveryOutcome` classified by status and error name only;
   it never reads an error's message. It never retries, pauses or dedupes; the owner does.
 - **Owner.** `packages/core/src/background/notifications.ts`, the only reader of the
-  `notifications` port's `fetch`. `notify` calls the host's own notification first, then queues
+  `notifications` port's `fetch`. Before the first await, `notify` reads the optional `accountName`
+  from the host once for both the local alert and channel delivery. The CLI supplies the current
+  account's login. The extension omits it. Each engine has its own deduplication keys, so two
+  accounts earning the same reward both send alerts. `notify` calls the host first, then queues
   the alert, synchronously and lock-safely, for each configured channel; `flushNotifications`
   drains each channel as its own tracked background work, so a slow channel never holds up
   another, and no tick or claim awaits it. Bounds, per channel: a queue of 10, 30 requests per 10
@@ -2432,7 +2436,7 @@ Discord specifically (`packages/shared/src/notificationChannels/discord.ts`,
 `/api[/vN]/webhooks/<id>/<token>`, optional numeric `thread_id`, and is stored as the canonical
 `https://discord.com/api/webhooks/<id>/<token>`. The adapter builds a Components V2 message (one
 container in the platform's brand color, Discord's own for the test message; a heading of the
-platform and title, the text, and a small line with the game and "Ends"/"Ended" and a relative
+platform and title, the text, and a small line with the account name, game and "Ends"/"Ended" and a relative
 timestamp of the campaign's end; the drop's image as a thumbnail, else the game's box art, with
 "drop · game" as its alt text) with `allowed_mentions` empty and every Markdown character escaped,
 and posts it with `redirect: "error"`, no credentials or referrer, and an 8 s timeout. A 401 or

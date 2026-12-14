@@ -18,7 +18,7 @@ They post the same alerts the **Notifications** settings turn on:
 | **Reward earned** | A drop reward is ready, or has been claimed for you, including one you claimed from the app and a Kick daily challenge reward. |
 | **No drops left** | Every active campaign on a platform is used up. |
 
-Each message is in the platform's color. A drop reward alert shows the reward, plus, when they are known, its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won, with its picture when there is one, and no game or campaign end. A no-drops alert names the platform only, with no reward, picture, game or campaign end. Turning an alert off under **Notifications** stops it on Discord too.
+Each alert shows the platform’s color and, when known, the username of the account that earned the reward or ran out of drops. A drop reward alert shows the reward, plus, when they are known, its picture (or the game's box art when the reward has none), the game, and when the campaign ends. A Kick daily challenge alert shows the card won, with its picture when there is one, and no game or campaign end. A no-drops alert leaves out the reward, picture, game and campaign end. Turning an alert off under **Notifications** stops it on Discord too.
 
 ## Get a webhook URL
 
@@ -59,10 +59,10 @@ To keep the URL out of `config.json`, set the `LURKLOOT_DISCORD_WEBHOOK_URL` env
 
 - **Export settings** and `lurkloot config export` leave the webhook out, and importing settings keeps the one you have.
 - `lurkloot validate-config` masks it, and diagnostic reports leave it out.
-- Only the alert itself is posted: no account names, sign-ins or other settings.
+- Anyone who can read the Discord channel can see the usernames in alerts. Sign-in credentials and settings stay private.
 
 ## When Discord limits messages
 
-Lurkloot posts at most 30 messages in 10 minutes and does not post the same alert twice within 10 minutes. Kick daily challenge alerts are the exception: each claim is its own alert, so two matching ones can be posted within 10 minutes.
+Each account can post up to 30 messages in 10 minutes. If two accounts earn the same drop, each sends its own alert. Lurkloot skips repeat alerts for the same drop on the same account for 10 minutes. Kick daily challenge alerts are the exception: each claim is its own alert, so two matching ones can be posted within 10 minutes.
 
 If Discord asks Lurkloot to slow down for five seconds or less on the first try, it waits and sends the same alert once more, unless that would go over the 30-message limit, in which case the alert is dropped. An alert is tried at most twice: a slow-down answer to the second try is not retried, and pauses posting like a longer wait does. If Discord asks for a longer wait, that alert is not sent and posting pauses for at least a minute. If Discord cannot be reached, posting pauses and tries again later. Alerts raised during a pause are dropped rather than sent late in a burst. The CLI's log says when that happens.

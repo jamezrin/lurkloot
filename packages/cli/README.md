@@ -1053,7 +1053,8 @@ LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" \
 
 The CLI has no desktop notifications, but it can post the alerts that
 `notifyRewardEarned` and `notifyNoDropsLeft` turn on (reward earned or claimed,
-Kick challenge rewards, no drops left) to a Discord channel webhook. Set
+Kick challenge rewards, no drops left) to a Discord channel webhook. Anyone in the
+channel can see the account username when it is known. Set
 `settings.notifications.discord.webhookUrl` in `config.json`, or the
 `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is
 never written to `config.json`, and makes the field read-only in the app
@@ -1070,7 +1071,7 @@ never written to `config.json`, and makes the field read-only in the app
   (the app's **Send test**) with `{ ok: true }` or `{ ok: false, reason }`, and
   its session view lists the fields the environment sets, per channel
   (`notificationChannels.discord.environmentFields`), never a value.
-- Delivery never blocks farming: at most 30 messages per 10 minutes, a queue of
+- Delivery limits apply per account. Each can send 30 messages per 10 minutes, with a queue of
   10, the same alert at most once per 10 minutes, and an 8 s timeout. A 429
   asking for 5 s or less is retried once after that wait; any other 429
   pauses posting for Discord's Retry-After, at least 60 s and at most an
@@ -1086,7 +1087,9 @@ the CLI. The CLI preserves their causal order, formats activity records into
 human-readable lines, and passes diagnostic messages through unchanged. Lines
 go to stderr and are filtered only by `--log`; each account's `state.json` in its
 folder contains scheduler state. A line from an account's engine names the account
-in its bracket, as `[twitch-2]` or `[twitch-2/run]`, never its username. Use Docker
+in its bracket, as `[twitch-2]` or `[twitch-2/run]`. The first healthy check that
+identifies a user logs the account ID and username once per user during the run.
+Alert lines also include the username when known. Use Docker
 logs, systemd/journald, Loki, or another external collector when long-term
 retention is needed. Loading and saving an old
 state file also removes any legacy embedded `events` field.
