@@ -39,7 +39,7 @@ const i18n = {
 let root: Root | undefined;
 
 beforeEach(() => {
-  resetFixture();
+  resetFixture("onePerPlatform");
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -264,7 +264,7 @@ describe("Accounts", () => {
   });
 
   it("reads the accounts again when the one to sign out of is gone", async () => {
-    resetFixture();
+    resetFixture("onePerPlatform");
     const { container, client } = await mountAccounts({ signedIn: true });
     const twitch = container.querySelector('[data-account="twitch"]')!;
     replaceFixtureAccount("twitch", "twitch-2");
@@ -517,7 +517,7 @@ describe("Accounts", () => {
       vi.stubGlobal("matchMedia", (query: string) => ({
         matches: touch && query === "(any-pointer: coarse)",
       }));
-      resetFixture();
+      resetFixture("onePerPlatform");
       const { container } = await mountAccounts();
       const kick = container.querySelector('[data-device-login="kick"]')!;
       await act(async () =>
@@ -683,7 +683,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
 
     // The shell posts the address to serve itself, then reports the outcome.
     await client.request("POST", "/v1/accounts/sign-in/twitch/browser-login", {
-      address: "https://www.twitch.tv/#access_token=abc123def456",
+      address: "https://www.twitch.tv/#access_token=as_fixture_viewer",
     });
     client.calls.length = 0;
     await report({ status: "signedIn", login: "fixture_viewer", environmentOverride: false });
