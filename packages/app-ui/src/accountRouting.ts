@@ -367,7 +367,9 @@ export function createAccountRouter(options: {
     const hasShared = Object.keys(shared).length > 0;
     const ordered = PLATFORMS.filter((platform) => patches[platform] !== undefined);
     // Other accounts have nothing to react to when only some accounts' own
-    // settings change.
+    // settings change. A save of `platform` blocks alone keeps its older rule
+    // and ticks both. A tick named only for an account that the save sends
+    // nothing to is lost; no caller does that.
     const asked =
       message.tickAfterSavePlatforms
       ?? (Object.keys(account).length > 0 && !hasShared ? ordered : PLATFORMS);
@@ -376,8 +378,9 @@ export function createAccountRouter(options: {
     const withShared = (platform: Platform) => hasShared && (ordered[0] ?? platform) === platform;
     const saveTo = (platform: Platform, settingsPatch: SettingsPatch): SaveSettings => {
       const other = PLATFORMS.find((each) => each !== platform)!;
-      // The other account ticks with this request, unless the request with its
-      // own settings is the one that has it tick.
+      // The other account ticks with this request, unless it has a request of
+      // its own to tick with. When the shared keys go here, it is asked by both:
+      // it must react to them even if its own request fails.
       const ticksBoth = ticks(other) && (withShared(platform) || !ordered.includes(other));
       return {
         type: "saveSettings",

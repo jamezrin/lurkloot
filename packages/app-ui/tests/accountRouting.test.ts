@@ -661,6 +661,34 @@ describe("saving one account's own settings", () => {
     ]);
   });
 
+  it("ticks Twitch alone for a Twitch Extension's option", async () => {
+    const { router, sent } = await afterSnapshot();
+    // As the popup sends it.
+    const message = {
+      type: "saveSettings",
+      settingsPatch: packs,
+      tickAfterSave: true,
+      tickAfterSavePlatforms: ["twitch"],
+    } satisfies RuntimeMessage;
+    await router.send(message);
+    expect(sent).toEqual([["twitch", message]]);
+  });
+
+  it("ticks both accounts for Kick's own settings when both are named", async () => {
+    const { router, sent } = await afterSnapshot();
+    await router.send({
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false },
+      accountPlatform: "kick",
+      tickAfterSave: true,
+      tickAfterSavePlatforms: ["twitch", "kick"],
+    });
+    // Without names, serve has the other engine tick too.
+    expect(sent).toEqual([
+      ["kick", { type: "saveSettings", settingsPatch: { autoClaim: false }, tickAfterSave: true }],
+    ]);
+  });
+
   it("ticks both when shared keys change too", async () => {
     const { router, sent } = await afterSnapshot();
     const message = {

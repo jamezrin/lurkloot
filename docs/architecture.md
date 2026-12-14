@@ -2698,8 +2698,12 @@ because that change may have been saved. If the fresh one fails, the late answer
 no newer snapshot came meanwhile. No setting is sent twice, as the second request could undo what
 another client saved in between. When a save asks both accounts to tick, its request leaves out
 `tickAfterSavePlatforms`, and serve's settings hub has the other engine tick. A save of per-account
-keys without shared ones ticks only the accounts it changes, unless it names others. A save that
-fails halfway is reported, and the next snapshot shows what was stored. An activity query without a
+keys without shared ones ticks only the accounts it changes, unless it names others; one of
+`platform` blocks alone ticks both. When the shared keys go with Twitch's request and Kick has one
+of its own, Kick is asked to tick twice, so that it still reacts to the shared change if its own
+request fails. A tick named only for an account that the save sends nothing to is lost, and no
+caller does that. A save that fails halfway is reported, and the next snapshot shows what was
+stored. An activity query without a
 platform is refused, since a cursor belongs to one history. An account that answers
 `account_unavailable`, or fails to read its own snapshot (`internal_error` to `getSnapshot`; a
 failed `tickNow` is reported), keeps its last campaigns and shows `authHealth` `unavailable` in the
