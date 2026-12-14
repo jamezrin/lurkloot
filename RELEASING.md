@@ -17,6 +17,11 @@ Prepare release stamps it:
 ] }
 ```
 
+For a release introduction, add an optional `"description"` string alongside `version` and
+`changes`. Separate paragraphs with `\n\n`. The site, GitHub release and Firefox Add-ons notes
+show it before the changes. Use plain text, GitHub handles like `@username` and full HTTPS links.
+Omit the field for a changes-only release. Blank descriptions are ignored.
+
 Valid change kinds are `new`, `improved`, and `fixed`. If no entry exists, preparation creates an
 empty entry. That intentionally permits build-only releases, but produces an empty release body.
 
