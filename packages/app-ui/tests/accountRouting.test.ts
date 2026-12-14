@@ -156,6 +156,7 @@ async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) 
       case "testNotificationChannel":
         return { ok: true };
       case "setTwitchExtensionEnabled":
+        change(target, { twitchExtensions: { [message.provider]: { enabled: message.enabled } } });
         return { enabled: message.enabled };
       case "selectRewardLane":
         return { selected: true };
@@ -1660,6 +1661,100 @@ describe("the account the user chose", () => {
     expect(campaigns(saved)).toEqual(["twitch-2-campaign"]);
     const own = { ...saveOwn, settingsPatch: { autoClaim: false } };
     await expect(serve.router.send(own)).rejects.toMatchObject({ code: "account_unavailable" });
+  });
+});
+
+// Requests that overlap a change, where what is known of an account is older than
+// the last thing the user did or saw.
+describe("what an account last answered", () => {
+  const nopixelOn = {
+    type: "setTwitchExtensionEnabled",
+    provider: "nopixel",
+    enabled: true,
+  } as const;
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+  it.each([
+    ["that answers with a snapshot", kickOff],
+    ["that does not", nopixelOn],
+  ] as const)(
+    "is not shown again after its return when a change of another one %s is answered meanwhile",
+    async (_name, message) => {
+      const serve = await fakeServe();
+      serve.addTwitch("twitch-2");
+      serve.choose("twitch-2");
+      await serve.router.send(getSnapshot);
+      serve.choose("twitch");
+      const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+      await serve.elsewhere("twitch-2", {
+        type: "saveSettings",
+        settingsPatch: { autoClaim: false, platform: { twitch: { enabled: false } } },
+      });
+
+      const change = serve.hold(message === kickOff ? "kick" : "twitch", message.type, "after");
+      const changed = serve.router.send(message, accountKeys);
+      await settled();
+      const look = serve.hold("twitch-2", "getSnapshot", "after");
+      serve.choose("twitch-2");
+      const back = serve.router.send<RuntimeSnapshot>(getSnapshot);
+      await settled();
+      change();
+      await changed;
+      look();
+      const shown = await back;
+      expect(shown.accountKeys?.twitch).toBe("twitch-2");
+      expect(shown.accountSettings?.twitch.autoClaim).toBe(false);
+      expect(shown.settings.platform.twitch.enabled).toBe(false);
+    },
+  );
+
+  it("is read until no change is answered meanwhile, once it is on screen again", async () => {
+    const serve = await fakeServe();
+    serve.addTwitch("twitch-2");
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.choose("twitch");
+    const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    serve.choose("twitch-2");
+    const looks = [1, 2].map(() => serve.hold("twitch-2", "getSnapshot", "after"));
+    const back = serve.router.send<RuntimeSnapshot>(getSnapshot);
+    for (const release of looks) {
+      await settled();
+      await serve.router.send(nopixelOn, accountKeys);
+      release();
+    }
+    await serve.elsewhere("twitch-2", {
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false },
+    });
+    expect((await back).accountSettings?.twitch.autoClaim).toBe(false);
+  });
+
+  it.each(["twitch", "kick"])(
+    "does not undo a Twitch Extension toggle answered while %s is slow",
+    async (slow) => {
+      const serve = await fakeServe();
+      await serve.router.send(getSnapshot);
+      const release = serve.hold(slow, "getSnapshot", "after");
+      const look = serve.router.send<RuntimeSnapshot>(getSnapshot);
+      await settled();
+      await serve.router.send(nopixelOn);
+      release();
+      expect((await look).accountSettings?.twitch.twitchExtensions.nopixel.enabled).toBe(true);
+    },
+  );
+
+  it("does not undo a Twitch Extension toggle in the answer to the other platform's change", async () => {
+    const serve = await fakeServe();
+    await serve.router.send(getSnapshot);
+    await serve.router.send(nopixelOn);
+    serve.sent.length = 0;
+    const answer = await serve.router.send<RuntimeSnapshot>(kickOff);
+    expect(answer.accountSettings?.twitch.twitchExtensions.nopixel.enabled).toBe(true);
+    // Only what changed without a snapshot is read again, and once.
+    expect(serve.ids()).toEqual(["kick", "twitch"]);
+    await serve.router.send(kickOff);
+    expect(serve.ids()).toEqual(["kick", "twitch", "kick"]);
   });
 });
 

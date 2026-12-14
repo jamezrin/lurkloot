@@ -2996,7 +2996,15 @@ returns the snapshot's `settings` itself, and no message changes (`accountSettin
 Requests overlap, and a snapshot that may predate a change answered meanwhile, by any account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is
 followed by a fresh `getSnapshot`. So is a late poll when a change failed since the last snapshot,
-because that change may have been saved. If the fresh one fails, the late answer is shown only when
+because that change may have been saved.
+
+What the router last heard of an account can also be old without anything overtaking it: nobody asks an
+account that is off screen, and `setTwitchExtensionEnabled` answers without a snapshot. The router
+marks both (`outdatedSince`). Until a request sent later is answered, a late poll of that account is
+not dropped, and a joined snapshot asks it first (`joined`). So a snapshot the popup gets has every
+change answered before it, except for an account that cannot answer.
+
+If a fresh `getSnapshot` fails, the late answer is shown only when
 no newer snapshot came meanwhile. No setting is sent twice, as the second request could undo what
 another client saved in between. When a save asks both accounts to tick, its request leaves out
 `tickAfterSavePlatforms`, and serve's settings hub has the other engine tick. A save of per-account

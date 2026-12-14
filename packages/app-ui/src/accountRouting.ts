@@ -195,6 +195,27 @@ export function createAccountRouter(options: {
   // a failure, counts.
   const newest = new Map<string, number>();
   const newestOf = (id: string) => newest.get(id) ?? 0;
+  // The account last shown for each platform.
+  const onScreen: Partial<Record<Platform, string>> = {};
+  // Since when an account's last snapshot may lack something, although nothing
+  // overtook it. Off screen nobody asks the account, so what it had when it left
+  // can be hours old when it comes back. And a change can be answered without a
+  // snapshot: a Twitch Extension's switch is.
+  const outdatedSince = new Map<string, number>();
+  const isOutdated = (id: string) => !last.has(id) || newestOf(id) < (outdatedSince.get(id) ?? 0);
+
+  function currentOf(accounts: readonly AccountView[]) {
+    const current = viewed.current(accounts);
+    for (const platform of PLATFORMS) {
+      const id = current[platform]?.id;
+      const before = onScreen[platform];
+      if (id === undefined || id === before) continue;
+      onScreen[platform] = id;
+      // The first one shown has nothing from an earlier time on screen.
+      if (before !== undefined) outdatedSince.set(id, ++clock);
+    }
+    return current;
+  }
 
   // The answer to a request made at `sent`. It shows the settings as they were
   // at `at`. They are shared, and another account may have shown newer ones.
@@ -214,7 +235,7 @@ export function createAccountRouter(options: {
   }
 
   async function accountOf(platform: Platform, reread?: boolean) {
-    return viewed.current(await options.accounts(reread))[platform];
+    return currentOf(await options.accounts(reread))[platform];
   }
 
   async function postTo<T>(id: string, message: RuntimeMessage): Promise<T> {
@@ -230,11 +251,14 @@ export function createAccountRouter(options: {
     }
     const overtaken = sent < changedAt || (!isChange && sent < newestOf(id));
     if (isChange) changedAt = ++clock;
-    if (!isSnapshot(result)) return result;
-    // A poll that came late only repeats what is known, unless a change
-    // failed since: no snapshot says yet whether it was saved. Any other
-    // answer has news, but may lack the change that overtook it.
-    const repeats = message.type === "getSnapshot" && last.has(id) && newestOf(id) > failedAt;
+    if (!isSnapshot(result)) {
+      if (isChange) outdatedSince.set(id, changedAt);
+      return result;
+    }
+    // A poll that came late only repeats what is known, unless that is outdated,
+    // or a change failed since: no snapshot says yet whether it was saved. Any
+    // other answer has news, but may lack the change that overtook it.
+    const repeats = message.type === "getSnapshot" && !isOutdated(id) && newestOf(id) > failedAt;
     if (!overtaken) apply(id, sent, result, isChange ? changedAt : sent);
     else if (!repeats) await askAgain(id, sent, result, message.type);
     return result;
@@ -290,16 +314,18 @@ export function createAccountRouter(options: {
     }
   }
 
-  // One snapshot of the accounts shown, now that one of them answered.
+  // One snapshot of the accounts shown, now that one of them answered. The
+  // sender takes all of it as current, so an account whose own is outdated is
+  // asked first.
   async function joined(): Promise<RuntimeSnapshot> {
     for (const platform of PLATFORMS) {
       // What was sent has been answered already, so a failure here must not
       // turn it into one.
       const account = await accountOf(platform).catch(() => undefined);
-      if (!account || last.has(account.id) || silent.has(account.id)) continue;
+      if (!account || !isOutdated(account.id) || silent.has(account.id)) continue;
       await sendTo(platform, { type: "getSnapshot" }).catch(() => undefined);
     }
-    return compose(viewed.current(await options.accounts()));
+    return compose(currentOf(await options.accounts()));
   }
 
   function compose(accounts: Partial<Record<Platform, AccountView>>): RuntimeSnapshot {
@@ -406,7 +432,7 @@ export function createAccountRouter(options: {
       if (answer) return answer.result;
     }
     const accounts = await options.accounts();
-    const shown = Object.values(viewed.current(accounts)).map(({ id }) => id);
+    const shown = Object.values(currentOf(accounts)).map(({ id }) => id);
     for (const { id, platform, repeats } of accounts) {
       if (repeats !== undefined || shown.includes(id)) continue;
       const answer = await tryTo(platform, id);
@@ -499,7 +525,7 @@ export function createAccountRouter(options: {
   }
 
   return {
-    known: (accounts) => compose(viewed.current(accounts)),
+    known: (accounts) => compose(currentOf(accounts)),
     async send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
       const route = ROUTES[message.type];
       switch (route) {
