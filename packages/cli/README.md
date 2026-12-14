@@ -799,7 +799,7 @@ account, below `/v1/accounts/<id>/sign-in`:
 | Endpoint | Answer |
 | --- | --- |
 | `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its sign-ins in flight. Answers `{ platform, forgotten, environmentOverride }`. |
-| `DELETE /v1/accounts/:id` | Removes the account as `auth remove` does: its sign-in, its stored data and its settings. Answers once its engine has stopped and all is deleted, with `{ platform, accountId, incomplete }`. `incomplete: true` means the account is gone but something of it could not be deleted; the log says what. |
+| `DELETE /v1/accounts/:id` | Removes the account as `auth remove` does: its sign-in, its stored data and its settings. Answers once its engine has stopped and all is deleted, with `{ platform, accountId, incomplete }`. `incomplete: true` means the account is gone but something of it could not be deleted, or its engine took longer than 30 seconds to stop and its data goes once it has; the log says which. |
 
 Each target has one device login and one browser sign-in or import at a time. Starting another
 replaces the one before, and a browser sign-in or import that worked cancels the target's device

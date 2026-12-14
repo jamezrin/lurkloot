@@ -53,6 +53,8 @@ describe("the settings of a new account", () => {
     const settings = setup({ twitch: COPIED }, "twitch");
     await settings.prepare("twitch-2");
     expect(settings.accounts["twitch-2"]).toEqual({ ...COPIED, enabled: true });
+    // It was on by default.
+    expect(settings.switchedOn("twitch-2")).toBe(false);
     await settings.discard("twitch-2");
     expect(settings.accounts).toEqual({ twitch: COPIED });
   });
@@ -63,6 +65,7 @@ describe("the settings of a new account", () => {
       const settings = setup({ twitch: COPIED, "twitch-2": own }, copyFrom);
       await settings.prepare("twitch-2");
       expect(settings.accounts["twitch-2"]?.enabled).toBe(true);
+      expect(settings.switchedOn("twitch-2")).toBe(true);
       await settings.discard("twitch-2");
       expect(settings.accounts).toEqual({ twitch: COPIED, "twitch-2": own });
     }

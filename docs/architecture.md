@@ -1109,7 +1109,9 @@ message. Each login module checks the platform's answer where it reads it. Besid
 routes write only the settings of an account they add or remove, through the store `serve` has open. Auth
 health stays the probe's: after a change, `serve` has the supervisor read the account list again, so
 a new account gets its engine, and then sends that account `tickNow`, and the probe reports the
-result. The answer waits for neither, and a failure of either is only logged.
+result. A platform's first account takes over the running engine of its stand-in. When the sign-in switched
+the platform on in the file, `serve` also sends that engine `setPlatformEnabled`, because what reacts to
+the switch runs for a message and not for a changed file (`packages/cli/tests/serve.test.ts`). The answer waits for neither, and a failure of either is only logged.
 
 The credential store is the CLI's account registry, `packages/cli/src/accountRegistry.ts`, and its file
 is `<authDir>/credentials.json`. It keeps these invariants, which
@@ -1195,7 +1197,11 @@ list, or the next time it opens that store.
 
 `DELETE /v1/accounts/:id` runs the same `removeAccountEverywhere` inside `serve`. Its deletions go
 through what `serve` has open: the supervisor's `remove`, which stops the engine first, and the settings
-store's `update`. The answer waits for both.
+store's `update`. The answer waits for both, but for the engine and the documents no longer than
+`REMOVAL_WAIT_MS` or until `serve` closes. Then it says `incomplete`, and the supervisor finishes the
+deletion on its own, with no new engine for the id until then. From its start to its end a removal
+refuses sign-ins to that account, so no device login is left behind that nobody can cancel
+(`packages/cli/tests/serveAuth.test.ts`).
 
 The store is live for both `run` and `serve`. The transports read credentials through one object at
 request time, and `createCredentialRefreshingTransport` (`packages/cli/src/transport/index.ts`)

@@ -12,7 +12,7 @@ import {
 } from "@lurkloot/shared/activityHistory";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { AccountsAnswer } from "@lurkloot/shared/controlPlane";
-import type { EngineSettings } from "@lurkloot/shared/models";
+import type { ChannelCandidate, EngineSettings } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import {
   type ControlPlane,
@@ -1193,6 +1193,81 @@ describe("serveLoop", () => {
       const { platform } = await currentSettings(port, "twitch-3");
       expect(platform.twitch).toEqual(toEngineSettings(DEFAULT_CLI_SETTINGS).platform.twitch);
       await vi.waitFor(async () => expect(await storage.accountIds()).not.toContain("twitch-2"));
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("has the stand-in's engine farm in full for the first account", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
+    const authDir = join(tempDir, "auth");
+    const configPath = join(tempDir, "config.json");
+    writeFileSync(
+      configPath,
+      JSON.stringify({ accounts: { twitch: { enabled: true, watchlistChannels: ["alpha"] } } }),
+      "utf8",
+    );
+    const transport = idleTransport();
+    const observing = vi.fn(async () => undefined);
+    const observer = vi.fn(() => ({
+      platform: "twitch" as const,
+      targetKey: undefined,
+      start: observing,
+      drainEvents: () => [],
+      stop: async () => undefined,
+    }));
+    Object.assign(transport.adapters.twitch, {
+      checkChannel: async (candidate: ChannelCandidate) => ({
+        live: true,
+        categoryMatches: true,
+        candidate,
+      }),
+      createDiscoverySignalController: observer,
+    });
+    let port = 0;
+    const running = serveLoop({
+      binding: { host: "127.0.0.1", port: 0 },
+      configPath,
+      settings: loadConfig(configPath).document,
+      statePath: join(tempDir, "state.json"),
+      storage: memoryRuntimeStorage(),
+      ...accountsOn(transport),
+      readAccounts: () => farmAccounts(authDir, {}),
+      removedAt: (id) => removedAt(authDir, id),
+      logger: quiet,
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      describeCredentials: ({ id }) => accountCredentialHealth(authDir, id, {}),
+      auth: {
+        authDir,
+        identify: async () => undefined,
+        env: {},
+        fetchImpl: async () =>
+          Response.json({ client_id: TWITCH_ANDROID_CLIENT_ID, login: "owl", user_id: "1" }),
+      },
+      onListening: (address) => {
+        port = address.port;
+      },
+    });
+    try {
+      await vi.waitFor(() => expect(port).not.toBe(0));
+      await vi.waitFor(() => expect(observing).toHaveBeenCalled());
+      const off = { type: "setPlatformEnabled", platform: "twitch", enabled: false };
+      expect((await postMessage(port, off)).status).toBe(200);
+      observing.mockClear();
+
+      const address = `https://www.twitch.tv/#access_token=${TWITCH_SECRET.replaceAll("-", "")}&token_type=bearer`;
+      const added = await send(port, {
+        method: "POST",
+        path: "/v1/accounts/sign-in/twitch/browser-login",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address }),
+      });
+      expect(added.json).toMatchObject({ accountId: "twitch", outcome: "added" });
+      // A platform switched off keeps its observer away until it is switched on.
+      await vi.waitFor(() => expect(observing).toHaveBeenCalled());
+      const { platform } = await currentSettings(port);
+      expect(platform.twitch).toMatchObject({ enabled: true, watchlistChannels: ["alpha"] });
     } finally {
       process.emit("SIGTERM");
       await running;
