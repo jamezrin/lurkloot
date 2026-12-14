@@ -1,3 +1,4 @@
+import { isWatchStreakHistorySort } from "@lurkloot/shared/watchStreakHistory";
 import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
 import { PLATFORMS } from "@lurkloot/shared/models";
 import type { UiPreferences } from "@lurkloot/shared/preferences";
@@ -19,6 +20,7 @@ const validators: Record<keyof UiPreferences, (value: unknown) => boolean> = {
           && typeof field === "string"
           && /^[a-z0-9-]{1,100}$/.test(field),
     ),
+  watchStreakHistorySort: isWatchStreakHistorySort,
   collapsedSections: (value) =>
     isRecord(value)
     && Object.entries(value).every(

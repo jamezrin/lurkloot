@@ -13,6 +13,7 @@ import {
   shiftDayKey,
   summarizeWatchStreakHistory,
   type WatchStreakHistory,
+  type WatchStreakHistorySort,
 } from "@lurkloot/shared/watchStreakHistory";
 import {
   WATCH_STREAK_DEFAULTS,
@@ -25,6 +26,7 @@ import { Segmented } from "./controls";
 import { cn, CompactRow, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
 import { PageCard } from "./pageCard";
+import { useWatchStreakHistorySort } from "./watchStreakHistorySort";
 
 // The Watchlist's Streaks tab: which streaks are kept by default, the account's
 // own streaks with a flame each (#1272), then twelve weeks of what Lurkloot saw
@@ -33,9 +35,6 @@ import { PageCard } from "./pageCard";
 
 const HEATMAP_WEEKS = 12;
 const STRIP_DAYS = 14;
-
-// How the channel strips are ordered: the longest run first, or by name.
-type StripSort = "run" | "name";
 
 export const WATCH_STREAK_DEFAULT_KEYS: Readonly<Record<WatchStreakDefault, string>> = {
   picked: "watchStreakDefaultPicked",
@@ -234,7 +233,7 @@ export function WatchStreakHistoryCard({
   });
   // The channels the strips have something to show for: the longest run first,
   // or by name. A tie on the run goes by name too.
-  const [sort, setSort] = React.useState<StripSort>("run");
+  const [sort, setSort] = useWatchStreakHistorySort();
   const firstDay = shiftDayKey(today, 1 - STRIP_DAYS);
   const byName = new Intl.Collator(tag, { sensitivity: "base", numeric: true });
   const channels = Object.entries(history ?? {})
@@ -305,7 +304,7 @@ export function WatchStreakHistoryCard({
               {t("watchStreakHistoryChannels", String(STRIP_DAYS))}
             </span>
             {channels.length > 1 ? (
-              <Segmented<StripSort>
+              <Segmented<WatchStreakHistorySort>
                 label={t("watchStreakHistorySort")}
                 value={sort}
                 onChange={setSort}

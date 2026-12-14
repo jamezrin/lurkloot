@@ -1826,7 +1826,9 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
 - **Day history.** `WatchStreakState.history` keeps one outcome per channel and local day (`credited`
   or `missed`) for 84 days, folded in when an attempt ends. A credited day never turns back into a
   miss. The helpers the popup draws it with are in `@lurkloot/shared/watchStreakHistory`. It is
-  Lurkloot's own record. The counts in the rows are the platform's.
+  Lurkloot's own record. The counts in the rows are the platform's. The tracker orders its channel
+  strips by run or by name; the choice is a UI preference (`popup:watchStreakHistorySort`, the
+  document's `watchStreakHistorySort`), not a setting, so it survives closing the popup.
 - **Popup.** `watchStreakRows` joins the list with the Watchlist and gives each row its status. There
   are no rows for another account's list, or for one older than 15 minutes.
 - **One writer.** Both state keys merge as `global`, so a tick that started before a run never

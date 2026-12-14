@@ -1,3 +1,4 @@
+import type { WatchStreakHistorySort } from "./watchStreakHistory";
 import type { LanguageOverride, Platform } from "./models";
 /** Host-owned UI preferences. Reads return detached values for the requested
  * keys. Writes merge only the supplied keys and resolve once persisted. */
@@ -10,6 +11,7 @@ export interface PreferenceStore {
 
 export const APPEARANCE_KEY = "popup:appearance";
 export const SELECTED_PLATFORM_KEY = "popup:selectedPlatform";
+export const WATCH_STREAK_HISTORY_SORT_KEY = "popup:watchStreakHistorySort";
 export const COLLAPSED_SETTINGS_SECTIONS_KEY = "popup:collapsedSettingsSections";
 export const SIDEBAR_STORAGE_KEY = "lurkloot.window.sidebar";
 
@@ -31,6 +33,7 @@ export interface UiPreferences {
   language?: LanguageOverride;
   sidebar?: "expanded" | "collapsed";
   platform?: Platform;
+  watchStreakHistorySort?: WatchStreakHistorySort;
   appearance?: { mode?: "light" | "dark" | "system"; light?: string; dark?: string };
   collapsedSections?: Record<string, boolean>;
 }
@@ -38,6 +41,7 @@ export interface UiPreferences {
 export const PREFERENCE_FIELDS = {
   [SIDEBAR_STORAGE_KEY]: "sidebar",
   [SELECTED_PLATFORM_KEY]: "platform",
+  [WATCH_STREAK_HISTORY_SORT_KEY]: "watchStreakHistorySort",
   [APPEARANCE_KEY]: "appearance",
   [COLLAPSED_SETTINGS_SECTIONS_KEY]: "collapsedSections",
 } as const satisfies Record<string, keyof UiPreferences>;
