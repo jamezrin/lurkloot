@@ -1545,7 +1545,7 @@
     "message": "Reset settings"
   },
   "settingsResetAccountConfirm": {
-    "message": "Puts every setting of $1 back to its default, its Watchlist and game lists included. Farming stays on or off as it is."
+    "message": "Puts every setting of $1 back to its default, including its Watchlist, its game lists, and its pinned and excluded campaigns. Farming stays on or off as it is."
   },
   "settingsResetAllConfirm": {
     "message": "Puts the settings of all accounts back to their defaults, notification channels included. Each account's own settings stay."
