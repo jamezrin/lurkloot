@@ -11,10 +11,12 @@ import { formatDiscoveredCampaign } from "./status";
 
 // `lurkloot discover`: one discovery pass per account, one after another, with
 // each account's lines logged under its id. One that repeats another is left
-// out, as `run` leaves it out. Resolves with whether every account could try; a
+// out, as `run` leaves it out, also when it is the one named. Resolves with whether every account could try; a
 // pass that finds nothing or is refused is only logged.
 export async function discoverAccounts(options: {
   accounts: readonly Account[];
+  // Covers this account only.
+  accountId?: string;
   settings: CliSettingsDocument;
   logger: Logger;
   createTransport(account: Account): Promise<TransportHandle>;
@@ -24,6 +26,7 @@ export async function discoverAccounts(options: {
   let complete = true;
   for (const account of accounts) {
     const { id, platform } = account;
+    if (options.accountId !== undefined && id !== options.accountId) continue;
     const older = repeated.get(id);
     if (older !== undefined) {
       logger.warn(describeRepeated(id, older), id);

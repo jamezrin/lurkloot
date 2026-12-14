@@ -1160,8 +1160,24 @@ Twitch's rotated Kasada cookie is saved only while the stored sign-in is the one
 with (`signedInAt`), so a later sign-in never gets the earlier one's cookie. A failure to save it is a
 warning (`packages/cli/tests/accountTransport.test.ts`).
 
+A command that takes `--account <id>` accepts only an account of `readAccounts`, and stops before it
+starts anything when there is none, or when it belongs to the other platform. `auth import` signs in
+to each platform of the file on its own, so one that fails does not stop the other, and exits 1 when
+one did. `auth … logout` and the sign-ins name every account by its id, and a sign-in also says the
+username.
+
+`--account`, and every list of accounts a command prints, leaves out the placeholder of a platform with no
+account. Commands use it only where they worked before the first sign-in: `discover` without
+`--account` looks at that platform without a sign-in, `config export` and `config import` without
+`--account` use the settings its first account will have, and the config's entry for it is not
+reported as unknown. `diagnostics export` covers it when `run` or `serve` has stored anything for it
+(`packages/cli/tests/{config,settingsTransfer}.test.ts`).
+
 `auth remove <id>` drops the account's record first and then deletes its documents
-(`deleteAccountDocuments`) and its settings in `config.json`. An old-layout file is converted for
+(`deleteAccountDocuments`) and its settings in `config.json`. `removeAccountEverywhere`
+(`packages/cli/src/accountRemoval.ts`) owns that order and the refusals. It takes the two deletions as
+functions and prints nothing: once the account is gone, what could not be deleted is a note in its
+result (`packages/cli/tests/accountRemoval.test.ts`). An old-layout file is converted for
 that only when it has a setting for the account. A config it cannot write is a warning naming the
 entry to delete, since the account is gone by then. For `twitch` and `kick` it names the old documents' files it leaves. It
 refuses an account that an `SA_*` variable supplies. When the documents cannot be deleted, or a

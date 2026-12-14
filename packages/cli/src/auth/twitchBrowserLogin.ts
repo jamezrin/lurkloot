@@ -6,6 +6,7 @@ import { isRecord } from "@lurkloot/shared/records";
 import type { Logger } from "../logger";
 import { TWITCH_ANDROID_CLIENT_ID } from "../twitch";
 import {
+  describeSignIn,
   type IdentifyUser,
   saveSignIn,
   SignInRefusedError,
@@ -163,6 +164,7 @@ export async function twitchBrowserLogin(
   authDir: string,
   logger: Logger,
   identify: IdentifyUser,
+  target: SignInTarget,
   readInput: () => Promise<string> = readRedirectInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
@@ -174,12 +176,12 @@ export async function twitchBrowserLogin(
     "Twitch then sends you to https://www.twitch.tv/#access_token=…. Copy that whole address. If twitch.tv removes the #access_token part before you can copy it, open the browser's developer tools on the Network tab with Preserve log on before signing in, and copy the location header of the id.twitch.tv redirect.",
     "login",
   );
-  const { login } = await completeTwitchBrowserLogin({
+  const result = await completeTwitchBrowserLogin({
     authDir,
     address: await readInput(),
-    target: { kind: "match" },
+    target,
     identify,
     fetchImpl,
   });
-  logger.info(`Twitch browser login complete${login ? ` for ${login}` : ""}; token saved`, "login");
+  logger.info(`Twitch browser login complete. ${describeSignIn(result)}`, "login");
 }

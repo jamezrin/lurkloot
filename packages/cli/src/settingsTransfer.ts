@@ -18,6 +18,7 @@ import {
   CURRENT_SETTINGS_SCHEMA_VERSION,
   SETTINGS_SCHEMA_VERSION_KEY,
 } from "@lurkloot/shared/settingsSchema";
+import { unknownAccountMessage } from "./accountRegistry";
 import type { CliSettings, CliSettingsDiagnostic } from "./settings";
 import {
   accountEntry,
@@ -45,6 +46,11 @@ export interface AccountSettingsExport {
   settings: CliAccountSettings;
 }
 
+// A platform with no account has a placeholder. Settings can be written before
+// the first sign-in, so an export or import that names no account covers it. It
+// is never listed, and cannot be named.
+type KnownAccount = AccountRef & { placeholder?: true };
+
 // Its message is for the user.
 export class SettingsTransferError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -57,7 +63,7 @@ export class SettingsTransferError extends Error {
 // and they agree on what the file holds once.
 export function exportSettings(
   document: CliSettingsDocument,
-  accounts: readonly AccountRef[],
+  accounts: readonly KnownAccount[],
   accountId?: string,
 ): SettingsExportEnvelope<ExportedSettings<CliSettings>> | AccountSettingsExport {
   const header = {
@@ -84,7 +90,11 @@ export function exportSettings(
   );
   if (differing.length > 0) {
     throw new SettingsTransferError(
-      `A full export holds one value of ${differing.join(", ")}, and the accounts differ there. Name one with --account. The accounts are: ${listed(accounts)}`,
+      `A full export holds one value of ${differing.join(", ")}, and the accounts differ there. ${
+        accounts.some(isAccount)
+          ? `Name one with --account. The accounts are: ${listed(accounts)}`
+          : "There are no accounts yet. Sign in first, then name one with --account"
+      }`,
     );
   }
   return {
@@ -102,7 +112,7 @@ export function exportSettings(
 // its path in the file.
 export function importSettings(
   document: CliSettingsDocument,
-  accounts: readonly AccountRef[],
+  accounts: readonly KnownAccount[],
   raw: unknown,
   accountId?: string,
 ): { document: CliSettingsDocument; diagnostics: CliSettingsDiagnostic[] } {
@@ -114,7 +124,7 @@ export function importSettings(
 
 function importFullFile(
   document: CliSettingsDocument,
-  accounts: readonly AccountRef[],
+  accounts: readonly KnownAccount[],
   envelope: Record<string, unknown>,
   accountId: string | undefined,
 ): ReturnType<typeof importSettings> {
@@ -134,7 +144,7 @@ function importFullFile(
 
 function importAccountFile(
   document: CliSettingsDocument,
-  accounts: readonly AccountRef[],
+  accounts: readonly KnownAccount[],
   envelope: Record<string, unknown>,
   accountId: string | undefined,
 ): ReturnType<typeof importSettings> {
@@ -206,25 +216,23 @@ function parsed<T>(read: () => T, describe = (message: string) => message): T {
   }
 }
 
-function findAccount(accounts: readonly AccountRef[], id: string): AccountRef {
-  const account = accounts.find((known) => known.id === id);
+function findAccount(accounts: readonly KnownAccount[], id: string): AccountRef {
+  const known = accounts.filter(isAccount);
+  const account = known.find((candidate) => candidate.id === id);
   if (account) return account;
-  throw new SettingsTransferError(
-    `There is no account ${id}. The accounts are: ${listed(accounts)}`,
-  );
+  throw new SettingsTransferError(unknownAccountMessage(id, known));
 }
 
 function accountForFile(
-  accounts: readonly AccountRef[],
+  accounts: readonly KnownAccount[],
   platform: Platform,
   accountId: string | undefined,
 ): AccountRef {
   const label = PLATFORM_LABELS[platform];
   const candidates = accounts.filter((account) => account.platform === platform);
-  const choice =
-    candidates.length > 0
-      ? `The ${label} accounts are: ${listed(candidates)}`
-      : `There is no ${label} account`;
+  const choice = candidates.some(isAccount)
+    ? `The ${label} accounts are: ${listed(candidates)}`
+    : `There is no ${label} account`;
   if (accountId !== undefined) {
     const account = findAccount(accounts, accountId);
     if (account.platform === platform) return account;
@@ -239,7 +247,7 @@ function accountForFile(
 }
 
 function onePerPlatform(
-  accounts: readonly AccountRef[],
+  accounts: readonly KnownAccount[],
   subject: string,
 ): Record<Platform, AccountRef> {
   const onlyOne = (platform: Platform): AccountRef => {
@@ -254,14 +262,21 @@ function onePerPlatform(
   return { twitch: onlyOne("twitch"), kick: onlyOne("kick") };
 }
 
-function listed(accounts: readonly AccountRef[]): string {
-  return accounts.map(({ id }) => id).join(", ");
+function listed(accounts: readonly KnownAccount[]): string {
+  return accounts
+    .filter(isAccount)
+    .map(({ id }) => id)
+    .join(", ");
+}
+
+function isAccount({ placeholder }: KnownAccount): boolean {
+  return !placeholder;
 }
 
 // One warning per entry whose id no account has. The old layout has no entries.
 export function unknownAccountWarnings(
   document: CliSettingsDocument,
-  accounts: readonly AccountRef[],
+  accounts: readonly KnownAccount[],
 ): string[] {
   if (document.layout === "old") return [];
   return Object.keys(document.accounts)

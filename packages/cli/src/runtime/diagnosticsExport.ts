@@ -9,6 +9,7 @@ import {
   byPlatformAndNumber,
   platformOf,
   repeatedAccounts,
+  unknownAccountMessage,
   withoutSuppliedUsers,
 } from "../accountRegistry";
 import { readOldState } from "../oldState";
@@ -76,9 +77,7 @@ export async function exportAccountDiagnostics(options: {
   const accounts = await coveredAccounts({ reading, storage, removedAt }, old);
   if (options.accountId !== undefined && !accounts.some(({ id }) => id === options.accountId)) {
     throw new UnknownDiagnosticsAccountError(
-      accounts.length > 0
-        ? `There is no account ${options.accountId}. The accounts are: ${accounts.map(({ id }) => id).join(", ")}`
-        : `There is no account ${options.accountId}: there are no accounts`,
+      unknownAccountMessage(options.accountId, accounts),
       warnings(),
     );
   }

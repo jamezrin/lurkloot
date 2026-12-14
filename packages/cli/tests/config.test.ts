@@ -24,7 +24,7 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { defaultConfigJsonc, loadConfig, parseConfig } from "../src/config";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
-import { signInAccount, signOutAccount } from "../src/accountRegistry";
+import { removeAccount, signInAccount, signOutAccount } from "../src/accountRegistry";
 import { openRuntimeStorage } from "../src/runtimeStorage";
 import { defaultAccountSettings, type CliSettingsDocument } from "../src/settingsDocument";
 import { createAccountsConfigStore } from "../src/settingsStore";
@@ -57,25 +57,85 @@ function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   };
 }
 
+// Loads this class, the source of one, in place of impit's. The last preload wins.
+const IMPIT_IS = (source: string) => `
+  import { registerHooks } from "node:module";
+  registerHooks({
+    resolve: (specifier, context, next) =>
+      specifier === "impit"
+        ? {
+            url: "data:text/javascript," + encodeURIComponent(${JSON.stringify(`export ${source}`)}),
+            shortCircuit: true,
+          }
+        : next(specifier, context),
+  });
+`;
+
 // Ends the CLI with its own exit code when a test lets it reach the network,
 // instead of leaving a request to Twitch or Kick unnoticed. It covers Node's own
-// networking, which the "http" transport uses, not impit.
+// networking and impit, which asks Kick on the "http" transport too.
+const REFUSE = `() => {
+  process.stderr.write("A test reached the network\\n");
+  process.exit(97);
+}`;
 const NO_NETWORK = `data:text/javascript,${encodeURIComponent(`
+  ${IMPIT_IS(`class Impit { fetch = ${REFUSE}; }`)}
   import net from "node:net";
-  const refuse = () => {
-    process.stderr.write("A test reached the network\\n");
-    process.exit(97);
-  };
+  const refuse = ${REFUSE};
   globalThis.fetch = refuse;
   net.Socket.prototype.connect = refuse;
 `)}`;
 
-// Instead of the network, answers Twitch's question who signed in.
-const TWITCH_SAYS_OWL = `data:text/javascript,${encodeURIComponent(`
-  globalThis.fetch = async () => Response.json({ data: { currentUser: { id: "42", login: "owl" } } });
+interface User {
+  id: string;
+  login: string;
+}
+
+// Instead of the network: both ways to sign in to Twitch, and who signed in.
+// Nobody means that Twitch refuses the token.
+const twitchSays = (user: User | null) =>
+  `data:text/javascript,${encodeURIComponent(`
+  const user = ${JSON.stringify(user)};
+  const answers = {
+    "/oauth2/validate": {
+      client_id: "kd1unb4b3q4t58fwlpcbzcbnm76a8fp", user_id: user?.id, login: user?.login,
+    },
+    "/oauth2/device": {
+      device_code: "d", user_code: "CODE", verification_uri: "v", interval: 0, expires_in: 60,
+    },
+    "/oauth2/token": { access_token: "new-token" },
+    "/gql": { data: { currentUser: user } },
+  };
+  globalThis.fetch = async (url) => Response.json(answers[new URL(url).pathname]);
 `)}`;
+const OWL: User = { id: "42", login: "owl" };
+const FOX: User = { id: "43", login: "redfox" };
+
+// The same for Kick, which is asked through impit.
+const kickSays = (user: User | null) =>
+  `data:text/javascript,${encodeURIComponent(
+    IMPIT_IS(`class Impit {
+      async fetch() {
+        return ${
+          user
+            ? `Response.json(${JSON.stringify({ id: Number(user.id), username: user.login })})`
+            : 'Response.json({ message: "Unauthenticated." }, { status: 401 })'
+        };
+      }
+    }`),
+  )}`;
 
 function runCli(
+  configPath: string,
+  args: string[],
+  overrides?: NodeJS.ProcessEnv,
+  ...preloads: string[]
+) {
+  return runCliWithInput("", configPath, args, overrides, ...preloads);
+}
+
+function runCliWithInput(
+  input: string,
   configPath: string,
   args: string[],
   overrides?: NodeJS.ProcessEnv,
@@ -94,6 +154,7 @@ function runCli(
       cwd: CLI_PACKAGE_DIR,
       encoding: "utf8",
       env: cliEnv(overrides),
+      input,
     },
   );
 }
@@ -742,10 +803,19 @@ describe("auth commands", () => {
       signInAccount(authDir, id, "twitch", { twitch }, { userId: "4242" });
     turnOff("twitch", "twitch-2", "twitch-3", "kick");
     const env = { SA_TWITCH_AUTH_TOKEN: "env" };
-    const idle = (accounts: Array<{ id: string; idle?: boolean }>) =>
-      accounts.filter((account) => account.idle).map(({ id }) => id);
-    expect(idle(status().accounts)).toEqual(["twitch-2", "twitch-3"]);
-    expect(idle(status(env).accounts)).toEqual(["twitch-3"]);
+    const repeats = (accounts: Array<{ id: string; repeats?: string }>) =>
+      accounts.map((account) => [account.id, account.repeats]);
+    expect(repeats(status().accounts)).toEqual([
+      ["twitch", undefined],
+      ["twitch-2", "twitch"],
+      ["twitch-3", "twitch"],
+    ]);
+    expect(repeats(status(env).accounts)).toEqual([
+      ["twitch", undefined],
+      ["twitch-2", undefined],
+      ["twitch-3", "twitch-2"],
+    ]);
+    expect(JSON.stringify(status())).not.toContain("idle");
     const left = /The account twitch-3 is not farmed, because it is the same user as twitch-2/g;
 
     const discover = runCli(configPath, ["discover"], env);
@@ -753,6 +823,9 @@ describe("auth commands", () => {
     for (const id of ["twitch", "twitch-2", "kick"])
       expect(discover.stderr).toContain(`[${id}] disabled in config`);
     expect(discover.stderr.match(left)).toHaveLength(1);
+    const named = runCli(configPath, ["discover", "--account", "twitch-3"], env);
+    expect(named.status, named.stderr).toBe(0);
+    expect(named.stderr.match(left)).toHaveLength(1);
 
     // Without the variable, so that it waits for no second engine.
     const run = runCli(configPath, ["run", "--once"]);
@@ -769,6 +842,239 @@ describe("auth commands", () => {
       "Account: twitch-3 (repeats twitch-2)",
       "Account: kick",
     ]);
+  });
+
+  // The sign-ins by account id, as [token, username].
+  const signIns = () =>
+    Object.fromEntries(
+      JSON.parse(readFileSync(join(authDir, "credentials.json"), "utf8")).accounts.map(
+        (account: {
+          id: string;
+          login?: string;
+          credentials?: { authToken?: string; sessionToken?: string };
+        }) => [
+          account.id,
+          [account.credentials?.authToken ?? account.credentials?.sessionToken, account.login],
+        ],
+      ),
+    );
+  // Stores an account's sign-in as one token named after its id.
+  const has = (id: string, user?: User) => {
+    const platform = id.startsWith("twitch") ? "twitch" : "kick";
+    const token = `${id}-old`;
+    signInAccount(
+      authDir,
+      id,
+      platform,
+      { twitch: { authToken: token }, kick: { sessionToken: token } },
+      user && { userId: user.id, login: user.login },
+    );
+  };
+  // The command fails with a message alone, and changes no sign-in.
+  const refused = (result: ReturnType<typeof runCli>, before: string) => {
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toContain("    at ");
+    expect(result.stderr).not.toContain("--help");
+    expect(result.stderr).not.toMatch(/new-?token/);
+    expect(readFileSync(join(authDir, "credentials.json"), "utf8")).toBe(before);
+    return result.stderr.trim().split("\n").at(-1)!;
+  };
+  const credentials = () => readFileSync(join(authDir, "credentials.json"), "utf8");
+  const exported = (credentials: object) => {
+    const path = join(dir, "export.json");
+    writeFileSync(path, JSON.stringify({ version: 1, credentials }));
+    return path;
+  };
+  const TWITCH_PART = { authToken: "new-token", clientId: "client" };
+  const KICK_PART = { sessionToken: "new-session" };
+  const ADDRESS = "https://www.twitch.tv/#access_token=newtoken&token_type=bearer";
+
+  describe("signing in to Twitch", () => {
+    const ways: Array<[string, (args: string[], user: User | null) => ReturnType<typeof runCli>]> =
+      [
+        [
+          "browser-login",
+          (args, user) =>
+            runCliWithInput(
+              ADDRESS,
+              configPath,
+              ["auth", "twitch", "browser-login", ...args],
+              undefined,
+              twitchSays(user),
+            ),
+        ],
+        [
+          "device-login",
+          (args, user) =>
+            runCli(
+              configPath,
+              ["auth", "twitch", "device-login", ...args],
+              undefined,
+              twitchSays(user),
+            ),
+        ],
+        [
+          "import",
+          (args, user) =>
+            runCli(
+              configPath,
+              ["auth", "import", exported({ twitch: TWITCH_PART }), ...args],
+              undefined,
+              twitchSays(user),
+            ),
+        ],
+      ];
+
+    it.each(ways)("with %s adds an account or refreshes one, and says which", (_name, login) => {
+      has("twitch", OWL);
+      const added = login([], FOX);
+      expect(added.status, added.stderr).toBe(0);
+      expect(added.stderr).toContain("Added the account twitch-2 (redfox)");
+      const refreshed = login([], OWL);
+      expect(refreshed.status, refreshed.stderr).toBe(0);
+      expect(refreshed.stderr).toContain("Refreshed the sign-in of twitch (owl)");
+      const named = login(["--account", "twitch-2"], FOX);
+      expect(named.status, named.stderr).toBe(0);
+      expect(named.stderr).toContain("Refreshed the sign-in of twitch-2 (redfox)");
+      expect(Object.keys(signIns())).toEqual(["twitch", "twitch-2"]);
+      expect(signIns().twitch[0]).toMatch(/new-?token/);
+      for (const { stderr } of [added, refreshed, named]) expect(stderr).not.toMatch(/new-?token/);
+    });
+
+    it.each(ways)("with %s --account refuses another user, and names them", (_name, login) => {
+      has("twitch", OWL);
+      has("twitch-2", FOX);
+      const before = credentials();
+      const message = refused(login(["--account", "twitch"], FOX), before);
+      expect(message).toContain("redfox signed in");
+      expect(message).toContain("not saved");
+    });
+
+    it.each(ways)("with %s stops at an id it cannot use, before it starts", (_name, login) => {
+      has("twitch", OWL);
+      has("kick");
+      const before = credentials();
+      const unknown = refused(login(["--account", "twitch-2"], OWL), before);
+      expect(unknown).toBe("There is no account twitch-2. The accounts are: twitch, kick");
+    });
+
+    it.each(ways.slice(0, 2))("with %s refuses an account of Kick", (_name, login) => {
+      has("twitch", OWL);
+      has("kick");
+      const message = refused(login(["--account", "kick"], OWL), credentials());
+      expect(message).toBe(
+        "The account kick is not a Twitch account. The Twitch accounts are: twitch",
+      );
+    });
+
+    it("refreshes the account of a sign-in that expired before the update", () => {
+      mkdirSync(authDir);
+      // The previous version's file says not whose it is.
+      const old = { twitch: { authToken: "expired", clientId: "client" }, kick: {} };
+      writeFileSync(join(authDir, "credentials.json"), JSON.stringify(old));
+      const result = ways[0][1]([], OWL);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("Refreshed the sign-in of twitch (owl)");
+      expect(signIns()).toEqual({ twitch: ["newtoken", "owl"] });
+    });
+  });
+
+  it("stops a Kick sign-in at an id it cannot use, before it starts", () => {
+    has("twitch");
+    const login = (id: string) =>
+      refused(runCli(configPath, ["auth", "kick", "device-login", "--account", id]), credentials());
+    expect(login("kick")).toBe("There is no account kick. The accounts are: twitch");
+    expect(login("twitch")).toBe(
+      "The account twitch is not a Kick account. There are no Kick accounts",
+    );
+  });
+
+  it("a Kick request that no test answers ends the command", () => {
+    const file = exported({ kick: KICK_PART });
+    const result = runCli(configPath, ["auth", "import", file], undefined, twitchSays(OWL));
+    expect(result.status, result.stderr).toBe(97);
+  });
+
+  describe("import", () => {
+    const both = { twitch: TWITCH_PART, kick: KICK_PART };
+    const importing = (file: object, twitch: User | null, kick: User | null, ...args: string[]) =>
+      runCli(
+        configPath,
+        ["auth", "import", exported(file), ...args],
+        undefined,
+        twitchSays(twitch),
+        kickSays(kick),
+      );
+
+    it("signs in to both platforms, and names both accounts", () => {
+      has("kick", FOX);
+      const result = importing(both, OWL, FOX);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("Added the account twitch (owl)");
+      expect(result.stderr).toContain("Refreshed the sign-in of kick (redfox)");
+      expect(signIns()).toEqual({
+        twitch: ["new-token", "owl"],
+        kick: ["new-session", "redfox"],
+      });
+    });
+
+    it.each([
+      ["Twitch", null, OWL, { kick: ["new-session", "owl"] }, "Added the account kick (owl)"],
+      ["Kick", OWL, null, { twitch: ["new-token", "owl"] }, "Added the account twitch (owl)"],
+    ] as const)(
+      "keeps the other platform when %s refuses",
+      (platform, twitch, kick, stored, said) => {
+        const result = importing(both, twitch, kick);
+        expect(result.status, result.stderr).toBe(1);
+        expect(result.stderr).toContain(`${platform} rejected the sign-in, so it was not saved`);
+        expect(result.stderr).toContain(said);
+        expect(result.stderr).not.toContain("--help");
+        expect(signIns()).toEqual(stored);
+      },
+    );
+
+    it("with --account takes that account's platform only", () => {
+      has("kick", FOX);
+      const result = importing(both, OWL, FOX, "--account", "kick");
+      expect(result.status, result.stderr).toBe(0);
+      expect(signIns()).toEqual({ kick: ["new-session", "redfox"] });
+    });
+
+    it("with --account says when the file has nothing for that platform", () => {
+      has("kick", FOX);
+      const file = { twitch: TWITCH_PART };
+      const before = credentials();
+      const message = refused(importing(file, OWL, FOX, "--account", "kick"), before);
+      expect(message).toBe("The file has no Kick sign-in");
+    });
+  });
+
+  it("logout needs --account when the platform has several accounts", () => {
+    for (const id of ["twitch", "twitch-2", "kick"]) has(id);
+    const before = credentials();
+    const logout = (...args: string[]) => runCli(configPath, ["auth", "twitch", "logout", ...args]);
+    const unnamed = refused(logout(), before);
+    expect(unnamed).toContain("--account");
+    expect(unnamed).toMatch(/twitch, twitch-2$/);
+    expect(refused(logout("--account", "twitch-3"), before)).toContain(
+      "There is no account twitch-3. The accounts are: twitch, twitch-2, kick",
+    );
+    expect(refused(logout("--account", "kick"), before)).toContain("not a Twitch account");
+    const named = logout("--account", "twitch-2");
+    expect(named.status, named.stderr).toBe(0);
+    expect(named.stderr).toContain("Forgot stored twitch-2 credentials");
+    expect(signIns()).toEqual({
+      twitch: ["twitch-old", undefined],
+      "twitch-2": [undefined, undefined],
+      kick: ["kick-old", undefined],
+    });
+  });
+
+  it("logout says so when the platform has no account", () => {
+    const result = runCli(configPath, ["auth", "twitch", "logout"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("No stored twitch credentials to forget");
   });
 
   it("logout keeps the account and warns while the environment signs it in", () => {
@@ -821,10 +1127,9 @@ describe("auth commands", () => {
     expect(run.status, run.stderr).toBe(0);
     expect(readFileSync(path, "utf8")).toBe("");
     const blob = join(dir, "export.json");
-    // Twitch, because impit would ask Kick past NO_NETWORK.
     const twitch = { authToken: "secret-token", clientId: "client" };
     writeFileSync(blob, JSON.stringify({ credentials: { twitch } }));
-    const imported = runCli(configPath, ["auth", "import", blob], undefined, TWITCH_SAYS_OWL);
+    const imported = runCli(configPath, ["auth", "import", blob], undefined, twitchSays(OWL));
     expect(imported.status, imported.stderr).toBe(0);
     expect(status().accounts).toMatchObject([{ id: "twitch", login: "owl", source: "stored" }]);
   });
@@ -1123,6 +1428,19 @@ describe("auth commands", () => {
       "kick",
     ]);
   });
+
+  it("discover --account covers that account only", () => {
+    turnOff("twitch", "twitch-2", "kick");
+    for (const id of ["twitch", "twitch-2"]) has(id);
+    const discover = (id: string) => runCli(configPath, ["discover", "--account", id]);
+    const result = discover("twitch-2");
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr.match(/\[[a-z0-9-]+\] disabled/g)).toEqual(["[twitch-2] disabled"]);
+    // Nobody signed in to `kick`.
+    expect(refused(discover("kick"), credentials())).toBe(
+      "There is no account kick. The accounts are: twitch, twitch-2",
+    );
+  });
 });
 
 describe("settings commands", () => {
@@ -1196,6 +1514,12 @@ describe("settings commands", () => {
     const result = run(["validate-config"]);
     const { accounts } = JSON.parse(result.stdout);
     expect(Object.keys(accounts)).toEqual(["twitch", "twitch-2", "twitch-9", "kick"]);
+    write({ accounts: { "twitch-9": {} } });
+    expect(Object.keys(JSON.parse(run(["validate-config"]).stdout).accounts)).toEqual([
+      "twitch",
+      "twitch-2",
+      "twitch-9",
+    ]);
     expect(accounts["twitch-2"]).toEqual(defaultAccountSettings("twitch"));
     expect(accounts["twitch-9"]).toEqual({ ...defaultAccountSettings("twitch"), enabled: false });
     expect(result.stderr.match(/accounts\.twitch-9/g)).toHaveLength(1);
@@ -1347,6 +1671,12 @@ describe("settings commands", () => {
   it("moves one account's settings to another of its platform", () => {
     addSecondTwitch();
     write({ accounts: { twitch: { watchlistChannels: ["owl"] }, kick: { enabled: false } } });
+    // Nobody signed in to `kick` yet.
+    expect(refused(["config", "export"]).trim()).toMatch(/: twitch, twitch-2$/);
+    expect(refused(["config", "export", "--account", "kick"])).toContain(
+      "There is no account kick. The accounts are: twitch, twitch-2",
+    );
+    signIn(authDir, { kick: { sessionToken: "c" } });
     expect(refused(["config", "export"])).toContain("twitch, twitch-2, kick");
     expect(refused(["config", "export", "--account", "kick-2"])).toContain(
       "There is no account kick-2",
@@ -1437,6 +1767,14 @@ it("exports diagnostics per account in the bundled CLI and writes nothing beside
     expect(one.status, one.stderr).toBe(0);
     expect(one.stdout).toContain("Account: kick\n");
     expect(one.stdout).not.toContain("Account: twitch");
+
+    signInAccount(join(dir, "auth"), "twitch-2", "twitch", {
+      twitch: { authToken: "test-auth-2" },
+    });
+    const second = runCli(configPath, [...args, "--account", "twitch-2"]);
+    expect(second.status, second.stderr).toBe(0);
+    expect(second.stdout.match(/^Account: .*$/gm)).toEqual(["Account: twitch-2"]);
+    removeAccount(join(dir, "auth"), "twitch-2");
 
     const unknown = runCli(configPath, [...args, "--account", "nope"]);
     expect(unknown.status).toBe(1);
