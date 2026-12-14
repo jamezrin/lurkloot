@@ -145,3 +145,12 @@ export function summarizeWatchStreakHistory(
   }
   return { credited, missedOnly, totalCredited, currentDayRun, bestDayRun };
 }
+
+/** How the Watch Streak Tracker orders its channel strips: the longest run
+ * first, or by name. Kept with the host's UI preferences. */
+export const WATCH_STREAK_HISTORY_SORTS = ["run", "name"] as const;
+export type WatchStreakHistorySort = (typeof WATCH_STREAK_HISTORY_SORTS)[number];
+
+export function isWatchStreakHistorySort(value: unknown): value is WatchStreakHistorySort {
+  return WATCH_STREAK_HISTORY_SORTS.some((sort) => sort === value);
+}
