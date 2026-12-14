@@ -794,12 +794,6 @@
   "preferKnownChannelsDescription": {
     "message": "Když je drop na více kanálech, vybere ten, který sledujete nebo máte v seznamu sledování, místo neznámého."
   },
-  "completedByRewardFilterTitle": {
-    "message": "Dokončit kampaně podle Odměn k farmení"
-  },
-  "completedByRewardFilterDescription": {
-    "message": "Kampaň se zařadí do Dokončené, jakmile máte všechny odměny, které zahrnují vaše volby Odměn k farmení, i když obsahuje další odměny, které nefarmíte. Farmení se nemění."
-  },
   "farmingTabsDescription": {
     "message": "Ovládání farmení ve videozáložce. Možnosti záložky jsou vypnuté, když je zapnutý úsporný režim bez záložek."
   },

@@ -794,12 +794,6 @@
   "preferKnownChannelsDescription": {
     "message": "여러 채널에서 드롭이 가능할 때, 모르는 채널보다 팔로우하거나 시청 목록에 있는 채널을 선택합니다."
   },
-  "completedByRewardFilterTitle": {
-    "message": "파밍할 보상 기준으로 캠페인 완료 처리"
-  },
-  "completedByRewardFilterDescription": {
-    "message": "파밍할 보상 선택에 포함된 보상을 모두 얻으면, 파밍하지 않는 다른 보상이 있더라도 캠페인을 완료됨에 표시합니다. 파밍에는 영향이 없습니다."
-  },
   "farmingTabsDescription": {
     "message": "동영상 탭 파밍 제어. 탭 없는 저자원 모드가 켜져 있으면 탭 관련 제어는 비활성화됩니다."
   },

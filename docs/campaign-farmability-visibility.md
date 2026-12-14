@@ -106,7 +106,7 @@ two. Lifecycle first, then the engine's own farmability answer.
 
 ```mermaid
 flowchart TD
-    A["campaignSection(campaign, settings)"] --> B{"finished?<br/>every reward claimed, or with<br/>completedByRewardFilter every<br/>reward in the farming scope"}
+    A["campaignSection(campaign, settings)"] --> B{"finished?<br/>every reward claimed"}
     B -- yes --> S1["completed"]
     B -- no --> C{"expired?"}
     C -- yes --> S2["expired"]
@@ -116,16 +116,6 @@ flowchart TD
     E -- yes --> S4["queue — ranked by rankCampaigns"]
     E -- no --> S5["skipped — with its rejection code<br/>and the action that fixes it"]
 ```
-
-"Finished" is `isCampaignFinishedForDisplay`. By default it is
-`isCampaignFinished`: every reward obtained. With the display-only
-`completedByRewardFilter` setting it is also true once every reward in the
-campaign's farming scope (`rewardsInFarmingScope` under `farmingRewardFilter`,
-preconditions included) is obtained and that scope is not empty. Such a
-campaign has nothing left for `evaluateCampaignFarming` to farm, so the queue
-invariant below still holds; `campaignFilters.test.ts` checks it. The card's
-lifecycle state (`campaignLifecycleState` in `viewModels.ts`) reads the same
-test, so the campaign shows finished wherever it is listed.
 
 The Queue renders its rows grouped by ranking tier (pinned, favourite games,
 then the live strategy). Skipped and Upcoming sit below it, collapsed. Completed

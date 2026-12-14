@@ -44,7 +44,6 @@ const MUTATIONS: Record<string, unknown> = {
   priorityMode: "lowest_availability",
   idleWatchlistFallbackOnly: false,
   preferKnownChannels: false,
-  completedByRewardFilter: true,
   offlineRetryLimit: 7,
   pollIntervalMinutes: 15,
   postClaimHandoff: false,

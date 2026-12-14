@@ -794,12 +794,6 @@
   "preferKnownChannelsDescription": {
     "message": "When a drop is available on several channels, picks one you follow or listed in your Watchlist over an unfamiliar one."
   },
-  "completedByRewardFilterTitle": {
-    "message": "Finish campaigns by Rewards to farm"
-  },
-  "completedByRewardFilterDescription": {
-    "message": "Lists a campaign under Completed once you have every reward your Rewards to farm choices include, even if it has other rewards you don't farm. Farming is not affected."
-  },
   "farmingTabsDescription": {
     "message": "Controls for video-tab farming. Tab-specific controls are disabled while tabless low-resource mode is enabled."
   },

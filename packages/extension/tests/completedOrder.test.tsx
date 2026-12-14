@@ -14,7 +14,6 @@ import type {
   DropCampaign,
   DropReward,
   ExtensionSettings,
-  RewardFilter,
   SchedulerState,
   WatchSession,
 } from "@lurkloot/shared/models";
@@ -27,8 +26,7 @@ import { DEFAULT_STATE } from "../src/core/storage";
 import { createTestLockTracker } from "./helpers/lockTracker";
 
 // The Completed list's order: newest first, by when Lurkloot saw a campaign
-// finished (DropReward.obtainedAt, stamped on every state commit), with or
-// without completedByRewardFilter.
+// finished (DropReward.obtainedAt, stamped on every state commit).
 
 const idleSession: WatchSession = { platform: "twitch", offlineChecks: 0, status: "idle" };
 
@@ -61,24 +59,6 @@ function campaign(
   endsAt = "2026-12-20T00:00:00Z",
 ): DropCampaign {
   return { id, platform: "twitch", name: `Campaign ${id}`, status: "active", endsAt, rewards };
-}
-
-const SKIP_SUBS_ALL_KINDS: RewardFilter = {
-  kinds: ["item", "badge", "emote"],
-  subscriptions: "skip",
-  pinnedKinds: ["item", "badge", "emote"],
-  favouriteKinds: ["item", "badge", "emote"],
-};
-function settings(completedByRewardFilter: boolean): ExtensionSettings {
-  const base = mergeSettings(undefined);
-  return {
-    ...base,
-    completedByRewardFilter,
-    platform: {
-      ...base.platform,
-      twitch: { ...base.platform.twitch, rewardFilter: SKIP_SUBS_ALL_KINDS },
-    },
-  };
 }
 
 function stateWith(campaigns: DropCampaign[]): SchedulerState {
@@ -347,13 +327,7 @@ describe("campaignCompletedAt", () => {
       badge({ obtainedAt: late }),
       badge({ id: "second", obtainedAt: early }),
     ]);
-    expect(campaignCompletedAt(finished, settings(false))).toBe(late);
-  });
-
-  it("uses the rewards the Rewards to farm choices cover when the option lists the campaign", () => {
-    const partly = campaign("a", [badge({ obtainedAt: early }), subscriberItem()]);
-    expect(campaignCompletedAt(partly, settings(true))).toBe(early);
-    expect(campaignCompletedAt(partly, settings(false))).toBeUndefined();
+    expect(campaignCompletedAt(finished)).toBe(late);
   });
 
   it("is the time the last reward was obtained once the rest come in too", () => {
@@ -361,7 +335,7 @@ describe("campaignCompletedAt", () => {
       badge({ obtainedAt: early }),
       subscriberItem({ subscriptionMarked: true, obtainedAt: late }),
     ]);
-    expect(campaignCompletedAt(whole, settings(true))).toBe(late);
+    expect(campaignCompletedAt(whole)).toBe(late);
   });
 
   it("is undefined while a reward that finishes it has no time yet", () => {
@@ -369,17 +343,17 @@ describe("campaignCompletedAt", () => {
       badge({ obtainedAt: early }),
       subscriberItem({ subscriptionMarked: true }),
     ]);
-    expect(campaignCompletedAt(justMarked, settings(false))).toBeUndefined();
+    expect(campaignCompletedAt(justMarked)).toBeUndefined();
   });
 
   it("is undefined for a campaign that is not finished", () => {
     const earning = campaign("a", [badge({ status: "in_progress", watchedMinutes: 10 })]);
-    expect(campaignCompletedAt(earning, settings(true))).toBeUndefined();
+    expect(campaignCompletedAt(earning)).toBeUndefined();
   });
 });
 
-function view(source: DropCampaign, on = false): CampaignView {
-  const current = settings(on);
+function view(source: DropCampaign): CampaignView {
+  const current = mergeSettings(undefined);
   return campaignViewFromCampaign(source, idleSession, false, {
     skipUnfinishableRewards: current.skipUnfinishableRewards,
     deadlineSafetyMarginMinutes: current.deadlineSafetyMarginMinutes,
@@ -399,15 +373,6 @@ describe("completedTabOrder", () => {
       view(campaign("middle", [badge({ obtainedAt: at(3) })])),
     ];
     expect(ids(completedTabOrder(rows, "finished"))).toEqual(["just-now", "new", "middle", "old"]);
-  });
-
-  it("orders a campaign the option lists by its own time among the rest", () => {
-    const rows = [
-      view(campaign("whole", [badge({ obtainedAt: at(2) })]), true),
-      view(campaign("partly", [badge({ obtainedAt: at(4) }), subscriberItem()]), true),
-    ];
-    expect(rows.map((row) => row.section)).toEqual(["completed", "completed"]);
-    expect(ids(completedTabOrder(rows, "finished"))).toEqual(["partly", "whole"]);
   });
 
   it("breaks a tie by end time, then keeps the order", () => {

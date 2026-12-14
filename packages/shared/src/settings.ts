@@ -91,7 +91,6 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   autoStartDropFarming: true,
   idleWatchlistFallbackOnly: true,
   preferKnownChannels: true,
-  completedByRewardFilter: false,
   priorityMode: "ending_soonest",
   platform: {
     twitch: {
@@ -225,10 +224,6 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
     preferKnownChannels: booleanOr(
       value?.preferKnownChannels,
       DEFAULT_ENGINE_SETTINGS.preferKnownChannels,
-    ),
-    completedByRewardFilter: booleanOr(
-      value?.completedByRewardFilter,
-      DEFAULT_ENGINE_SETTINGS.completedByRewardFilter,
     ),
     priorityMode: PRIORITY_MODES.includes(value?.priorityMode as PriorityMode)
       ? (value!.priorityMode as PriorityMode)

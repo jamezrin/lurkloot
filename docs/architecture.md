@@ -355,8 +355,7 @@ and never take the commit lock or call `saveState` themselves.
   platform the oldest are dropped. The key is `global`, since a tick's copy may predate a stamp.
   State stored before the record existed is moved into it from the rewards' own times. The
   Completed list's Finished tab orders by
-  `campaignCompletedAt`, the latest time among the rewards that finish a campaign: all of them, or
-  with `completedByRewardFilter` the ones its Rewards to farm cover. Expired orders by end time
+  `campaignCompletedAt`, the latest time among the rewards that finish a campaign. Expired orders by end time
   (`completedTabOrder` in `viewModels.ts`). Both are newest first.
 - **Things that already happened (#599):** a claim or a tab change is recorded even after its
   operation was superseded. A watch decision commits only while its selection is current and nothing
@@ -2180,11 +2179,7 @@ falls back to the Queue when the platform changes under it.
 
 `campaignSection` in `@lurkloot/shared/campaignFilters` puts every campaign in
 exactly one list — queue, skipped, upcoming, completed or expired — so a campaign
-is never missing from the popup and never in two places. With the display-only
-`completedByRewardFilter` setting, a campaign whose farmed rewards are all
-obtained counts as completed too (see
-[`campaign-farmability-visibility.md`](campaign-farmability-visibility.md)).
-The Queue groups its
+is never missing from the popup and never in two places. The Queue groups its
 rows by ranking tier, and Skipped rows carry the reason the engine gave plus the
 single action that resolves it. Changes that can affect the active scheduler
 target can request a targeted tick for the affected platform.

@@ -12,7 +12,7 @@ A campaign may be in the popup, just not where you expect:
 - **Skipped**, at the bottom of the Queue, with the reason it is not farmed.
 - **Action required**, if it needs a subscription or a choice.
 - **Upcoming**, if it has not started yet.
-- **Completed**, if every reward is claimed, or it ended. With **Finish campaigns by Rewards to farm** on, also once every reward you chose is claimed. A campaign you removed from there is not listed any more.
+- **Completed**, if every reward is claimed, or it ended. A campaign you removed from there is not listed any more.
 
 ## Check your filters
 

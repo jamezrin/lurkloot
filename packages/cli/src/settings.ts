@@ -82,9 +82,6 @@ export interface CliSettings {
   // See EngineSettings.preferKnownChannels. Applies to campaign channel
   // selection the same way headless as in the extension.
   preferKnownChannels: boolean;
-  // See EngineSettings.completedByRewardFilter. Display only: the app UI's
-  // Completed list reads it; nothing headless does.
-  completedByRewardFilter: boolean;
   offlineRetryLimit: number;
   pollIntervalMinutes: number;
   // Bounded post-claim refresh. Twitch-only in practice: the Kick adapter does
@@ -121,7 +118,6 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   priorityMode: DEFAULT_SETTINGS.priorityMode,
   idleWatchlistFallbackOnly: DEFAULT_SETTINGS.idleWatchlistFallbackOnly,
   preferKnownChannels: DEFAULT_SETTINGS.preferKnownChannels,
-  completedByRewardFilter: DEFAULT_SETTINGS.completedByRewardFilter,
   offlineRetryLimit: DEFAULT_SETTINGS.offlineRetryLimit,
   pollIntervalMinutes: DEFAULT_SETTINGS.pollIntervalMinutes,
   postClaimHandoff: DEFAULT_SETTINGS.postClaimHandoff,
@@ -154,7 +150,6 @@ const CLI_SETTING_KEYS = new Set<string>([
   "priorityMode",
   "idleWatchlistFallbackOnly",
   "preferKnownChannels",
-  "completedByRewardFilter",
   "offlineRetryLimit",
   "pollIntervalMinutes",
   "postClaimHandoff",
@@ -679,10 +674,6 @@ function parseMigratedCliSettings(
       DEFAULT_CLI_SETTINGS.idleWatchlistFallbackOnly,
     ),
     preferKnownChannels: booleanOr(v.preferKnownChannels, DEFAULT_CLI_SETTINGS.preferKnownChannels),
-    completedByRewardFilter: booleanOr(
-      v.completedByRewardFilter,
-      DEFAULT_CLI_SETTINGS.completedByRewardFilter,
-    ),
     offlineRetryLimit: clampInteger(
       v.offlineRetryLimit,
       1,
