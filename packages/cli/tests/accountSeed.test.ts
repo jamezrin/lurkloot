@@ -313,6 +313,7 @@ describe.each(BACKENDS)("seedAccount on %s storage", (backend) => {
     ["watchlistStatus", { watchlistStatus: { twitch: { lastCheckedAt: AT } } }],
     ["farmingSessions", { farmingSessions: { twitch: 1 } }],
     ["deadlineInfeasibleRewardIds", { deadlineInfeasibleRewardIds: { twitch: 5 } }],
+    ["obtainedRewardTimes", { obtainedRewardTimes: { twitch: 5 } }],
     ["lastTickAt", { lastTickAt: 5 }],
   ])("uses the default for a damaged part of the state: %s %j", async (part, change) => {
     await fill(storage);

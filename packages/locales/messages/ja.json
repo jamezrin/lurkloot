@@ -426,7 +426,7 @@
     "message": "Twitch エクステンション"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。それぞれをオンにすると、それらの報酬もファームできます。"
+    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。プロバイダーを有効にするには、設定 → Twitch 拡張機能を開いてください。オンにしたエクステンションだけがサイドバーに残ります。"
   },
   "tourKickProgressTitle": {
     "message": "Kick のレベル"
@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "あと $1 視聴"
   },
+  "estimatedCompletion": {
+    "message": "完了予定 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "このまま休まず視聴を続けた場合に、残りの視聴時間がなくなる時刻です。残りの視聴時間が変わるたびに更新されます。"
+  },
   "left": {
     "message": "残り"
   },
@@ -788,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "ドロップが複数チャンネルで配信中のとき、フォロー中またはウォッチリストのチャンネルを未知のチャンネルより選びます。"
   },
+  "completedByRewardFilterTitle": {
+    "message": "ファームする報酬でキャンペーンを完了扱いにする"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "「ファームする報酬」で選んだ報酬をすべて獲得すると、ファームしない他の報酬があってもキャンペーンを「完了」に表示します。ファーミングには影響しません。"
+  },
   "farmingTabsDescription": {
     "message": "動画タブでのファームの制御。タブレス低リソースモードが有効な間はタブ固有の設定は無効です。"
   },
@@ -870,10 +882,10 @@
     "message": "詳細と互換性"
   },
   "twitchSectionDescription": {
-    "message": "視聴ソース優先度、チャンネルポイント、カテゴリ、除外チャンネル、Twitch 互換性。"
+    "message": "視聴ソース優先度、チャンネルポイント、カテゴリ、ブロックされたチャンネル、Twitch 互換性。"
   },
   "kickSectionDescription": {
-    "message": "視聴ソース優先度、デイリーチャレンジ、カテゴリ、除外チャンネル、Kick 互換性。"
+    "message": "視聴ソース優先度、デイリーチャレンジ、カテゴリ、ブロックされたチャンネル、Kick 互換性。"
   },
   "twitchAdvancedDescription": {
     "message": "キャンペーンの利用可否と、Lurkloot が使うハートビートおよびインベントリの通信方式。Twitch が動かなくなったときだけ変更してください。"
@@ -1047,16 +1059,16 @@
     "message": "Kick のデイリーチャレンジで視聴時間目標を達成したら報酬を受け取ります。"
   },
   "settingsGroupExcludedChannels": {
-    "message": "除外チャンネル"
+    "message": "ブロックされたチャンネル"
   },
   "excludedChannelsTitle": {
-    "message": "除外ドロップチャンネル"
+    "message": "ブロックされたチャンネル"
   },
   "excludedChannelsDescription": {
-    "message": "キャンペーンのファームからこれらの配信者をスキップします。"
+    "message": "Lurkloot はドロップでもそれ以外でも、これらのチャンネルを視聴しません。あなたの視聴はこれらのチャンネルに一切加算されません。ご自身で開いた配信は再生されます。"
   },
   "excludedChannelsEmpty": {
-    "message": "除外ドロップチャンネルはありません。"
+    "message": "ブロックされたチャンネルはありません。"
   },
   "settingsGroupCategories": {
     "message": "カテゴリ"
@@ -1719,7 +1731,7 @@
     "message": "キャンペーンが対象外になった"
   },
   "activityReasonChannelExcluded": {
-    "message": "チャンネルが除外されている"
+    "message": "チャンネルがブロックされている"
   },
   "activityReasonChannelOffline": {
     "message": "チャンネルがオフラインになった"
@@ -2351,6 +2363,12 @@
   "watchlistOrderHint": {
     "message": "最初のライブチャンネルが視聴されます"
   },
+  "blockedChannel": {
+    "message": "ブロック済み"
+  },
+  "blockedChannelHint": {
+    "message": "ブロックしたチャンネルに含まれるため、Lurkloot はこれを決して視聴しません。"
+  },
   "watchlistStreakToggle": {
     "message": "$1 の視聴ストリークを維持"
   },
@@ -2404,6 +2422,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "チャンネルを追加"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "フォロー中のチャンネルのみ"
+  },
+  "watchStreaksSort": {
+    "message": "連続視聴の並べ替え"
+  },
+  "watchStreaksSortDue": {
+    "message": "未カウントを優先"
+  },
+  "watchStreaksSortCount": {
+    "message": "連続数が多い順"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "これらのチャンネルはどれもフォローしていません。"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot はこれらのチャンネルの一部をフォローしているかどうか判断できないため、非表示になっています。表示するには「フォロー中のチャンネルのみ」をオフにしてください。"
   },
   "watchStreakCount": {
     "message": "Twitch ストリーク: $1"
@@ -2785,6 +2821,126 @@
   },
   "appTokenSubmit": {
     "message": "続行"
+  },
+  "appSignInTitle": {
+    "message": "Lurkloot にサインイン"
+  },
+  "appSignInBody": {
+    "message": "この Lurkloot のパスワードを入力してください。サインアウトするまで、このブラウザはサインインしたままになります。"
+  },
+  "appPasswordLabel": {
+    "message": "パスワード"
+  },
+  "appSignInSubmit": {
+    "message": "サインイン"
+  },
+  "appSignInWrongPassword": {
+    "message": "パスワードが正しくありません。"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "パスワードの誤りが多すぎます。$1 秒後にもう一度お試しください。"
+  },
+  "appSignInUseToken": {
+    "message": "代わりにアクセストークンを使う"
+  },
+  "appSignInUsePassword": {
+    "message": "パスワードでサインイン"
+  },
+  "appSetupTitle": {
+    "message": "パスワードを作成"
+  },
+  "appSetupBody": {
+    "message": "アクセストークン（.env の LURKLOOT_SERVE_TOKEN）を一度貼り付け、パスワードを設定してください。以降、このページではパスワードを入力します。このブラウザはサインインしたままになります。"
+  },
+  "appNewPasswordLabel": {
+    "message": "新しいパスワード"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "パスワードを再入力"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "現在のパスワード"
+  },
+  "appPasswordLength": {
+    "message": "$1 ～ $2 文字で入力してください。"
+  },
+  "appPasswordMismatch": {
+    "message": "2 つのパスワードが一致しません。"
+  },
+  "appSetupSubmit": {
+    "message": "パスワードを作成"
+  },
+  "appWebSignInTitle": {
+    "message": "このページのサインイン"
+  },
+  "appChangePasswordSubmit": {
+    "message": "パスワードを変更"
+  },
+  "appPasswordChanged": {
+    "message": "パスワードを変更しました。他のすべてのブラウザはサインアウトされました。"
+  },
+  "appPasswordCreated": {
+    "message": "パスワードを作成しました。今後はこのパスワードでサインインしてください。"
+  },
+  "appWebSignOut": {
+    "message": "サインアウト"
+  },
+  "appChooseTitle": {
+    "message": "どのようにサインインしますか？"
+  },
+  "appChooseBody": {
+    "message": "この Lurkloot では一度選択してください。後から設定で変更できます。"
+  },
+  "appChoosePassword": {
+    "message": "サインイン用のパスワードを作成"
+  },
+  "appChoosePasswordHint": {
+    "message": "アクセストークンを一度貼り付けてから、パスワードでサインインしてください。各ブラウザは、サインアウトするまでサインインしたままになります。"
+  },
+  "appChooseToken": {
+    "message": "サインインにアクセストークンを使う"
+  },
+  "appChooseTokenHint": {
+    "message": "従来どおり、新しいタブのたびにアクセストークンを貼り付けます。"
+  },
+  "appSignInSettingsDescription": {
+    "message": "ブラウザがこのページに入る方法です。アクセストークン（.env の LURKLOOT_SERVE_TOKEN）は常に使えます。"
+  },
+  "appSignInMethodTitle": {
+    "message": "サインイン方法"
+  },
+  "appSignInMethodDescription": {
+    "message": "パスワードを使うと、各ブラウザは一度サインインすればサインインしたままになります。アクセストークンを使うと、新しいタブのたびに入力を求められます。"
+  },
+  "appSignInMethodPassword": {
+    "message": "パスワード"
+  },
+  "appSignInMethodToken": {
+    "message": "アクセストークン"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "パスワードを設定してください。このブラウザはサインインしたままになり、他のブラウザは一度そのパスワードでサインインします。"
+  },
+  "appSwitchToTokenBody": {
+    "message": "パスワードを削除し、すべてのブラウザをサインアウトします。その後、このページで .env の LURKLOOT_SERVE_TOKEN のアクセストークンが求められます。"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "アクセストークンに切り替える"
+  },
+  "appSignInCancel": {
+    "message": "キャンセル"
+  },
+  "appChangePasswordTitle": {
+    "message": "パスワードを変更"
+  },
+  "appChangePasswordDescription": {
+    "message": "変更すると、他のすべてのブラウザがサインアウトされます。アクセストークンでサインインしていますか？ その場合、現在のパスワードは空欄のままにしてください。"
+  },
+  "appSignOutTitle": {
+    "message": "このブラウザからサインアウト"
+  },
+  "appSignOutDescription": {
+    "message": "ページで再びパスワードまたはアクセストークンが求められます。"
   },
   "watchPauseTitle": {
     "message": "毎日の視聴一時停止"
