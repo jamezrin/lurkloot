@@ -166,6 +166,9 @@ describe("Twitch watchStreaks.findFollows", () => {
       user("1", { follower: { followedAt: "2026-01-01T00:00:00Z" } }),
       user("2", { follower: null }),
       user("3", null),
+      user("4", {}),
+      user("5", { follower: false }),
+      user("6", { follower: [] }),
       null,
       { self: { follower: {} } },
     ]);

@@ -115,7 +115,8 @@ export function parseTwitchWatchStreakFollows(users: unknown): Map<string, boole
   if (!Array.isArray(users)) return followed;
   for (const user of users as unknown[]) {
     if (!isRecord(user) || typeof user.id !== "string" || !isRecord(user.self)) continue;
-    followed.set(user.id, isRecord(user.self.follower));
+    const follower = user.self.follower;
+    if (follower === null || isRecord(follower)) followed.set(user.id, follower !== null);
   }
   return followed;
 }
