@@ -289,7 +289,7 @@ export function createWatchStreakLane<S extends EngineSettings>(
           );
         if (readDue) await readList(run, source);
         else await settle(run);
-        if (isCurrent()) await keepStreaks(run, source, shared.slots, shared.limits, settings);
+        if (isCurrent()) await keepStreaks(run, source, shared.slots, shared.limits);
         adapter.flushRouteDiagnostics?.(emit);
       } catch (error) {
         if (!operation.signal.aborted)
@@ -423,11 +423,15 @@ export function createWatchStreakLane<S extends EngineSettings>(
     source: WatchStreakSource,
     slots: WatchCreditSlots,
     limits: WatchStreakSource["limits"],
-    settings: S,
   ): Promise<void> {
-    const { platform, accountId, choice } = run;
-    const state = await ports.storage.loadState();
+    const { platform, accountId } = run;
+    // A channel may have been blocked while the platform list was loading.
+    const [state, settings] = await Promise.all([
+      ports.storage.loadState(),
+      ports.storage.loadSettings(),
+    ]);
     if (!run.isCurrent()) return;
+    const choice = watchStreakChoiceFor(settings, platform);
     const now = Date.now();
     const session = state.sessions[platform];
     const tab =
