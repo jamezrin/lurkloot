@@ -65,7 +65,7 @@ import {
 } from "./context";
 import { type PendingRewardLane, settlePendingRewardLanes } from "./rewardLanes";
 import { createTranslator, needsFallbackCatalog } from "./translator";
-import { viewForHost, viewForPlatform, type PopupView } from "./shell";
+import { type PopupHostViewFrame, type PopupView, viewForHost, viewForPlatform } from "./shell";
 import { DEFAULT_HOST_CAPABILITIES, HostCapabilitiesContext } from "./hostCapabilities";
 import { GamesPanel } from "./games";
 import {
@@ -2061,6 +2061,15 @@ export function PopupFrame({
     />
   );
   const supplementalProvider = twitchExtensionProviderEntry(session.supplementalWatch?.id);
+  const hostViewFrame: PopupHostViewFrame = {
+    openView: changeView,
+    accountsChanged: () => {
+      // A look sent before the change may not show it.
+      snapshotRequestGenerationRef.current += 1;
+      settingsOutdatedRef.current = true;
+      pollSnapshot();
+    },
+  };
   const frame: FrameProps = {
     dir,
     platform,
@@ -2144,7 +2153,7 @@ export function PopupFrame({
           ) : null}
         </AnimatePresence>
         {hostView ? (
-          <div data-host-view-panel={hostView.id}>{hostView.render()}</div>
+          <div data-host-view-panel={hostView.id}>{hostView.render(hostViewFrame)}</div>
         ) : accountLoading ? (
           <p role="status" data-account-loading className="py-6 text-label text-zinc-500">
             {t("loading")}

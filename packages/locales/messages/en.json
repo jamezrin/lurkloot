@@ -2657,29 +2657,47 @@
   "accountNeedsYou": {
     "message": "Another account needs you"
   },
+  "accountsPauseAll": {
+    "message": "Pause all"
+  },
+  "accountsResumeAll": {
+    "message": "Resume all"
+  },
+  "accountsSomeFailed": {
+    "message": "Could not change $1. Try again."
+  },
+  "accountViewDrops": {
+    "message": "View drops"
+  },
+  "accountSettingsAction": {
+    "message": "Account settings"
+  },
+  "accountRemove": {
+    "message": "Remove"
+  },
+  "accountRemoveConfirm": {
+    "message": "Removes $1 from Lurkloot with its sign-in, settings and history. This cannot be undone."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 no longer accepts this sign-in, so this account has stopped farming. Its settings and history are kept."
+  },
+  "accountRepeatsDetail": {
+    "message": "This is the same user as $1, which is farming already. Remove it, or sign out and sign in as someone else."
+  },
+  "accountOtherUser": {
+    "message": "You signed in as $1, which is not this account. Nothing was changed."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot could not check who signed in, so nothing was changed. Try again."
+  },
   "appAccountsIntro": {
     "message": "Sign Lurkloot in to Twitch and Kick. Your sign-in is saved in Lurkloot's own private store on the machine it runs on. This page never shows or keeps a token."
-  },
-  "appAccountSignedIn": {
-    "message": "Signed in"
-  },
-  "appAccountChecking": {
-    "message": "Checking…"
   },
   "appAccountSignedOut": {
     "message": "Not signed in"
   },
-  "appAccountRejected": {
-    "message": "Sign-in no longer valid"
-  },
   "appAccountUnavailable": {
     "message": "Can't check right now"
-  },
-  "appAccountSourceStored": {
-    "message": "Saved by Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "From an environment variable"
   },
   "appAccountEnvironmentNote": {
     "message": "An SA_* environment variable still supplies this sign-in, so Lurkloot keeps using it whatever you sign in or out here. Remove the variable and restart Lurkloot to use this page's sign-in."

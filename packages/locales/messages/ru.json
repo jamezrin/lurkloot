@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Войдите в Lurkloot в Twitch и Kick. Вход сохраняется в собственном закрытом хранилище Lurkloot на машине, где он работает. Эта страница никогда не показывает и не хранит токены."
   },
-  "appAccountSignedIn": {
-    "message": "Вход выполнен"
-  },
-  "appAccountChecking": {
-    "message": "Проверка…"
-  },
   "appAccountSignedOut": {
     "message": "Вход не выполнен"
   },
-  "appAccountRejected": {
-    "message": "Вход больше не действителен"
-  },
   "appAccountUnavailable": {
     "message": "Сейчас не удаётся проверить"
-  },
-  "appAccountSourceStored": {
-    "message": "Сохранено Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Из переменной окружения"
   },
   "appAccountEnvironmentNote": {
     "message": "Переменная окружения SA_* по-прежнему задаёт этот вход, поэтому Lurkloot продолжает использовать её, что бы вы ни делали здесь со входом и выходом. Чтобы использовать вход с этой страницы, удалите переменную и перезапустите Lurkloot."

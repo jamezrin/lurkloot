@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "让 Lurkloot 登录 Twitch 和 Kick。你的登录信息保存在运行 Lurkloot 的机器上 Lurkloot 自己的私有存储中。此页面从不显示或保存令牌。"
   },
-  "appAccountSignedIn": {
-    "message": "已登录"
-  },
-  "appAccountChecking": {
-    "message": "正在检查…"
-  },
   "appAccountSignedOut": {
     "message": "未登录"
   },
-  "appAccountRejected": {
-    "message": "登录已失效"
-  },
   "appAccountUnavailable": {
     "message": "暂时无法检查"
-  },
-  "appAccountSourceStored": {
-    "message": "由 Lurkloot 保存"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "来自环境变量"
   },
   "appAccountEnvironmentNote": {
     "message": "一个 SA_* 环境变量仍在提供此登录，因此无论你在此处登录还是退出，Lurkloot 都会继续使用它。请移除该变量并重启 Lurkloot，才能使用此页面的登录。"

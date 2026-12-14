@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Entre no Lurkloot na Twitch e na Kick. Seu login fica salvo no armazenamento privado do Lurkloot, na máquina em que ele roda. Esta página nunca mostra nem guarda um token."
   },
-  "appAccountSignedIn": {
-    "message": "Conectado"
-  },
-  "appAccountChecking": {
-    "message": "Verificando…"
-  },
   "appAccountSignedOut": {
     "message": "Não conectado"
   },
-  "appAccountRejected": {
-    "message": "Login não é mais válido"
-  },
   "appAccountUnavailable": {
     "message": "Não é possível verificar agora"
-  },
-  "appAccountSourceStored": {
-    "message": "Salvo pelo Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "De uma variável de ambiente"
   },
   "appAccountEnvironmentNote": {
     "message": "Uma variável de ambiente SA_* ainda fornece este login, então o Lurkloot continuará usando-a independentemente do que você entrar ou sair aqui. Remova a variável e reinicie o Lurkloot para usar o login desta página."

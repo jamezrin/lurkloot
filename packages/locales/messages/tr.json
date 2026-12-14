@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Lurkloot'u Twitch ve Kick'e giriş yaptırın. Oturum açma bilginiz, Lurkloot'un çalıştığı makinedeki kendi özel deposunda saklanır. Bu sayfa hiçbir zaman belirteç göstermez veya saklamaz."
   },
-  "appAccountSignedIn": {
-    "message": "Oturum açıldı"
-  },
-  "appAccountChecking": {
-    "message": "Kontrol ediliyor…"
-  },
   "appAccountSignedOut": {
     "message": "Oturum açılmadı"
   },
-  "appAccountRejected": {
-    "message": "Oturum açma artık geçerli değil"
-  },
   "appAccountUnavailable": {
     "message": "Şu an kontrol edilemiyor"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot tarafından kaydedildi"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Bir ortam değişkeninden"
   },
   "appAccountEnvironmentNote": {
     "message": "Bir SA_* ortam değişkeni bu oturum açmayı hâlâ sağlıyor; bu yüzden Lurkloot, burada oturum açsanız da kapatsanız da onu kullanmaya devam eder. Bu sayfadaki oturum açmayı kullanmak için değişkeni kaldırın ve Lurkloot'u yeniden başlatın."

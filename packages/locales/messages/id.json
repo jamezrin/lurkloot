@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Masukkan Lurkloot ke Twitch dan Kick. Sesi masuk Anda disimpan di penyimpanan pribadi Lurkloot di mesin tempat ia berjalan. Halaman ini tidak pernah menampilkan atau menyimpan token."
   },
-  "appAccountSignedIn": {
-    "message": "Sudah masuk"
-  },
-  "appAccountChecking": {
-    "message": "Memeriksa…"
-  },
   "appAccountSignedOut": {
     "message": "Belum masuk"
   },
-  "appAccountRejected": {
-    "message": "Masuk tidak lagi valid"
-  },
   "appAccountUnavailable": {
     "message": "Tidak bisa diperiksa sekarang"
-  },
-  "appAccountSourceStored": {
-    "message": "Disimpan oleh Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Dari variabel lingkungan"
   },
   "appAccountEnvironmentNote": {
     "message": "Variabel lingkungan SA_* masih menyediakan masuk ini, jadi Lurkloot terus memakainya apa pun yang Anda masuk atau keluarkan di sini. Hapus variabel itu dan mulai ulang Lurkloot untuk memakai masuk dari halaman ini."

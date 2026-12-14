@@ -5,7 +5,7 @@ import { type PopupHostSettingsGroup, SelectSettingRow, useT } from "@lurkloot/u
 import type { WebLoginMethod, WebLoginStatus } from "@lurkloot/shared/controlPlane";
 import { MAX_WEB_PASSWORD_LENGTH, MIN_WEB_PASSWORD_LENGTH } from "@lurkloot/shared/webLogin";
 import { type ControlPlaneClient, isControlPlaneError } from "./api";
-import { INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./accounts";
+import { INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./formStyles";
 import type { Translate } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
 import type { WebLoginApi, WebLoginResult } from "./webLogin";

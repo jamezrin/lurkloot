@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "سجّل دخول Lurkloot إلى Twitch وKick. يُحفظ تسجيل دخولك في المخزن الخاص بـ Lurkloot على الجهاز الذي يعمل عليه. هذه الصفحة لا تعرض أي رمز ولا تحتفظ به."
   },
-  "appAccountSignedIn": {
-    "message": "مسجّل الدخول"
-  },
-  "appAccountChecking": {
-    "message": "جارٍ التحقق…"
-  },
   "appAccountSignedOut": {
     "message": "غير مسجّل الدخول"
   },
-  "appAccountRejected": {
-    "message": "تسجيل الدخول لم يعد صالحًا"
-  },
   "appAccountUnavailable": {
     "message": "تعذّر التحقق الآن"
-  },
-  "appAccountSourceStored": {
-    "message": "محفوظ بواسطة Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "من متغير بيئة"
   },
   "appAccountEnvironmentNote": {
     "message": "ما زال متغير البيئة SA_* يوفّر تسجيل الدخول هذا، لذا يواصل Lurkloot استخدامه مهما سجّلت الدخول أو خرجت هنا. احذف المتغير وأعد تشغيل Lurkloot لاستخدام تسجيل الدخول من هذه الصفحة."

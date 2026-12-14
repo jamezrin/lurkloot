@@ -137,7 +137,17 @@ export interface PopupHostView {
   id: string;
   labelKey: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
-  render(): React.ReactNode;
+  render(frame: PopupHostViewFrame): React.ReactNode;
+}
+
+/** What a host's view may ask of the frame around it. */
+export interface PopupHostViewFrame {
+  // Leaves the host's view for one of these, of the account on screen.
+  openView(view: "queue" | "settings"): void;
+  // The host changed accounts by itself, the one on screen perhaps among them.
+  // The frame keeps the settings it holds through a poll, so without this its
+  // farming switch would stay where it was.
+  accountsChanged(): void;
 }
 
 /** The view a host can show: one of a capability it lacks falls back to the

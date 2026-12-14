@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Lurkloot を Twitch と Kick にサインインさせます。サインイン情報は、Lurkloot を実行しているマシン上の Lurkloot 専用ストアに保存されます。このページがトークンを表示したり保存したりすることはありません。"
   },
-  "appAccountSignedIn": {
-    "message": "サインイン済み"
-  },
-  "appAccountChecking": {
-    "message": "確認中…"
-  },
   "appAccountSignedOut": {
     "message": "サインインしていません"
   },
-  "appAccountRejected": {
-    "message": "サインインが無効になりました"
-  },
   "appAccountUnavailable": {
     "message": "今は確認できません"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot が保存"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "環境変数から"
   },
   "appAccountEnvironmentNote": {
     "message": "SA_* 環境変数がこのサインインを提供し続けているため、ここでサインインやサインアウトをしても Lurkloot は引き続きそれを使用します。変数を削除して Lurkloot を再起動すると、このページのサインインが使われます。"

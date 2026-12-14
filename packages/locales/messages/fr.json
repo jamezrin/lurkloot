@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Connectez Lurkloot à Twitch et Kick. Votre connexion est enregistrée dans le stockage privé de Lurkloot, sur la machine où il tourne. Cette page n’affiche ni ne conserve jamais de jeton."
   },
-  "appAccountSignedIn": {
-    "message": "Connecté"
-  },
-  "appAccountChecking": {
-    "message": "Vérification…"
-  },
   "appAccountSignedOut": {
     "message": "Non connecté"
   },
-  "appAccountRejected": {
-    "message": "La connexion n’est plus valide"
-  },
   "appAccountUnavailable": {
     "message": "Vérification impossible pour le moment"
-  },
-  "appAccountSourceStored": {
-    "message": "Enregistrée par Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Depuis une variable d’environnement"
   },
   "appAccountEnvironmentNote": {
     "message": "Une variable d’environnement SA_* fournit toujours cette connexion : Lurkloot continue de l’utiliser, quoi que vous connectiez ou déconnectiez ici. Supprimez la variable et redémarrez Lurkloot pour utiliser la connexion de cette page."

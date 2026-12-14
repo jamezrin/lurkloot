@@ -13,7 +13,16 @@ export { createDemoPopupAdapter } from "./demo";
 export { openHttpsLink } from "./links";
 export { COMBINED_DROPS_MEDIA_QUERY } from "./combinedDrops";
 export { WindowLoading } from "./windowLoading";
-export { type AccountEntry, accountEntry, accountStatusDisplay } from "./accountStatus";
+export {
+  accountActivity,
+  type AccountEntry,
+  accountEntry,
+  accountsByPlatform,
+  signInStatus,
+} from "./accountStatus";
+export { AccountAvatar, AccountName, accountName, AccountStatusLine } from "./accountIdentity";
+export { RunSwitch } from "./controls";
+export { ViewToolbar } from "./viewToolbar";
 export { SIDEBAR_STORAGE_KEY } from "@lurkloot/shared/preferences";
 export {
   advanceActivityRequestScope,
@@ -50,7 +59,7 @@ export type {
   ReviewStore,
   ScreenshotVariant,
 } from "./types";
-export type { PopupHostView, PopupView } from "./shell";
+export type { PopupHostView, PopupHostViewFrame, PopupView } from "./shell";
 export {
   DEFAULT_HOST_CAPABILITIES,
   type PopupHostCapabilities,

@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Přihlaste Lurkloot k Twitchi a Kicku. Vaše přihlášení se ukládá do soukromého úložiště Lurkloot na počítači, kde běží. Tato stránka nikdy token nezobrazuje ani neukládá."
   },
-  "appAccountSignedIn": {
-    "message": "Přihlášeno"
-  },
-  "appAccountChecking": {
-    "message": "Kontrola…"
-  },
   "appAccountSignedOut": {
     "message": "Nepřihlášeno"
   },
-  "appAccountRejected": {
-    "message": "Přihlášení již není platné"
-  },
   "appAccountUnavailable": {
     "message": "Teď nelze zkontrolovat"
-  },
-  "appAccountSourceStored": {
-    "message": "Uloženo Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Z proměnné prostředí"
   },
   "appAccountEnvironmentNote": {
     "message": "Proměnná prostředí SA_* stále poskytuje toto přihlášení, takže ho Lurkloot bude používat bez ohledu na to, co zde přihlásíte nebo odhlásíte. Chcete-li použít přihlášení z této stránky, odstraňte proměnnou a restartujte Lurkloot."

@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Inicia sesión en Lurkloot con Twitch y Kick. Tu sesión se guarda en el almacén privado de Lurkloot, en la máquina donde se ejecuta. Esta página nunca muestra ni guarda un token."
   },
-  "appAccountSignedIn": {
-    "message": "Sesión iniciada"
-  },
-  "appAccountChecking": {
-    "message": "Comprobando…"
-  },
   "appAccountSignedOut": {
     "message": "Sin sesión iniciada"
   },
-  "appAccountRejected": {
-    "message": "La sesión ya no es válida"
-  },
   "appAccountUnavailable": {
     "message": "No se puede comprobar ahora"
-  },
-  "appAccountSourceStored": {
-    "message": "Guardada por Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Desde una variable de entorno"
   },
   "appAccountEnvironmentNote": {
     "message": "Una variable de entorno SA_* sigue proporcionando esta sesión, así que Lurkloot la seguirá usando aunque inicies o cierres sesión aquí. Elimina la variable y reinicia Lurkloot para usar la sesión de esta página."

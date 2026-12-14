@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Zaloguj Lurkloot do Twitcha i Kicka. Logowanie jest zapisywane w prywatnym magazynie Lurkloot na komputerze, na którym działa. Ta strona nigdy nie pokazuje ani nie zapisuje tokenów."
   },
-  "appAccountSignedIn": {
-    "message": "Zalogowano"
-  },
-  "appAccountChecking": {
-    "message": "Sprawdzanie…"
-  },
   "appAccountSignedOut": {
     "message": "Niezalogowano"
   },
-  "appAccountRejected": {
-    "message": "Logowanie nie jest już ważne"
-  },
   "appAccountUnavailable": {
     "message": "Nie można teraz sprawdzić"
-  },
-  "appAccountSourceStored": {
-    "message": "Zapisane przez Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Ze zmiennej środowiskowej"
   },
   "appAccountEnvironmentNote": {
     "message": "Zmienna środowiskowa SA_* nadal dostarcza to logowanie, więc Lurkloot będzie z niej korzystać, niezależnie od tego, co zalogujesz lub wylogujesz tutaj. Aby używać logowania z tej strony, usuń zmienną i uruchom Lurkloot ponownie."

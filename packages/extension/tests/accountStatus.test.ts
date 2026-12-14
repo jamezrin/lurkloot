@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountEntry } from "@lurkloot/ui";
+import { accountActivity, accountEntry } from "@lurkloot/ui";
 import type { AccountView } from "@lurkloot/shared/controlPlane";
 import type { PlatformAuthStatus } from "@lurkloot/shared/models";
 
@@ -23,7 +23,10 @@ function account({ auth = "healthy", session, manualClosePaused, failing, ...res
     deviceLogin: null,
     auth: {
       status: auth,
-      credential: { present: true, source: "stored", status: "checking" },
+      credential:
+        auth === "missing_credentials"
+          ? { present: false, source: "none", status: "missing_credentials" }
+          : { present: true, source: "stored", status: "checking" },
     },
     farming: {
       session: session ?? { status: "watching" },
@@ -100,6 +103,20 @@ describe("accountEntry", () => {
     expect(entry.needsUser).toBe(needsUser);
   });
 
+  // The engine checks an account now and then, and one that is off never. What is
+  // saved says at once that somebody signed in or out.
+  it("goes by the saved sign-in when the last check is from before it", () => {
+    const signedOut = account({ auth: "missing_credentials" }).auth;
+    const signedIn = account().auth;
+    const status = (auth: AccountView["auth"]) =>
+      accountEntry({ ...account(), auth }).status.labelKey;
+    expect(status({ ...signedIn, credential: signedOut.credential })).toBe("appAccountSignedOut");
+    expect(status({ ...signedOut, credential: signedIn.credential })).toBe("automationChecking");
+    expect(
+      status({ ...signedIn, credential: { ...signedIn.credential, status: "unavailable" } }),
+    ).toBe("appAccountUnavailable");
+  });
+
   it("asks nothing about a critical failure of an account the user signed out", () => {
     const entry = accountEntry(account({ auth: "missing_credentials", failing: true }));
     expect(entry.status).toEqual({ labelKey: "appAccountSignedOut", tone: "muted" });
@@ -144,5 +161,33 @@ describe("accountEntry", () => {
         "twitch",
       ]);
     });
+  });
+});
+
+describe("accountActivity", () => {
+  const t = (key: string, substitutions?: string | string[]) =>
+    [key, ...[substitutions ?? []].flat()].join(" ");
+  const activity = (changes: Changes, watching?: { channel: string; title?: string }) => {
+    const it = account(changes);
+    return accountActivity(watching ? { ...it, farming: { ...it.farming!, watching } } : it, t);
+  };
+
+  it.each([
+    [{ channel: "shroud", title: "Summer drops" }, "watchingLabel shroud · Summer drops"],
+    // The id of a Twitch Extension, which has a name on screen.
+    [{ channel: "shroud", title: "nopixel" }, "watchingLabel shroud · navNoPixel"],
+    [{ channel: "shroud" }, "watchingLabel shroud · watchlistTab"],
+  ])("names what it watches and for what", (watching, text) => {
+    expect(activity({}, watching)).toBe(text);
+  });
+
+  it.each<[Changes, string]>([
+    [{ session: { status: "idle" } }, "waitingEligibleStream"],
+    [{ session: { status: "error" } }, "authPlatformTemporarilyUnavailable"],
+    [{ enabled: false }, "watchingPausedHint"],
+    [{ auth: "checking", ...WITHOUT_ENGINE }, "authCheckingDetail"],
+    [{ auth: "missing_credentials" }, "authSignInMissing"],
+  ])("otherwise says what the status line does", (changes, text) => {
+    expect(activity(changes)).toBe(text);
   });
 });

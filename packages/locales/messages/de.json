@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Melde Lurkloot bei Twitch und Kick an. Deine Anmeldung wird im eigenen privaten Speicher von Lurkloot auf dem Rechner gespeichert, auf dem es läuft. Diese Seite zeigt nie ein Token an und speichert keines."
   },
-  "appAccountSignedIn": {
-    "message": "Angemeldet"
-  },
-  "appAccountChecking": {
-    "message": "Wird geprüft…"
-  },
   "appAccountSignedOut": {
     "message": "Nicht angemeldet"
   },
-  "appAccountRejected": {
-    "message": "Anmeldung nicht mehr gültig"
-  },
   "appAccountUnavailable": {
     "message": "Gerade nicht prüfbar"
-  },
-  "appAccountSourceStored": {
-    "message": "Von Lurkloot gespeichert"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Aus einer Umgebungsvariable"
   },
   "appAccountEnvironmentNote": {
     "message": "Eine SA_*-Umgebungsvariable liefert diese Anmeldung weiterhin, daher nutzt Lurkloot sie unabhängig davon, was du hier an- oder abmeldest. Entferne die Variable und starte Lurkloot neu, um die Anmeldung dieser Seite zu verwenden."

@@ -2660,26 +2660,11 @@
   "appAccountsIntro": {
     "message": "Lurkloot را به Twitch و Kick وصل کنید. ورود شما در فضای خصوصی Lurkloot روی رایانه‌ای که آن را اجرا می‌کند ذخیره می‌شود. این صفحه هرگز توکنی را نشان نمی‌دهد یا نگه نمی‌دارد."
   },
-  "appAccountSignedIn": {
-    "message": "واردشده"
-  },
-  "appAccountChecking": {
-    "message": "در حال بررسی…"
-  },
   "appAccountSignedOut": {
     "message": "واردنشده"
   },
-  "appAccountRejected": {
-    "message": "ورود دیگر معتبر نیست"
-  },
   "appAccountUnavailable": {
     "message": "فعلاً نمی‌توان بررسی کرد"
-  },
-  "appAccountSourceStored": {
-    "message": "ذخیره‌شده توسط Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "از متغیر محیطی"
   },
   "appAccountEnvironmentNote": {
     "message": "متغیر محیطی SA_* هنوز این ورود را تأمین می‌کند، پس Lurkloot هر کاری که اینجا ورود یا خروج کنید، همچنان از آن استفاده می‌کند. متغیر را حذف کنید و Lurkloot را دوباره راه‌اندازی کنید تا از ورود این صفحه استفاده شود."
