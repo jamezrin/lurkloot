@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Kampania trafia do Ukończone, gdy masz wszystkie nagrody uwzględnione w wyborach Nagród do farmienia, nawet jeśli ma inne nagrody, których nie farmisz. Farmienie nie zmienia się."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Zachowuj zakończone kampanie"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Zachowuje 100 ostatnich kampanii, z których otrzymałeś nagrody, w Ukończone po tym, jak Twitch lub Kick przestaną je wyświetlać. Wyłączenie usuwa kopie zapisane na tym urządzeniu."
+  },
   "farmingTabsDescription": {
     "message": "Sterowanie farmieniem na kartach wideo. Ustawienia kart są wyłączone, gdy włączony jest tryb bez kart o niskim zużyciu."
   },

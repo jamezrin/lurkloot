@@ -149,6 +149,28 @@ describe("campaign history", () => {
   });
 });
 
+describe("Keep finished campaigns", () => {
+  it("deletes the kept campaigns when turned off, and keeps none after", async () => {
+    const env = reporting([finished("done"), finished("next")]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("next")]);
+    await env.controller.tick(["twitch"]);
+    expect(historyIds(env.state)).toEqual(["done"]);
+
+    await env.controller.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { keepFinishedCampaigns: false },
+    });
+    // Saving it deletes them, with no tick.
+    expect(env.state.campaignHistory).toBeUndefined();
+
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    expect(ids(env)).toEqual([]);
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+});
+
 describe("campaign history records", () => {
   const obtainedOn = (id: string, day: number): DropCampaign => {
     const campaign = finished(id);
@@ -170,10 +192,11 @@ describe("campaign history records", () => {
       campaignHistory: { twitch: kept },
     };
 
-    const next = recordCampaignHistory(previous, {
-      ...previous,
-      campaigns: { twitch: [], kick: [] },
-    });
+    const next = recordCampaignHistory(
+      previous,
+      { ...previous, campaigns: { twitch: [], kick: [] } },
+      true,
+    );
 
     const keptIds = historyIds(next) ?? [];
     expect(keptIds).toHaveLength(MAX_CAMPAIGN_HISTORY);
@@ -183,7 +206,21 @@ describe("campaign history records", () => {
 
   it("leaves a state with nothing to keep as it is", () => {
     const state = stored([finished("done")]);
-    expect(recordCampaignHistory(state, state)).toBe(state);
+    expect(recordCampaignHistory(state, state, true)).toBe(state);
+    expect(recordCampaignHistory(state, state, false)).toBe(state);
+  });
+
+  it("keeps nothing, and deletes what was kept, when keeping is off", () => {
+    const previous: SchedulerState = {
+      ...stored([finished("done")]),
+      campaignHistory: { twitch: [{ campaign: finished("earlier") }] },
+    };
+    const next = recordCampaignHistory(
+      previous,
+      { ...previous, campaigns: { twitch: [], kick: [] } },
+      false,
+    );
+    expect(next.campaignHistory).toBeUndefined();
   });
 
   it("drops unreadable records on load", () => {

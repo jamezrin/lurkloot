@@ -232,15 +232,16 @@ export function campaignSection(campaign: DropCampaign, settings: EngineSettings
 // The stored campaigns, then the kept ones (SchedulerState.campaignHistory) that
 // Completed lists: finished or over, not stored again, and earned on the
 // account signed in now. One kept while no account id was known shows for any
-// account, as all do while none is known. The stored list itself when no kept
-// one shows.
+// account, as all do while none is known. None while keepFinishedCampaigns is
+// off: saving it off deletes them, and this covers the moment between. The stored list itself when
+// no kept one shows.
 export function campaignsWithHistory(
   campaigns: DropCampaign[],
   history: readonly CampaignHistoryEntry[] | undefined,
   accountId: string | undefined,
   settings: EngineSettings,
 ): DropCampaign[] {
-  if (!history?.length) return campaigns;
+  if (!history?.length || !settings.keepFinishedCampaigns) return campaigns;
   const stored = new Set(campaigns.map(({ id }) => id));
   const kept = history
     .filter(

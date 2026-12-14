@@ -18,6 +18,7 @@ export const SETTING_SCOPES = {
   idleWatchlistFallbackOnly: "old-layout",
   preferKnownChannels: "account",
   completedByRewardFilter: "account",
+  keepFinishedCampaigns: "account",
   priorityMode: "account",
   platform: "account",
   compatibility: "all",

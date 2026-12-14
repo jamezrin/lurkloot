@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Farmlanacak ödüller seçimlerinize dahil olan tüm ödülleri aldığınızda, farmlamadığınız başka ödüller olsa bile kampanyayı Tamamlanan altında listeler. Farmlama etkilenmez."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Tamamlanan kampanyaları sakla"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Twitch veya Kick bunları listelemeyi bıraktıktan sonra, ödül aldığınız son 100 kampanyayı Tamamlanan altında tutar. Kapatmak, bu cihazda tutulan kopyaları siler."
+  },
   "farmingTabsDescription": {
     "message": "Arka planda açılan sekmelerin kontrolü."
   },

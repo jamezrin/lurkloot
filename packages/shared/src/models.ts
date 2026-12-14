@@ -697,6 +697,11 @@ export interface EngineSettings {
   // that those choices skip. Off lists it there only when every reward is
   // claimed. Nothing that farms or claims reads it (see campaignSection).
   completedByRewardFilter: boolean;
+  // Keep a copy of each campaign earned from once the platform stops reporting
+  // it, so Completed still lists it (SchedulerState.campaignHistory). Off keeps
+  // none, deletes the kept ones as it is saved, and Completed lists only what
+  // the platform reports. Nothing that farms or claims reads it.
+  keepFinishedCampaigns: boolean;
   // Kill switch for the critical-failure detector and its popup prompt. On by
   // default; thresholds themselves are fixed constants in core.
   criticalFailurePromptEnabled: boolean;
@@ -861,8 +866,9 @@ export interface SchedulerState {
   obtainedRewardTimes?: ObtainedRewardTimes;
   // Campaigns the platform stopped reporting after the account earned from
   // them, so Completed still lists them: up to 100 per platform, never one that
-  // `campaigns` holds. Written only by recordCampaignHistory and by removals
-  // from Completed; farming never reads it.
+  // `campaigns` holds, and none while keepFinishedCampaigns is off. Written only
+  // by recordCampaignHistory and by removals from Completed; farming never
+  // reads it.
   campaignHistory?: Partial<Record<Platform, CampaignHistoryEntry[]>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak attempts and their day history (#1272), read and written only

@@ -153,6 +153,9 @@ export function defaultConfigJsonc(): string {
       // The app's Completed list: also list a campaign once every reward the
       // Rewards to farm choices cover is claimed. Display only.
       "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
+      // Keep up to 100 finished campaigns in Completed after the platform
+      // stops listing them. false deletes the kept ones.
+      "keepFinishedCampaigns": ${json(defaults.keepFinishedCampaigns)},
       // Skip rewards that cannot finish before their earliest valid deadline.
       "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},
       // 0 uses exact feasibility; 1-60 adds a safety buffer.
@@ -247,6 +250,7 @@ export function defaultConfigJsonc(): string {
       "priorityMode": ${json(defaults.priorityMode)},
       "preferKnownChannels": ${json(defaults.preferKnownChannels)},
       "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
+      "keepFinishedCampaigns": ${json(defaults.keepFinishedCampaigns)},
       "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},
       "deadlineSafetyMarginMinutes": ${json(defaults.deadlineSafetyMarginMinutes)},
 

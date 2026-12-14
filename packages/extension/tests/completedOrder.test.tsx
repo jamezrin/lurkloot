@@ -447,6 +447,11 @@ describe("campaignsWithHistory", () => {
     expect(campaignsWithHistory(live, undefined, undefined, options)).toBe(live);
     expect(campaignsWithHistory(live, [{ campaign: running }], undefined, options)).toBe(live);
   });
+
+  it("shows none with Keep finished campaigns off", () => {
+    const off = { ...options, keepFinishedCampaigns: false };
+    expect(campaignsWithHistory(live, [{ campaign: done }], undefined, off)).toBe(live);
+  });
 });
 
 describe("completedTabOrder", () => {

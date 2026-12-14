@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Affiche une campagne dans Terminées dès que vous avez toutes les récompenses incluses dans vos choix de Récompenses à farmer, même si elle comporte d'autres récompenses que vous ne farmez pas. Le farm n'est pas affecté."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Garder les campagnes terminées"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Garde les 100 dernières campagnes pour lesquelles vous avez obtenu des récompenses dans Terminées après que Twitch ou Kick ont cessé de les afficher. La désactivation supprime les copies conservées sur cet appareil."
+  },
   "farmingTabsDescription": {
     "message": "Contrôles du farm avec onglets vidéo. Les contrôles propres aux onglets sont désactivés en mode sans onglet basse consommation."
   },

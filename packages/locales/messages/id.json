@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Menampilkan kampanye di Selesai begitu Anda memiliki semua hadiah yang termasuk dalam pilihan Hadiah untuk di-farm Anda, meskipun kampanye memiliki hadiah lain yang tidak Anda farm. Farming tidak terpengaruh."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Simpan kampanye yang selesai"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Menyimpan 100 kampanye terakhir yang memberi Anda hadiah di Selesai setelah Twitch atau Kick berhenti mencantumkannya. Mematikan opsi ini menghapus salinan yang disimpan di perangkat ini."
+  },
   "farmingTabsDescription": {
     "message": "Kontrol farming lewat tab video. Kontrol per tab dinonaktifkan saat mode hemat tanpa tab aktif."
   },

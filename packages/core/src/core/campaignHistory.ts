@@ -17,6 +17,10 @@ import {
 // taken out, so a campaign is never in both. The popup lists the kept ones in
 // Completed (campaignsWithHistory); farming never reads them.
 //
+// With keepFinishedCampaigns off nothing is kept, and what was kept is deleted.
+// The transaction reads that setting only when a commit has a campaign to keep
+// (hasCampaignsToKeep), and deletes the history when the setting is saved off.
+//
 // A platform whose sign-in is unavailable, or that is paused, has its list
 // emptied, so its running campaigns land here too. They show only once they are
 // finished or over, and leave again when the platform reports them.
@@ -27,6 +31,27 @@ export const MAX_CAMPAIGN_HISTORY = 100;
 
 function hasHistory(campaign: DropCampaign): boolean {
   return isCampaignFinished(campaign) || campaign.rewards.some(isRewardObtained);
+}
+
+// The campaigns of `previous` that `next` no longer stores and that are worth
+// keeping, by platform.
+function leavingCampaigns(
+  previous: SchedulerState,
+  next: SchedulerState,
+  platform: (typeof PLATFORMS)[number],
+): DropCampaign[] {
+  const campaigns = next.campaigns[platform];
+  if (!Array.isArray(campaigns)) return [];
+  const present = new Set(campaigns.map(({ id }) => id));
+  return (previous.campaigns[platform] ?? []).filter(
+    (campaign) => !present.has(campaign.id) && hasHistory(campaign),
+  );
+}
+
+// Whether committing `next` over `previous` would keep a campaign, so whether
+// the commit needs to know if keeping is on.
+export function hasCampaignsToKeep(previous: SchedulerState, next: SchedulerState): boolean {
+  return PLATFORMS.some((platform) => leavingCampaigns(previous, next, platform).length > 0);
 }
 
 // The campaign without what only farming reads. The channel list is most of a
@@ -58,16 +83,16 @@ function newestFirst(entries: CampaignHistoryEntry[]): CampaignHistoryEntry[] {
 export function recordCampaignHistory(
   previous: SchedulerState,
   next: SchedulerState,
+  keep: boolean,
 ): SchedulerState {
+  if (!keep) return next.campaignHistory ? { ...next, campaignHistory: undefined } : next;
   let result = next;
   for (const platform of PLATFORMS) {
     const stored = next.campaignHistory?.[platform] ?? [];
     const campaigns = next.campaigns[platform];
     if (!Array.isArray(campaigns)) continue;
     const present = new Set(campaigns.map(({ id }) => id));
-    const left = (previous.campaigns[platform] ?? []).filter(
-      (campaign) => !present.has(campaign.id) && hasHistory(campaign),
-    );
+    const left = leavingCampaigns(previous, next, platform);
     const kept = stored.filter(({ campaign }) => !present.has(campaign.id));
     if (left.length === 0 && kept.length === stored.length) continue;
     const accountId = previous.authHealth[platform]?.accountId;

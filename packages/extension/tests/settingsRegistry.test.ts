@@ -162,6 +162,7 @@ describe("settings registry", () => {
         "general.drops.skipUnfinishable",
         "general.drops.preferKnownChannels",
         "general.drops.completedByRewardFilter",
+        "general.drops.keepFinishedCampaigns",
         "general.drops.forgetExcluded",
         "general.farmingTabs.tabless",
         "general.farmingTabs.autoClose",

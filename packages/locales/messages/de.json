@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Eine Kampagne erscheint unter Abgeschlossen, sobald du alle Belohnungen hast, die deine Auswahl bei Zu farmende Belohnungen umfasst, auch wenn sie weitere Belohnungen enthält, die du nicht farmst. Das Farmen bleibt unverändert."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Abgeschlossene Kampagnen behalten"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Behält die letzten 100 Kampagnen, für die du Belohnungen erhalten hast, unter Abgeschlossen, nachdem Twitch oder Kick sie nicht mehr auflistet. Wenn du das ausschaltest, werden die auf diesem Gerät gespeicherten Kopien gelöscht."
+  },
   "farmingTabsDescription": {
     "message": "Steuerung für Video-Tab-Farming. Tab-spezifische Optionen sind im tablosen Energiesparmodus deaktiviert."
   },

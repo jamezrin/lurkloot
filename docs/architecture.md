@@ -398,7 +398,13 @@ and never take the commit lock or call `saveState` themselves.
   the kept campaigns that are finished or expired, and not of another account, after the stored ones
   (`campaignsWithHistory` in `campaignFilters.ts`), so only Completed lists them; the Games view, pins
   and farming read the stored list alone. The key is `global`, since a tick's copy may predate either
-  writer. A reset clears it.
+  writer. A reset clears it. `keepFinishedCampaigns` (on by default) turns it off. A commit reads
+  the settings only when it drops a campaign worth keeping (`hasCampaignsToKeep`), so the tick
+  baselines' settings loads are unchanged, and keeps nothing while it is off. `saveSettingsCommit`
+  deletes the history in its own commit when the setting is saved off, and at startup while it is
+  off (a hand-edited config). The read takes no settings lock: a commit racing the switch may keep
+  one more, which `campaignsWithHistory` hides, as it hides every kept campaign while the setting is
+  off.
 - **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
   as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
   refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
