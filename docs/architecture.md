@@ -985,6 +985,9 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 - **One owner per resource.** The supervisor hands each engine its account's documents and its view
   of the settings. `createEngine` builds the rest, the activity history and transport included, and the
   engine's `stop` disposes of it. Whoever opened the storage closes it, after the supervisor's `stop`.
+- **A removal can be waited for.** `remove` is for an account that was just taken off the list. It
+  resolves once the engine has stopped and the documents are deleted, and rejects when either failed.
+  An engine whose account left the list can save no settings any more, even one that will not stop.
 - **Settings go through the hub.** `send` wraps the messages that may save settings in
   `SettingsHub.write`, and the engine adopts other accounts' changes as a `saveSettings` message. An
   engine leaves the hub first when it stops, and its unanswered messages reject.
@@ -1008,14 +1011,15 @@ keeps the request guard, body handling, dispatch and the checks of a message's s
 | --- | --- |
 | `GET /v1/health` | `controlPlane.ts` |
 | `GET /v1/accounts`, `POST /v1/accounts/:id/messages` | `accountRoutes.ts` |
-| `POST /v1/accounts/:id/logout` | `controlPlaneAuth.ts` |
-| `GET`, `POST /v1/accounts/sign-in/twitch/browser-login` | `controlPlaneAuth.ts` |
-| `POST`, `GET`, `DELETE /v1/accounts/sign-in/:platform/device-login` | `controlPlaneAuth.ts` |
-| `POST /v1/accounts/sign-in/:platform/import` | `controlPlaneAuth.ts` |
+| `POST /v1/accounts/:id/logout`, `DELETE /v1/accounts/:id` | `controlPlaneAuth.ts` |
+| `GET`, `POST …/browser-login` | `controlPlaneAuth.ts` |
+| `POST`, `GET`, `DELETE …/device-login` | `controlPlaneAuth.ts` |
+| `POST …/import` | `controlPlaneAuth.ts` |
 | `GET`, `POST /v1/preferences` | `preferences.ts` |
 
-A sign-in route names a platform, not an account, and goes to the account of the user who signed in
-(`saveSignIn` with the target `match`, see below). `sign-in` can never be an account id. An unknown id is a
+The sign-in routes (`…`) exist below `/v1/accounts/sign-in/:platform`, to add an account (`saveSignIn` with
+the target `add`, see below), and below `/v1/accounts/:id/sign-in`, for that account's user only (the
+target `account`). `sign-in` can never be an account id. An unknown id is a
 404 `unknown_account`, and an account whose engine failed or is not there yet a 503
 `account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
 A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it
@@ -1092,15 +1096,17 @@ The Twitch device-code flow and the Kick TV link share one start/poll shape
 (`packages/cli/src/auth/deviceLogin.ts`: a `DeviceLoginFlow` started by `startTwitchDeviceLogin` or
 `startKickDeviceLogin`, driven by `waitForDeviceApproval`), and the `auth … device-login` commands
 and `serve` both drive that shape. The browser login's parse-validate-replace path is
-`completeTwitchBrowserLogin`, used the same way. `serve` keeps one device login per platform. A new
-start, a browser login, a logout or shutdown aborts the old flow's sleep and poll, and it releases
-the flow's resources (Kick's cycletls process). A start claims the platform's slot before it awaits
+`completeTwitchBrowserLogin`, used the same way. `serve` keeps one device login per target: an account,
+or adding one to a platform. So the sign-ins of several accounts run side by side. A new
+start, a browser login or an import for that target, a logout or removal of that account, or shutdown
+aborts the old flow's sleep and poll, and it releases the flow's resources (Kick's cycletls process). A start claims the target's slot before it awaits
 anything, so racing starts leave one flow, and whatever fails from then on settles it. A poll that
 ignores the abort, such as a hung cycletls request, is raced against the signal, so a cancel never
 waits on it. A flow aborted after approval saves nothing. A browser login is aborted by the same
 events until the moment it stores the sign-in, and then answers 409 `login_cancelled`. A refusal of
-`saveSignIn` is a 422 `login_rejected`, and a device login ends as `failed` with its message. Each login
-module checks the platform's answer where it reads it. The routes write only the auth store. Auth
+`saveSignIn` has a code per reason (`REFUSALS`), and a device login ends as `failed` with that code and its
+message. Each login module checks the platform's answer where it reads it. Besides the auth store, the
+routes write only the settings of an account they add or remove, through the store `serve` has open. Auth
 health stays the probe's: after a change, `serve` has the supervisor read the account list again, so
 a new account gets its engine, and then sends that account `tickNow`, and the probe reports the
 result. The answer waits for neither, and a failure of either is only logged.
@@ -1148,7 +1154,10 @@ rules `packages/cli/tests/signIn.test.ts` guards:
 - The account is chosen when the sign-in is stored, not when the flow starts, and again under the
   registry's lock. When the accounts changed in between (`AccountsChangedError`), it chooses again.
 - `prepare` runs before an added account is stored, and `discard` undoes it when its id was not used.
-  Two sign-ins of one process never prepare the same id.
+  Two sign-ins of one process never prepare the same id. `serve` uses them for the new account's
+  settings (`packages/cli/src/newAccountSettings.ts`), so they are there before its engine first reads
+  them. Another process may have taken the id by the time of the `discard`, so it takes back only the
+  values `prepare` changed and nobody changed since (`packages/cli/tests/newAccountSettings.test.ts`).
 - A sign-in that was refused (`SignInRefusedError`) or cancelled stores nothing. No message names a
   platform user id.
 
@@ -1183,6 +1192,10 @@ entry to delete, since the account is gone by then. For `twitch` and `kick` it n
 refuses an account that an `SA_*` variable supplies. When the documents cannot be deleted, or a
 running process writes them again, the supervisor deletes them: when it sees that the id left the
 list, or the next time it opens that store.
+
+`DELETE /v1/accounts/:id` runs the same `removeAccountEverywhere` inside `serve`. Its deletions go
+through what `serve` has open: the supervisor's `remove`, which stops the engine first, and the settings
+store's `update`. The answer waits for both.
 
 The store is live for both `run` and `serve`. The transports read credentials through one object at
 request time, and `createCredentialRefreshingTransport` (`packages/cli/src/transport/index.ts`)

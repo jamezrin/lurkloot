@@ -14,15 +14,14 @@ import { createDemoPopupAdapter } from "@lurkloot/ui";
 import type {
   AccountsAnswer,
   AccountView,
-  BrowserLoginAnswer,
   BrowserLoginLink,
-  CredentialsImportAnswer,
   ControlPlaneErrorBody,
   ControlPlaneErrorCode,
   DeviceLoginAnswer,
   DeviceLoginView,
   LogoutAnswer,
   PlatformAuthHealthView,
+  SignInAnswer,
 } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { type ExtensionSettings, type Platform, PLATFORMS } from "@lurkloot/shared/models";
@@ -91,6 +90,8 @@ interface FixtureAccount {
   platform: Platform;
   login?: string;
   signedIn: boolean;
+  // Nobody signed in to the platform yet.
+  placeholder?: boolean;
   running: boolean;
   activityCleared: boolean;
 }
@@ -103,6 +104,7 @@ function startingAccounts(): Record<Platform, FixtureAccount> {
     platform,
     ...(signedIn ? { login: LOGIN } : {}),
     signedIn,
+    placeholder: !signedIn,
     running: process.env.LURKLOOT_FIXTURE_STOPPED !== platform,
     activityCleared: false,
   });
@@ -113,7 +115,8 @@ let accounts = startingAccounts();
 interface FixtureDeviceLogin extends DeviceLoginView {
   polls: number;
 }
-const deviceLogins: Partial<Record<Platform, FixtureDeviceLogin>> = {};
+// By account id, or `add:` and the platform.
+const deviceLogins = new Map<string, FixtureDeviceLogin>();
 
 /** Back to the starting state: Twitch signed in, Kick not, demo settings. */
 export function resetFixture(): void {
@@ -121,14 +124,20 @@ export function resetFixture(): void {
   ownSettings = startingOwnSettings();
   removedCampaignIds = [];
   accounts = startingAccounts();
-  delete deviceLogins.twitch;
-  delete deviceLogins.kick;
+  deviceLogins.clear();
 }
 
-/** As after `auth remove`: the old id is gone, and the platform has another
- * account, signed out and with the default settings. */
+/** As after `auth remove`: the old id is gone, and the platform has a
+ * signed-out stand-in with the default settings. */
 export function replaceFixtureAccount(platform: Platform, id: string): void {
-  accounts[platform] = { id, platform, signedIn: false, running: true, activityCleared: false };
+  accounts[platform] = {
+    id,
+    platform,
+    signedIn: false,
+    placeholder: true,
+    running: true,
+    activityCleared: false,
+  };
   ownSettings[platform] = accountOwnSettings(DEFAULT_SETTINGS);
   if (settings)
     settings = applySettingsPatch(settings, {
@@ -331,7 +340,7 @@ function deviceView(login: FixtureDeviceLogin | undefined): DeviceLoginView | nu
 }
 
 function accountView(account: FixtureAccount, current: RuntimeSnapshot): AccountView {
-  const { id, platform, login, signedIn, running } = account;
+  const { id, platform, login, signedIn, placeholder, running } = account;
   const credential: PlatformAuthHealthView["credential"] = signedIn
     ? { present: true, source: "stored", status: "checking" }
     : { present: false, source: "none", status: "missing_credentials" };
@@ -350,7 +359,82 @@ function accountView(account: FixtureAccount, current: RuntimeSnapshot): Account
           credential,
         }
       : { status: "unavailable", credential },
+    ...(placeholder ? { placeholder: true as const } : {}),
+    deviceLogin: deviceView(deviceLogins.get(id)),
   };
+}
+
+// Every sign-in is by the same viewer, so one to add an account goes to the
+// platform's only account. `key` is the one in `deviceLogins`.
+function handleSignIn(
+  method: string,
+  way: string,
+  account: FixtureAccount,
+  key: string,
+  body: unknown,
+): Answer {
+  const { id: accountId, platform } = account;
+  const complete = (login?: string): SignInAnswer => {
+    const outcome = account.placeholder ? "added" : "refreshed";
+    Object.assign(account, { signedIn: true, placeholder: false, login });
+    return {
+      platform,
+      accountId,
+      outcome,
+      environmentOverride: false,
+      ...(login ? { login } : {}),
+    };
+  };
+  if (way === "browser-login" && platform === "twitch") {
+    if (method === "GET")
+      return ok<BrowserLoginLink>({
+        platform: "twitch",
+        // Not Twitch: the fixture never sends anyone to a real sign-in.
+        authorizeUrl: "https://example.com/fixture-twitch-sign-in",
+        redirectUri: "https://www.twitch.tv/",
+      });
+    if (method !== "POST") return error(405, "method_not_allowed", "Method not allowed");
+    const address = (body as { address?: unknown } | undefined)?.address;
+    if (typeof address !== "string" || !/#access_token=\w+/.test(address))
+      return error(400, "invalid_redirect", "The pasted address has no access_token");
+    return ok<SignInAnswer>(complete(LOGIN));
+  }
+  if (way === "import" && method === "POST") {
+    const file = body as { credentials?: Partial<Record<Platform, unknown>> } | undefined;
+    if (!file?.credentials) return error(400, "invalid_credentials_file", "Not a credentials file");
+    if (!file.credentials[platform])
+      return error(422, "credentials_file_lacks_platform", "The file has no such sign-in");
+    deviceLogins.delete(key);
+    return ok<SignInAnswer>(complete());
+  }
+  if (way === "browser-login") return error(404, "not_found", "No such endpoint");
+  if (way === "import") return error(405, "method_not_allowed", "Method not allowed");
+  if (method === "POST") {
+    const login: FixtureDeviceLogin = {
+      platform,
+      status: "pending",
+      startedAt: new Date().toISOString(),
+      verificationUrl:
+        platform === "kick"
+          ? "https://example.com/fixture-kick-tv"
+          : "https://example.com/fixture-activate",
+      userCode: platform === "kick" ? "482913" : "WDJB-MJHT",
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      polls: 0,
+    };
+    deviceLogins.set(key, login);
+    return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
+  }
+  const login = deviceLogins.get(key);
+  if (method === "DELETE") {
+    if (login?.status === "pending") login.status = "cancelled";
+    return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
+  }
+  if (method !== "GET") return error(405, "method_not_allowed", "Method not allowed");
+  // Approved after a few polls, as if the code were confirmed elsewhere.
+  if (login?.status === "pending" && ++login.polls >= 15)
+    Object.assign(login, { status: "approved", result: complete(LOGIN) });
+  return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
 }
 
 export async function handleFixtureRequest(
@@ -375,72 +459,24 @@ export async function handleFixtureRequest(
       ) as unknown as AccountsAnswer["notificationChannels"],
       accounts: PLATFORMS.map((platform) => accountView(accounts[platform], current)),
       deviceLogins: {
-        twitch: deviceView(deviceLogins.twitch),
-        kick: deviceView(deviceLogins.kick),
+        twitch: deviceView(deviceLogins.get("add:twitch")),
+        kick: deviceView(deviceLogins.get("add:kick")),
       },
     });
   }
-  if (route === "GET /v1/accounts/sign-in/twitch/browser-login")
-    return ok<BrowserLoginLink>({
-      platform: "twitch",
-      // Not Twitch: the fixture never sends anyone to a real sign-in.
-      authorizeUrl: "https://example.com/fixture-twitch-sign-in",
-      redirectUri: "https://www.twitch.tv/",
-    });
-  if (route === "POST /v1/accounts/sign-in/twitch/browser-login") {
-    const address = (body as { address?: unknown } | undefined)?.address;
-    if (typeof address !== "string" || !/#access_token=\w+/.test(address))
-      return error(400, "invalid_redirect", "The pasted address has no access_token");
-    Object.assign(accounts.twitch, { signedIn: true, login: LOGIN });
-    return ok<BrowserLoginAnswer>({
-      platform: "twitch",
-      environmentOverride: false,
-      login: LOGIN,
-    });
-  }
-  const importing = /^POST \/v1\/accounts\/sign-in\/(twitch|kick)\/import$/.exec(route);
-  if (importing) {
-    const platform = importing[1] as Platform;
-    const file = body as { credentials?: Partial<Record<Platform, unknown>> } | undefined;
-    if (!file?.credentials) return error(400, "invalid_credentials_file", "Not a credentials file");
-    if (!file.credentials[platform])
-      return error(422, "credentials_file_lacks_platform", "The file has no such sign-in");
-    Object.assign(accounts[platform], { signedIn: true, login: undefined });
-    delete deviceLogins[platform];
-    return ok<CredentialsImportAnswer>({ platform, environmentOverride: false });
-  }
-  const signIn = /^\/v1\/accounts\/sign-in\/(twitch|kick)\/device-login$/.exec(path);
+  const signIn =
+    /^\/v1\/accounts\/(?:sign-in\/(twitch|kick)|([^/]+)\/sign-in)\/(browser-login|import|device-login)$/.exec(
+      path,
+    );
   if (signIn) {
-    const platform = signIn[1] as Platform;
-    if (method === "POST") {
-      deviceLogins[platform] = {
-        platform,
-        status: "pending",
-        startedAt: new Date().toISOString(),
-        verificationUrl:
-          platform === "kick"
-            ? "https://example.com/fixture-kick-tv"
-            : "https://example.com/fixture-activate",
-        userCode: platform === "kick" ? "482913" : "WDJB-MJHT",
-        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
-        polls: 0,
-      };
-      return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(deviceLogins[platform]) });
-    }
-    const login = deviceLogins[platform];
-    if (method === "DELETE") {
-      if (login?.status === "pending") login.status = "cancelled";
-      return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
-    }
-    if (method === "GET") {
-      // Approved after a few polls, as if the code were confirmed elsewhere.
-      if (login?.status === "pending" && ++login.polls >= 15) {
-        login.status = "approved";
-        Object.assign(accounts[platform], { signedIn: true, login: LOGIN });
-      }
-      return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
-    }
-    return error(405, "method_not_allowed", "Method not allowed");
+    const added = signIn[1] as Platform | undefined;
+    const account = added
+      ? accounts[added]
+      : PLATFORMS.map((name) => accounts[name]).find(
+          ({ id, placeholder }) => id === signIn[2] && !placeholder,
+        );
+    if (!account) return error(404, "unknown_account", "There is no such account");
+    return handleSignIn(method, signIn[3]!, account, added ? `add:${added}` : account.id, body);
   }
   const byAccount = /^\/v1\/accounts\/([^/]+)\/(messages|logout)$/.exec(path);
   if (byAccount) {
@@ -452,7 +488,7 @@ export async function handleFixtureRequest(
     const { platform, signedIn: forgotten } = account;
     // The name stays, as serve keeps it.
     account.signedIn = false;
-    delete deviceLogins[platform];
+    deviceLogins.delete(id);
     return ok<LogoutAnswer>({ platform, forgotten, environmentOverride: false });
   }
   return error(404, "not_found", "No such endpoint");

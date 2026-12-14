@@ -45,6 +45,13 @@ export interface AccountsSettingsStore {
   // caller loaded it, so a value the caller did not change is not for it to save.
   save(account: AccountRef, changes: SettingsPatch): Promise<void>;
   applyPatch?(account: AccountRef, current: EngineSettings, patch: SettingsPatch): EngineSettings;
+  // Changes the whole document as it is then (see AccountsConfigStore.update).
+  update?(
+    change: (
+      document: CliSettingsDocument,
+      raw: Readonly<Record<string, unknown>>,
+    ) => CliSettingsDocument,
+  ): Promise<{ changed: boolean; backup?: string }>;
 }
 
 type SharedSettingKey = {

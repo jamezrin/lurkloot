@@ -31,6 +31,7 @@ function account(platform: Platform, id: string = platform, enabled = true): Acc
       status: "healthy",
       credential: { present: true, source: "stored", status: "checking" },
     },
+    deviceLogin: null,
   };
 }
 

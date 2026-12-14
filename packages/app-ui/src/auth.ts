@@ -1,12 +1,11 @@
 import type {
   AccountsAnswer,
   AccountView,
-  BrowserLoginAnswer,
   BrowserLoginLink,
-  CredentialsImportAnswer,
   DeviceLoginAnswer,
   DeviceLoginView,
   LogoutAnswer,
+  SignInAnswer,
 } from "@lurkloot/shared/controlPlane";
 import type { Platform } from "@lurkloot/shared/models";
 import type { ControlPlaneClient } from "./api";
@@ -17,6 +16,27 @@ import type { ControlPlaneClient } from "./api";
 
 export function isDeviceLoginFinished(login: DeviceLoginView | null | undefined): boolean {
   return !login || (login.status !== "starting" && login.status !== "pending");
+}
+
+/** The account the app shows for a platform: the first that farms, or the
+ * signed-out stand-in of a platform with none. */
+export function shownAccountOf(
+  accounts: readonly AccountView[],
+  platform: Platform,
+): AccountView | undefined {
+  return accounts.find((account) => account.platform === platform && account.repeats === undefined);
+}
+
+/** What a sign-in is for: an account, or without one to add it. */
+export interface SignInTarget {
+  platform: Platform;
+  accountId?: string;
+}
+
+function signInPath({ platform, accountId }: SignInTarget, method: string): string {
+  return accountId === undefined
+    ? `/v1/accounts/sign-in/${platform}/${method}`
+    : `/v1/accounts/${encodeURIComponent(accountId)}/sign-in/${method}`;
 }
 
 export function createAuthApi(client: ControlPlaneClient) {
@@ -36,8 +56,6 @@ export function createAuthApi(client: ControlPlaneClient) {
     return answer;
   };
 
-  const deviceLoginPath = (platform: Platform) => `/v1/accounts/sign-in/${platform}/device-login`;
-
   return {
     accounts,
     // The accounts of the newest list, which is read only when there is none
@@ -46,24 +64,22 @@ export function createAuthApi(client: ControlPlaneClient) {
       (!reread && known) || (await accounts()).accounts,
     browserLoginLink: () =>
       client.request<BrowserLoginLink>("GET", "/v1/accounts/sign-in/twitch/browser-login"),
-    completeBrowserLogin: (address: string) =>
-      client.request<BrowserLoginAnswer>("POST", "/v1/accounts/sign-in/twitch/browser-login", {
-        address,
-      }),
+    completeBrowserLogin: (target: SignInTarget, address: string) =>
+      client.request<SignInAnswer>("POST", signInPath(target, "browser-login"), { address }),
     // `file` is the parsed content of the extension's credentials file. Only
     // this platform's sign-in is taken from it.
-    importCredentials: (platform: Platform, file: unknown) =>
-      client.request<CredentialsImportAnswer>(
+    importCredentials: (target: SignInTarget, file: unknown) =>
+      client.request<SignInAnswer>("POST", signInPath(target, "import"), file),
+    startDeviceLogin: (target: SignInTarget) =>
+      client.request<DeviceLoginAnswer<DeviceLoginView>>(
         "POST",
-        `/v1/accounts/sign-in/${platform}/import`,
-        file,
+        signInPath(target, "device-login"),
+        {},
       ),
-    startDeviceLogin: (platform: Platform) =>
-      client.request<DeviceLoginAnswer<DeviceLoginView>>("POST", deviceLoginPath(platform), {}),
-    deviceLogin: (platform: Platform) =>
-      client.request<DeviceLoginAnswer>("GET", deviceLoginPath(platform)),
-    cancelDeviceLogin: (platform: Platform) =>
-      client.request<DeviceLoginAnswer>("DELETE", deviceLoginPath(platform)),
+    deviceLogin: (target: SignInTarget) =>
+      client.request<DeviceLoginAnswer>("GET", signInPath(target, "device-login")),
+    cancelDeviceLogin: (target: SignInTarget) =>
+      client.request<DeviceLoginAnswer>("DELETE", signInPath(target, "device-login")),
     logout: (accountId: string) =>
       client.request<LogoutAnswer>(
         "POST",

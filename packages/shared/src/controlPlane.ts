@@ -37,6 +37,11 @@ export type ControlPlaneErrorCode =
   | "invalid_redirect"
   | "login_rejected"
   | "login_cancelled"
+  // Somebody else signed in than the account's user, or nobody could tell who.
+  | "other_user"
+  | "unknown_user"
+  // An SA_* variable signs the account in, so it cannot be removed.
+  | "account_supplied_by_environment"
   // Importing the extension's credentials file: not such a file, no sign-in of
   // the platform in it, or a Twitch one that lacks what the CLI needs.
   | "invalid_credentials_file"
@@ -69,6 +74,8 @@ export interface ControlPlaneErrorBody {
     message: string;
     // The settings paths a rejected change is about.
     paths?: string[];
+    // Who signed in, for "other_user" only.
+    login?: string;
   };
 }
 
@@ -111,6 +118,14 @@ export interface AccountView {
   // False while its engine could not start, or is not there yet.
   running: boolean;
   auth: PlatformAuthHealthView;
+  // The signed-out stand-in of a platform with no account. It has the id a
+  // sign-in would get, and the routes of an account to sign in to or remove
+  // refuse it.
+  placeholder?: true;
+  // The account with the same user that farms in this one's place.
+  repeats?: string;
+  // The device login that signs this account in again.
+  deviceLogin: DeviceLoginView | null;
 }
 
 /** The answer to `GET /v1/accounts`. */
@@ -121,6 +136,7 @@ export interface AccountsAnswer {
   // as LURKLOOT_DISCORD_WEBHOOK_URL: read-only in the app. Never a value.
   notificationChannels: Record<NotificationChannelId, { environmentFields: string[] }>;
   accounts: AccountView[];
+  // The ones that add an account.
   deviceLogins: Record<Platform, DeviceLoginView | null>;
 }
 
@@ -140,16 +156,28 @@ export interface DeviceLoginView {
   userCode?: string;
   expiresAt?: string;
   finishedAt?: string;
-  error?: { message: string };
+  // `login` is who signed in, for "other_user" only.
+  error?: { message: string; login?: string };
+  // Once it failed.
+  errorCode?: ControlPlaneErrorCode;
+  // Once it was approved.
+  result?: SignInAnswer;
 }
 
-/** The answer to the `/v1/accounts/sign-in/:platform/device-login` routes. Starting
- * one always answers with a login; reading or cancelling may find none. */
+/** `options` in the body of the routes that add an account. */
+export interface AddAccountOptions {
+  // The account of the same platform whose own settings the new one starts with.
+  copySettingsFrom?: string;
+}
+
+/** The answer to the `device-login` routes, which add an account
+ * (`/v1/accounts/sign-in/:platform`) or sign in to one
+ * (`/v1/accounts/:id/sign-in`). Starting one always answers with a login; reading or cancelling may find none. */
 export interface DeviceLoginAnswer<Login extends DeviceLoginView | null = DeviceLoginView | null> {
   deviceLogin: Login;
 }
 
-/** The answer to `GET /v1/accounts/sign-in/twitch/browser-login`. */
+/** The answer to `GET` on the `browser-login` routes. */
 export interface BrowserLoginLink {
   platform: "twitch";
   authorizeUrl: string;
@@ -163,15 +191,24 @@ interface CredentialChange {
   environmentOverride: boolean;
 }
 
-/** The answer to `POST /v1/accounts/sign-in/twitch/browser-login`. */
-export interface BrowserLoginAnswer extends CredentialChange {
+/** The answer to `POST` on the `browser-login` and `import` routes. */
+export interface SignInAnswer extends CredentialChange {
+  accountId: string;
+  // "refreshed" also when an account was to be added whose user is here already.
+  outcome: "added" | "refreshed";
   login?: string;
 }
-
-/** The answer to `POST /v1/accounts/sign-in/:platform/import`. */
-export type CredentialsImportAnswer = CredentialChange;
 
 /** The answer to `POST /v1/accounts/:id/logout`. */
 export interface LogoutAnswer extends CredentialChange {
   forgotten: boolean;
+}
+
+/** The answer to `DELETE /v1/accounts/:id`, once everything is done. */
+export interface RemoveAccountAnswer {
+  platform: Platform;
+  accountId: string;
+  // Its sign-in is gone, but not all of its data or settings. serve's log says
+  // what is left.
+  incomplete: boolean;
 }

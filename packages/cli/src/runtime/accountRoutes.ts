@@ -41,7 +41,8 @@ export interface AccountRoutesOptions {
   loadSettings(account: AccountRef): Promise<EngineSettings>;
   // The network-free credential reading `auth status` reports.
   describeCredentials(account: Account): LocalCredentialHealth;
-  deviceLogin(platform: Platform): DeviceLoginView | null;
+  // The device login that signs in to the account, or adds one to the platform.
+  deviceLogin(target: { id: string } | { add: Platform }): DeviceLoginView | null;
   // Whether the settings store applies and saves a patch (serve's config-file
   // store, #1000). Without one, settings messages get settings_read_only.
   settingsWritable: boolean;
@@ -57,7 +58,8 @@ export interface AccountRoutesOptions {
 
 // Its answers for an id the supervisor does not have, and for one with no
 // engine to ask.
-const unknownAccount = () => new RequestError(404, "unknown_account", "There is no such account");
+export const unknownAccount = () =>
+  new RequestError(404, "unknown_account", "There is no such account");
 const unavailable = () =>
   new RequestError(503, "account_unavailable", "The account is not running; the log says why");
 
@@ -185,7 +187,7 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
       handle: async () => {
         const accounts = await Promise.all(
           supervisor.accounts().map(async (entry): Promise<AccountView> => {
-            const { id, platform, login } = entry.account;
+            const { id, platform, login, placeholder } = entry.account;
             const settings = await options.loadSettings({ id, platform });
             return {
               id,
@@ -194,6 +196,9 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
               enabled: settings.platform[platform].enabled,
               running: entry.engine !== undefined,
               auth: await describeHealth(entry),
+              ...(placeholder ? { placeholder } : {}),
+              ...(entry.repeats === undefined ? {} : { repeats: entry.repeats }),
+              deviceLogin: options.deviceLogin({ id }),
             };
           }),
         );
@@ -208,8 +213,8 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
           ) as AccountsAnswer["notificationChannels"],
           accounts,
           deviceLogins: {
-            twitch: options.deviceLogin("twitch"),
-            kick: options.deviceLogin("kick"),
+            twitch: options.deviceLogin({ add: "twitch" }),
+            kick: options.deviceLogin({ add: "kick" }),
           },
         };
         return { body };

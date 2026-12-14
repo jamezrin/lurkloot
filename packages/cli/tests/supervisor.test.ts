@@ -915,6 +915,86 @@ describe("a changing account list", () => {
     expect(farm.ticks("twitch")).toBe(1);
   });
 
+  it("removes one on request, and says so once its engine and documents are gone", async () => {
+    const farm = setup();
+    await farm.run();
+    await vi.advanceTimersByTimeAsync(ENGINE_START_OFFSET_MS);
+    const stopping = deferred<void>();
+    const { engine } = farm.last("twitch-2");
+    const stop = engine.stop;
+    engine.stop = async () => {
+      await stopping.promise;
+      await stop();
+    };
+    farm.remove("twitch-2");
+    const removed = vi.fn();
+    const removing = farm.supervisor.remove("twitch-2").then(removed);
+    await flush();
+    expect(farm.supervisor.accounts().map((each) => each.account.id)).toEqual(["twitch", "kick"]);
+    expect(removed).not.toHaveBeenCalled();
+    stopping.resolve();
+    await removing;
+    expect(farm.steps).toEqual(["stopped twitch-2", "delete twitch-2"]);
+    expect([...farm.storage.stored.keys()].join()).not.toContain("twitch-2");
+    expect(farm.running()).toEqual(["twitch", "kick"]);
+  });
+
+  it("removes one whose engine failed, one that repeats another and one it never had", async () => {
+    const farm = setup(["twitch", "twitch-2", "twitch-3"]);
+    farm.change("twitch", { userId: "42" });
+    farm.change("twitch-2", { userId: "42" });
+    farm.createEngine.mockImplementation(async (...args) => {
+      if (args[0].id === "twitch-3") throw new Error("No transport");
+      return farm.build(...args);
+    });
+    await farm.run();
+    await vi.advanceTimersByTimeAsync(ENGINE_START_OFFSET_MS);
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+    expect(farm.supervisor.accounts()[2]).toMatchObject({ failed: true });
+    for (const id of ["twitch-2", "twitch-3", "twitch-4"]) {
+      farm.remove(id);
+      farm.seed(id, marker(-1));
+      await farm.supervisor.remove(id);
+      expect([...farm.storage.stored.keys()].join()).not.toContain(id);
+    }
+    expect(farm.running()).toEqual(["twitch"]);
+  });
+
+  it("rejects a removal whose engine cannot stop, which then saves no settings", async () => {
+    const farm = setup(["twitch", "kick"]);
+    await farm.run();
+    farm.last("twitch").engine.stop = async () => {
+      throw new Error("Helper still running");
+    };
+    const view = farm.createEngine.mock.calls.find(([{ id }]) => id === "twitch")![1];
+    const settings = await view.load();
+    farm.remove("twitch");
+    await expect(farm.supervisor.remove("twitch")).rejects.toThrow("Helper still running");
+    await expect(farm.supervisor.remove("twitch")).rejects.toThrow("could not stop");
+    expect(farm.steps).toEqual([]);
+    farm.write.mockClear();
+    await expect(view.save({ ...settings, autoClaim: false })).rejects.toBeInstanceOf(
+      UnknownAccountError,
+    );
+    expect(farm.memory.of("kick").autoClaim).toBe(true);
+  });
+
+  it("rejects a removal whose documents cannot be deleted, or with no list to go by", async () => {
+    const farm = setup(["twitch", "kick"]);
+    await expect(farm.supervisor.remove("twitch")).rejects.toThrow("not running");
+    await farm.run();
+    await expect(farm.supervisor.remove("twitch")).rejects.toThrow("still listed");
+    farm.registry.failure = "broken";
+    await expect(farm.supervisor.remove("twitch")).rejects.toThrow("broken");
+    farm.registry.failure = undefined;
+    expect(farm.running()).toEqual(["twitch", "kick"]);
+    farm.remove("twitch");
+    vi.mocked(farm.storage.removeAccount).mockRejectedValue(new Error("Disk error"));
+    await expect(farm.supervisor.remove("twitch")).rejects.toThrow("Disk error");
+    await farm.supervisor.stop();
+    await expect(farm.supervisor.remove("twitch")).rejects.toThrow("not running");
+  });
+
   it("keeps the documents of an account that disappears without being removed", async () => {
     const farm = setup();
     await farm.run();

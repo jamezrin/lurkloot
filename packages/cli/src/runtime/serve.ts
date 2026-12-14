@@ -1,7 +1,8 @@
 import { Socket } from "node:net";
 import type { Readable } from "node:stream";
 import { errorMessage } from "@lurkloot/shared/errors";
-import type { Account, LocalCredentialHealth } from "../accountRegistry";
+import { type Account, type LocalCredentialHealth, platformOf } from "../accountRegistry";
+import { deleteConfigSettings, describeOldDocuments } from "../accountRemoval";
 import { environmentManagedFields } from "../notificationEnv";
 import type { DocumentStore } from "../runtimeStorage";
 import { toEngineSettings } from "../settings";
@@ -28,7 +29,10 @@ export interface ServeOptions extends Omit<RunOptions, "once" | "startHost"> {
   // Called with the bound address once the control plane listens (port 0 in tests).
   onListening?: (address: { host: string; port: number }) => void;
   // Enables the sign-in routes (controlPlaneAuth.ts) against this auth store.
-  auth?: Omit<AuthFlowsOptions, "logger" | "onCredentialsChanged">;
+  auth?: Omit<
+    AuthFlowsOptions,
+    "logger" | "onCredentialsChanged" | "updateSettings" | "deleteData" | "deleteSettings"
+  >;
   // The app UI bundle to serve at `/` (appAssets.ts). Defaults to the one the
   // CLI build put beside it; null serves the control plane alone.
   appRoot?: string | null;
@@ -80,7 +84,7 @@ function watchStreamEnd(stream: NodeJS.ReadableStream, onEnd: () => void): () =>
 // The control plane for the accounts of a supervisor: accountRoutes.ts lists
 // them and takes their messages, controlPlaneAuth.ts signs them in and out.
 export async function startAccountControlPlane(
-  supervisor: Pick<Supervisor, "accounts" | "send" | "reconcile">,
+  supervisor: Pick<Supervisor, "accounts" | "send" | "reconcile" | "remove">,
   options: Pick<
     ServeOptions,
     | "binding"
@@ -94,7 +98,13 @@ export async function startAccountControlPlane(
     | "diagnosticSecrets"
   > &
     Pick<AccountRoutesOptions, "loadSettings"> &
-    Partial<Pick<AccountRoutesOptions, "settingsWritable" | "notificationEnvironmentFields">> & {
+    Pick<AuthFlowsOptions, "updateSettings"> &
+    Partial<Pick<AuthFlowsOptions, "deleteSettings">> & {
+      // What nothing deletes of an account that is removed.
+      describeLeftovers?: (accountId: string) => Promise<string | undefined>;
+    } & Partial<
+      Pick<AccountRoutesOptions, "settingsWritable" | "notificationEnvironmentFields">
+    > & {
       // Shares the UI preferences through this document.
       preferences?: DocumentStore;
     },
@@ -116,6 +126,17 @@ export async function startAccountControlPlane(
         ...options.auth,
         logger: options.logger,
         onCredentialsChanged: (accountId) => void followChange(accountId),
+        updateSettings: options.updateSettings,
+        deleteData: async (accountId) => {
+          await supervisor.remove(accountId);
+          const leftovers = await options.describeLeftovers?.(accountId);
+          // Not a failure: it stays for the earlier version that wrote it.
+          if (leftovers !== undefined) options.logger.warn(leftovers, "serve");
+          return [
+            { level: "info", message: `Removed the account ${accountId} and its stored data` },
+          ];
+        },
+        deleteSettings: options.deleteSettings ?? (async () => []),
       })
     : undefined;
   const appRoot = options.appRoot === undefined ? defaultAppRoot() : options.appRoot;
@@ -132,7 +153,12 @@ export async function startAccountControlPlane(
           loadSettings: options.loadSettings,
           describeCredentials: options.describeCredentials,
           registryAccounts: options.registryAccounts,
-          deviceLogin: (platform) => flows?.deviceLogin(platform) ?? null,
+          deviceLogin: (target) =>
+            flows?.deviceLogin(
+              "add" in target
+                ? { kind: "add", platform: target.add }
+                : { kind: "account", id: target.id, platform: platformOf(target.id) },
+            ) ?? null,
           settingsWritable: options.settingsWritable ?? false,
           serverPreferences: options.preferences !== undefined,
           notificationEnvironmentFields: options.notificationEnvironmentFields ?? {},
@@ -211,6 +237,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
             ),
         })
       : undefined);
+  const updateSettings = settingsStore?.update?.bind(settingsStore);
   const runOptions = { ...rest, ...(settingsStore ? { settingsStore } : {}) };
   const diagnosticSecrets = () => [binding.token, ...(rest.diagnosticSecrets?.() ?? [])];
   const stop = exitWithInput ? new AbortController() : undefined;
@@ -245,6 +272,22 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
               : toEngineSettings(composeAccountSettings(rest.settings, account)),
           diagnosticSecrets,
           ...(auth ? { auth } : {}),
+          ...(updateSettings && configPath
+            ? {
+                updateSettings,
+                deleteSettings: (id) =>
+                  deleteConfigSettings({ configPath, document: rest.settings }, id, updateSettings),
+              }
+            : {}),
+          describeLeftovers: async (id) =>
+            typeof rest.storage === "object"
+              ? undefined
+              : describeOldDocuments(
+                  rest.storage ?? "json",
+                  rest.statePath,
+                  configPath ?? rest.statePath,
+                  id,
+                ),
           ...(onListening ? { onListening } : {}),
           ...(appRoot !== undefined ? { appRoot } : {}),
           ...(readyOutput ? { readyOutput } : {}),
