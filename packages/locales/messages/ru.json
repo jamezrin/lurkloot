@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Настройки, соответствующие «$1», не найдены."
   },
+  "settingsScopeAll": {
+    "message": "Все аккаунты"
+  },
+  "settingsScopeLabel": {
+    "message": "Настройки для"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Только для $1 на $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Только для вашего аккаунта $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Для всех аккаунтов."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Дополнительные действия"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "Повторить сброс"
+  },
+  "settingsResetTitle": {
+    "message": "Сбросить настройки"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Вернёт все настройки $1 к значениям по умолчанию, включая его список просмотра, списки игр, а также закреплённые и исключённые кампании. Фарм останется включённым или выключенным, как есть."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Вернёт к значениям по умолчанию общие настройки всех аккаунтов, включая каналы уведомлений. Настройки отдельных аккаунтов сохранятся."
+  },
+  "settingsResetFailed": {
+    "message": "Не удалось сбросить настройки. Попробуйте ещё раз."
   },
   "diagnosticLoggingTitle": {
     "message": "Включить диагностические журналы"

@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "कोई सेटिंग “$1” से मेल नहीं खाती।"
   },
+  "settingsScopeAll": {
+    "message": "सभी खाते"
+  },
+  "settingsScopeLabel": {
+    "message": "इनके लिए सेटिंग्स"
+  },
+  "settingsScopeAccountHint": {
+    "message": "केवल $1 के लिए, $2 पर।"
+  },
+  "settingsScopePlatformHint": {
+    "message": "केवल आपके $1 खाते के लिए।"
+  },
+  "settingsScopeAllHint": {
+    "message": "हर खाते के लिए।"
+  },
   "settingsSectionAdvancedActions": {
     "message": "उन्नत कार्रवाइयाँ"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "फिर से रीसेट करें"
+  },
+  "settingsResetTitle": {
+    "message": "सेटिंग्स रीसेट करें"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1 की सभी सेटिंग्स को डिफ़ॉल्ट पर लौटा देता है, जिसमें इसकी वॉचलिस्ट, गेम सूचियाँ, और पिन किए गए तथा हटाए गए कैंपेन शामिल हैं। फ़ार्मिंग जैसी है वैसी ही चालू या बंद रहती है।"
+  },
+  "settingsResetAllConfirm": {
+    "message": "सभी खातों की साझा सेटिंग्स को डिफ़ॉल्ट पर लौटा देता है, जिसमें नोटिफ़िकेशन चैनल भी शामिल हैं। हर खाते की अपनी सेटिंग्स वैसी ही रहती हैं।"
+  },
+  "settingsResetFailed": {
+    "message": "सेटिंग्स रीसेट नहीं हो सकीं। फिर से कोशिश करें।"
   },
   "diagnosticLoggingTitle": {
     "message": "डायग्नोस्टिक लॉग शामिल करें"

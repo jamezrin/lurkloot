@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Ninguna configuración coincide con «$1»."
   },
+  "settingsScopeAll": {
+    "message": "Todas las cuentas"
+  },
+  "settingsScopeLabel": {
+    "message": "Configuración para"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Solo para $1 en $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Solo para tu cuenta de $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Para todas las cuentas."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Acciones avanzadas"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "Reintentar"
+  },
+  "settingsResetTitle": {
+    "message": "Restablecer configuración"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Devuelve toda la configuración de $1 a sus valores predeterminados, incluidas su lista de visualización, sus listas de juegos y sus campañas fijadas y excluidas. El farmeo se mantiene activado o desactivado como está."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Devuelve a sus valores predeterminados la configuración compartida de todas las cuentas, incluidos los canales de notificaciones. La configuración propia de cada cuenta se mantiene."
+  },
+  "settingsResetFailed": {
+    "message": "No se pudo restablecer la configuración. Inténtalo de nuevo."
   },
   "diagnosticLoggingTitle": {
     "message": "Incluir registros de diagnóstico"

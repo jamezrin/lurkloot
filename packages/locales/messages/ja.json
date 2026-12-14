@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "「$1」に一致する設定はありません。"
   },
+  "settingsScopeAll": {
+    "message": "すべてのアカウント"
+  },
+  "settingsScopeLabel": {
+    "message": "設定の対象"
+  },
+  "settingsScopeAccountHint": {
+    "message": "$2 の $1 にのみ適用されます。"
+  },
+  "settingsScopePlatformHint": {
+    "message": "お使いの $1 アカウントにのみ適用されます。"
+  },
+  "settingsScopeAllHint": {
+    "message": "すべてのアカウントに適用されます。"
+  },
   "settingsSectionAdvancedActions": {
     "message": "高度な操作"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "リセットを再試行"
+  },
+  "settingsResetTitle": {
+    "message": "設定をリセット"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1 のすべての設定を初期値に戻します。ウォッチリスト、ゲームリスト、ピン留めおよび除外したキャンペーンも含まれます。ファームのオン／オフの状態はそのままです。"
+  },
+  "settingsResetAllConfirm": {
+    "message": "すべてのアカウントに共通の設定を、通知チャンネルを含めて初期値に戻します。各アカウント専用の設定はそのまま残ります。"
+  },
+  "settingsResetFailed": {
+    "message": "設定をリセットできませんでした。もう一度お試しください。"
   },
   "diagnosticLoggingTitle": {
     "message": "診断ログを含める"

@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Žádné nastavení neodpovídá „$1“."
   },
+  "settingsScopeAll": {
+    "message": "Všechny účty"
+  },
+  "settingsScopeLabel": {
+    "message": "Nastavení pro"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Platí jen pro $1 ($2)."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Platí jen pro váš účet: $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Platí pro všechny účty."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Pokročilé akce"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "Zkusit reset znovu"
+  },
+  "settingsResetTitle": {
+    "message": "Resetovat nastavení"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Vrátí všechna nastavení účtu $1 na výchozí hodnoty, včetně jeho seznamu sledování, seznamů her a připnutých i vyloučených kampaní. Farmení zůstane zapnuté nebo vypnuté, jak je."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Vrátí sdílená nastavení všech účtů na výchozí hodnoty, včetně kanálů upozornění. Nastavení, která patří jednotlivým účtům, zůstanou zachována."
+  },
+  "settingsResetFailed": {
+    "message": "Nastavení nelze resetovat. Zkuste to znovu."
   },
   "diagnosticLoggingTitle": {
     "message": "Zahrnout diagnostické protokoly"

@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Немає налаштувань за запитом «$1»."
   },
+  "settingsScopeAll": {
+    "message": "Усі акаунти"
+  },
+  "settingsScopeLabel": {
+    "message": "Налаштування для"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Лише для $1 на $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Лише для вашого акаунта $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Для всіх акаунтів."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Додаткові дії"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "Повторити скидання"
+  },
+  "settingsResetTitle": {
+    "message": "Скинути налаштування"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Поверне всі налаштування $1 до типових, зокрема його список перегляду, списки ігор, а також закріплені та виключені кампанії. Фарм лишиться увімкненим або вимкненим, як є."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Поверне до типових спільні налаштування всіх акаунтів, зокрема канали сповіщень. Налаштування кожного акаунта лишаться без змін."
+  },
+  "settingsResetFailed": {
+    "message": "Не вдалося скинути налаштування. Спробуйте ще раз."
   },
   "diagnosticLoggingTitle": {
     "message": "Включати діагностичні журнали"

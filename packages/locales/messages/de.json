@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Keine Einstellungen entsprechen „$1“."
   },
+  "settingsScopeAll": {
+    "message": "Alle Konten"
+  },
+  "settingsScopeLabel": {
+    "message": "Einstellungen für"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Nur für $1 auf $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Nur für dein Konto bei $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Gilt für alle Konten."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Erweiterte Aktionen"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "Erneut versuchen"
+  },
+  "settingsResetTitle": {
+    "message": "Einstellungen zurücksetzen"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Setzt alle Einstellungen von $1 auf die Standardwerte zurück, einschließlich der Watchlist, der Spielelisten sowie der angehefteten und ausgeschlossenen Kampagnen. Das Farming bleibt an oder aus, wie es ist."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Setzt die gemeinsamen Einstellungen aller Konten auf die Standardwerte zurück, einschließlich der Benachrichtigungskanäle. Die Einstellungen einzelner Konten bleiben erhalten."
+  },
+  "settingsResetFailed": {
+    "message": "Die Einstellungen konnten nicht zurückgesetzt werden. Versuch es erneut."
   },
   "diagnosticLoggingTitle": {
     "message": "Diagnoseprotokolle einschließen"

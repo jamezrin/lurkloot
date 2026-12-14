@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Brak ustawień pasujących do „$1”."
   },
+  "settingsScopeAll": {
+    "message": "Wszystkie konta"
+  },
+  "settingsScopeLabel": {
+    "message": "Ustawienia dla"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Tylko dla $1 ($2)."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Tylko dla Twojego konta $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Dla wszystkich kont."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Działania zaawansowane"
   },
@@ -1525,6 +1540,18 @@
   },
   "factoryResetRetry": {
     "message": "Spróbuj resetu ponownie"
+  },
+  "settingsResetTitle": {
+    "message": "Resetuj ustawienia"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Przywraca wszystkie ustawienia konta $1 do wartości domyślnych, w tym jego watchlistę, listy gier oraz przypięte i wykluczone kampanie. Farmienie pozostaje włączone lub wyłączone, jak jest."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Przywraca do wartości domyślnych ustawienia wspólne dla wszystkich kont, w tym kanały powiadomień. Ustawienia należące do poszczególnych kont pozostają bez zmian."
+  },
+  "settingsResetFailed": {
+    "message": "Nie udało się zresetować ustawień. Spróbuj ponownie."
   },
   "diagnosticLoggingTitle": {
     "message": "Dołącz logi diagnostyczne"
