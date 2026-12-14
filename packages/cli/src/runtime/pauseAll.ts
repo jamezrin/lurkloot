@@ -17,15 +17,17 @@ import { AccountUnavailableError, type Supervisor } from "./supervisor";
 // through `accountResumed`, which also puts right what a crash or a failed save
 // left behind. How long a request waited for an account says nothing here.
 export interface PauseAll {
-  // Pauses every account that is on, and adds those to the memory. Rejects,
-  // with nothing paused, when the memory cannot be written.
+  // Pauses every account that is on, or that an earlier Resume all may still
+  // switch on, and adds those to the memory. Rejects, with nothing paused, when
+  // the memory cannot be written.
   pause(): Promise<PauseAllAnswer>;
   // Resumes the accounts in the memory, or every signed-in one when it names no
   // account that still exists. One that fails stays in the memory, and so does
   // one that repeats another, which cannot be resumed now.
   resume(): Promise<PauseAllAnswer>;
-  // Every account that was switched on takes itself off the memory, whoever did
-  // it. For the settings hub, each time it sees the account on.
+  // Takes an account that is on off the memory, whoever switched it on, unless a
+  // pause sent to it can still be saved. For the settings hub, each time it sees
+  // the account on.
   accountResumed(id: string): void;
   // Resolves once nothing is running or being written. The storage may close
   // then, if no request can come any more.
