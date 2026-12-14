@@ -13,7 +13,7 @@ function tsFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) return tsFiles(full);
-    return full.endsWith(".ts") ? [full] : [];
+    return /\.tsx?$/.test(full) ? [full] : [];
   });
 }
 
@@ -51,6 +51,35 @@ describe("CLI account boundary", () => {
         /process\s*\.\s*(?:once|on|addListener)\s*\(\s*["'`]SIG(?:INT|TERM)["'`]/,
       ),
     ).toEqual(["run.ts"]);
+  });
+
+  it("gives the pause document only to the owner of Pause all", () => {
+    expect(filesMatching(cliSrc, /\bpausedAccounts\b/)).toEqual([
+      "jsonStorage.ts",
+      join("runtime", "run.ts"),
+      "runtimeStorage.ts",
+      "sqliteStorage.ts",
+    ]);
+    const uses = sourceOf("runtime/run.ts").match(/.*\bpausedAccounts\b.*/g);
+    expect(uses?.map((line) => line.trim())).toEqual(["document: storage.pausedAccounts,"]);
+    expect(sourceOf("runtime/run.ts")).toMatch(
+      /createPauseAll\(\{[^}]*document: storage\.pausedAccounts,/,
+    );
+    expect(sourceOf("runtime/pauseAll.ts")).toMatch(/\bdocument\.write\(/);
+  });
+
+  it("removes registry entries only through accountRemoval", () => {
+    // Storage backends have a separate method for deleting the account's documents.
+    expect(
+      filesMatching(cliSrc, /\bremoveAccount\b[^;]*\bfrom\s*["'][^"']*accountRegistry["']/),
+    ).toEqual(["accountRemoval.ts"]);
+  });
+
+  it("lets the shared popup use control plane types only", () => {
+    const uiSrc = resolve(here, "../../ui/src");
+    const imports =
+      /\b(?:import|export)\s+(?!type\b)[^;'"\x60]*?["']@lurkloot\/shared\/controlPlane["']|\b(?:import|require)\s*\(\s*["']@lurkloot\/shared\/controlPlane["']/;
+    expect(filesMatching(uiSrc, imports)).toEqual([]);
   });
 
   it("keeps accounts out of @lurkloot/core", () => {
