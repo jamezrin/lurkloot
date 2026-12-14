@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isBadgeReward } from "@lurkloot/shared/rewards";
+import {
+  applySubscriptionMarks,
+  isBadgeReward,
+  subscriptionMarkKey,
+} from "@lurkloot/shared/rewards";
 import { readFileSync } from "node:fs";
 import {
   findKickUnitMismatches,
@@ -2486,6 +2490,42 @@ describe("Twitch reward order", () => {
     ]);
 
     expect(ids(campaign)).toEqual(["b", "a", "c"]);
+  });
+
+  it("reorders a combined tier when its subscription is marked and unmarked", () => {
+    const [parsed] = parseTwitchCampaigns([
+      {
+        id: "mixed",
+        timeBasedDrops: [{ ...tier(1), requiredSubs: 1 }, tier(2)],
+      },
+    ]);
+    expect(ids(parsed)).toEqual(["tier-2h", "tier-1h"]);
+    const marked = applySubscriptionMarks(parsed, [subscriptionMarkKey("mixed", "tier-1h")]);
+    expect(ids(marked)).toEqual(["tier-1h", "tier-2h"]);
+    expect(campaignStats(campaignViewFromCampaign(marked, idleSession, false)).nextReward?.id).toBe(
+      "tier-1h",
+    );
+    expect(ids(applySubscriptionMarks(marked, []))).toEqual(ids(parsed));
+  });
+
+  it("orders by the updated requirements after merging progress", () => {
+    const [parsed] = parseTwitchCampaigns([{ id: "changed", timeBasedDrops: [tier(1), tier(2)] }]);
+    const [updated] = mergeTwitchCampaignProgress([parsed], {
+      data: {
+        currentUser: {
+          id: "viewer",
+          inventory: {
+            dropCampaignsInProgress: [
+              {
+                id: "changed",
+                timeBasedDrops: [{ ...tier(1), requiredMinutesWatched: 180 }, tier(2)],
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(ids(updated)).toEqual(["tier-2h", "tier-1h"]);
   });
 
   it("keeps circular tiers stable after reachable watch rewards on refresh", () => {

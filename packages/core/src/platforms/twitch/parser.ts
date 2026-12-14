@@ -10,6 +10,7 @@ import {
   isSubscriptionReward,
   isWaitingSubscriptionReward,
   isWatchReward,
+  orderRewardsByRequirement,
 } from "@lurkloot/shared/rewards";
 
 interface TwitchInventory {
@@ -308,7 +309,7 @@ function parseTwitchCampaignSource(source: TwitchCampaignSource): DropCampaign[]
         earnedBenefitIds,
       ),
     );
-    const rewards = orderTwitchRewards(parsedRewards).map((reward) => ({
+    const rewards = orderRewardsByRequirement(parsedRewards).map((reward) => ({
       ...reward,
       preconditionsMet: (reward.preconditionRewardIds ?? []).every((id) =>
         parsedRewards.some((candidate) => candidate.id === id && candidate.status === "claimed"),
@@ -347,52 +348,6 @@ function parseTwitchCampaignSource(source: TwitchCampaignSource): DropCampaign[]
       rewards,
     };
   });
-}
-
-// Twitch sends a campaign's tiers in no fixed order: a nine-tier campaign has
-// arrived as 5, 6, 7, 8, 9, 1, 2, 3 and 4 hours. The popup's reward list, its
-// "Next reward" and the scheduler's watch target all read rewards in order, so
-// put them in the order they are earned. Watch tiers come first, by the minute
-// of watching at which each one can be claimed: its own minutes, after its
-// preconditions'. Subscription and action tiers follow, fewest subscriptions
-// first. Ties keep Twitch's order.
-function orderTwitchRewards<Reward extends DropReward>(rewards: readonly Reward[]): Reward[] {
-  const watch = new Map(
-    rewards.filter((reward) => isWatchReward(reward)).map((reward) => [reward.id, reward]),
-  );
-  const claimAt = new Map<string, number>();
-  const visiting = new Set<string>();
-  function minuteClaimable(reward: Reward): number {
-    const known = claimAt.get(reward.id);
-    if (known !== undefined) return known;
-    // Circular dependencies have no claim time. Tie them after reachable
-    // tiers so sorting the same cached campaign again preserves its order.
-    if (visiting.has(reward.id)) return Number.POSITIVE_INFINITY;
-    visiting.add(reward.id);
-    let start = 0;
-    for (const id of reward.preconditionRewardIds ?? []) {
-      const precondition = watch.get(id);
-      if (precondition) start = Math.max(start, minuteClaimable(precondition));
-    }
-    visiting.delete(reward.id);
-    const minute = start + Math.max(0, reward.requiredMinutes);
-    claimAt.set(reward.id, minute);
-    return minute;
-  }
-  const keyed = rewards.map((reward, index) => {
-    const isWatch = watch.has(reward.id);
-    return {
-      reward,
-      index,
-      group: isWatch ? 0 : 1,
-      key: isWatch ? minuteClaimable(reward) : (reward.requiredSubs ?? 0),
-    };
-  });
-  return keyed
-    .sort(
-      (left, right) => left.group - right.group || left.key - right.key || left.index - right.index,
-    )
-    .map(({ reward }) => reward);
 }
 
 // Twitch's drops page asks for a link only when a campaign rewards something
@@ -569,7 +524,7 @@ export function mergeTwitchCampaignProgress(
     );
     const earnedBenefitIds = new Set(earnedCounts?.get(campaign.id)?.keys() ?? []);
     // Details may be cached from before rewards were ordered on parse.
-    const rewards = orderTwitchRewards(campaign.rewards).map((reward) => {
+    const mergedRewards = campaign.rewards.map((reward) => {
       const progressReward = progress?.rewards.find((item) => item.id === reward.id);
       // A claim never reverts, and the details only report one from this user's
       // own self edge. A progress entry without that edge, as a subscription
@@ -622,6 +577,7 @@ export function mergeTwitchCampaignProgress(
       }
       return merged;
     });
+    const rewards = orderRewardsByRequirement(mergedRewards);
     const allClaimed = rewards.length > 0 && rewards.every((reward) => reward.status === "claimed");
     const status = allClaimed
       ? "completed"
