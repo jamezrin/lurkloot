@@ -14,7 +14,11 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "../../core/fetchError";
-import type { TwitchIntegrity, TwitchIntegrityRequest } from "../../core/twitchIntegrity";
+import {
+  twitchIntegrityHeaders,
+  type TwitchIntegrity,
+  type TwitchIntegrityRequest,
+} from "../../core/twitchIntegrity";
 import {
   PendingWatcherDiagnostics,
   type HeartbeatResult,
@@ -1150,18 +1154,9 @@ export function createTwitchGqlTransport(
           "Accept-Language": "en-US",
           "Content-Type": "text/plain; charset=UTF-8",
           "Client-ID": clientId,
-          ...(userAgent ? { "User-Agent": userAgent } : {}),
-          // The trio is bound together at mint time and must be replayed together.
-          // Set here rather than left to the fetcher so the sent token is known.
-          ...(sentIntegrity
-            ? {
-                "Client-Integrity": sentIntegrity.integrity,
-                ...(sentIntegrity.deviceId ? { "X-Device-Id": sentIntegrity.deviceId } : {}),
-                ...(sentIntegrity.clientSessionId
-                  ? { "Client-Session-Id": sentIntegrity.clientSessionId }
-                  : {}),
-              }
-            : {}),
+          // Bound at mint time. Set here rather than left to the fetcher so the
+          // token stamped on a failure is the one this request sent.
+          ...twitchIntegrityHeaders(sentIntegrity, userAgent),
         },
         ...(credentials ? { credentials } : {}),
         ...(signal ? { signal } : {}),
@@ -2480,16 +2475,7 @@ export class TwitchAdapter implements PlatformAdapter {
             "Accept-Language": "en-US",
             "Content-Type": "text/plain; charset=UTF-8",
             "Client-ID": this.options.clientId ?? TWITCH_CLIENT_ID,
-            ...(this.options.userAgent ? { "User-Agent": this.options.userAgent } : {}),
-            ...(integrity
-              ? {
-                  "Client-Integrity": integrity.integrity,
-                  ...(integrity.deviceId ? { "X-Device-Id": integrity.deviceId } : {}),
-                  ...(integrity.clientSessionId
-                    ? { "Client-Session-Id": integrity.clientSessionId }
-                    : {}),
-                }
-              : {}),
+            ...twitchIntegrityHeaders(integrity, this.options.userAgent),
           },
           ...(signal ? { signal } : {}),
           body: JSON.stringify(
@@ -3286,16 +3272,7 @@ export class TwitchAdapter implements PlatformAdapter {
             "Accept-Language": "en-US",
             "Content-Type": "text/plain; charset=UTF-8",
             "Client-ID": this.options.clientId ?? TWITCH_CLIENT_ID,
-            ...(this.options.userAgent ? { "User-Agent": this.options.userAgent } : {}),
-            ...(integrity
-              ? {
-                  "Client-Integrity": integrity.integrity,
-                  ...(integrity.deviceId ? { "X-Device-Id": integrity.deviceId } : {}),
-                  ...(integrity.clientSessionId
-                    ? { "Client-Session-Id": integrity.clientSessionId }
-                    : {}),
-                }
-              : {}),
+            ...twitchIntegrityHeaders(integrity, this.options.userAgent),
           },
           ...(signal ? { signal } : {}),
           body: JSON.stringify(

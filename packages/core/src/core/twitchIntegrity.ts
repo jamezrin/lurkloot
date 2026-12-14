@@ -3,18 +3,45 @@
 // from the background — Twitch's /integrity endpoint returns a "bad bot" token
 // without the page's Kasada proof-of-work — so instead we capture the token the
 // live twitch.tv page already sends on its own GQL requests (via webRequest in
-// the background) and replay it. The token is bound to the Client-ID +
-// X-Device-Id + Client-Session-Id it was minted with, so the whole trio is
-// captured and replayed together.
+// the background) and replay it. The token is bound to the Client-ID,
+// X-Device-Id, and Client-Session-Id it was minted with, so that trio is
+// captured and replayed together. A CLI mint also records the Client-Version
+// and User-Agent it used. Those are replayed only when the bundle carries
+// them; page capture does not invent them.
 
 export interface TwitchIntegrity {
   integrity: string;
   clientSessionId?: string;
   deviceId?: string;
+  // Set by the CLI minter from the twitch.tv build id and the user agent the
+  // mint used. Absent on a token captured from a page request.
+  clientVersion?: string;
+  userAgent?: string;
   expiresAt: number; // epoch ms
   // Set when expiresAt is OPAQUE_INTEGRITY_CEILING_MS after capture rather
   // than an expiry the token declared.
   expiryUnknown?: true;
+}
+
+// Headers that travel with a Client-Integrity token. The bundle's own user
+// agent wins over the caller's, because the token was minted with it. A bundle
+// without clientVersion or userAgent (page capture) leaves those headers unset.
+export function twitchIntegrityHeaders(
+  integrity: TwitchIntegrity | undefined,
+  userAgent?: string,
+): Record<string, string> {
+  const agent = integrity?.userAgent ?? userAgent;
+  return {
+    ...(agent ? { "User-Agent": agent } : {}),
+    ...(integrity
+      ? {
+          "Client-Integrity": integrity.integrity,
+          ...(integrity.deviceId ? { "X-Device-Id": integrity.deviceId } : {}),
+          ...(integrity.clientSessionId ? { "Client-Session-Id": integrity.clientSessionId } : {}),
+          ...(integrity.clientVersion ? { "Client-Version": integrity.clientVersion } : {}),
+        }
+      : {}),
+  };
 }
 
 // What identifies the background's own GQL requests (platforms/twitch/transport.ts):

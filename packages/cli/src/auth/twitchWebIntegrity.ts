@@ -28,35 +28,81 @@ export interface KasadaProofInput {
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-// Twitch currently packs p.js with a small integer stream and one string pool.
-// Decode just that pool: evaluating the remote script would run the whole SDK.
-// If its packer changes, fail closed and report the drift to the CLI caller.
-export function decodeKasadaSaltCandidates(source: string): string[] {
-  if (source.length > 1_000_000)
-    throw new Error("Twitch SDK packed layout changed (oversized script)");
-  const encoded = source.match(/var H="([^"]+)";var c="length";var t=A\(H,"([^"]+)",(\d+)\)/);
-  const tags = source
-    .match(/var y=\[([0-9,]+)\];\{P\.V=/)?.[1]
-    .split(",")
-    .map(Number);
-  const stringTagIndex = Number(source.match(/if\(f===a\[(\d+)\]\)\{if\(v!=null&&v\.V\)/)?.[1]);
+// Twitch packs p.js as a small integer stream and one string pool. Variable
+// names and the string-tag property change between SDK builds; the integer
+// codec, the 6-tag table, and the string opcode do not. Decode just that pool:
+// evaluating the remote script would run the whole SDK. If the packer changes,
+// fail closed and report the drift to the CLI caller.
+export interface KasadaScript {
+  salts: string[];
+  sdkVersion: string;
+}
+
+interface PackedLayout {
+  packed: string;
+  alphabet: string;
+  radix: number;
+  tags: number[];
+  stringTagIndex: number;
+}
+
+// Index by UTF-16 code unit, as the SDK's `a[i]` does. Code points would
+// disagree once the alphabet contains a character outside the BMP.
+function codeUnitIndexes(text: string): Map<string, number> {
+  const codes = new Map<string, number>();
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (character !== undefined) codes.set(character, index);
+  }
+  return codes;
+}
+
+function readPackedLayout(source: string): PackedLayout | undefined {
+  const encoded = /var \w+="([^"]+)";var \w+="length";var \w+=\w+\(\w+,"([^"]+)",(\d+)\)/.exec(
+    source,
+  );
+  const stringTag = /if\(f===a\[(\d+)\]\)\{if\(v!=null&&v\.[A-Za-z]\)/.exec(source);
+  if (!encoded || stringTag?.index === undefined) return undefined;
+  let tags: number[] | undefined;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const match of source.matchAll(/var \w+=\[(\d+(?:,\d+){5})\];\{/g)) {
+    if (match.index === undefined) continue;
+    const distance = Math.abs(match.index - stringTag.index);
+    if (distance < nearest) {
+      nearest = distance;
+      tags = match[1]?.split(",").map(Number);
+    }
+  }
+  const packed = encoded[1];
+  const alphabet = encoded[2];
+  const radix = Number(encoded[3]);
+  const stringTagIndex = Number(stringTag[1]);
   if (
-    !encoded
+    packed === undefined
+    || alphabet === undefined
     || !tags
     || tags.length !== 6
+    || tags.some((tag) => !Number.isInteger(tag))
+    || !Number.isInteger(radix)
     || !Number.isInteger(stringTagIndex)
     || stringTagIndex < 0
     || stringTagIndex >= tags.length
   ) {
-    throw new Error("Twitch SDK packed layout changed");
+    return undefined;
   }
+  return { packed, alphabet, radix, tags, stringTagIndex };
+}
 
-  const [, packed, alphabet, radixText] = encoded;
-  const radix = Number(radixText);
+export function decodeKasadaScript(source: string): KasadaScript {
+  if (source.length > 1_000_000)
+    throw new Error("Twitch SDK packed layout changed (oversized script)");
+  const layout = readPackedLayout(source);
+  if (!layout) throw new Error("Twitch SDK packed layout changed");
+  const { packed, alphabet, radix, tags, stringTagIndex } = layout;
   const base = alphabet.length - radix;
   if (radix <= 0 || base <= 0 || packed.length > 500_000)
     throw new Error("Twitch SDK packed layout changed");
-  const codes = new Map([...alphabet].map((character, index) => [character, index]));
+  const codes = codeUnitIndexes(alphabet);
   const values: number[] = [];
   for (let offset = 0; offset < packed.length; ) {
     let value = 0;
@@ -64,7 +110,8 @@ export function decodeKasadaSaltCandidates(source: string): string[] {
     while (true) {
       if (offset >= packed.length)
         throw new Error("Twitch SDK packed layout changed (truncated stream)");
-      const digit = codes.get(packed[offset++]);
+      const digit = codes.get(packed[offset] ?? "");
+      offset += 1;
       if (digit === undefined) throw new Error("Twitch SDK packed layout changed (unknown digit)");
       if (digit < radix) {
         value += multiplier * digit;
@@ -79,13 +126,15 @@ export function decodeKasadaSaltCandidates(source: string): string[] {
     }
   }
 
-  // The packer places its string pool in a final splice. `p = f + 4` because
-  // `L` is still empty when `(L + true).length` is computed by the SDK.
+  // The packer places its string pool in a final splice. The key is
+  // `length + 4` because the prefix string is still empty when
+  // `(prefix + true).length` is computed by the SDK.
   const size = values.length;
-  const start = values[size - 1] ^ (size + 4);
+  const start = (values[size - 1] ?? 0) ^ (size + 4);
   const length = values[start + 1];
   if (
     start < 0
+    || length === undefined
     || length <= 0
     || length > 200_000
     || start + length + 2 > size
@@ -95,7 +144,7 @@ export function decodeKasadaSaltCandidates(source: string): string[] {
   }
   let pool = "";
   for (let i = 0; i < length; i++) {
-    const encodedCharacter = values[start + 2 + i];
+    const encodedCharacter = values[start + 2 + i] ?? 0;
     pool += String.fromCharCode((encodedCharacter & 0xffffffc0) | ((encodedCharacter * 41) & 63));
   }
   if (!pool.includes("tp-v2-input")) throw new Error("Twitch SDK proof scheme changed");
@@ -111,7 +160,15 @@ export function decodeKasadaSaltCandidates(source: string): string[] {
   ];
   if (candidates.length === 0 || candidates.length > 12)
     throw new Error("Twitch SDK salt layout changed");
-  return candidates;
+  const versions = [...new Set([...pool.matchAll(/j-\d+\.\d+\.\d+/g)].map((match) => match[0]))];
+  const sdkVersion = versions[0];
+  if (versions.length !== 1 || sdkVersion === undefined)
+    throw new Error("Twitch SDK version changed");
+  return { salts: candidates, sdkVersion };
+}
+
+export function decodeKasadaSaltCandidates(source: string): string[] {
+  return decodeKasadaScript(source).salts;
 }
 
 export function buildKasadaProof(input: KasadaProofInput): KasadaProof {
@@ -149,8 +206,9 @@ export function buildKasadaProof(input: KasadaProofInput): KasadaProof {
 const WEB_CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
 const SDK_BASE =
   "https://k.twitchcdn.net/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3";
-const SDK_VERSION = "j-1.2.797";
-const CLIENT_VERSION = "672c1fb4-8cec-4bfd-9af8-88bb8c1f5ad4";
+// The page publishes the build id the web client sends as Client-Version.
+const TWITCH_BUILD_ID =
+  /window\.__twilightBuildID="([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/;
 // One ordinary desktop Chrome identity for every request in a mint: a headless
 // marker, or a different agent between clearance and mint, is an easy flag.
 const WEB_USER_AGENT =
@@ -288,6 +346,30 @@ export class TwitchWebIntegrityManager {
     });
   }
 
+  private async fetchClientVersion(signal: AbortSignal): Promise<string> {
+    const page = await this.fetchBounded(
+      "https://www.twitch.tv/",
+      { headers: { "User-Agent": WEB_USER_AGENT, Accept: "text/html" } },
+      signal,
+    );
+    if (!page.ok) throw new Error(`Twitch client version failed: HTTP ${page.status}`);
+    const buildId = (await page.text()).match(TWITCH_BUILD_ID)?.[1];
+    if (!buildId) throw new Error("Twitch client version is missing from the page");
+    return buildId;
+  }
+
+  // The script names its own SDK version. Asking for it with a stale
+  // x-kpsdk-v would pin an old build, so the request carries none.
+  private async fetchSdkScript(signal: AbortSignal): Promise<string> {
+    const sdk = await this.fetchBounded(
+      `${SDK_BASE}/p.js`,
+      { headers: { "User-Agent": WEB_USER_AGENT, Referer: "https://www.twitch.tv/" } },
+      signal,
+    );
+    if (!sdk.ok) throw new Error(`Twitch SDK script failed: HTTP ${sdk.status}`);
+    return sdk.text();
+  }
+
   private async mint(signal: AbortSignal): Promise<boolean> {
     const { authToken, deviceId } = this.options;
     if (!this.sessionCookie) {
@@ -311,19 +393,15 @@ export class TwitchWebIntegrityManager {
     if (identity.client_id !== WEB_CLIENT_ID)
       throw new Error("Twitch OAuth token does not belong to the web client");
 
-    const sdk = await this.fetchBounded(
-      `${SDK_BASE}/p.js?x-kpsdk-v=${SDK_VERSION}`,
-      {
-        headers: { "User-Agent": WEB_USER_AGENT, Referer: "https://www.twitch.tv/" },
-      },
-      signal,
-    );
-    if (!sdk.ok) throw new Error(`Twitch SDK script failed: HTTP ${sdk.status}`);
-    const salts = decodeKasadaSaltCandidates(await sdk.text());
+    const [clientVersion, source] = await Promise.all([
+      this.fetchClientVersion(signal),
+      this.fetchSdkScript(signal),
+    ]);
+    const { salts, sdkVersion } = decodeKasadaScript(source);
 
     const fpStart = Date.now();
     const fp = await this.fetchBounded(
-      `${SDK_BASE}/fp?x-kpsdk-v=${SDK_VERSION}`,
+      `${SDK_BASE}/fp?x-kpsdk-v=${sdkVersion}`,
       {
         headers: {
           Cookie: `KP_UIDz-ssn=${this.sessionCookie}`,
@@ -353,7 +431,7 @@ export class TwitchWebIntegrityManager {
       Authorization: authorization,
       "X-Device-Id": deviceId,
       "Client-Session-Id": this.sessionId,
-      "Client-Version": CLIENT_VERSION,
+      "Client-Version": clientVersion,
       "User-Agent": WEB_USER_AGENT,
       Origin: "https://www.twitch.tv",
       Referer: "https://www.twitch.tv/",
@@ -384,7 +462,7 @@ export class TwitchWebIntegrityManager {
             "Client-Request-Id": randomBytes(16).toString("hex"),
             "x-kpsdk-ct": clearanceToken,
             "x-kpsdk-cd": JSON.stringify(proof),
-            "x-kpsdk-v": SDK_VERSION,
+            "x-kpsdk-v": sdkVersion,
           },
         },
         signal,
@@ -439,6 +517,8 @@ export class TwitchWebIntegrityManager {
         integrity: token,
         deviceId,
         clientSessionId: this.sessionId,
+        clientVersion,
+        userAgent: WEB_USER_AGENT,
         expiresAt: expirationOf(issued, token),
       };
       return true;

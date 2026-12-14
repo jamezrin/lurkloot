@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildKasadaProof,
   decodeKasadaSaltCandidates,
+  decodeKasadaScript,
   TwitchWebIntegrityManager,
 } from "../src/auth/twitchWebIntegrity";
 
@@ -10,10 +11,40 @@ const packedSample = readFileSync(
   new URL("./fixtures/kasada-packed-sample.js", import.meta.url),
   "utf8",
 );
+const TWITCH_BUILD_ID = "fe5b2c52-54aa-485a-8c6d-92c621919a38";
+
+function withClientVersion(
+  fetcher: (url: string, init?: RequestInit) => Promise<Response>,
+): (url: string, init?: RequestInit) => Promise<Response> {
+  return (url, init) => {
+    if (new URL(url).hostname === "www.twitch.tv") {
+      return Promise.resolve(
+        new Response(`<script>window.__twilightBuildID="${TWITCH_BUILD_ID}"</script>`),
+      );
+    }
+    return fetcher(url, init);
+  };
+}
 
 describe("Kasada SDK proof", () => {
   it("decodes salt candidates from a packed SDK script", () => {
     expect(decodeKasadaSaltCandidates(packedSample)).toEqual(["a".repeat(64), "b".repeat(64)]);
+  });
+
+  it("reads the SDK version from the string pool", () => {
+    expect(decodeKasadaScript(packedSample)).toMatchObject({
+      salts: ["a".repeat(64), "b".repeat(64)],
+      sdkVersion: "j-1.2.900",
+    });
+  });
+
+  it("follows a renamed wrapper, not only the original variable names", () => {
+    const renamed = packedSample
+      .replace('var c="length";var t=A(H,', 'var l="length";var t=D(p,')
+      .replace("var H=", "var p=")
+      .replace("if(f===a[3]){if(v!=null&&v.V)", "if(f===a[3]){if(v!=null&&v.t)")
+      .replace("var y=[24,50,14,40,22,38];{P.V=", "var m=[24,50,14,40,22,38];{var O;d.t=");
+    expect(decodeKasadaSaltCandidates(renamed)).toEqual(["a".repeat(64), "b".repeat(64)]);
   });
 
   it("follows the SDK's shuffled string tag rather than a fixed tag position", () => {
@@ -53,14 +84,22 @@ describe("TwitchWebIntegrityManager", () => {
     const paths: string[] = [];
     const submittedProofs: Array<{ workTime: number; id: string; answers: number[] }> = [];
     const rotated: string[] = [];
+    const sdkVersions: string[] = [];
+    const clientVersions: string[] = [];
+    let mintedUserAgent: string | null = null;
     let mintCount = 0;
-    const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const path = new URL(String(input)).pathname;
+    const fetcher = withClientVersion(async (input, init) => {
+      const url = new URL(String(input));
+      const path = url.pathname;
       paths.push(path);
       if (path === "/oauth2/validate")
         return Response.json({ client_id: "kimne78kx3ncx6brgo4mv6wki5h1ko" });
-      if (path.endsWith("/p.js")) return new Response(packedSample);
+      if (path.endsWith("/p.js")) {
+        expect(url.search).toBe("");
+        return new Response(packedSample);
+      }
       if (path.endsWith("/fp")) {
+        sdkVersions.push(url.searchParams.get("x-kpsdk-v") ?? "");
         const headers = new Headers({ "x-kpsdk-ct": "3;1790696500000;abcdefghijklmnopqrstuv" });
         headers.append("set-cookie", "KP_UIDz-ssn=rotated-seed; Path=/; Secure; SameSite=None");
         headers.append(
@@ -71,17 +110,22 @@ describe("TwitchWebIntegrityManager", () => {
       }
       if (path === "/integrity") {
         const headers = new Headers(init?.headers);
+        sdkVersions.push(headers.get("x-kpsdk-v") ?? "");
+        clientVersions.push(headers.get("client-version") ?? "");
+        mintedUserAgent ??= headers.get("user-agent");
         submittedProofs.push(JSON.parse(headers.get("x-kpsdk-cd") ?? "{}"));
         return Response.json({ token: `mint-${++mintCount}`, expiration: Date.now() + 60_000 });
       }
       if (path === "/gql") {
-        const token = new Headers(init?.headers).get("client-integrity");
+        const headers = new Headers(init?.headers);
+        clientVersions.push(headers.get("client-version") ?? "");
+        const token = headers.get("client-integrity");
         return token === "mint-1"
           ? Response.json({ errors: [{ message: "failed integrity check" }] })
           : Response.json({ data: { currentUser: { dropCampaigns: [] } } });
       }
       throw new Error(`Unexpected request ${path}`);
-    };
+    });
     const manager = new TwitchWebIntegrityManager({
       authToken: "web-token",
       deviceId: "device-id",
@@ -91,7 +135,16 @@ describe("TwitchWebIntegrityManager", () => {
     });
 
     expect(await manager.ensure()).toBe(true);
-    expect(manager.current()).toMatchObject({ integrity: "mint-2", deviceId: "device-id" });
+    expect(new Set(sdkVersions)).toEqual(new Set(["j-1.2.900"]));
+    expect(sdkVersions.length).toBeGreaterThan(0);
+    expect(new Set(clientVersions)).toEqual(new Set([TWITCH_BUILD_ID]));
+    expect(clientVersions.length).toBeGreaterThanOrEqual(2);
+    expect(manager.current()).toMatchObject({
+      integrity: "mint-2",
+      deviceId: "device-id",
+      clientVersion: TWITCH_BUILD_ID,
+      userAgent: mintedUserAgent,
+    });
     expect(paths.filter((path) => path === "/integrity")).toHaveLength(2);
     expect(submittedProofs).toHaveLength(2);
     expect(submittedProofs[0]?.id).not.toBe(submittedProofs[1]?.id);
@@ -123,7 +176,7 @@ describe("TwitchWebIntegrityManager", () => {
       deviceId: "device-id",
       kasadaSessionCookie: "seed",
       now: () => now,
-      fetcher: async (input, init) => {
+      fetcher: withClientVersion(async (input, init) => {
         const path = new URL(input).pathname;
         if (path === "/oauth2/validate")
           return Response.json({ client_id: "kimne78kx3ncx6brgo4mv6wki5h1ko" });
@@ -139,7 +192,7 @@ describe("TwitchWebIntegrityManager", () => {
           return Response.json({ token: "valid-token", expiration: Date.now() + 60_000 });
         if (path === "/gql") return Response.json({ data: { currentUser: { dropCampaigns: [] } } });
         throw new Error(`Unexpected request ${path}`);
-      },
+      }),
     });
 
     await expect(manager.ensure()).rejects.toThrow(/clearance failed: HTTP 429/);
@@ -169,7 +222,7 @@ describe("TwitchWebIntegrityManager", () => {
       authToken: "web-token",
       deviceId: "device-id",
       kasadaSessionCookie: "seed",
-      fetcher: async (input, init) => {
+      fetcher: withClientVersion(async (input, init) => {
         const path = new URL(input).pathname;
         if (path === "/oauth2/validate") {
           validations++;
@@ -187,7 +240,7 @@ describe("TwitchWebIntegrityManager", () => {
           return Response.json({ token: "valid-token", expiration: Date.now() + 60_000 });
         if (path === "/gql") return Response.json({ data: { currentUser: { dropCampaigns: [] } } });
         throw new Error(`Unexpected request ${path}`);
-      },
+      }),
     });
 
     const cancelled = manager.ensure({ signal: controller.signal });
@@ -203,7 +256,7 @@ describe("TwitchWebIntegrityManager", () => {
       authToken: "web-token",
       deviceId: "device-id",
       kasadaSessionCookie: "seed",
-      fetcher: async (input, init) => {
+      fetcher: withClientVersion(async (input, init) => {
         const path = new URL(input).pathname;
         if (path === "/oauth2/validate")
           return Response.json({ client_id: "kimne78kx3ncx6brgo4mv6wki5h1ko" });
@@ -219,7 +272,7 @@ describe("TwitchWebIntegrityManager", () => {
             : Response.json({ data: { currentUser: { dropCampaigns: [] } } });
         }
         throw new Error(`Unexpected request ${path}`);
-      },
+      }),
     });
     expect(await manager.ensure()).toBe(true);
     expect(queries).toHaveLength(2);
@@ -236,7 +289,7 @@ describe("TwitchWebIntegrityManager", () => {
       authToken: "web-token",
       deviceId: "device-id",
       kasadaSessionCookie: "seed",
-      fetcher: async (input, init) => {
+      fetcher: withClientVersion(async (input, init) => {
         expect(init?.signal).toBeInstanceOf(AbortSignal);
         const path = new URL(input).pathname;
         if (path === "/oauth2/validate") return validation;
@@ -247,7 +300,7 @@ describe("TwitchWebIntegrityManager", () => {
           return Response.json({ token: "valid-token", expiration: Date.now() + 60_000 });
         if (path === "/gql") return Response.json({ data: { currentUser: { dropCampaigns: [] } } });
         throw new Error(`Unexpected request ${path}`);
-      },
+      }),
     });
     const aborted = manager.ensure({ signal: first.signal });
     const active = manager.ensure();
