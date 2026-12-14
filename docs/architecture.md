@@ -2930,8 +2930,11 @@ against.
 The account router (`src/accountRouting.ts`) joins the accounts' engines into the one snapshot the
 views expect. The app shows one account per platform at a time. Which one is
 `src/viewedAccount.ts`'s to say: the one the user chose there, or without a choice, or once that one is
-gone, the platform's first that farms, else its first, else its placeholder. An account that repeats
-another has no engine, so the one it repeats shows instead. The choice is of this client alone: it is
+gone, the one shown until now, else the platform's first that farms, else its first, else its
+placeholder. An account that repeats another has no engine, so the one it repeats shows instead. An
+account nobody chose stays on screen until it is gone, the chosen one is back or the user chooses, so
+a sign-in in another window moves nobody; the app remembers it for this visit and never stores it as
+a choice. The choice is of this client alone: it is
 kept in the UI preferences (`SELECTED_ACCOUNT_KEY`, `account` in the preferences document) in place of
 the platform, no other open window follows it, and it starts, stops and changes no farming. Only the
 user changes the stored choice. "The platform's account" below is the one shown. The router's `ROUTES`

@@ -13,32 +13,26 @@ type AccountChoice = Pick<AccountView, "id" | "platform">;
 
 export interface ViewedAccounts {
   // The account shown for each platform. Without a choice, or once the chosen
-  // one is gone: the platform's first that farms, else its first, else its
-  // placeholder. Whether it is on or its engine runs does not count, or pausing
-  // the account on screen would show another one.
+  // one is gone: the one shown before, else the platform's first that farms, else
+  // its first, else its placeholder. Whether it is on or its engine runs does not
+  // count, or pausing the account on screen would show another one.
   current(accounts: readonly AccountView[]): Partial<Record<Platform, AccountView>>;
   // The one of these that is on screen: that of the platform last chosen. When
-  // that platform has no account left, the first account there is.
+  // that platform has no account left, the first account there is, which then
+  // stays until it is gone too, or the chosen one is back.
   shown(accounts: readonly AccountView[]): AccountView | undefined;
   // Only this changes the stored choice. Falling back on another account does not.
   choose(account: AccountChoice): void;
   subscribe(listener: () => void): () => void;
 }
 
-function currentOf(
-  accounts: readonly AccountView[],
-  platform: Platform,
-  chosenId: string | undefined,
-): AccountView | undefined {
-  const own = accounts.filter((account) => account.platform === platform);
-  const chosen = own.find(({ id }) => id === chosenId);
-  // An account that repeats another has no engine to ask, and the other one is
-  // the same user.
-  const farming =
-    chosen?.repeats === undefined ? chosen : own.find(({ id }) => id === chosen.repeats);
-  if (farming && farming.repeats === undefined) return farming;
-  const recorded = own.filter(({ placeholder }) => !placeholder);
-  return recorded.find(({ repeats }) => repeats === undefined) ?? recorded[0] ?? own[0];
+// The account with this id, if it farms or another farms in its place. One that
+// repeats another has no engine to ask, and the other one is the same user.
+function farming(own: readonly AccountView[], id: string | undefined): AccountView | undefined {
+  const account = own.find((each) => each.id === id);
+  if (account?.repeats === undefined) return account;
+  const other = own.find((each) => each.id === account.repeats);
+  return other?.repeats === undefined ? other : undefined;
 }
 
 /** Reads the choice of an earlier visit, so that the first snapshot asked for is
@@ -51,6 +45,11 @@ export async function loadViewedAccounts(
   const chosen: Partial<Record<Platform, string>> = {};
   // The platform on screen, and the account chosen there.
   let last: { platform: Platform; id?: string } | undefined;
+  // What was shown last, so that an account signed in to in another window does
+  // not take the place of one the user is looking at. It is no choice of theirs,
+  // so it is not stored.
+  const kept: Partial<Record<Platform, string>> = {};
+  let keptPlatform: Platform | undefined;
   const listeners = new Set<() => void>();
 
   const stored = await store
@@ -70,7 +69,15 @@ export async function loadViewedAccounts(
   function current(list: readonly AccountView[]): Partial<Record<Platform, AccountView>> {
     return Object.fromEntries(
       PLATFORMS.flatMap((platform) => {
-        const account = currentOf(list, platform, chosen[platform]);
+        const own = list.filter((account) => account.platform === platform);
+        const recorded = own.filter(({ placeholder }) => !placeholder);
+        const account =
+          farming(own, chosen[platform])
+          ?? farming(recorded, kept[platform])
+          ?? recorded.find(({ repeats }) => repeats === undefined)
+          ?? recorded[0]
+          ?? own[0];
+        kept[platform] = account?.id;
         return account ? [[platform, account]] : [];
       }),
     );
@@ -80,17 +87,26 @@ export async function loadViewedAccounts(
     current,
     shown(list) {
       const byPlatform = current(list);
-      const own = last && byPlatform[last.platform];
+      const chosenOne = last && byPlatform[last.platform];
       // A placeholder is shown when the user picked it, not in place of an
       // account that is gone.
-      if (own && (!own.placeholder || own.id === last?.id)) return own;
-      const first = list.find(({ placeholder }) => !placeholder);
-      return (first && byPlatform[first.platform]) ?? own ?? byPlatform.twitch ?? byPlatform.kick;
+      if (chosenOne && chosenOne.id === last?.id) return chosenOne;
+      const real = (platform: Platform | undefined) => {
+        const account = platform && byPlatform[platform];
+        return account && !account.placeholder ? account : undefined;
+      };
+      const account =
+        real(keptPlatform)
+        ?? real(last?.platform)
+        ?? real(list.find(({ placeholder }) => !placeholder)?.platform);
+      keptPlatform = account?.platform;
+      return account ?? chosenOne ?? byPlatform.twitch ?? byPlatform.kick;
     },
     choose({ id, platform }) {
       if (last?.id === id) return;
       last = { platform, id };
       chosen[platform] = id;
+      keptPlatform = undefined;
       // Without storage the choice lasts for this visit.
       void store.setStorage({ [SELECTED_ACCOUNT_KEY]: id }).catch(() => {});
       for (const listener of [...listeners]) listener();

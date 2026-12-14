@@ -49,9 +49,10 @@ describe("the account shown for each platform", () => {
   });
 
   it("is the first that farms, whether or not it is on or runs", async () => {
-    const viewed = await loadViewedAccounts(memoryStore(), all);
+    const repeats = await loadViewedAccounts(memoryStore(), all);
     const repeating = account("twitch", { repeats: "twitch-2", running: false });
-    expect(ids(viewed.current([repeating, twitch2]))).toEqual({ twitch: "twitch-2" });
+    expect(ids(repeats.current([repeating, twitch2]))).toEqual({ twitch: "twitch-2" });
+    const viewed = await loadViewedAccounts(memoryStore(), all);
     // Pausing the account on screen, or a failed start, must not show another.
     for (const state of [{ enabled: false }, { running: false }])
       expect(ids(viewed.current([account("twitch", state), twitch2]))).toEqual({
@@ -119,6 +120,78 @@ describe("the account on screen", () => {
 
   it("is the first account when only that one has somebody signed in", async () => {
     const viewed = await loadViewedAccounts(memoryStore(), [noTwitch, kick]);
+    expect(viewed.shown([noTwitch, kick])).toBe(kick);
+  });
+});
+
+// Accounts come and go in other windows. Nothing there may move this one to an
+// account its user did not choose.
+describe("an account shown without being chosen", () => {
+  const twitch3 = account("twitch-3");
+
+  it("stays on screen when somebody signs in to the other platform", async () => {
+    const store = memoryStore();
+    const viewed = await loadViewedAccounts(store, [noTwitch, kick]);
+    expect(viewed.shown([noTwitch, kick])).toBe(kick);
+    expect(viewed.shown([twitch3, kick])).toBe(kick);
+    expect(store.setStorage).not.toHaveBeenCalled();
+    // Until it is gone.
+    expect(viewed.shown([twitch3, noKick])).toBe(twitch3);
+    expect(viewed.shown([twitch3, kick])).toBe(twitch3);
+  });
+
+  it.each([
+    ["the platform an earlier version stored", { [SELECTED_PLATFORM_KEY]: "twitch" }],
+    ["a stored account that is gone", { [SELECTED_ACCOUNT_KEY]: "twitch-2" }],
+  ])("stays in place of %s", async (_name, stored) => {
+    const store = memoryStore(stored);
+    const viewed = await loadViewedAccounts(store, [noTwitch, kick]);
+    viewed.shown([noTwitch, kick]);
+    expect(viewed.shown([twitch3, kick])).toBe(kick);
+    expect(store.values).toEqual(stored);
+  });
+
+  it("stays in place of a chosen one that went, until the user chooses", async () => {
+    const store = memoryStore();
+    const viewed = await loadViewedAccounts(store, all);
+    viewed.choose(twitch2);
+    expect(viewed.shown([noTwitch, kick])).toBe(kick);
+    expect(viewed.shown([twitch3, kick])).toBe(kick);
+    expect(store.values).toEqual({ [SELECTED_ACCOUNT_KEY]: "twitch-2" });
+    viewed.choose(twitch3);
+    expect(viewed.shown([twitch3, kick])).toBe(twitch3);
+  });
+
+  it("gives way to the chosen one when that is there again", async () => {
+    const viewed = await loadViewedAccounts(memoryStore(), all);
+    viewed.choose(twitch2);
+    viewed.shown([noTwitch, kick]);
+    expect(viewed.shown(all)).toBe(twitch2);
+  });
+
+  it("is not a choice the user made on the other platform before", async () => {
+    const viewed = await loadViewedAccounts(memoryStore(), all);
+    viewed.choose(kick);
+    viewed.shown(all);
+    // What they choose now repeats another account, which shows in its place.
+    viewed.choose(twitch2);
+    const repeating = { ...twitch2, repeats: "twitch", running: false };
+    expect(viewed.shown([twitch, repeating, kick])).toBe(twitch);
+  });
+
+  it("stays its platform's when an account before it starts to farm", async () => {
+    const viewed = await loadViewedAccounts(memoryStore(), all);
+    const repeating = account("twitch", { repeats: "twitch-2", running: false });
+    expect(ids(viewed.current([repeating, twitch2]))).toEqual({ twitch: "twitch-2" });
+    // Somebody else signed in to that one in another window.
+    expect(ids(viewed.current([twitch, twitch2]))).toEqual({ twitch: "twitch-2" });
+    expect(viewed.shown([twitch, twitch2])).toBe(twitch2);
+    expect(ids(viewed.current([twitch]))).toEqual({ twitch: "twitch" });
+  });
+
+  it("gives way when it was a platform nobody had signed in to", async () => {
+    const viewed = await loadViewedAccounts(memoryStore(), [noTwitch, noKick]);
+    expect(viewed.shown([noTwitch, noKick])).toBe(noTwitch);
     expect(viewed.shown([noTwitch, kick])).toBe(kick);
   });
 });
