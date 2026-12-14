@@ -262,6 +262,7 @@ function BrowserLogin({
   const windowSignedIn = useCallback(
     async (login: string | undefined, environmentOverride: boolean) => {
       const before = api.latest();
+      const finish = finishWindow.current ?? onDone;
       await api.accounts().catch(() => {});
       const ofTwitch = api
         .latest()
@@ -272,7 +273,7 @@ function BrowserLogin({
         ?? ofTwitch.at(-1);
       if (!account) return;
       const known = before.some(({ id, placeholder }) => id === account.id && !placeholder);
-      (finishWindow.current ?? onDone)(
+      finish(
         {
           platform: "twitch",
           accountId: account.id,
