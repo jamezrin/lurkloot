@@ -233,6 +233,18 @@ describe("adding an account", () => {
     expect(tokens()).toEqual({ twitch: "twitch-old", "twitch-2": "new" });
   });
 
+  it("prepares another id when the one it prepared was added and removed meanwhile", async () => {
+    const result = await save(ADD, OWL, {
+      prepare: async (id) => {
+        if (id !== "twitch") return;
+        has("twitch", FOX);
+        removeAccount(dir, "twitch");
+      },
+    });
+    expect(result).toMatchObject({ accountId: "twitch-2", outcome: "added" });
+    expect(tokens()).toEqual({ "twitch-2": "new" });
+  });
+
   it("saves nothing when it cannot be prepared", async () => {
     const discard = vi.fn(async () => {});
     const prepare = async () => {
@@ -292,6 +304,14 @@ describe("a sign-in that names no account", () => {
       accountId: "twitch",
       outcome: "refreshed",
     });
+  });
+
+  it("never replaces another user's stored sign-in under an SA_* variable", async () => {
+    const env = { SA_TWITCH_AUTH_TOKEN: "env" };
+    has("twitch", FOX);
+    expect(await save(MATCH, OWL, { env })).toMatchObject({ accountId: "twitch-2" });
+    expect(tokens().twitch).toBe("twitch-old");
+    await refuses(() => save(account("twitch"), OWL, { env }), { reason: "other_user" });
   });
 
   it("is decided again when the accounts change before it is saved", async () => {

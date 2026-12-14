@@ -136,8 +136,16 @@ export async function saveSignIn(options: SignInOptions): Promise<SignInResult> 
   if (target.kind === "account") findAccount(before, platform, target.id);
 
   const user = options.user ?? (await askWhoSignedIn(options));
+  // An SA_* variable may sign in somebody else than the stored user, so adding
+  // that user gives them an account of their own. Anything else may replace the
+  // stored sign-in, so it goes by whose that is.
   const choose = (known: readonly Account[]) =>
-    chooseAccount(withoutSuppliedUsers(known, env), platform, target, user);
+    chooseAccount(
+      target.kind === "add" ? withoutSuppliedUsers(known, env) : known,
+      platform,
+      target,
+      user,
+    );
   for (;;) {
     // Read again, also under the lock: another process may have changed the
     // accounts since.
