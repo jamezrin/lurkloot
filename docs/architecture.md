@@ -2494,7 +2494,9 @@ platform's account altogether. The page opens on the account, or on the scope th
 has the group it was opened for, the account first. The choice lives in the view,
 which mounts anew with each visit, so it is never stored. A search covers both
 scopes, with one card per group and scope, each labelled with whose settings it
-holds. Twitch Extensions are drawn outside the registry and follow the account that
+holds. The switch then shows neither as chosen, and picking one leaves the search.
+A description that lists a whole section or group is left out where the scope has
+only part of it. Twitch Extensions are drawn outside the registry and follow the account that
 owns them (`accountSettingOwner`). A row that edits both platforms at once, such as
 Forget excluded campaigns, must keep to `accountPlatform` when the registry has one.
 Other hosts get the whole registry on one page, with no switch and no labels.

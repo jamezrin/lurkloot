@@ -363,4 +363,19 @@ describe("the scope of each settings entry", () => {
     expect(groups).not.toContain("general.drops");
     expect(groups).toContain("twitch.advanced");
   });
+
+  it("drops a group's description where the scope has only part of the group", () => {
+    const { sections } = editable();
+    const described = (scope: "account" | "all", platform: "twitch" | "kick") =>
+      settingsInScope(sections, scope, platform).flatMap(({ groups }) =>
+        groups.filter(({ description }) => description).map(({ id }) => id),
+      );
+    for (const scope of ["account", "all"] as const) {
+      expect(described(scope, "twitch")).not.toContain("twitch.advanced");
+      expect(described(scope, "twitch")).not.toContain("general.advanced");
+    }
+    // A group that one scope has whole keeps it.
+    expect(described("all", "twitch")).toContain("general.notifications");
+    expect(described("account", "kick")).toContain("general.drops");
+  });
 });

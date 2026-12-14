@@ -45,6 +45,11 @@ const shows = (container: Element, key: string) =>
   container.querySelector("[data-scroll-panel]")!.textContent!.includes(text(key));
 const open = (container: Element, view = "settings") =>
   click(container.querySelector(`button[data-view="${view}"]`));
+const panel = (container: Element) => container.querySelector<HTMLElement>("[data-scroll-panel]")!;
+const pressed = (container: Element) =>
+  [...container.querySelectorAll("[data-settings-scope]")].map((each) =>
+    each.getAttribute("aria-pressed"),
+  );
 const autoClaim = (container: Element) =>
   container
     .querySelector(`[role="switch"][aria-label="${text("autoClaimTitle")}"]`)
@@ -162,13 +167,66 @@ describe("whose settings the Settings page edits", () => {
     expect(cards(container)).toEqual([["Kick", "Kick"]]);
   });
 
-  it("leaves the search for the scope picked during it", async () => {
+  it("leaves the search for the scope picked during it, either one", async () => {
     const { container } = await mountApp();
     await open(container);
     await search(container, "deadline");
+    // The results are of both scopes, so neither is the one shown.
+    expect(pressed(container)).toEqual(["false", "false"]);
     await click(option(container, "all"));
+    expect(shownScope(container)).toBe("all");
     expect(hint(container)).toBe(text("settingsScopeAllHint"));
     expect(shows(container, "schedulerIntervalTitle")).toBe(true);
+
+    // Also the scope the page had before the search.
+    await search(container, "deadline");
+    await click(option(container, "all"));
+    expect(pressed(container)).toEqual(["false", "true"]);
+    expect(hint(container)).toBe(text("settingsScopeAllHint"));
+    expect(container.querySelector<HTMLInputElement>("[data-view-toolbar] input")!.value).toBe("");
+  });
+
+  it("mounts the whole list after a switch", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    for (const [scope, last] of [
+      ["all", "schedulerIntervalTitle"],
+      ["account", "deadlineSafetyMarginTitle"],
+    ] as const) {
+      await click(option(container, scope));
+      await vi.waitFor(() => expect(section(container, "general.advanced")).not.toBeNull());
+      expect(shows(container, last)).toBe(true);
+      expect(section(container, "about")).not.toBeNull();
+    }
+  });
+
+  it("starts a picked scope at its top", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    panel(container).scrollTop = 300;
+    await click(option(container, "account"));
+    expect(panel(container).scrollTop).toBe(300);
+    await click(option(container, "all"));
+    expect(panel(container).scrollTop).toBe(0);
+  });
+
+  it("gives the switch its room back once a scope is picked", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    const input = container.querySelector<HTMLInputElement>("[data-view-toolbar] input")!;
+    const narrow = () => input.closest("[data-settings-search]")!.className.includes("min-w-11");
+    expect(narrow()).toBe(true);
+    await act(async () => input.focus());
+    expect(narrow()).toBe(false);
+    // Leaving the box does not: that would move the switch from under a click.
+    await act(async () => input.blur());
+    expect(narrow()).toBe(false);
+    await click(option(container, "all"));
+    expect(narrow()).toBe(true);
+    for (const scope of ["account", "all"] as const) {
+      const label = option(container, scope);
+      expect(label.querySelector("[title]")?.getAttribute("title")).toBe(label.textContent);
+    }
   });
 
   it("works by keyboard", async () => {
@@ -238,7 +296,7 @@ describe("opening Settings on a group", () => {
 
   function render(focusGroupId?: string, platform: "twitch" | "kick" = "twitch"): Element {
     if (!root) {
-      document.body.innerHTML = '<div id="root"></div>';
+      document.body.innerHTML = '<div data-scroll-panel><div id="root"></div></div>';
       root = createRoot(document.getElementById("root")!);
     }
     act(() =>
@@ -272,6 +330,15 @@ describe("opening Settings on a group", () => {
       act(() => root?.unmount());
       root = undefined;
     }
+  });
+
+  it("leaves the scrolling to the link, which may change the scope", async () => {
+    const container = render("general.drops");
+    const scroller = container.closest<HTMLElement>("[data-scroll-panel]")!;
+    scroller.scrollTop = 300;
+    render("general.notifications");
+    expect(shownScope(container)).toBe("all");
+    expect(scroller.scrollTop).toBe(300);
   });
 
   it("follows a later link, and keeps the user's own choice until then", async () => {

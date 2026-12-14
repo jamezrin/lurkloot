@@ -37,9 +37,10 @@ export interface SegmentedOption<T extends string> {
 
 /** A single-choice row of pressed buttons — the queue facets, the Games mode,
  * the Completed tabs — on Base UI's ToggleGroup, which adds arrow-key movement
- * between the options. One option is always pressed: pressing the current one
- * again is ignored rather than leaving the group empty. `itemAttribute` names a
- * data- attribute each option carries with its value. */
+ * between the options. Pressing the current one again is ignored rather than
+ * leaving the group empty. Without a value no option is pressed, and pressing
+ * any of them is a pick. `itemAttribute` names a data- attribute each option
+ * carries with its value. */
 export function Segmented<T extends string>({
   label,
   value,
@@ -49,7 +50,7 @@ export function Segmented<T extends string>({
   attributes,
 }: {
   label: string;
-  value: T;
+  value: T | undefined;
   options: Array<SegmentedOption<T>>;
   onChange(value: T): void;
   itemAttribute?: string;
@@ -61,7 +62,7 @@ export function Segmented<T extends string>({
     <ToggleGroup
       {...attributes}
       aria-label={label}
-      value={[value]}
+      value={value === undefined ? [] : [value]}
       onValueChange={(next) => {
         const picked = next[0] as T | undefined;
         if (picked && picked !== value) onChange(picked);
@@ -81,7 +82,7 @@ export function Segmented<T extends string>({
             "px-2.5 py-0.5 text-meta",
             // The huge factor leaves the others whole until this one is at its
             // minimum: a smaller one takes a fraction of a pixel, and an ellipsis.
-            shrinks && (option.shrink ? "min-w-12 shrink-[99999]" : "min-w-0"),
+            shrinks && (option.shrink ? "min-w-12 shrink-[99999]" : "min-w-23"),
             shrinks && "truncate",
             SEGMENT_OPTION_CLASS,
           )}

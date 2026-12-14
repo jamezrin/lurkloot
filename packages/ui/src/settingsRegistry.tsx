@@ -1085,19 +1085,25 @@ export function settingsInScope(
   platform: Platform,
 ): SettingsSectionDef[] {
   const shown = (entry: SettingsEntryDef) => entry.scope === scope;
+  // A description lists what the whole section or group holds, so it goes when
+  // any of that does.
+  const describedWhole = (description: string | undefined, whole: boolean) =>
+    whole && description ? { description } : {};
   return sections
     .filter((section) => scope === "all" || section.id === "general" || section.id === platform)
     .map(({ description, ...section }) => {
       const rows = section.rows.filter(shown);
       const groups = section.groups
-        .map((group) => ({ ...group, entries: group.entries.filter(shown) }))
+        .map(({ description: groupDescription, ...group }) => ({
+          ...group,
+          entries: group.entries.filter(shown),
+          ...describedWhole(groupDescription, group.entries.every(shown)),
+        }))
         .filter((group) => group.entries.length > 0);
-      // The description lists what the whole section holds, so it goes when
-      // any of that does.
       const whole =
         rows.length === section.rows.length
         && section.groups.every(({ entries }) => entries.every(shown));
-      return { ...section, rows, groups, ...(whole && description ? { description } : {}) };
+      return { ...section, rows, groups, ...describedWhole(description, whole) };
     })
     .filter((section) => section.rows.length + section.groups.length > 0);
 }

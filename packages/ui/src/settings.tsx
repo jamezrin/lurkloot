@@ -116,8 +116,8 @@ export function SettingsView({
     ? onExtensionEnabledChange
     : undefined;
   const [searchInput, setQuery] = useState("");
-  // Stays set once the box had the focus: narrowing it again as the focus
-  // leaves would move the switch beside it away from the click that did it.
+  // Stays set once the box had the focus, until a scope is picked: narrowing it
+  // as the focus leaves would move the switch beside it away from that click.
   const [searchUsed, setSearchUsed] = useState(false);
   // The box answers every keystroke at once; the filtered list follows as
   // deferred work, since swapping between the full list and the results
@@ -251,6 +251,14 @@ export function SettingsView({
     });
   }
   const { scope } = shown;
+  function pickScope(next: ShownScope): void {
+    setShown({ focusGroupId, scope: next });
+    setQuery("");
+    setSearchUsed(false);
+    // Another page starts at its top. A link scrolls to its own group.
+    const panel = rootRef.current?.closest("[data-scroll-panel]");
+    if (panel) panel.scrollTop = 0;
+  }
   const searching = query.trim().length > 0;
   // What the page draws, filtered: the scope shown, or every scope in a
   // search. Without accounts there is one list, of no scope.
@@ -333,11 +341,12 @@ export function SettingsView({
   // An account is its username, or its platform until the sign-in check knows it.
   const accountPlatformName = accountPlatform ? PLATFORMS[accountPlatform].label : "";
   const accountName = viewedAccount?.login ?? accountPlatformName;
-  // Cut at its end in either text direction, hence <bdi>. The padding keeps
-  // letters that hang below the line from being cut off with it.
-  const accountLabel = (maxWidth: string) => (
-    <bdi className={cn("-my-1 block truncate py-1", maxWidth)} title={viewedAccount?.login}>
-      {accountName}
+  // Cut at its end in either text direction, hence <bdi>, with the whole of it
+  // in the tooltip. The padding keeps letters that hang below the line from
+  // being cut off with it.
+  const cutLabel = (label: string, maxWidth: string) => (
+    <bdi className={cn("-my-1 block truncate py-1", maxWidth)} title={label}>
+      {label}
     </bdi>
   );
   // Whose settings a search result card holds. A long username has to fit the
@@ -346,7 +355,7 @@ export function SettingsView({
     return (
       <span data-settings-scope-badge className="inline-flex">
         <Pill tone="outline">
-          {of === "all" ? t("settingsScopeAll") : accountLabel("max-w-24")}
+          {of === "all" ? t("settingsScopeAll") : cutLabel(accountName, "max-w-24")}
         </Pill>
       </span>
     );
@@ -404,22 +413,20 @@ export function SettingsView({
           <div className="flex w-40 min-w-0 grow items-center gap-2">
             <Segmented<ShownScope>
               label={t("settingsScopeLabel")}
-              value={scope}
+              // A search lists both scopes, so neither is the one shown.
+              value={searchInput.trim() ? undefined : scope}
               options={[
-                { value: "account", label: accountLabel("max-w-40"), shrink: true },
-                { value: "all", label: t("settingsScopeAll") },
+                { value: "account", label: cutLabel(accountName, "max-w-40"), shrink: true },
+                { value: "all", label: cutLabel(t("settingsScopeAll"), "max-w-full") },
               ]}
               itemAttribute="data-settings-scope"
-              onChange={(next) => {
-                setShown({ focusGroupId, scope: next });
-                // A search lists both scopes, so a pick leaves it.
-                setQuery("");
-              }}
+              onChange={pickScope}
             />
             <div
+              data-settings-search
               className={cn(
                 "ms-auto max-w-[16rem] flex-[1_1_0%]",
-                searchUsed ? "min-w-28" : "min-w-11",
+                searchUsed ? "min-w-22" : "min-w-11",
               )}
               onFocus={() => setSearchUsed(true)}
             >

@@ -69,6 +69,29 @@ describe("Segmented", () => {
   });
 });
 
+describe("Segmented without a value", () => {
+  it("presses no option, keeps one in the tab order and reports any pick", () => {
+    const onChange = vi.fn();
+    const container = mount(
+      <Segmented
+        label="Show"
+        value={undefined}
+        options={[
+          { value: "all", label: "All" },
+          { value: "drops", label: "Drops" },
+        ]}
+        onChange={onChange}
+        itemAttribute="data-facet"
+      />,
+    );
+    const items = [...container.querySelectorAll<HTMLButtonElement>("[data-facet]")];
+    expect(items.map((item) => item.getAttribute("aria-pressed"))).toEqual(["false", "false"]);
+    expect(items.filter(({ tabIndex }) => tabIndex === 0)).toHaveLength(1);
+    for (const item of items) act(() => item.click());
+    expect(onChange.mock.calls).toEqual([["all"], ["drops"]]);
+  });
+});
+
 describe("Checkbox", () => {
   it("is a real checkbox that reports the next state", () => {
     const onChange = vi.fn();
