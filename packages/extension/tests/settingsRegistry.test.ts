@@ -13,7 +13,9 @@ import {
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
 import { DEFAULT_HOST_CAPABILITIES } from "../../ui/src/hostCapabilities";
+import type { PopupHostSettingsGroup } from "../../ui/src/hostSettings";
 import { buildSettingsRegistry } from "../../ui/src/settingsRegistry";
+import { filterSettingsTree } from "../../ui/src/settingsSearch";
 
 const englishPath = createRequire(import.meta.url).resolve("@lurkloot/locales/messages/en.json");
 const english = JSON.parse(readFileSync(englishPath, "utf8")) as Record<
@@ -155,6 +157,7 @@ describe("settings registry", () => {
         "general.drops.autoClaim",
         "general.drops.skipUnfinishable",
         "general.drops.preferKnownChannels",
+        "general.drops.completedByRewardFilter",
         "general.drops.forgetExcluded",
         "general.farmingTabs.tabless",
         "general.farmingTabs.autoClose",
@@ -242,5 +245,75 @@ describe("notification channels in the settings registry", () => {
     const channelEntries = NOTIFICATION_CHANNEL_IDS.map((id) => `general.notifications.${id}`);
     expect(ids(true)).toEqual(expect.arrayContaining(channelEntries));
     expect(ids(false)).not.toEqual(expect.arrayContaining([channelEntries[0]]));
+  });
+});
+
+describe("a host's own settings groups", () => {
+  const hostGroup: PopupHostSettingsGroup = {
+    id: "general.hostOwn",
+    titleKey: "appWebSignInTitle",
+    descriptionKey: "appSignInSettingsDescription",
+    entries: [
+      {
+        id: "general.hostOwn.method",
+        titleKey: "appSignInMethodTitle",
+        descriptionKey: "appSignInMethodDescription",
+        searchKeys: ["appSignInMethodToken"],
+        render: () => null,
+      },
+      {
+        id: "general.hostOwn.signOut",
+        titleKey: "appSignOutTitle",
+        descriptionKey: "appSignOutDescription",
+        render: () => null,
+      },
+    ],
+  };
+  const english = (key: string) => {
+    const entry = (
+      JSON.parse(readFileSync(englishPath, "utf8")) as Record<string, { message: string }>
+    )[key];
+    return entry?.message ?? key;
+  };
+  const withHost = (t: (key: string) => string = (key) => key) =>
+    buildSettingsRegistry({
+      t,
+      settings: DEFAULT_SETTINGS,
+      onSettingsChange: async () => undefined,
+      suggestions: { twitch: [], kick: [] },
+      onSearchCategories: async () => [],
+      hostGroups: [hostGroup],
+    });
+
+  it("leaves the tree as it is for a host that adds none", () => {
+    const groups = registry()[0]!.groups.map((group) => group.id);
+    expect(groups).not.toContain("general.hostOwn");
+  });
+
+  it("puts them after Appearance with their description translated", () => {
+    const general = withHost()[0]!;
+    expect(general.groups.slice(0, 2).map((group) => group.id)).toEqual([
+      "general.appearance",
+      "general.hostOwn",
+    ]);
+    const group = general.groups[1]!;
+    expect(group.description).toBe("appSignInSettingsDescription");
+    expect(group.entries.map((entry) => entry.id)).toEqual([
+      "general.hostOwn.method",
+      "general.hostOwn.signOut",
+    ]);
+  });
+
+  it("lets search find their entries by title and by their search keys", () => {
+    for (const query of ["Sign-in method", "Access token"]) {
+      const found = filterSettingsTree(withHost(english), {
+        t: english,
+        query,
+        showAdvanced: true,
+      }).flatMap((section) =>
+        section.groups.flatMap((group) => group.entries.map((entry) => entry.id)),
+      );
+      expect(found, query).toContain("general.hostOwn.method");
+    }
   });
 });

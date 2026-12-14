@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Visionnage en pause. Activez le bouton pour reprendre le farm de drops."
   },
+  "platformSwitchTitle": {
+    "message": "Afficher le sélecteur Twitch et Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Garde aussi le sélecteur entre Twitch et Kick en haut de la barre latérale, en plus du menu du compte."
+  },
   "hideTipsTitle": {
     "message": "Masquer les astuces"
   },
@@ -420,7 +426,7 @@
     "message": "Extensions Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Certains jeux distribuent des récompenses via les extensions Twitch, comme NoPixel. Activez chacune pour farmer aussi ces récompenses."
+    "message": "Certains jeux distribuent des récompenses via les extensions Twitch, comme NoPixel. Activez les fournisseurs dans Paramètres → Extensions Twitch. Seules celles que vous activez restent dans la barre latérale."
   },
   "tourKickProgressTitle": {
     "message": "Votre niveau Kick"
@@ -608,6 +614,12 @@
   "watchToGo": {
     "message": "$1 à regarder"
   },
+  "estimatedCompletion": {
+    "message": "Achèvement est. $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Moment où le temps de visionnage restant sera épuisé si le visionnage se poursuit sans pause. Mis à jour à chaque changement du temps de visionnage restant."
+  },
   "left": {
     "message": "Restant"
   },
@@ -782,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "Lorsqu’un drop est disponible sur plusieurs chaînes, choisit une chaîne que vous suivez ou qui figure dans votre Liste de visionnage plutôt qu’une chaîne inconnue."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Terminer les campagnes selon les Récompenses à farmer"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Affiche une campagne dans Terminées dès que vous avez toutes les récompenses incluses dans vos choix de Récompenses à farmer, même si elle comporte d'autres récompenses que vous ne farmez pas. Le farm n'est pas affecté."
+  },
   "farmingTabsDescription": {
     "message": "Contrôles du farm avec onglets vidéo. Les contrôles propres aux onglets sont désactivés en mode sans onglet basse consommation."
   },
@@ -864,10 +882,10 @@
     "message": "Avancé et compatibilité"
   },
   "twitchSectionDescription": {
-    "message": "Priorité des sources, points de chaîne, catégories, chaînes exclues et compatibilité Twitch."
+    "message": "Priorité des sources, points de chaîne, catégories, chaînes bloquées et compatibilité Twitch."
   },
   "kickSectionDescription": {
-    "message": "Priorité des sources, défis quotidiens, catégories, chaînes exclues et compatibilité Kick."
+    "message": "Priorité des sources, défis quotidiens, catégories, chaînes bloquées et compatibilité Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Disponibilité des campagnes, ainsi que les transports de battement et d'inventaire utilisés par Lurkloot. Ne les modifiez que si Twitch cesse de fonctionner."
@@ -1041,16 +1059,16 @@
     "message": "Réclame la récompense du défi quotidien de Kick une fois l’objectif de temps de visionnage atteint."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Chaînes exclues"
+    "message": "Chaînes bloquées"
   },
   "excludedChannelsTitle": {
-    "message": "Chaînes de drops exclues"
+    "message": "Chaînes bloquées"
   },
   "excludedChannelsDescription": {
-    "message": "Le farm de campagnes ignorera ces streamers."
+    "message": "Lurkloot ne regarde jamais ces chaînes, ni pour les drops ni pour autre chose, elles ne reçoivent donc aucune de vos vues. Un stream que vous ouvrez vous-même se lance toujours."
   },
   "excludedChannelsEmpty": {
-    "message": "Aucune chaîne de drops exclue."
+    "message": "Aucune chaîne bloquée."
   },
   "settingsGroupCategories": {
     "message": "Catégories"
@@ -1713,7 +1731,7 @@
     "message": "la campagne n’est plus éligible"
   },
   "activityReasonChannelExcluded": {
-    "message": "la chaîne est exclue"
+    "message": "la chaîne est bloquée"
   },
   "activityReasonChannelOffline": {
     "message": "la chaîne est passée hors ligne"
@@ -2345,6 +2363,12 @@
   "watchlistOrderHint": {
     "message": "la première chaîne en direct est regardée"
   },
+  "blockedChannel": {
+    "message": "Bloquée"
+  },
+  "blockedChannelHint": {
+    "message": "Dans vos chaînes bloquées, donc Lurkloot ne la regarde jamais."
+  },
   "watchlistStreakToggle": {
     "message": "Garder la série de visionnage active sur $1"
   },
@@ -2398,6 +2422,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "Ajouter des chaînes"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "Uniquement les chaînes suivies"
+  },
+  "watchStreaksSort": {
+    "message": "Trier les séries"
+  },
+  "watchStreaksSortDue": {
+    "message": "En attente d’abord"
+  },
+  "watchStreaksSortCount": {
+    "message": "Série la plus longue"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Vous ne suivez aucune de ces chaînes."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot ne peut pas déterminer si vous suivez certaines de ces chaînes, elles sont donc masquées. Décochez « Uniquement les chaînes suivies » pour les afficher."
   },
   "watchStreakCount": {
     "message": "Série Twitch : $1"
@@ -2788,6 +2830,126 @@
   },
   "appTokenSubmit": {
     "message": "Continuer"
+  },
+  "appSignInTitle": {
+    "message": "Connexion à Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Saisissez le mot de passe de ce Lurkloot. Ce navigateur reste connecté jusqu’à ce que vous vous déconnectiez."
+  },
+  "appPasswordLabel": {
+    "message": "Mot de passe"
+  },
+  "appSignInSubmit": {
+    "message": "Se connecter"
+  },
+  "appSignInWrongPassword": {
+    "message": "Ce mot de passe n’est pas correct."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Trop de mots de passe incorrects. Réessayez dans $1 secondes."
+  },
+  "appSignInUseToken": {
+    "message": "Utiliser plutôt le jeton d’accès"
+  },
+  "appSignInUsePassword": {
+    "message": "Se connecter avec le mot de passe"
+  },
+  "appSetupTitle": {
+    "message": "Créer un mot de passe"
+  },
+  "appSetupBody": {
+    "message": "Collez le jeton d’accès une fois (LURKLOOT_SERVE_TOKEN dans .env) et choisissez un mot de passe. Ensuite, cette page demandera le mot de passe, et ce navigateur restera connecté."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nouveau mot de passe"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Répétez le mot de passe"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Mot de passe actuel"
+  },
+  "appPasswordLength": {
+    "message": "Utilisez de $1 à $2 caractères."
+  },
+  "appPasswordMismatch": {
+    "message": "Les deux mots de passe ne sont pas identiques."
+  },
+  "appSetupSubmit": {
+    "message": "Créer le mot de passe"
+  },
+  "appWebSignInTitle": {
+    "message": "Connexion à cette page"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Modifier le mot de passe"
+  },
+  "appPasswordChanged": {
+    "message": "Mot de passe modifié. Tous les autres navigateurs sont déconnectés."
+  },
+  "appPasswordCreated": {
+    "message": "Mot de passe créé. Connectez-vous avec lui désormais."
+  },
+  "appWebSignOut": {
+    "message": "Se déconnecter"
+  },
+  "appChooseTitle": {
+    "message": "Comment souhaitez-vous vous connecter ?"
+  },
+  "appChooseBody": {
+    "message": "Choisissez une fois pour ce Lurkloot. Vous pourrez le modifier plus tard dans Paramètres."
+  },
+  "appChoosePassword": {
+    "message": "Créer un mot de passe pour la connexion"
+  },
+  "appChoosePasswordHint": {
+    "message": "Collez le jeton d’accès une fois, puis connectez-vous avec un mot de passe. Chaque navigateur reste connecté jusqu’à ce qu’il se déconnecte."
+  },
+  "appChooseToken": {
+    "message": "Utiliser le jeton d’accès pour la connexion"
+  },
+  "appChooseTokenHint": {
+    "message": "Collez le jeton d’accès dans chaque nouvel onglet, comme avant."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Comment les navigateurs accèdent à cette page. Le jeton d’accès, LURKLOOT_SERVE_TOKEN dans .env, fonctionne toujours aussi."
+  },
+  "appSignInMethodTitle": {
+    "message": "Méthode de connexion"
+  },
+  "appSignInMethodDescription": {
+    "message": "Avec un mot de passe, chaque navigateur se connecte une fois et reste connecté. Avec le jeton d’accès, chaque nouvel onglet le demande."
+  },
+  "appSignInMethodPassword": {
+    "message": "Mot de passe"
+  },
+  "appSignInMethodToken": {
+    "message": "Jeton d’accès"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Choisissez un mot de passe. Ce navigateur reste connecté, et les autres navigateurs se connectent une fois avec celui-ci."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Cela supprime le mot de passe et déconnecte tous les navigateurs. La page demande ensuite le jeton d’accès, LURKLOOT_SERVE_TOKEN dans .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Passer au jeton d’accès"
+  },
+  "appSignInCancel": {
+    "message": "Annuler"
+  },
+  "appChangePasswordTitle": {
+    "message": "Modifier le mot de passe"
+  },
+  "appChangePasswordDescription": {
+    "message": "La modification déconnecte tous les autres navigateurs. Connecté avec le jeton d’accès ? Laissez le mot de passe actuel vide."
+  },
+  "appSignOutTitle": {
+    "message": "Se déconnecter de ce navigateur"
+  },
+  "appSignOutDescription": {
+    "message": "La page demande à nouveau le mot de passe ou le jeton d’accès."
   },
   "watchPauseTitle": {
     "message": "Pause quotidienne du visionnage"

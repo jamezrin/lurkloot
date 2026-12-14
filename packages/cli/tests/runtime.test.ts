@@ -349,10 +349,11 @@ describe("CLI campaign status reporting", () => {
     });
     const marks = ["arc-raiders-summer:duffel", "arc-raiders-summer:combo"];
 
+    // Marking the subscription makes the Combo Crate a watch tier, ahead of the pure subscription.
     expect(formatDiscoveredCampaign(campaign, marks)).toEqual([
       "• ARC Raiders Summer Drops",
-      "  ◦ Purple Duffel Bag — subscription marked",
       "  ◦ Combo Crate — requires 60 minutes watched (subscription marked); progress 15/60 minutes",
+      "  ◦ Purple Duffel Bag — subscription marked",
     ]);
     expect([...subscriptionWaitKeys([applySubscriptionMarks(campaign, marks)])]).toEqual([]);
   });

@@ -51,7 +51,7 @@ what worked and what did not. Any one of these helps:
 - signing in to Twitch, and to Kick;
 - farming a drop with the window closed, and seeing it claimed;
 - turning on *Launch at startup*, restarting the Mac, and finding Lurkloot in the menu bar with
-  no window open;
+  no window open and no Dock icon;
 - quitting with Cmd+Q and opening it again, with your sign-ins and settings still there;
 - an overnight run, including while the Mac sleeps;
 - an update, choosing *Update ready: restart to install* and keeping your sign-ins.

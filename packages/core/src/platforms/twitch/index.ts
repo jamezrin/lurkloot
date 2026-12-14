@@ -89,8 +89,14 @@ import {
   type TwitchRewardGroupSelf,
 } from "./rewardCampaigns";
 import {
+  parseTwitchWatchStreakFollows,
   parseTwitchWatchStreaks,
+  type TwitchWatchStreakFollowsData,
   type TwitchWatchStreaksData,
+  WATCH_STREAK_FOLLOWS_BATCH,
+  WATCH_STREAK_FOLLOWS_MAX,
+  WATCH_STREAK_FOLLOWS_OPERATION,
+  WATCH_STREAK_FOLLOWS_QUERY,
   WATCH_STREAKS_OPERATION,
   WATCH_STREAKS_QUERY,
 } from "./watchStreaks";
@@ -264,6 +270,7 @@ const STREAM_INFO_QUERY = `query StreamInfo($channel: String!) {
   user(login: $channel) {
     id
     displayName
+    profileImageURL(width: 70)
     stream { id type viewersCount game { id name } }
   }
 }`;
@@ -572,6 +579,7 @@ interface TwitchStreamInfoData {
   user?: {
     id?: string;
     displayName?: string;
+    profileImageURL?: string;
     stream?: {
       id?: string;
       type?: string;
@@ -2741,8 +2749,36 @@ export class TwitchAdapter implements PlatformAdapter {
     limits: { creditedChannels: 2, confirmAfterEvents: 4 },
     read: (options) => this.readWatchStreaks(options),
     findStreams: (logins, options) => this.findStreakStreams(logins, options),
+    findFollows: (channelIds, options) => this.findStreakFollows(channelIds, options),
     sendEvent: (entry, accountId, options) => this.sendStreakWatchEvent(entry, accountId, options),
   };
+
+  // Plain attempts, like the list: a rejection only leaves follows unknown.
+  private async findStreakFollows(
+    channelIds: readonly string[],
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<Map<string, boolean>> {
+    const ids = channelIds.slice(0, WATCH_STREAK_FOLLOWS_MAX);
+    const batches: string[][] = [];
+    for (let start = 0; start < ids.length; start += WATCH_STREAK_FOLLOWS_BATCH)
+      batches.push(ids.slice(start, start + WATCH_STREAK_FOLLOWS_BATCH));
+    const answers = await Promise.all(
+      batches.map((batch) =>
+        this.gql<TwitchWatchStreakFollowsData>(
+          WATCH_STREAK_FOLLOWS_OPERATION,
+          "",
+          { ids: batch },
+          WATCH_STREAK_FOLLOWS_QUERY,
+          undefined,
+          this.emit,
+          signal,
+        ),
+      ),
+    );
+    return new Map(
+      answers.flatMap((answer) => [...parseTwitchWatchStreakFollows(answer.data?.users)]),
+    );
+  }
 
   private async findStreakStreams(
     logins: readonly string[],
@@ -3477,6 +3513,8 @@ export class TwitchAdapter implements PlatformAdapter {
         candidate: {
           ...candidate,
           displayName: response.data.user.displayName ?? candidate.displayName,
+          profileImageUrl:
+            safeHttpsUrl(response.data.user.profileImageURL) ?? candidate.profileImageUrl,
           categoryId: categoryId ?? candidate.categoryId,
           categoryName: stream?.game?.name ?? candidate.categoryName,
           viewerCount: stream?.viewersCount ?? candidate.viewerCount,
@@ -3553,6 +3591,8 @@ export class TwitchAdapter implements PlatformAdapter {
         candidate: {
           ...channel,
           displayName: response.data?.user?.displayName ?? channel.displayName,
+          profileImageUrl:
+            safeHttpsUrl(response.data?.user?.profileImageURL) ?? channel.profileImageUrl,
           categoryId: actualCategoryId ?? channel.categoryId,
           categoryName: stream?.game?.name ?? channel.categoryName,
           viewerCount: stream?.viewersCount ?? channel.viewerCount,

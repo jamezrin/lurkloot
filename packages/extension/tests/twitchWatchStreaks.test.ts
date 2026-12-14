@@ -1,6 +1,9 @@
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { parseTwitchWatchStreaks } from "@lurkloot/core/twitch/watchStreaks";
+import {
+  parseTwitchWatchStreakFollows,
+  parseTwitchWatchStreaks,
+} from "@lurkloot/core/twitch/watchStreaks";
 import { jsonFetcher, twitchAdapter } from "./helpers/adapters";
 
 // Twitch's own watch-streak list (#1272): batchGetWatchStreaks, read once for
@@ -144,6 +147,73 @@ describe("Twitch watchStreaks.read", () => {
     await expect(twitchAdapter(fetcher, ensureIntegrity).watchStreaks!.read()).rejects.toThrow();
 
     expect(ensureIntegrity).not.toHaveBeenCalled();
+  });
+});
+
+describe("Twitch watchStreaks.findFollows", () => {
+  const user = (id: string, self: unknown) => ({ id, self });
+  const follows = (answer: (ids: string[]) => unknown) =>
+    jsonFetcher((_url, init) => ({
+      data: {
+        users: answer(
+          (JSON.parse(String(init?.body)) as { variables: { ids: string[] } }).variables.ids,
+        ),
+      },
+    }));
+
+  it("reads a follower edge as followed and a null one as not", () => {
+    const followed = parseTwitchWatchStreakFollows([
+      user("1", { follower: { followedAt: "2026-01-01T00:00:00Z" } }),
+      user("2", { follower: null }),
+      user("3", null),
+      user("4", {}),
+      user("5", { follower: false }),
+      user("6", { follower: [] }),
+      null,
+      { self: { follower: {} } },
+    ]);
+
+    expect([...followed]).toEqual([
+      ["1", true],
+      ["2", false],
+    ]);
+    expect(parseTwitchWatchStreakFollows(null).size).toBe(0);
+  });
+
+  it("asks in a request of its own, signed in, a hundred channels at a time", async () => {
+    const ids = Array.from({ length: 230 }, (_, index) => String(index + 1));
+    const fetcher = follows((asked) =>
+      asked.map((id) => user(id, { follower: Number(id) % 2 ? { followedAt: "x" } : null })),
+    );
+
+    const followed = await twitchAdapter(fetcher).watchStreaks!.findFollows!(ids);
+
+    const requests = vi.mocked(fetcher.fetchJson).mock.calls.map(([, init]) => init as RequestInit);
+    expect(requests.map((init) => JSON.parse(String(init.body)).variables.ids.length)).toEqual([
+      100, 100, 30,
+    ]);
+    for (const init of requests) {
+      expect(init.credentials).not.toBe("omit");
+      expect(JSON.parse(String(init.body)).query).not.toContain("batchGetWatchStreaks");
+    }
+    expect(followed.size).toBe(230);
+    expect([followed.get("1"), followed.get("2")]).toEqual([true, false]);
+  });
+
+  it("asks about at most 500 channels", async () => {
+    const fetcher = follows((asked) => asked.map((id) => user(id, { follower: null })));
+    const ids = Array.from({ length: 640 }, (_, index) => String(index));
+
+    const followed = await twitchAdapter(fetcher).watchStreaks!.findFollows!(ids);
+
+    expect(fetcher.fetchJson).toHaveBeenCalledTimes(5);
+    expect(followed.size).toBe(500);
+  });
+
+  it("rejects when Twitch answers with an error, which the list read never sees", async () => {
+    const fetcher = jsonFetcher(() => ({ errors: [{ message: "service timeout" }] }));
+
+    await expect(twitchAdapter(fetcher).watchStreaks!.findFollows!(["1"])).rejects.toThrow();
   });
 });
 

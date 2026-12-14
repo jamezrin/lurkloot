@@ -71,6 +71,8 @@ export type StreamerItem = {
   live: boolean;
   subtitle?: string;
   viewers?: number;
+  // The channel's profile picture; the row shows its initials without one.
+  imageUrl?: string;
 };
 export type FarmingChannelView = {
   name: string;
@@ -187,6 +189,12 @@ export type CampaignView = {
   // absent when no order is set or it has nothing to earn now.
   rewardOrderKind?: RewardKind;
   section: CampaignSection;
+  // When Lurkloot saw it finished, for the Completed list's order
+  // (campaignCompletedAt). Absent when it is not finished, or finished since
+  // the engine last stored the campaigns.
+  completedAt?: string;
+  // Active campaigns listed as finished only by the reward filter cannot be removed.
+  canRemove?: boolean;
   starts: string;
   ends: string;
   // All channels this drop is restricted to, each with a link to its page. Empty

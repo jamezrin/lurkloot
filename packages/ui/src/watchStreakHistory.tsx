@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Flame } from "lucide-react";
+import { AlertTriangle, Ban, Flame } from "lucide-react";
 import type {
   PlatformAuthHealth,
   WatchStreakDayOutcome,
@@ -16,13 +16,17 @@ import {
   type WatchStreakHistorySort,
 } from "@lurkloot/shared/watchStreakHistory";
 import {
+  viewWatchStreakRows,
   WATCH_STREAK_DEFAULTS,
   type WatchStreakChoice,
   type WatchStreakRow,
   type WatchStreakRowStatus,
+  type WatchStreakSort,
+  type WatchStreakView,
 } from "@lurkloot/shared/watchStreaks";
 import { I18nContext, useT } from "./context";
-import { Segmented } from "./controls";
+import { Segmented, TextCheckbox } from "./controls";
+import { useWatchStreakView } from "./watchStreakView";
 import { cn, CompactRow, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
 import { PageCard } from "./pageCard";
@@ -116,7 +120,9 @@ export function WatchStreaksTab({
 }): React.ReactElement {
   const t = useT();
   const { rows, history, onToggle } = streaks;
+  const [view, setView] = useWatchStreakView();
   const empty = rows?.length === 0;
+  const shown = rows ? viewWatchStreakRows(rows, view) : [];
   const prompt = (
     <EmptyPanel fill={fill}>
       <EmptyPanelAction
@@ -147,16 +153,31 @@ export function WatchStreaksTab({
         prompt
       ) : (
         <>
-          <ul
-            data-watch-streak-rows
-            // A long list scrolls by itself, so the setting above it and the
-            // history under it stay close.
-            className="nice-scroll max-h-[22rem] space-y-1.5 overflow-y-auto"
-          >
-            {rows.map((row) => (
-              <StreakRow key={row.login} row={row} onToggle={onToggle} />
-            ))}
-          </ul>
+          <StreakListControls view={view} onChange={setView} />
+          {shown.length > 0 ? (
+            <ul
+              data-watch-streak-rows
+              // A long list scrolls by itself, so the setting above it and the
+              // history under it stay close.
+              className="nice-scroll max-h-[22rem] space-y-1.5 overflow-y-auto"
+            >
+              {shown.map((row) => (
+                <StreakRow key={row.login} row={row} onToggle={onToggle} />
+              ))}
+            </ul>
+          ) : (
+            <EmptyPanel>
+              <span data-watch-streaks-none-followed>
+                {t(
+                  // "None followed" only when that is known of every row: a row
+                  // whose follow is unknown may be one the account follows.
+                  rows.every(({ followed }) => followed !== undefined)
+                    ? "watchStreaksNoneFollowed"
+                    : "watchStreaksFollowsUnknown",
+                )}
+              </span>
+            </EmptyPanel>
+          )}
           <p
             data-watch-streaks-hint
             className="flex items-start gap-1 px-1 text-meta text-zinc-400 dark:text-zinc-500"
@@ -173,8 +194,44 @@ export function WatchStreaksTab({
   );
 }
 
+// Above the rows: only followed channels, and the order. Both are a view of the
+// same list; neither changes which streaks are kept.
+function StreakListControls({
+  view: { followedOnly = false, sort = "due" },
+  onChange,
+}: {
+  view: WatchStreakView;
+  onChange(change: WatchStreakView): void;
+}): React.ReactElement {
+  const t = useT();
+  return (
+    <div
+      data-watch-streaks-controls
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-1"
+    >
+      <TextCheckbox
+        checked={followedOnly}
+        onChange={(checked) => onChange({ followedOnly: checked })}
+        attributes={{ "data-watch-streaks-followed-only": "" }}
+      >
+        {t("watchStreaksFollowedOnly")}
+      </TextCheckbox>
+      <Segmented<WatchStreakSort>
+        label={t("watchStreaksSort")}
+        value={sort}
+        itemAttribute="data-watch-streaks-sort"
+        options={[
+          { value: "due", label: t("watchStreaksSortDue") },
+          { value: "count", label: t("watchStreaksSortCount") },
+        ]}
+        onChange={(next) => onChange({ sort: next })}
+      />
+    </div>
+  );
+}
+
 function StreakRow({
-  row: { login, displayName, imageUrl, count, kept, status },
+  row: { login, displayName, imageUrl, count, kept, blocked, status },
   onToggle,
 }: {
   row: WatchStreakRow;
@@ -196,14 +253,18 @@ function StreakRow({
             : t("watchStreakNew")
         }
         trailing={
-          <span className="flex shrink-0 items-center gap-1.5">
-            <WatchStreakStatus status={status} />
-            <WatchStreakToggle
-              name={name}
-              enabled={kept}
-              onToggle={(enabled) => onToggle(login, enabled)}
-            />
-          </span>
+          blocked ? (
+            <BlockedChannelPill />
+          ) : (
+            <span className="flex shrink-0 items-center gap-1.5">
+              <WatchStreakStatus status={status} />
+              <WatchStreakToggle
+                name={name}
+                enabled={kept}
+                onToggle={(enabled) => onToggle(login, enabled)}
+              />
+            </span>
+          )
         }
       />
     </li>
@@ -420,6 +481,23 @@ function WatchStreakStatus({ status }: { status: WatchStreakRowStatus }): React.
 }
 
 /** The flame switch that keeps a channel's streak or leaves it. */
+// In place of a channel's flame and status when it is on the platform's blocked
+// channels: Lurkloot never watches it, so neither would say anything true.
+export function BlockedChannelPill(): React.ReactElement {
+  const t = useT();
+  const hint = t("blockedChannelHint");
+  return (
+    <Tip label={hint}>
+      <span role="img" aria-label={hint} data-channel-blocked="">
+        <Pill tone="outline">
+          <Ban size={9} aria-hidden />
+          {t("blockedChannel")}
+        </Pill>
+      </span>
+    </Tip>
+  );
+}
+
 export function WatchStreakToggle({
   name,
   enabled,
