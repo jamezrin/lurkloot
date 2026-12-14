@@ -793,6 +793,7 @@ describe("the list of accounts", () => {
             checkedAt: "2026-11-03T00:00:00.000Z",
             credential: { present: true, source: "environment", status: "checking" },
           },
+          deviceLogin: null,
         },
         {
           id: "kick",
@@ -803,6 +804,7 @@ describe("the list of accounts", () => {
             status: "checking",
             credential: { present: false, source: "none", status: "missing_credentials" },
           },
+          deviceLogin: null,
         },
       ],
       notificationChannels: { discord: { environmentFields: [] } },
@@ -1191,6 +1193,107 @@ describe("serveLoop", () => {
       const { platform } = await currentSettings(port, "twitch-3");
       expect(platform.twitch).toEqual(toEngineSettings(DEFAULT_CLI_SETTINGS).platform.twitch);
       await vi.waitFor(async () => expect(await storage.accountIds()).not.toContain("twitch-2"));
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("adds an account with a copy of another's settings, and removes it whole", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
+    const authDir = join(tempDir, "auth");
+    const configPath = join(tempDir, "config.json");
+    const channels = (names: string[], enabled: boolean) => ({ enabled, watchlistChannels: names });
+    writeFileSync(
+      configPath,
+      JSON.stringify({ accounts: { twitch: channels(["alpha"], false) } }),
+      "utf8",
+    );
+    const user = { userId: ACCOUNT_SECRET };
+    signInAccount(authDir, "twitch", "twitch", { twitch: { authToken: TWITCH_SECRET } }, user);
+    const statePath = join(tempDir, "state.json");
+    const store = createAccountsConfigStore(configPath);
+    const { load } = store;
+    const firstReads: Record<string, EngineSettings> = {};
+    store.load = async (account) => {
+      const settings = await load(account);
+      firstReads[account.id] ??= settings;
+      return settings;
+    };
+    let port = 0;
+    const running = serveLoop({
+      binding: { host: "127.0.0.1", port: 0 },
+      configPath,
+      settingsStore: store,
+      settings: loadConfig(configPath).document,
+      statePath,
+      ...accountsOn(idleTransport()),
+      readAccounts: () => farmAccounts(authDir, {}),
+      removedAt: (id) => removedAt(authDir, id),
+      logger: quiet,
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      describeCredentials: ({ id }) => accountCredentialHealth(authDir, id, {}),
+      auth: {
+        authDir,
+        identify: async () => undefined,
+        env: {},
+        fetchImpl: async () =>
+          Response.json({ client_id: TWITCH_ANDROID_CLIENT_ID, login: "owl", user_id: "1" }),
+      },
+      onListening: (address) => {
+        port = address.port;
+      },
+    });
+    const list = async () =>
+      ((await send(port, { path: "/v1/accounts" })).json as AccountsAnswer).accounts;
+    const watchlist = async (id: string) =>
+      (await currentSettings(port, id)).platform.twitch.watchlistChannels;
+    try {
+      await vi.waitFor(() => expect(port).not.toBe(0));
+      const address = `https://www.twitch.tv/#access_token=${TWITCH_SECRET.replaceAll("-", "")}&token_type=bearer`;
+      const added = await send(port, {
+        method: "POST",
+        path: "/v1/accounts/sign-in/twitch/browser-login",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address, options: { copySettingsFrom: "twitch" } }),
+      });
+      expect(added.json).toMatchObject({ accountId: "twitch-2", outcome: "added" });
+      await vi.waitFor(async () =>
+        expect(await list()).toMatchObject([
+          { id: "twitch", enabled: false },
+          { id: "twitch-2", enabled: true, running: true },
+          { id: "kick", placeholder: true },
+        ]),
+      );
+      expect(firstReads["twitch-2"]?.platform.twitch).toMatchObject(channels(["alpha"], true));
+
+      const add = { type: "updateIdleWatchlist", platform: "twitch", action: "add" };
+      await postMessage(port, { ...add, channel: "beta" }, {}, "twitch-2");
+      await postMessage(port, { ...add, channel: "gamma" }, {}, "twitch");
+      expect([await watchlist("twitch"), await watchlist("twitch-2")]).toEqual([
+        ["alpha", "gamma"],
+        ["alpha", "beta"],
+      ]);
+
+      const documents = join(`${statePath}.accounts`, "twitch-2");
+      await vi.waitFor(() => expect(existsSync(documents)).toBe(true));
+      // A change on its way must not bring the settings back.
+      const late = postMessage(port, { ...add, channel: "delta" }, {}, "twitch-2");
+      const removed = await send(port, { method: "DELETE", path: "/v1/accounts/twitch-2" });
+      expect(removed.json).toEqual({
+        platform: "twitch",
+        accountId: "twitch-2",
+        incomplete: false,
+      });
+      // Nothing is left when the answer comes.
+      expect(existsSync(documents)).toBe(false);
+      expect(loadConfig(configPath).document.accounts).not.toHaveProperty("twitch-2");
+      expect((await list()).map(({ id }) => id)).toEqual(["twitch", "kick"]);
+      await late;
+      await new Promise((resolveLater) => setTimeout(resolveLater, 50));
+      expect(existsSync(documents)).toBe(false);
+      expect(loadConfig(configPath).document.accounts).not.toHaveProperty("twitch-2");
+      expect(await watchlist("twitch")).toEqual(["alpha", "gamma"]);
     } finally {
       process.emit("SIGTERM");
       await running;

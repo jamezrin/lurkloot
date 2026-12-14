@@ -1,0 +1,70 @@
+import { isDeepStrictEqual } from "node:util";
+import {
+  accountEntry,
+  type AccountRef,
+  type AccountsSettingsStore,
+  type CliAccountSettings,
+  withAccountEntry,
+} from "./settingsDocument";
+
+interface Preparation {
+  // The entry the file had, if any, and what the account's settings were by it.
+  entry?: CliAccountSettings;
+  before: CliAccountSettings;
+  after: CliAccountSettings;
+}
+
+// The `prepare` and `discard` of saveSignIn: a new account starts on, with the
+// settings the file already has for its id, or with a copy of those of
+// `copyFrom`, an account of the same platform.
+//
+// `discard` may run for an id that another process took meanwhile, so it takes
+// back only the values `prepare` changed, and of those only the ones nobody
+// changed since.
+export function newAccountSettings(
+  update: NonNullable<AccountsSettingsStore["update"]>,
+  { platform, copyFrom }: { platform: AccountRef["platform"]; copyFrom?: string },
+  isKnown: (id: string) => boolean,
+): { prepare(id: string): Promise<void>; discard(id: string): Promise<void> } {
+  const prepared = new Map<string, Preparation>();
+  return {
+    async prepare(id) {
+      const account = { id, platform };
+      let made: Preparation | undefined;
+      await update((document) => {
+        // A removal deletes the settings last, so they are still those of the
+        // account here. Without one they would read as the defaults.
+        if (copyFrom !== undefined && !isKnown(copyFrom))
+          throw new Error(`The account ${copyFrom}, whose settings were to be copied, is gone`);
+        const before = accountEntry(document, account);
+        const source =
+          copyFrom === undefined ? before : accountEntry(document, { id: copyFrom, platform });
+        const after = { ...structuredClone(source), enabled: true };
+        made = { entry: document.accounts[id], before, after };
+        return withAccountEntry(document, account, after);
+      });
+      if (made) prepared.set(id, made);
+    },
+    async discard(id) {
+      const made = prepared.get(id);
+      if (!made || isDeepStrictEqual(made.before, made.after)) return;
+      const before = made.before as unknown as Record<string, unknown>;
+      const changed = Object.entries(made.after).filter(
+        ([key, value]) => !isDeepStrictEqual(value, before[key]),
+      );
+      await update((document) => {
+        const current = document.accounts[id] as unknown as Record<string, unknown> | undefined;
+        if (!current) return document;
+        const restored = { ...current };
+        for (const [key, value] of changed)
+          if (isDeepStrictEqual(current[key], value)) restored[key] = before[key];
+        const entry = restored as unknown as CliAccountSettings;
+        if (made.entry !== undefined || !isDeepStrictEqual(entry, made.before))
+          return withAccountEntry(document, { id, platform }, entry);
+        const { [id]: _added, ...accounts } = document.accounts;
+        return { ...document, accounts };
+      });
+      prepared.delete(id);
+    },
+  };
+}

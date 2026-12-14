@@ -161,6 +161,7 @@ export function fakeSupervisor(
   return {
     accounts: () => accounts,
     reconcile: vi.fn(async () => undefined),
+    remove: vi.fn(async (_id: string) => undefined),
     send: vi.fn(async (id: string, message: RuntimeMessage): Promise<unknown> => {
       const found = accounts.find(({ account }) => account.id === id);
       if (!found) throw new UnknownAccountError(id);

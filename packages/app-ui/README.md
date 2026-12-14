@@ -25,7 +25,8 @@ Every request goes to the same origin, under `/v1`
   every five seconds, as the popup does. Start and stop farming is the status
   strip's switch (`setAutomation`). Settings changes are saved to the CLI's
   `config.json`.
-- `/v1/accounts/sign-in/...` and `/v1/accounts/<id>/logout`: Twitch browser
+- `/v1/accounts/<id>/sign-in/...` for the account shown, `/v1/accounts/sign-in/...`
+  for a platform with none, and `/v1/accounts/<id>/logout`: Twitch browser
   sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
   the Kick phone app), import of the extension's credentials file, sign-out.
 

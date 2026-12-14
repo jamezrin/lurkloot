@@ -158,8 +158,11 @@ describe("@lurkloot/desktop contract with serve and the app UI", () => {
     const path = rustConst(shell, "BROWSER_LOGIN_PATH");
     expect(path).toBe("/v1/accounts/sign-in/twitch/browser-login");
     const routes = ts("cli/src/runtime/controlPlaneAuth.ts");
-    expect(routes).toContain(`method: "POST",\n      path: "${path}"`);
-    expect(routes).toContain(`method: "GET",\n      path: "${path}"`);
+    // The routes that add an account: `<adding>/twitch` with `/browser-login` below it.
+    expect(routes).toContain(`const adding = "${path?.replace("/twitch/browser-login", "")}";`);
+    expect(routes).toContain("browserLogin(`${adding}/twitch`");
+    for (const method of ["GET", "POST"])
+      expect(routes).toContain(`method: "${method}",\n      path: \`\${base}/browser-login\``);
     const redirect = tsConst(
       ts("cli/src/auth/twitchBrowserLogin.ts"),
       "TWITCH_BROWSER_LOGIN_REDIRECT_URI",

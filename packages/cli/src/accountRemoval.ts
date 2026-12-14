@@ -9,8 +9,8 @@ import {
   unknownAccountMessage,
 } from "./accountRegistry";
 import type { CliConfig } from "./config";
-import { deleteAccountDocuments, oldDocumentFiles } from "./runtimeStorage";
-import { oldLayoutHoldsAccount } from "./settingsDocument";
+import { deleteAccountDocuments, oldDocumentFiles, type StorageBackend } from "./runtimeStorage";
+import { type AccountsSettingsStore, oldLayoutHoldsAccount } from "./settingsDocument";
 import { createAccountsConfigStore, describeConversion } from "./settingsStore";
 
 // Removing an account: its sign-in, its stored data and its settings. The
@@ -38,17 +38,19 @@ export async function removeAccountEverywhere({
   id,
   deleteData,
   deleteSettings,
+  env = process.env,
 }: {
   authDir: string;
   id: string;
   deleteData: (id: string) => Promise<RemovalNote[]>;
   deleteSettings: (id: string) => Promise<RemovalNote[]>;
+  env?: NodeJS.ProcessEnv;
 }): Promise<RemovalNote[]> {
   assertAccountsReadable(authDir);
-  const { accounts } = readAccounts(authDir);
+  const { accounts } = readAccounts(authDir, env);
   if (!accounts.some((account) => account.id === id))
     throw new AccountNotRemovableError("unknown", unknownAccountMessage(id, accounts));
-  const variable = supplyingVariable(id);
+  const variable = supplyingVariable(id, env);
   if (variable)
     throw new AccountNotRemovableError(
       "supplied_by_environment",
@@ -95,38 +97,53 @@ export async function deleteStoredData(
       },
     ],
   );
-  const platform = platformOf(id);
-  // Only the accounts `twitch` and `kick` were ever in them.
-  const old =
-    id === platform
-      ? await oldDocumentFiles(backend, path, configPath, platform).catch(() => [])
-      : [];
-  if (old.length > 0)
-    notes.push({
-      level: "warn",
-      message: `Not deleted: ${old.join(", ")}. Lurkloot leaves what an earlier version stored there as it is, and it may still have the history and user id of ${id}`,
-    });
+  const old = await describeOldDocuments(backend, path, configPath, id);
+  if (old !== undefined) notes.push({ level: "warn", message: old });
   return notes;
 }
 
-// Deletes what config.json has for the account. A failure names the entry, for
-// the user to delete.
-export async function deleteConfigSettings(
-  { configPath, document: { layout } }: CliConfig,
+// What is left of the account in the documents of earlier versions, which
+// nothing deletes.
+export async function describeOldDocuments(
+  backend: StorageBackend,
+  path: string,
+  configPath: string,
   id: string,
+): Promise<string | undefined> {
+  const platform = platformOf(id);
+  // Only the accounts `twitch` and `kick` were ever in them.
+  if (id !== platform) return undefined;
+  const old = await oldDocumentFiles(backend, path, configPath, platform).catch(() => []);
+  return old.length > 0
+    ? `Not deleted: ${old.join(", ")}. Lurkloot leaves what an earlier version stored there as it is, and it may still have the history and user id of ${id}`
+    : undefined;
+}
+
+// Deletes what config.json has for the account. A failure names the entry, for
+// the user to delete. `serve` passes `update` of the store it has open.
+export async function deleteConfigSettings(
+  { configPath, document: loaded }: Pick<CliConfig, "configPath" | "document">,
+  id: string,
+  update?: NonNullable<AccountsSettingsStore["update"]>,
 ): Promise<RemovalNote[]> {
+  const notes: RemovalNote[] = [];
+  let { layout } = loaded;
+  const write =
+    update
+    ?? createAccountsConfigStore(configPath, {
+      onConverted: (backup) => notes.push({ level: "info", message: describeConversion(backup) }),
+    }).update;
   try {
-    const { changed, backup } = await createAccountsConfigStore(configPath).update(
-      (document, { settings }) => {
-        const { [id]: entry, ...accounts } = document.accounts;
-        const held =
-          entry !== undefined
-          && (document.layout === "accounts" || oldLayoutHoldsAccount(settings, platformOf(id)));
-        return held ? { ...document, accounts } : document;
-      },
-    );
+    const { changed } = await write((document, { settings }) => {
+      layout = document.layout;
+      const { [id]: entry, ...accounts } = document.accounts;
+      const held =
+        entry !== undefined
+        && (document.layout === "accounts" || oldLayoutHoldsAccount(settings, platformOf(id)));
+      return held ? { ...document, accounts } : document;
+    });
     return [
-      ...(backup ? [{ level: "info" as const, message: describeConversion(backup) }] : []),
+      ...notes,
       {
         level: "info",
         message: changed

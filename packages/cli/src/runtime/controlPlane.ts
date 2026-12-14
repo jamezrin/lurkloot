@@ -244,6 +244,8 @@ export class RequestError extends Error {
     readonly headers: Record<string, string> = {},
     // The settings paths a rejected change is about.
     readonly paths?: string[],
+    // Who signed in, for "other_user".
+    readonly login?: string,
   ) {
     super(message);
   }
@@ -360,6 +362,7 @@ function sendError(response: ServerResponse, error: RequestError): void {
       code: error.code,
       message: error.message,
       ...(error.paths ? { paths: error.paths } : {}),
+      ...(error.login ? { login: error.login } : {}),
     },
   };
   sendJson(response, error.status, body, error.headers);

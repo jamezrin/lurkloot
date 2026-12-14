@@ -759,7 +759,7 @@ server. On SIGINT/SIGTERM the server closes first, then the loop shuts down as
 | Endpoint | Answer |
 | --- | --- |
 | `GET /v1/health` | `{ "status": "ok" }`, for liveness checks. |
-| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. Never a token, cookie or platform user id. |
+| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. `deviceLogin` is the last device login to that account, or null, and `deviceLogins` has the one that adds an account per platform. `placeholder: true` marks the stand-in of a platform with no account, and `repeats` names the account whose user this one has too, which is why it does not farm. Never a token, cookie or platform user id. |
 | `POST /v1/accounts/:id/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
 
 Each account is farmed by its own engine, and a message goes to the engine of the account in
@@ -778,37 +778,68 @@ The sign-in routes run the same flows as the `auth` commands and write the same
 private auth store (`<authDir>/credentials.json`). They add no other way to get a
 credential.
 
+There is one set of them to add an account, below `/v1/accounts/sign-in/<platform>`, and one per
+account, below `/v1/accounts/<id>/sign-in`:
+
+- **Adding** gives the user who signed in an account. If that user has one already, it is refreshed
+  instead.
+- **An account's own** take only its user. Anybody else is refused and nothing is saved. An account
+  whose user is not known yet takes anyone. A platform's placeholder has none of its own: add an
+  account.
+
+| Endpoint below either | Answer |
+| --- | --- |
+| `GET …/browser-login` (Twitch only) | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
+| `POST …/browser-login` (Twitch only) | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then saves it. Answers with the [result](#the-result-of-a-sign-in). |
+| `POST …/import` | Body: the file the extension's **Export credentials** saves. Signs in to the one platform only, by the rules of `auth import`. Answers with the result. |
+| `POST …/device-login` | Starts the Twitch device-code flow or the Kick TV link. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
+| `GET …/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved` (with the `result`), `expired`, `failed` (with `errorCode` and `error.message`) or `cancelled`. Only `approved` writes the store. |
+| `DELETE …/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
+
 | Endpoint | Answer |
 | --- | --- |
-| `GET /v1/accounts/sign-in/twitch/browser-login` | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
-| `POST /v1/accounts/sign-in/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then saves it to the [account of that user](#signing-in). Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
-| `POST /v1/accounts/sign-in/{twitch,kick}/device-login` | Starts the Twitch device-code flow or the Kick TV link, and cancels one already in flight for that platform. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
-| `GET /v1/accounts/sign-in/{twitch,kick}/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved`, `expired`, `failed` (with `error.message`) or `cancelled`. Only `approved` writes the store. |
-| `DELETE /v1/accounts/sign-in/{twitch,kick}/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
-| `POST /v1/accounts/sign-in/{twitch,kick}/import` | Body: the file the extension's **Export credentials** saves. Signs in to the named platform only, by the rules of `auth import`. Answers `{ platform, environmentOverride }`. A pending device login of that platform is cancelled. |
-| `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its platform's device login. Answers `{ platform, forgotten, environmentOverride }`. |
+| `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its sign-ins in flight. Answers `{ platform, forgotten, environmentOverride }`. |
+| `DELETE /v1/accounts/:id` | Removes the account as `auth remove` does: its sign-in, its stored data and its settings. Answers once its engine has stopped and all is deleted, with `{ platform, accountId, incomplete }`. `incomplete: true` means the account is gone but something of it could not be deleted; the log says what. |
 
-Every POST needs `Content-Type: application/json`; an empty body counts as
-`{}`. `environmentOverride: true` means an `SA_*` variable still supplies the
-platform's credential, so the engine keeps using that one. One device login
-runs per platform. Closing `serve` stops the polling.
+Each target has one device login and one browser sign-in or import at a time. Starting another
+replaces the one before, and a browser sign-in or import that worked cancels the target's device
+login. Those of other targets go on. Closing `serve` ends them all.
 
-The running loop picks a change up without a restart: the transport reloads the
-store before it builds each platform adapter. After a sign-in or logout, `serve`
-also asks for a tick, so the auth probe reports the new state at once.
+Every POST needs `Content-Type: application/json`; an empty body counts as `{}`.
 
-A failed, expired or cancelled sign-in leaves the stored credentials as they
-were. Sign-in errors use these codes:
+#### The result of a sign-in
+
+`{ platform, accountId, outcome, login?, environmentOverride }`. `outcome` is `added` or
+`refreshed`, and `login` is the platform's username. `environmentOverride: true` means an `SA_*`
+variable still supplies the account's credential, so its engine keeps using that one.
+
+An added account starts switched on, with the settings `config.json` already has for its id, or else
+the defaults. A POST that adds an account may carry `"options": { "copySettingsFrom": "<id>" }`
+beside its other fields to start with a copy of the settings of another account of that platform.
+Later changes to one do not reach the other. A user who already had an account keeps its settings.
+
+The running loop picks a change up without a restart: a new account gets its engine at once, and
+the transport reloads the store before it builds each platform adapter. After a sign-in or logout,
+`serve` also asks for a tick, so the auth probe reports the new state at once.
+
+A failed, expired or cancelled sign-in leaves the stored credentials as they were. These are the
+codes; a failed device login has the same ones in `errorCode`:
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`. |
+| 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`, or `copySettingsFrom` is not an account of that platform. |
 | 400 | `invalid_credentials_file` | The imported body is not an extension export, or has no sign-in. |
-| 409 | `login_cancelled` | The device login was replaced or cancelled while it was starting. |
-| 422 | `login_rejected` | Twitch or Kick rejected the sign-in or did not say who signed in, or Twitch's token was not issued to the sign-in link's client. The message says which. A device login ends as `failed` instead. |
+| 404 | `unknown_account` | There is no account with that id, or it was removed meanwhile. |
+| 409 | `login_cancelled` | The sign-in was replaced or cancelled before it was saved. |
+| 409 | `other_user` | Somebody else than the account's user signed in. `error.login` has the username, when known. |
+| 409 | `unknown_user` | The platform did not say who signed in, so it may be somebody else. |
+| 409 | `account_supplied_by_environment` | An `SA_*` variable supplies the account, so it cannot be removed. |
+| 409 | `settings_read_only` | This host cannot write its config file, so it cannot copy settings. |
+| 422 | `login_rejected` | Twitch or Kick rejected the sign-in, or Twitch's token was not issued to the sign-in link's client. The message says which. |
 | 422 | `credentials_file_lacks_platform` | The imported file has no sign-in for that platform. |
 | 422 | `credentials_file_incomplete` | Its Twitch sign-in lacks the device ID or Kasada session cookie. |
-| 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. Logout answers this too, and a device login ends as `failed`. |
+| 500 | `settings_not_saved` | The settings of the new account could not be saved, so it was not added. The log says why. |
+| 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. |
 | 502 | `upstream_unavailable` | Twitch or Kick could not be reached to start a flow or check a token. |
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,

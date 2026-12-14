@@ -11,12 +11,13 @@ import {
   splitSettingsPatch,
 } from "@lurkloot/shared/settingScopes";
 import { ControlPlaneError, isControlPlaneError } from "./api";
+import { shownAccountOf } from "./auth";
 
 // `lurkloot serve` farms each account in its own engine, and each engine
 // answers for its platform alone: it shows the other one off and empty. The
 // popup's views expect one snapshot of both platforms, so this sends every
 // message to the accounts it is about and joins what they answer. The app shows
-// one account per platform, the first in serve's list.
+// one account per platform, the first in serve's list that farms.
 
 type SaveSettings = Extract<RuntimeMessage, { type: "saveSettings" }>;
 
@@ -197,7 +198,7 @@ export function createAccountRouter(options: {
   }
 
   async function accountOf(platform: Platform, reread?: boolean) {
-    return (await options.accounts(reread)).find((account) => account.platform === platform);
+    return shownAccountOf(await options.accounts(reread), platform);
   }
 
   // With `only`, to that account, even when the list has another one by now.
