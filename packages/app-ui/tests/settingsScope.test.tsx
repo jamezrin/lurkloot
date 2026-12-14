@@ -1,0 +1,291 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
+import { createDemoPopupAdapter } from "@lurkloot/ui";
+import en from "@lurkloot/locales/messages/en.json";
+import { resetFixture } from "../fixture/controlPlane";
+// Not exported from the package root: the popup provides them to its views.
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { SettingsView } from "../../ui/src/settings";
+import { click, mountApp, unmountApp } from "./appHarness";
+import { fixtureClient } from "./helpers";
+
+const english = en as Record<string, { message: string }>;
+const text = (key: string, ...substitutions: string[]) =>
+  substitutions.reduce(
+    (message, value, index) => message.replace(`$${index + 1}`, value),
+    english[key]!.message,
+  );
+
+beforeEach(() => {
+  resetFixture();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+});
+
+afterEach(() => {
+  unmountApp();
+  vi.unstubAllGlobals();
+});
+
+type Scope = "account" | "all";
+
+const option = (container: Element, scope: Scope) =>
+  container.querySelector<HTMLButtonElement>(`[data-settings-scope="${scope}"]`)!;
+const shownScope = (container: Element) =>
+  container.querySelector<HTMLElement>('[data-settings-scope][aria-pressed="true"]')?.dataset
+    .settingsScope;
+const hint = (container: Element) =>
+  container.querySelector("[data-settings-scope-hint]")?.textContent;
+const section = (container: Element, id: string) =>
+  container.querySelector(`[id="settings-section-${id}"]`);
+const shows = (container: Element, key: string) =>
+  container.querySelector("[data-scroll-panel]")!.textContent!.includes(text(key));
+const open = (container: Element, view = "settings") =>
+  click(container.querySelector(`button[data-view="${view}"]`));
+const autoClaim = (container: Element) =>
+  container
+    .querySelector(`[role="switch"][aria-label="${text("autoClaimTitle")}"]`)
+    ?.getAttribute("aria-checked");
+
+async function view(container: Element, platform: "twitch" | "kick") {
+  await click(container.querySelector("[data-account-switcher]"));
+  await click(document.querySelector(`[data-account-option="${platform}"]`));
+}
+
+async function search(container: Element, query: string) {
+  const input = container.querySelector<HTMLInputElement>("[data-view-toolbar] input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, query);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+// Each result card's title and whom its settings are for.
+const cards = (container: Element) =>
+  [...container.querySelectorAll("section[id^='settings-section-']")].map((card) => [
+    card.querySelector("[data-settings-section-title]")?.textContent,
+    card.querySelector("[data-settings-scope-badge]")?.textContent,
+  ]);
+
+describe("whose settings the Settings page edits", () => {
+  it("opens on the viewed account, named in the title row and in the line under it", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    const toggle = option(container, "account").parentElement!;
+    expect(toggle.closest("[data-view-toolbar]")).not.toBeNull();
+    expect(toggle.getAttribute("aria-label")).toBe(text("settingsScopeLabel"));
+    expect(option(container, "account").textContent).toBe("fixture_viewer");
+    expect(option(container, "all").textContent).toBe(text("settingsScopeAll"));
+    expect(shownScope(container)).toBe("account");
+    expect(hint(container)).toBe(text("settingsScopeAccountHint", "fixture_viewer", "Twitch"));
+    expect(shows(container, "autoClaimTitle")).toBe(true);
+    expect(shows(container, "schedulerIntervalTitle")).toBe(false);
+    expect(section(container, "twitch")).not.toBeNull();
+    expect(section(container, "twitch.extensions")).not.toBeNull();
+    expect(section(container, "kick")).toBeNull();
+
+    await click(option(container, "all"));
+    expect(shownScope(container)).toBe("all");
+    expect(hint(container)).toBe(text("settingsScopeAllHint"));
+    expect(shows(container, "autoClaimTitle")).toBe(false);
+    expect(shows(container, "schedulerIntervalTitle")).toBe(true);
+    expect(section(container, "twitch.extensions")).toBeNull();
+
+    // Leaving it on All accounts is not remembered.
+    await open(container, "queue");
+    await open(container);
+    expect(shownScope(container)).toBe("account");
+  });
+
+  it("calls an account without a username by its platform", async () => {
+    const { container } = await mountApp();
+    await view(container, "kick");
+    await open(container);
+    expect(option(container, "account").textContent).toBe("Kick");
+    expect(hint(container)).toBe(text("settingsScopePlatformHint", "Kick"));
+  });
+
+  it("follows the viewed account, and stays on All accounts", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    expect(autoClaim(container)).toBe("true");
+    await view(container, "kick");
+    expect(shownScope(container)).toBe("account");
+    expect(autoClaim(container)).toBe("false");
+    expect(section(container, "twitch")).toBeNull();
+    expect(section(container, "twitch.extensions")).toBeNull();
+    expect(section(container, "kick")).not.toBeNull();
+
+    await click(option(container, "all"));
+    await view(container, "twitch");
+    expect(shownScope(container)).toBe("all");
+    expect(hint(container)).toBe(text("settingsScopeAllHint"));
+  });
+
+  it("finds settings of both scopes, each card saying whose they are", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    const advanced = text("settingsGroupAdvanced");
+    await search(container, "safety margin");
+    expect(cards(container)).toEqual([[advanced, "fixture_viewer"]]);
+    // The line under the title is about one scope, the results about both.
+    expect(hint(container)).toBeUndefined();
+    await search(container, "handoff time");
+    expect(cards(container)).toEqual([[advanced, text("settingsScopeAll")]]);
+
+    await search(container, "advanced");
+    const found = cards(container);
+    expect(found).toContainEqual([advanced, "fixture_viewer"]);
+    expect(found).toContainEqual([advanced, text("settingsScopeAll")]);
+    const ids = [...container.querySelectorAll("section[id]")].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    await search(container, "daily challenges");
+    expect(cards(container)).toEqual([]);
+    expect(container.textContent).toContain(text("settingsSearchNoResults", "daily challenges"));
+    await search(container, "NoPixelV");
+    expect(cards(container)).toContainEqual([text("extensionSettingsTitle"), "fixture_viewer"]);
+  });
+
+  it("finds nothing of the other platform's account", async () => {
+    const { container } = await mountApp();
+    await view(container, "kick");
+    await open(container);
+    await search(container, "channel points");
+    expect(cards(container)).toEqual([]);
+    await search(container, "NoPixelV");
+    expect(cards(container)).toEqual([]);
+    await search(container, "daily challenges");
+    expect(cards(container)).toEqual([["Kick", "Kick"]]);
+  });
+
+  it("leaves the search for the scope picked during it", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    await search(container, "deadline");
+    await click(option(container, "all"));
+    expect(hint(container)).toBe(text("settingsScopeAllHint"));
+    expect(shows(container, "schedulerIntervalTitle")).toBe(true);
+  });
+
+  it("works by keyboard", async () => {
+    const { container } = await mountApp();
+    await open(container);
+    await act(async () => option(container, "account").focus());
+    await act(async () => {
+      option(container, "account").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+    });
+    await vi.waitFor(() => expect(document.activeElement).toBe(option(container, "all")));
+    // A native button, so Enter and Space click it.
+    expect(option(container, "all").tagName).toBe("BUTTON");
+    await click(document.activeElement);
+    expect(shownScope(container)).toBe("all");
+  });
+
+  it("forgets the excluded campaigns of the viewed account only", async () => {
+    const client = fixtureClient();
+    for (const platform of ["twitch", "kick"])
+      await client.request("POST", `/v1/accounts/${platform}/messages`, {
+        type: "saveSettings",
+        settingsPatch: { platform: { [platform]: { excludedCampaignIds: [`${platform}-gone`] } } },
+      });
+    client.calls.length = 0;
+    const { container } = await mountApp(client);
+    await open(container);
+    const forget = [
+      ...section(container, "general.drops")!.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((button) => button.textContent?.startsWith(text("forget")));
+    expect(forget?.textContent).toBe(`${text("forget")}1`);
+    await click(forget);
+    const saves = () =>
+      client.calls.filter(({ body }) => (body as { type?: string })?.type === "saveSettings");
+    await vi.waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]).toMatchObject({
+      path: "/v1/accounts/twitch/messages",
+      body: { settingsPatch: { platform: { twitch: { excludedCampaignIds: [] } } } },
+    });
+    await view(container, "kick");
+    expect(forget?.isConnected && forget.textContent).toBe(`${text("forget")}1`);
+  });
+
+  it("shows the scope that has the group it is opened on", async () => {
+    const { container } = await mountApp();
+    await open(container, "watchlist");
+    await click(
+      [...container.querySelectorAll("button")].find((button) =>
+        button.textContent?.includes(text("watchSourceChangeOrderShort")),
+      ),
+    );
+    expect(shownScope(container)).toBe("account");
+    expect(
+      container.querySelector('[id="settings-group-twitch.watchSourcePriority"]'),
+    ).not.toBeNull();
+  });
+});
+
+describe("opening Settings on a group", () => {
+  let root: Root | undefined;
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+  });
+
+  function render(focusGroupId?: string, platform: "twitch" | "kick" = "twitch"): Element {
+    if (!root) {
+      document.body.innerHTML = '<div id="root"></div>';
+      root = createRoot(document.getElementById("root")!);
+    }
+    act(() =>
+      root!.render(
+        <PopupRuntimeContext.Provider value={{ adapter: createDemoPopupAdapter(), preview: true }}>
+          <I18nContext.Provider value={{ t: (key) => key, dir: "ltr", locale: "en" }}>
+            <SettingsView
+              suggestions={{ twitch: [], kick: [] }}
+              onSearchCategories={async () => []}
+              settings={DEFAULT_SETTINGS}
+              onSettingsChange={async () => undefined}
+              exportConfirmationResetKey={0}
+              viewedAccount={{ platform }}
+              {...(focusGroupId ? { focusGroupId } : {})}
+            />
+          </I18nContext.Provider>
+        </PopupRuntimeContext.Provider>,
+      ),
+    );
+    return document.getElementById("root")!;
+  }
+
+  it("picks the scope that has it, and the account when both or neither do", () => {
+    for (const [group, scope] of [
+      ["general.notifications", "all"],
+      ["general.drops", "account"],
+      ["general.advanced", "account"],
+      ["kick.watchSourcePriority", "account"],
+    ] as const) {
+      expect(shownScope(render(group)), group).toBe(scope);
+      act(() => root?.unmount());
+      root = undefined;
+    }
+  });
+
+  it("follows a later link, and keeps the user's own choice until then", async () => {
+    const container = render("general.notifications");
+    expect(section(container, "general.notifications")).not.toBeNull();
+    await click(option(container, "account"));
+    render("general.notifications", "kick");
+    expect(shownScope(container)).toBe("account");
+    render("general.drops");
+    expect(shownScope(container)).toBe("account");
+    render("general.notifications");
+    expect(shownScope(container)).toBe("all");
+    // Opening Settings again while it is open asks for no group.
+    render();
+    expect(shownScope(container)).toBe("all");
+  });
+});

@@ -35,6 +35,9 @@ export interface PopupHostCapabilities {
   /** Sends alerts to notification channels such as a Discord webhook (#1214):
    * the CLI hosts only. Guards each channel's settings and Send test action. */
   notificationChannels: boolean;
+  /** Keeps settings per account: the CLI hosts only. Guards the Settings page's
+   * switch between the viewed account and all accounts (#1322). */
+  accountSettings: boolean;
 }
 
 export type PopupHostCapability = keyof PopupHostCapabilities;
@@ -49,6 +52,8 @@ export const DEFAULT_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object
   activityHistory: true,
   // The extensions send no notifications beyond the browser's own.
   notificationChannels: false,
+  // The extensions have one value of each setting.
+  accountSettings: false,
 });
 
 export const HostCapabilitiesContext =

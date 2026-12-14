@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "No settings match “$1”."
   },
+  "settingsScopeAll": {
+    "message": "All accounts"
+  },
+  "settingsScopeLabel": {
+    "message": "Settings for"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Only for $1 on $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Only for your $1 account."
+  },
+  "settingsScopeAllHint": {
+    "message": "For every account."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Advanced actions"
   },

@@ -7,6 +7,7 @@ import type {
   TwitchExtensionProviderId,
 } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
+import { accountSettingOwner } from "@lurkloot/shared/settingScopes";
 import { PLATFORMS } from "./constants";
 import {
   CollapsedSettingsSectionsProvider,
@@ -17,11 +18,15 @@ import {
   buildSettingsRegistry,
   type PlatformSwitchSetting,
   type SettingsChangeOptions,
+  type SettingsSectionDef,
+  settingsInScope,
+  type ShownScope,
 } from "./settingsRegistry";
 import { filterSettingsTree } from "./settingsSearch";
 import { usePopupRuntime, useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
-import { cn, scrollIntoPanel } from "./primitives";
+import { Segmented } from "./controls";
+import { cn, Pill, scrollIntoPanel } from "./primitives";
 import { AboutSection } from "./about";
 import { TwitchExtensionSettings, twitchExtensionSearchText } from "./twitchExtensions";
 import type { GameItem, PopupCompatibilityRegistry, PopupCompatibilityResolution } from "./types";
@@ -32,6 +37,20 @@ import { budgetTaker, useMountBudget } from "./mountBudget";
 // the general groups and the top of the first platform. The rest, about a
 // thousand nodes in all, follows as a transition (useMountBudget).
 export const FIRST_PAINT_SETTINGS = 10;
+
+const SCOPES: readonly ShownScope[] = ["account", "all"];
+
+function scopeWithGroup(
+  sections: SettingsSectionDef[],
+  groupId: string | undefined,
+  platform: Platform | undefined,
+): ShownScope {
+  const has = (scope: ShownScope) =>
+    settingsInScope(sections, scope, platform!).some(
+      (section) => section.id === groupId || section.groups.some(({ id }) => id === groupId),
+    );
+  return groupId && platform ? (SCOPES.find(has) ?? "account") : "account";
+}
 
 export function SettingsView({
   suggestions,
@@ -49,6 +68,7 @@ export function SettingsView({
   focusGroupId,
   onOpenGames,
   showSubscriptionChoice,
+  viewedAccount,
   platformSwitch,
   version,
 }: {
@@ -76,6 +96,9 @@ export function SettingsView({
   onOpenGames?(platform: Platform): void;
   // Per platform, whether its campaigns include a subscription reward.
   showSubscriptionChoice?: Partial<Record<Platform, boolean>>;
+  // Set only where each account has its own settings (the host's
+  // accountSettings): the one `settings` is of, with its username once known.
+  viewedAccount?: { platform: Platform; login?: string };
   // Set only where the sidebar has an account block: the "Show the platform
   // switch" preference, which only means something there.
   platformSwitch?: PlatformSwitchSetting;
@@ -83,6 +106,7 @@ export function SettingsView({
   version?: string;
 }) {
   const t = useT();
+  const accountPlatform = viewedAccount?.platform;
   const hostCapabilities = useHostCapabilities();
   const hostManagedNotificationFields = usePopupRuntime().adapter.hostManagedNotificationFields;
   // A host without the capability gets no handler, so every check below
@@ -92,6 +116,9 @@ export function SettingsView({
     ? onExtensionEnabledChange
     : undefined;
   const [searchInput, setQuery] = useState("");
+  // Stays set once the box had the focus: narrowing it again as the focus
+  // leaves would move the switch beside it away from the click that did it.
+  const [searchUsed, setSearchUsed] = useState(false);
   // The box answers every keystroke at once; the filtered list follows as
   // deferred work, since swapping between the full list and the results
   // remounts every card and used to hold the keystroke up until it was done.
@@ -191,6 +218,7 @@ export function SettingsView({
         onOpenGames,
         showSubscriptionChoice,
         hostCapabilities,
+        ...(accountPlatform ? { accountPlatform } : {}),
         ...(platformSwitch ? { platformSwitch } : {}),
         ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
       }),
@@ -205,19 +233,45 @@ export function SettingsView({
       onOpenGames,
       showSubscriptionChoice,
       hostCapabilities,
+      accountPlatform,
       platformSwitch,
       hostManagedNotificationFields,
     ],
   );
-  const visible = useMemo(
-    () => filterSettingsTree(sections, { t, query, showAdvanced: true }),
-    [sections, t, query],
-  );
+  // The page opens on the account, or on the scope that has the group it was
+  // opened for. This view is mounted anew each time Settings opens.
+  const [shown, setShown] = useState(() => ({
+    focusGroupId,
+    scope: scopeWithGroup(sections, focusGroupId, accountPlatform),
+  }));
+  if (shown.focusGroupId !== focusGroupId) {
+    setShown({
+      focusGroupId,
+      scope: focusGroupId ? scopeWithGroup(sections, focusGroupId, accountPlatform) : shown.scope,
+    });
+  }
+  const { scope } = shown;
   const searching = query.trim().length > 0;
+  // What the page draws, filtered: the scope shown, or every scope in a
+  // search. Without accounts there is one list, of no scope.
+  const trees = useMemo(() => {
+    const filtered = (part: typeof sections) =>
+      filterSettingsTree(part, { t, query, showAdvanced: true });
+    if (!accountPlatform) return [{ scope: undefined, sections: filtered(sections) }];
+    return SCOPES.filter((each) => searching || each === scope).map((each) => ({
+      scope: each,
+      sections: filtered(settingsInScope(sections, each, accountPlatform)),
+    }));
+  }, [sections, t, query, searching, scope, accountPlatform]);
+  const visible = trees[0]!.sections;
   // A group asked for from elsewhere must be on the page to scroll to, and a
   // search shows every match.
   const mountBudget = useMountBudget(
-    searching ? "search" : "browse",
+    searching
+      ? "search"
+      : accountPlatform
+        ? `browse.${scope === "all" ? scope : accountPlatform}`
+        : "browse",
     searching || Boolean(focusGroupId),
     FIRST_PAINT_SETTINGS,
   );
@@ -241,8 +295,15 @@ export function SettingsView({
   ]
     .join(" ")
     .toLocaleLowerCase();
+  // Twitch Extensions are not in the registry. They are settings of the
+  // account that has them.
+  const extensionsInScope =
+    !accountPlatform
+    || (accountSettingOwner("twitchExtensions", accountPlatform) === accountPlatform
+      && (searching || scope === "account"));
   const showExtensions =
     Boolean(extensionEnabledChange)
+    && extensionsInScope
     && (!searching || twitchExtensionSearchText(t).includes(query.trim().toLocaleLowerCase()));
   const showActions =
     hasActions && (!searching || actionSearchText.includes(query.trim().toLocaleLowerCase()));
@@ -269,11 +330,34 @@ export function SettingsView({
       : [{ ...section, rows, groups }];
   });
 
+  // An account is its username, or its platform until the sign-in check knows it.
+  const accountPlatformName = accountPlatform ? PLATFORMS[accountPlatform].label : "";
+  const accountName = viewedAccount?.login ?? accountPlatformName;
+  // Cut at its end in either text direction, hence <bdi>. The padding keeps
+  // letters that hang below the line from being cut off with it.
+  const accountLabel = (maxWidth: string) => (
+    <bdi className={cn("-my-1 block truncate py-1", maxWidth)} title={viewedAccount?.login}>
+      {accountName}
+    </bdi>
+  );
+  // Whose settings a search result card holds. A long username has to fit the
+  // column the card's title is in.
+  function scopeBadge(of: ShownScope): React.ReactNode {
+    return (
+      <span data-settings-scope-badge className="inline-flex">
+        <Pill tone="outline">
+          {of === "all" ? t("settingsScopeAll") : accountLabel("max-w-24")}
+        </Pill>
+      </span>
+    );
+  }
+
   const extensionSettings =
     showExtensions && extensionEnabledChange ? (
       <TwitchExtensionSettings
         query={query}
         settings={settings}
+        badge={searching && viewedAccount ? scopeBadge("account") : undefined}
         onChange={extensionEnabledChange}
         onAutoOpenPacksChange={(autoOpenPacks) =>
           onSettingsChange(
@@ -313,48 +397,103 @@ export function SettingsView({
   const page = (
     <div ref={rootRef} className="space-y-3">
       <ViewToolbar>
-        <div className="ms-auto w-full max-w-[16rem]">
-          <SettingsSearchBox compact value={searchInput} onChange={setQuery} />
-        </div>
+        {viewedAccount ? (
+          // The set width is what the title row makes room for before it wraps;
+          // the rest is whatever the window has left. In the narrowest one the
+          // search is its icon until it is used, and the username is cut short.
+          <div className="flex w-40 min-w-0 grow items-center gap-2">
+            <Segmented<ShownScope>
+              label={t("settingsScopeLabel")}
+              value={scope}
+              options={[
+                { value: "account", label: accountLabel("max-w-40"), shrink: true },
+                { value: "all", label: t("settingsScopeAll") },
+              ]}
+              itemAttribute="data-settings-scope"
+              onChange={(next) => {
+                setShown({ focusGroupId, scope: next });
+                // A search lists both scopes, so a pick leaves it.
+                setQuery("");
+              }}
+            />
+            <div
+              className={cn(
+                "ms-auto max-w-[16rem] flex-[1_1_0%]",
+                searchUsed ? "min-w-28" : "min-w-11",
+              )}
+              onFocus={() => setSearchUsed(true)}
+            >
+              <SettingsSearchBox compact value={searchInput} onChange={setQuery} />
+            </div>
+          </div>
+        ) : (
+          <div className="ms-auto w-full max-w-[16rem]">
+            <SettingsSearchBox compact value={searchInput} onChange={setQuery} />
+          </div>
+        )}
       </ViewToolbar>
 
-      {visible.length === 0 && !showActions && !showExtensions ? (
+      {viewedAccount && !searching ? (
+        <p
+          data-settings-scope-hint
+          className="text-label leading-snug text-zinc-500 [overflow-wrap:anywhere] dark:text-zinc-400"
+        >
+          {scope === "all"
+            ? t("settingsScopeAllHint")
+            : viewedAccount.login
+              ? t("settingsScopeAccountHint", [viewedAccount.login, accountPlatformName])
+              : t("settingsScopePlatformHint", accountPlatformName)}
+        </p>
+      ) : null}
+
+      {trees.every((tree) => tree.sections.length === 0) && !showActions && !showExtensions ? (
         <p className="px-1 py-6 text-center text-label leading-4 text-zinc-400 dark:text-zinc-500">
           {t("settingsSearchNoResults", query.trim())}
         </p>
       ) : searching ? (
         <div className="space-y-4">
-          {visible.flatMap((section) => [
-            section.rows.length > 0 ? (
-              <SettingsSection
-                key={`${section.id}.rows`}
-                id={`${section.id}.rows`}
-                title={PLATFORMS[section.id as Platform].label}
-              >
-                <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-                  {section.rows.map((row) => (
-                    <React.Fragment key={row.id}>{row.render()}</React.Fragment>
-                  ))}
-                </div>
-              </SettingsSection>
-            ) : null,
-            ...section.groups.map((group) => (
-              <SettingsSection
-                key={group.id}
-                id={group.id}
-                title={
-                  section.id === "general"
-                    ? t(group.titleKey)
-                    : `${PLATFORMS[section.id as Platform].label} · ${t(group.titleKey)}`
-                }
-              >
-                {renderGroupContent(group, false)}
-              </SettingsSection>
-            )),
-            section.id === "twitch" ? (
-              <React.Fragment key="twitch.extensions">{extensionSettings}</React.Fragment>
-            ) : null,
-          ])}
+          {trees.map((tree) => (
+            <React.Fragment key={tree.scope ?? "every"}>
+              {tree.sections.flatMap((section) => [
+                section.rows.length > 0 ? (
+                  <SettingsSection
+                    key={`${section.id}.rows`}
+                    id={`${section.id}.rows`}
+                    title={PLATFORMS[section.id as Platform].label}
+                    badge={tree.scope && scopeBadge(tree.scope)}
+                  >
+                    <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                      {section.rows.map((row) => (
+                        <React.Fragment key={row.id}>{row.render()}</React.Fragment>
+                      ))}
+                    </div>
+                  </SettingsSection>
+                ) : null,
+                ...section.groups.map((group) => (
+                  <SettingsSection
+                    key={group.id}
+                    id={group.id}
+                    // A group can have a card in each scope.
+                    anchorId={tree.scope === "all" ? `${group.id}.all` : group.id}
+                    title={
+                      section.id === "general"
+                        ? t(group.titleKey)
+                        : `${PLATFORMS[section.id as Platform].label} · ${t(group.titleKey)}`
+                    }
+                    badge={tree.scope && scopeBadge(tree.scope)}
+                  >
+                    {renderGroupContent(group, false)}
+                  </SettingsSection>
+                )),
+                section.id === "twitch" && tree.scope !== "all" ? (
+                  <React.Fragment key="twitch.extensions">{extensionSettings}</React.Fragment>
+                ) : null,
+              ])}
+              {tree.scope === "account" && !tree.sections.some(({ id }) => id === "twitch")
+                ? extensionSettings
+                : null}
+            </React.Fragment>
+          ))}
         </div>
       ) : (
         <div className="space-y-4">
@@ -418,7 +557,9 @@ export function SettingsView({
         </div>
       )}
 
-      {searching && !visible.some((section) => section.id === "twitch") ? extensionSettings : null}
+      {searching && !accountPlatform && !visible.some((section) => section.id === "twitch")
+        ? extensionSettings
+        : null}
 
       {showActions && allMounted ? (
         <SettingsSection

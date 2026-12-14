@@ -2451,6 +2451,9 @@ declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
   test action (#1214). False in `DEFAULT_HOST_CAPABILITIES`, unlike the other
   flags: the extensions send to no notification channel, so only the app UI
   declares it.
+- `accountSettings`: the Settings page's switch between the viewed account and
+  all accounts (#1322, "Settings page scopes" below). Also false by default, since
+  the extensions have one value of each setting.
 - `extensionPreferences`: start on browser launch, the Queue's tips banner and
   its setting, the in-page panel, diagnostic logging (and with it the Activity
   log's diagnostics stream, which a host without the preference never shows,
@@ -2474,6 +2477,29 @@ source keeps its place in the saved `watchSourcePriority`; only the list leaves
 it out, and moving a row swaps it with its listed neighbour.
 `tests/popupHostCapabilities.test.tsx` guards both the default and a CLI-like
 host.
+
+### Settings page scopes (#1322)
+
+Every entry of `settingsRegistry.tsx` has a required `scope`: `account` for a
+setting each account has its own value of, `all` for one they share. An entry
+that edits an engine setting takes it from `SETTING_SCOPES` through `scopeOf`, so
+the page and the CLI cannot disagree. Rows without an engine setting, such as the
+language and the theme, are `all`. `settingsRegistry.test.ts` edits every row and
+compares its scope with where `splitSettingsPatch` sends the patch.
+
+On a host with `accountSettings`, `Popup.tsx` gives `SettingsView` the
+`viewedAccount`, and the title row gets a switch between it and All accounts.
+`settingsInScope` picks the entries of the scope shown and leaves out the other
+platform's account altogether. The page opens on the account, or on the scope that
+has the group it was opened for, the account first. The choice lives in the view,
+which mounts anew with each visit, so it is never stored. A search covers both
+scopes, with one card per group and scope, each labelled with whose settings it
+holds. Twitch Extensions are drawn outside the registry and follow the account that
+owns them (`accountSettingOwner`). A row that edits both platforms at once, such as
+Forget excluded campaigns, must keep to `accountPlatform` when the registry has one.
+Other hosts get the whole registry on one page, with no switch and no labels.
+`packages/app-ui/tests/settingsScope.test.tsx` covers the page, and
+`popupHostCapabilities.test.tsx` that the extension's frames have none of it.
 
 ### Built-in themes
 

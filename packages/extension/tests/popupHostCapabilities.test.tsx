@@ -9,6 +9,7 @@ import {
   screenshotVariant,
   type PopupAdapter,
   type PopupHostCapabilities,
+  type PopupWindowFrame,
 } from "@lurkloot/ui";
 import type { WatchSourceId } from "@lurkloot/shared/models";
 import { HostCapabilitiesContext } from "../../ui/src/hostCapabilities";
@@ -33,6 +34,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   language: true,
   activityHistory: false,
   notificationChannels: true,
+  accountSettings: false,
 };
 
 // Settings that depend on a capability, by message key. Labels render as
@@ -65,6 +67,7 @@ afterEach(() => {
 async function mountPopup(
   hostCapabilities: PopupHostCapabilities | undefined,
   view: "settings" | "nopixel" | "queue" = "settings",
+  windowFrame?: PopupWindowFrame,
 ): Promise<HTMLElement> {
   document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -83,6 +86,7 @@ async function mountPopup(
       <Popup
         adapter={adapter}
         initialState={{ preview: true, variant: screenshotVariant("settings"), view }}
+        windowFrame={windowFrame}
       />,
     );
     await Promise.resolve();
@@ -108,7 +112,32 @@ describe("popup host capabilities", () => {
       language: true,
       activityHistory: true,
       notificationChannels: false,
+      accountSettings: false,
     });
+  });
+
+  it.each([
+    ["popup", undefined],
+    ["window", {}],
+  ])("does not say whose settings they are in the extension's %s frame", async (_, frame) => {
+    const container = await mountPopup(undefined, "settings", frame);
+    const marks = "[data-settings-scope], [data-settings-scope-hint], [data-settings-scope-badge]";
+    expect(container.querySelector(marks)).toBeNull();
+    // Both platforms' settings, and everyone's, are on the one page.
+    for (const id of ["general.drops", "general.notifications", "twitch", "kick"])
+      expect(container.querySelector(`[id="settings-section-${id}"]`), id).not.toBeNull();
+
+    const input = container.querySelector<HTMLInputElement>("input[type=search]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "autoClaim",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelector('[id="settings-section-twitch.rows"]')).not.toBeNull();
+    expect(container.querySelector('[id="settings-section-kick.rows"]')).not.toBeNull();
+    expect(container.querySelector(marks)).toBeNull();
   });
 
   it("shows every host-dependent control when the host declares none", async () => {

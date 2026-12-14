@@ -10,6 +10,7 @@ import { Tip } from "./tooltip";
 
 export function SettingsSection({
   id,
+  anchorId = id,
   title,
   description,
   badge,
@@ -20,6 +21,8 @@ export function SettingsSection({
   // Stable, locale-independent identity. Collapse state is keyed by this, not by
   // the translated title, so changing language does not reset the accordion.
   id: string;
+  // The element's own id, where two cards share one `id` and so fold together.
+  anchorId?: string;
   title: string;
   description?: string;
   badge?: React.ReactNode;
@@ -52,7 +55,7 @@ export function SettingsSection({
     return () => observer.disconnect();
   }, [expanded]);
   const headingText = (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className={cn("flex min-w-0 items-center gap-1.5", Boolean(badge) && "flex-wrap")}>
       <span
         data-settings-section-title
         className="font-display text-label font-bold leading-tight text-zinc-900 dark:text-zinc-50"
@@ -72,7 +75,7 @@ export function SettingsSection({
   return (
     <section
       ref={sectionRef}
-      id={`settings-section-${id}`}
+      id={`settings-section-${anchorId}`}
       className={cn(
         "@[520px]:grid-cols-[8.5rem_minmax(0,1fr)] grid scroll-mt-2 grid-cols-1 gap-x-5 border-t border-zinc-200 first:border-t-0 first:pt-0 dark:border-zinc-800",
         expanded ? "pt-3" : "pt-2",

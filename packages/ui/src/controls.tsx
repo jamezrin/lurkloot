@@ -30,6 +30,9 @@ export interface SegmentedOption<T extends string> {
   label: React.ReactNode;
   // Extra content after the label, drawn dimmer (a count).
   count?: React.ReactNode;
+  // Cut short first where the row is too narrow, such as a username. Without
+  // one such option the whole group keeps its width.
+  shrink?: boolean;
 }
 
 /** A single-choice row of pressed buttons — the queue facets, the Games mode,
@@ -53,6 +56,7 @@ export function Segmented<T extends string>({
   // Extra attributes for the group itself, such as a data- hook.
   attributes?: Record<string, string>;
 }): React.ReactElement {
+  const shrinks = options.some((option) => option.shrink);
   return (
     <ToggleGroup
       {...attributes}
@@ -62,14 +66,25 @@ export function Segmented<T extends string>({
         const picked = next[0] as T | undefined;
         if (picked && picked !== value) onChange(picked);
       }}
-      className={cn("inline-flex w-fit items-center gap-0.5", SEGMENT_TRACK_CLASS)}
+      className={cn(
+        "inline-flex w-fit items-center gap-0.5",
+        shrinks && "min-w-0 max-w-full",
+        SEGMENT_TRACK_CLASS,
+      )}
     >
       {options.map((option) => (
         <BaseToggle
           key={option.value}
           value={option.value}
           {...(itemAttribute ? { [itemAttribute]: option.value } : {})}
-          className={cn("px-2.5 py-0.5 text-meta", SEGMENT_OPTION_CLASS)}
+          className={cn(
+            "px-2.5 py-0.5 text-meta",
+            // The huge factor leaves the others whole until this one is at its
+            // minimum: a smaller one takes a fraction of a pixel, and an ellipsis.
+            shrinks && (option.shrink ? "min-w-12 shrink-[99999]" : "min-w-0"),
+            shrinks && "truncate",
+            SEGMENT_OPTION_CLASS,
+          )}
         >
           {option.label}
           {option.count !== undefined ? (

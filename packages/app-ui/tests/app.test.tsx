@@ -1,27 +1,22 @@
 import { ControlPlaneError } from "../src/api";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import en from "@lurkloot/locales/messages/en.json";
 import { CLI_HOST_CAPABILITIES, createHttpPopupAdapter } from "../src/adapter";
 import { createAuthApi } from "../src/auth";
 import { appPreferences, LANGUAGE_STORAGE_KEY, STORAGE_PREFIX } from "../src/preferences";
-import { App } from "../src/App";
 import {
   DESKTOP_UPDATE_EVENT,
   DESKTOP_UPDATE_PROPERTY,
   INSTALL_UPDATE_FRAGMENT,
 } from "../src/desktopHost";
-import { loadAppCatalogs } from "../src/i18n";
-import { createTokenPromptBridge } from "../src/tokenPrompt";
 import { replaceFixtureAccount, resetFixture, stopFixtureAccount } from "../fixture/controlPlane";
+import { click, mountApp, unmountApp } from "./appHarness";
 import { fixtureClient } from "./helpers";
 
 const english = en as Record<string, { message: string }>;
 const text = (key: string) => english[key]!.message;
-
-let root: Root | undefined;
 
 beforeEach(() => {
   resetFixture();
@@ -31,8 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (root) act(() => root?.unmount());
-  root = undefined;
+  unmountApp();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -66,6 +60,7 @@ describe("HTTP popup adapter", () => {
       language: true,
       activityHistory: true,
       notificationChannels: true,
+      accountSettings: true,
     });
     // Nothing that only the extension can do.
     expect(adapter.exportCredentials).toBeUndefined();
@@ -192,35 +187,9 @@ describe("HTTP popup adapter", () => {
   });
 });
 
-async function mountApp(client = fixtureClient()) {
-  document.body.innerHTML = '<div id="root"></div>';
-  const tokens = createTokenPromptBridge();
-  const catalogs = await loadAppCatalogs("browser", "en-US");
-  const container = document.getElementById("root")!;
-  await act(async () => {
-    root = createRoot(container);
-    root.render(
-      <App
-        client={client}
-        subscribeTokenRequests={tokens.subscribe}
-        initialCatalogs={catalogs}
-        preferences={appPreferences(localStorage)}
-        uiLanguage="en-US"
-      />,
-    );
-  });
-  await vi.waitFor(() => expect(container.querySelector("main[data-frame=window]")).not.toBeNull());
-  await vi.waitFor(() =>
-    expect(container.querySelector('button[data-view="queue"]')).not.toBeNull(),
-  );
-  return { container, client };
-}
-
-async function click(element: Element | null | undefined) {
-  if (!element) throw new Error("element missing");
-  await act(async () => {
-    (element as HTMLElement).click();
-  });
+async function openAllAccountsSettings(container: Element) {
+  await click(container.querySelector('button[data-view="settings"]'));
+  await click(container.querySelector('[data-settings-scope="all"]'));
 }
 
 describe("app over the control plane", () => {
@@ -258,7 +227,7 @@ describe("app over the control plane", () => {
     const first = await launch();
     expect(first.toggle()?.getAttribute("aria-expanded")).toBe("true");
     await click(first.toggle());
-    await click(first.container.querySelector('button[data-view="settings"]'));
+    await openAllAccountsSettings(first.container);
     const themeButton = (label: string) =>
       [...first.container.querySelectorAll('[data-tour="themes"] button')].find(
         (button) => button.textContent?.trim() === label,
@@ -268,12 +237,12 @@ describe("app over the control plane", () => {
     await click(themeButton("Overworld"));
     expect(edits).toEqual([{ mode: "dark" }, { dark: "overworld" }]);
     expect(localStorage.length).toBe(0);
-    act(() => root?.unmount());
+    unmountApp();
     const second = await launch();
     expect(second.toggle()?.getAttribute("aria-expanded")).toBe("false");
     await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe("overworld"));
     await click(second.toggle());
-    act(() => root?.unmount());
+    unmountApp();
     const third = await launch();
     expect(third.toggle()?.getAttribute("aria-expanded")).toBe("true");
     await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe("overworld"));
@@ -295,7 +264,10 @@ describe("app over the control plane", () => {
     await vi.waitFor(() =>
       expect(container.querySelector('[id="settings-section-general.drops"]')).not.toBeNull(),
     );
-    const settings = container.textContent ?? "";
+    expect(container.querySelector('[id="settings-section-twitch.extensions"]')).not.toBeNull();
+    const ofAccount = container.textContent ?? "";
+    await click(container.querySelector('[data-settings-scope="all"]'));
+    const ofAll = container.textContent ?? "";
     for (const key of [
       "tablessTitle",
       "autoCloseTabsTitle",
@@ -310,12 +282,12 @@ describe("app over the control plane", () => {
       "cliExportButton",
       "cliExportTitle",
     ]) {
-      expect(settings, key).not.toContain(text(key));
+      expect(ofAccount, key).not.toContain(text(key));
+      expect(ofAll, key).not.toContain(text(key));
     }
     expect(container.querySelector('[id="settings-section-general.farmingTabs"]')).toBeNull();
-    expect(container.querySelector('[id="settings-section-twitch.extensions"]')).not.toBeNull();
     // The language is the app's own, so its picker stays.
-    expect(settings).toContain(text("settingsLanguageTitle"));
+    expect(ofAll).toContain(text("settingsLanguageTitle"));
 
     // The CLI keeps an activity history (#1088), so Activity is the log, with
     // no diagnostics stream: the CLI keeps diagnostics in its log only.
@@ -371,7 +343,7 @@ describe("app over the control plane", () => {
   it("saves a Discord webhook and sends a test message through the control plane", async () => {
     const webhook = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
     const { container, client } = await mountApp();
-    await click(container.querySelector('button[data-view="settings"]'));
+    await openAllAccountsSettings(container);
     const input = () =>
       container.querySelector('[data-notification-field="webhookUrl"]') as HTMLInputElement | null;
     await vi.waitFor(() => expect(input()).not.toBeNull());
@@ -419,7 +391,7 @@ describe("app over the control plane", () => {
         : answer;
     }) as typeof client.request;
     const { container } = await mountApp(client);
-    await click(container.querySelector('button[data-view="settings"]'));
+    await openAllAccountsSettings(container);
     await vi.waitFor(() =>
       expect(container.querySelector('[data-notification-field="webhookUrl"]')).not.toBeNull(),
     );
