@@ -187,17 +187,28 @@ A file without `accounts` has the old layout and stays valid. There, `settings` 
 account settings, with each platform's under `settings.platform.twitch` and `settings.platform.kick`.
 They apply to the accounts `twitch` and `kick`, and any other account has the defaults. The file
 moves to the new layout when `serve`, `config import` or `auth remove` has to change one account's
-settings. The file as it was is then copied to `config.json.bak` beside it.
+settings. A change of a shared setting does not move it, and `run` never writes the file. The file as it
+was is first copied to `config.json.bak` beside it, or to `config.json.bak-2` and so on if that name is
+taken, and the log says where.
+
+A save keeps the file's comments, with two exceptions, both for a file in the old layout:
+
+- Comments about a setting that moves to `accounts` are only in the backup.
+- If `schemaVersion` is missing or older than this version's, changing a shared setting writes the
+  `settings` block anew, without its comments. No backup is made then.
+
+An earlier version does not accept `accounts`. To go back to one, stop Lurkloot and put `config.json.bak`
+back as `config.json`.
 
 Campaign order has three layers, and only the last one is automatic:
-A platform's `campaignPins` lists its campaign ids to farm first, in that order; then campaigns
-whose category is in that platform's `favouriteCategories`, in star order; then
-everything else by `priorityMode` (`ending_soonest` or `lowest_availability`), after the platform's reward type order when its `rewardFilter.kindOrder` is set.
-With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
+An account's `campaignPins` lists the campaign ids to farm first, in that order; then campaigns
+whose category is in its `favouriteCategories`, in star order; then
+everything else by `priorityMode` (`ending_soonest` or `lowest_availability`), after the account's reward type order when its `rewardFilter.kindOrder` is set.
+With an account's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
 that are neither pinned nor in a favourite category come after all of these,
 in the same `priorityMode` order.
 Which campaigns are farmed at all is eligibility, not order — a strategy is
-always in effect. Each platform's `rewardFilter` is `{ "kinds": [...], "subscriptions": "..." }`.
+always in effect. Each account's `rewardFilter` is `{ "kinds": [...], "subscriptions": "..." }`.
 `kinds` lists the reward kinds to farm: any of `item`, `badge` and `emote` on
 Twitch, only `item` on Kick, combined as any-of; `[]` farms nothing (see below).
 Optional `pinnedKinds` and `favouriteKinds` choose the kinds for pinned
@@ -225,7 +236,7 @@ followed channels, then other directory channels. Campaign allow lists and
 within the same allow-list priority.
 
 `watchSourcePriority` selects the first eligible watch source independently for
-each platform. Twitch defaults to
+each account. Twitch defaults to
 `["drops", "nopixel", "fortnite", "alienware", "watchlist"]`;
 Kick defaults to `["drops", "watchlist"]`. Reorder the array to prefer a
 source, including while already watching. Unknown, duplicate and wrong-platform
@@ -233,10 +244,10 @@ entries are discarded; missing sources append in their default order. Idle
 Watchlist keeps its own channel order. Excluded drop channels also apply to
 supplemental providers; explicitly listed Watchlist channels remain allowed.
 
-The deprecated `idleWatchlistFallbackOnly` field remains accepted for existing
-configs. When a platform has no explicit priority and that field is `false`, it
+The deprecated `idleWatchlistFallbackOnly` field remains accepted in the old
+layout only. When a platform has no explicit priority and that field is `false`, it
 migrates to Watchlist first. An explicit priority always wins, and the
-generated config uses the per-platform arrays.
+generated config uses the arrays of each account.
 
 `categoryMode` is `"all"` (farm every category) or `"include"` (farm only the
 categories in `categories`). Neither mode ranks: list order has no scheduling
@@ -256,7 +267,7 @@ eight live Drops-enabled channels per game. Add games you care about to
 visible on those live channels; offline and unscanned campaigns remain unknown.
 Inventory is still authoritative for started campaigns and reward progress.
 
-Per platform, `unlinkedCampaigns` defaults to `"include"`: `"skip"` never
+For each account, `unlinkedCampaigns` defaults to `"include"`: `"skip"` never
 farms campaigns that need an account link, and `"last"` farms them only once no
 linked campaign can be farmed. The old `farmUnlinkedCampaigns` boolean still
 loads, with a warning: `true` becomes `"include"` and `false` becomes `"skip"`. Skipping subscription campaigns is
@@ -316,9 +327,9 @@ into any account of the same platform, but not into the extension. To back up ev
 half of the account's platform. Without `--account`, an account's file goes to the platform's only
 account.
 
-An import keeps the comments of `config.json` and the entries of other accounts. Neither command
-handles [notification channels](#discord-notifications): an export leaves them out, and an import
-keeps the local ones.
+An import keeps the comments of `config.json`, as any [save](#config) does, and the entries of other
+accounts. Neither command handles [notification channels](#discord-notifications): an export leaves
+them out, and an import keeps the local ones.
 
 ### Settings with limited CLI support
 
@@ -671,7 +682,8 @@ pnpm cli serve                # App and control plane at http://127.0.0.1:8420/
 
 The app talks to the [control plane](#control-plane-serve) on the same origin.
 If `LURKLOOT_SERVE_TOKEN` is set, it asks for the token once and keeps it for
-that browser tab only. Settings changed in the app are saved to `config.json`.
+that browser tab only. Its Settings page has a switch between the account shown and all accounts, and
+saves each change to that place in `config.json`.
 
 With Docker, [`compose.yaml`](compose.yaml) runs `serve` from the published image:
 
@@ -776,14 +788,15 @@ The activity messages read the [activity history](#activity-history):
 | `{ "type": "clearActivity" }` | `null`, once the history and its sessions are emptied. |
 
 A settings message is applied by the running loop and saved to the config file
-(`--config`, `config.json` by default) at once. Only the values that change are
-rewritten, through a temporary file and a rename, so the file keeps its
-comments, key order, `transport` and `authDir`. A change the CLI config cannot
+(`--config`, `config.json` by default) at once. A setting each account has for itself is saved for the
+account in the path. A shared one applies to every account, whichever path it was sent to. Only the
+values that change are rewritten, through a temporary file and a rename, so the file keeps its key
+order, `transport`, `authDir` and [comments](#config). A change the CLI config cannot
 hold is refused and nothing is written: an extension-only setting (such as
 `muteFarmingTabs`), a value the CLI pins (`pauseOnManualWatch`,
 `autoStartDropFarming`), or a value `validate-config` would reject or correct (a
 wrong type, an out-of-range number, an unknown choice, a watchlist over the
-limit). `run` never writes the config file. Change settings through the API
+limit), or a setting of the other platform's account. `run` never writes the config file. Change settings through the API
 while `serve` runs, or edit the file while it is stopped: a hand edit is read
 the next time the loop loads its settings, but nothing that follows a settings
 change (switching a platform on or off, the poll interval) runs for it until a
@@ -804,7 +817,7 @@ also carries `paths`, the dotted settings paths it is about (for example
 | 409 | `settings_read_only` | A settings message to a host started without a settings store that saves (not `lurkloot serve`). |
 | 413 | `payload_too_large` | Body over 64 KiB. |
 | 415 | `unsupported_media_type` | A POST that is not `application/json`. |
-| 422 | `unsupported_message` | A message type the CLI host does not support, including the extension-only ones (`getTabId`, `playbackTelemetry`, `getPlaybackControl`, `exportCliCredentials`, `resumeAfterManualClose`, `resetExtension`, `setTwitchExtensionEnabled`). |
+| 422 | `unsupported_message` | A message type the CLI host does not support, including the extension-only ones (`getTabId`, `playbackTelemetry`, `getPlaybackControl`, `exportCliCredentials`, `resumeAfterManualClose`, `resetExtension`). |
 | 500 | `internal_error` | The controller failed; the details go to the log only. |
 | 500 | `settings_not_saved` | The edited config would not load back as the new settings; nothing was written. Details in the log. |
 | 503 | `settings_unavailable` | The config file cannot be read or parsed (fix it, then retry); nothing was written. Details in the log. |

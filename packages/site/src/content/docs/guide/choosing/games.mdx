@@ -40,17 +40,15 @@ The CLI uses the same lists, and its app (`lurkloot serve`) has the same **Games
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "platform": {
-      "twitch": {
-        "categoryMode": "include",
-        "categories": [
-          { "id": "263490", "name": "Rust" },
-          { "id": "516575", "name": "VALORANT" }
-        ],
-        "favouriteCategories": [{ "id": "263490", "name": "Rust" }],
-        "blockedCategories": [{ "id": "21779", "name": "League of Legends" }]
-      }
+  "accounts": {
+    "twitch": {
+      "categoryMode": "include",
+      "categories": [
+        { "id": "263490", "name": "Rust" },
+        { "id": "516575", "name": "VALORANT" }
+      ],
+      "favouriteCategories": [{ "id": "263490", "name": "Rust" }],
+      "blockedCategories": [{ "id": "21779", "name": "League of Legends" }]
     }
   }
 }

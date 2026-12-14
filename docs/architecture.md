@@ -291,7 +291,7 @@ each account's `state.json` in its folder on the CLI).
 | Discovery-signal controllers (`discoverySignalSlots`, one `ObserverSlot` per platform, gated by `lifecycleSlice.observersOpen`; a failed start is stopped and cleared, and the next tick starts a fresh observer) | In memory | The discovery-signal service's `onTickConcluded` hook (after a tick commits, against the committed state; a stop since the commit bumps the slot's epoch, so the observer backs off) | Auth transitions, tab removal, settings, reset, shutdown | None | Recreated by the next tick | Both, when the adapter provides a factory |
 | Auth health (`authHealth`; the service's refresh generations) | Health persisted, generations in memory | `probeAuthHealth`, `refreshAuthHealth`, `persistAuthHealth`, `invalidateAuthHealth` | A newer refresh generation | `persistAuthHealth` under the platform lock, then a transaction commit; dependents react from their commit hooks (#595) | Health reloaded, then re-probed | Both. Credentials come from cookies (extension) or the credential store (CLI) |
 | Manual watch (`manualWatch`, `manualWatchTabs`, `manualClosePause`, playback telemetry) | Persisted | `recordPlaybackTelemetry`, `handleTabUpdated`, `handleTabRemoved`, `resumeAfterManualClose` | Tab events, resume, TTL | Platform lock; dependents react from their commit hooks (#596) | Reloaded | Extension only; the CLI has no tabs |
-| Settings (the Twitch integrity service's `settingsTransitionGeneration`) | Settings persisted, transition generation in memory | `commitSettings` (every popup write, `updateIdleWatchlist`), `normalizeStartupSettings` | Each settings commit. Its per-platform effect decides: `selection` (ranking-only, `isRankingOnlyPatch`) keeps discovery, `discovery` invalidates both | The transaction's settings lock | Reloaded and migrated (schema v7) | Both. The CLI's settings come from an injectable `SettingsStore` (`packages/cli/src/runtime/run.ts`); the default store (`run`) drops saves and applies no patch. `serve` uses the config-file store (`packages/cli/src/settingsStore.ts`, #1000), which applies and saves them |
+| Settings (the Twitch integrity service's `settingsTransitionGeneration`) | Settings persisted, transition generation in memory | `commitSettings` (every popup write, `updateIdleWatchlist`), `normalizeStartupSettings` | Each settings commit. Its per-platform effect decides: `selection` (ranking-only, `isRankingOnlyPatch`) keeps discovery, `discovery` invalidates both | The transaction's settings lock | Reloaded and migrated (schema v7) | Both. A CLI engine has its account's view of an injectable `AccountsSettingsStore`; the default store (`run`) drops saves and applies no patch. `serve` uses the config-file store (`packages/cli/src/settingsStore.ts`, #1000), which applies and saves them |
 | Page contexts and Kick recovery evidence | The controller's tab registry (`createTabRegistry`, one per controller; the extension host passes the one its tab mechanics write to), mirrored in persisted `managedPageContextTabs`. Recovery evidence in the extension host (`kickPageContextRecovery`) | The Kick runtime's `releasePageContexts` effect handler (#588), `registerManagedPageContextTabs`, host fetch fallbacks | Release, reset, restart without auto-start, removal of the context's tab (forgotten whoever closed it, without pausing; #588) | Mirrored into `SchedulerState` by the controller and its state transaction. The tab owner records physical opens before inspection. | Hydrated from storage before the first probe or acquisition in a worker | Extension only |
 | Claim operations (the claim service's drop-claim operations, waiting reward ids and handoffs, the Kick runtime's challenge claim operations, the channel-points service's claim operations, push-claim queue and push observer) and claim guards (the claim service's `RewardClaimGuard`s, the Kick runtime's `KickChallengeClaimGate`, the channel-points `ChannelPointsClaimGate`) | In memory. Claimed rewards are persisted through `campaigns` | Ticks, claim jobs, `claimRewardNow`, `runClaimHandoff`, the push | Disable, auth loss, reset, shutdown, `abortClaimHandoffs` at startup | None for the request: the tick (#599), the drop-claim job and manual claims (#597), the channel-points job and push (#590) and the Kick challenge job (#588) claim with no lock, then commit their result onto the latest state under the platform lock. The guards keep one request per reward, one Kick challenge claim and one channel-points claim in flight across every path | In-flight work is lost; provider inventory is re-read | Both, but manual-watch claim jobs never fire on the CLI |
 | Twitch integrity (the token, the persisted token, the lifecycle generation) | The integrity service's own state (#589). The token has one in-memory copy, in the tab registry, with the capture waiters and in-flight acquisition; the service is its only writer; the token is also persisted through `saveTwitchIntegrity` | Header capture, refresh, and Twitch's enabled flag from any settings save (#589): a save that disables Twitch cancels a mint in flight and holds off integrity work until it ends, and a serialized reconcile after it follows the stored flag, so a failed save needs no rollback | A newer lifecycle generation, and for persistence a host reset | The service's own lanes, no controller lock (#589): token bookkeeping, then the refresh alarm. A schedule re-checks it owns the lifecycle inside the alarm lane, where a disable's clear also runs | Token reloaded from storage | Extension only |
@@ -676,7 +676,7 @@ of optional hooks:
 
 | Port | Extension | CLI |
 | --- | --- | --- |
-| `storage` | `browser.storage.local` | JSON or SQLite runtime storage, settings through an injectable `AccountsSettingsStore`, with each account's own: under `run` the config file's, never written; under `serve` the config-file store (`src/settingsStore.ts`, #1000), which saves them to `config.json` |
+| `storage` | `browser.storage.local` | JSON or SQLite runtime storage, settings through an injectable `AccountsSettingsStore`, with each account's own: under `run` the config file's, never written; under `serve` the config-file store (`src/settingsStore.ts`, #1000), which saves them to `config.json` (see "CLI settings") |
 | `events` | Activity store (IndexedDB), OS notifications, locale catalogs | The logger and bounded activity and diagnostics histories |
 | `jobs` | `browser.alarms` (`src/core/jobs.ts`) | Node timers (`src/runtime/jobs.ts`) |
 | `adapters` | Browser transports and compatibility resolution | Node transports |
@@ -685,96 +685,6 @@ of optional hooks:
 | `twitch.integrity` | Page capture | Absent |
 | `twitch.supplementalSources` | Twitch Extensions host | Same host, with Node transports and config-based opt-in |
 | `notifications` (capability `notificationChannels`, #1214) | Absent: the extensions send to no notification channel | Node's `fetch` |
-
-In the CLI each account has its own value of some settings, and the rest are shared by every
-account. `SETTING_SCOPES` in `packages/shared/src/settingScopes.ts` is the one table that says which:
-`account` (`autoClaim`, `priorityMode`, everything in `platform.<p>` and so on), `all`, `extension`
-for what the CLI pins, or `old-layout` for `idleWatchlistFallbackOnly`, which is only read from old
-configs. `twitchExtensions` belongs to Twitch accounts alone. The table is typed over
-`EngineSettings`, so a new engine setting without a scope fails the typecheck, and
-`packages/cli/tests/settingScopes.test.ts` checks that every key the CLI accepts has one. There are no
-layers: a key an account does not set has the default, never another account's value.
-
-`config.json` has two layouts. With `accounts`, `settings` holds the shared settings and each account
-has a flat entry under its id. Without it, the file has the old layout: one `settings` block, whose
-per-account values apply to the accounts `twitch` and `kick`, while any other account has the defaults.
-Both stay valid. `packages/cli/src/settingsDocument.ts` reads either into one `CliSettingsDocument`
-(`CliConfig.document`), and nothing after it depends on the layout. `composeAccountSettings` makes one
-account's settings from it, in the shape an engine takes, with the other platform at its defaults and
-off. `run`, `serve`, `discover` and `diagnostics export` compose per account.
-
-The CLI settings store, `createAccountsConfigStore` (`packages/cli/src/settingsStore.ts`, #976), is
-what `serve` (#975) reads and saves settings with, through the settings hub below. It maps engine
-settings back to the CLI schema with `engineToCliSettings`, validates them with the rules
-`validate-config` uses, and edits `config.json` through a temporary file in the same directory and a
-rename, keeping the file mode, comments, key order, `transport` and `authDir` as written. A field the
-CLI schema has no key for is saved only while it holds the value `toEngineSettings` gives it
-(`tablessMode`, the pinned `pauseOnManualWatch` and `autoStartDropFarming`); any other value, or an
-extension-only field such as `muteFarmingTabs`, is rejected with `CliSettingsStoreError` and the file is
-left untouched. So is a setting the account has no place for: the other platform's, or
-`twitchExtensions` on a Kick account.
-The store also provides `applyPatch` for the controller's `applySettingsPatch` (#1000): it layers the
-patch over the current settings with the shared `overlaySettingsPatch` (the same overlay the
-extension's `applySettingsPatch` normalizes), then runs the result through `engineToCliSettings`, so
-the patch is checked by the rules a save uses rather than a second copy of them. Where the extension
-normalizes silently, the CLI rejects: a value the patch sets must come back from the CLI rules as
-given, so a wrong type, an out-of-range number or an unknown choice is `invalid` instead of being
-clamped or defaulted. A rejected patch throws inside the settings commit before anything is saved,
-and a save that fails leaves the file as it was; the controller has no settings of its own beyond
-what `load` returns, so in both cases its settings stay unchanged. `load` re-parses the file only
-when its inode, size or modification time changed, so a save or a hand edit is seen on the next
-call. `run` never uses the store. `config import` and `auth remove` write the file through the
-store's `update`, so every write is atomic and keeps comments, and nothing else writes it once
-`loadConfig` has created it from `defaultConfigJsonc()`, in the `accounts` layout.
-
-`packages/cli/src/settingsTransfer.ts` is the export and import. A full file has the format the
-extension shares, which holds one set of settings per platform and one value of each per-account
-setting outside `platform`. It is used while every platform has one account and the two agree on
-those values. An account's file has its own `kind`, `lurkloot-account-settings`, which the extension
-refuses, and holds that account's settings only. Both are parsed by `parseSettingsDocument`, so they
-follow the config's rules, and neither carries anything in `UNEXPORTED_SETTING_KEYS`. The accounts
-come from `farmAccounts`, whose stand-ins let the commands work before the first sign-in
-(`packages/cli/tests/settingsTransfer.test.ts`). An entry no account has is kept and gets a warning
-from `validate-config`, `run` and `serve`.
-
-A file in the old layout keeps it until a write needs the other one, because an account's own setting
-or the set of entries changes. That write moves the per-account keys from `settings` to the entries
-`twitch` and `kick` and first copies the file, byte for byte, to `config.json.bak`, or to
-`config.json.bak-2` and so on when something else has the name. The writer logs where the copy is. Three
-rules hold for every write: the edited text is parsed back and must give exactly the wanted document,
-entries of unknown accounts included; an entry that does not change keeps its text; and a key written
-twice counts as its last value, as it does for the parser. The text edits are in
-`packages/cli/src/jsoncEdit.ts`, which removes a property together with its own comments only.
-
-`packages/cli/tests/settingsStore.test.ts` guards the round trip for every CLI key in both layouts, the
-patch rules, the rejections, the conversion, the atomic write and the run boundary, including a `run`
-loop that receives settings messages and never writes the file; `packages/cli/tests/serve.test.ts`
-drives each settings message over HTTP.
-
-`createSettingsHub` (`packages/cli/src/runtime/settingsHub.ts`) lets several engines, one per
-account, use one settings store, through the supervisor (see "CLI control plane"). The scope table
-decides what counts as shared. It keeps these invariants, which
-`packages/cli/tests/settingsHub.test.ts` guards:
-
-- **Views.** Each controller gets `view(id, platform)`, which shows that account's settings. A change
-  of a setting the account has for itself, a pause included, never reaches another account.
-- **A save writes only what its engine changed**, compared with the settings it patched or last
-  loaded, so it never puts back another engine's older shared value.
-- **One message at a time.** `write` runs a message that may save settings, then gives the changed
-  shared keys to every other registered engine through `adopt`. Until an engine saves them, its view
-  shows the old values, because `commitSettings` works out its reactions from that difference. The
-  adoptions save through the views too, but start no further round, and write nothing of what was
-  adopted: it is in the store already, or a later edit has replaced it. An engine that fails to adopt
-  is logged by key name, never by value, and loads the new values from then on.
-- **One tick request is enough.** A `saveSettings` message with `tickAfterSave` and without
-  `tickAfterSavePlatforms` has every other engine adopt with `tickAfterSave` too, also one with
-  nothing to adopt. Core then picks each engine's tick reason from what changed for it.
-- **No waiting on itself.** A view's loads and saves queue only behind other reads and saves of the
-  document, never behind `write`, so an engine can use its store inside a message or an adoption.
-  Calling `write` from inside either would wait for itself.
-- **No engine keeps the queue.** A message or an adoption holds it for `SETTINGS_TURN_MS` at most, and
-  not at all once its engine unregisters. A message that takes longer is still answered. An adoption
-  that takes longer is refused when it finally applies its patch, so it cannot undo a later change.
 
 Each host passes a static `capabilities` object (`EXTENSION_CAPABILITIES`, `CLI_CAPABILITIES`),
 written by hand. `createBackgroundController` throws `HostCapabilityMismatchError` when a
@@ -851,6 +761,107 @@ health), and the CLI fires its tick jobs. The
 CLI pins `autoStartDropFarming` to true, since it always resumes its enabled platforms and the
 reconciliation would otherwise switch them off. Before #593, a CLI restart skipped all of this and
 let heartbeat recovery resume the previous watch from its persisted cadence.
+
+### CLI settings (#976, #1322)
+
+In the CLI each account has its own value of some settings, and the rest are shared by every
+account. `SETTING_SCOPES` in `packages/shared/src/settingScopes.ts` is the one table that says which:
+`account` (`autoClaim`, `priorityMode`, everything in `platform.<p>` and so on), `all`, `extension`
+for what the CLI pins, or `old-layout` for `idleWatchlistFallbackOnly`, which is only read from old
+configs. `twitchExtensions` belongs to Twitch accounts alone. The table is typed over
+`EngineSettings`, so a new engine setting without a scope fails the typecheck, and
+`packages/cli/tests/settingScopes.test.ts` checks that every key the CLI accepts has one. There are no
+layers: a key an account does not set has the default, never another account's value.
+
+`config.json` has two layouts. With `accounts`, `settings` holds the shared settings and each account
+has a flat entry under its id. Without it, the file has the old layout: one `settings` block, whose
+per-account values apply to the accounts `twitch` and `kick`, while any other account has the defaults.
+Both stay valid. `packages/cli/src/settingsDocument.ts` reads either into one `CliSettingsDocument`
+(`CliConfig.document`), and nothing after it depends on the layout. `composeAccountSettings` makes one
+account's settings from it, in the shape an engine takes, with the other platform at its defaults and
+off. `run`, `serve`, `discover` and `diagnostics export` compose per account.
+
+The CLI settings store, `createAccountsConfigStore` (`packages/cli/src/settingsStore.ts`, #976), is
+what `serve` (#975) reads and saves settings with, through the settings hub below. It maps engine
+settings back to the CLI schema with `engineToCliSettings`, validates them with the rules
+`validate-config` uses, and edits `config.json` through a temporary file in the same directory and a
+rename, keeping the file mode, key order, `transport` and `authDir` as written, and the comments except
+in the two cases below. A field the CLI schema has no key for is saved only while it holds the value
+`toEngineSettings` gives it
+(`tablessMode`, the pinned `pauseOnManualWatch` and `autoStartDropFarming`); any other value, or an
+extension-only field such as `muteFarmingTabs`, is rejected with `CliSettingsStoreError` and the file is
+left untouched. So is a setting the account has no place for: the other platform's, or
+`twitchExtensions` on a Kick account.
+The store also provides `applyPatch` for the controller's `applySettingsPatch` (#1000): it layers the
+patch over the current settings with the shared `overlaySettingsPatch` (the same overlay the
+extension's `applySettingsPatch` normalizes), then runs the result through `engineToCliSettings`, so
+the patch is checked by the rules a save uses rather than a second copy of them. Where the extension
+normalizes silently, the CLI rejects: a value the patch sets must come back from the CLI rules as
+given, so a wrong type, an out-of-range number or an unknown choice is `invalid` instead of being
+clamped or defaulted. A rejected patch throws inside the settings commit before anything is saved,
+and a save that fails leaves the file as it was; the controller has no settings of its own beyond
+what `load` returns, so in both cases its settings stay unchanged. `load` re-parses the file only
+when its inode, size or modification time changed, so a save or a hand edit is seen on the next
+call. `run` never uses the store. `config import` and `auth remove` write the file through the
+store's `update`, so every write is atomic, and nothing else writes it once `loadConfig` has created it
+from `defaultConfigJsonc()`, in the `accounts` layout. `packages/cli/tests/accountBoundary.test.ts`
+guards that.
+
+`packages/cli/src/settingsTransfer.ts` is the export and import. A full file has the format the
+extension shares, which holds one set of settings per platform and one value of each per-account
+setting outside `platform`. It is used while every platform has one account and the two agree on
+those values. An account's file has its own `kind`, `lurkloot-account-settings`, which the extension
+refuses, and holds that account's settings only. Both are parsed by `parseSettingsDocument`, so they
+follow the config's rules, and neither carries anything in `UNEXPORTED_SETTING_KEYS`. The accounts
+come from `farmAccounts`, whose stand-ins let the commands work before the first sign-in
+(`packages/cli/tests/settingsTransfer.test.ts`). An entry no account has is kept and gets a warning
+from `validate-config`, `run` and `serve`.
+
+A file in the old layout keeps it until a write needs the other one, because an account's own setting
+or the set of entries changes. That write moves the per-account keys from `settings` to the entries
+`twitch` and `kick` and first copies the file, byte for byte, to `config.json.bak`, or to
+`config.json.bak-2` and so on when something else has the name. The writer logs where the copy is. Three
+rules hold for every write: the edited text is parsed back and must give exactly the wanted document,
+entries of unknown accounts included; an entry that does not change keeps its text; and a key written
+twice counts as its last value, as it does for the parser. The text edits are in
+`packages/cli/src/jsoncEdit.ts`, which removes a property together with its own comments only.
+
+Comments are lost in two cases. A setting that moves to `accounts` leaves its comments behind, in the
+backup only. A change of a shared setting in an old-layout file that is not in the current schema form
+(an older `schemaVersion`, or none) rewrites the whole `settings` block, without a backup.
+
+An older version refuses a file with `accounts`, so going back to one needs the backup.
+
+`packages/cli/tests/settingsStore.test.ts` guards the round trip for every CLI key in both layouts, the
+patch rules, the rejections, the conversion, the atomic write and the run boundary, including a `run`
+loop that receives settings messages and never writes the file; `packages/cli/tests/serve.test.ts`
+drives each settings message over HTTP. `packages/cli/tests/guideConfigExamples.test.ts` loads every
+`config.json` example of the user guide, checks that it fits a file with `accounts`, and saves it.
+
+`createSettingsHub` (`packages/cli/src/runtime/settingsHub.ts`) lets several engines, one per
+account, use one settings store, through the supervisor (see "CLI control plane"). The scope table
+decides what counts as shared. It keeps these invariants, which
+`packages/cli/tests/settingsHub.test.ts` guards:
+
+- **Views.** Each controller gets `view(id, platform)`, which shows that account's settings. A change
+  of a setting the account has for itself, a pause included, never reaches another account.
+- **A save writes only what its engine changed**, compared with the settings it patched or last
+  loaded, so it never puts back another engine's older shared value.
+- **One message at a time.** `write` runs a message that may save settings, then gives the changed
+  shared keys to every other registered engine through `adopt`. Until an engine saves them, its view
+  shows the old values, because `commitSettings` works out its reactions from that difference. The
+  adoptions save through the views too, but start no further round, and write nothing of what was
+  adopted: it is in the store already, or a later edit has replaced it. An engine that fails to adopt
+  is logged by key name, never by value, and loads the new values from then on.
+- **One tick request is enough.** A `saveSettings` message with `tickAfterSave` and without
+  `tickAfterSavePlatforms` has every other engine adopt with `tickAfterSave` too, also one with
+  nothing to adopt. Core then picks each engine's tick reason from what changed for it.
+- **No waiting on itself.** A view's loads and saves queue only behind other reads and saves of the
+  document, never behind `write`, so an engine can use its store inside a message or an adoption.
+  Calling `write` from inside either would wait for itself.
+- **No engine keeps the queue.** A message or an adoption holds it for `SETTINGS_TURN_MS` at most, and
+  not at all once its engine unregisters. A message that takes longer is still answered. An adoption
+  that takes longer is refused when it finally applies its patch, so it cannot undo a later change.
 
 ### CLI control plane (#975)
 
@@ -1602,7 +1613,7 @@ The popup normalizes snapshots before rendering and normalizes patches before sa
 `packages/shared/src/settingsSchema.ts` is the only place legacy settings shapes
 are transformed. Both hosts call `migrateSettings(raw)` on the raw persisted
 payload and pass the result to normalization (`mergeSettings` in the extension,
-`parseCliSettings` in the CLI). Migration and normalization are deliberately
+`parseCliSettings` in the CLI, which `parseSettingsDocument` runs per account). Migration and normalization are deliberately
 separate: clamping and defaulting would erase the raw property information the
 deprecation diagnostics depend on.
 
@@ -1636,10 +1647,10 @@ malformed version was never written by any build, so it is migrated from version
 0 and written back. The in-page panel's content script reads two keys raw,
 because the migrations would double its bundle; see the comment there.
 
-The CLI's JSONC file is never rewritten, so its diagnostics surface as startup
-warnings that repeat until the user edits the file, and a newer version stops
-it at startup. Warnings print the diagnostic's message when it has no single
-replacement. The CLI also drops two keys that are still valid in the extension
+Reading the CLI's JSONC file never rewrites it, so its diagnostics surface as startup
+warnings that repeat until the user edits the file, or `serve` or `config import` saves
+a change to it, and a newer version stops it at startup. Warnings print the
+diagnostic's message when it has no single replacement. The CLI also drops two keys that are still valid in the extension
 but meaningless headless, `tablessMode` and `enabledLogLevels`, with warnings of
 its own; those are host rules rather than shape migrations, so they stay out of
 the shared registry.
@@ -2438,8 +2449,8 @@ A host of `@lurkloot/ui` says what it supports through the optional
 toolbar popup and the site demo declare nothing. A host that declares the
 object has to set every flag, so a new flag is a type error there rather
 than a control it silently shows. The app UI over the headless CLI (#979)
-declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
-`packages/app-ui/src/adapter.ts`).
+declares `language`, `twitchExtensions`, `activityHistory`, `notificationChannels` and
+`accountSettings` (`CLI_HOST_CAPABILITIES` in `packages/app-ui/src/adapter.ts`).
 
 - `tabs`: the Farming tabs group (tabless, auto-close, mute, keep videos
   unmuted, ad focus), pause on manual watch, the tabless fallback limit and
@@ -2713,7 +2724,7 @@ not compile without an entry:
 | `testNotificationChannel` | The first running account | Unchanged |
 | `setTwitchExtensionEnabled` | Twitch | Unchanged |
 
-`SETTING_SCOPES` in `@lurkloot/shared/settingScopes` says which keys an account has its own value of.
+`SETTING_SCOPES` says which keys an account has its own value of (see "CLI settings").
 `twitchExtensions` always goes to Twitch, and a save of any other per-account key without an
 `accountPlatform` is refused before anything is sent. `accountPlatform` is for the router alone and
 never reaches serve.

@@ -15,6 +15,17 @@ Start `lurkloot serve`, or the Docker Compose setup in [Run the CLI with Docker]
 
 If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setup sets), the page asks for it once. It is kept in that browser tab only.
 
+## Settings for one account or all
+
+Your Twitch account and your Kick account each have their own settings. At the top of Settings, choose whose you are changing:
+
+- **Your username,** or Twitch or Kick if Lurkloot does not know it yet: the account you are viewing. These are the settings for choosing and claiming drops, its Watchlist and game lists, and Twitch extensions. To see the other account's, switch to it in the sidebar.
+- **All accounts:** what every account shares, such as notifications, the daily pause and the look of the app.
+
+Searching looks in both, and each result says whose setting it is.
+
+**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears your Discord webhook too, but leaves each account's own settings, the language and the theme alone.
+
 ## What is different from the popup
 
 - No tab settings, no auto-start and no in-page panel. The CLI has no browser.
