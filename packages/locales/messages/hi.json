@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "खाते प्रबंधित करें"
   },
+  "accountFarming": {
+    "message": "फ़ार्मिंग"
+  },
+  "accountNothingToFarm": {
+    "message": "फ़ार्म करने को कुछ नहीं"
+  },
+  "accountSignInAgain": {
+    "message": "फिर से साइन इन करें"
+  },
+  "accountRepeats": {
+    "message": "$1 वाला ही उपयोगकर्ता"
+  },
+  "accountAddFirst": {
+    "message": "खाता जोड़ें"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch या Kick"
+  },
+  "accountAdd": {
+    "message": "खाता जोड़ें"
+  },
+  "accountNeedsYou": {
+    "message": "एक और खाते को आपकी ज़रूरत है"
+  },
   "appAccountsIntro": {
     "message": "Lurkloot को Twitch और Kick में साइन इन कराएँ। आपका साइन इन उस मशीन पर, जहाँ Lurkloot चलता है, Lurkloot के अपने निजी स्टोर में सेव रहता है। यह पेज कभी कोई टोकन न दिखाता है, न रखता है।"
   },

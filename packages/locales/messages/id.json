@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "Kelola akun"
   },
+  "accountFarming": {
+    "message": "Sedang farm"
+  },
+  "accountNothingToFarm": {
+    "message": "Tidak ada yang di-farm"
+  },
+  "accountSignInAgain": {
+    "message": "Masuk lagi"
+  },
+  "accountRepeats": {
+    "message": "Pengguna sama dengan $1"
+  },
+  "accountAddFirst": {
+    "message": "Tambahkan akun"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch atau Kick"
+  },
+  "accountAdd": {
+    "message": "Tambah akun"
+  },
+  "accountNeedsYou": {
+    "message": "Akun lain membutuhkan Anda"
+  },
   "appAccountsIntro": {
     "message": "Masukkan Lurkloot ke Twitch dan Kick. Sesi masuk Anda disimpan di penyimpanan pribadi Lurkloot di mesin tempat ia berjalan. Halaman ini tidak pernah menampilkan atau menyimpan token."
   },

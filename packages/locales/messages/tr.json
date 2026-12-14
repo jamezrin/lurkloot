@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "Hesapları yönet"
   },
+  "accountFarming": {
+    "message": "Farmlanıyor"
+  },
+  "accountNothingToFarm": {
+    "message": "Farmlanacak bir şey yok"
+  },
+  "accountSignInAgain": {
+    "message": "Tekrar giriş yapın"
+  },
+  "accountRepeats": {
+    "message": "$1 ile aynı kullanıcı"
+  },
+  "accountAddFirst": {
+    "message": "Hesap ekleyin"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch veya Kick"
+  },
+  "accountAdd": {
+    "message": "Hesap ekle"
+  },
+  "accountNeedsYou": {
+    "message": "Başka bir hesap ilginizi bekliyor"
+  },
   "appAccountsIntro": {
     "message": "Lurkloot'u Twitch ve Kick'e giriş yaptırın. Oturum açma bilginiz, Lurkloot'un çalıştığı makinedeki kendi özel deposunda saklanır. Bu sayfa hiçbir zaman belirteç göstermez veya saklamaz."
   },

@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "Gestionar cuentas"
   },
+  "accountFarming": {
+    "message": "Farmeando"
+  },
+  "accountNothingToFarm": {
+    "message": "Nada que farmear"
+  },
+  "accountSignInAgain": {
+    "message": "Vuelve a iniciar sesión"
+  },
+  "accountRepeats": {
+    "message": "Mismo usuario que $1"
+  },
+  "accountAddFirst": {
+    "message": "Añade una cuenta"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch o Kick"
+  },
+  "accountAdd": {
+    "message": "Añadir cuenta"
+  },
+  "accountNeedsYou": {
+    "message": "Otra cuenta necesita tu atención"
+  },
   "appAccountsIntro": {
     "message": "Inicia sesión en Lurkloot con Twitch y Kick. Tu sesión se guarda en el almacén privado de Lurkloot, en la máquina donde se ejecuta. Esta página nunca muestra ni guarda un token."
   },

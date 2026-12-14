@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "アカウントを管理"
   },
+  "accountFarming": {
+    "message": "ファーム中"
+  },
+  "accountNothingToFarm": {
+    "message": "ファームするものなし"
+  },
+  "accountSignInAgain": {
+    "message": "再サインイン"
+  },
+  "accountRepeats": {
+    "message": "$1 と同じユーザー"
+  },
+  "accountAddFirst": {
+    "message": "アカウントを追加"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch または Kick"
+  },
+  "accountAdd": {
+    "message": "アカウントを追加"
+  },
+  "accountNeedsYou": {
+    "message": "別のアカウントが対応を待っています"
+  },
   "appAccountsIntro": {
     "message": "Lurkloot を Twitch と Kick にサインインさせます。サインイン情報は、Lurkloot を実行しているマシン上の Lurkloot 専用ストアに保存されます。このページがトークンを表示したり保存したりすることはありません。"
   },

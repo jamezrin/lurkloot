@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "Управление аккаунтами"
   },
+  "accountFarming": {
+    "message": "Фарм идёт"
+  },
+  "accountNothingToFarm": {
+    "message": "Нечего фармить"
+  },
+  "accountSignInAgain": {
+    "message": "Войдите снова"
+  },
+  "accountRepeats": {
+    "message": "Тот же пользователь, что и $1"
+  },
+  "accountAddFirst": {
+    "message": "Добавьте аккаунт"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch или Kick"
+  },
+  "accountAdd": {
+    "message": "Добавить аккаунт"
+  },
+  "accountNeedsYou": {
+    "message": "Другой аккаунт требует внимания"
+  },
   "appAccountsIntro": {
     "message": "Войдите в Lurkloot в Twitch и Kick. Вход сохраняется в собственном закрытом хранилище Lurkloot на машине, где он работает. Эта страница никогда не показывает и не хранит токены."
   },

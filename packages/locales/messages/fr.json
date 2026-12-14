@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "Gérer les comptes"
   },
+  "accountFarming": {
+    "message": "Farm en cours"
+  },
+  "accountNothingToFarm": {
+    "message": "Rien à farmer"
+  },
+  "accountSignInAgain": {
+    "message": "Reconnectez-vous"
+  },
+  "accountRepeats": {
+    "message": "Même utilisateur que $1"
+  },
+  "accountAddFirst": {
+    "message": "Ajouter un compte"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch ou Kick"
+  },
+  "accountAdd": {
+    "message": "Ajouter un compte"
+  },
+  "accountNeedsYou": {
+    "message": "Un autre compte a besoin de vous"
+  },
   "appAccountsIntro": {
     "message": "Connectez Lurkloot à Twitch et Kick. Votre connexion est enregistrée dans le stockage privé de Lurkloot, sur la machine où il tourne. Cette page n’affiche ni ne conserve jamais de jeton."
   },

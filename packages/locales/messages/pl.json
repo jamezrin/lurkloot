@@ -2633,6 +2633,30 @@
   "windowAccountManage": {
     "message": "Zarządzaj kontami"
   },
+  "accountFarming": {
+    "message": "Farmienie"
+  },
+  "accountNothingToFarm": {
+    "message": "Nic do farmienia"
+  },
+  "accountSignInAgain": {
+    "message": "Zaloguj się ponownie"
+  },
+  "accountRepeats": {
+    "message": "Ten sam użytkownik co $1"
+  },
+  "accountAddFirst": {
+    "message": "Dodaj konto"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch lub Kick"
+  },
+  "accountAdd": {
+    "message": "Dodaj konto"
+  },
+  "accountNeedsYou": {
+    "message": "Inne konto wymaga uwagi"
+  },
   "appAccountsIntro": {
     "message": "Zaloguj Lurkloot do Twitcha i Kicka. Logowanie jest zapisywane w prywatnym magazynie Lurkloot na komputerze, na którym działa. Ta strona nigdy nie pokazuje ani nie zapisuje tokenów."
   },
