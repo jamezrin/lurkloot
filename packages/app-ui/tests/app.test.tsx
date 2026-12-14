@@ -1,14 +1,11 @@
+import { ControlPlaneError } from "../src/api";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import en from "@lurkloot/locales/messages/en.json";
-import {
-  CLI_HOST_CAPABILITIES,
-  createHttpPopupAdapter,
-  LANGUAGE_STORAGE_KEY,
-  STORAGE_PREFIX,
-} from "../src/adapter";
+import { CLI_HOST_CAPABILITIES, createHttpPopupAdapter } from "../src/adapter";
+import { appPreferences, LANGUAGE_STORAGE_KEY, STORAGE_PREFIX } from "../src/preferences";
 import { App } from "../src/App";
 import {
   DESKTOP_UPDATE_EVENT,
@@ -17,6 +14,7 @@ import {
 } from "../src/desktopHost";
 import { loadAppCatalogs } from "../src/i18n";
 import { createTokenPromptBridge } from "../src/tokenPrompt";
+import type { WebLoginApi } from "../src/webLogin";
 import { resetFixture } from "../fixture/controlPlane";
 import { fixtureClient } from "./helpers";
 
@@ -46,7 +44,7 @@ function adapterFor(client = fixtureClient(), onError = vi.fn()) {
     adapter: createHttpPopupAdapter({
       client,
       version: "2.0.0",
-      storage: localStorage,
+      preferences: appPreferences(localStorage),
       getMessage: () => "",
       uiLanguage: "en-US",
       openLink: vi.fn(),
@@ -135,9 +133,22 @@ describe("HTTP popup adapter", () => {
   });
 });
 
-async function mountApp(client = fixtureClient()) {
+// A serve without the page's own sign-in, so a test that does not ask for one
+// sends no request for it.
+const NO_SIGN_IN: WebLoginApi = {
+  status: async () => ({ available: false, method: null, signedIn: false }),
+  signIn: async () => ({ ok: false, code: "not_found" }),
+  setUp: async () => ({ ok: false, code: "not_found" }),
+  chooseToken: async () => ({ ok: false, code: "not_found" }),
+  signOut: async () => ({ ok: false, code: "not_found" }),
+};
+
+async function mountApp(
+  client = fixtureClient(),
+  tokens = createTokenPromptBridge(),
+  webLogin?: WebLoginApi,
+) {
   document.body.innerHTML = '<div id="root"></div>';
-  const tokens = createTokenPromptBridge();
   const catalogs = await loadAppCatalogs("browser", "en-US");
   const container = document.getElementById("root")!;
   await act(async () => {
@@ -147,8 +158,9 @@ async function mountApp(client = fixtureClient()) {
         client={client}
         subscribeTokenRequests={tokens.subscribe}
         initialCatalogs={catalogs}
-        storage={localStorage}
+        preferences={appPreferences(localStorage)}
         uiLanguage="en-US"
+        webLogin={webLogin ?? NO_SIGN_IN}
       />,
     );
   });
@@ -167,12 +179,68 @@ async function click(element: Element | null | undefined) {
 }
 
 describe("app over the control plane", () => {
+  it("starts expanded on desktop and restores the chosen theme and sidebar after relaunch", async () => {
+    vi.stubGlobal("lurklootDesktop", {});
+    const disk: Record<string, unknown> = {};
+    const edits: unknown[] = [];
+    const launch = async () => {
+      const client = fixtureClient();
+      const request = client.request;
+      client.request = async <T,>(
+        method: "GET" | "POST" | "DELETE",
+        path: string,
+        body?: unknown,
+      ) => {
+        if (path === "/v1/preferences") {
+          if (method === "POST") {
+            for (const [key, raw] of Object.entries(body as Record<string, unknown>)) {
+              if (key === "appearance") {
+                const patch = raw as object;
+                edits.push(patch);
+                disk[key] = { ...(disk[key] as object), ...patch };
+              } else disk[key] = raw;
+            }
+          }
+          return structuredClone(disk) as T;
+        }
+        const result = await request<T>(method, path, body);
+        return path === "/v1/session" ? { ...result, serverPreferences: true } : result;
+      };
+      const { container } = await mountApp(client);
+      const toggle = () => container.querySelector("[data-sidebar-toggle]");
+      return { container, toggle };
+    };
+    const first = await launch();
+    expect(first.toggle()?.getAttribute("aria-expanded")).toBe("true");
+    await click(first.toggle());
+    await click(first.container.querySelector('button[data-view="settings"]'));
+    const themeButton = (label: string) =>
+      [...first.container.querySelectorAll('[data-tour="themes"] button')].find(
+        (button) => button.textContent?.trim() === label,
+      );
+    await vi.waitFor(() => expect(themeButton(text("themeAlwaysDark"))).toBeDefined());
+    await click(themeButton(text("themeAlwaysDark")));
+    await click(themeButton("Overworld"));
+    expect(edits).toEqual([{ mode: "dark" }, { dark: "overworld" }]);
+    expect(localStorage.length).toBe(0);
+    act(() => root?.unmount());
+    const second = await launch();
+    expect(second.toggle()?.getAttribute("aria-expanded")).toBe("false");
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe("overworld"));
+    await click(second.toggle());
+    act(() => root?.unmount());
+    const third = await launch();
+    expect(third.toggle()?.getAttribute("aria-expanded")).toBe("true");
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe("overworld"));
+  });
+
   it("shows no extension-only control anywhere", async () => {
     const { container } = await mountApp();
 
-    // The rail includes Twitch Extension providers and Accounts.
-    expect(container.querySelector('[data-rail-group="navExtensions"]')).not.toBeNull();
-    expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
+    // The rail lists a Twitch Extension provider once it is switched on, and
+    // the fixture has none on, so no Extensions group yet. Accounts is there.
+    expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
+    expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
     // Fortnite is retired: its extension is gone from Twitch.
     expect(container.querySelector('button[data-view="fortnite"]')).toBeNull();
     expect(container.querySelector("[data-account-switcher]")).not.toBeNull();
@@ -242,10 +310,13 @@ describe("app over the control plane", () => {
     await vi.waitFor(() => expect(sessions()).toHaveLength(0));
   });
 
-  it("enables NoPixelV from its provider view through the control plane", async () => {
+  it("enables NoPixelV in Settings through the control plane, then lists it", async () => {
     const { container, client } = await mountApp();
-    await click(container.querySelector('button[data-view="nopixel"]'));
-    const toggle = () => container.querySelector('[role="switch"][aria-label="NoPixelV"]');
+    await click(container.querySelector('button[data-view="settings"]'));
+    const toggle = () =>
+      container.querySelector(
+        '[id="settings-section-twitch.extensions"] [role="switch"][aria-label="NoPixelV"]',
+      );
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("false"));
     await click(toggle());
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("true"));
@@ -254,6 +325,9 @@ describe("app over the control plane", () => {
       path: "/v1/session/messages",
       body: { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true },
     });
+    await vi.waitFor(() =>
+      expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull(),
+    );
   });
 
   it("saves a Discord webhook and sends a test message through the control plane", async () => {
@@ -352,6 +426,83 @@ describe("app over the control plane", () => {
   });
 });
 
+describe("the sign-in prompt", () => {
+  const webLogin = (): WebLoginApi => ({
+    status: vi.fn(async () => ({
+      available: true,
+      method: "password" as const,
+      signedIn: false,
+    })),
+    signIn: vi.fn(async () => ({ ok: true as const })),
+    setUp: vi.fn(async () => ({ ok: true as const })),
+    chooseToken: vi.fn(async () => ({ ok: true as const })),
+    signOut: vi.fn(async () => ({ ok: true as const })),
+  });
+  const prompt = async (tokens: ReturnType<typeof createTokenPromptBridge>) => {
+    await act(async () => {
+      void tokens.prompt("required");
+    });
+  };
+
+  it("asks a browser for the password once one is set", async () => {
+    const tokens = createTokenPromptBridge();
+    const api = webLogin();
+    const { container } = await mountApp(fixtureClient(), tokens, api);
+    await prompt(tokens);
+    await vi.waitFor(() =>
+      expect(container.querySelector("dialog")?.getAttribute("data-sign-in")).toBe("password"),
+    );
+    expect(api.status).toHaveBeenCalled();
+  });
+
+  it("asks the desktop window for the token alone, as before", async () => {
+    vi.stubGlobal("lurklootDesktop", {});
+    const tokens = createTokenPromptBridge();
+    const api = webLogin();
+    const { container } = await mountApp(fixtureClient(), tokens, api);
+    await prompt(tokens);
+    const dialog = container.querySelector("dialog");
+    expect(dialog?.getAttribute("data-sign-in")).toBe("token");
+    expect(container.querySelector("[data-use-password]")).toBeNull();
+    expect(container.querySelector("[data-password-input]")).toBeNull();
+    expect(api.status).not.toHaveBeenCalled();
+  });
+
+  it("puts this page's sign-in in Settings after Appearance, and not in the desktop app", async () => {
+    const sections = (container: Element) =>
+      [...container.querySelectorAll('[id^="settings-section-general."]')].map((section) =>
+        section.id.replace("settings-section-", ""),
+      );
+    const browser = await mountApp(fixtureClient(), createTokenPromptBridge(), webLogin());
+    await click(browser.container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() => expect(sections(browser.container)).toContain("general.signIn"));
+    expect(sections(browser.container).slice(0, 2)).toEqual([
+      "general.appearance",
+      "general.signIn",
+    ]);
+    expect(browser.container.querySelector("[data-sign-in-method]")).not.toBeNull();
+    act(() => root?.unmount());
+    root = undefined;
+
+    vi.stubGlobal("lurklootDesktop", {});
+    const api = webLogin();
+    const desktop = await mountApp(fixtureClient(), createTokenPromptBridge(), api);
+    await click(desktop.container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() => expect(sections(desktop.container)).toContain("general.appearance"));
+    expect(sections(desktop.container)).not.toContain("general.signIn");
+    expect(api.status).not.toHaveBeenCalled();
+  });
+
+  it("leaves sign-in out of Settings where serve has none", async () => {
+    const api = webLogin();
+    api.status = vi.fn(async () => ({ available: false, method: null, signedIn: false }));
+    const { container } = await mountApp(fixtureClient(), createTokenPromptBridge(), api);
+    await click(container.querySelector('button[data-view="settings"]'));
+    await vi.waitFor(() => expect(api.status).toHaveBeenCalled());
+    expect(container.querySelector('[id="settings-section-general.signIn"]')).toBeNull();
+  });
+});
+
 describe("desktop app updates (#1028)", () => {
   function report(detail: unknown) {
     act(() => {
@@ -384,6 +535,18 @@ describe("desktop app updates (#1028)", () => {
     );
   });
 
+  it("keeps the update out of the sidebar's corner, stacked with the app's notices", async () => {
+    const { container } = await mountApp();
+    report({ status: "ready", version: "2.1.0" });
+    const bar = container.querySelector("[data-desktop-update]");
+    const corner = container.querySelector("[data-app-notices]");
+    expect(corner?.contains(bar)).toBe(true);
+    // The sidebar and its account switcher are at the window's start.
+    expect(corner?.className).toContain("end-4");
+    expect(corner?.className).not.toContain("start-4");
+    expect(bar?.className).not.toContain("fixed");
+  });
+
   it("shows an update the desktop app reported before the app mounted", async () => {
     Reflect.set(window, DESKTOP_UPDATE_PROPERTY, { status: "ready", version: "2.1.0" });
     try {
@@ -407,4 +570,50 @@ describe("desktop app updates (#1028)", () => {
     );
     expect(container.querySelector("[data-desktop-update-install]")).not.toBeNull();
   });
+});
+
+it("mounts the frame and can still save when the preferences request fails", async () => {
+  const client = fixtureClient();
+  const request = client.request;
+  const saves: unknown[] = [];
+  client.request = async <T,>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
+    if (path === "/v1/preferences") {
+      if (method === "GET") throw new ControlPlaneError(500, "internal_error", "unavailable");
+      saves.push(body);
+      return { language: "ar" } as T;
+    }
+    const result = await request<T>(method, path, body);
+    return path === "/v1/session" ? { ...result, serverPreferences: true } : result;
+  };
+  const { container } = await mountApp(client);
+  expect(container.querySelector("[data-app-notice]")).not.toBeNull();
+  await click(container.querySelector("[data-sidebar-toggle]"));
+  expect(saves).toHaveLength(1);
+  await vi.waitFor(() => expect(document.documentElement.lang).toBe("ar"));
+  expect(document.documentElement.dir).toBe("rtl");
+});
+
+it("still saves farming settings when language persistence fails", async () => {
+  const client = fixtureClient();
+  const preferences = appPreferences(localStorage);
+  vi.spyOn(preferences, "setLanguage").mockRejectedValue(new Error("disk full"));
+  const adapter = createHttpPopupAdapter({
+    client,
+    preferences,
+    version: "1",
+    getMessage: () => "",
+    uiLanguage: "en",
+    openLink: vi.fn(),
+  });
+  await expect(
+    adapter.send({
+      type: "saveSettings",
+      settingsPatch: { languageOverride: "es", autoClaim: false },
+    }),
+  ).rejects.toThrow("disk full");
+  expect(client.calls[0]?.body).toEqual({
+    type: "saveSettings",
+    settingsPatch: { autoClaim: false },
+  });
+  expect(preferences.language()).toBe("browser");
 });

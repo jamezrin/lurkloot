@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "المشاهدة متوقفة مؤقتًا. فعّل المفتاح لاستئناف فارم Drops."
   },
+  "platformSwitchTitle": {
+    "message": "إظهار مبدّل Twitch وKick"
+  },
+  "platformSwitchDescription": {
+    "message": "أبقِ أيضًا المبدّل بين Twitch وKick في أعلى الشريط الجانبي، إلى جانب قائمة الحساب."
+  },
   "hideTipsTitle": {
     "message": "إخفاء النصائح"
   },
@@ -420,7 +426,7 @@
     "message": "إضافات Twitch"
   },
   "tourExtensionsBody": {
-    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل كل إضافة لتُفارَم هذه المكافآت أيضًا."
+    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل المزوّدين من الإعدادات → إضافات Twitch. لا يبقى في الشريط الجانبي إلا ما فعّلته منها."
   },
   "tourKickProgressTitle": {
     "message": "مستواك في Kick"
@@ -2785,6 +2791,126 @@
   },
   "appTokenSubmit": {
     "message": "متابعة"
+  },
+  "appSignInTitle": {
+    "message": "تسجيل الدخول إلى Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "أدخل كلمة المرور الخاصة بهذا Lurkloot. يبقى هذا المتصفح مسجَّل الدخول حتى تسجّل الخروج."
+  },
+  "appPasswordLabel": {
+    "message": "كلمة المرور"
+  },
+  "appSignInSubmit": {
+    "message": "سجّل الدخول"
+  },
+  "appSignInWrongPassword": {
+    "message": "كلمة المرور غير صحيحة."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "محاولات كثيرة بكلمات مرور خاطئة. حاول مجددًا بعد $1 ثانية."
+  },
+  "appSignInUseToken": {
+    "message": "استخدم رمز الوصول بدلًا من ذلك"
+  },
+  "appSignInUsePassword": {
+    "message": "سجّل الدخول بكلمة المرور"
+  },
+  "appSetupTitle": {
+    "message": "إنشاء كلمة مرور"
+  },
+  "appSetupBody": {
+    "message": "الصق رمز الوصول مرة واحدة (LURKLOOT_SERVE_TOKEN في ملف .env) واختر كلمة مرور. بعد ذلك تطلب هذه الصفحة كلمة المرور، ويبقى هذا المتصفح مسجَّل الدخول."
+  },
+  "appNewPasswordLabel": {
+    "message": "كلمة المرور الجديدة"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "أعد كتابة كلمة المرور"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "كلمة المرور الحالية"
+  },
+  "appPasswordLength": {
+    "message": "استخدم من $1 إلى $2 حرفًا."
+  },
+  "appPasswordMismatch": {
+    "message": "كلمتا المرور غير متطابقتين."
+  },
+  "appSetupSubmit": {
+    "message": "إنشاء كلمة المرور"
+  },
+  "appWebSignInTitle": {
+    "message": "تسجيل الدخول إلى هذه الصفحة"
+  },
+  "appChangePasswordSubmit": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appPasswordChanged": {
+    "message": "تم تغيير كلمة المرور. تم تسجيل خروج كل المتصفحات الأخرى."
+  },
+  "appPasswordCreated": {
+    "message": "تم إنشاء كلمة المرور. من الآن فصاعدًا، سجّل الدخول بها."
+  },
+  "appWebSignOut": {
+    "message": "تسجيل الخروج"
+  },
+  "appChooseTitle": {
+    "message": "كيف تريد تسجيل الدخول؟"
+  },
+  "appChooseBody": {
+    "message": "اختر مرة واحدة لهذا Lurkloot. يمكنك تغيير ذلك لاحقًا في الإعدادات."
+  },
+  "appChoosePassword": {
+    "message": "إنشاء كلمة مرور لتسجيل الدخول"
+  },
+  "appChoosePasswordHint": {
+    "message": "الصق رمز الوصول مرة واحدة، ثم سجّل الدخول بكلمة مرور. يبقى كل متصفح مسجَّل الدخول حتى يسجّل الخروج."
+  },
+  "appChooseToken": {
+    "message": "استخدام رمز الوصول لتسجيل الدخول"
+  },
+  "appChooseTokenHint": {
+    "message": "الصق رمز الوصول في كل تبويب جديد، كما كان من قبل."
+  },
+  "appSignInSettingsDescription": {
+    "message": "كيفية دخول المتصفحات إلى هذه الصفحة. رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env، يعمل دائمًا أيضًا."
+  },
+  "appSignInMethodTitle": {
+    "message": "طريقة تسجيل الدخول"
+  },
+  "appSignInMethodDescription": {
+    "message": "مع كلمة المرور، يسجّل كل متصفح الدخول مرة واحدة ويبقى مسجَّل الدخول. مع رمز الوصول، يطلبه كل تبويب جديد."
+  },
+  "appSignInMethodPassword": {
+    "message": "كلمة المرور"
+  },
+  "appSignInMethodToken": {
+    "message": "رمز الوصول"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "اختر كلمة مرور. يبقى هذا المتصفح مسجَّل الدخول، وتسجّل المتصفحات الأخرى الدخول بها مرة واحدة."
+  },
+  "appSwitchToTokenBody": {
+    "message": "سيؤدي هذا إلى حذف كلمة المرور وتسجيل خروج كل المتصفحات. ستطلب الصفحة بعد ذلك رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "التبديل إلى رمز الوصول"
+  },
+  "appSignInCancel": {
+    "message": "إلغاء"
+  },
+  "appChangePasswordTitle": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appChangePasswordDescription": {
+    "message": "تغييرها يسجّل خروج كل المتصفحات الأخرى. مسجَّل الدخول برمز الوصول؟ اترك حقل كلمة المرور الحالية فارغًا."
+  },
+  "appSignOutTitle": {
+    "message": "تسجيل الخروج من هذا المتصفح"
+  },
+  "appSignOutDescription": {
+    "message": "ستطلب الصفحة كلمة المرور أو رمز الوصول مرة أخرى."
   },
   "watchPauseTitle": {
     "message": "إيقاف المشاهدة اليومي"

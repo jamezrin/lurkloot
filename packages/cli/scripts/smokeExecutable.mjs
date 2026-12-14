@@ -2,7 +2,7 @@
 // or copies it into scratch space, then runs the executable with no Node on its PATH
 // and away from the workspace's node_modules.
 //
-//   node scripts/smokeExecutable.mjs <archive or directory> [--require-kick]
+//   node scripts/smokeExecutable.mjs <archive or directory> [--require-kick | --sqlite-only]
 //
 // - `serve` on a free loopback port must answer 200 on /v1/session and serve
 //   the app at /. Its default transport (impersonate) loads impit from the
@@ -36,7 +36,9 @@ import { cycleTlsFileName, envWithoutNode, executableName } from "./executable.m
 
 const [source, ...flags] = process.argv.slice(2);
 if (!source) {
-  process.stderr.write("usage: smokeExecutable.mjs <archive or directory> [--require-kick]\n");
+  process.stderr.write(
+    "usage: smokeExecutable.mjs <archive or directory> [--require-kick | --sqlite-only]\n",
+  );
   process.exit(2);
 }
 const requireKick = flags.includes("--require-kick");
@@ -140,8 +142,7 @@ async function stop(run) {
   }
 }
 
-const scratch = mkdtempSync(join(tmpdir(), "lurkloot-smoke-"));
-try {
+async function smoke(scratch) {
   const dir = await unpack(resolve(source), scratch);
   const executable = join(dir, executableName(process.platform));
   for (const file of [
@@ -206,6 +207,37 @@ try {
     }
   }
 
+  // Exercise node:sqlite inside the actual executable, without platform calls.
+  const sqliteWork = mkdtempSync(join(scratch, "sqlite-"));
+  writeFileSync(
+    join(sqliteWork, "config.json"),
+    JSON.stringify({
+      storage: "sqlite",
+      transport: "http",
+      settings: { platform: { twitch: { enabled: false }, kick: { enabled: false } } },
+    }),
+  );
+  for (const args of [
+    ["run", "--once"],
+    ["diagnostics", "export"],
+  ]) {
+    const probe = start(executable, [...args, "--config", "config.json"], sqliteWork, env);
+    const code = await Promise.race([probe.exited, delay(30000, "timeout", { ref: false })]);
+    if (code !== 0) {
+      await stop(probe);
+      throw new Error(`SQLite ${args[0]} failed (${code})`);
+    }
+    if (args[0] === "diagnostics" && !probe.output().includes("diagnostic source: saved database"))
+      throw new Error("SQLite diagnostics did not use the saved database");
+  }
+  if (
+    !existsSync(join(sqliteWork, "state.json.sqlite"))
+    || existsSync(join(sqliteWork, "state.json"))
+  )
+    throw new Error("SQLite smoke did not use the configured database");
+  process.stdout.write("smoke: SQLite run and diagnostics export passed\n");
+
+  if (flags.includes("--sqlite-only")) return;
   await serveAnswers("impersonate");
 
   const libraries = ["impit", "cycletls"];
@@ -271,6 +303,11 @@ try {
       renameSync(join(dir, `${library}-moved`), join(dir, library));
     }
   }
+}
+
+const scratch = mkdtempSync(join(tmpdir(), "lurkloot-smoke-"));
+try {
+  await smoke(scratch);
 } catch (error) {
   fail(error.message);
 } finally {

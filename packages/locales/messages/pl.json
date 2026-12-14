@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Oglądanie wstrzymane. Przełącz, aby wznowić farmienie dropów."
   },
+  "platformSwitchTitle": {
+    "message": "Pokaż przełącznik Twitch i Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Pozostaw przełącznik między Twitch i Kick także u góry panelu bocznego, obok menu konta."
+  },
   "hideTipsTitle": {
     "message": "Ukryj wskazówki"
   },
@@ -420,7 +426,7 @@
     "message": "Rozszerzenia Twitcha"
   },
   "tourExtensionsBody": {
-    "message": "Niektóre gry, jak NoPixel, rozdają nagrody przez rozszerzenia Twitcha. Włącz każde z nich, aby farmić także te nagrody."
+    "message": "Niektóre gry, jak NoPixel, rozdają nagrody przez rozszerzenia Twitcha. Włącz dostawców w Ustawienia → Rozszerzenia Twitch. W panelu bocznym zostaną tylko te, które włączysz."
   },
   "tourKickProgressTitle": {
     "message": "Twój poziom na Kicku"
@@ -2785,6 +2791,126 @@
   },
   "appTokenSubmit": {
     "message": "Dalej"
+  },
+  "appSignInTitle": {
+    "message": "Zaloguj się do Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Wpisz hasło do tego Lurkloot. Ta przeglądarka pozostaje zalogowana, dopóki się nie wylogujesz."
+  },
+  "appPasswordLabel": {
+    "message": "Hasło"
+  },
+  "appSignInSubmit": {
+    "message": "Zaloguj się"
+  },
+  "appSignInWrongPassword": {
+    "message": "To hasło jest nieprawidłowe."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Zbyt wiele błędnych haseł. Spróbuj ponownie za $1 s."
+  },
+  "appSignInUseToken": {
+    "message": "Użyj zamiast tego tokenu dostępu"
+  },
+  "appSignInUsePassword": {
+    "message": "Zaloguj się hasłem"
+  },
+  "appSetupTitle": {
+    "message": "Utwórz hasło"
+  },
+  "appSetupBody": {
+    "message": "Wklej token dostępu raz (LURKLOOT_SERVE_TOKEN w pliku .env) i wybierz hasło. Potem ta strona będzie pytać o hasło, a ta przeglądarka pozostanie zalogowana."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nowe hasło"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Powtórz hasło"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Obecne hasło"
+  },
+  "appPasswordLength": {
+    "message": "Użyj od $1 do $2 znaków."
+  },
+  "appPasswordMismatch": {
+    "message": "Hasła nie są takie same."
+  },
+  "appSetupSubmit": {
+    "message": "Utwórz hasło"
+  },
+  "appWebSignInTitle": {
+    "message": "Logowanie do tej strony"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Zmień hasło"
+  },
+  "appPasswordChanged": {
+    "message": "Hasło zostało zmienione. Wszystkie inne przeglądarki zostały wylogowane."
+  },
+  "appPasswordCreated": {
+    "message": "Hasło zostało utworzone. Od teraz loguj się nim."
+  },
+  "appWebSignOut": {
+    "message": "Wyloguj"
+  },
+  "appChooseTitle": {
+    "message": "Jak chcesz się zalogować?"
+  },
+  "appChooseBody": {
+    "message": "Wybierz raz dla tego Lurkloot. Później możesz to zmienić w Ustawieniach."
+  },
+  "appChoosePassword": {
+    "message": "Utwórz hasło do logowania"
+  },
+  "appChoosePasswordHint": {
+    "message": "Wklej token dostępu raz, a potem zaloguj się hasłem. Każda przeglądarka pozostaje zalogowana, dopóki się nie wyloguje."
+  },
+  "appChooseToken": {
+    "message": "Użyj tokenu dostępu do logowania"
+  },
+  "appChooseTokenHint": {
+    "message": "Wklejaj token dostępu w każdej nowej karcie, jak dotychczas."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Sposób, w jaki przeglądarki wchodzą na tę stronę. Token dostępu, czyli LURKLOOT_SERVE_TOKEN w pliku .env, zawsze też działa."
+  },
+  "appSignInMethodTitle": {
+    "message": "Metoda logowania"
+  },
+  "appSignInMethodDescription": {
+    "message": "Z hasłem każda przeglądarka loguje się raz i pozostaje zalogowana. Z tokenem dostępu każda nowa karta o niego pyta."
+  },
+  "appSignInMethodPassword": {
+    "message": "Hasło"
+  },
+  "appSignInMethodToken": {
+    "message": "Token dostępu"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Wybierz hasło. Ta przeglądarka pozostanie zalogowana, a inne przeglądarki zalogują się nim raz."
+  },
+  "appSwitchToTokenBody": {
+    "message": "To usuwa hasło i wylogowuje każdą przeglądarkę. Strona zapyta wtedy o token dostępu, czyli LURKLOOT_SERVE_TOKEN w pliku .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Przełącz na token dostępu"
+  },
+  "appSignInCancel": {
+    "message": "Anuluj"
+  },
+  "appChangePasswordTitle": {
+    "message": "Zmień hasło"
+  },
+  "appChangePasswordDescription": {
+    "message": "Zmiana wylogowuje każdą inną przeglądarkę. Zalogowano tokenem dostępu? Zostaw obecne hasło puste."
+  },
+  "appSignOutTitle": {
+    "message": "Wyloguj tę przeglądarkę"
+  },
+  "appSignOutDescription": {
+    "message": "Strona ponownie zapyta o hasło lub token dostępu."
   },
   "watchPauseTitle": {
     "message": "Dzienna przerwa w oglądaniu"

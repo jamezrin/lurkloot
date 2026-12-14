@@ -47,8 +47,8 @@ beforeEach(() => {
   storage = { [COLLAPSED_SETTINGS_SECTIONS_KEY]: allFolded };
   adapter = {
     getStorage: vi.fn(async () => ({ ...storage })),
-    setStorage: vi.fn(async (values: Record<string, unknown>) => {
-      Object.assign(storage, values);
+    patchStorage: vi.fn(async (key: string, fields: Record<string, unknown>) => {
+      storage[key] = { ...(storage[key] as object), ...fields };
     }),
   } as unknown as PopupAdapter;
   root = createRoot(document.getElementById("app")!);
@@ -90,7 +90,7 @@ describe("opening Settings at a group with sections folded", () => {
       },
     ]);
     // Opening it is for this visit: the stored state is the user's.
-    expect(adapter.setStorage).not.toHaveBeenCalled();
+    expect(adapter.patchStorage).not.toHaveBeenCalled();
   });
 
   it("opens a target that is itself a section", async () => {

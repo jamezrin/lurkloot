@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Schauen pausiert. Schalter aktivieren, um Drop-Farming fortzusetzen."
   },
+  "platformSwitchTitle": {
+    "message": "Umschalter für Twitch und Kick anzeigen"
+  },
+  "platformSwitchDescription": {
+    "message": "Zeigt den Umschalter zwischen Twitch und Kick zusätzlich zum Kontomenü oben in der Seitenleiste."
+  },
   "hideTipsTitle": {
     "message": "Tipps ausblenden"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch-Erweiterungen"
   },
   "tourExtensionsBody": {
-    "message": "Manche Spiele verteilen Belohnungen über Twitch-Erweiterungen, etwa NoPixel. Aktiviere eine davon, um auch diese Belohnungen zu farmen."
+    "message": "Manche Spiele verteilen Belohnungen über Twitch-Erweiterungen, etwa NoPixel. Aktiviere die Anbieter unter Einstellungen → Twitch-Erweiterungen. Nur die, die du aktivierst, bleiben in der Seitenleiste."
   },
   "tourKickProgressTitle": {
     "message": "Dein Kick-Level"
@@ -2785,6 +2791,126 @@
   },
   "appTokenSubmit": {
     "message": "Weiter"
+  },
+  "appSignInTitle": {
+    "message": "Bei Lurkloot anmelden"
+  },
+  "appSignInBody": {
+    "message": "Gib das Passwort für dieses Lurkloot ein. Dieser Browser bleibt angemeldet, bis du dich abmeldest."
+  },
+  "appPasswordLabel": {
+    "message": "Passwort"
+  },
+  "appSignInSubmit": {
+    "message": "Anmelden"
+  },
+  "appSignInWrongPassword": {
+    "message": "Das Passwort ist nicht richtig."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Zu viele falsche Passwörter. Versuche es in $1 Sekunden erneut."
+  },
+  "appSignInUseToken": {
+    "message": "Stattdessen das Zugriffstoken verwenden"
+  },
+  "appSignInUsePassword": {
+    "message": "Mit dem Passwort anmelden"
+  },
+  "appSetupTitle": {
+    "message": "Passwort erstellen"
+  },
+  "appSetupBody": {
+    "message": "Füge das Zugriffstoken einmal ein (LURKLOOT_SERVE_TOKEN in .env) und wähle ein Passwort. Danach fragt diese Seite nach dem Passwort, und dieser Browser bleibt angemeldet."
+  },
+  "appNewPasswordLabel": {
+    "message": "Neues Passwort"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Passwort wiederholen"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Aktuelles Passwort"
+  },
+  "appPasswordLength": {
+    "message": "Verwende $1 bis $2 Zeichen."
+  },
+  "appPasswordMismatch": {
+    "message": "Die beiden Passwörter stimmen nicht überein."
+  },
+  "appSetupSubmit": {
+    "message": "Passwort erstellen"
+  },
+  "appWebSignInTitle": {
+    "message": "Anmeldung für diese Seite"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Passwort ändern"
+  },
+  "appPasswordChanged": {
+    "message": "Passwort geändert. Alle anderen Browser wurden abgemeldet."
+  },
+  "appPasswordCreated": {
+    "message": "Passwort erstellt. Melde dich ab jetzt damit an."
+  },
+  "appWebSignOut": {
+    "message": "Abmelden"
+  },
+  "appChooseTitle": {
+    "message": "Wie möchtest du dich anmelden?"
+  },
+  "appChooseBody": {
+    "message": "Wähle einmal für dieses Lurkloot. Du kannst es später in den Einstellungen ändern."
+  },
+  "appChoosePassword": {
+    "message": "Passwort für die Anmeldung erstellen"
+  },
+  "appChoosePasswordHint": {
+    "message": "Füge das Zugriffstoken einmal ein und melde dich dann mit einem Passwort an. Jeder Browser bleibt angemeldet, bis er sich abmeldet."
+  },
+  "appChooseToken": {
+    "message": "Zugriffstoken für die Anmeldung verwenden"
+  },
+  "appChooseTokenHint": {
+    "message": "Füge das Zugriffstoken wie bisher in jedem neuen Tab ein."
+  },
+  "appSignInSettingsDescription": {
+    "message": "So gelangen Browser auf diese Seite. Das Zugriffstoken, also LURKLOOT_SERVE_TOKEN in .env, funktioniert immer ebenfalls."
+  },
+  "appSignInMethodTitle": {
+    "message": "Anmeldemethode"
+  },
+  "appSignInMethodDescription": {
+    "message": "Mit einem Passwort meldet sich jeder Browser einmal an und bleibt angemeldet. Mit dem Zugriffstoken fragt jeder neue Tab danach."
+  },
+  "appSignInMethodPassword": {
+    "message": "Passwort"
+  },
+  "appSignInMethodToken": {
+    "message": "Zugriffstoken"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Wähle ein Passwort. Dieser Browser bleibt angemeldet, und andere Browser melden sich einmal damit an."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Dadurch wird das Passwort entfernt und jeder Browser abgemeldet. Die Seite fragt danach nach dem Zugriffstoken, also LURKLOOT_SERVE_TOKEN in .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Zum Zugriffstoken wechseln"
+  },
+  "appSignInCancel": {
+    "message": "Abbrechen"
+  },
+  "appChangePasswordTitle": {
+    "message": "Passwort ändern"
+  },
+  "appChangePasswordDescription": {
+    "message": "Beim Ändern werden alle anderen Browser abgemeldet. Mit dem Zugriffstoken angemeldet? Lass das aktuelle Passwort leer."
+  },
+  "appSignOutTitle": {
+    "message": "Von diesem Browser abmelden"
+  },
+  "appSignOutDescription": {
+    "message": "Die Seite fragt erneut nach dem Passwort oder dem Zugriffstoken."
   },
   "watchPauseTitle": {
     "message": "Tägliche Schau-Pause"

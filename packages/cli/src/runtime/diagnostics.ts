@@ -11,7 +11,7 @@ import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { EngineSettings, Platform } from "@lurkloot/shared/models";
 import type { PlatformCredentials } from "../authStore";
 import type { Logger } from "../logger";
-import { readJsonSidecar, stateSidecarPath, writeJsonAtomically } from "../storage";
+import type { DocumentStore } from "../runtimeStorage";
 import { CLI_VERSION } from "../version";
 
 export const DIAGNOSTICS_LIMIT = 500;
@@ -40,11 +40,15 @@ export function diagnosticCredentialValues(credentials: PlatformCredentials): Di
 // write interval, even if no further batches arrive. Shutdown flushes any
 // remaining rows.
 export async function createDiagnosticsHistory(
-  statePath: string,
+  store: DocumentStore,
   logger: Logger,
   getSecrets?: () => DiagnosticSecrets,
 ) {
-  const { events } = await loadDiagnostics(statePath, getSecrets?.());
+  let unread = false;
+  const { events } = await readDiagnostics(store, getSecrets?.()).catch(() => {
+    unread = true;
+    return { events: [] };
+  });
   const ring = events.reverse().map((event, index) => ({ ...event, id: String(index + 1) }));
   let sequence = ring.length;
   let dirty = false;
@@ -65,7 +69,16 @@ export async function createDiagnosticsHistory(
     dirty = false;
     nextWriteAt = performance.now() + DIAGNOSTICS_WRITE_INTERVAL_MS;
     try {
-      await writeJsonAtomically(stateSidecarPath(statePath, "diagnostics"), recent(), 0o600, 0);
+      if (unread) {
+        const prior = await readDiagnostics(store, getSecrets?.());
+        // Append is synchronous and may have added rows during the read.
+        const combined = [...recent(), ...prior.events].slice(0, DIAGNOSTICS_LIMIT);
+        ring.length = 0;
+        sequence = 0;
+        for (const event of combined.reverse()) ring.push({ ...event, id: String(++sequence) });
+        unread = false;
+      }
+      await store.write(recent());
       warned = false;
     } catch {
       dirty = true;
@@ -127,22 +140,30 @@ export async function createDiagnosticsHistory(
   return { append, recent, close };
 }
 
-// The writer replaces the file atomically, so the fd refers to one snapshot
-// even if the running process publishes an update while this command reads.
 export async function loadDiagnostics(
-  statePath: string,
+  store: Pick<DocumentStore, "read">,
+  secrets?: DiagnosticSecrets,
+): Promise<{ events: DiagnosticRecord[]; savedAt?: string }> {
+  // An export is read-only and can still include the state without history.
+  return readDiagnostics(store, secrets).catch(() => ({ events: [] }));
+}
+
+async function readDiagnostics(
+  store: Pick<DocumentStore, "read">,
   secrets?: DiagnosticSecrets,
 ): Promise<{ events: DiagnosticRecord[]; savedAt?: string }> {
   try {
-    const { value, savedAt } = await readJsonSidecar(stateSidecarPath(statePath, "diagnostics"));
+    const snapshot = await store.read();
+    if (!snapshot) return { events: [] };
+    const { value, savedAt } = snapshot;
     if (!Array.isArray(value)) return { events: [] };
     return {
       events: selectDiagnosticRecords(value.slice(0, DIAGNOSTICS_LIMIT), undefined, secrets),
       savedAt,
     };
-  } catch {
-    // Missing, unreadable or corrupt history still permits a state report.
-    return { events: [] };
+  } catch (error) {
+    if (error instanceof SyntaxError) return { events: [] };
+    throw error;
   }
 }
 

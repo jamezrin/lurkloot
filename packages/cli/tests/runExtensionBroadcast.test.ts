@@ -1,3 +1,4 @@
+import { testStorage } from "./helpers/fakeFarming";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,7 +25,6 @@ import {
   TWITCH_SMARTBOX_CLIENT_ID,
   TWITCH_WEB_CLIENT_ID,
 } from "../src/twitch";
-import { memoryStateStore } from "./helpers/fakeFarming";
 
 // #1105: the CLI subscribes the watching Twitch Extension
 // provider's Hermes broadcast topic with the provider session's JWT, and a
@@ -321,7 +321,7 @@ describe("runLoop and the Twitch Extension broadcast topic", () => {
         transport,
         logger,
         stopSignal: stop.signal,
-        stateStore: memoryStateStore(),
+        storage: testStorage(),
         checkCredentialAvailability: async () => ({ status: "available" }),
         startHost: async (running) => {
           controller = running;

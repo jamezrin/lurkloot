@@ -4,6 +4,7 @@ import { appendFile, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import process from "node:process";
 import { changelogPath, checkWorkspace, prepareWorkspace } from "../release.mjs";
+import { isMainModule } from "./main-module.mjs";
 import { latestVersion, nextVersion, parseManifestVersion } from "./version.mjs";
 import { releaseNotes } from "./notes.mjs";
 import {
@@ -283,7 +284,7 @@ const commands = {
   },
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url)) {
   const [name, ...rest] = process.argv.slice(2);
   const command = commands[name];
   if (!command) {

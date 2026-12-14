@@ -1,3 +1,4 @@
+import { openRuntimeStorage } from "../src/runtimeStorage";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { spawn, type ChildProcessByStdio } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { describeCredentialHealth } from "../src/authStore";
 import { createLogger } from "../src/logger";
 import { readyLine, serveLoop, type ServeOptions } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
-import { idleTransport, memoryStateStore } from "./helpers/fakeFarming";
+import { idleTransport, memoryStateStore, testStorage } from "./helpers/fakeFarming";
 
 // `serve --ready-json` and `serve --exit-with-stdin`, the options a launcher
 // such as the desktop app runs `serve` with (#1023).
@@ -63,7 +64,7 @@ function startServe(overrides: Partial<ServeOptions>) {
     binding: { host: "127.0.0.1", port: 0 },
     settings: DEFAULT_CLI_SETTINGS,
     statePath: "/nonexistent-lurkloot-state.json",
-    stateStore: { load: stateStore.load, save },
+    storage: testStorage({ state: { load: stateStore.load, save } }),
     transport,
     logger: quiet,
     checkCredentialAvailability: async () => ({ status: "available" }),
@@ -75,6 +76,55 @@ function startServe(overrides: Partial<ServeOptions>) {
 }
 
 describe("serve launcher options", () => {
+  it("keeps desktop preferences across launches and restricts access to the sidecar", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "lurkloot-preferences-"));
+    const configPath = join(dir, "config.json");
+    const headers = { authorization: "Bearer desktop-test", "content-type": "application/json" };
+    const preferences = {
+      sidebar: "collapsed",
+      appearance: { mode: "dark" },
+    };
+    async function launch(enabled: boolean, check: (url: string) => Promise<void>) {
+      const input = new PassThrough();
+      const stream = new PassThrough();
+      const output = collect(stream);
+      const { running } = startServe({
+        configPath,
+        serverPreferences: enabled,
+        storage: "json",
+        statePath: join(dir, "state.json"),
+        binding: { host: "127.0.0.1", port: 0, token: "desktop-test" },
+        readyOutput: stream,
+        exitWithInput: input,
+      });
+      try {
+        await vi.waitFor(() => expect(readyUrl(output.text())).toBeDefined());
+        await check(new URL("v1/preferences", readyUrl(output.text())).href);
+      } finally {
+        input.end();
+        await running;
+      }
+    }
+    try {
+      await launch(true, async (url) => {
+        expect((await fetch(url)).status).toBe(401);
+        expect(await (await fetch(url, { headers })).json()).toEqual({});
+        const save = (data: unknown) =>
+          fetch(url, { method: "POST", headers, body: JSON.stringify(data) });
+        expect((await save(preferences)).status).toBe(200);
+        expect((await save({ "lurkloot.app.serveToken": "secret" })).status).toBe(400);
+      });
+      await launch(true, async (url) => {
+        expect(await (await fetch(url, { headers })).json()).toEqual(preferences);
+      });
+      await launch(false, async (url) => {
+        expect((await fetch(url, { headers })).status).toBe(404);
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("formats the ready line as one JSON line", () => {
     const line = readyLine("http://127.0.0.1:4321/");
     expect(line).toBe('{"event":"ready","url":"http://127.0.0.1:4321/"}\n');
@@ -236,18 +286,20 @@ describe("serve launcher options", () => {
     const stateStore = memoryStateStore();
     const { running, transport } = startServe({
       exitWithInput: input,
-      stateStore: {
-        load: stateStore.load,
-        save: async (state) => {
-          if (!entered) {
-            entered = true;
-            order.push("save started");
-            await barrier;
-            order.push("save finished");
-          }
-          await stateStore.save(state);
+      storage: testStorage({
+        state: {
+          load: stateStore.load,
+          save: async (state) => {
+            if (!entered) {
+              entered = true;
+              order.push("save started");
+              await barrier;
+              order.push("save finished");
+            }
+            await stateStore.save(state);
+          },
         },
-      },
+      }),
     });
     vi.mocked(transport.dispose).mockImplementation(async () => {
       order.push("dispose");
@@ -285,13 +337,15 @@ describe("serve launcher options", () => {
     const order: string[] = [];
     const { running, transport } = startServe({
       exitWithInput: input,
-      stateStore: {
-        load,
-        save: async (next) => {
-          await stateStore.save(next);
-          order.push("save");
+      storage: testStorage({
+        state: {
+          load,
+          save: async (next) => {
+            await stateStore.save(next);
+            order.push("save");
+          },
         },
-      },
+      }),
     });
     vi.mocked(transport.dispose).mockImplementation(async () => {
       order.push("dispose");
@@ -385,7 +439,11 @@ function within<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
 }
 
 // Both platforms off, so the child touches no network.
-async function spawnServe(stdin: "pipe" | "ignore" = "pipe"): Promise<{
+async function spawnServe(
+  stdin: "pipe" | "ignore" = "pipe",
+  storage?: "json" | "sqlite",
+  uiPreferences?: "browser" | "server",
+): Promise<{
   child: Child;
   dir: string;
   stderr: { text: () => string };
@@ -399,6 +457,8 @@ async function spawnServe(stdin: "pipe" | "ignore" = "pipe"): Promise<{
     configPath,
     JSON.stringify({
       transport: "http",
+      storage,
+      uiPreferences,
       authDir: "./credentials",
       settings: { platform: { twitch: { enabled: false }, kick: { enabled: false } } },
     }),
@@ -453,6 +513,64 @@ function expectStateSaved(dir: string): void {
 }
 
 describe("lurkloot serve under a launcher", () => {
+  it.each(["json", "sqlite"] as const)(
+    "keeps %s preferences browser-local unless sharing is enabled",
+    async (backend) => {
+      const { stdout, stop } = await spawnServe("pipe", backend);
+      try {
+        await vi.waitFor(() => expect(readyUrl(stdout.text())).toBeDefined(), { timeout: 10000 });
+        const url = readyUrl(stdout.text())!;
+        expect(await (await fetch(new URL("v1/session", url))).json()).not.toHaveProperty(
+          "serverPreferences",
+        );
+        expect((await fetch(new URL("v1/preferences", url))).status).toBe(404);
+      } finally {
+        await stop();
+      }
+    },
+  );
+
+  it("uses the configured SQLite store for the launched CLI and merges concurrent UI patches", async () => {
+    const { child, dir, stdout, exited, stop } = await spawnServe("pipe", "sqlite", "server");
+    try {
+      await vi.waitFor(() => expect(readyUrl(stdout.text())).toBeDefined(), { timeout: 10000 });
+      const url = readyUrl(stdout.text())!;
+      const session = await fetch(new URL("v1/session", url));
+      expect(await session.json()).toMatchObject({ serverPreferences: true });
+      const changes = [{ language: "es" }, { sidebar: "collapsed" }];
+      const replies = await Promise.all(
+        changes.map((body) =>
+          fetch(new URL("v1/preferences", url), {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+        ),
+      );
+      expect(replies.map((response) => response.status)).toEqual([200, 200]);
+      child.stdin!.end();
+      expect(await within(exited, 10000, "exit")).toEqual({ code: 0, signal: null });
+      expect(readdirSync(dir).filter((name) => name.startsWith("state."))).toEqual([
+        "state.json.sqlite",
+      ]);
+      const store = await openRuntimeStorage(
+        "sqlite",
+        join(dir, "state.json"),
+        join(dir, "config.json"),
+      );
+      try {
+        expect((await store.preferences.read())?.value).toEqual(
+          Object.assign({ version: 1 }, ...changes),
+        );
+        expect((await store.state.load()).sessions.twitch).toBeDefined();
+      } finally {
+        await store.close();
+      }
+    } finally {
+      await stop();
+    }
+  }, 40000);
+
   it("prints the ready line, then saves state and exits 0 when stdin closes", async () => {
     const { child, dir, stdout, exited, stop } = await spawnServe();
     try {

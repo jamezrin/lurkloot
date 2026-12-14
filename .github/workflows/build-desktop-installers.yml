@@ -102,7 +102,9 @@ jobs:
         if: steps.support.outputs.available == 'true' && inputs.version != ''
         env:
           VERSION: ${{ inputs.version }}
-        run: node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+        run: |
+          node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
       - run: pnpm install --frozen-lockfile --filter @lurkloot/cli... --filter @lurkloot/desktop
         if: steps.support.outputs.available == 'true'
       - name: Build the sidecar

@@ -145,6 +145,9 @@ export function createDemoPopupAdapter(options?: {
     setStorage: async (values: Record<string, unknown>) => {
       Object.assign(store, values);
     },
+    async patchStorage(key, fields) {
+      store[key] = { ...(store[key] as object), ...fields };
+    },
     getMessage: () => "",
     getUiLanguage: () => options?.locale ?? "en",
     openLink: (url) =>

@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "تماشا مکث شده است. برای ادامهٔ فارم دراپ، کلید را روشن کنید."
   },
+  "platformSwitchTitle": {
+    "message": "نمایش تعویض‌گر Twitch و Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "تعویض‌گر بین Twitch و Kick را علاوه بر منوی حساب، بالای نوار کناری هم نگه دارید."
+  },
   "hideTipsTitle": {
     "message": "پنهان‌کردن راهنماها"
   },
@@ -420,7 +426,7 @@
     "message": "افزونه‌های Twitch"
   },
   "tourExtensionsBody": {
-    "message": "بعضی بازی‌ها از راه افزونه‌های Twitch پاداش می‌دهند؛ مثل NoPixel. هرکدام را روشن کنید تا آن‌ها هم فارم شوند."
+    "message": "بعضی بازی‌ها از راه افزونه‌های Twitch پاداش می‌دهند؛ مثل NoPixel. ارائه‌دهنده‌ها را از تنظیمات → اکستنشن‌های Twitch روشن کنید. فقط مواردی که روشن می‌کنید در نوار کناری می‌مانند."
   },
   "tourKickProgressTitle": {
     "message": "سطح Kick شما"
@@ -2785,6 +2791,126 @@
   },
   "appTokenSubmit": {
     "message": "ادامه"
+  },
+  "appSignInTitle": {
+    "message": "ورود به Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "گذرواژه این Lurkloot را وارد کنید. این مرورگر تا زمانی که خارج شوید وارد باقی می‌ماند."
+  },
+  "appPasswordLabel": {
+    "message": "گذرواژه"
+  },
+  "appSignInSubmit": {
+    "message": "ورود"
+  },
+  "appSignInWrongPassword": {
+    "message": "گذرواژه درست نیست."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "گذرواژه‌های نادرست زیاد بود. $1 ثانیه دیگر دوباره تلاش کنید."
+  },
+  "appSignInUseToken": {
+    "message": "به‌جای آن از توکن دسترسی استفاده کنید"
+  },
+  "appSignInUsePassword": {
+    "message": "ورود با گذرواژه"
+  },
+  "appSetupTitle": {
+    "message": "ایجاد گذرواژه"
+  },
+  "appSetupBody": {
+    "message": "توکن دسترسی را یک بار وارد کنید (LURKLOOT_SERVE_TOKEN در فایل .env) و یک گذرواژه انتخاب کنید. از این به بعد این صفحه گذرواژه را می‌خواهد و این مرورگر وارد باقی می‌ماند."
+  },
+  "appNewPasswordLabel": {
+    "message": "گذرواژه جدید"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "تکرار گذرواژه"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "گذرواژه فعلی"
+  },
+  "appPasswordLength": {
+    "message": "از $1 تا $2 نویسه استفاده کنید."
+  },
+  "appPasswordMismatch": {
+    "message": "دو گذرواژه یکسان نیستند."
+  },
+  "appSetupSubmit": {
+    "message": "ایجاد گذرواژه"
+  },
+  "appWebSignInTitle": {
+    "message": "ورود به این صفحه"
+  },
+  "appChangePasswordSubmit": {
+    "message": "تغییر گذرواژه"
+  },
+  "appPasswordChanged": {
+    "message": "گذرواژه تغییر کرد. همه مرورگرهای دیگر خارج شدند."
+  },
+  "appPasswordCreated": {
+    "message": "گذرواژه ساخته شد. از این به بعد با آن وارد شوید."
+  },
+  "appWebSignOut": {
+    "message": "خروج"
+  },
+  "appChooseTitle": {
+    "message": "چطور می‌خواهید وارد شوید؟"
+  },
+  "appChooseBody": {
+    "message": "برای این Lurkloot یک بار انتخاب کنید. بعداً می‌توانید آن را در تنظیمات تغییر دهید."
+  },
+  "appChoosePassword": {
+    "message": "ایجاد گذرواژه برای ورود"
+  },
+  "appChoosePasswordHint": {
+    "message": "توکن دسترسی را یک بار وارد کنید و سپس با گذرواژه وارد شوید. هر مرورگر تا زمان خروج وارد باقی می‌ماند."
+  },
+  "appChooseToken": {
+    "message": "استفاده از توکن دسترسی برای ورود"
+  },
+  "appChooseTokenHint": {
+    "message": "مانند قبل، توکن دسترسی را در هر برگهٔ جدید وارد کنید."
+  },
+  "appSignInSettingsDescription": {
+    "message": "مرورگرها چگونه به این صفحه دسترسی پیدا می‌کنند. توکن دسترسی، یعنی LURKLOOT_SERVE_TOKEN در فایل .env، همیشه همچنان کار می‌کند."
+  },
+  "appSignInMethodTitle": {
+    "message": "روش ورود"
+  },
+  "appSignInMethodDescription": {
+    "message": "با گذرواژه، هر مرورگر یک بار وارد می‌شود و وارد باقی می‌ماند. با توکن دسترسی، هر برگهٔ جدید آن را می‌خواهد."
+  },
+  "appSignInMethodPassword": {
+    "message": "گذرواژه"
+  },
+  "appSignInMethodToken": {
+    "message": "توکن دسترسی"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "یک گذرواژه انتخاب کنید. این مرورگر وارد باقی می‌ماند و مرورگرهای دیگر یک بار با آن وارد می‌شوند."
+  },
+  "appSwitchToTokenBody": {
+    "message": "با این کار گذرواژه حذف می‌شود و از همهٔ مرورگرها خارج می‌شوید. سپس این صفحه توکن دسترسی، یعنی LURKLOOT_SERVE_TOKEN در فایل .env، را می‌خواهد."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "تغییر به توکن دسترسی"
+  },
+  "appSignInCancel": {
+    "message": "لغو"
+  },
+  "appChangePasswordTitle": {
+    "message": "تغییر گذرواژه"
+  },
+  "appChangePasswordDescription": {
+    "message": "با تغییر آن، از همهٔ مرورگرهای دیگر خارج می‌شوید. با توکن دسترسی وارد شده‌اید؟ گذرواژهٔ فعلی را خالی بگذارید."
+  },
+  "appSignOutTitle": {
+    "message": "خروج از این مرورگر"
+  },
+  "appSignOutDescription": {
+    "message": "این صفحه دوباره گذرواژه یا توکن دسترسی را می‌خواهد."
   },
   "watchPauseTitle": {
     "message": "توقف روزانه تماشا"

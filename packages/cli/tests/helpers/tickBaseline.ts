@@ -1,3 +1,4 @@
+import { testStorage } from "./fakeFarming";
 import { join } from "node:path";
 import { vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
@@ -288,16 +289,18 @@ export async function runCliBaselineCell(
     transport,
     logger: silentLogger,
     once: true,
-    stateStore: {
-      load: async () => {
-        stateLoads += 1;
-        return loadState(statePath);
+    storage: testStorage({
+      state: {
+        load: async () => {
+          stateLoads += 1;
+          return loadState(statePath);
+        },
+        save: async (state) => {
+          stateSaves += 1;
+          await saveState(statePath, state);
+        },
       },
-      save: async (state) => {
-        stateSaves += 1;
-        await saveState(statePath, state);
-      },
-    },
+    }),
   });
   const finalState = await loadState(statePath);
 
