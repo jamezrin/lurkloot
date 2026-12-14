@@ -209,6 +209,50 @@ export function isRewardObtained(
   );
 }
 
+// Watch tiers come first, ordered by when their prerequisites and their own
+// minutes can be completed. Other tiers follow by subscription count.
+// Preserve the incoming order for ties.
+export function orderRewardsByRequirement<Reward extends DropReward>(
+  rewards: readonly Reward[],
+): Reward[] {
+  const watch = new Map(
+    rewards.filter((reward) => isWatchReward(reward)).map((reward) => [reward.id, reward]),
+  );
+  const claimAt = new Map<string, number>();
+  const visiting = new Set<string>();
+  function minuteClaimable(reward: Reward): number {
+    const known = claimAt.get(reward.id);
+    if (known !== undefined) return known;
+    // Circular dependencies have no claim time. Tie them after reachable
+    // tiers so sorting the same cached campaign again preserves its order.
+    if (visiting.has(reward.id)) return Number.POSITIVE_INFINITY;
+    visiting.add(reward.id);
+    let start = 0;
+    for (const id of reward.preconditionRewardIds ?? []) {
+      const precondition = watch.get(id);
+      if (precondition) start = Math.max(start, minuteClaimable(precondition));
+    }
+    visiting.delete(reward.id);
+    const minute = start + Math.max(0, reward.requiredMinutes);
+    claimAt.set(reward.id, minute);
+    return minute;
+  }
+  const keyed = rewards.map((reward, index) => {
+    const isWatch = watch.has(reward.id);
+    return {
+      reward,
+      index,
+      group: isWatch ? 0 : 1,
+      key: isWatch ? minuteClaimable(reward) : (reward.requiredSubs ?? 0),
+    };
+  });
+  return keyed
+    .sort(
+      (left, right) => left.group - right.group || left.key - right.key || left.index - right.index,
+    )
+    .map(({ reward }) => reward);
+}
+
 function reconcilePreconditions(rewards: DropReward[]): DropReward[] {
   const obtainedIds = new Set(rewards.filter(isRewardObtained).map((reward) => reward.id));
   return rewards.map((reward) => ({
@@ -237,7 +281,13 @@ export function applySubscriptionMarks(
         ? { ...reward, subscriptionMarked: true }
         : reward,
   );
-  return { ...campaign, rewards: reconcilePreconditions(rewards) };
+  const changedType = rewards.some(
+    (reward, index) => isWatchReward(reward) !== isWatchReward(campaign.rewards[index]!),
+  );
+  return {
+    ...campaign,
+    rewards: reconcilePreconditions(changedType ? orderRewardsByRequirement(rewards) : rewards),
+  };
 }
 
 export function reconcileCampaignAfterClaims(

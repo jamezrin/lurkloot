@@ -426,7 +426,7 @@
     "message": "Twitch Eklentileri"
   },
   "tourExtensionsBody": {
-    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Bunları da farmlamak için her birini aç."
+    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Sağlayıcıları Ayarlar → Twitch uzantıları bölümünden açın. Kenar çubuğunda yalnızca açtıklarınız kalır."
   },
   "tourKickProgressTitle": {
     "message": "Kick seviyen"
@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "$1 izlenecek"
   },
+  "estimatedCompletion": {
+    "message": "Tah. tamamlanma $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Kesintisiz izlemeye devam edilirse kalan izleme süresinin tükeneceği an. Kalan izleme süresi her değiştiğinde güncellenir."
+  },
   "left": {
     "message": "kaldı"
   },
@@ -788,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "Bir drop birden fazla kanalda mevcut olduğunda, tanımadığınız bir kanal yerine takip ettiğiniz veya izleme listesi kanallarınızdan birini seçer."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Kampanyaları Farmlanacak ödüllere göre tamamla"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Farmlanacak ödüller seçimlerinize dahil olan tüm ödülleri aldığınızda, farmlamadığınız başka ödüller olsa bile kampanyayı Tamamlanan altında listeler. Farmlama etkilenmez."
+  },
   "farmingTabsDescription": {
     "message": "Arka planda açılan sekmelerin kontrolü."
   },
@@ -870,10 +882,10 @@
     "message": "Gelişmiş ve uyumluluk"
   },
   "twitchSectionDescription": {
-    "message": "Kaynak önceliği, kanal puanları, kategoriler, hariç tutulan kanallar ve Twitch uyumluluğu."
+    "message": "Kaynak önceliği, kanal puanları, kategoriler, engellenen kanallar ve Twitch uyumluluğu."
   },
   "kickSectionDescription": {
-    "message": "Kaynak önceliği, günlük görevler, kategoriler, hariç tutulan kanallar ve Kick uyumluluğu."
+    "message": "Kaynak önceliği, günlük görevler, kategoriler, engellenen kanallar ve Kick uyumluluğu."
   },
   "twitchAdvancedDescription": {
     "message": "Kampanya uygunluğu ve Lurkloot'un kullandığı sinyal ile envanter aktarımları. Bunları yalnızca Twitch çalışmayı bıraktığında değiştirin."
@@ -1047,16 +1059,16 @@
     "message": "Kick günlük görev ödüllerini otomatik toplar."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Gizlenen Kanallar"
+    "message": "Engellenen kanallar"
   },
   "excludedChannelsTitle": {
-    "message": "Hariç tutulan kanallar"
+    "message": "Engellenen kanallar"
   },
   "excludedChannelsDescription": {
-    "message": "Bu kanallardan drop toplanmaz."
+    "message": "Lurkloot bu kanalları drop'lar için de, başka bir amaçla da asla izlemez; bu yüzden izlenme süreniz bu kanallara hiç yansımaz. Kendi açtığınız bir yayın yine oynatılır."
   },
   "excludedChannelsEmpty": {
-    "message": "Hariç tutulan kanal yok."
+    "message": "Engellenen kanal yok."
   },
   "settingsGroupCategories": {
     "message": "Kategoriler"
@@ -1719,7 +1731,7 @@
     "message": "Kampanya artık uygun değil"
   },
   "activityReasonChannelExcluded": {
-    "message": "Kanal listeden çıkarıldı"
+    "message": "kanal engellendi"
   },
   "activityReasonChannelOffline": {
     "message": "Kanal yayını kapattı"
@@ -2351,6 +2363,12 @@
   "watchlistOrderHint": {
     "message": "ilk canlı kanal izlenir"
   },
+  "blockedChannel": {
+    "message": "Engellendi"
+  },
+  "blockedChannelHint": {
+    "message": "Engellediğiniz kanallarda olduğu için Lurkloot bunu asla izlemez."
+  },
   "watchlistStreakToggle": {
     "message": "$1 için izleme serisini açık tut"
   },
@@ -2404,6 +2422,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "Kanal ekle"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "Yalnızca takip ettiğiniz kanallar"
+  },
+  "watchStreaksSort": {
+    "message": "Serileri sırala"
+  },
+  "watchStreaksSortDue": {
+    "message": "Önce bekleyenler"
+  },
+  "watchStreaksSortCount": {
+    "message": "En yüksek seri önce"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Bu kanalların hiçbirini takip etmiyorsunuz."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot, takip ettiğiniz bazı kanalları belirleyemediği için bu kanallar gizlendi. Bunları görmek için «Yalnızca takip ettiğiniz kanallar» seçeneğini kapatın."
   },
   "watchStreakCount": {
     "message": "Twitch serisi: $1"
@@ -2785,6 +2821,126 @@
   },
   "appTokenSubmit": {
     "message": "Devam et"
+  },
+  "appSignInTitle": {
+    "message": "Lurkloot'a giriş yapın"
+  },
+  "appSignInBody": {
+    "message": "Bu Lurkloot için parolayı girin. Bu tarayıcı, oturumu kapatana kadar oturumda kalır."
+  },
+  "appPasswordLabel": {
+    "message": "Parola"
+  },
+  "appSignInSubmit": {
+    "message": "Giriş yap"
+  },
+  "appSignInWrongPassword": {
+    "message": "Parola doğru değil."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Çok fazla yanlış parola girildi. $1 saniye sonra tekrar deneyin."
+  },
+  "appSignInUseToken": {
+    "message": "Bunun yerine erişim belirteci kullanın"
+  },
+  "appSignInUsePassword": {
+    "message": "Parola ile giriş yap"
+  },
+  "appSetupTitle": {
+    "message": "Parola oluşturun"
+  },
+  "appSetupBody": {
+    "message": "Erişim belirtecini bir kez yapıştırın (.env dosyasındaki LURKLOOT_SERVE_TOKEN) ve bir parola seçin. Bundan sonra bu sayfa parola ister ve bu tarayıcı oturumda kalır."
+  },
+  "appNewPasswordLabel": {
+    "message": "Yeni parola"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Parolayı tekrarlayın"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Mevcut parola"
+  },
+  "appPasswordLength": {
+    "message": "$1 ile $2 arasında karakter kullanın."
+  },
+  "appPasswordMismatch": {
+    "message": "İki parola aynı değil."
+  },
+  "appSetupSubmit": {
+    "message": "Parola oluştur"
+  },
+  "appWebSignInTitle": {
+    "message": "Bu sayfa için giriş"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Parolayı değiştir"
+  },
+  "appPasswordChanged": {
+    "message": "Parola değiştirildi. Diğer tüm tarayıcıların oturumu kapatıldı."
+  },
+  "appPasswordCreated": {
+    "message": "Parola oluşturuldu. Bundan sonra onunla giriş yapın."
+  },
+  "appWebSignOut": {
+    "message": "Oturumu kapat"
+  },
+  "appChooseTitle": {
+    "message": "Nasıl giriş yapmak istersiniz?"
+  },
+  "appChooseBody": {
+    "message": "Bu Lurkloot için bir kez seçin. Daha sonra Ayarlar'dan değiştirebilirsiniz."
+  },
+  "appChoosePassword": {
+    "message": "Giriş için bir parola oluşturun"
+  },
+  "appChoosePasswordHint": {
+    "message": "Erişim belirtecini bir kez yapıştırın, ardından parolayla giriş yapın. Her tarayıcı, oturumu kapatana kadar oturumda kalır."
+  },
+  "appChooseToken": {
+    "message": "Giriş için erişim belirtecini kullanın"
+  },
+  "appChooseTokenHint": {
+    "message": "Erişim belirtecini her yeni sekmede, daha önceki gibi yapıştırın."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Tarayıcıların bu sayfaya nasıl eriştiği. .env dosyasındaki LURKLOOT_SERVE_TOKEN olan erişim belirteci de her zaman çalışır."
+  },
+  "appSignInMethodTitle": {
+    "message": "Giriş yöntemi"
+  },
+  "appSignInMethodDescription": {
+    "message": "Parolayla her tarayıcı bir kez giriş yapar ve oturumda kalır. Erişim belirteciyle her yeni sekme bunu ister."
+  },
+  "appSignInMethodPassword": {
+    "message": "Parola"
+  },
+  "appSignInMethodToken": {
+    "message": "Erişim belirteci"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Bir parola seçin. Bu tarayıcı oturumda kalır, diğer tarayıcılar ise onunla bir kez giriş yapar."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Bu, parolayı kaldırır ve tüm tarayıcıların oturumunu kapatır. Sayfa bundan sonra .env dosyasındaki LURKLOOT_SERVE_TOKEN olan erişim belirtecini ister."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Erişim belirtecine geçin"
+  },
+  "appSignInCancel": {
+    "message": "İptal"
+  },
+  "appChangePasswordTitle": {
+    "message": "Parolayı değiştir"
+  },
+  "appChangePasswordDescription": {
+    "message": "Değiştirildiğinde diğer tüm tarayıcıların oturumu kapanır. Erişim belirteciyle mi giriş yaptınız? Mevcut parola alanını boş bırakın."
+  },
+  "appSignOutTitle": {
+    "message": "Bu tarayıcıdan oturumu kapatın"
+  },
+  "appSignOutDescription": {
+    "message": "Sayfa parolayı veya erişim belirtecini yeniden ister."
   },
   "watchPauseTitle": {
     "message": "Günlük izleme duraklatma"

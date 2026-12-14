@@ -180,6 +180,13 @@ export interface WatchStreakSource {
     logins: readonly string[],
     options?: AdapterOperationOptions,
   ): Promise<WatchStreakLiveChannel[]>;
+  // Which of these channels (by id) the account follows, for the Streaks tab
+  // only. Channels it could not tell about are left out. Rejects on a failed
+  // request; the lane then keeps what it knew.
+  findFollows?(
+    channelIds: readonly string[],
+    options?: AdapterOperationOptions,
+  ): Promise<ReadonlyMap<string, boolean>>;
   // Every streak the account has, and the account they belong to. Rejects when
   // the platform gave no list.
   read(

@@ -28,6 +28,7 @@ const OWNERS: Record<keyof SchedulerState, "platform" | "twitch" | "shared"> = {
   deadlineInfeasibleRewardIds: "platform",
   watchStreaks: "platform",
   watchStreakLists: "platform",
+  obtainedRewardTimes: "platform",
   chatPresence: "platform",
   twitchExtensions: "twitch",
   lastTickAt: "shared",

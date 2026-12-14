@@ -78,6 +78,7 @@ const reward = shape({
   watchedMinutes: count,
   claimId: optional(text),
   claimKey: optional(text),
+  obtainedAt: optional(text),
   availableFrom: optional(text),
   availableUntil: optional(text),
   claimUntil: optional(text),
@@ -144,6 +145,7 @@ const ENTRIES: Record<
   campaignSearchBackoffs: shape({ campaignId: text, retryAt: text, fingerprint: text }),
   removedCampaigns: Array.isArray,
   deadlineInfeasibleRewardIds: listOf(text),
+  obtainedRewardTimes: isRecord,
   watchStreaks: isRecord,
   watchStreakLists: shape({
     accountId: text,
@@ -154,6 +156,7 @@ const ENTRIES: Record<
         login: text,
         count,
         due: flag,
+        followed: optional(flag),
         stream: optional(shape({ broadcastId: text })),
       }),
     ),

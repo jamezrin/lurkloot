@@ -14,6 +14,7 @@ import { createAuthFlows, createAuthRoutes, type AuthFlowsOptions } from "./cont
 import { preferenceRoutes } from "./preferences";
 import { runLoop, type FarmingHost, type RunOptions } from "./run";
 import type { Supervisor } from "./supervisor";
+import { createWebLogin } from "./webLogin";
 
 export interface ServeOptions extends Omit<RunOptions, "once" | "startHost"> {
   binding: ServeBinding;
@@ -140,6 +141,12 @@ export async function startAccountControlPlane(
         ...(options.preferences ? preferenceRoutes(options.preferences) : []),
       ],
       ...(appRoot ? { appRoot } : {}),
+      // The password lives beside the CLI's own sign-ins, in its private store.
+      ...(options.auth && options.binding.token
+        ? {
+            webLogin: createWebLogin({ authDir: options.auth.authDir }),
+          }
+        : {}),
     });
   } catch (error) {
     await flows?.close();
