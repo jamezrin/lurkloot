@@ -924,6 +924,9 @@ The loop has three parts:
   `open` or `start`, and nothing starts after it. `stopJobs` stops the timers alone, so the loop can
   close the host while messages are still answered. An engine never assumes it is the only one: it
   registers no process-wide handler, and it leaves the storage behind its documents open.
+  During the first tick, snapshots show an enabled account as starting when the previous session
+  still carries a restart or disabled pause. The stored pause prevents heartbeats on the old channel.
+  Manual and scheduled pauses keep their own status.
   Its controller also ticks the platform the account is not on, switched off in its settings, so
   the engine drops every event about that platform. For the same reason core takes an engine's own
   platform being off for all of farming being off; `disabledReason.ts` turns that `automation_disabled`

@@ -80,6 +80,43 @@ afterEach(() => {
 });
 
 describe("createAccountEngine", () => {
+  it.each(["runtime_restart", "platform_disabled"] as const)(
+    "shows Starting during first discovery without changing the saved %s pause",
+    async (reasonCode) => {
+      const state = memoryStateStore();
+      const initial = structuredClone(await state.load());
+      initial.sessions.twitch = { ...initial.sessions.twitch, status: "paused", reasonCode };
+      await state.save(initial);
+      const { engine, refresh } = setup({ platforms: ["twitch"], storage: testStorage({ state }) });
+      const pending = deferred<[]>();
+      refresh.twitch.mockImplementation(() => pending.promise);
+      const session = async () => {
+        const snapshot = (await engine.controller.handleMessage({ type: "getSnapshot" })) as {
+          state: SchedulerState;
+        };
+        return snapshot.state.sessions.twitch;
+      };
+      await engine.open();
+      await engine.start();
+      try {
+        await vi.waitFor(() => expect(refresh.twitch).toHaveBeenCalledOnce());
+        expect(await session()).toMatchObject({
+          status: "starting",
+          reasonCode: "no_existing_session",
+        });
+        expect((await state.load()).sessions.twitch).toMatchObject({
+          status: "paused",
+          reasonCode,
+        });
+        pending.resolve([]);
+        await vi.waitFor(async () => expect((await session()).status).not.toBe("starting"));
+      } finally {
+        pending.resolve([]);
+        await engine.stop();
+      }
+    },
+  );
+
   it("stops while its tick is blocked, leaving another engine's next tick running", async () => {
     const blocked = setup();
     const other = setup();

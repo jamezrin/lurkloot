@@ -23,6 +23,8 @@ These steps also work in the [CLI web app](/guide/headless/app).
 
 Choose a username in the sidebar menu to see that account’s drops, Watchlist and activity. The others keep farming. Choose **Manage accounts** to [pause, renew or remove an account](/guide/headless/app#manage-accounts).
 
+After a restart, **Starting** means Lurkloot is checking campaigns and looking for a stream. Each account can finish at a different time. You don’t need to press play.
+
 ## In the CLI
 
 Run the sign-in command again for each new user in the same data folder. For example, to add a second Twitch account and check its ID, run
