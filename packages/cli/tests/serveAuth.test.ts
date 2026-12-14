@@ -12,6 +12,7 @@ import {
   signInAccount,
 } from "../src/accountRegistry";
 import type { Sleep } from "../src/auth/deviceLogin";
+import { type IdentifyUser, SignInRefusedError } from "../src/auth/signIn";
 import { startKickDeviceLogin, type TvLinkAuthenticator } from "../src/auth/kickDeviceFlow";
 import type { ControlPlaneMessage } from "../src/runtime/controlPlane";
 import { startAccountControlPlane } from "../src/runtime/serve";
@@ -31,6 +32,7 @@ const DEVICE_CODE = "devicecodesentinel-abc";
 const KICK_TOKEN = "kick-session-sentinel-xyz";
 const KICK_UUID = "KICK-UUID-SENTINEL";
 const KICK_CODE = "424242";
+const USER_ID = "useridsentinel31337";
 
 let dir: string;
 const lines: string[] = [];
@@ -214,6 +216,8 @@ async function start(
     sleep?: Sleep;
     now?: () => number;
     env?: NodeJS.ProcessEnv;
+    // Who a sign-in that does not say it belongs to.
+    identify?: IdentifyUser;
     accounts?: Parameters<typeof fakeSupervisor>[1];
   } = {},
 ) {
@@ -234,6 +238,7 @@ async function start(
     describeCredentials: ({ id }) => accountCredentialHealth(dir, id, env),
     auth: {
       authDir: dir,
+      identify: options.identify ?? (async () => ({ userId: USER_ID })),
       env,
       ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
       ...(options.kick ? { startDeviceLogin: { kick: options.kick } } : {}),
@@ -359,18 +364,20 @@ describe("serve: Twitch browser login", () => {
     expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
   });
 
-  it("keeps the sign-in without an identity when Twitch's answer has none that is text", async () => {
+  it("asks who signed in when Twitch's answer has no user id that is text", async () => {
     const body = { client_id: TWITCH_ANDROID_CLIENT_ID, login: "someone", user_id: 42 };
-    const { port } = await start({ fetchImpl: twitchFetch({ validate: { status: 200, body } }) });
+    const { port } = await start({
+      fetchImpl: twitchFetch({ validate: { status: 200, body } }),
+      identify: async () => ({ userId: USER_ID, login: "someone" }),
+    });
     const reply = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
       address: PASTED_ADDRESS,
     });
     expect(reply.status).toBe(200);
     expect(readAccounts(dir, {})).toMatchObject({
-      accounts: [{ id: "twitch", login: "someone" }],
+      accounts: [{ id: "twitch", login: "someone", userId: USER_ID }],
       lookupFailed: false,
     });
-    expect(readAccounts(dir, {}).accounts[0]?.userId).toBeUndefined();
   });
 
   it.each([
@@ -886,6 +893,79 @@ describe("serve: importing the extension's credentials file", () => {
   });
 });
 
+describe("serve: who signed in", () => {
+  const importKick = (port: number) =>
+    send(port, "POST", "/v1/accounts/sign-in/kick/import", {
+      credentials: { kick: { sessionToken: KICK_TOKEN } },
+    });
+  const refusals: Array<[string, IdentifyUser, RegExp]> = [
+    [
+      "the platform refuses it",
+      async () => {
+        throw new SignInRefusedError("rejected", "Kick rejected the sign-in");
+      },
+      /Kick rejected/,
+    ],
+    ["nobody can tell", async () => undefined, /did not say who signed in/],
+  ];
+
+  it.each(refusals)("saves nothing when %s, and says so", async (_name, identify, message) => {
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "keep" } }, { userId: "other" });
+    const before = await storedFile();
+    const kick = kickClient([{ token: KICK_TOKEN }]);
+    const { port, handleMessage } = await start({
+      identify,
+      kick: kick.start,
+      sleep: async () => {},
+    });
+
+    const imported = await importKick(port);
+    expect(imported.status).toBe(422);
+    expect(imported.json).toEqual({
+      error: { code: "login_rejected", message: expect.stringMatching(message) },
+    });
+
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
+    await vi.waitFor(async () =>
+      expect(await deviceLoginOf(port, "kick")).toMatchObject({
+        status: "failed",
+        error: { message: expect.stringMatching(message) },
+      }),
+    );
+    expect(kick.dispose).toHaveBeenCalledOnce();
+    expect(await storedFile()).toBe(before);
+    expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
+  });
+
+  it("ticks the account of that user", async () => {
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "keep" } }, { userId: "other" });
+    signInAccount(dir, "kick-2", "kick", { kick: { sessionToken: "old" } }, { userId: USER_ID });
+    const { port, supervisor } = await start({
+      accounts: [{ id: "twitch" }, { id: "kick" }, { id: "kick-2" }],
+    });
+    expect((await importKick(port)).status).toBe(200);
+    await vi.waitFor(() =>
+      expect(supervisor.send).toHaveBeenCalledWith("kick-2", { type: "tickNow" }),
+    );
+    expect(await storedFile()).toContain('"sessionToken": "keep"');
+  });
+
+  it("is not waited for once the sign-in is cancelled", async () => {
+    const identify = vi.fn<IdentifyUser>(() => new Promise(() => {}));
+    const kick = kickClient([{ token: KICK_TOKEN }]);
+    const { port, host } = await start({ identify, kick: kick.start, sleep: async () => {} });
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
+    await vi.waitFor(() => expect(identify).toHaveBeenCalledOnce());
+    const importing = importKick(port);
+    await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(2));
+    await send(port, "DELETE", "/v1/accounts/sign-in/kick/device-login");
+    expect((await deviceLoginOf(port, "kick"))?.status).toBe("cancelled");
+    expect(errorCode(await importing)).toBe("login_cancelled");
+    expect(await storedFile()).toBe("");
+    await host.close();
+  });
+});
+
 describe("serve: logout and status", () => {
   it("forgets one platform, cancels its flow and reports an environment override", async () => {
     signIn(dir, {
@@ -1101,7 +1181,14 @@ describe("serve: no secrets out", () => {
     const responses = bodies.join("\n");
     const log = lines.join("\n");
     expect(lines.length).toBeGreaterThan(0);
-    for (const secret of [TWITCH_TOKEN, DEVICE_TOKEN, KICK_TOKEN, DEVICE_CODE, "access_token"])
+    for (const secret of [
+      TWITCH_TOKEN,
+      DEVICE_TOKEN,
+      KICK_TOKEN,
+      DEVICE_CODE,
+      "access_token",
+      USER_ID,
+    ])
       expect(responses).not.toContain(secret);
     for (const secret of [
       TWITCH_TOKEN,
@@ -1112,6 +1199,7 @@ describe("serve: no secrets out", () => {
       KICK_UUID,
       KICK_CODE,
       "ABCDEFGH",
+      USER_ID,
     ])
       expect(log).not.toContain(secret);
   });

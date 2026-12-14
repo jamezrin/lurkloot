@@ -119,7 +119,7 @@ async function start(token: string | null = TOKEN, trusted?: string) {
     logger,
     loadSettings: async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
     describeCredentials: ({ id }) => accountCredentialHealth(dir, id, {}),
-    auth: { authDir: dir, env: {} },
+    auth: { authDir: dir, identify: async () => undefined, env: {} },
     appRoot: null,
   });
   hosts.push(host);

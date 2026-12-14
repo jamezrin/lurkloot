@@ -997,7 +997,8 @@ keeps the request guard, body handling, dispatch and the checks of a message's s
 | `POST /v1/accounts/sign-in/:platform/import` | `controlPlaneAuth.ts` |
 | `GET`, `POST /v1/preferences` | `preferences.ts` |
 
-A sign-in names a platform, not an account, and `sign-in` can never be an account id. An unknown id is a
+A sign-in route names a platform, not an account, and goes to the account of the user who signed in
+(`saveSignIn` with the target `match`, see below). `sign-in` can never be an account id. An unknown id is a
 404 `unknown_account`, and an account whose engine failed or is not there yet a 503
 `account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
 A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it
@@ -1080,7 +1081,8 @@ the flow's resources (Kick's cycletls process). A start claims the platform's sl
 anything, so racing starts leave one flow, and whatever fails from then on settles it. A poll that
 ignores the abort, such as a hung cycletls request, is raced against the signal, so a cancel never
 waits on it. A flow aborted after approval saves nothing. A browser login is aborted by the same
-events until the moment it stores the sign-in, and then answers 409 `login_cancelled`. Each login
+events until the moment it stores the sign-in, and then answers 409 `login_cancelled`. A refusal of
+`saveSignIn` is a 422 `login_rejected`, and a device login ends as `failed` with its message. Each login
 module checks the platform's answer where it reads it. The routes write only the auth store. Auth
 health stays the probe's: after a change, `serve` has the supervisor read the account list again, so
 a new account gets its engine, and then sends that account `tickNow`, and the probe reports the
@@ -1109,8 +1111,28 @@ is `<authDir>/credentials.json`. It keeps these invariants, which
   a removed `twitch` or `kick` back.
 - The `SA_*` variables apply to the accounts `twitch` and `kick` only. They are layered over what is read
   and never stored, so a sign-in stores only what the platform just issued.
-- A sign-in replaces the account's credentials and name whole. Its id is looked up when it is stored,
-  not when the flow starts, because the account may be removed in between.
+- A sign-in replaces the account's credentials and name whole.
+
+`packages/cli/src/auth/signIn.ts` is the only caller of `signInAccount`
+(`packages/cli/tests/accountBoundary.test.ts`). Every way to sign in ends in its `saveSignIn`, whose
+rules `packages/cli/tests/signIn.test.ts` guards:
+
+- It finds out who signed in before it stores anything. `createIdentifyUser` asks through the
+  adapter's `checkAuthHealth`, on a transport made for that one question, so there is no second way to
+  ask a platform. Fifteen seconds without an answer count as none. The Twitch browser sign-in has its
+  user from Twitch's token validation and asks nobody.
+- The target says which account it may go to: `account` takes only that account's user, `add` takes
+  anyone, and `match`, a command that names no account, takes the user's account, else the only one
+  whose user is not known, else a new one. A user who already has an account is never added again.
+  Without an answer, `match` stores the sign-in only when the platform has no account.
+- The stored user of an account an `SA_*` variable supplies counts as not known, since the variable may
+  sign in somebody else.
+- The account is chosen when the sign-in is stored, not when the flow starts, and again under the
+  registry's lock. When the accounts changed in between (`AccountsChangedError`), it chooses again.
+- `prepare` runs before an added account is stored, and `discard` undoes it when its id was not used.
+  Two sign-ins of one process never prepare the same id.
+- A sign-in that was refused (`SignInRefusedError`) or cancelled stores nothing. No message names a
+  platform user id.
 
 A sign-in or logout that cannot use the file stops the `auth` command with the reason, and gives a 500 over
 the control plane, with the reason in the log only.

@@ -117,11 +117,7 @@ export function farmAccounts(
   env: NodeJS.ProcessEnv = process.env,
 ): AccountsReading {
   const { registry, ...lookup } = lookUp(authDir);
-  const accounts = knownAccounts(registry, env).map((account) =>
-    supplyingVariable(account.id, env) === undefined
-      ? account
-      : { ...account, login: undefined, userId: undefined },
-  );
+  const accounts = withoutSuppliedUsers(knownAccounts(registry, env), env);
   if (lookup.lookupFailed) return { accounts, ...lookup };
   const inUse = accountsInUse(accounts);
   const idle = accounts.filter((account) => !inUse.includes(account));
@@ -134,6 +130,19 @@ export function farmAccounts(
     ...lookup,
     ...(idle.length > 0 ? { idle } : {}),
   };
+}
+
+// The accounts, without the stored user of one an SA_* variable signs in: the
+// variable may sign in somebody else.
+export function withoutSuppliedUsers(
+  accounts: readonly Account[],
+  env: NodeJS.ProcessEnv = process.env,
+): Account[] {
+  return accounts.map((account) =>
+    supplyingVariable(account.id, env) === undefined
+      ? account
+      : { ...account, login: undefined, userId: undefined },
+  );
 }
 
 // The account in use on each platform: its first. An account an SA_* variable
@@ -166,18 +175,21 @@ export function assertAccountsReadable(authDir: string): void {
   readRegistry(authDir);
 }
 
-// The platform's first account, else the next id, which no account ever had.
-// Throws when the file cannot be used, because any id would be a guess.
-export function accountIdFor(
+// The id for an account that is added now: one no account ever had, that is not
+// in `taken`, and that no SA_* variable supplies. Throws when the file cannot be
+// used, because any id would be a guess.
+export function newAccountId(
   authDir: string,
   platform: Platform,
   env: NodeJS.ProcessEnv = process.env,
+  taken: ReadonlySet<string> = new Set(),
 ): string {
-  // With an SA_* variable the first account is the bare id, whatever the file says.
-  if (env[PRIMARY_ENV_KEY[platform]]) return platform;
   const registry = readRegistry(authDir);
-  const first = knownAccounts(registry, env).find((account) => account.platform === platform);
-  return first?.id ?? nextId(registry, platform);
+  for (;;) {
+    const id = nextId(registry, platform);
+    if (!taken.has(id) && supplyingVariable(id, env) === undefined) return id;
+    markIssued(registry, id);
+  }
 }
 
 // Holds only the account's own platform. Every field is optional: a transport
@@ -220,8 +232,26 @@ export function refreshAccountCredentials(
   Object.assign(target, effectiveCredentials(registry, id, env));
 }
 
+// The accounts are not what a sign-in was decided on any more.
+export class AccountsChangedError extends Error {
+  constructor(id: string) {
+    super(`The accounts changed while signing in to ${id}`);
+    this.name = "AccountsChangedError";
+  }
+}
+
+// What has to hold for a sign-in to be stored.
+export interface SignInExpectation {
+  // Whether the account is one that is added now, or a known one.
+  expect: "new" | "existing";
+  // Asked with the known accounts as they are when the sign-in is stored.
+  confirm?(known: readonly Account[]): boolean;
+}
+
 // Stores a new sign-in, creating the account if needed. Nothing of the earlier
-// sign-in is kept: its cookies and name may belong to another user.
+// sign-in is kept: its cookies and name may belong to another user. Throws
+// AccountsChangedError when `expected` does not hold, which is checked under the
+// lock. Only auth/signIn.ts calls this, as it checks who signed in.
 export function signInAccount(
   authDir: string,
   id: string,
@@ -229,10 +259,17 @@ export function signInAccount(
   credentials: PlatformCredentials,
   identity?: { userId?: string; login?: string },
   env: NodeJS.ProcessEnv = process.env,
+  expected?: SignInExpectation,
 ): void {
   const parsed = parseId(id);
   if (parsed?.platform !== platform) throw new Error(`"${id}" is not a ${platform} account id`);
   update(authDir, (registry) => {
+    if (expected) {
+      const known = knownAccounts(registry, env);
+      const found = known.some((account) => account.id === id) ? "existing" : "new";
+      if (found !== expected.expect || expected.confirm?.(known) === false)
+        throw new AccountsChangedError(id);
+    }
     const existing = registry.accounts.find((account) => account.id === id);
     // A login can finish after its account was removed. Only an SA_* variable
     // brings a removed id back, and only a bare one.

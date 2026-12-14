@@ -32,7 +32,6 @@ import {
 import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import {
   accountCredentialHealth,
-  accountIdFor,
   accountsInUse,
   assertAccountsReadable,
   byPlatformAndNumber,
@@ -72,6 +71,7 @@ import {
   ServeConfigError,
 } from "./runtime/controlPlane";
 import { importCredentials } from "./auth/importCredentials";
+import { createIdentifyUser } from "./auth/signIn";
 import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
@@ -609,7 +609,11 @@ const serveCommand: CommandModule = {
       notificationEnv,
       describeCredentials: ({ id }) => accountCredentialHealth(config.authDir, id),
       registryAccounts: () => readAccounts(config.authDir).accounts,
-      auth: { authDir: config.authDir, kickSignInBackend: signInBackendOf(transport) },
+      auth: {
+        authDir: config.authDir,
+        identify: createIdentifyUser(transport),
+        kickSignInBackend: signInBackendOf(transport),
+      },
       serverPreferences: argv.serverPreferences === true || config.uiPreferences === "server",
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
       ...(argv.exitWithStdin ? { exitWithInput: process.stdin } : {}),
@@ -625,8 +629,8 @@ const twitchBrowserLoginCommand: CommandModule = {
   describe: "Sign in to Twitch in a browser and paste back the address it ends on",
   handler: async (argv) => {
     const logger = loggerOf(argv);
-    const { authDir } = configOf(argv, logger);
-    await twitchBrowserLogin(authDir, logger);
+    const { authDir, transport } = configOf(argv, logger);
+    await twitchBrowserLogin(authDir, logger, createIdentifyUser(transport));
   },
 };
 
@@ -648,8 +652,9 @@ function platformAuthCommand(platform: Platform): CommandModule {
           handler: async (argv) => {
             const logger = loggerOf(argv);
             const { authDir, transport } = configOf(argv, logger);
-            if (platform === "twitch") await twitchDeviceLogin(authDir, logger);
-            else await kickDeviceLogin(authDir, logger, signInBackendOf(transport));
+            const identify = createIdentifyUser(transport);
+            if (platform === "twitch") await twitchDeviceLogin(authDir, logger, identify);
+            else await kickDeviceLogin(authDir, logger, identify, signInBackendOf(transport));
           },
         })
         // Twitch only: Kick has no equivalent sign-in (see twitchBrowserLogin.ts).
@@ -660,7 +665,10 @@ function platformAuthCommand(platform: Platform): CommandModule {
           handler: failingPlainly(async (argv) => {
             const logger = loggerOf(argv);
             const { authDir } = configOf(argv, logger);
-            const id = accountIdFor(authDir, platform);
+            const first = readAccounts(authDir).accounts.find(
+              (account) => account.platform === platform,
+            );
+            const id = first?.id ?? platform;
             const forgotten = await retryWhileLocked(() => signOutAccount(authDir, id));
             logger.info(
               forgotten
@@ -839,10 +847,14 @@ const authCommand: CommandModule = {
           }),
         handler: failingPlainly(async (argv) => {
           const logger = loggerOf(argv);
-          const { authDir } = configOf(argv, logger);
+          const { authDir, transport } = configOf(argv, logger);
           // yargs-parser renders a bare "-" positional as "" — restore the stdin sentinel.
           const file = argv.file === "" ? "-" : String(argv.file);
-          const { credentials: creds, ignoredTwitch } = await importCredentials(authDir, file);
+          const { credentials: creds, ignoredTwitch } = await importCredentials(
+            authDir,
+            file,
+            createIdentifyUser(transport),
+          );
           logger.info(
             `Imported credentials${creds.twitch?.authToken ? " (twitch)" : ""}${creds.kick?.sessionToken ? " (kick)" : ""} into ${authDir}`,
             "auth",

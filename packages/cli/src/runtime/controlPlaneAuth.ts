@@ -12,10 +12,8 @@ import { errorMessage } from "@lurkloot/shared/errors";
 import {
   type Account,
   accountCredentialHealth,
-  accountIdFor,
   type PlatformCredentials,
   retryWhileLocked,
-  signInAccount,
   signOutAccount,
 } from "../accountRegistry";
 import {
@@ -39,6 +37,13 @@ import {
   TwitchTokenRejectedError,
   twitchAndroidAuthorizeUrl,
 } from "../auth/twitchBrowserLogin";
+import {
+  type IdentifyUser,
+  saveSignIn,
+  SignInRefusedError,
+  type SignInResult,
+  type SignInTarget,
+} from "../auth/signIn";
 import { startTwitchDeviceLogin } from "../auth/twitchDeviceFlow";
 import type { Logger } from "../logger";
 import { requireAccount } from "./accountRoutes";
@@ -55,11 +60,15 @@ import type { Supervisor } from "./supervisor";
 const PLATFORM_LABEL: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
 // The redirect address is a URL; anything longer is not one.
 const MAX_ADDRESS_LENGTH = 8 * 1024;
+// These sign-ins name a platform, not an account.
+const TARGET: SignInTarget = { kind: "match" };
 const SIGN_IN_NOT_SAVED = "The sign-in could not be saved; the log says why";
 
 export interface AuthFlowsOptions {
   authDir: string;
   logger: Logger;
+  // Asks the platform who signed in.
+  identify: IdentifyUser;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
   // The impersonating library the Kick TV-link sign-in sends through, picked
@@ -96,7 +105,7 @@ export interface AuthFlows {
 // anything is saved. Only a direct sign-in waits with that until it is saved,
 // because what it was given may be refused and the device login still works.
 export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
-  const { authDir, logger } = options;
+  const { authDir, logger, identify } = options;
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now;
   const iso = () => new Date(now()).toISOString();
@@ -122,6 +131,12 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
     logger.error(errorMessage(error), "serve");
     return new RequestError(500, "internal_error", message);
   };
+
+  // Why a sign-in was not saved, as the routes answer it.
+  const notSaved = (error: unknown): RequestError =>
+    error instanceof SignInRefusedError
+      ? new RequestError(422, "login_rejected", error.message)
+      : storeError(SIGN_IN_NOT_SAVED, error);
 
   const changed = (accountId: string) => {
     try {
@@ -167,23 +182,25 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         finish(record, "cancelled");
         return;
       }
-      let accountId: string;
+      let saved: SignInResult;
       try {
-        accountId = await retryWhileLocked(() => {
-          signal.throwIfAborted();
-          // The account is looked up now, not when the flow started: it may have
-          // been removed since.
-          const id = accountIdFor(authDir, platform, env);
-          signInAccount(authDir, id, platform, flow.credentials(token), undefined, env);
-          return id;
+        const credentials = flow.credentials(token);
+        saved = await saveSignIn({
+          authDir,
+          platform,
+          credentials,
+          target: TARGET,
+          identify,
+          env,
+          signal,
         });
       } catch (error) {
         signal.throwIfAborted();
-        throw storeError(SIGN_IN_NOT_SAVED, error);
+        throw notSaved(error);
       }
       finish(record, "approved");
       logger.info(`${PLATFORM_LABEL[platform]} device login complete; token saved`, "serve");
-      changed(accountId);
+      changed(saved.accountId);
     } catch (error) {
       if (signal.aborted) finish(record, "cancelled");
       else if (error instanceof DeviceLoginExpiredError) {
@@ -284,22 +301,25 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       direct.twitch?.abort();
       const own = new AbortController();
       direct.twitch = own;
-      let validated: Awaited<ReturnType<typeof completeTwitchBrowserLogin>>;
+      let saved: SignInResult;
       try {
-        validated = await completeTwitchBrowserLogin(
+        saved = await completeTwitchBrowserLogin({
           authDir,
           address,
-          options.fetchImpl,
+          target: TARGET,
+          identify,
+          fetchImpl: options.fetchImpl,
           env,
-          own.signal,
-        );
+          signal: own.signal,
+        });
       } catch (error) {
         if (own.signal.aborted) throw cancelledError();
         if (error instanceof TwitchRedirectError)
           throw new RequestError(400, "invalid_redirect", error.message);
         if (error instanceof TwitchTokenRejectedError)
           throw new RequestError(422, "login_rejected", error.message);
-        if (error instanceof SignInNotSavedError) throw storeError(SIGN_IN_NOT_SAVED, error);
+        if (error instanceof SignInNotSavedError || error instanceof SignInRefusedError)
+          throw notSaved(error);
         logger.warn(`Twitch browser login: ${errorMessage(error)}`, "serve");
         throw new RequestError(
           502,
@@ -313,11 +333,11 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       // must not overwrite it when it is approved later.
       await cancel("twitch");
       logger.info("Twitch browser login complete; token saved", "serve");
-      changed(validated.accountId);
+      changed(saved.accountId);
       return {
         platform: "twitch",
-        environmentOverride: environmentOverride(validated.accountId),
-        ...(validated.login ? { login: validated.login } : {}),
+        environmentOverride: environmentOverride(saved.accountId),
+        ...(saved.login ? { login: saved.login } : {}),
       };
     },
 
@@ -327,24 +347,27 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       direct[platform]?.abort();
       const own = new AbortController();
       direct[platform] = own;
-      let accountId: string;
+      let saved: SignInResult;
       try {
-        accountId = await retryWhileLocked(() => {
-          own.signal.throwIfAborted();
-          const id = accountIdFor(authDir, platform, env);
-          signInAccount(authDir, id, platform, credentials, undefined, env);
-          return id;
+        saved = await saveSignIn({
+          authDir,
+          platform,
+          credentials,
+          target: TARGET,
+          identify,
+          env,
+          signal: own.signal,
         });
       } catch (error) {
         if (own.signal.aborted) throw cancelledError();
-        throw storeError(SIGN_IN_NOT_SAVED, error);
+        throw notSaved(error);
       } finally {
         if (direct[platform] === own) delete direct[platform];
       }
       await cancel(platform);
       logger.info(`${PLATFORM_LABEL[platform]} sign-in imported; token saved`, "serve");
-      changed(accountId);
-      return { platform, environmentOverride: environmentOverride(accountId) };
+      changed(saved.accountId);
+      return { platform, environmentOverride: environmentOverride(saved.accountId) };
     },
 
     async logout({ id, platform }) {
@@ -399,8 +422,8 @@ function parseObjectBody(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
-// The sign-in routes. A sign-in names a platform, and goes to its first account
-// or to a new one; `sign-in` can never be an account id.
+// The sign-in routes. A sign-in names a platform, and goes to the account of the
+// user who signed in (see saveSignIn); `sign-in` can never be an account id.
 //   GET    /v1/accounts/sign-in/twitch/browser-login    the sign-in link to open
 //   POST   /v1/accounts/sign-in/twitch/browser-login    { address } the page Twitch ended on
 //   POST   /v1/accounts/sign-in/:platform/import        the extension's credentials file

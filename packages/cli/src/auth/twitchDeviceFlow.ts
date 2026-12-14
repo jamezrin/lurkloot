@@ -1,8 +1,8 @@
 import { isRecord } from "@lurkloot/shared/records";
-import { accountIdFor, retryWhileLocked, signInAccount } from "../accountRegistry";
 import { TWITCH_SMARTBOX_CLIENT_ID } from "../twitch";
 import type { Logger } from "../logger";
 import { waitForDeviceApproval, type DeviceLoginFlow, type DevicePoll } from "./deviceLogin";
+import { type IdentifyUser, saveSignIn } from "./signIn";
 
 // Twitch's device-code OAuth, so a headless host can get a Twitch token with no
 // browser: request a code, show the user the activation URL, then poll until they
@@ -119,6 +119,7 @@ export async function startTwitchDeviceLogin(
 export async function twitchDeviceLogin(
   authDir: string,
   logger: Logger,
+  identify: IdentifyUser,
   clientId = TWITCH_SMARTBOX_CLIENT_ID,
 ): Promise<void> {
   const flow = await startTwitchDeviceLogin({ clientId });
@@ -129,14 +130,13 @@ export async function twitchDeviceLogin(
       "login",
     );
     const accessToken = await waitForDeviceApproval(flow);
-    await retryWhileLocked(() =>
-      signInAccount(
-        authDir,
-        accountIdFor(authDir, "twitch"),
-        "twitch",
-        flow.credentials(accessToken),
-      ),
-    );
+    await saveSignIn({
+      authDir,
+      platform: "twitch",
+      credentials: flow.credentials(accessToken),
+      target: { kind: "match" },
+      identify,
+    });
     logger.info("Twitch device login complete; token saved", "login");
   } finally {
     await flow.dispose();

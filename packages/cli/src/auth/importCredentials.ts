@@ -1,14 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  accountIdFor,
-  hasKickAuth,
-  hasTwitchAuth,
-  retryWhileLocked,
-  signInAccount,
-  type PlatformCredentials,
-} from "../accountRegistry";
+import { hasKickAuth, hasTwitchAuth, type PlatformCredentials } from "../accountRegistry";
 import { TWITCH_WEB_CLIENT_ID } from "../twitch";
+import { type IdentifyUser, saveSignIn } from "./signIn";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 
@@ -87,6 +81,7 @@ export function platformImport(
 export async function importCredentials(
   authDir: string,
   source: string,
+  identify: IdentifyUser,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ credentials: PlatformCredentials; ignoredTwitch: boolean }> {
   const creds = readCredentialBlob(source);
@@ -101,9 +96,13 @@ export async function importCredentials(
   const signedIn = { twitch: hasTwitchAuth(credentials), kick: hasKickAuth(credentials) };
   for (const platform of PLATFORMS) {
     if (!signedIn[platform]) continue;
-    await retryWhileLocked(() => {
-      const id = accountIdFor(authDir, platform, env);
-      signInAccount(authDir, id, platform, credentials, undefined, env);
+    await saveSignIn({
+      authDir,
+      platform,
+      credentials: { [platform]: credentials[platform] },
+      target: { kind: "match" },
+      identify,
+      env,
     });
   }
   return { credentials, ignoredTwitch };

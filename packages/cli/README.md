@@ -564,7 +564,14 @@ command says that the lock is in the way, try again.
 
 ### Signing in
 
-Signing in replaces everything stored for that account.
+A sign-in goes to the account of the user who signed in, so the CLI asks Twitch or Kick who
+that is before it saves anything. If that user has no account yet, it goes to the only account
+of the platform whose user is not known, such as one from an earlier version. Otherwise it
+adds an account. It replaces everything stored for the account it goes to.
+
+Nothing is saved when the platform refuses the sign-in. If the platform does not say who signed
+in, the sign-in is saved only when that platform has no account yet, because it could go to the
+wrong one. Try again later.
 
 - **`auth twitch browser-login`** is the recommended Twitch login. It prints a
   Twitch sign-in link. Open it in any browser and sign in; Twitch then sends you
@@ -756,11 +763,11 @@ credential.
 | Endpoint | Answer |
 | --- | --- |
 | `GET /v1/accounts/sign-in/twitch/browser-login` | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
-| `POST /v1/accounts/sign-in/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then replaces the stored Twitch login with it. Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
+| `POST /v1/accounts/sign-in/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then saves it to the [account of that user](#signing-in). Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
 | `POST /v1/accounts/sign-in/{twitch,kick}/device-login` | Starts the Twitch device-code flow or the Kick TV link, and cancels one already in flight for that platform. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
 | `GET /v1/accounts/sign-in/{twitch,kick}/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved`, `expired`, `failed` (with `error.message`) or `cancelled`. Only `approved` writes the store. |
 | `DELETE /v1/accounts/sign-in/{twitch,kick}/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
-| `POST /v1/accounts/sign-in/{twitch,kick}/import` | Body: the file the extension's **Export credentials** saves. Signs in to the named platform only, by the rules of `auth import`, and replaces its stored login. Answers `{ platform, environmentOverride }`. A pending device login of that platform is cancelled. |
+| `POST /v1/accounts/sign-in/{twitch,kick}/import` | Body: the file the extension's **Export credentials** saves. Signs in to the named platform only, by the rules of `auth import`. Answers `{ platform, environmentOverride }`. A pending device login of that platform is cancelled. |
 | `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its platform's device login. Answers `{ platform, forgotten, environmentOverride }`. |
 
 Every POST needs `Content-Type: application/json`; an empty body counts as
@@ -780,7 +787,7 @@ were. Sign-in errors use these codes:
 | 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`. |
 | 400 | `invalid_credentials_file` | The imported body is not an extension export, or has no sign-in. |
 | 409 | `login_cancelled` | The device login was replaced or cancelled while it was starting. |
-| 422 | `login_rejected` | Twitch rejected the token, or it was not issued to the sign-in link's client. |
+| 422 | `login_rejected` | Twitch or Kick rejected the sign-in or did not say who signed in, or Twitch's token was not issued to the sign-in link's client. The message says which. A device login ends as `failed` instead. |
 | 422 | `credentials_file_lacks_platform` | The imported file has no sign-in for that platform. |
 | 422 | `credentials_file_incomplete` | Its Twitch sign-in lacks the device ID or Kasada session cookie. |
 | 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. Logout answers this too, and a device login ends as `failed`. |

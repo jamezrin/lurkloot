@@ -70,10 +70,26 @@ const NO_NETWORK = `data:text/javascript,${encodeURIComponent(`
   net.Socket.prototype.connect = refuse;
 `)}`;
 
-function runCli(configPath: string, args: string[], overrides?: NodeJS.ProcessEnv) {
+// Instead of the network, answers Twitch's question who signed in.
+const TWITCH_SAYS_OWL = `data:text/javascript,${encodeURIComponent(`
+  globalThis.fetch = async () => Response.json({ data: { currentUser: { id: "42", login: "owl" } } });
+`)}`;
+
+function runCli(
+  configPath: string,
+  args: string[],
+  overrides?: NodeJS.ProcessEnv,
+  ...preloads: string[]
+) {
   return spawnSync(
     process.execPath,
-    ["--import", NO_NETWORK, CLI_PATH, ...args, "--config", configPath],
+    [
+      ...[NO_NETWORK, ...preloads].flatMap((preload) => ["--import", preload]),
+      CLI_PATH,
+      ...args,
+      "--config",
+      configPath,
+    ],
     {
       cwd: CLI_PACKAGE_DIR,
       encoding: "utf8",
@@ -800,10 +816,12 @@ describe("auth commands", () => {
     expect(run.status, run.stderr).toBe(0);
     expect(readFileSync(path, "utf8")).toBe("");
     const blob = join(dir, "export.json");
-    writeFileSync(blob, JSON.stringify({ credentials: { kick: { sessionToken: "kk" } } }));
-    const imported = runCli(configPath, ["auth", "import", blob]);
+    // Twitch, because impit would ask Kick past NO_NETWORK.
+    const twitch = { authToken: "secret-token", clientId: "client" };
+    writeFileSync(blob, JSON.stringify({ credentials: { twitch } }));
+    const imported = runCli(configPath, ["auth", "import", blob], undefined, TWITCH_SAYS_OWL);
     expect(imported.status, imported.stderr).toBe(0);
-    expect(status().accounts).toMatchObject([{ id: "kick", source: "stored" }]);
+    expect(status().accounts).toMatchObject([{ id: "twitch", login: "owl", source: "stored" }]);
   });
 
   describe("remove", () => {

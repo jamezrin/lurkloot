@@ -1144,6 +1144,7 @@ describe("serveLoop", () => {
       describeCredentials: ({ id }) => accountCredentialHealth(authDir, id, {}),
       auth: {
         authDir,
+        identify: async () => undefined,
         env: {},
         fetchImpl: async () =>
           Response.json({ client_id: TWITCH_ANDROID_CLIENT_ID, login: "owl", user_id: "1" }),
