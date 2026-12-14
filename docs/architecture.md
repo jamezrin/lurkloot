@@ -2351,7 +2351,9 @@ From the same viewport a window frame also lays the Watchlist out as cards: `Idl
 that the popup and narrower windows keep. Both columns are the page's height whatever they hold, so
 adding a channel moves nothing around it. In the Streaks column the history is a card of its own
 under Streaks (`WatchStreakHistoryPageCard`), whenever the tab would draw it, and takes at most half
-the column, so the rows and the calendar each scroll by themselves. The rows drop the height cap
+the column, so the rows and the calendar each scroll by themselves. Each card keeps room for its
+body under its header (Streaks `min-h-48`, the history `min-h-32`); a window too short for both
+scrolls the column instead, so the history is never cut off. The rows drop the height cap
 that keeps the history close under them in the tab, so the Streaks card's body is their one
 scroll. The add field and the watch order sit in the Channels
 card's `lead`, above its scroll panel, so only the list scrolls. An empty list centers its prompt in

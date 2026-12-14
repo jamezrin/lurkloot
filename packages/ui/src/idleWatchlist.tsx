@@ -254,8 +254,13 @@ export function IdleWatchlistPanel({
         {streaks ? (
           // The streaks, and their history in a card of its own under them:
           // each body scrolls by itself, and the history takes at most half
-          // the column so the rows always keep room.
-          <div data-watchlist-streaks-column className="flex min-h-0 min-w-0 flex-col gap-4">
+          // the column so the rows always keep room. Each card keeps room for
+          // its body under its header; a window too short for both scrolls
+          // the column instead, so the history is never cut off.
+          <div
+            data-watchlist-streaks-column
+            className="nice-scroll flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto"
+          >
             <PageCard
               headingId="watchlist-section-streaks"
               labelKey="watchlistTabStreaks"
@@ -267,7 +272,10 @@ export function IdleWatchlistPanel({
               {streaksContent}
             </PageCard>
             {hasWatchStreakHistory(streaks) ? (
-              <WatchStreakHistoryPageCard history={streaks.history} className="max-h-[50%]" />
+              <WatchStreakHistoryPageCard
+                history={streaks.history}
+                className="max-h-[50%] min-h-32"
+              />
             ) : null}
           </div>
         ) : null}

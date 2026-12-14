@@ -251,9 +251,11 @@ export function WatchStreakHistoryCard({
     <section
       data-watch-streak-history
       aria-label={t("watchStreakHistoryTitle")}
-      className="overflow-hidden rounded-xl border border-[var(--surface-edge)] bg-white dark:bg-zinc-900"
+      className="@container overflow-hidden rounded-xl border border-[var(--surface-edge)] bg-white dark:bg-zinc-900"
     >
-      <div className="flex items-stretch">
+      {/* Too narrow for the calendar and the stats side by side (the popup's
+          Streaks tab), the stats go under the calendar as one row. */}
+      <div className="flex items-stretch @max-[24rem]:flex-col">
         <div className="min-w-0 flex-1 px-3 pt-2.5 pb-3">
           <div className="mb-1.5 flex items-center gap-1.5">
             <Flame size={12} aria-hidden className="shrink-0 text-orange-500" />
@@ -276,7 +278,7 @@ export function WatchStreakHistoryCard({
             }
           />
         </div>
-        <dl className="flex w-32 shrink-0 flex-col justify-center divide-y divide-[var(--surface-edge)] border-s border-[var(--surface-edge)]">
+        <dl className="flex w-32 shrink-0 flex-col justify-center divide-y divide-[var(--surface-edge)] border-s border-[var(--surface-edge)] @max-[24rem]:w-auto @max-[24rem]:flex-row @max-[24rem]:divide-x @max-[24rem]:divide-y-0 @max-[24rem]:border-s-0 @max-[24rem]:border-t">
           <Stat
             id="total"
             value={number.format(summary.totalCredited)}
@@ -384,7 +386,10 @@ function Stat({
   flame?: boolean;
 }): React.ReactElement {
   return (
-    <div data-watch-streak-stat={id} className="flex flex-col-reverse px-2 py-1.5 text-center">
+    <div
+      data-watch-streak-stat={id}
+      className="flex min-w-0 flex-col-reverse px-2 py-1.5 text-center @max-[24rem]:flex-1"
+    >
       <dt className="truncate text-meta text-zinc-400 dark:text-zinc-500">{label}</dt>
       <dd className="flex items-center justify-center gap-0.5 text-sm font-semibold text-zinc-900 tabular dark:text-zinc-50">
         {flame ? <Flame size={12} aria-hidden className="text-orange-500" /> : null}

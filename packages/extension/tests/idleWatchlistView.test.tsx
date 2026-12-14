@@ -345,6 +345,16 @@ describe("watchlist watch-streak controls (#897)", () => {
       expect(historyCard.textContent?.match(/watchStreakHistoryTitle/g)).toHaveLength(1);
     });
 
+    it("keeps room for each body, and scrolls the column when the window is too short for both", () => {
+      const container = sideBySide(streaks({ rows: [row("beta")] }));
+      const column = container.querySelector<HTMLElement>("[data-watchlist-streaks-column]")!;
+      expect(column.className).toContain("overflow-y-auto");
+      const classes = (section: string) =>
+        column.querySelector(`[data-watchlist-section="${section}"]`)!.className.split(" ");
+      expect(classes("streaks")).toContain("min-h-48");
+      expect(classes("history")).toEqual(expect.arrayContaining(["min-h-32", "max-h-[50%]"]));
+    });
+
     it("lets the streaks card's body be the rows' only scroll", () => {
       const rows = Array.from({ length: 40 }, (_, index) => row(`channel${index}`));
       const container = sideBySide(streaks({ rows }));
