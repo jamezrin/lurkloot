@@ -274,8 +274,11 @@ export function signInAccount(
     // A login can finish after its account was removed. Only an SA_* variable
     // brings a removed id back, and only a bare one.
     const suppliedByEnvironment = Boolean(accountEnvironment(id, env)[PRIMARY_ENV_KEY[platform]]);
-    if (!existing && Object.hasOwn(registry.removed, id) && !suppliedByEnvironment)
+    if (!existing && Object.hasOwn(registry.removed, id) && !suppliedByEnvironment) {
+      // Added and removed again by another process since the id was chosen.
+      if (expected) throw new AccountsChangedError(id);
       throw new Error(`The account ${id} was removed and its id cannot be used again`);
+    }
     registry.accounts = registry.accounts.filter((account) => account !== existing);
     registry.accounts.push({
       id,
