@@ -850,11 +850,38 @@ restart. `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the
 
 The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETWORKS` or
 `LURKLOOT_SERVE_INSECURE` is set; a token, when set, is required on every request that does not come
-from a trusted network; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
+from a trusted network or carry a session cookie of the app's own sign-in; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and `GET /v1/session` is assembled from named fields of the snapshot's auth
 health and the credential store's presence reading, never by spreading objects, so it carries no
 account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
+
+The app's own sign-in (`src/runtime/webLogin.ts`) lets a browser in without handing it the token.
+It exists only when a token is set and serve has an auth directory. Each install chooses its method
+once, for every browser: `password`, or `token`, the token alone pasted into each tab as before;
+until someone chooses, `GET /v1/login` reports `method: null` and the page asks. `POST
+/v1/login/setup` sets a password, so chooses `password`, for a caller the access check lets in
+without one: the token holder, a trusted network, or insecure mode. `POST /v1/login/method` with
+`{method: "token"}` chooses the token, for any caller let in; it removes a password, which signs out
+every browser, except that a first-visit choice (`firstChoice: true`) is refused with
+`password_already_set` where another browser set one meanwhile. `POST /v1/login` checks the
+password; `POST /v1/login/password` changes it, with the current password unless the caller holds
+the token, which is how a forgotten one is replaced; `POST /v1/logout` clears the cookie. These
+answer before the access check, behind the Host and Origin checks. `web-login.json` in the auth
+directory keeps the method and, for a password, a scrypt hash (N=2^14, r=8, p=1, 16-byte salt) and
+the key that signs session cookies, never the password; no file, or one that does not parse, counts
+as nothing chosen, so the token can choose again. With `token` chosen no cookie passes. A session cookie is `<issued>.<HMAC-SHA256>`, `HttpOnly`,
+`SameSite=Strict`, and not `Secure`, since serve is plain HTTP. It is named by a random id kept
+with the password, not by the port, which every container shares, so two installs on one host keep
+apart. It has no expiry or idle timeout: the server re-sends it once it is a week old,
+whenever the browser next calls, so the browser's own cookie cap (400 days) is never reached.
+Changing the password draws a new signing key, which signs out every browser. Five wrong passwords
+from one address, at sign-in or as the current one when changing it, are free; then that address
+waits 30 s, doubling to 15 minutes, until a success. Behind a reverse proxy every browser shares the
+proxy's address, so they wait together; the token still lets one in. The desktop app's serve has a
+token and an auth directory too, but its window is let in by the launch token, asks for that alone if
+it is ever refused, and shows no sign-in settings, so no method is ever chosen there.
+`packages/cli/tests/serveWebLogin.test.ts` covers it.
 
 Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
 in `controlPlane.ts` decides, from three things: the socket peer's address is in the list, no
@@ -1012,8 +1039,8 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   preferences after authentication and before mounting the frame. A failed load shows a
   notice and uses defaults while allowing future saves. Only desktop defaults to an expanded
   sidebar at every width. The access token stays in session storage.
-  The version 1 document stores `sidebar`, `language`, `platform`, `appearance` and
-  `collapsedSections` as native JSON values. The server validates edits, serializes writes
+  The version 1 document stores `sidebar`, `language`, `platform`, `appearance`,
+  `collapsedSections` and `platformSwitch` as native JSON values. The server validates edits, serializes writes
   and merges individual theme and section fields. It omits unknown keys from responses,
   preserves them on disk and refuses to overwrite a newer document version.
 - **Sidecar.** The whole executable folder ships as the app's `sidecar/` resource, not as a
@@ -1072,7 +1099,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
   the session bus (`tray.rs`), checked at start and again on each close; without one, closing
   the window quits instead. A second launch
-  focuses the running window (the single-instance plugin).
+  focuses the running window (the single-instance plugin). On macOS the Dock icon shows only while
+  a window is open (`dock.rs`): every path that shows or hides a window records it with
+  `set_window_open`, and the app's activation policy follows.
 - **Updates (#1028).** `updates.rs` and `tauri-plugin-updater`, from Rust only: no capability gives
   the page its commands.
   - **Checks:** a found update is announced, never installed. The tray item and the window get
@@ -2313,7 +2342,11 @@ The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. T
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
 the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry and of the
-platform switch, since picking an account picks its platform. It reads the
+platform switch, since picking an account picks its platform. The user can keep the platform
+switch as well: General → Appearance offers **Show the Twitch and Kick switch** only in a frame
+with `accountsView`. It is a UI preference (`PLATFORM_SWITCH_KEY`, `platformSwitch` in the
+preferences document), off by default, read by `usePlatformSwitchPreference` and passed to
+`WorkspaceRail` as `platformSwitch`. It reads the
 sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
 uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
 platform, and "Manage accounts", which opens the view. A platform has one account today; a second
@@ -2410,9 +2443,20 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each
 `RuntimeMessage` to `/v1/session/messages` and returns its `result`, and the Accounts view
-(`src/accounts.tsx`) drives the sign-in routes. On a 401 the client asks for the access token once,
-through one shared prompt however many requests are waiting, keeps it in `sessionStorage` and sends
-it as `Authorization: Bearer`; a refused token is cleared and asked for again. Typed errors become
+(`src/accounts.tsx`) drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
+sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
+`src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
+one) or the access token (recorded for every browser); with a password chosen it asks for that;
+with the token chosen, or where serve offers no sign-in, for the token alone, which it keeps in
+`sessionStorage` and sends as `Authorization: Bearer` (a refused token is cleared and asked for
+again). Every request is
+sent with `credentials: "same-origin"`, so the session cookie rides along. Another 401, such as
+`wrong_password`, is the caller's to show and never opens the prompt. Settings carries a
+**Sign-in for this page** group after Appearance (`signInSettingsGroup`, passed as the window
+frame's `settingsGroups`, which the shared registry places and searches like its own): the method,
+switching to a password by setting one and to the token after a warning; changing the password; and
+signing this browser out. In the desktop app's window (`DESKTOP_HOST_PROPERTY`), let in by its launch
+token, the group is not shown and the prompt asks for the token alone (`tokenOnly`), as before. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
 connection as one warning rather than per request. An account card shows either the ways to sign in
 or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth

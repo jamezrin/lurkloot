@@ -38,6 +38,7 @@ import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriori
 import { DEFAULT_WATCH_SOURCE_PRIORITY } from "@lurkloot/shared/watchSources";
 import { WATCH_STREAK_DEFAULTS, watchStreakChoiceFor } from "@lurkloot/shared/watchStreaks";
 import { WATCH_STREAK_DEFAULT_KEYS } from "./watchStreakHistory";
+import type { PopupHostSettingsGroup } from "./hostSettings";
 import type {
   SettingsEntryNode,
   SettingsGroupNode,
@@ -69,6 +70,8 @@ export interface SettingsRegistryContext {
   onSearchCategories(platform: Platform, query: string): Promise<CategorySelection[]>;
   compatibilityRegistry?: PopupCompatibilityRegistry;
   compatibilityResolution?: PopupCompatibilityResolution;
+  // The host's own groups (PopupWindowFrame.settingsGroups), after Appearance.
+  hostGroups?: readonly PopupHostSettingsGroup[];
   // Opens the Games view, where categories are chosen, ranked and blocked.
   // Opens Games for that platform, switching to it first if needed.
   onOpenGames?(platform: Platform): void;
@@ -82,6 +85,15 @@ export interface SettingsRegistryContext {
   // Per notification channel, the fields the host sets itself, which are
   // read-only here.
   hostManagedNotificationFields?: Partial<Record<NotificationChannelId, readonly string[]>>;
+  // Set only where the window frame's sidebar has an account block, which
+  // replaces the platform switch: whether to show that switch as well. A UI
+  // preference of the host, not an engine setting.
+  platformSwitch?: PlatformSwitchSetting;
+}
+
+export interface PlatformSwitchSetting {
+  shown: boolean;
+  setShown(shown: boolean): void;
 }
 
 interface SettingsEntryDef extends SettingsEntryNode {
@@ -173,6 +185,23 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ],
             render: () => <ThemePicker />,
           },
+          ...(ctx.platformSwitch
+            ? [
+                {
+                  id: "general.appearance.platformSwitch",
+                  titleKey: "platformSwitchTitle",
+                  descriptionKey: "platformSwitchDescription",
+                  render: () => (
+                    <SettingRow
+                      title={t("platformSwitchTitle")}
+                      description={t("platformSwitchDescription")}
+                      checked={ctx.platformSwitch?.shown ?? false}
+                      onChange={(shown) => ctx.platformSwitch?.setShown(shown)}
+                    />
+                  ),
+                },
+              ]
+            : []),
           {
             id: "general.appearance.autoStart",
             requires: "extensionPreferences",
@@ -977,6 +1006,19 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
       groups,
     };
   };
+
+  // The host's groups follow Appearance.
+  const afterAppearance =
+    general.groups.findIndex((group) => group.id === "general.appearance") + 1;
+  general.groups.splice(
+    afterAppearance,
+    0,
+    ...(ctx.hostGroups ?? []).map(({ descriptionKey, ...group }) => ({
+      ...group,
+      ...(descriptionKey ? { description: t(descriptionKey) } : {}),
+      entries: [...group.entries],
+    })),
+  );
 
   return withHostCapabilities(
     [general, platformSection("twitch"), platformSection("kick")],

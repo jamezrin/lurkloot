@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "İzleme duraklatıldı. Devam etmek için tekrar başlatın."
   },
+  "platformSwitchTitle": {
+    "message": "Twitch ve Kick geçişini göster"
+  },
+  "platformSwitchDescription": {
+    "message": "Twitch ve Kick arasındaki geçişi hesap menüsünün yanı sıra kenar çubuğunun üstünde de gösterir."
+  },
   "hideTipsTitle": {
     "message": "İpuçlarını gizle"
   },
@@ -420,7 +426,7 @@
     "message": "Twitch Eklentileri"
   },
   "tourExtensionsBody": {
-    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Bunları da farmlamak için her birini aç."
+    "message": "Bazı oyunlar ödülleri Twitch Eklentileri üzerinden dağıtır; NoPixel gibi. Sağlayıcıları Ayarlar → Twitch uzantıları bölümünden açın. Kenar çubuğunda yalnızca açtıklarınız kalır."
   },
   "tourKickProgressTitle": {
     "message": "Kick seviyen"
@@ -607,6 +613,12 @@
   },
   "watchToGo": {
     "message": "$1 izlenecek"
+  },
+  "estimatedCompletion": {
+    "message": "Tah. tamamlanma $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Kesintisiz izlemeye devam edilirse kalan izleme süresinin tükeneceği an. Kalan izleme süresi her değiştiğinde güncellenir."
   },
   "left": {
     "message": "kaldı"
@@ -2785,6 +2797,126 @@
   },
   "appTokenSubmit": {
     "message": "Devam et"
+  },
+  "appSignInTitle": {
+    "message": "Lurkloot'a giriş yapın"
+  },
+  "appSignInBody": {
+    "message": "Bu Lurkloot için parolayı girin. Bu tarayıcı, oturumu kapatana kadar oturumda kalır."
+  },
+  "appPasswordLabel": {
+    "message": "Parola"
+  },
+  "appSignInSubmit": {
+    "message": "Giriş yap"
+  },
+  "appSignInWrongPassword": {
+    "message": "Parola doğru değil."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Çok fazla yanlış parola girildi. $1 saniye sonra tekrar deneyin."
+  },
+  "appSignInUseToken": {
+    "message": "Bunun yerine erişim belirteci kullanın"
+  },
+  "appSignInUsePassword": {
+    "message": "Parola ile giriş yap"
+  },
+  "appSetupTitle": {
+    "message": "Parola oluşturun"
+  },
+  "appSetupBody": {
+    "message": "Erişim belirtecini bir kez yapıştırın (.env dosyasındaki LURKLOOT_SERVE_TOKEN) ve bir parola seçin. Bundan sonra bu sayfa parola ister ve bu tarayıcı oturumda kalır."
+  },
+  "appNewPasswordLabel": {
+    "message": "Yeni parola"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Parolayı tekrarlayın"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Mevcut parola"
+  },
+  "appPasswordLength": {
+    "message": "$1 ile $2 arasında karakter kullanın."
+  },
+  "appPasswordMismatch": {
+    "message": "İki parola aynı değil."
+  },
+  "appSetupSubmit": {
+    "message": "Parola oluştur"
+  },
+  "appWebSignInTitle": {
+    "message": "Bu sayfa için giriş"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Parolayı değiştir"
+  },
+  "appPasswordChanged": {
+    "message": "Parola değiştirildi. Diğer tüm tarayıcıların oturumu kapatıldı."
+  },
+  "appPasswordCreated": {
+    "message": "Parola oluşturuldu. Bundan sonra onunla giriş yapın."
+  },
+  "appWebSignOut": {
+    "message": "Oturumu kapat"
+  },
+  "appChooseTitle": {
+    "message": "Nasıl giriş yapmak istersiniz?"
+  },
+  "appChooseBody": {
+    "message": "Bu Lurkloot için bir kez seçin. Daha sonra Ayarlar'dan değiştirebilirsiniz."
+  },
+  "appChoosePassword": {
+    "message": "Giriş için bir parola oluşturun"
+  },
+  "appChoosePasswordHint": {
+    "message": "Erişim belirtecini bir kez yapıştırın, ardından parolayla giriş yapın. Her tarayıcı, oturumu kapatana kadar oturumda kalır."
+  },
+  "appChooseToken": {
+    "message": "Giriş için erişim belirtecini kullanın"
+  },
+  "appChooseTokenHint": {
+    "message": "Erişim belirtecini her yeni sekmede, daha önceki gibi yapıştırın."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Tarayıcıların bu sayfaya nasıl eriştiği. .env dosyasındaki LURKLOOT_SERVE_TOKEN olan erişim belirteci de her zaman çalışır."
+  },
+  "appSignInMethodTitle": {
+    "message": "Giriş yöntemi"
+  },
+  "appSignInMethodDescription": {
+    "message": "Parolayla her tarayıcı bir kez giriş yapar ve oturumda kalır. Erişim belirteciyle her yeni sekme bunu ister."
+  },
+  "appSignInMethodPassword": {
+    "message": "Parola"
+  },
+  "appSignInMethodToken": {
+    "message": "Erişim belirteci"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Bir parola seçin. Bu tarayıcı oturumda kalır, diğer tarayıcılar ise onunla bir kez giriş yapar."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Bu, parolayı kaldırır ve tüm tarayıcıların oturumunu kapatır. Sayfa bundan sonra .env dosyasındaki LURKLOOT_SERVE_TOKEN olan erişim belirtecini ister."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Erişim belirtecine geçin"
+  },
+  "appSignInCancel": {
+    "message": "İptal"
+  },
+  "appChangePasswordTitle": {
+    "message": "Parolayı değiştir"
+  },
+  "appChangePasswordDescription": {
+    "message": "Değiştirildiğinde diğer tüm tarayıcıların oturumu kapanır. Erişim belirteciyle mi giriş yaptınız? Mevcut parola alanını boş bırakın."
+  },
+  "appSignOutTitle": {
+    "message": "Bu tarayıcıdan oturumu kapatın"
+  },
+  "appSignOutDescription": {
+    "message": "Sayfa parolayı veya erişim belirtecini yeniden ister."
   },
   "watchPauseTitle": {
     "message": "Günlük izleme duraklatma"

@@ -26,7 +26,7 @@ sources or cycletls, and it farms only through `serve`.
   failures in a row it shows an error.
 - Closing the window keeps farming in the tray, which has **Open Lurkloot**, **Launch at startup**,
   **Check for updates automatically** and **Quit**. On a Linux desktop with no tray, closing the
-  window quits instead.
+  window quits instead. On macOS the Dock icon goes with the window (`src/dock.rs`).
 - Quit closes serve's stdin and waits up to 20 s for it to save and exit. If it hasn't, the
   shell kills serve's whole process tree, cycletls included.
 - A second launch focuses the running window.
@@ -143,6 +143,7 @@ Linux, macOS and Windows.
 - `src-tauri/src/ready.rs`: parses serve's ready line.
 - `src-tauri/src/navigation.rs`: where the window may go.
 - `src-tauri/src/token.rs`: the launch token and the script that hands it to the page.
+- `src-tauri/src/dock.rs`: the macOS Dock icon, shown only while a window is open.
 - `src-tauri/src/tray.rs`: whether this desktop can show a tray icon.
 - `src-tauri/src/twitch_sign_in.rs`: the Twitch sign-in window's rules: which link opens it,
   which navigation is Twitch's answer, and what the app UI is told.
