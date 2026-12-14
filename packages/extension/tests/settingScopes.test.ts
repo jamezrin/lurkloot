@@ -24,6 +24,7 @@ describe("setting scopes", () => {
         "deadlineSafetyMarginMinutes",
         "platform",
         "preferKnownChannels",
+        "completedByRewardFilter",
         "priorityMode",
         "skipUnfinishableRewards",
         "twitchExtensions",

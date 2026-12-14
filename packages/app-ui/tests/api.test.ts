@@ -44,7 +44,7 @@ describe("control plane client", () => {
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/v1/accounts/twitch/messages");
     expect(init.method).toBe("POST");
-    expect(init.credentials).toBe("omit");
+    expect(init.credentials).toBe("same-origin");
     expect((init.headers as Record<string, string>)["content-type"]).toBe("application/json");
     expect((init.headers as Record<string, string>).authorization).toBeUndefined();
     expect(init.body).toBe('{"type":"getSnapshot"}');
@@ -89,7 +89,7 @@ describe("control plane client", () => {
   it("asks for the token once on a 401, keeps it in sessionStorage and sends it as Bearer", async () => {
     sessionStorage.clear();
     const { fetchImpl, seen } = guardedServe("correct-token-0123456789");
-    const promptToken = vi.fn<TokenPrompt>(async () => "correct-token-0123456789");
+    const promptToken = vi.fn<TokenPrompt>(async () => ({ token: "correct-token-0123456789" }));
     const client = createControlPlaneClient({
       tokenStore: sessionTokenStore(sessionStorage),
       promptToken,
@@ -110,10 +110,69 @@ describe("control plane client", () => {
     ]);
   });
 
+  it("retries a late 401 after another request signed in with a cookie", async () => {
+    sessionStorage.clear();
+    let release!: (response: Response) => void;
+    const delayed = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const refused = () => json(401, { error: { code: "unauthorized", message: "Sign in" } });
+    const fetchImpl = vi
+      .fn(async () => json(200, { ok: true }))
+      .mockReturnValueOnce(delayed)
+      .mockResolvedValueOnce(refused());
+    const promptToken = vi.fn<TokenPrompt>(async () => ({}));
+    const client = createControlPlaneClient({
+      tokenStore: sessionTokenStore(sessionStorage),
+      promptToken,
+      fetchImpl,
+    });
+    const pending = client.request("GET", "/v1/accounts");
+    await client.request("GET", "/v1/accounts");
+    release(refused());
+    await expect(pending).resolves.toEqual({ ok: true });
+    expect(promptToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries with no token once the sign-in set a session cookie", async () => {
+    sessionStorage.clear();
+    let signedIn = false;
+    const fetchImpl = vi.fn(async () =>
+      signedIn
+        ? json(200, { ok: true })
+        : json(401, { error: { code: "unauthorized", message: "Sign in" } }),
+    );
+    const promptToken = vi.fn<TokenPrompt>(async () => {
+      signedIn = true;
+      return {};
+    });
+    const store = sessionTokenStore(sessionStorage);
+    const client = createControlPlaneClient({ tokenStore: store, promptToken, fetchImpl });
+    await expect(client.request("GET", "/v1/accounts")).resolves.toEqual({ ok: true });
+    expect(promptToken).toHaveBeenCalledTimes(1);
+    expect(store.get()).toBeUndefined();
+    const [, init] = fetchImpl.mock.calls[1] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>).authorization).toBeUndefined();
+  });
+
+  it("leaves a wrong password to the caller instead of asking to sign in", async () => {
+    const promptToken = vi.fn<TokenPrompt>(async () => null);
+    const client = createControlPlaneClient({
+      tokenStore: sessionTokenStore(sessionStorage),
+      promptToken,
+      fetchImpl: async () =>
+        json(401, { error: { code: "wrong_password", message: "That password is not right" } }),
+    });
+    await expect(
+      client.request("POST", "/v1/login/password", { current: "x", password: "y" }),
+    ).rejects.toMatchObject({ status: 401, code: "wrong_password" });
+    expect(promptToken).not.toHaveBeenCalled();
+  });
+
   it("shares one prompt between requests that meet a 401 together", async () => {
     sessionStorage.clear();
     const { fetchImpl } = guardedServe("correct-token-0123456789");
-    let answer: (token: string) => void = () => undefined;
+    let answer: (result: { token?: string }) => void = () => undefined;
     const promptToken = vi.fn<TokenPrompt>(
       () =>
         new Promise((resolve) => {
@@ -132,7 +191,7 @@ describe("control plane client", () => {
       client.request("GET", "/v1/accounts/sign-in/twitch/browser-login"),
     ];
     await vi.waitFor(() => expect(promptToken).toHaveBeenCalled());
-    answer("correct-token-0123456789");
+    answer({ token: "correct-token-0123456789" });
 
     await expect(Promise.all(requests)).resolves.toHaveLength(3);
     expect(promptToken).toHaveBeenCalledTimes(1);
@@ -142,7 +201,7 @@ describe("control plane client", () => {
     sessionStorage.clear();
     sessionStorage.setItem(TOKEN_STORAGE_KEY, "stale-token-0123456789");
     const { fetchImpl } = guardedServe("correct-token-0123456789");
-    const promptToken = vi.fn<TokenPrompt>(async () => "correct-token-0123456789");
+    const promptToken = vi.fn<TokenPrompt>(async () => ({ token: "correct-token-0123456789" }));
     const client = createControlPlaneClient({
       tokenStore: sessionTokenStore(sessionStorage),
       promptToken,
@@ -163,7 +222,7 @@ describe("control plane client", () => {
       removeItem: () => undefined,
     } as unknown as Storage;
     const { fetchImpl, seen } = guardedServe("correct-token-0123456789");
-    const promptToken = vi.fn<TokenPrompt>(async () => "correct-token-0123456789");
+    const promptToken = vi.fn<TokenPrompt>(async () => ({ token: "correct-token-0123456789" }));
     const client = createControlPlaneClient({
       tokenStore: sessionTokenStore(refusing),
       promptToken,

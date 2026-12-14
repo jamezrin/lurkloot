@@ -426,7 +426,7 @@
     "message": "Расширения Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Некоторые игры выдают награды через расширения Twitch, например NoPixel. Включите каждое, чтобы фармить и эти награды."
+    "message": "Некоторые игры выдают награды через расширения Twitch, например NoPixel. Включите провайдеров в Настройки → Расширения Twitch. На боковой панели останутся только те, которые вы включите."
   },
   "tourKickProgressTitle": {
     "message": "Ваш уровень на Kick"
@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "ещё $1 просмотра"
   },
+  "estimatedCompletion": {
+    "message": "Заверш. ок. $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Когда закончится оставшееся время просмотра, если смотреть без перерывов. Обновляется при каждом изменении оставшегося времени просмотра."
+  },
   "left": {
     "message": "Осталось"
   },
@@ -788,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "Если drop доступен на нескольких каналах, выбирает тот, на который вы подписаны или который есть в вашем списке просмотра, а не незнакомый канал."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Завершать кампании по Наградам для фарма"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Кампания попадает в Завершённые, как только у вас есть все награды из ваших выбранных Наград для фарма, даже если в ней есть другие награды, которые вы не фармите. Фарм не меняется."
+  },
   "farmingTabsDescription": {
     "message": "Управление фармом через видеовкладки. Настройки вкладок отключены, пока активен режим без вкладки."
   },
@@ -870,10 +882,10 @@
     "message": "Дополнительно и совместимость"
   },
   "twitchSectionDescription": {
-    "message": "Приоритет источников, баллы канала, категории, исключённые каналы и совместимость Twitch."
+    "message": "Приоритет источников, баллы канала, категории, заблокированные каналы и совместимость Twitch."
   },
   "kickSectionDescription": {
-    "message": "Приоритет источников, ежедневные испытания, категории, исключённые каналы и совместимость Kick."
+    "message": "Приоритет источников, ежедневные испытания, категории, заблокированные каналы и совместимость Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Доступность кампаний, а также транспорты сигналов и инвентаря, которые использует Lurkloot. Меняйте их, только если Twitch перестал работать."
@@ -1047,16 +1059,16 @@
     "message": "Получает награду ежедневного испытания Kick, как только выполнена цель по времени просмотра."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Исключённые каналы"
+    "message": "Заблокированные каналы"
   },
   "excludedChannelsTitle": {
-    "message": "Исключённые каналы drops"
+    "message": "Заблокированные каналы"
   },
   "excludedChannelsDescription": {
-    "message": "Фарм кампаний пропустит этих стримеров."
+    "message": "Lurkloot никогда не смотрит эти каналы ни для drops, ни для чего-либо ещё, поэтому ваши просмотры им не достаются. Стрим, который вы открываете сами, всё равно воспроизводится."
   },
   "excludedChannelsEmpty": {
-    "message": "Нет исключённых каналов drops."
+    "message": "Нет заблокированных каналов."
   },
   "settingsGroupCategories": {
     "message": "Категории"
@@ -1719,7 +1731,7 @@
     "message": "кампания больше недоступна"
   },
   "activityReasonChannelExcluded": {
-    "message": "канал исключён"
+    "message": "канал заблокирован"
   },
   "activityReasonChannelOffline": {
     "message": "канал отключился"
@@ -2351,6 +2363,12 @@
   "watchlistOrderHint": {
     "message": "смотрится первый канал в эфире"
   },
+  "blockedChannel": {
+    "message": "Заблокирован"
+  },
+  "blockedChannelHint": {
+    "message": "В ваших заблокированных каналах, поэтому Lurkloot никогда его не смотрит."
+  },
   "watchlistStreakToggle": {
     "message": "Поддерживать серию просмотра на $1"
   },
@@ -2404,6 +2422,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "Добавить каналы"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "Только подписанные каналы"
+  },
+  "watchStreaksSort": {
+    "message": "Сортировка серий"
+  },
+  "watchStreaksSortDue": {
+    "message": "Сначала ожидающие"
+  },
+  "watchStreaksSortCount": {
+    "message": "Сначала с наибольшей серией"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Вы не подписаны ни на один из этих каналов."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot не может определить, подписаны ли вы на некоторые из этих каналов, поэтому они скрыты. Чтобы их увидеть, отключите параметр «Только подписанные каналы»."
   },
   "watchStreakCount": {
     "message": "Серия Twitch: $1"
@@ -2785,6 +2821,126 @@
   },
   "appTokenSubmit": {
     "message": "Продолжить"
+  },
+  "appSignInTitle": {
+    "message": "Вход в Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Введите пароль для этого Lurkloot. Этот браузер остаётся в системе, пока вы не выйдете."
+  },
+  "appPasswordLabel": {
+    "message": "Пароль"
+  },
+  "appSignInSubmit": {
+    "message": "Войти"
+  },
+  "appSignInWrongPassword": {
+    "message": "Неверный пароль."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Слишком много неверных паролей. Повторите попытку через $1 с."
+  },
+  "appSignInUseToken": {
+    "message": "Использовать токен доступа"
+  },
+  "appSignInUsePassword": {
+    "message": "Войти по паролю"
+  },
+  "appSetupTitle": {
+    "message": "Создание пароля"
+  },
+  "appSetupBody": {
+    "message": "Вставьте токен доступа один раз (LURKLOOT_SERVE_TOKEN в .env) и придумайте пароль. После этого страница будет запрашивать пароль, и этот браузер останется в системе."
+  },
+  "appNewPasswordLabel": {
+    "message": "Новый пароль"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Повторите пароль"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Текущий пароль"
+  },
+  "appPasswordLength": {
+    "message": "Используйте от $1 до $2 символов."
+  },
+  "appPasswordMismatch": {
+    "message": "Пароли не совпадают."
+  },
+  "appSetupSubmit": {
+    "message": "Создать пароль"
+  },
+  "appWebSignInTitle": {
+    "message": "Вход на эту страницу"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Сменить пароль"
+  },
+  "appPasswordChanged": {
+    "message": "Пароль изменён. Все остальные браузеры вышли из системы."
+  },
+  "appPasswordCreated": {
+    "message": "Пароль создан. Дальше входите с его помощью."
+  },
+  "appWebSignOut": {
+    "message": "Выйти"
+  },
+  "appChooseTitle": {
+    "message": "Как вы хотите войти?"
+  },
+  "appChooseBody": {
+    "message": "Выберите один раз для этого Lurkloot. Позже можно изменить в настройках."
+  },
+  "appChoosePassword": {
+    "message": "Создать пароль для входа"
+  },
+  "appChoosePasswordHint": {
+    "message": "Вставьте токен доступа один раз, затем входите по паролю. Каждый браузер остаётся в системе, пока не выйдет из неё."
+  },
+  "appChooseToken": {
+    "message": "Использовать токен доступа для входа"
+  },
+  "appChooseTokenHint": {
+    "message": "Вставляйте токен доступа в каждую новую вкладку, как и раньше."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Как браузеры получают доступ к этой странице. Токен доступа, LURKLOOT_SERVE_TOKEN в .env, тоже всегда работает."
+  },
+  "appSignInMethodTitle": {
+    "message": "Способ входа"
+  },
+  "appSignInMethodDescription": {
+    "message": "С паролем каждый браузер входит один раз и остаётся в системе. С токеном доступа каждая новая вкладка запрашивает его."
+  },
+  "appSignInMethodPassword": {
+    "message": "Пароль"
+  },
+  "appSignInMethodToken": {
+    "message": "Токен доступа"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Придумайте пароль. Этот браузер останется в системе, а остальные браузеры один раз войдут с ним."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Пароль будет удалён, и все браузеры выйдут из системы. Затем страница будет запрашивать токен доступа, LURKLOOT_SERVE_TOKEN в .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Перейти на токен доступа"
+  },
+  "appSignInCancel": {
+    "message": "Отмена"
+  },
+  "appChangePasswordTitle": {
+    "message": "Сменить пароль"
+  },
+  "appChangePasswordDescription": {
+    "message": "После смены все остальные браузеры выйдут из системы. Вошли с токеном доступа? Оставьте поле текущего пароля пустым."
+  },
+  "appSignOutTitle": {
+    "message": "Выйти из этого браузера"
+  },
+  "appSignOutDescription": {
+    "message": "Страница снова запросит пароль или токен доступа."
   },
   "watchPauseTitle": {
     "message": "Ежедневная пауза просмотра"

@@ -113,6 +113,38 @@ export function Checkbox({
   );
 }
 
+/** A checkbox with its text, both inside the one button, so the text is part
+ * of the control rather than a separate label. */
+export function TextCheckbox({
+  checked,
+  onChange,
+  children,
+  attributes,
+}: {
+  checked: boolean;
+  onChange(value: boolean): void;
+  children: React.ReactNode;
+  attributes?: Record<string, string>;
+}): React.ReactElement {
+  return (
+    <BaseCheckbox.Root
+      checked={checked}
+      onCheckedChange={(value) => onChange(value)}
+      nativeButton
+      render={<button type="button" />}
+      {...attributes}
+      className="group inline-flex items-center gap-1.5 rounded-md text-meta font-semibold text-zinc-600 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] dark:text-zinc-300"
+    >
+      <span className="grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border border-zinc-300 group-data-[checked]:border-[var(--ink)] group-data-[checked]:bg-[var(--ink)] group-data-[checked]:text-[var(--ink-contrast)] dark:border-zinc-600">
+        <BaseCheckbox.Indicator className="flex">
+          <Check size={10} strokeWidth={3} aria-hidden />
+        </BaseCheckbox.Indicator>
+      </span>
+      {children}
+    </BaseCheckbox.Root>
+  );
+}
+
 /** Starts and stops farming on one platform: play and pause in one segmented
  * track. One switch, not two buttons, so a click anywhere flips it. Only
  * running fills with ink, so a stopped platform reads as off at a glance

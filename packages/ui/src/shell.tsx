@@ -17,7 +17,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import type { Platform, WatchSourceId } from "@lurkloot/shared/models";
+import type { Platform, TwitchExtensionsSettings, WatchSourceId } from "@lurkloot/shared/models";
 import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
 import type { AutomationPresentation } from "./automationStatus";
 import { PLATFORMS } from "./constants";
@@ -68,7 +68,7 @@ const COMBINED_DROPS_ITEMS: NavItem[] = [
 // name and a badge each. They have a group of their own; the other watch
 // sources follow in another. Each group lists its entries in the user's watch
 // order.
-const EXTENSION_ITEMS: NavItem[] = (
+const EXTENSION_ITEMS = (
   [
     { view: "nopixel", labelKey: "navNoPixel", icon: Gift, platform: "twitch" },
     { view: "fortnite", labelKey: "navFortnite", icon: Sparkles, platform: "twitch" },
@@ -171,6 +171,7 @@ export function WorkspaceRail({
   counts,
   sourceOrder,
   liveSource,
+  twitchExtensions,
   presentation,
   version,
   onViewChange,
@@ -194,6 +195,10 @@ export function WorkspaceRail({
   // and the source being watched right now, which the rail marks.
   sourceOrder: readonly WatchSourceId[];
   liveSource?: WatchSourceId;
+  // Which Twitch extension providers are switched on. Only those are listed,
+  // plus the one whose page is open, so switching it off there does not pull
+  // the page out from under the user. Without it, every provider is listed.
+  twitchExtensions?: Readonly<TwitchExtensionsSettings>;
   counts: Partial<Record<PopupView, number>>;
   presentation: Record<Platform, AutomationPresentation>;
   version: string;
@@ -233,6 +238,11 @@ export function WorkspaceRail({
       .map((source) => items.find((item) => item.view === WATCH_SOURCE_VIEWS[source]))
       .filter((item): item is NavItem => Boolean(item));
   const otherItems = inWatchOrder(OTHER_ITEMS);
+  // NavGroup leaves the group out, heading included, once none is left.
+  const extensionItems = EXTENSION_ITEMS.filter(
+    (item) =>
+      !twitchExtensions || twitchExtensions[item.view]?.enabled || item.view === currentView,
+  );
   const othersGroup = (
     <NavGroup
       labelKey="navGroupOthers"
@@ -348,7 +358,7 @@ export function WorkspaceRail({
           <NavGroup
             labelKey="navExtensions"
             tourId="rail-extensions"
-            items={hostCapabilities.twitchExtensions ? inWatchOrder(EXTENSION_ITEMS) : []}
+            items={hostCapabilities.twitchExtensions ? inWatchOrder(extensionItems) : []}
             view={currentView}
             platform={platform}
             counts={counts}

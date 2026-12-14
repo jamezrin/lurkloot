@@ -38,6 +38,7 @@ import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriori
 import { DEFAULT_WATCH_SOURCE_PRIORITY } from "@lurkloot/shared/watchSources";
 import { WATCH_STREAK_DEFAULTS, watchStreakChoiceFor } from "@lurkloot/shared/watchStreaks";
 import { WATCH_STREAK_DEFAULT_KEYS } from "./watchStreakHistory";
+import type { PopupHostSettingsGroup } from "./hostSettings";
 import type {
   SettingsEntryNode,
   SettingsGroupNode,
@@ -69,6 +70,8 @@ export interface SettingsRegistryContext {
   onSearchCategories(platform: Platform, query: string): Promise<CategorySelection[]>;
   compatibilityRegistry?: PopupCompatibilityRegistry;
   compatibilityResolution?: PopupCompatibilityResolution;
+  // The host's own groups (PopupWindowFrame.settingsGroups), after Appearance.
+  hostGroups?: readonly PopupHostSettingsGroup[];
   // Opens the Games view, where categories are chosen, ranked and blocked.
   // Opens Games for that platform, switching to it first if needed.
   onOpenGames?(platform: Platform): void;
@@ -389,6 +392,20 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 onChange={(value) =>
                   void onSettingsChange({ preferKnownChannels: value }, { tickAfterSave: true })
                 }
+              />
+            ),
+          },
+          // Display only, so saving it needs no tick.
+          {
+            id: "general.drops.completedByRewardFilter",
+            titleKey: "completedByRewardFilterTitle",
+            descriptionKey: "completedByRewardFilterDescription",
+            render: () => (
+              <SettingRow
+                title={t("completedByRewardFilterTitle")}
+                description={t("completedByRewardFilterDescription")}
+                checked={settings.completedByRewardFilter}
+                onChange={setFlag("completedByRewardFilter")}
               />
             ),
           },
@@ -989,6 +1006,19 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
       groups,
     };
   };
+
+  // The host's groups follow Appearance.
+  const afterAppearance =
+    general.groups.findIndex((group) => group.id === "general.appearance") + 1;
+  general.groups.splice(
+    afterAppearance,
+    0,
+    ...(ctx.hostGroups ?? []).map(({ descriptionKey, ...group }) => ({
+      ...group,
+      ...(descriptionKey ? { description: t(descriptionKey) } : {}),
+      entries: [...group.entries],
+    })),
+  );
 
   return withHostCapabilities(
     [general, platformSection("twitch"), platformSection("kick")],

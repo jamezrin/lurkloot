@@ -426,7 +426,7 @@
     "message": "Estensioni Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Alcuni giochi distribuiscono ricompense tramite le Estensioni Twitch, come NoPixel. Attiva ciascuna per farmare anche quelle."
+    "message": "Alcuni giochi distribuiscono ricompense tramite le Estensioni Twitch, come NoPixel. Attiva i provider in Impostazioni → Estensioni Twitch. Restano nella barra laterale solo quelle che attivi."
   },
   "tourKickProgressTitle": {
     "message": "Il tuo livello Kick"
@@ -614,6 +614,12 @@
   "watchToGo": {
     "message": "$1 da guardare"
   },
+  "estimatedCompletion": {
+    "message": "Compl. stim. $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Quando finisce il tempo di visione rimanente se si continua a guardare senza pause. Si aggiorna ogni volta che cambia il tempo di visione rimanente."
+  },
   "left": {
     "message": "Rimasto"
   },
@@ -788,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "Quando un drop è disponibile su più canali, ne sceglie uno che segui o presente nella tua Lista di visione invece di uno sconosciuto."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Completa le campagne in base alle Ricompense da farmare"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Inserisce una campagna in Completate quando hai tutte le ricompense incluse nelle tue scelte Ricompense da farmare, anche se ha altre ricompense che non farmi. Il farming non viene influenzato."
+  },
   "farmingTabsDescription": {
     "message": "Controlli per farming con schede video. I controlli specifici delle schede sono disabilitati in modalità tabless a basso consumo."
   },
@@ -870,10 +882,10 @@
     "message": "Avanzate e compatibilità"
   },
   "twitchSectionDescription": {
-    "message": "Priorità delle fonti, punti canale, categorie, canali esclusi e compatibilità Twitch."
+    "message": "Priorità delle fonti, punti canale, categorie, canali bloccati e compatibilità Twitch."
   },
   "kickSectionDescription": {
-    "message": "Priorità delle fonti, sfide giornaliere, categorie, canali esclusi e compatibilità Kick."
+    "message": "Priorità delle fonti, sfide giornaliere, categorie, canali bloccati e compatibilità Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Disponibilità delle campagne e i trasporti di heartbeat e inventario usati da Lurkloot. Modificali solo se Twitch smette di funzionare."
@@ -1047,16 +1059,16 @@
     "message": "Riscatta la ricompensa della sfida giornaliera di Kick al raggiungimento del suo obiettivo di tempo di visione."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Canali esclusi"
+    "message": "Canali bloccati"
   },
   "excludedChannelsTitle": {
-    "message": "Canali drop esclusi"
+    "message": "Canali bloccati"
   },
   "excludedChannelsDescription": {
-    "message": "Il farming campagne salterà questi streamer."
+    "message": "Lurkloot non guarda mai questi canali, né per i drop né per altro, quindi non ricevono nessuna delle tue visualizzazioni. Uno stream che apri tu stesso viene comunque riprodotto."
   },
   "excludedChannelsEmpty": {
-    "message": "Nessun canale drop escluso."
+    "message": "Nessun canale bloccato."
   },
   "settingsGroupCategories": {
     "message": "Categorie"
@@ -1719,7 +1731,7 @@
     "message": "la campagna non è più idonea"
   },
   "activityReasonChannelExcluded": {
-    "message": "il canale è escluso"
+    "message": "il canale è bloccato"
   },
   "activityReasonChannelOffline": {
     "message": "il canale è andato offline"
@@ -2351,6 +2363,12 @@
   "watchlistOrderHint": {
     "message": "si guarda il primo canale in diretta"
   },
+  "blockedChannel": {
+    "message": "Bloccato"
+  },
+  "blockedChannelHint": {
+    "message": "Nei tuoi canali bloccati, quindi Lurkloot non lo guarda mai."
+  },
   "watchlistStreakToggle": {
     "message": "Mantieni attiva la serie di visione su $1"
   },
@@ -2404,6 +2422,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "Aggiungi canali"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "Solo i canali che segui"
+  },
+  "watchStreaksSort": {
+    "message": "Ordina serie"
+  },
+  "watchStreaksSortDue": {
+    "message": "Prima quelle da contare"
+  },
+  "watchStreaksSortCount": {
+    "message": "Serie più alta"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Non segui nessuno di questi canali."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot non riesce a stabilire se segui alcuni di questi canali, quindi sono nascosti. Disattiva «Solo i canali che segui» per vederli."
   },
   "watchStreakCount": {
     "message": "Serie Twitch: $1"
@@ -2785,6 +2821,126 @@
   },
   "appTokenSubmit": {
     "message": "Continua"
+  },
+  "appSignInTitle": {
+    "message": "Accedi a Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Inserisci la password di questo Lurkloot. Questo browser resta connesso finché non esci."
+  },
+  "appPasswordLabel": {
+    "message": "Password"
+  },
+  "appSignInSubmit": {
+    "message": "Accedi"
+  },
+  "appSignInWrongPassword": {
+    "message": "La password non è corretta."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Troppe password errate. Riprova tra $1 secondi."
+  },
+  "appSignInUseToken": {
+    "message": "Usa invece il token di accesso"
+  },
+  "appSignInUsePassword": {
+    "message": "Accedi con la password"
+  },
+  "appSetupTitle": {
+    "message": "Crea una password"
+  },
+  "appSetupBody": {
+    "message": "Incolla il token di accesso una volta (LURKLOOT_SERVE_TOKEN in .env) e scegli una password. Dopo, questa pagina chiede la password e questo browser resta connesso."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nuova password"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Ripeti la password"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Password attuale"
+  },
+  "appPasswordLength": {
+    "message": "Usa da $1 a $2 caratteri."
+  },
+  "appPasswordMismatch": {
+    "message": "Le due password non coincidono."
+  },
+  "appSetupSubmit": {
+    "message": "Crea password"
+  },
+  "appWebSignInTitle": {
+    "message": "Accesso a questa pagina"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Cambia password"
+  },
+  "appPasswordChanged": {
+    "message": "Password cambiata. Tutti gli altri browser sono disconnessi."
+  },
+  "appPasswordCreated": {
+    "message": "Password creata. Accedi con questa da ora in poi."
+  },
+  "appWebSignOut": {
+    "message": "Esci"
+  },
+  "appChooseTitle": {
+    "message": "Come vuoi accedere?"
+  },
+  "appChooseBody": {
+    "message": "Scegli una volta per questo Lurkloot. Potrai cambiarlo più avanti in Impostazioni."
+  },
+  "appChoosePassword": {
+    "message": "Crea una password per l'accesso"
+  },
+  "appChoosePasswordHint": {
+    "message": "Incolla il token di accesso una volta, poi accedi con una password. Ogni browser resta connesso finché non esce."
+  },
+  "appChooseToken": {
+    "message": "Usa il token di accesso per l'accesso"
+  },
+  "appChooseTokenHint": {
+    "message": "Incolla il token di accesso in ogni nuova scheda, come prima."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Come i browser accedono a questa pagina. Il token di accesso, LURKLOOT_SERVE_TOKEN in .env, funziona sempre."
+  },
+  "appSignInMethodTitle": {
+    "message": "Metodo di accesso"
+  },
+  "appSignInMethodDescription": {
+    "message": "Con una password, ogni browser accede una volta e resta connesso. Con il token di accesso, ogni nuova scheda lo chiede."
+  },
+  "appSignInMethodPassword": {
+    "message": "Password"
+  },
+  "appSignInMethodToken": {
+    "message": "Token di accesso"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Scegli una password. Questo browser resta connesso, e gli altri browser accedono con essa una volta."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Questo rimuove la password e disconnette ogni browser. La pagina chiederà poi il token di accesso, LURKLOOT_SERVE_TOKEN in .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Passa al token di accesso"
+  },
+  "appSignInCancel": {
+    "message": "Annulla"
+  },
+  "appChangePasswordTitle": {
+    "message": "Cambia password"
+  },
+  "appChangePasswordDescription": {
+    "message": "Cambiandola si disconnettono tutti gli altri browser. Hai effettuato l'accesso con il token di accesso? Lascia vuota la password attuale."
+  },
+  "appSignOutTitle": {
+    "message": "Esci da questo browser"
+  },
+  "appSignOutDescription": {
+    "message": "La pagina chiederà di nuovo la password o il token di accesso."
   },
   "watchPauseTitle": {
     "message": "Pausa giornaliera della visione"

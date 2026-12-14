@@ -6,6 +6,7 @@
 //! app".
 
 mod autostart;
+mod dock;
 pub mod navigation;
 pub mod ready;
 mod serve_api;
@@ -69,6 +70,8 @@ struct Shell {
     shell_url: OnceLock<Url>,
     supervisor: OnceLock<Supervisor>,
     has_tray: AtomicBool,
+    /// The windows now open, which the macOS Dock icon follows.
+    open_windows: dock::OpenWindows,
     /// The shell's own settings file (`desktop.json`).
     settings_file: OnceLock<SettingsFile>,
     settings: Mutex<ShellSettings>,
@@ -143,6 +146,7 @@ pub fn run() {
         })
         .on_window_event(|window, event| match event {
             WindowEvent::Destroyed if window.label() == SIGN_IN_WINDOW => {
+                set_window_open(window.app_handle(), SIGN_IN_WINDOW, false);
                 sign_in_window_closed(window.app_handle());
             }
             WindowEvent::CloseRequested { api, .. } if window.label() == MAIN_WINDOW => {
@@ -157,6 +161,7 @@ pub fn run() {
                     // Farming goes on in the tray.
                     api.prevent_close();
                     let _ = window.hide();
+                    set_window_open(window.app_handle(), MAIN_WINDOW, false);
                 } else if !shell.quitting.load(Ordering::SeqCst) {
                     // No tray: closing the window quits, through the one
                     // shutdown path, even while a sign-in window is open
@@ -169,6 +174,17 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("the desktop app could not start");
+
+    // Before the app finishes launching, so a launch at sign-in never shows a
+    // Dock icon; setup brings it back if the window has to open after all.
+    #[cfg(target_os = "macos")]
+    let app = {
+        let mut app = app;
+        if shell_settings::is_autostart_launch(std::env::args_os()) {
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        }
+        app
+    };
 
     app.run(|app, event| match event {
         RunEvent::ExitRequested { api, .. } => {
@@ -234,6 +250,7 @@ fn setup(app: &AppHandle, shell: &Arc<Shell>) -> Result<(), Box<dyn std::error::
         shell_settings::is_autostart_launch(std::env::args_os()),
         has_tray,
     );
+    set_window_open(app, MAIN_WINDOW, !hidden);
     let window = main_window(app, shell, &token, !hidden)?;
     if let Ok(url) = window.url() {
         shell.learn_shell_url(&url);
@@ -377,6 +394,9 @@ fn start_twitch_sign_in(app: &AppHandle) {
             shell.signing_in.store(false, Ordering::SeqCst);
             return;
         }
+        // Before the window exists: it can be gone again as soon as it is
+        // built, and its Destroyed event must be the last word.
+        set_window_open(&app, SIGN_IN_WINDOW, true);
         match sign_in_window(&app, &shell, link) {
             // Built hidden, then checked: a Quit that started before this
             // check is seen here, and one after it finds the window and
@@ -389,6 +409,7 @@ fn start_twitch_sign_in(app: &AppHandle) {
                 let _ = window.set_focus();
             }
             Err(error) => {
+                set_window_open(&app, SIGN_IN_WINDOW, false);
                 shell.signing_in.store(false, Ordering::SeqCst);
                 report_sign_in(
                     &app,
@@ -607,8 +628,15 @@ fn toggle_launch_at_startup(app: &AppHandle) {
     });
 }
 
+/// Records a window as open or not, and the macOS Dock icon follows.
+fn set_window_open(app: &AppHandle, label: &'static str, open: bool) {
+    app.state::<Arc<Shell>>().open_windows.set(label, open);
+    dock::sync(app, |app| app.state::<Arc<Shell>>().open_windows.any());
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        set_window_open(app, MAIN_WINDOW, true);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -638,6 +666,7 @@ fn begin_shutdown(app: &AppHandle) -> bool {
     }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.hide();
+        set_window_open(app, MAIN_WINDOW, false);
     }
     if let Some(window) = app.get_webview_window(SIGN_IN_WINDOW) {
         let _ = window.close();

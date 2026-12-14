@@ -1,4 +1,5 @@
 import type { LanguageOverride, Platform } from "./models";
+import type { WatchStreakView } from "./watchStreaks";
 /** Host-owned UI preferences. Reads return detached values for the requested
  * keys. Writes merge only the supplied keys and resolve once persisted. */
 export interface PreferenceStore {
@@ -9,6 +10,7 @@ export interface PreferenceStore {
 }
 
 export const APPEARANCE_KEY = "popup:appearance";
+export const WATCH_STREAK_VIEW_KEY = "popup:watchStreakView";
 export const SELECTED_PLATFORM_KEY = "popup:selectedPlatform";
 export const COLLAPSED_SETTINGS_SECTIONS_KEY = "popup:collapsedSettingsSections";
 export const SIDEBAR_STORAGE_KEY = "lurkloot.window.sidebar";
@@ -33,6 +35,7 @@ export async function readSidebar(
 export interface UiPreferences {
   language?: LanguageOverride;
   sidebar?: "expanded" | "collapsed";
+  watchStreakView?: WatchStreakView;
   platform?: Platform;
   appearance?: { mode?: "light" | "dark" | "system"; light?: string; dark?: string };
   collapsedSections?: Record<string, boolean>;
@@ -41,6 +44,7 @@ export interface UiPreferences {
 
 export const PREFERENCE_FIELDS = {
   [SIDEBAR_STORAGE_KEY]: "sidebar",
+  [WATCH_STREAK_VIEW_KEY]: "watchStreakView",
   [SELECTED_PLATFORM_KEY]: "platform",
   [APPEARANCE_KEY]: "appearance",
   [COLLAPSED_SETTINGS_SECTIONS_KEY]: "collapsedSections",
