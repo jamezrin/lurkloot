@@ -328,6 +328,30 @@ describe("the second step", () => {
     expect(deviceLogins.kick?.status).toBe("cancelled");
   });
 
+  it("cancels again when an early cancel response arrives after the start response", async () => {
+    const client = fixtureClient();
+    const { request } = client;
+    let begin!: () => void;
+    const held = new Promise<void>((resolve) => (begin = resolve));
+    let deliver!: () => void;
+    const delayed = new Promise<void>((resolve) => (deliver = resolve));
+    client.request = (async (method: "POST", path: string, body?: unknown) => {
+      if (method === "POST") await held;
+      const result = await request(method, path, body);
+      if (method === "DELETE") await delayed;
+      return result;
+    }) as Client["request"];
+    await mountPage({ client });
+    await startCode(await addTo("kick"));
+    await cancel();
+    expect(addForm()).not.toBeNull();
+    await act(async () => begin());
+    await act(async () => deliver());
+    await vi.waitFor(() => expect(addForm()).toBeNull());
+    const { deviceLogins } = await fixtureClient().request<AccountsAnswer>("GET", "/v1/accounts");
+    expect(deviceLogins.kick?.status).toBe("cancelled");
+  });
+
   it("stays open when the cancel failed, and can be pressed again", async () => {
     const client = fixtureClient();
     const { request } = client;

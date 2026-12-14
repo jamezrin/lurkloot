@@ -167,9 +167,11 @@ export function useDeviceLogin({
     setCancelling(true);
     setNotice(undefined);
     try {
+      // The start may settle and clear its ref before the cancel response arrives.
+      const pendingStart = startAnswer.current;
       let { deviceLogin } = await api.cancelDeviceLogin(target);
       // serve ends one that is being started, unless the cancel got there first.
-      const started = await startAnswer.current;
+      const started = await pendingStart;
       if (started && started.startedAt !== deviceLogin?.startedAt)
         ({ deviceLogin } = await api.cancelDeviceLogin(target));
       // serve may also answer with an older one, which is none of this.
