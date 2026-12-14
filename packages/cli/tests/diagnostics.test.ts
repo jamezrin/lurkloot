@@ -700,6 +700,8 @@ describe("diagnostics export per account", () => {
     );
     supervisor.accounts()[0]!.engine!.recentDiagnostics = () => [
       { ...row("Watching NightOwl and kickslug", "twitch") } as never,
+      { ...row("twitch is signed in as nightowl", "twitch") } as never,
+      { ...row("[kickslug] Reward earned: A hat", "twitch") } as never,
     ];
     const [, messages] = accountRoutes({
       supervisor,
@@ -715,6 +717,9 @@ describe("diagnostics export per account", () => {
       { id: "twitch" },
     )) as { body: { result: { report: string } } };
     expect(answer.body.result.report).toContain("Watching twitch and kick");
+    expect(answer.body.result.report).toContain("twitch is signed in as twitch");
+    expect(answer.body.result.report).toContain("[kick] Reward earned: A hat");
+    expect(answer.body.result.report).not.toContain("kickslug");
     expect(answer.body.result.report.toLowerCase()).not.toContain("nightowl");
   });
 });

@@ -379,11 +379,12 @@ function owner(...adapters: NotificationAdapter[]) {
   const work: Promise<unknown>[] = [];
   const lifecycleSlice = { controllerShutdown: false, observersOpen: true };
   const hostNotify = vi.fn(async () => undefined);
+  const accountName = vi.fn<() => string | undefined>();
   let settings: EngineSettings = mergeEngineSettings({ notifications: discord(WEBHOOK) });
   const api = createNotifications(
     {
       capabilities: { ...CLI_CAPABILITIES, notificationChannels: true },
-      notifications: { fetch: vi.fn() },
+      notifications: { fetch: vi.fn(), accountName },
       events: { notify: hostNotify },
       storage: { loadSettings: async () => settings },
       testing: {
@@ -411,6 +412,7 @@ function owner(...adapters: NotificationAdapter[]) {
   return {
     ...api,
     hostNotify,
+    accountName,
     diagnostics,
     work,
     warnings: () => diagnostics.filter(([level]) => level === "warn").map(([, text]) => text),
@@ -442,6 +444,31 @@ describe("notification delivery owner", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("captures the name before delivery and deduplicates a drop within each engine", async () => {
+    const channel = fakeAdapter("shared", delivered);
+    const first = owner(channel.adapter);
+    const second = owner(channel.adapter);
+    first.accountName.mockReturnValue("nightowl");
+    second.accountName.mockReturnValue("nightowl_alt");
+    const drop = first.alert("same-drop");
+    await first.queue(drop);
+    await first.queue(drop);
+    await second.queue(drop);
+    first.accountName.mockReturnValue("renamed");
+    await first.flush();
+    await second.flush();
+    expect(channel.notify.mock.calls.map(([alert]) => alert.accountName)).toEqual([
+      "nightowl",
+      "nightowl_alt",
+    ]);
+    expect(drop).not.toHaveProperty("accountName");
+    expect(first.hostNotify).toHaveBeenCalledWith({
+      title: "Reward earned",
+      message: "m1",
+      accountName: "nightowl",
+    });
   });
 
   it("shows the OS notification first, then queues for every configured channel", async () => {

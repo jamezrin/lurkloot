@@ -197,14 +197,25 @@ export function createNotifications<S extends EngineSettings>(
     // Captured before the OS notification is awaited: a reset meanwhile drops
     // this alert instead of queueing it into the new generation.
     const generation = resetGeneration;
+    // A rename during an await or retry must not change who earned this reward.
+    const accountName = port?.accountName?.()?.trim();
+    const sender = accountName ? { accountName } : {};
     if (notification.type !== "test") {
       try {
-        await ports.events.notify({ title: notification.title, message: notification.message });
+        await ports.events.notify({
+          title: notification.title,
+          message: notification.message,
+          ...sender,
+        });
       } catch {
         // Notification delivery is best-effort and must not fail scheduler ticks.
       }
     }
-    queueNotification(settings, notification, generation);
+    queueNotification(
+      settings,
+      accountName ? { ...notification, ...sender } : notification,
+      generation,
+    );
   }
 
   // Sends one queued alert with up to MAX_ATTEMPTS requests, and applies what
