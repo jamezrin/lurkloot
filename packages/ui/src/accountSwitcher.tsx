@@ -56,6 +56,8 @@ export function AccountSwitcher({
   const [portalRef, container] = usePortalContainer();
   const [open, setOpen] = useState(false);
   const popupRef = useRef<HTMLDivElement>(null);
+  // Without accounts there is no menu, and the next account must not open one.
+  if (open && !entries?.length) setOpen(false);
   useCloseOnOutsideScroll(open, () => setOpen(false), popupRef, container);
 
   const shown = entries?.find(({ id }) => id === selected);
@@ -222,6 +224,8 @@ function PlatformGroup({
         <Menu.RadioItem
           key={account.id}
           value={account.id}
+          // Typing finds a row by this; its text starts with the avatar's letter.
+          label={accountName(account, t)}
           closeOnClick
           data-account-option={account.id}
           className={cn(

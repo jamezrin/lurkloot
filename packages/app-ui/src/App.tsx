@@ -171,13 +171,21 @@ export function App({
 
   // What every account is doing, for the switcher. The snapshots are only of the
   // accounts shown.
-  const readAccounts = useCallback(() => {
+  const readAccounts = useCallback(async () => {
     // The snapshots, read as often, say when the connection is lost.
-    void api.accounts().catch(() => {});
+    await api.accounts().catch(() => {});
   }, [api]);
   useEffect(() => {
     if (!ready) return;
-    const interval = setInterval(readAccounts, ACCOUNTS_POLL_MS);
+    // A serve that hangs gets one request, not one more every few seconds.
+    let waiting = false;
+    const interval = setInterval(() => {
+      if (waiting) return;
+      waiting = true;
+      void readAccounts().finally(() => {
+        waiting = false;
+      });
+    }, ACCOUNTS_POLL_MS);
     return () => clearInterval(interval);
   }, [ready, readAccounts]);
 
@@ -345,8 +353,8 @@ export function App({
           {t("appConnectionLost")}
         </div>
       ) : null}
-      {/* One corner for both, at the end of the window: the start holds the sidebar, whose account
-          switcher an update left for later would otherwise cover (#1028). */}
+      {/* One corner for both, at the end of the window: the start holds the sidebar, whose last
+          entries an update left for later would otherwise cover (#1028). */}
       {update || notice ? (
         <div
           data-app-notices

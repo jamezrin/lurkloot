@@ -66,8 +66,12 @@ export function accountEntry(
     };
   }
   const status = farmingStatus(account);
-  // What stops an account that is off can wait until it is on again.
-  const failing = account.enabled && account.farming?.failing === true;
+  // What stops an account that the user turned off or signed out can wait until it
+  // farms again.
+  const failing =
+    account.enabled
+    && account.auth.status !== "missing_credentials"
+    && account.farming?.failing === true;
   return {
     ...named,
     // A critical failure has no words of its own here, so the colour tells which

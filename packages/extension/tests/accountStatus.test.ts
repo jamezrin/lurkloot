@@ -100,6 +100,12 @@ describe("accountEntry", () => {
     expect(entry.needsUser).toBe(needsUser);
   });
 
+  it("asks nothing about a critical failure of an account the user signed out", () => {
+    const entry = accountEntry(account({ auth: "missing_credentials", failing: true }));
+    expect(entry.status).toEqual({ labelKey: "appAccountSignedOut", tone: "muted" });
+    expect(entry.needsUser).toBe(false);
+  });
+
   it.each<[string, Changes]>([
     ["a refused sign-in", { auth: "invalid_credentials" }],
     ["a critical failure", { failing: true }],

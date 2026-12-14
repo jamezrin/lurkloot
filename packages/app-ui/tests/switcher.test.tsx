@@ -268,6 +268,19 @@ describe("the open switcher", () => {
     expect(onAdd).toHaveBeenCalledOnce();
   });
 
+  it("finds an account by the first letters of its username", async () => {
+    const entries = ["nina", "nate", "noah"].map((login, index) =>
+      entry(index ? `twitch-${index + 1}` : "twitch", { login }),
+    );
+    await mount(entries, "twitch");
+    switcher().focus();
+    await press("ArrowDown");
+    await vi.waitFor(() => expect(document.activeElement).toBe(row("twitch")));
+    await press("n");
+    await press("o");
+    await vi.waitFor(() => expect(document.activeElement).toBe(row("twitch-3")));
+  });
+
   it("works from the keyboard, and gives focus back to the button", async () => {
     const { onSelect } = await mount([entry("twitch"), entry("kick")], "twitch");
     switcher().focus();
@@ -290,6 +303,15 @@ describe("the open switcher", () => {
 });
 
 describe("without an account to show", () => {
+  it("does not open by itself once there is one again", async () => {
+    const { render } = await mount([entry("twitch")], "twitch");
+    await click(switcher());
+    expect(menu()).not.toBeNull();
+    await render([], undefined);
+    await render([entry("twitch-2")], "twitch-2");
+    expect(menu()).toBeNull();
+  });
+
   it.each([false, true])("is the way to add the first one (collapsed: %s)", async (collapsed) => {
     const { onAdd } = await mount([], undefined, { collapsed });
     expect(switcher().getAttribute("aria-label")).toBe(text("accountAddFirst"));
@@ -378,6 +400,33 @@ describe("in the app", () => {
     await fixtureClient().request("DELETE", "/v1/accounts/kick");
     await poll();
     await vi.waitFor(() => expect(row("kick")).toBeNull());
+  });
+
+  it("keeps the list through a failed poll, and waits for one answer before the next", async () => {
+    const client = fixtureClient();
+    const { request } = client;
+    let reads = 0;
+    let answer: "now" | "fails" | "never" = "now";
+    client.request = ((method: string, path: string, ...rest: unknown[]) => {
+      if (path !== "/v1/accounts") return request(method as "GET", path, ...(rest as [unknown]));
+      reads += 1;
+      if (answer === "fails") return Promise.reject(new Error("no answer"));
+      if (answer === "never") return new Promise(() => {});
+      return request(method as "GET", path);
+    }) as typeof request;
+    await expanded(client);
+    answer = "fails";
+    await poll();
+    expect(name(switcher())).toBe("fixture_viewer");
+    answer = "never";
+    await poll();
+    const waiting = reads;
+    await poll();
+    await poll();
+    expect(reads).toBe(waiting);
+    unmountApp();
+    await poll();
+    expect(reads).toBe(waiting);
   });
 
   it("says at once that the account on screen was paused", async () => {
