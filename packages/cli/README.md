@@ -197,8 +197,8 @@ A save keeps the file's comments, with two exceptions, both for a file in the ol
 - Comments about a setting that was renamed or removed since the file was written go with it. A
   change of a shared setting makes no backup.
 
-An earlier version does not accept `accounts`. To go back to one, stop Lurkloot and put `config.json.bak`
-back as `config.json`.
+An earlier version does not accept `accounts`. To go back to one, stop Lurkloot and put the
+copy named in the log back as `config.json`.
 
 Campaign order has three layers, and only the last one is automatic:
 An account's `campaignPins` lists the campaign ids to farm first, in that order; then campaigns

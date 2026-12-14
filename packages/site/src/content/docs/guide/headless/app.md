@@ -20,7 +20,7 @@ If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setu
 Your Twitch account and your Kick account each have their own settings. At the top of Settings, choose whose you are changing:
 
 - **Your username,** or Twitch or Kick if Lurkloot does not know it yet: the account you are viewing. These are the settings for choosing and claiming drops, its Watchlist and game lists, and Twitch extensions. To see the other account's, switch to it in the sidebar.
-- **All accounts:** what every account shares, such as notifications, the daily pause and the look of the app.
+- **All accounts:** what every account shares, such as notifications and the daily pause.
 
 Searching looks in both, and each result says whose setting it is.
 

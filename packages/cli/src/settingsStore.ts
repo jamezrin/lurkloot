@@ -323,10 +323,10 @@ function ordered(
   return out;
 }
 
-// Rewrites the whole settings block in the current schema form: schemaVersion
-// first when it is new, legacy aliases migrated away, `enabledLogLevels` (still
-// accepted, with its deprecation warning) kept as written. The rest of the file,
-// including transport, authDir and comments outside the block, is untouched.
+// Writes every setting in the current schema form: the current schemaVersion,
+// legacy aliases migrated away, `enabledLogLevels` (still accepted, with its
+// deprecation warning) kept as written. Keys that stay keep their place and
+// comments, and the rest of the file is untouched.
 function rewriteSettingsBlock(file: ConfigFile, target: CliSettings): string {
   const rawSettings = file.raw.settings;
   const nested = (block: NestedKey) => {

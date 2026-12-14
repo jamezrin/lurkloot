@@ -94,13 +94,15 @@ describe("guide config.json examples", () => {
       }
       expect(readFileSync(configPath, "utf8")).toBe(lines.join("\n"));
 
-      // An old file is written anew when it changes.
-      if (OLD_LAYOUT.includes(name)) return;
-
-      // Settings no example has, one shared and one of an account.
+      // Settings no example has, one shared and one of an account. The second
+      // would move an old file's settings, and their comments go to its backup.
       const twitch = { id: "twitch", platform: "twitch" } as const;
       const before = await store.load(twitch);
-      const changed = { ...before, offlineRetryLimit: 9, deadlineSafetyMarginMinutes: 9 };
+      const changed = {
+        ...before,
+        offlineRetryLimit: 9,
+        ...(!OLD_LAYOUT.includes(name) && { deadlineSafetyMarginMinutes: 9 }),
+      };
       await store.save(twitch, changed);
       const notes = (content: string) => content.match(/\/\/ note \d+$/gm);
       expect(notes(readFileSync(configPath, "utf8"))).toEqual(notes(lines.join("\n")));
