@@ -48,6 +48,40 @@ describe("Twitch fetchWatchlistStatus", () => {
 
     await expect(twitchAdapter(fetcher).fetchWatchlistStatus(["onair"])).resolves.toEqual({});
   });
+
+  it("brings each channel's profile picture, live or not, and only an https one", async () => {
+    const pictures: Record<string, string> = {
+      onair: "https://static-cdn.example/onair-70x70.png",
+      offair: "https://static-cdn.example/offair-70x70.png",
+      plain: "http://static-cdn.example/plain-70x70.png",
+    };
+    const fetcher = jsonFetcher((_url, init) => {
+      const body = JSON.parse(String(init?.body)) as Array<{
+        query: string;
+        variables: { channel: string };
+      }>;
+      return body.map(({ query, variables }) => {
+        expect(query).toContain("profileImageURL(width: 70)");
+        const answer = streamInfo(variables.channel, variables.channel === "onair") as {
+          data: { user: Record<string, unknown> };
+        };
+        answer.data.user.profileImageURL = pictures[variables.channel];
+        return answer;
+      });
+    });
+
+    const status = await twitchAdapter(fetcher).fetchWatchlistStatus([
+      "onair",
+      "offair",
+      "plain",
+      "none",
+    ]);
+
+    expect(status.onair?.imageUrl).toBe(pictures.onair);
+    expect(status.offair?.imageUrl).toBe(pictures.offair);
+    expect(status.plain).toEqual({ live: false, displayName: "PLAIN" });
+    expect(status.none).toEqual({ live: false, displayName: "NONE" });
+  });
 });
 
 describe("Kick fetchWatchlistStatus", () => {
@@ -73,6 +107,27 @@ describe("Kick fetchWatchlistStatus", () => {
     expect(status).toEqual({
       dano: { live: true, categoryName: "Just Chatting", viewerCount: 1200 },
       quiet: { live: false },
+    });
+  });
+
+  it("brings the channel owner's profile picture, and none when Kick has none", async () => {
+    const picture = "https://files.example/images/user/7/profile_image/fullsize.webp";
+    const fetcher = jsonFetcher((url) => {
+      if (url === "https://kick.com/api/v2/channels/dano") {
+        return { id: 7, livestream: null, user: { profile_pic: picture } };
+      }
+      if (url === "https://kick.com/api/v2/channels/blank") {
+        return { id: 8, livestream: null, user: { profile_pic: null } };
+      }
+      return { id: 9, livestream: null, user: { profile_pic: "javascript:alert(1)" } };
+    });
+
+    const status = await kickAdapter(fetcher).fetchWatchlistStatus(["dano", "blank", "odd"]);
+
+    expect(status).toEqual({
+      dano: { live: false, imageUrl: picture },
+      blank: { live: false },
+      odd: { live: false },
     });
   });
 
