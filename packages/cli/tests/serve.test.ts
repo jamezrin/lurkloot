@@ -955,10 +955,29 @@ describe("what each account is doing", () => {
     expect(handleMessage.mock.calls).toEqual(ids.map(() => [{ type: "getSnapshot" }]));
   });
 
+  // The list's route over a supervisor whose engines a test can change.
+  const listOver = (
+    supervisor: ReturnType<typeof fakeSupervisor>,
+    loadSettings = async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
+  ) => {
+    const route = accountRoutes({
+      supervisor,
+      loadSettings,
+      describeCredentials: noCredentials,
+      deviceLogin: () => null,
+      settingsWritable: false,
+      serverPreferences: false,
+      notificationEnvironmentFields: {},
+    }).find(({ method, path }) => method === "GET" && path === "/v1/accounts")!;
+    return async () => ((await route.handle(undefined, {})).body as AccountsAnswer).accounts;
+  };
+  const engineWith = (handleMessage: () => Promise<unknown>) =>
+    fakeSupervisor(handleMessage, [{ id: "twitch" }]).accounts()[0]!.engine;
+  const silent = () => new Promise<never>(() => {});
+
   it("waits 2 s in all for accounts that do not answer, and lists them without it", async () => {
     vi.useFakeTimers();
     try {
-      const silent = () => new Promise<never>(() => {});
       const supervisor = fakeSupervisor(
         async () => snapshot(),
         [
@@ -968,25 +987,15 @@ describe("what each account is doing", () => {
           { id: "kick", handleMessage: silent },
         ],
       );
-      const route = accountRoutes({
-        supervisor,
-        loadSettings: async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
-        describeCredentials: noCredentials,
-        deviceLogin: () => null,
-        settingsWritable: false,
-        serverPreferences: false,
-        notificationEnvironmentFields: {},
-      }).find(({ method, path }) => method === "GET" && path === "/v1/accounts")!;
       const done = vi.fn();
-      const answer = route.handle(undefined, {});
+      const answer = listOver(supervisor)();
       void answer.then(done);
       await vi.advanceTimersByTimeAsync(1_999);
       expect(done).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
       expect(done).toHaveBeenCalled();
-      const { accounts } = (await answer).body as AccountsAnswer;
       expect(
-        accounts.map(({ id, auth, farming }) => [id, auth.status, farming !== undefined]),
+        (await answer).map(({ id, auth, farming }) => [id, auth.status, farming !== undefined]),
       ).toEqual([
         ["twitch", "unavailable", false],
         ["twitch-2", "healthy", true],
@@ -996,6 +1005,102 @@ describe("what each account is doing", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("asks an engine that hangs once, however often the list is read", async () => {
+    vi.useFakeTimers();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      let giveUp!: (error: Error) => void;
+      const hang = vi.fn<() => Promise<unknown>>(
+        () => new Promise((_resolve, reject) => (giveUp = reject)),
+      );
+      const supervisor = fakeSupervisor(hang, [{ id: "twitch" }]);
+      const list = listOver(supervisor);
+      const polls = [];
+      for (let count = 0; count < 20; count += 1) {
+        polls.push(list());
+        await vi.advanceTimersByTimeAsync(500);
+      }
+      // Each waited its own 2 s.
+      const late = vi.fn();
+      const last = list();
+      void last.then(late);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(late).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      for (const [account] of await Promise.all([...polls, last])) {
+        expect(account!.auth.status).toBe("unavailable");
+        expect(account).not.toHaveProperty("farming");
+      }
+      expect(hang).toHaveBeenCalledTimes(1);
+
+      // Nobody waits for it by now.
+      giveUp(new Error("gone"));
+      await vi.advanceTimersByTimeAsync(0);
+      hang.mockImplementation(async () => snapshot());
+      expect((await list())[0]!.farming).toEqual({ session: { status: "idle" } });
+      expect(hang).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("asks the next engine of an account whose last one hangs", async () => {
+    vi.useFakeTimers();
+    try {
+      const supervisor = fakeSupervisor(silent, [{ id: "twitch" }]);
+      const list = listOver(supervisor);
+      const waiting = list();
+      await vi.advanceTimersByTimeAsync(100);
+      supervisor.accounts()[0]!.engine = engineWith(async () => snapshot());
+      // No timer runs meanwhile.
+      const [account] = await list();
+      expect(account!.auth.status).toBe("healthy");
+      expect(account!.farming).toEqual({ session: { status: "idle" } });
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect((await waiting)[0]).not.toHaveProperty("farming");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe.each([
+    ["is replaced", () => engineWith(async () => snapshot())],
+    ["is removed", undefined],
+  ])("an account that %s while the list is built", (_name, nextEngine) => {
+    const change = (supervisor: ReturnType<typeof fakeSupervisor>) => {
+      const [entry] = supervisor.accounts().splice(0, 1);
+      // A new entry, as the supervisor gives out new ones.
+      if (nextEngine) supervisor.accounts().push({ ...entry!, engine: nextEngine() });
+    };
+
+    it("has nothing of another engine, before it is asked", async () => {
+      const own = vi.fn(async () => snapshot());
+      const supervisor = fakeSupervisor(own, [{ id: "twitch", login: "owl" }]);
+      const list = listOver(supervisor, async () => {
+        change(supervisor);
+        return toEngineSettings(DEFAULT_CLI_SETTINGS);
+      });
+      const [account] = await list();
+      expect(account).toMatchObject({ login: "owl", auth: { status: "checking" } });
+      expect(account).not.toHaveProperty("farming");
+      expect(supervisor.send).not.toHaveBeenCalled();
+    });
+
+    it("has nothing of the old one either, once it answers", async () => {
+      const supervisor = fakeSupervisor(async () => {
+        change(supervisor);
+        return snapshot();
+      }, [{ id: "twitch", login: "owl" }]);
+      const [account] = await listOver(supervisor)();
+      expect(account).toMatchObject({ login: "owl", auth: { status: "checking" } });
+      expect(account).not.toHaveProperty("farming");
+    });
   });
 });
 

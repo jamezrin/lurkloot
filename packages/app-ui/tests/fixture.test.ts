@@ -73,7 +73,9 @@ describe("fixture control plane", () => {
     vi.stubEnv("LURKLOOT_FIXTURE_ACCOUNTS", "none");
     resetFixture();
     vi.unstubAllEnvs();
-    expect((await list()).accounts).toMatchObject([
+    const { accounts } = await list();
+    for (const account of accounts) expect(account).not.toHaveProperty("login");
+    expect(accounts).toMatchObject([
       { id: "twitch", placeholder: true, auth: { status: "missing_credentials" } },
       { id: "kick", placeholder: true, auth: { status: "missing_credentials" } },
     ]);
@@ -226,6 +228,93 @@ describe("the fixture's sign-ins", () => {
     });
     expect(await view("kick")).not.toHaveProperty("placeholder");
     expect(await ids()).toEqual(["twitch", "kick"]);
+  });
+
+  describe("importing a file", () => {
+    const twitch = { authToken: "as_owl", deviceId: "d", kasadaSessionCookie: "k" };
+    const kick = { sessionToken: "as_owl" };
+
+    it.each([
+      ["twitch", { twitch }],
+      ["twitch", { twitch: { authToken: "as_owl", clientId: "c" }, kick: {} }],
+      ["kick", { twitch: { authToken: "as_owl" }, kick }],
+    ])("signs in to %s with what serve accepts", async (platform, credentials) => {
+      expect(
+        (await send("POST", `sign-in/${platform}/import`, { version: 1, credentials })).body,
+      ).toMatchObject({ platform, outcome: "added", login: "owl" });
+    });
+
+    it.each<[string, string, unknown, number, string]>([
+      ["no object", "kick", null, 400, "invalid_credentials_file"],
+      ["no credentials", "kick", { kick }, 400, "invalid_credentials_file"],
+      ["an empty part", "kick", { credentials: { kick: {} } }, 400, "invalid_credentials_file"],
+      [
+        "a token that is not text",
+        "kick",
+        { credentials: { kick: { sessionToken: 7 } } },
+        400,
+        "invalid_credentials_file",
+      ],
+      [
+        "something else that is not text",
+        "kick",
+        { credentials: { twitch: { ...twitch, deviceId: 7 }, kick } },
+        400,
+        "invalid_credentials_file",
+      ],
+      [
+        "the other platform only",
+        "kick",
+        { credentials: { twitch, kick: {} } },
+        422,
+        "credentials_file_lacks_platform",
+      ],
+      [
+        "a Twitch token alone",
+        "twitch",
+        { credentials: { twitch: { authToken: "as_owl" } } },
+        422,
+        "credentials_file_incomplete",
+      ],
+      [
+        "a Twitch export without the Kasada cookie",
+        "twitch",
+        { credentials: { twitch: { ...twitch, kasadaSessionCookie: undefined } } },
+        422,
+        "credentials_file_incomplete",
+      ],
+    ])("refuses a file with %s, and changes no account", async (_name, platform, file, ...why) => {
+      const known = async () =>
+        (await list()).accounts.map(({ auth, farming: _farming, ...account }) => ({
+          ...account,
+          auth: { ...auth, checkedAt: undefined },
+        }));
+      const before = await known();
+      const existing = platform === "twitch" ? "twitch-2" : "kick";
+      for (const path of [`sign-in/${platform}`, `${existing}/sign-in`])
+        expect(await refusal(send("POST", `${path}/import`, file))).toEqual(why);
+      expect(await known()).toEqual(before);
+    });
+  });
+
+  it("reads the pasted address as serve does", async () => {
+    const paste = (address: string) => send("POST", "sign-in/twitch/browser-login", { address });
+    for (const address of [
+      "https://www.twitch.tv/#scope=&access_token=as_owl&token_type=bearer",
+      " access_token=as_owl&scope= ",
+    ])
+      expect((await paste(address)).body).toMatchObject({ login: "owl" });
+    const before = await ids();
+    for (const address of [
+      "",
+      "https://www.twitch.tv/",
+      "https://www.twitch.tv/?access_token=abc",
+      "https://www.twitch.tv/#access_token=",
+      "https://www.twitch.tv/#access_token=abc-def",
+      "https://www.twitch.tv/#error=access_denied&access_token=abc",
+    ])
+      expect(await refusal(paste(address))).toEqual([400, "invalid_redirect"]);
+    expect(await ids()).toEqual(before);
   });
 
   it("saves nothing for somebody else on an account, and says who it was", async () => {

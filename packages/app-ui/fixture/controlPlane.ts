@@ -51,6 +51,7 @@ import {
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
+import { isRecord } from "@lurkloot/shared/records";
 import { pickPlatformState } from "@lurkloot/shared/platformState";
 import { applySettingsPatch, DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import {
@@ -643,6 +644,41 @@ function withOptions(target: Target, body: unknown): Target | Answer {
   return { ...target, copySettingsFrom: from };
 }
 
+// As the CLI reads it (src/auth/twitchBrowserLogin.ts), but the made-up tokens
+// of this file may have an underscore.
+function redirectToken(address: string): string | undefined {
+  const text = address.trim();
+  const params = new URLSearchParams(text.slice(text.indexOf("#") + 1));
+  const token = params.get("access_token");
+  if (!token || params.get("error")) return undefined;
+  return /^([a-z0-9]+|(as|late)_\w+)$/i.test(token) ? token : undefined;
+}
+
+// The platform's token in the file, or why serve would refuse it. By the rules
+// of the CLI's src/auth/importCredentials.ts and authFlows.ts.
+function importedToken(platform: Platform, body: unknown): string | Answer {
+  const invalid = () => error(400, "invalid_credentials_file", "Not a credentials file");
+  const credentials = isRecord(body) ? body.credentials : undefined;
+  if (!isRecord(credentials)) return invalid();
+  const { twitch, kick } = credentials as Partial<Record<Platform, Record<string, unknown>>>;
+  if (!twitch?.authToken && !kick?.sessionToken) return invalid();
+  const values = [...Object.values(twitch ?? {}), ...Object.values(kick ?? {})];
+  if (values.some((value) => value != null && typeof value !== "string")) return invalid();
+  const token = platform === "twitch" ? twitch?.authToken : kick?.sessionToken;
+  if (!token) return error(422, "credentials_file_lacks_platform", "The file has no such sign-in");
+  if (
+    platform === "twitch"
+    && !twitch?.clientId
+    && !(twitch?.deviceId && twitch.kasadaSessionCookie)
+  )
+    return error(
+      422,
+      "credentials_file_incomplete",
+      "This Twitch export lacks a device ID or Kasada session cookie",
+    );
+  return token as string;
+}
+
 function handleSignIn(method: string, way: string, asked: Target, body: unknown): Answer {
   const platform = platformOf(asked);
   const key = keyOf(asked);
@@ -669,19 +705,13 @@ function handleSignIn(method: string, way: string, asked: Target, body: unknown)
   if (way === "browser-login") {
     const address = (body as { address?: unknown } | undefined)?.address;
     if (typeof address !== "string") return error(400, "invalid_request", "Send { address }");
-    const token = /#access_token=(\w+)/.exec(address)?.[1];
+    const token = redirectToken(address);
     if (!token) return error(400, "invalid_redirect", "The pasted address has no access_token");
     return signInDirectly(target, token);
   }
   if (way === "import") {
-    const file = body as
-      | { credentials?: Partial<Record<Platform, { authToken?: string; sessionToken?: string }>> }
-      | undefined;
-    if (!file?.credentials) return error(400, "invalid_credentials_file", "Not a credentials file");
-    const credentials = file.credentials[platform];
-    if (!credentials)
-      return error(422, "credentials_file_lacks_platform", "The file has no such sign-in");
-    return signInDirectly(target, credentials.authToken ?? credentials.sessionToken);
+    const token = importedToken(platform, body);
+    return typeof token === "string" ? signInDirectly(target, token) : token;
   }
   const login: FixtureDeviceLogin = {
     platform,
