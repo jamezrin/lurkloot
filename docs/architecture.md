@@ -352,7 +352,8 @@ and never take the commit lock or call `saveState` themselves.
   replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it
   stays obtained, a newly obtained one gets the commit's time, and one stored as no longer obtained
   loses it. A campaign missing from the stored list keeps its times; past 500 such campaigns per
-  platform the oldest are dropped. The key is `global`, since a tick's copy may predate a stamp.
+  platform the oldest are dropped. Both commit paths filter removed campaigns before counting
+  absent records. The key is `global`, since a tick's copy may predate a stamp.
   State stored before the record existed is moved into it from the rewards' own times. The
   Completed list's Finished tab orders by
   `campaignCompletedAt`, the latest time among the rewards that finish a campaign. Expired orders by end time

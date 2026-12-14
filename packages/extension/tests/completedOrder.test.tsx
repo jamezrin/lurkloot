@@ -251,6 +251,32 @@ describe("the state transaction records when rewards were obtained", () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it.each(["commit", "snapshot"])("caps absent records after removal on %s", async (path) => {
+    const time = "2026-12-10T10:00:00.000Z";
+    const absent = Object.fromEntries(
+      Array.from({ length: MAX_ABSENT_OBTAINED_CAMPAIGNS }, (_, i) => [String(i), { badge: time }]),
+    );
+    const initial = {
+      ...stateWith([campaign("kept", [badge({ obtainedAt: time })])]),
+      removedCampaigns: { twitch: [{ id: "removed", claimed: [] }] },
+      obtainedRewardTimes: { twitch: absent },
+    };
+    const { transaction, state } = store(initial);
+    const refresh = stateWith([campaign("removed", [badge()]), campaign("kept", [badge()])]);
+    if (path === "commit") {
+      await transaction.commit(["twitch"], undefined, (latest) => ({
+        ...latest,
+        campaigns: refresh.campaigns,
+      }));
+    } else {
+      await transaction.commitPlatformSnapshot("twitch", refresh);
+    }
+    expect(state().campaigns.twitch.map(({ id }) => id)).toEqual(["kept"]);
+    const times = state().obtainedRewardTimes!.twitch!;
+    expect(times.kept?.badge).toBe(time);
+    expect(Object.keys(times)).toHaveLength(MAX_ABSENT_OBTAINED_CAMPAIGNS + 1);
+  });
+
   it("stamps on a commit and keeps the time through later refreshes, on both commit paths", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));

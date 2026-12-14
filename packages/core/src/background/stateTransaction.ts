@@ -227,6 +227,11 @@ export interface StateTransactionPorts<S extends EngineSettings> {
   tabRegistry: TabRegistry;
 }
 
+// Count absent timestamps against the campaigns that will actually be stored.
+function prepareCampaigns(latest: SchedulerState, next: SchedulerState): SchedulerState {
+  return stampObtainedRewards(latest, dropRemovedCampaigns(next));
+}
+
 export function createStateTransaction<S extends EngineSettings>(ports: StateTransactionPorts<S>) {
   const tracker = ports.lockTracker;
   const chains: Record<Exclude<TransactionLock, "heartbeat">, Promise<unknown>> = {
@@ -422,7 +427,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
       if (isStale(guard)) return { status: "stale" };
       const changed = mutate(latest);
       // Both commit paths also carry forward when each reward was obtained.
-      const next = changed && dropRemovedCampaigns(stampObtainedRewards(latest, changed));
+      const next = changed && prepareCampaigns(latest, changed);
       if (
         next === undefined
         || (!options.writeEquivalent && schedulerStateEquivalent(latest, next))
@@ -515,9 +520,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
           }
           return { status: "stale" };
         }
-        const merged = dropRemovedCampaigns(
-          stampObtainedRewards(latest, mergePlatformState(latest, mergeSource, platform)),
-        );
+        const merged = prepareCampaigns(latest, mergePlatformState(latest, mergeSource, platform));
         // A tick that decided nothing still restamps lastTickAt, so an
         // unguarded write churns storage every poll interval forever. The
         // disabled platform is the clearest case: its tick reaches the
