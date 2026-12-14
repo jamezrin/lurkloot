@@ -299,6 +299,12 @@
   "watchingPausedHint": {
     "message": "Menonton dijeda. Aktifkan untuk melanjutkan farming drop."
   },
+  "platformSwitchTitle": {
+    "message": "Tampilkan pengalih Twitch dan Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Pertahankan juga pengalih antara Twitch dan Kick di bagian atas bilah sisi, selain di menu akun."
+  },
   "hideTipsTitle": {
     "message": "Sembunyikan tips"
   },
@@ -420,7 +426,7 @@
     "message": "Ekstensi Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan masing-masing untuk memfarm hadiah itu juga."
+    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan penyedia di Pengaturan → Ekstensi Twitch. Hanya yang kamu aktifkan yang tetap ada di bilah sisi."
   },
   "tourKickProgressTitle": {
     "message": "Level Kick Anda"
@@ -608,6 +614,12 @@
   "watchToGo": {
     "message": "$1 lagi untuk ditonton"
   },
+  "estimatedCompletion": {
+    "message": "Est. selesai $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Saat sisa waktu tonton habis jika menonton terus tanpa jeda. Diperbarui setiap kali sisa waktu tonton berubah."
+  },
   "left": {
     "message": "Tersisa"
   },
@@ -782,6 +794,12 @@
   "preferKnownChannelsDescription": {
     "message": "Saat drop tersedia di beberapa saluran, pilih yang Anda ikuti atau ada di daftar pantau, bukan yang asing."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Selesaikan kampanye berdasarkan Hadiah untuk di-farm"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Menampilkan kampanye di Selesai begitu Anda memiliki semua hadiah yang termasuk dalam pilihan Hadiah untuk di-farm Anda, meskipun kampanye memiliki hadiah lain yang tidak Anda farm. Farming tidak terpengaruh."
+  },
   "farmingTabsDescription": {
     "message": "Kontrol farming lewat tab video. Kontrol per tab dinonaktifkan saat mode hemat tanpa tab aktif."
   },
@@ -864,10 +882,10 @@
     "message": "Lanjutan & kompatibilitas"
   },
   "twitchSectionDescription": {
-    "message": "Prioritas sumber tonton, channel points, kategori, saluran dikecualikan, dan kompatibilitas Twitch."
+    "message": "Prioritas sumber tonton, channel points, kategori, saluran yang diblokir, dan kompatibilitas Twitch."
   },
   "kickSectionDescription": {
-    "message": "Prioritas sumber tonton, tantangan harian, kategori, saluran dikecualikan, dan kompatibilitas Kick."
+    "message": "Prioritas sumber tonton, tantangan harian, kategori, saluran yang diblokir, dan kompatibilitas Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Ketersediaan kampanye, plus transport heartbeat dan inventaris yang dipakai Lurkloot. Ubah hanya jika Twitch berhenti bekerja."
@@ -1041,16 +1059,16 @@
     "message": "Klaim hadiah tantangan harian Kick setelah target waktu tonton tercapai."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Saluran dikecualikan"
+    "message": "Saluran yang diblokir"
   },
   "excludedChannelsTitle": {
-    "message": "Saluran drop dikecualikan"
+    "message": "Saluran yang diblokir"
   },
   "excludedChannelsDescription": {
-    "message": "Farming kampanye akan melewati streamer ini."
+    "message": "Lurkloot tidak pernah menonton saluran ini, baik untuk drop maupun hal lain, sehingga saluran ini tidak mendapat penayangan dari Anda. Streaming yang Anda buka sendiri tetap diputar."
   },
   "excludedChannelsEmpty": {
-    "message": "Tidak ada saluran drop yang dikecualikan."
+    "message": "Tidak ada saluran yang diblokir."
   },
   "settingsGroupCategories": {
     "message": "Kategori"
@@ -1713,7 +1731,7 @@
     "message": "kampanye tidak lagi memenuhi syarat"
   },
   "activityReasonChannelExcluded": {
-    "message": "saluran dikecualikan"
+    "message": "saluran diblokir"
   },
   "activityReasonChannelOffline": {
     "message": "saluran offline"
@@ -2345,6 +2363,12 @@
   "watchlistOrderHint": {
     "message": "saluran live pertama yang ditonton"
   },
+  "blockedChannel": {
+    "message": "Diblokir"
+  },
+  "blockedChannelHint": {
+    "message": "Ada di saluran yang diblokir Anda, sehingga Lurkloot tidak pernah menontonnya."
+  },
   "watchlistStreakToggle": {
     "message": "Pertahankan streak tonton di $1"
   },
@@ -2797,6 +2821,126 @@
   },
   "appTokenSubmit": {
     "message": "Lanjutkan"
+  },
+  "appSignInTitle": {
+    "message": "Masuk ke Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Masukkan kata sandi untuk Lurkloot ini. Browser ini tetap masuk sampai Anda keluar."
+  },
+  "appPasswordLabel": {
+    "message": "Kata sandi"
+  },
+  "appSignInSubmit": {
+    "message": "Masuk"
+  },
+  "appSignInWrongPassword": {
+    "message": "Kata sandi itu salah."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Terlalu banyak kata sandi salah. Coba lagi dalam $1 detik."
+  },
+  "appSignInUseToken": {
+    "message": "Gunakan token akses saja"
+  },
+  "appSignInUsePassword": {
+    "message": "Masuk dengan kata sandi"
+  },
+  "appSetupTitle": {
+    "message": "Buat kata sandi"
+  },
+  "appSetupBody": {
+    "message": "Tempel token akses sekali saja (LURKLOOT_SERVE_TOKEN di .env) lalu pilih kata sandi. Setelah itu, halaman ini meminta kata sandi, dan browser ini tetap masuk."
+  },
+  "appNewPasswordLabel": {
+    "message": "Kata sandi baru"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Ulangi kata sandi"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Kata sandi saat ini"
+  },
+  "appPasswordLength": {
+    "message": "Gunakan $1 sampai $2 karakter."
+  },
+  "appPasswordMismatch": {
+    "message": "Kedua kata sandi tidak sama."
+  },
+  "appSetupSubmit": {
+    "message": "Buat kata sandi"
+  },
+  "appWebSignInTitle": {
+    "message": "Masuk untuk halaman ini"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Ubah kata sandi"
+  },
+  "appPasswordChanged": {
+    "message": "Kata sandi diubah. Semua browser lain sudah keluar."
+  },
+  "appPasswordCreated": {
+    "message": "Kata sandi dibuat. Mulai sekarang, masuk dengan kata sandi ini."
+  },
+  "appWebSignOut": {
+    "message": "Keluar"
+  },
+  "appChooseTitle": {
+    "message": "Bagaimana cara masuk?"
+  },
+  "appChooseBody": {
+    "message": "Pilih sekali untuk Lurkloot ini. Pilihan ini dapat diubah nanti di Pengaturan."
+  },
+  "appChoosePassword": {
+    "message": "Buat kata sandi untuk masuk"
+  },
+  "appChoosePasswordHint": {
+    "message": "Tempel token akses sekali, lalu masuk dengan kata sandi. Setiap browser tetap masuk sampai keluar."
+  },
+  "appChooseToken": {
+    "message": "Gunakan token akses untuk masuk"
+  },
+  "appChooseTokenHint": {
+    "message": "Tempel token akses di setiap tab baru, seperti sebelumnya."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Cara browser masuk ke halaman ini. Token akses, yaitu LURKLOOT_SERVE_TOKEN di .env, selalu berfungsi juga."
+  },
+  "appSignInMethodTitle": {
+    "message": "Metode masuk"
+  },
+  "appSignInMethodDescription": {
+    "message": "Dengan kata sandi, setiap browser masuk sekali dan tetap masuk. Dengan token akses, setiap tab baru akan memintanya."
+  },
+  "appSignInMethodPassword": {
+    "message": "Kata sandi"
+  },
+  "appSignInMethodToken": {
+    "message": "Token akses"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Pilih kata sandi. Browser ini tetap masuk, dan browser lain masuk dengan kata sandi itu sekali."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Ini menghapus kata sandi dan membuat semua browser keluar. Halaman kemudian meminta token akses, yaitu LURKLOOT_SERVE_TOKEN di .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Beralih ke token akses"
+  },
+  "appSignInCancel": {
+    "message": "Batal"
+  },
+  "appChangePasswordTitle": {
+    "message": "Ubah kata sandi"
+  },
+  "appChangePasswordDescription": {
+    "message": "Mengubahnya membuat semua browser lain keluar. Masuk dengan token akses? Kosongkan kata sandi saat ini."
+  },
+  "appSignOutTitle": {
+    "message": "Keluar dari browser ini"
+  },
+  "appSignOutDescription": {
+    "message": "Halaman akan meminta kata sandi atau token akses lagi."
   },
   "watchPauseTitle": {
     "message": "Jeda menonton harian"

@@ -50,12 +50,20 @@ it.each([
   { appearance: '{"mode":"dark"}' },
   { appearance: { mode: "purple" } },
   { collapsedSections: { kick: "false" } },
+  { platformSwitch: "true" },
   { version: 2 },
   { "lurkloot.app.serveToken": "secret" },
 ])("rejects malformed or unknown patches atomically %j", async (patch) => {
   const store = fixture({ language: "es" });
   await expect(store.save({ platform: "twitch", ...patch })).rejects.toThrow();
   expect(store.disk()).toEqual({ language: "es" });
+});
+
+it("stores whether the sidebar shows the platform switch", async () => {
+  const store = fixture({});
+  await store.save({ platformSwitch: true });
+  expect(store.disk()).toEqual({ version: 1, platformSwitch: true });
+  expect(await store.read()).toEqual({ platformSwitch: true });
 });
 
 it("leaves a newer preferences document alone", async () => {

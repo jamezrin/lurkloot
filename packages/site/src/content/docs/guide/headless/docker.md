@@ -18,7 +18,7 @@ echo "LURKLOOT_SERVE_TOKEN=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 
-Open `http://127.0.0.1:8420` on the same machine. It asks for the token: the value after `LURKLOOT_SERVE_TOKEN=` in `.env`. Then sign in to Twitch and Kick from the **Accounts** page: click the account at the bottom of the sidebar, then **Manage accounts**. See [The CLI web app](/guide/headless/app).
+Open `http://127.0.0.1:8420` on the same machine. The first time, it asks how you want to sign in: with a password you create, or with the access token, the value after `LURKLOOT_SERVE_TOKEN=` in `.env`, in each new tab. See [Signing in](/guide/headless/app#signing-in). Then sign in to Twitch and Kick from the **Accounts** page: click the account at the bottom of the sidebar, then **Manage accounts**. See [The CLI web app](/guide/headless/app).
 
 Your data is in `./data`.
 
@@ -62,6 +62,24 @@ docker compose pull && docker compose up -d
 ```
 
 Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept.
+
+## Choosing a version
+
+The part after the colon in the image name, the tag, decides which version you get:
+
+| Tag | What you get |
+| --- | --- |
+| `latest` or `main` | The newest release. Use this unless you have a reason not to. |
+| `v2` | The newest 2.x release. It never moves to version 3. |
+| `v2.0` | The newest 2.0.x release, so only fixes. |
+| `v2.0.0` | That release, and nothing newer. |
+| `latest-rc` | The newest release candidate: the next release while it is still being tested. |
+| `v2.0.0-rc` | The candidate for that release. |
+| `develop` | The newest development build. It changes often and can break. |
+
+With Compose, change the tag in the `image:` line of `compose.yaml`, then update as above.
+
+Tags without the `v`, such as `1.25.0`, `1.25` and `1`, stop at version 1.25. If you use one, switch to `latest` or to a tag from the table to keep getting updates.
 
 ## More than one account
 

@@ -593,6 +593,27 @@ describe("Keeping watch streaks", () => {
     },
   });
 
+  it("respects a channel blocked while the streak list is loading", async () => {
+    const { env, source, sends, minutes } = keeping([
+      { login: "blocked", count: 70 },
+      { login: "allowed", count: 1 },
+    ]);
+    const read = source.read.getMockImplementation()!;
+    source.read.mockImplementationOnce(async () => {
+      const current = env.settings;
+      await env.deps.saveSettings({
+        ...current,
+        platform: {
+          ...current.platform,
+          twitch: { ...current.platform.twitch, excludedChannels: ["blocked"] },
+        },
+      });
+      return read();
+    });
+    await minutes(1);
+    expect(sends.map(({ login }) => login)).toEqual(["allowed"]);
+  });
+
   it("sends for two channels at a time, the highest count first, until each is counted", async () => {
     const { sends, minutes, activity, env } = keeping([
       { login: "small", count: 1 },

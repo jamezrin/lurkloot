@@ -4,6 +4,7 @@ import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
 import { useCombinedDropsViewport } from "./combinedDrops";
 import { FrameContent, type FrameProps, FrameRoot } from "./frame";
 import { cn } from "./primitives";
+import type { PopupHostSettingsGroup } from "./hostSettings";
 import { type PopupHostView, WorkspaceRail } from "./shell";
 import { StatusStrip } from "./statusStrip";
 import { AccountSwitcher, useSidebarCollapsed, WindowHeader } from "./windowShell";
@@ -18,6 +19,9 @@ export interface PopupWindowFrame {
   // The host view the status line's Sign in action opens. Without it the
   // action opens the platform's sign-in page, as in the extension.
   signInView?: string;
+  // The host's own groups of settings, after Appearance in General. Search
+  // finds them like any other entry.
+  settingsGroups?: readonly PopupHostSettingsGroup[];
   // On a wide viewport (COMBINED_DROPS_MEDIA_QUERY), Completed and Games
   // join the Queue on one drops page, beside the queue instead of behind
   // their own rail entries. Asking for either view then opens the Queue at
@@ -93,6 +97,7 @@ export function WindowFrame({
   hostView,
   onHostViewChange,
   accountStatusOf,
+  platformSwitch,
   children,
   ...root
 }: FrameProps & {
@@ -105,6 +110,8 @@ export function WindowFrame({
   hostView?: string;
   onHostViewChange(id: string): void;
   accountStatusOf(platform: Platform): PlatformAuthStatus | undefined;
+  // Show the platform switch beside the account block too.
+  platformSwitch?: boolean;
 }): React.ReactElement {
   const [collapsed, toggleCollapsed] = useSidebarCollapsed(
     windowFrame.initialSidebar ? windowFrame.initialSidebar === "expanded" : wide,
@@ -122,6 +129,7 @@ export function WindowFrame({
         hostView={hostView}
         onHostViewChange={onHostViewChange}
         combineDropViews={combineDropViews}
+        platformSwitch={platformSwitch}
         account={
           accountsView ? (
             <AccountSwitcher

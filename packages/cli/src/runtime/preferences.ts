@@ -32,6 +32,7 @@ const validators: Record<keyof UiPreferences, (value: unknown) => boolean> = {
     && Object.entries(value).every(
       ([key, field]) => /^[a-zA-Z0-9.-]{1,128}$/.test(key) && typeof field === "boolean",
     ),
+  platformSwitch: (value) => typeof value === "boolean",
 };
 
 function valid(key: string, value: unknown): boolean {

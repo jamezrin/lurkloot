@@ -1,4 +1,4 @@
-import { isCampaignExpired, isCampaignFinished } from "@lurkloot/shared/campaignFilters";
+import { isCampaignOver } from "@lurkloot/shared/campaignFilters";
 import {
   PLATFORMS,
   type ClaimedRewardRecord,
@@ -20,10 +20,6 @@ import {
 // What preserveClaimedRewards reads from the campaigns of an earlier check.
 export interface ClaimHistory {
   readonly rewards: readonly Pick<DropReward, "id" | "status" | "claimKey" | "claimId">[];
-}
-
-function isCampaignOver(campaign: DropCampaign): boolean {
-  return isCampaignFinished(campaign) || isCampaignExpired(campaign);
 }
 
 function claimedRecord({ id, claimKey, claimId }: ClaimedRewardRecord): ClaimedRewardRecord {

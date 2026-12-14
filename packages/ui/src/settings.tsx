@@ -13,7 +13,11 @@ import {
   useCollapsedSettingsSections,
 } from "./collapsedSettingsSections";
 import { SettingsGroup, SettingsSearchBox, SettingsSection } from "./settingsControls";
-import { buildSettingsRegistry, type SettingsChangeOptions } from "./settingsRegistry";
+import {
+  buildSettingsRegistry,
+  type PlatformSwitchSetting,
+  type SettingsChangeOptions,
+} from "./settingsRegistry";
 import { filterSettingsTree } from "./settingsSearch";
 import { usePopupRuntime, useT } from "./context";
 import { ViewToolbar } from "./viewToolbar";
@@ -22,6 +26,7 @@ import { AboutSection } from "./about";
 import { TwitchExtensionSettings, twitchExtensionSearchText } from "./twitchExtensions";
 import type { GameItem, PopupCompatibilityRegistry, PopupCompatibilityResolution } from "./types";
 import { useHostCapabilities } from "./hostCapabilities";
+import type { PopupHostSettingsGroup } from "./hostSettings";
 import { budgetTaker, useMountBudget } from "./mountBudget";
 
 // Settings rows the view mounts before its first paint: about a screenful,
@@ -42,9 +47,11 @@ export function SettingsView({
   exportConfirmationResetKey,
   compatibilityRegistry,
   compatibilityResolution,
+  hostSettingsGroups,
   focusGroupId,
   onOpenGames,
   showSubscriptionChoice,
+  platformSwitch,
   version,
 }: {
   suggestions: Record<Platform, GameItem[]>;
@@ -68,9 +75,14 @@ export function SettingsView({
   compatibilityRegistry?: PopupCompatibilityRegistry;
   compatibilityResolution?: PopupCompatibilityResolution;
   focusGroupId?: string;
+  // The host's own groups of settings (PopupWindowFrame.settingsGroups).
+  hostSettingsGroups?: readonly PopupHostSettingsGroup[];
   onOpenGames?(platform: Platform): void;
   // Per platform, whether its campaigns include a subscription reward.
   showSubscriptionChoice?: Partial<Record<Platform, boolean>>;
+  // Set only where the sidebar has an account block: the "Show the platform
+  // switch" preference, which only means something there.
+  platformSwitch?: PlatformSwitchSetting;
   // The extension version, shown with the project links in the About section.
   version?: string;
 }) {
@@ -180,9 +192,11 @@ export function SettingsView({
         onSearchCategories,
         compatibilityRegistry,
         compatibilityResolution,
+        ...(hostSettingsGroups ? { hostGroups: hostSettingsGroups } : {}),
         onOpenGames,
         showSubscriptionChoice,
         hostCapabilities,
+        ...(platformSwitch ? { platformSwitch } : {}),
         ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
       }),
     [
@@ -193,9 +207,11 @@ export function SettingsView({
       onSearchCategories,
       compatibilityRegistry,
       compatibilityResolution,
+      hostSettingsGroups,
       onOpenGames,
       showSubscriptionChoice,
       hostCapabilities,
+      platformSwitch,
       hostManagedNotificationFields,
     ],
   );

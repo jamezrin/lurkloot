@@ -51,6 +51,28 @@ describe("which watch streaks are kept", () => {
     },
   );
 
+  it.each<WatchStreakDefault>(["picked", "watchlist", "all"])(
+    "never keeps a blocked channel's streak: %s",
+    (watchStreakDefault) => {
+      const blocked = choice({
+        watchStreakDefault,
+        watchStreakChannels: ["listed"],
+        excludedChannels: ["listed"],
+      });
+      expect(keepsWatchStreak(blocked, "Listed")).toBe(false);
+      expect(keepsAnyWatchStreak({ ...blocked, watchStreakDefault: "picked" })).toBe(false);
+    },
+  );
+
+  it("passes the platform's blocked channels to the choice", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { excludedChannels: ["Spoiler"], watchStreakDefault: "all" } },
+    } as never);
+    const twitch = watchStreakChoiceFor(settings, "twitch")!;
+    expect(keepsWatchStreak(twitch, "spoiler")).toBe(false);
+    expect(keepsWatchStreak(twitch, "friend")).toBe(true);
+  });
+
   it("knows when no channel can be kept", () => {
     expect(keepsAnyWatchStreak(undefined)).toBe(false);
     expect(keepsAnyWatchStreak(choice())).toBe(false);
@@ -133,9 +155,16 @@ describe("the rows of the Streaks tab", () => {
 
   it("adds the Watchlist channels without a streak", () => {
     expect(watchStreakRows(list([entry("dano")]), [], choice(), NOW)).toEqual([
-      { login: "dano", count: 4, kept: false, status: "offline" },
-      { login: "listed", count: 0, kept: false, status: "offline" },
+      { login: "dano", count: 4, kept: false, blocked: false, status: "offline" },
+      { login: "listed", count: 0, kept: false, blocked: false, status: "offline" },
     ]);
+  });
+
+  it("marks a blocked channel's row, and never as being kept", () => {
+    const blocked = choice({ watchStreakDefault: "all", excludedChannels: ["due"] });
+    const [row] = watchStreakRows(list([live("due")]), [attempt("due")], blocked, NOW)!;
+    expect(row).toMatchObject({ login: "due", kept: false, blocked: true });
+    expect(row!.status).not.toBe("keeping");
   });
 
   it("drops a new channel once it leaves the Watchlist", () => {

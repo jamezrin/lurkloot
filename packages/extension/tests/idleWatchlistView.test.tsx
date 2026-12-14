@@ -119,7 +119,11 @@ describe("watchlist watch-streak controls (#897)", () => {
     streaks: Parameters<typeof IdleWatchlistPanel>[0]["streaks"],
     platform: "twitch" | "kick" = "twitch",
     watchOrder?: WatchSourceId[],
-    { cards = false, streamers = [streamer("alpha"), streamer("beta")] } = {},
+    {
+      cards = false,
+      streamers = [streamer("alpha"), streamer("beta")],
+      blockedChannels,
+    }: { cards?: boolean; streamers?: StreamerItem[]; blockedChannels?: string[] } = {},
   ) {
     document.body.innerHTML = "<div id=app></div>";
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -134,6 +138,7 @@ describe("watchlist watch-streak controls (#897)", () => {
             cards={cards}
             onChange={vi.fn()}
             streaks={streaks}
+            blockedChannels={blockedChannels}
             watchOrder={watchOrder}
             onChangeOrder={watchOrder ? vi.fn() : undefined}
           />
@@ -154,6 +159,7 @@ describe("watchlist watch-streak controls (#897)", () => {
     login,
     count: 4,
     kept: false,
+    blocked: false,
     status: "due",
     ...overrides,
   });
@@ -180,6 +186,30 @@ describe("watchlist watch-streak controls (#897)", () => {
     [...container.querySelectorAll("[data-watchlist-streak-toggle]")].map((button) =>
       button.getAttribute("aria-checked"),
     );
+
+  it("marks a blocked channel on both tabs, with no flame to press", () => {
+    const given = streaks(
+      { rows: [row("alpha", { blocked: true }), row("beta")] },
+      { excludedChannels: ["alpha"] },
+    );
+    const container = mountStreaks(given, "twitch", undefined, { blockedChannels: ["Alpha"] });
+    const blockedRows = () =>
+      [...container.querySelectorAll("[data-channel-blocked]")].map((pill) =>
+        pill.getAttribute("aria-label"),
+      );
+    expect(blockedRows()).toEqual(["blockedChannelHint"]);
+    expect(container.textContent).toContain("blockedChannel");
+    expect(flames(container)).toEqual(["false"]);
+
+    showStreaks(container);
+    expect(blockedRows()).toEqual(["blockedChannelHint"]);
+    expect(
+      container.querySelector('[data-watch-streak-row="alpha"] [data-watchlist-streak-toggle]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-watch-streak-row="beta"] [data-watchlist-streak-toggle]'),
+    ).not.toBeNull();
+  });
 
   it("offers a labelled switch per row on the Channels tab", () => {
     const given = streaks(
