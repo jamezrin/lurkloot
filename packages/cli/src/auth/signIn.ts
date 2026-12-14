@@ -64,6 +64,15 @@ export interface SignInResult {
   login?: string;
 }
 
+// What a command says about it.
+export function describeSignIn({ accountId, outcome, login }: SignInResult): string {
+  const said =
+    outcome === "added"
+      ? `Added the account ${accountId}`
+      : `Refreshed the sign-in of ${accountId}`;
+  return login ? `${said} (${login})` : said;
+}
+
 interface SignInOptions {
   authDir: string;
   platform: Platform;
@@ -112,7 +121,7 @@ export function createIdentifyUser(transport: Transport): IdentifyUser {
       if (health.status === "invalid_credentials")
         throw new SignInRefusedError(
           "rejected",
-          `${PLATFORM_LABEL[platform]} rejected the sign-in, so nothing was saved`,
+          `${PLATFORM_LABEL[platform]} rejected the sign-in, so it was not saved`,
         );
       if (health.status !== "healthy" || !health.accountId) return undefined;
       return { userId: health.accountId, ...(health.login ? { login: health.login } : {}) };
@@ -239,7 +248,7 @@ function chooseAccount(
     if (account.userId !== user.userId)
       throw new SignInRefusedError(
         "other_user",
-        `${user.login ?? "Someone else"} signed in, who is not the user of ${account.id}. Nothing was saved`,
+        `${user.login ?? "Someone else"} signed in, who is not the user of ${account.id}. The sign-in was not saved`,
         user.login,
       );
     return account;
@@ -263,7 +272,7 @@ function findAccount(accounts: readonly Account[], platform: Platform, id: strin
   if (!account)
     throw new SignInRefusedError(
       "unknown_account",
-      `There is no ${PLATFORM_LABEL[platform]} account ${id}. Nothing was saved`,
+      `There is no ${PLATFORM_LABEL[platform]} account ${id}. The sign-in was not saved`,
     );
   return account;
 }
@@ -271,6 +280,6 @@ function findAccount(accounts: readonly Account[], platform: Platform, id: strin
 function unknownUser(platform: Platform): SignInRefusedError {
   return new SignInRefusedError(
     "unknown_user",
-    `${PLATFORM_LABEL[platform]} did not say who signed in, so nothing was saved. Try again in a moment`,
+    `${PLATFORM_LABEL[platform]} did not say who signed in, so the sign-in was not saved. Try again in a moment`,
   );
 }

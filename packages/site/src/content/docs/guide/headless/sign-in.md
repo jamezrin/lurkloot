@@ -9,6 +9,8 @@ The CLI cannot use a browser's session, so it signs in once on its own and keeps
 
 Commands are shown as `lurkloot …`. With Docker, run them as `docker run --rm -it -v "$PWD/data:/data" ghcr.io/jamezrin/lurkloot-cli:latest auth …`, or `docker compose run --rm lurkloot auth …`.
 
+You can sign in to several accounts on a platform, and Lurkloot farms them all. Run a sign-in command again as another user, and it adds an account. Run it as a user who is already there, and it renews that account's sign-in. Either way it says which account it was. Open the link in a private window if your browser is still signed in as someone else.
+
 ## Twitch
 
 | Method | Sees every campaign? | How |
@@ -55,7 +57,18 @@ This brings over the Twitch and Kick sign-ins from your browser.
 2. If you use the CLI's web app, open its **Accounts** page, choose **Import from the extension** for the platform you want, then **Choose file**, and go to the last step. It signs in to one platform at a time.
 3. Otherwise, copy the file to the CLI's machine. With Docker, put it in the `data` folder, because the container only sees that folder.
 4. Run `lurkloot auth import <file>`. With Docker, the path is the one inside the container, for example `auth import /data/lurkloot-credentials.json`.
-5. Delete the file. Anyone who has it can use your accounts.
+5. The command says how each platform went. If one was refused, the other is still imported.
+6. Delete the file. Anyone who has it can use your accounts.
+
+## Sign in to one account again
+
+When a sign-in has expired, sign in again with the same command. To make sure it goes to the right account, add `--account` with the account's id from `lurkloot auth status`:
+
+```bash
+lurkloot auth twitch browser-login --account twitch-2
+```
+
+If someone else signed in, nothing is saved and the command tells you who it was. `--account` works with every sign-in command. With `auth import`, it imports only the platform of that account.
 
 ## Checking and signing out
 
@@ -65,13 +78,15 @@ See what is signed in:
 lurkloot auth status
 ```
 
-It lists each account with its id (`twitch` and `kick`), its platform and its username. It also shows which sign-in values are stored, where the sign-in comes from (`stored`, or `environment` for the variables below) and a status. The username is missing if Lurkloot has not learned it yet, or if a variable below signs the account in.
+It lists each account with its id (`twitch` and `kick` for the first ones, then `twitch-2` and so on), its platform and its username. It also shows which sign-in values are stored, where the sign-in comes from (`stored`, or `environment` for the variables below) and a status. The username is missing if Lurkloot has not learned it yet, or if a variable below signs the account in. `repeats` marks an account that is the same user as another one. Lurkloot farms only the other one.
 
 Sign out of Twitch (use `kick` instead of `twitch` for Kick):
 
 ```bash
 lurkloot auth twitch logout
 ```
+
+With several accounts on that platform, say which one, for example `--account twitch-2`. Without it, the command lists their ids and signs nobody out.
 
 To drop an account together with its settings and the progress and history stored for it, use its id from `auth status`:
 

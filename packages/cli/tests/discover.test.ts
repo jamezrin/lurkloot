@@ -122,6 +122,25 @@ describe("discover", () => {
     ]);
   });
 
+  it("covers the named account only, and says when it repeats another", async () => {
+    const { logger, lines } = recorder();
+    const createTransport = vi.fn(async ({ id }: { id: string }) => transportFor(id));
+    const discover = (accounts: typeof ACCOUNTS) =>
+      discoverAccounts({
+        accounts,
+        accountId: "twitch-2",
+        settings: settingsDocument(DEFAULT_CLI_SETTINGS),
+        logger,
+        createTransport,
+      });
+    await discover(ACCOUNTS);
+    expect(createTransport.mock.calls.map(([{ id }]) => id)).toEqual(["twitch-2"]);
+    lines.length = 0;
+    await discover(ACCOUNTS.map((each) => ({ ...each, userId: "42" })));
+    expect(createTransport).toHaveBeenCalledOnce();
+    expect(lines).toEqual([["twitch-2", expect.stringContaining("the same user as twitch")]]);
+  });
+
   it("goes on with the other accounts when one has no transport, and says so", async () => {
     const { logger, lines } = recorder();
     const complete = await discoverAccounts({

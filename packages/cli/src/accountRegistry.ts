@@ -165,6 +165,13 @@ export function repeatedAccounts(
   return repeated;
 }
 
+// Why a command that was given this id stops.
+export function unknownAccountMessage(id: string, accounts: ReadonlyArray<{ id: string }>): string {
+  return accounts.length > 0
+    ? `There is no account ${id}. The accounts are: ${accounts.map((account) => account.id).join(", ")}`
+    : `There is no account ${id}: there are no accounts`;
+}
+
 // The log line for an account that is left out.
 export function describeRepeated(id: string, older: string): string {
   return `The account ${id} is not farmed, because it is the same user as ${older}. Its sign-in and data are kept`;
