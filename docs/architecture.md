@@ -999,15 +999,23 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 every wait, such as the start offset, and stops the engines side by side.
 
 **Pause all** (`packages/cli/src/runtime/pauseAll.ts`) belongs to the loop, like the storage and the
-settings hub. It runs one request at a time and switches each account with the `setPlatformEnabled`
-message the header's switch sends. It alone writes the `pausedAccounts` document, the accounts it
+settings hub. It runs one request at a time, and the accounts of a request one after the other, each
+with 30 seconds of its own. It switches an account with the `setPlatformEnabled` message the header's
+switch sends. It alone writes the `pausedAccounts` document, the accounts it
 paused. Placeholders and repeated accounts are left alone. `packages/cli/tests/pauseAll.test.ts`
 guards its rules:
 
-- The memory is written before the first account is paused, so a crash on the way forgets none.
-- An account that is on is not in the memory, except while it is being paused. The hub reports every
-  account it sees on, at each load and save, so no message type or edit of the config file has to be
-  listed. That also puts the memory right after a crash.
+- The memory is on the disk before the first account is paused, so neither a crash nor a power cut on
+  the way forgets one. Both storage backends sync each write of this document.
+- An account leaves the memory when it is seen on and no pause sent to it can still be saved. That ends
+  with the message itself, or once its engine has stopped, not with the wait for an answer. The hub
+  reports every account it sees on, at each load and save, so no message type or edit of the config
+  file has to be listed. That also puts the memory right after a crash, and a write that failed is
+  tried again with the next report and before the storage closes.
+- Pause all also pauses an account that an earlier Resume all may still switch on, and Resume all
+  resumes one that an earlier Pause all may still pause.
+- The memory is empty when it names no account that still exists. Only then does Resume all resume
+  every signed-in account. If it names only accounts that repeat another, it resumes nothing.
 - Whether an account was switched is read from the settings when its message failed, because the save
   may have come first.
 

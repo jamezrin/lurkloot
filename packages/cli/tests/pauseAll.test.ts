@@ -6,12 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account } from "../src/accountRegistry";
 import { loadConfig } from "../src/config";
 import type { Logger } from "../src/logger";
+import type { AccountEngine } from "../src/runtime/accountEngine";
 import { createPauseAll, type PauseAll, SWITCH_WAIT_MS } from "../src/runtime/pauseAll";
 import { runLoop } from "../src/runtime/run";
 import { startAccountControlPlane } from "../src/runtime/serve";
-import type { Supervisor } from "../src/runtime/supervisor";
+import { AccountUnavailableError, type Supervisor } from "../src/runtime/supervisor";
 import { type DocumentStore, openRuntimeStorage, type StorageBackend } from "../src/runtimeStorage";
-import { createAccountsConfigStore } from "../src/settingsStore";
+import { createAccountsConfigStore, createQueue } from "../src/settingsStore";
 import { deferred } from "./helpers/deferred";
 import {
   accountsOn,
@@ -88,6 +89,9 @@ async function farm(
     accounts?: Account[];
     // Runs before each save of an account's settings.
     beforeSave?: (id: string, remembered: () => Promise<unknown>) => Promise<void>;
+    // Runs before the load inside each save of an account's settings, which
+    // tells the hub the value from before the save.
+    beforeLoadInSave?: (id: string) => Promise<void>;
     brokenTransport?: string;
   } = {},
 ): Promise<Running> {
@@ -98,6 +102,8 @@ async function farm(
   const remembered = async () =>
     ((await storage.pausedAccounts.read())?.value as { accounts: string[] } | undefined)?.accounts;
   const stop = new AbortController();
+  // Accounts whose engine worked out a save. Its next load is the one inside it.
+  const saving = new Set<string>();
   const started = deferred<[Supervisor, PauseAll]>();
   const running = runLoop({
     ...accountsOn(idleTransport()),
@@ -113,6 +119,14 @@ async function farm(
     checkCredentialAvailability: async () => ({ status: "available" }),
     settingsStore: {
       ...store,
+      load: async (account) => {
+        if (saving.delete(account.id)) await options.beforeLoadInSave?.(account.id);
+        return store.load(account);
+      },
+      applyPatch: (account, current, patch) => {
+        saving.add(account.id);
+        return store.applyPatch!(account, current, patch);
+      },
       save: async (account, changes) => {
         await options.beforeSave?.(account.id, remembered);
         await store.save(account, changes);
@@ -143,6 +157,24 @@ const byHand = (running: Running, id: string, enabled: boolean) =>
     platform: id.startsWith("kick") ? "kick" : "twitch",
     enabled,
   });
+
+// Lets time pass for code that also waits for the disk, until `done` settles.
+// Only timers set from here on are affected.
+async function passTimeUntil<T>(start: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    let settled = false;
+    const done = start().finally(() => (settled = true));
+    done.catch(() => undefined);
+    while (!settled) {
+      await vi.advanceTimersByTimeAsync(500);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return await done;
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 describe.each(["json", "sqlite"] as const)("pausing every account, with %s storage", (backend) => {
   it("brings back only the accounts it paused", async () => {
@@ -236,6 +268,70 @@ describe.each(["json", "sqlite"] as const)("pausing every account, with %s stora
     const second = await farm(backend);
     expect((await second.pauseAll.resume()).changed).toHaveLength(paused.length);
     expect(await switches()).toEqual(all);
+  });
+
+  it("brings back an account whose save was still reading the settings at a stop", async () => {
+    // `twitch-2` was paused by hand. With an empty memory it would come back too.
+    const before = { twitch: true, "twitch-2": false, kick: true };
+    await writeConfig(before);
+    const reached = deferred<void>();
+    const held = deferred<void>();
+    const first = await farm(backend, {
+      beforeLoadInSave: async (id) => {
+        if (id !== "twitch") return;
+        reached.resolve();
+        await held.promise;
+      },
+    });
+    const pausing = first.pauseAll.pause();
+    await reached.promise;
+    const stopping = first.stop();
+    expect((await pausing).failed).toContain("twitch");
+    held.resolve();
+    await stopping;
+    expect((await switches()).twitch).toBe(false);
+    const second = await farm(backend);
+    expect((await second.pauseAll.resume()).changed).toContain("twitch");
+    expect(await switches()).toEqual(before);
+  });
+
+  it("brings back accounts whose saves land after their time is up", async () => {
+    const all = { twitch: true, "twitch-2": true, kick: true };
+    await writeConfig(all);
+    const held = deferred<void>();
+    const running = await farm(backend, {
+      beforeSave: async (id) => {
+        if (id === "twitch") await held.promise;
+      },
+    });
+    const answer = await passTimeUntil(() => running.pauseAll.pause());
+    expect(answer).toEqual({ changed: [], failed: ["twitch", "twitch-2", "kick"] });
+    held.resolve();
+    await vi.waitFor(async () =>
+      expect(await switches()).toEqual({ twitch: false, "twitch-2": false, kick: false }),
+    );
+    expect(await running.remembered()).toEqual(["kick", "twitch", "twitch-2"]);
+    expect((await running.pauseAll.resume()).changed).toEqual(["twitch", "twitch-2", "kick"]);
+    expect(await switches()).toEqual(all);
+    await vi.waitFor(async () => expect(await running.remembered()).toEqual([]));
+  });
+
+  it("pauses accounts that a slow Resume all would still switch on", async () => {
+    const none = { twitch: false, "twitch-2": false, kick: false };
+    await writeConfig(none);
+    const held = deferred<void>();
+    const running = await farm(backend, {
+      beforeSave: async (id) => {
+        if (id === "twitch") await held.promise;
+      },
+    });
+    const resumed = await passTimeUntil(() => running.pauseAll.resume());
+    expect(resumed).toEqual({ changed: [], failed: ["twitch", "twitch-2", "kick"] });
+    const pausing = running.pauseAll.pause();
+    held.resolve();
+    expect(await pausing).toEqual({ changed: ["twitch", "twitch-2", "kick"], failed: [] });
+    expect(await switches()).toEqual(none);
+    expect(await running.remembered()).toEqual(["kick", "twitch", "twitch-2"]);
   });
 
   it("names an account that cannot save, and pauses the others", async () => {
@@ -343,6 +439,21 @@ describe("the accounts Pause all and Resume all touch", () => {
     });
   });
 
+  it("are none when only accounts are remembered that may not farm now", async () => {
+    const user = { userId: "7" };
+    await writeConfig({ twitch: true, "twitch-2": false, kick: false });
+    const storage = await openRuntimeStorage("json", join(dir, "state.json"), configPath);
+    await storage.pausedAccounts.write({ version: 1, accounts: ["twitch-2"] });
+    await storage.close();
+    const { pauseAll, remembered } = await farm("json", {
+      accounts: [testAccount("twitch", user), testAccount("twitch-2", user), testAccount("kick")],
+    });
+    // Pause all never paused `kick`.
+    expect(await pauseAll.resume()).toEqual({ changed: [], failed: [] });
+    expect(await switches()).toEqual({ twitch: true, "twitch-2": false, kick: false });
+    expect(await remembered()).toEqual(["twitch-2"]);
+  });
+
   it("do not include a removed one, which is forgotten", async () => {
     await writeConfig({ twitch: false, "twitch-2": false, kick: false });
     const storage = await openRuntimeStorage("json", join(dir, "state.json"), configPath);
@@ -362,23 +473,26 @@ describe("the accounts Pause all and Resume all touch", () => {
   });
 });
 
-// The memory alone, over accounts whose switches a test sets and holds back.
+// The memory alone, over accounts whose switches a test sets and holds back. Like
+// the hub, whoever switches one on there reports it.
 async function unit(initial: Switches, document?: DocumentStore) {
   const { logger, lines } = recordingLogger();
   const on = new Map(Object.entries(initial));
   const steps: string[] = [];
   const store = document ?? memoryRuntimeStorage().pausedAccounts;
+  const engines = new Map([...on.keys()].map((id) => [id, {} as AccountEngine]));
   const send = vi.fn(async (id: string, message: { enabled: boolean }): Promise<unknown> => {
     steps.push(`${message.enabled ? "resume" : "pause"} ${id}`);
     on.set(id, message.enabled);
+    if (message.enabled) pauseAll.accountResumed(id);
     return undefined;
   });
-  const pauseAll = await createPauseAll({
+  const pauseAll: PauseAll = await createPauseAll({
     supervisor: {
       accounts: () =>
         [...on.keys()].map((id) => ({
           account: testAccount(id),
-          engine: {} as never,
+          engine: engines.get(id),
           failed: false,
         })),
       send: send as unknown as Supervisor["send"],
@@ -387,7 +501,8 @@ async function unit(initial: Switches, document?: DocumentStore) {
     document: store,
     logger,
   });
-  return { pauseAll, send, steps, on, lines, store };
+  const stored = async () => ((await store.read())?.value as { accounts: string[] }).accounts;
+  return { pauseAll, send, steps, on, engines, lines, store, stored };
 }
 
 describe("the pause-all memory", () => {
@@ -400,9 +515,10 @@ describe("the pause-all memory", () => {
       on.set(id, false);
     });
     const answers = Promise.all([pauseAll.pause(), pauseAll.pause(), pauseAll.resume()]);
-    await vi.waitFor(() => expect(steps).toHaveLength(2));
+    await vi.waitFor(() => expect(steps).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(steps).toEqual(["pause twitch", "pause kick"]);
+    // One account at a time, too.
+    expect(steps).toEqual(["pause twitch"]);
     held.resolve();
     expect(await answers).toEqual([
       { changed: ["twitch", "kick"], failed: [] },
@@ -449,7 +565,7 @@ describe("the pause-all memory", () => {
   });
 
   it("does not wait forever for an engine that does not answer", async () => {
-    const { pauseAll, send } = await unit({ twitch: true, kick: true });
+    const { pauseAll, send, stored } = await unit({ twitch: true, kick: true });
     send.mockImplementationOnce(() => new Promise(() => {}));
     vi.useFakeTimers();
     try {
@@ -459,6 +575,119 @@ describe("the pause-all memory", () => {
     } finally {
       vi.useRealTimers();
     }
+    // It may still save the pause, so seeing it on says nothing yet.
+    pauseAll.accountResumed("twitch");
+    await pauseAll.settled();
+    expect(await stored()).toEqual(["kick", "twitch"]);
+  });
+
+  it("gives every account its own time", async () => {
+    const { pauseAll, send, on } = await unit({ twitch: true, "twitch-2": true, kick: true });
+    const inTurn = createQueue();
+    send.mockImplementation((id) =>
+      inTurn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, SWITCH_WAIT_MS - 1));
+        on.set(id, false);
+      }),
+    );
+    vi.useFakeTimers();
+    try {
+      const paused = pauseAll.pause();
+      await vi.advanceTimersByTimeAsync(3 * SWITCH_WAIT_MS);
+      expect(await paused).toEqual({ changed: ["twitch", "twitch-2", "kick"], failed: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps an account whose engine was stopped on the way until it has another", async () => {
+    const { pauseAll, send, engines, stored } = await unit({ twitch: true });
+    send.mockRejectedValueOnce(new AccountUnavailableError("twitch"));
+    expect(await pauseAll.pause()).toEqual({ changed: [], failed: ["twitch"] });
+    // The old engine may still save until it has stopped.
+    pauseAll.accountResumed("twitch");
+    engines.delete("twitch");
+    pauseAll.accountResumed("twitch");
+    await pauseAll.settled();
+    expect(await stored()).toEqual(["twitch"]);
+    engines.set("twitch", {} as AccountEngine);
+    pauseAll.accountResumed("twitch");
+    await pauseAll.settled();
+    expect(await stored()).toEqual([]);
+  });
+
+  it("resumes an account whose pause may still be saved, and does not forget it", async () => {
+    const { pauseAll, send, steps, on, stored } = await unit({ twitch: true });
+    send.mockRejectedValueOnce(new AccountUnavailableError("twitch"));
+    await pauseAll.pause();
+    // It is still on, and the pause is saved after Resume all.
+    expect(await pauseAll.resume()).toEqual({ changed: ["twitch"], failed: [] });
+    expect(steps).toEqual(["resume twitch"]);
+    on.set("twitch", false);
+    expect(await stored()).toEqual(["twitch"]);
+    expect(await pauseAll.resume()).toEqual({ changed: ["twitch"], failed: [] });
+  });
+
+  // A store whose writes fail while `broken` is set.
+  function failingDocument() {
+    const { read, write } = memoryRuntimeStorage().pausedAccounts;
+    const disk = { broken: false, writes: 0 };
+    const document: DocumentStore = {
+      read,
+      write: async (value) => {
+        disk.writes += 1;
+        if (disk.broken) throw new Error("disk full");
+        await write(value);
+      },
+    };
+    return { disk, document };
+  }
+
+  it("saves a resumed account again after a failed write, and warns once", async () => {
+    const { disk, document } = failingDocument();
+    const { pauseAll, lines, stored } = await unit({ twitch: true, kick: true }, document);
+    await pauseAll.pause();
+    disk.broken = true;
+    pauseAll.accountResumed("twitch");
+    await pauseAll.settled();
+    pauseAll.accountResumed("twitch");
+    await pauseAll.settled();
+    expect(await stored()).toEqual(["kick", "twitch"]);
+    expect(lines).toEqual([
+      "warn [storage] Could not save which accounts Pause all paused: disk full",
+    ]);
+    disk.broken = false;
+    // Any report will do. This one changes nothing itself.
+    pauseAll.accountResumed("twitch");
+    await vi.waitFor(async () => expect(await stored()).toEqual(["kick"]));
+    const { writes } = disk;
+    pauseAll.accountResumed("twitch");
+    await pauseAll.settled();
+    expect(disk.writes).toBe(writes);
+  });
+
+  it("saves a resumed account again before the storage closes", async () => {
+    const { disk, document } = failingDocument();
+    const { pauseAll, stored } = await unit({ twitch: true, kick: true }, document);
+    await pauseAll.pause();
+    disk.broken = true;
+    pauseAll.accountResumed("twitch");
+    await vi.waitFor(() => expect(disk.writes).toBe(2));
+    disk.broken = false;
+    await pauseAll.settled();
+    expect(await stored()).toEqual(["kick"]);
+  });
+
+  it("keeps what it remembered before a Pause all that could not write it", async () => {
+    const { disk, document } = failingDocument();
+    const { pauseAll, on, stored } = await unit({ twitch: true, kick: false }, document);
+    await pauseAll.pause();
+    on.set("kick", true);
+    disk.broken = true;
+    await expect(pauseAll.pause()).rejects.toThrow("disk full");
+    disk.broken = false;
+    await pauseAll.settled();
+    expect(await stored()).toEqual(["twitch"]);
   });
 
   it("keeps an account that could not be resumed for the next try", async () => {
