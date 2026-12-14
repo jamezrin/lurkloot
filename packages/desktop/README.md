@@ -24,7 +24,7 @@ sources or cycletls, and it farms only through `serve`.
 - Keeps the window on serve's own address. Links and `window.open` go to the system browser.
 - If serve exits unexpectedly, starts it again after a backoff of 1 s up to 60 s. After three
   failures in a row it shows an error.
-- Closing the window keeps farming in the tray, which has **Open Lurkloot**, **Launch at startup**,
+- Closing the window keeps farming in the tray, which has **Open Lurkloot**, **Pause all**, **Resume all**, **Launch at startup**,
   **Check for updates automatically** and **Quit**. On a Linux desktop with no tray, closing the
   window quits instead. On macOS the Dock icon goes with the window (`src/dock.rs`).
 - Quit closes serve's stdin and waits up to 20 s for it to save and exit. If it hasn't, the
@@ -69,7 +69,7 @@ sources or cycletls, and it farms only through `serve`.
 - Signs in to Twitch without pasting (#1026). **Sign in to Twitch** opens Twitch's sign-in page in
   a private window of the app's own. Its cookies are discarded when it closes. When Twitch sends
   that window back with the token, the app closes it and finishes the sign-in through serve, the
-  same way a pasted address would. Closing the window early cancels. If the window can't read
+  same way a pasted address would. The request keeps the chosen account or starting settings. Closing the window early cancels. If the window can't read
   Twitch's answer, the app shows the paste steps instead.
 
 Config, credentials (`auth/`) and runtime data live in the OS's app-data folder for the
@@ -147,6 +147,6 @@ Linux, macOS and Windows.
 - `src-tauri/src/tray.rs`: whether this desktop can show a tray icon.
 - `src-tauri/src/twitch_sign_in.rs`: the Twitch sign-in window's rules: which link opens it,
   which navigation is Twitch's answer, and what the app UI is told.
-- `src-tauri/src/serve_api.rs`: the shell's own two calls to serve, for that sign-in.
+- `src-tauri/src/serve_api.rs`: the shell's calls to serve for sign-in and tray controls.
 - `shell/`: the status page shown while serve starts, restarts or keeps failing.
 - `scripts/prepareSidecar.mjs`: copies the executable folder into `src-tauri/sidecar/`.

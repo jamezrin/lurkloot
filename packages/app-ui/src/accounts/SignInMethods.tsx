@@ -1,18 +1,13 @@
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { ExternalLink, FileUp, KeyRound, MonitorSmartphone, X } from "lucide-react";
 import { cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/ui";
-import type { AccountView, DeviceLoginView } from "@lurkloot/shared/controlPlane";
+import type { DeviceLoginView } from "@lurkloot/shared/controlPlane";
 import type { Platform } from "@lurkloot/shared/models";
 import { ControlPlaneError } from "../api";
 import type { AuthApi, SignInTarget } from "../auth";
-import {
-  hasTwitchSignInWindow,
-  onTwitchSignIn,
-  SIGN_IN_WINDOW_FRAGMENT,
-  type TwitchSignInResult,
-} from "../desktopHost";
+import { hasTwitchSignInWindow, onTwitchSignIn, SIGN_IN_WINDOW_FRAGMENT } from "../desktopHost";
 import { describeAuthError } from "../errors";
 import { INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../formStyles";
 import type { Translate } from "../i18n";
@@ -44,24 +39,38 @@ export function SignInMethods({
   const t = useT();
   const { platform, accountId } = target;
   const methods = { api, target, onSubmit };
+  const [windowPending, setWindowPending] = useState(false);
 
   return (
     <div data-sign-in-methods={accountId ?? platform} className="space-y-3">
-      {platform === "twitch" && !codeOnly ? <BrowserLogin {...methods} /> : null}
-      <Method
-        icon={MonitorSmartphone}
-        title={t(platform === "kick" ? "appKickDeviceLoginTitle" : "appTwitchDeviceLoginTitle")}
-        description={t(
-          platform === "kick" ? "appKickDeviceLoginDescription" : "appTwitchDeviceLoginDescription",
-        )}
-      >
-        <DeviceLoginFlow
-          target={target}
-          deviceLogin={deviceLogin}
-          phoneOnly={platform === "kick"}
+      {platform === "twitch" && (!codeOnly || windowPending) ? (
+        <BrowserLogin
+          {...methods}
+          waiting={windowPending}
+          setWaiting={setWindowPending}
+          hidden={codeOnly}
         />
-      </Method>
-      {codeOnly ? null : <ImportCredentials {...methods} />}
+      ) : null}
+      {windowPending && !codeOnly ? null : (
+        <>
+          <Method
+            icon={MonitorSmartphone}
+            title={t(platform === "kick" ? "appKickDeviceLoginTitle" : "appTwitchDeviceLoginTitle")}
+            description={t(
+              platform === "kick"
+                ? "appKickDeviceLoginDescription"
+                : "appTwitchDeviceLoginDescription",
+            )}
+          >
+            <DeviceLoginFlow
+              target={target}
+              deviceLogin={deviceLogin}
+              phoneOnly={platform === "kick"}
+            />
+          </Method>
+          {codeOnly ? null : <ImportCredentials {...methods} />}
+        </>
+      )}
     </div>
   );
 }
@@ -189,67 +198,51 @@ function BrowserLogin({
   api,
   target,
   onSubmit,
+  waiting,
+  setWaiting,
+  hidden,
 }: {
+  waiting: boolean;
+  setWaiting: (value: boolean) => void;
+  hidden: boolean;
   api: AuthApi;
   target: SignInTarget;
   onSubmit(): OnDone;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const t = useT();
   const { adapter } = usePopupRuntime();
   const inputRef = useRef<HTMLInputElement>(null);
   const signInWindow = useMemo(() => hasTwitchSignInWindow(), []);
   const [pasteFlow, setPasteFlow] = useState(!signInWindow);
-  const [waiting, setWaiting] = useState(false);
+
   const [hasAddress, setHasAddress] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
   const failed = useSignInFailure(api, target);
-  const { accountId } = target;
-  // Where the end of the sign-in in the window goes.
-  const finishWindow = useRef<OnDone | undefined>(undefined);
-  const latestOnSubmit = useRef(onSubmit);
-  latestOnSubmit.current = onSubmit;
-  // The accounts there were when the window was asked for. A newer list may have
-  // the one it added before the window says so.
-  const listedBefore = useRef<readonly AccountView[] | undefined>(undefined);
-
-  // The window says who signed in, but not to which account: its sign-in is
-  // serve's to place. The list tells, by the name.
-  const windowSignedIn = useCallback(
-    async (login: string | undefined, environmentOverride: boolean) => {
-      const before = listedBefore.current ?? api.latest();
-      const finish = finishWindow.current ?? latestOnSubmit.current();
-      await api.accounts().catch(() => {});
-      const ofTwitch = api
-        .latest()
-        .filter(({ platform, placeholder }) => platform === "twitch" && !placeholder);
-      const account =
-        (login === undefined ? undefined : ofTwitch.find((each) => each.login === login))
-        ?? ofTwitch.find(({ id }) => id === accountId)
-        ?? ofTwitch.at(-1);
-      if (!account) return;
-      const known = before.some(({ id, placeholder }) => id === account.id && !placeholder);
-      finish(
-        {
-          platform: "twitch",
-          accountId: account.id,
-          outcome: known ? "refreshed" : "added",
-          environmentOverride,
-          ...(login === undefined ? {} : { login }),
-        },
-        false,
-      );
+  // Reopening this request focuses the same native window. Capture the target once,
+  // even if the account we wanted to copy disappears during sign-in.
+  const pending = useRef<{ id: string; finish: OnDone; url?: string } | undefined>(undefined);
+  useEffect(
+    () => () => {
+      pending.current = undefined;
     },
-    [accountId, api],
+    [],
   );
 
   useEffect(() => {
     if (!signInWindow) return undefined;
-    return onTwitchSignIn((result: TwitchSignInResult) => {
+    return onTwitchSignIn((result, id) => {
+      if (pending.current?.id !== id) return;
+      const { finish } = pending.current;
+      pending.current = undefined;
       setWaiting(false);
       if (result.status === "signedIn") {
         setNotice(undefined);
-        void windowSignedIn(result.login, result.environmentOverride);
+        const { status: _status, ...answer } = result;
+        void api
+          .accounts()
+          .catch(() => {})
+          .then(() => finish({ ...answer, platform: "twitch" }, false));
       } else if (result.status === "cancelled") {
         setNotice({ tone: "error", text: t("appTwitchSignInWindowCancelled") });
       } else if (
@@ -262,28 +255,51 @@ function BrowserLogin({
         setNotice({ tone: "error", text: t("appTwitchSignInWindowUnreadable") });
       } else {
         const { status, code, message } = result.error;
-        setNotice(failed(new ControlPlaneError(status ?? 0, code, message)));
+        setNotice(
+          failed(new ControlPlaneError(status ?? 0, code, message, undefined, result.error.login)),
+        );
       }
     });
-  }, [failed, signInWindow, t, windowSignedIn]);
+  }, [api, failed, signInWindow, t, setWaiting]);
 
   // The desktop app opens its sign-in window for the link marked with
   // SIGN_IN_WINDOW_FRAGMENT; the unmarked link of the paste steps goes to the
   // system browser, where the address can be copied.
   const openLink = async (inWindow: boolean) => {
     setNotice(undefined);
-    if (inWindow) {
-      finishWindow.current = onSubmit();
-      listedBefore.current = api.latest();
+    if (inWindow && pending.current) {
+      if (pending.current.url) openHttpsLink(pending.current.url, adapter.openLink);
+      return;
+    }
+    const request = inWindow
+      ? { id: crypto.randomUUID().replaceAll("-", ""), finish: onSubmit() }
+      : undefined;
+    if (request) {
+      pending.current = request;
+      setWaiting(true);
     }
     try {
       const link = await api.browserLoginLink();
-      openHttpsLink(
-        inWindow ? `${link.authorizeUrl}#${SIGN_IN_WINDOW_FRAGMENT}` : link.authorizeUrl,
-        adapter.openLink,
-      );
-      if (inWindow) setWaiting(true);
+      if (!request) {
+        openHttpsLink(link.authorizeUrl, adapter.openLink);
+        return;
+      }
+      if (pending.current !== request) return;
+      const copy = target.options?.copySettingsFrom;
+      const destination = target.accountId
+        ? `&account=${target.accountId}`
+        : copy
+          ? `&copy-from=${copy}`
+          : "";
+      const url = `${link.authorizeUrl}#${SIGN_IN_WINDOW_FRAGMENT}${destination}&request=${request.id}`;
+      pending.current.url = url;
+      openHttpsLink(url, adapter.openLink);
     } catch (error) {
+      if (request && pending.current !== request) return;
+      if (request) {
+        pending.current = undefined;
+        setWaiting(false);
+      }
       setNotice(failed(error));
     }
   };
@@ -310,6 +326,7 @@ function BrowserLogin({
     }
   };
 
+  if (hidden) return null;
   return (
     <Method
       icon={KeyRound}

@@ -493,8 +493,14 @@ describe("a user who is here already", () => {
       configurable: true,
     });
     const { api, adapter } = await mountPage();
-    await click((await addTo("twitch")).querySelector("[data-sign-in-window-open]"));
+    await click(addButton());
+    await copyFrom("twitch-2");
+    await click(inForm("[data-add-sign-in]"));
+    await click(inForm("[data-sign-in-window-open]"));
     await vi.waitFor(() => expect(adapter.openLink).toHaveBeenCalled());
+    const hash = new URL(adapter.openLink.mock.calls[0]![0] as string).hash;
+    expect(hash).toContain("&copy-from=twitch-2");
+    const requestId = new URLSearchParams(hash.slice(1)).get("request");
     await fixtureClient().request("POST", "/v1/accounts/sign-in/twitch/browser-login", {
       address: "https://www.twitch.tv/#access_token=as_owl",
     });
@@ -502,7 +508,14 @@ describe("a user who is here already", () => {
     await act(async () => {
       window.dispatchEvent(
         new CustomEvent(TWITCH_SIGN_IN_EVENT, {
-          detail: { status: "signedIn", login: "owl", environmentOverride: false },
+          detail: {
+            requestId,
+            accountId: "twitch-3",
+            outcome: "added",
+            status: "signedIn",
+            login: "owl",
+            environmentOverride: false,
+          },
         }),
       );
     });
