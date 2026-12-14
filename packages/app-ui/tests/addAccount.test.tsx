@@ -335,7 +335,7 @@ describe("the second step", () => {
     const held = new Promise<void>((resolve) => (begin = resolve));
     let deliver!: () => void;
     const delayed = new Promise<void>((resolve) => (deliver = resolve));
-    client.request = (async (method: "POST", path: string, body?: unknown) => {
+    client.request = (async (method: "POST" | "DELETE", path: string, body?: unknown) => {
       if (method === "POST") await held;
       const result = await request(method, path, body);
       if (method === "DELETE") await delayed;
