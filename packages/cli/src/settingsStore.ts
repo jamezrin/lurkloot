@@ -681,12 +681,12 @@ async function replaceConfig(
   const target = await realpath(configPath);
   const mode = (await stat(target)).mode & 0o777;
   const holdsSecret = notificationSecrets(notifications).length > 0;
-  const heldSecret = notificationSecrets(file.config.document.shared.notifications).length > 0;
-  const copyMode = holdsSecret || heldSecret ? mode & 0o700 : mode;
   const next = temporaryPath(target);
   const copy = temporaryPath(target);
   try {
-    if (keepCopy) await fileSystem.writeTempFile(copy, file.bytes, copyMode);
+    // Owner-only whatever it holds: a webhook in a comment or under a key
+    // written twice is not among the parsed settings.
+    if (keepCopy) await fileSystem.writeTempFile(copy, file.bytes, mode & 0o700);
     await fileSystem.writeTempFile(next, text, holdsSecret ? mode & 0o700 : mode);
     if (!(await holdsBytes(target, file.bytes))) {
       await removeTemporary(next, copy);
@@ -697,9 +697,7 @@ async function replaceConfig(
     await removeTemporary(next, copy);
     throw error;
   }
-  return keepCopy
-    ? { backup: await nameBackup(target, copy, copyMode, file.bytes, fileSystem) }
-    : {};
+  return keepCopy ? { backup: await nameBackup(target, copy, file.bytes, fileSystem) } : {};
 }
 
 function temporaryPath(target: string): string {
@@ -727,7 +725,6 @@ async function holdsBytes(path: string, bytes: Buffer): Promise<boolean> {
 async function nameBackup(
   configPath: string,
   copy: string,
-  mode: number,
   bytes: Buffer,
   fileSystem: SettingsStoreFileSystem,
 ): Promise<string> {
@@ -743,7 +740,7 @@ async function nameBackup(
       if (!taken.isFile() || !(await holdsBytes(path, bytes))) continue;
       // It may have been copied by hand, readable by others.
       const found = taken.mode & 0o777;
-      if ((found & mode) !== found) await chmod(path, found & mode);
+      if ((found & 0o700) !== found) await chmod(path, found & 0o700);
       await removeTemporary(copy);
       return path;
     }

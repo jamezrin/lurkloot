@@ -1226,34 +1226,48 @@ describe("converting the old layout", () => {
     expect(backupsIn(dir)).toEqual(["config.json.bak", "config.json.bak-2", "config.json.bak-3"]);
   });
 
-  it.skipIf(process.platform === "win32")(
-    "gives the backup the config's mode, and only the owner one with a webhook",
-    async () => {
-      const backup = join(dir, "config.json.bak");
-      const modes = () => [configPath, backup].map((path) => statSync(path).mode & 0o777);
-      chmodSync(configPath, 0o640);
-      await change(createAccountsConfigStore(configPath), KICK, disable);
-      expect(modes()).toEqual([0o640, 0o640]);
-
-      const secret = OLD.replace(
+  // The second and third hold a webhook that the parsed settings do not show.
+  it.skipIf(process.platform === "win32").each([
+    ["no webhook", OLD],
+    [
+      "a webhook under a key written twice",
+      OLD.replace(
+        '"offlineRetryLimit": 7',
+        `"notifications": { "discord": { "webhookUrl": "${WEBHOOK}" } },
+    "notifications": {}`,
+      ),
+    ],
+    ["a webhook in a comment", `// ${WEBHOOK}\n${OLD}`],
+    [
+      "a webhook in its settings",
+      OLD.replace(
         '"offlineRetryLimit": 7',
         `"notifications": { "discord": { "webhookUrl": "${WEBHOOK}" } }`,
-      );
-      for (const copied of [false, true]) {
-        rmSync(backup);
-        // A copy made by hand, which others can read.
-        if (copied) writeFileSync(backup, secret, { encoding: "utf8", mode: 0o644 });
-        writeFileSync(configPath, secret, "utf8");
-        chmodSync(configPath, 0o644);
-        // Also when the same save removes the secret from the config.
-        await change(createAccountsConfigStore(configPath), KICK, (settings) => {
-          disable(settings);
-          settings.notifications.discord.webhookUrl = "";
-        });
-        expect(modes()).toEqual([0o644, 0o600]);
+      ),
+    ],
+  ])("gives only the owner the backup of a config with %s", async (_label, text) => {
+    const backup = join(dir, "config.json.bak");
+    const modeOf = (path: string) => statSync(path).mode & 0o777;
+    for (const copied of [false, true]) {
+      rmSync(backup, { force: true });
+      // A copy made by hand, which others can read.
+      if (copied) {
+        writeFileSync(backup, text, "utf8");
+        chmodSync(backup, 0o644);
       }
-    },
-  );
+      writeFileSync(configPath, text, "utf8");
+      chmodSync(configPath, 0o640);
+      // Also when the same save removes the webhook from the config.
+      await change(createAccountsConfigStore(configPath), KICK, (settings) => {
+        disable(settings);
+        settings.notifications.discord.webhookUrl = "";
+      });
+      expect(backupsIn(dir)).toEqual(["config.json.bak"]);
+      expect(modeOf(backup)).toBe(0o600);
+      // The config itself keeps its mode.
+      expect(modeOf(configPath)).toBe(0o640);
+    }
+  });
 
   it("keeps the last settings when a moved key comes back by hand, and refuses to save", async () => {
     const onUnreadable = vi.fn();

@@ -189,7 +189,7 @@ They apply to the accounts `twitch` and `kick`, and any other account has the de
 moves to the new layout when `serve`, `config import` or `auth remove` has to change one account's
 settings. A change of a shared setting does not move it, and `run` never writes the file. The file as it
 was is kept as `config.json.bak` beside it, or as `config.json.bak-2` and so on if that name is
-taken, and the log says where.
+taken, and the log says where. Only your user can read it, as it may hold a webhook URL.
 
 `config import`, `auth remove` and your editor can change the file while `serve` runs. A save changes
 only the settings it is about, and starts over when the file changed in the meantime. If the file

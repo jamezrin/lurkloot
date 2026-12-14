@@ -839,8 +839,9 @@ A file in the old layout keeps it until a write needs the other one, because an 
 or the set of entries changes. That write moves the per-account keys from `settings` to the entries
 `twitch` and `kick` and keeps the file as it was, byte for byte, as `config.json.bak`, or as
 `config.json.bak-2` and so on when something else has the name. The copy is on disk before the config is
-replaced, and gets its name after, so a conversion that fails or starts over leaves no backup. The
-writer logs where the copy is. Three
+replaced, and gets its name after, so a conversion that fails or starts over leaves no backup. Only the
+owner can read it, whatever it holds: a webhook in a comment or under a key written twice is not among
+the parsed settings. The writer logs where the copy is. Three
 rules hold for every write: the edited text is parsed back and must give exactly the wanted document,
 entries of unknown accounts included; an entry that does not change keeps its text; and a key written
 twice counts as its last value, as it does for the parser. The text edits are in
