@@ -330,14 +330,18 @@ describe("runLoop with the environment's webhook", () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(["nightowl_alt", undefined])(
-    "names the checked user in CLI and Discord alerts when known (%s)",
-    async (login) => {
+  it.each([
+    ["nightowl_alt", "42"],
+    ["nightowl_alt", undefined],
+    [undefined, "42"],
+  ])(
+    "names the checked user in CLI and Discord alerts when known (%s, %s)",
+    async (login, accountId) => {
       const transport = idleTransport();
       transport.adapters.kick.checkAuthHealth = async () => ({
         status: "healthy",
         checkedAt: new Date().toISOString(),
-        accountId: "42",
+        accountId,
         login,
       });
       transport.adapters.kick.claimChallenges = async () => [
@@ -363,6 +367,7 @@ describe("runLoop with the environment's webhook", () => {
         "kick/notify",
       );
       expect(posts).toHaveLength(1);
+      if (login) expect(info).toHaveBeenCalledWith(`kick is signed in as ${login}`, "run");
       if (login) expect(posts[0]).toContain("nightowl\\\\_alt");
       else expect(posts[0]).not.toContain("-#");
     },
