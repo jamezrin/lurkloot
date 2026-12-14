@@ -1840,6 +1840,7 @@ export function PopupFrame({
       counts: railCounts,
       sourceOrder,
       liveSource,
+      twitchExtensions: settings.twitchExtensions,
       presentation: automationPresentationByPlatform,
       version: adapter.version,
       onViewChange: changeView,
@@ -1934,6 +1935,7 @@ export function PopupFrame({
               changeView("games");
             }}
             version={adapter.version}
+            hostSettingsGroups={windowFrame?.settingsGroups}
             focusGroupId={
               preview && variantShowsPopup(initialVariant) && initialVariant.view === "settings"
                 ? "general.drops"
@@ -1991,6 +1993,7 @@ export function PopupFrame({
             key={platform}
             platform={platform}
             streamers={screenshotWatchlist}
+            blockedChannels={settings.platform[platform].excludedChannels}
             cards={combinedWatchlistPage}
             watchOrder={settings.platform[platform].watchSourcePriority}
             onChangeOrder={() => changeView("settings", `${platform}.watchSourcePriority`)}

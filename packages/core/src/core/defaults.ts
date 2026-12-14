@@ -12,6 +12,7 @@ import { isRecord } from "@lurkloot/shared/records";
 import { currentReasonCode } from "@lurkloot/shared/events";
 import { normalizeWatchStreakState } from "./watchStreaks";
 import { normalizeRemovedCampaigns } from "./removedCampaigns";
+import { normalizeObtainedRewardTimes } from "./obtainedRewards";
 import { normalizeStoredCampaigns } from "./storedCampaigns";
 
 const AUTH_STATUSES = new Set<PlatformAuthStatus>([
@@ -162,6 +163,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
       : undefined;
   const watchStreaks = normalizeStoredWatchStreaks(stored?.watchStreaks);
   const removedCampaigns = normalizeRemovedCampaigns(stored?.removedCampaigns);
+  const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
   return {
     ...DEFAULT_STATE,
     ...operationalState,
@@ -181,6 +183,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     ...(criticalHealth ? { criticalHealth } : {}),
     ...(watchStreaks ? { watchStreaks } : { watchStreaks: undefined }),
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
+    ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
   };
 }
 

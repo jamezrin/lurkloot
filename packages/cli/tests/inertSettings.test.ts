@@ -122,6 +122,7 @@ const BACKING: Record<string, Backing> = {
   priorityMode: engine("scheduler campaign order"),
   idleWatchlistFallbackOnly: engine("watch source priority migration input"),
   preferKnownChannels: engine("scheduler channel order"),
+  completedByRewardFilter: engine("app UI Completed list"),
   offlineRetryLimit: engine("scheduler offline rotation"),
   pollIntervalMinutes: engine("cadence jobs"),
   postClaimHandoff: { feature: "postClaimHandoff", platforms: ["twitch", "kick"] },

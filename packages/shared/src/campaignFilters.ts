@@ -1,5 +1,9 @@
 import { campaignPassesCategoryFilter } from "./categories";
-import { evaluateCampaignFarming } from "./campaignFarming";
+import {
+  evaluateCampaignFarming,
+  farmingRewardFilter,
+  rewardsInFarmingScope,
+} from "./campaignFarming";
 import type {
   CampaignFilterKey,
   DropCampaign,
@@ -41,6 +45,57 @@ export function isCampaignFinished(campaign: DropCampaign): boolean {
   // non-farmable, so this cannot hide a farmable campaign.
   if (campaign.eligibility === "completed") return true;
   return campaign.rewards.length > 0 && campaign.rewards.every(isRewardObtained);
+}
+
+// Permanent removal depends on the real lifecycle, independent of display settings.
+export function isCampaignOver(campaign: DropCampaign): boolean {
+  return isCampaignFinished(campaign) || isCampaignExpired(campaign);
+}
+
+// Whether every reward the campaign's Rewards to farm choices cover (its
+// farming scope, preconditions included) is obtained, and there is at least
+// one. A campaign none of whose rewards match the choices has nothing obtained
+// on their account, so it is not done by them.
+function areFarmedRewardsObtained(campaign: DropCampaign, settings: EngineSettings): boolean {
+  const scope = rewardsInFarmingScope(campaign, farmingRewardFilter(campaign, settings));
+  return scope.length > 0 && scope.every(isRewardObtained);
+}
+
+// isCampaignFinished as the popup lists it: with completedByRewardFilter on, a
+// campaign is also finished once the rewards the user farms are all obtained.
+// Display only. It never makes a farmable campaign finished: a campaign with
+// every reward in its farming scope obtained has nothing for the engine to
+// farm (evaluateCampaignFarming rejects it), so campaignSection's queue
+// invariant holds.
+export function isCampaignFinishedForDisplay(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+): boolean {
+  if (isCampaignFinished(campaign)) return true;
+  return settings.completedByRewardFilter && areFarmedRewardsObtained(campaign, settings);
+}
+
+// When Lurkloot saw the campaign finished as the Completed list shows it: the
+// latest obtainedAt among the rewards that finish it. Those are all of its
+// rewards, or with completedByRewardFilter the ones its Rewards to farm choices
+// cover. Undefined when it is not finished that way, or when one of them has no
+// time yet: obtained since the engine last stored the campaigns (a subscription
+// mark the popup shows at once), so it finished just now.
+export function campaignCompletedAt(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+): string | undefined {
+  const rewards = isCampaignFinished(campaign)
+    ? campaign.rewards.filter(isRewardObtained)
+    : settings.completedByRewardFilter && areFarmedRewardsObtained(campaign, settings)
+      ? rewardsInFarmingScope(campaign, farmingRewardFilter(campaign, settings))
+      : [];
+  let latest: string | undefined;
+  for (const { obtainedAt } of rewards) {
+    if (!obtainedAt || Number.isNaN(Date.parse(obtainedAt))) return undefined;
+    if (!latest || Date.parse(obtainedAt) > Date.parse(latest)) latest = obtainedAt;
+  }
+  return latest;
 }
 
 // Whether the campaign is upcoming — not yet started, nothing earnable now. The
@@ -145,7 +200,7 @@ export function campaignFarmable(campaign: DropCampaign, settings: EngineSetting
 export type CampaignSection = "queue" | "skipped" | "upcoming" | "completed" | "expired";
 
 export function campaignSection(campaign: DropCampaign, settings: EngineSettings): CampaignSection {
-  if (isCampaignFinished(campaign)) return "completed";
+  if (isCampaignFinishedForDisplay(campaign, settings)) return "completed";
   if (isCampaignExpired(campaign)) return "expired";
   if (isCampaignUpcoming(campaign)) return "upcoming";
   return evaluateCampaignFarming(campaign, settings).farmable ? "queue" : "skipped";

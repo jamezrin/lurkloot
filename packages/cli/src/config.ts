@@ -143,6 +143,9 @@ export function defaultConfigJsonc(): string {
       // Prefer a Watchlist or followed channel over a bigger anonymous one
       // when picking who to farm a campaign on.
       "preferKnownChannels": ${json(defaults.preferKnownChannels)},
+      // The app's Completed list: also list a campaign once every reward the
+      // Rewards to farm choices cover is claimed. Display only.
+      "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
       // Skip rewards that cannot finish before their earliest valid deadline.
       "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},
       // 0 uses exact feasibility; 1-60 adds a safety buffer.
@@ -236,6 +239,7 @@ export function defaultConfigJsonc(): string {
       "autoClaim": ${json(defaults.autoClaim)},
       "priorityMode": ${json(defaults.priorityMode)},
       "preferKnownChannels": ${json(defaults.preferKnownChannels)},
+      "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
       "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},
       "deadlineSafetyMarginMinutes": ${json(defaults.deadlineSafetyMarginMinutes)},
 

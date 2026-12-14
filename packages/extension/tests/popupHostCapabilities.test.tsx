@@ -14,6 +14,7 @@ import {
 import type { WatchSourceId } from "@lurkloot/shared/models";
 import { HostCapabilitiesContext } from "../../ui/src/hostCapabilities";
 import { WatchSourcePriority } from "../../ui/src/watchSourcePriority";
+import { withTwitchExtensionsOn } from "./helpers/demoExtensions";
 
 // These tests drive Fortnite as a second provider, so it is un-retired here.
 // twitchExtensionRetirement.test.ts covers the retirement itself.
@@ -71,7 +72,7 @@ async function mountPopup(
 ): Promise<HTMLElement> {
   document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const demo = createDemoPopupAdapter();
+  const demo = withTwitchExtensionsOn(createDemoPopupAdapter());
   const adapter: PopupAdapter = {
     ...demo,
     getMessage: (key) => `[${key}]`,

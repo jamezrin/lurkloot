@@ -14,6 +14,7 @@ import {
   type TabRegistry,
 } from "../core/tabRegistry";
 import { dropRemovedCampaigns } from "../core/removedCampaigns";
+import { stampObtainedRewards } from "../core/obtainedRewards";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "../core/heartbeatCadence";
 import { mergePlatformState, schedulerStateEquivalent } from "./platformState";
 
@@ -226,6 +227,11 @@ export interface StateTransactionPorts<S extends EngineSettings> {
   tabRegistry: TabRegistry;
 }
 
+// Count absent timestamps against the campaigns that will actually be stored.
+function prepareCampaigns(latest: SchedulerState, next: SchedulerState): SchedulerState {
+  return stampObtainedRewards(latest, dropRemovedCampaigns(next));
+}
+
 export function createStateTransaction<S extends EngineSettings>(ports: StateTransactionPorts<S>) {
   const tracker = ports.lockTracker;
   const chains: Record<Exclude<TransactionLock, "heartbeat">, Promise<unknown>> = {
@@ -420,7 +426,8 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
       const latest = await ports.loadState();
       if (isStale(guard)) return { status: "stale" };
       const changed = mutate(latest);
-      const next = changed && dropRemovedCampaigns(changed);
+      // Both commit paths also carry forward when each reward was obtained.
+      const next = changed && prepareCampaigns(latest, changed);
       if (
         next === undefined
         || (!options.writeEquivalent && schedulerStateEquivalent(latest, next))
@@ -513,7 +520,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
           }
           return { status: "stale" };
         }
-        const merged = dropRemovedCampaigns(mergePlatformState(latest, mergeSource, platform));
+        const merged = prepareCampaigns(latest, mergePlatformState(latest, mergeSource, platform));
         // A tick that decided nothing still restamps lastTickAt, so an
         // unguarded write churns storage every poll interval forever. The
         // disabled platform is the clearest case: its tick reaches the

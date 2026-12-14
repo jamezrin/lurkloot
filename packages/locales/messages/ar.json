@@ -441,7 +441,7 @@
     "message": "إضافات Twitch"
   },
   "tourExtensionsBody": {
-    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل كل إضافة لتُفارَم هذه المكافآت أيضًا."
+    "message": "تمنح بعض الألعاب مكافآت عبر إضافات Twitch، مثل NoPixel. فعّل المزوّدين من الإعدادات → إضافات Twitch. لا يبقى في الشريط الجانبي إلا ما فعّلته منها."
   },
   "tourKickProgressTitle": {
     "message": "مستواك في Kick"
@@ -629,6 +629,12 @@
   "watchToGo": {
     "message": "$1 متبقية للمشاهدة"
   },
+  "estimatedCompletion": {
+    "message": "اكتمال متوقع $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "الوقت الذي ينفد فيه وقت المشاهدة المتبقي إذا استمرت المشاهدة دون توقف. يتحدّث في كل مرة يتغير فيها وقت المشاهدة المتبقي."
+  },
   "left": {
     "message": "المتبقي"
   },
@@ -803,6 +809,12 @@
   "preferKnownChannelsDescription": {
     "message": "عند توفر drop على عدة قنوات، يتم اختيار قناة تتابعها أو مدرجة في قائمة المشاهدة بدلاً من قناة غير معروفة."
   },
+  "completedByRewardFilterTitle": {
+    "message": "إنهاء الحملات حسب المكافآت للفارم"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "تُدرَج الحملة ضمن المكتملة بمجرد حصولك على كل المكافآت التي تتضمنها اختياراتك في المكافآت للفارم، حتى لو كانت فيها مكافآت أخرى لا تقوم بفارمها. الفارم لا يتأثر."
+  },
   "farmingTabsDescription": {
     "message": "عناصر التحكم لفارم تبويبات الفيديو. تُعطّل عناصر التحكم الخاصة بالتبويب أثناء وضع منخفض الموارد بدون تبويب."
   },
@@ -885,10 +897,10 @@
     "message": "إعدادات متقدمة والتوافق"
   },
   "twitchSectionDescription": {
-    "message": "أولوية المصادر ونقاط القناة والفئات والقنوات المستبعدة وتوافق Twitch."
+    "message": "أولوية المصادر ونقاط القناة والفئات والقنوات المحظورة وتوافق Twitch."
   },
   "kickSectionDescription": {
-    "message": "أولوية المصادر والتحديات اليومية والفئات والقنوات المستبعدة وتوافق Kick."
+    "message": "أولوية المصادر والتحديات اليومية والفئات والقنوات المحظورة وتوافق Kick."
   },
   "twitchAdvancedDescription": {
     "message": "توفّر الحملات، إضافة إلى وسائل نقل النبض والمخزون التي يستخدمها Lurkloot. لا تغيّرها إلا إذا توقف Twitch عن العمل."
@@ -1062,16 +1074,16 @@
     "message": "استلم مكافأة تحدي Kick اليومي بمجرد تحقيق هدف وقت المشاهدة."
   },
   "settingsGroupExcludedChannels": {
-    "message": "القنوات المستبعدة"
+    "message": "القنوات المحظورة"
   },
   "excludedChannelsTitle": {
-    "message": "قنوات Drops المستبعدة"
+    "message": "القنوات المحظورة"
   },
   "excludedChannelsDescription": {
-    "message": "سيتخطى فارم الحملات هؤلاء الباثين."
+    "message": "لا يشاهد Lurkloot أبدًا هذه القنوات، سواء من أجل Drops أو لأي سبب آخر، لذلك لا تحصل على أي من مشاهدتك. ولا يزال البث الذي تفتحه بنفسك يعمل."
   },
   "excludedChannelsEmpty": {
-    "message": "لا توجد قنوات Drops مستبعدة."
+    "message": "لا توجد قنوات محظورة."
   },
   "settingsGroupCategories": {
     "message": "الفئات"
@@ -1746,7 +1758,7 @@
     "message": "لم تعد الحملة مؤهلة"
   },
   "activityReasonChannelExcluded": {
-    "message": "القناة مستبعدة"
+    "message": "القناة محظورة"
   },
   "activityReasonChannelOffline": {
     "message": "أصبحت القناة غير متصلة"
@@ -2378,6 +2390,12 @@
   "watchlistOrderHint": {
     "message": "تُشاهَد أول قناة تبث مباشرة"
   },
+  "blockedChannel": {
+    "message": "محظورة"
+  },
+  "blockedChannelHint": {
+    "message": "ضمن قنواتك المحظورة، لذلك لا يشاهدها Lurkloot أبدًا."
+  },
   "watchlistStreakToggle": {
     "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"
   },
@@ -2431,6 +2449,24 @@
   },
   "watchStreaksAddChannels": {
     "message": "إضافة قنوات"
+  },
+  "watchStreaksFollowedOnly": {
+    "message": "القنوات التي تتابعها فقط"
+  },
+  "watchStreaksSort": {
+    "message": "ترتيب السلاسل"
+  },
+  "watchStreaksSortDue": {
+    "message": "في الانتظار أولاً"
+  },
+  "watchStreaksSortCount": {
+    "message": "أعلى سلسلة"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "لا تتابع أيًّا من هذه القنوات."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "لا يستطيع Lurkloot معرفة ما إذا كنت تتابع بعض هذه القنوات، لذلك تم إخفاؤها. ألغِ تحديد «القنوات التي تتابعها فقط» لعرضها."
   },
   "watchStreakCount": {
     "message": "سلسلة Twitch: $1"
@@ -2812,6 +2848,126 @@
   },
   "appTokenSubmit": {
     "message": "متابعة"
+  },
+  "appSignInTitle": {
+    "message": "تسجيل الدخول إلى Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "أدخل كلمة المرور الخاصة بهذا Lurkloot. يبقى هذا المتصفح مسجَّل الدخول حتى تسجّل الخروج."
+  },
+  "appPasswordLabel": {
+    "message": "كلمة المرور"
+  },
+  "appSignInSubmit": {
+    "message": "سجّل الدخول"
+  },
+  "appSignInWrongPassword": {
+    "message": "كلمة المرور غير صحيحة."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "محاولات كثيرة بكلمات مرور خاطئة. حاول مجددًا بعد $1 ثانية."
+  },
+  "appSignInUseToken": {
+    "message": "استخدم رمز الوصول بدلًا من ذلك"
+  },
+  "appSignInUsePassword": {
+    "message": "سجّل الدخول بكلمة المرور"
+  },
+  "appSetupTitle": {
+    "message": "إنشاء كلمة مرور"
+  },
+  "appSetupBody": {
+    "message": "الصق رمز الوصول مرة واحدة (LURKLOOT_SERVE_TOKEN في ملف .env) واختر كلمة مرور. بعد ذلك تطلب هذه الصفحة كلمة المرور، ويبقى هذا المتصفح مسجَّل الدخول."
+  },
+  "appNewPasswordLabel": {
+    "message": "كلمة المرور الجديدة"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "أعد كتابة كلمة المرور"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "كلمة المرور الحالية"
+  },
+  "appPasswordLength": {
+    "message": "استخدم من $1 إلى $2 حرفًا."
+  },
+  "appPasswordMismatch": {
+    "message": "كلمتا المرور غير متطابقتين."
+  },
+  "appSetupSubmit": {
+    "message": "إنشاء كلمة المرور"
+  },
+  "appWebSignInTitle": {
+    "message": "تسجيل الدخول إلى هذه الصفحة"
+  },
+  "appChangePasswordSubmit": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appPasswordChanged": {
+    "message": "تم تغيير كلمة المرور. تم تسجيل خروج كل المتصفحات الأخرى."
+  },
+  "appPasswordCreated": {
+    "message": "تم إنشاء كلمة المرور. من الآن فصاعدًا، سجّل الدخول بها."
+  },
+  "appWebSignOut": {
+    "message": "تسجيل الخروج"
+  },
+  "appChooseTitle": {
+    "message": "كيف تريد تسجيل الدخول؟"
+  },
+  "appChooseBody": {
+    "message": "اختر مرة واحدة لهذا Lurkloot. يمكنك تغيير ذلك لاحقًا في الإعدادات."
+  },
+  "appChoosePassword": {
+    "message": "إنشاء كلمة مرور لتسجيل الدخول"
+  },
+  "appChoosePasswordHint": {
+    "message": "الصق رمز الوصول مرة واحدة، ثم سجّل الدخول بكلمة مرور. يبقى كل متصفح مسجَّل الدخول حتى يسجّل الخروج."
+  },
+  "appChooseToken": {
+    "message": "استخدام رمز الوصول لتسجيل الدخول"
+  },
+  "appChooseTokenHint": {
+    "message": "الصق رمز الوصول في كل تبويب جديد، كما كان من قبل."
+  },
+  "appSignInSettingsDescription": {
+    "message": "كيفية دخول المتصفحات إلى هذه الصفحة. رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env، يعمل دائمًا أيضًا."
+  },
+  "appSignInMethodTitle": {
+    "message": "طريقة تسجيل الدخول"
+  },
+  "appSignInMethodDescription": {
+    "message": "مع كلمة المرور، يسجّل كل متصفح الدخول مرة واحدة ويبقى مسجَّل الدخول. مع رمز الوصول، يطلبه كل تبويب جديد."
+  },
+  "appSignInMethodPassword": {
+    "message": "كلمة المرور"
+  },
+  "appSignInMethodToken": {
+    "message": "رمز الوصول"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "اختر كلمة مرور. يبقى هذا المتصفح مسجَّل الدخول، وتسجّل المتصفحات الأخرى الدخول بها مرة واحدة."
+  },
+  "appSwitchToTokenBody": {
+    "message": "سيؤدي هذا إلى حذف كلمة المرور وتسجيل خروج كل المتصفحات. ستطلب الصفحة بعد ذلك رمز الوصول، أي LURKLOOT_SERVE_TOKEN في ملف .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "التبديل إلى رمز الوصول"
+  },
+  "appSignInCancel": {
+    "message": "إلغاء"
+  },
+  "appChangePasswordTitle": {
+    "message": "تغيير كلمة المرور"
+  },
+  "appChangePasswordDescription": {
+    "message": "تغييرها يسجّل خروج كل المتصفحات الأخرى. مسجَّل الدخول برمز الوصول؟ اترك حقل كلمة المرور الحالية فارغًا."
+  },
+  "appSignOutTitle": {
+    "message": "تسجيل الخروج من هذا المتصفح"
+  },
+  "appSignOutDescription": {
+    "message": "ستطلب الصفحة كلمة المرور أو رمز الوصول مرة أخرى."
   },
   "watchPauseTitle": {
     "message": "إيقاف المشاهدة اليومي"
