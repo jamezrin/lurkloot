@@ -1,17 +1,52 @@
 ---
 title: Farm on more than one account
-description: Use one browser profile per account to farm several Twitch or Kick accounts at the same time.
+description: Add Twitch and Kick accounts in the desktop app, CLI or Docker, or set up separate browser profiles for the extension.
 sidebar:
   order: 1
 support:
   extension: "yes"
   cli: "yes"
-  note: In the CLI, run one copy per account, each with its own data folder. The desktop app farms one account per platform.
+  note: Use a browser profile for each extra account in the extension. The desktop app and CLI farm several accounts together.
 ---
 
-Lurkloot farms whichever Twitch and Kick accounts are signed in to the browser it runs in. To farm a second account, give it a browser profile of its own.
+The desktop app and CLI can farm several Twitch and Kick accounts at once. In the extension, each browser profile can farm one Twitch account and one Kick account.
 
-## Set up a second account
+Twitch and Kick can see when accounts share a connection and may take action against them. Lurkloot does nothing to hide this.
+
+## In the desktop app
+
+These steps also work in the [CLI web app](/guide/headless/app).
+
+1. Click your username at the top of the sidebar and choose **Add account**. If this is your first account, choose **Add an account**.
+2. Pick Twitch or Kick. Choose **Start with the defaults** or copy settings from another account on that platform. Later changes to one account do not affect the copy.
+3. Sign in as the other user. If your browser signs in as the first user automatically, open the sign-in link in a private window. Signing in as a user you already added renews that sign-in.
+
+Choose a username in the sidebar menu to see that account’s drops, Watchlist and activity. The others keep farming. Choose **Manage accounts** to [pause, renew or remove an account](/guide/headless/app#manage-accounts).
+
+## In the CLI
+
+Run the sign-in command again for each new user in the same data folder. For example, to add a second Twitch account and check its ID, run
+
+```bash
+lurkloot auth twitch browser-login
+lurkloot auth status
+```
+
+For Kick, use `lurkloot auth kick device-login`. One `lurkloot run` or `lurkloot serve` farms all enabled accounts. With [Docker](/guide/headless/docker#more-than-one-account), keep them in the same container.
+
+Use the IDs from `auth status` in [your settings file](/guide/headless/config#settings-for-each-account). For example, these two accounts have separate Watchlists and share a five-minute polling interval.
+
+```jsonc title="config.json"
+{
+  "settings": { "pollIntervalMinutes": 5 },
+  "accounts": {
+    "twitch": { "watchlistChannels": ["firstchannel"] },
+    "twitch-2": { "watchlistChannels": ["secondchannel"] }
+  }
+}
+```
+
+## In the extension
 
 1. Create a new browser profile. In Chrome, click your profile picture in the top-right corner, then **Add**. Edge, Brave and the other Chromium browsers have the same option in their profile menu.
 2. In the new profile, [install Lurkloot](/guide/getting-started/install) again.
@@ -20,16 +55,8 @@ Lurkloot farms whichever Twitch and Kick accounts are signed in to the browser i
 
 Repeat for each extra account. Keep a window from each profile open, or that profile stops farming.
 
-## Things to know
+### What each profile keeps
 
 - Each profile has its own settings, queue and Activity. There is no single view across them.
 - To copy your settings from one profile to another, use **Export settings** in one profile and import the file in the other. The file never contains your Twitch or Kick login.
 - Every profile that is farming plays by the same rules as the first one, including muted tabs that open when a stream must actually play.
-
-## In the desktop app
-
-The desktop app farms one Twitch and one Kick account, and only one copy of it runs at a time. For more accounts, add the extension in a browser profile for each, or run the CLI.
-
-## In the CLI
-
-Run one CLI per account. Give each its own folder for `config.json` and its sign-in, or with Docker, its own container and data volume. See [Run the CLI with Docker](/guide/headless/docker).

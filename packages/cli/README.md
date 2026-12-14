@@ -1049,6 +1049,14 @@ LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" \
   lurkloot serve --port 0 --ready-json --exit-with-stdin
 ```
 
+## Farming several accounts
+
+One `run` or `serve` process farms all enabled accounts. Repeat the sign-in command as a
+different user to add one. In Docker, reuse the same volume and container. Use
+`lurkloot auth status` to find IDs for `--account` and the `accounts` section of the config.
+Twitch and Kick can see accounts sharing a connection and may take action against them.
+See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multiple-accounts).
+
 ## Discord notifications
 
 The CLI has no desktop notifications, but it can post the alerts that

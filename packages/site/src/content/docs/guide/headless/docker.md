@@ -85,4 +85,13 @@ Tags without the `v`, such as `1.25.0`, `1.25` and `1`, stop at version 1.25. If
 
 ## More than one account
 
-Run one container per account, each with its own data folder (and its own port, for `serve`).
+Keep one container, one port and the same `/data` folder. Choose **Add account** in the [web app](/guide/accounts/multiple-accounts#in-the-desktop-app), or run the sign-in command again as a different user. For example, with Compose, run
+
+```bash
+docker compose run --rm lurkloot auth twitch browser-login
+docker compose run --rm lurkloot auth status
+```
+
+For Kick, replace `auth twitch browser-login` with `auth kick device-login`. Without Compose, repeat the [sign-in command above](#without-the-web-app) with the same volume. The running container picks up the new account.
+
+All accounts share the connection. Twitch and Kick can see this and may take action against the accounts.

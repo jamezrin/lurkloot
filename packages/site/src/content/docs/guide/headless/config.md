@@ -16,7 +16,7 @@ Check a hand-edited file with `lurkloot validate-config`. It prints the settings
 
 ## Settings for each account
 
-Your Twitch account and your Kick account each have their own settings, under `accounts`. What applies to every account goes under `settings`. This is a complete `config.json`: it checks campaigns every 5 minutes, keeps one channel on the Twitch Watchlist and does not farm Kick.
+Each account has an entry under `accounts`, including [additional accounts on the same platform](/guide/accounts/multiple-accounts#in-the-cli). What applies to every account goes under `settings`. This is a complete `config.json`: it checks campaigns every 5 minutes, keeps one channel on the Twitch Watchlist and does not farm Kick.
 
 ```jsonc title="config.json"
 {
@@ -36,7 +36,7 @@ Your Twitch account and your Kick account each have their own settings, under `a
 }
 ```
 
-`twitch` and `kick` are the accounts' ids, which `lurkloot auth status` lists. Anything you leave out uses its default.
+Run `lurkloot auth status` to find the IDs. The first accounts are `twitch` and `kick`, followed by `twitch-2`, `kick-2` and so on. Adding an entry to the file does not sign in an account. Anything you leave out uses its default.
 
 These go under `settings`. Everything else belongs to an account:
 
@@ -50,7 +50,7 @@ These go under `settings`. Everything else belongs to an account:
 
 ## An older file
 
-If your `config.json` is from an older version, you do not need to change it. It has no `accounts`: each platform's settings are under `platform` instead, and the rest apply to both accounts.
+If your `config.json` is from an older version, you do not need to change it. It has no `accounts`: each platform's settings are under `platform` instead, and the account settings apply to `twitch` and `kick`. Additional accounts start with defaults.
 
 ```jsonc title="config.json"
 {
