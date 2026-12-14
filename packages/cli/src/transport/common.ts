@@ -27,7 +27,7 @@ import type { TwitchIntegrity, TwitchIntegrityRequest } from "@lurkloot/core/twi
 
 export interface CliTwitchIntegrity {
   current(): TwitchIntegrity | undefined;
-  ensure(request?: TwitchIntegrityRequest): Promise<boolean>;
+  ensure(request?: TwitchIntegrityRequest, onWarning?: (message: string) => void): Promise<boolean>;
 }
 
 // A built set of platform adapters plus a teardown hook (e.g. to stop the
@@ -143,7 +143,10 @@ export function createCliAdapters(
       platform === "twitch"
         ? new TwitchAdapter(
             deps.twitchFetcher(creds),
-            (request) => twitchIntegrity?.ensure(request) ?? Promise.resolve(false),
+            (request) =>
+              twitchIntegrity?.ensure(request, (message) =>
+                emit?.({ category: "diagnostic", level: "warn", platform: "twitch", message }),
+              ) ?? Promise.resolve(false),
             {
               ...identity,
               ...(twitchIntegrity ? { currentIntegrity: () => twitchIntegrity.current() } : {}),
