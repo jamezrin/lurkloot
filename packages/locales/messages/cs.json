@@ -882,10 +882,10 @@
     "message": "Pokročilé a kompatibilita"
   },
   "twitchSectionDescription": {
-    "message": "Priorita zdrojů sledování, channel points, kategorie, vyloučené kanály a kompatibilita Twitch."
+    "message": "Priorita zdrojů sledování, channel points, kategorie, blokované kanály a kompatibilita Twitch."
   },
   "kickSectionDescription": {
-    "message": "Priorita zdrojů sledování, denní výzvy, kategorie, vyloučené kanály a kompatibilita Kick."
+    "message": "Priorita zdrojů sledování, denní výzvy, kategorie, blokované kanály a kompatibilita Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Dostupnost kampaní a transporty heartbeat a inventáře, které Lurkloot používá. Měňte jen když Twitch přestane fungovat."
@@ -1059,16 +1059,16 @@
     "message": "Vyzvedne odměnu z denní výzvy Kick po splnění cíle doby sledování."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Vyloučené kanály"
+    "message": "Blokované kanály"
   },
   "excludedChannelsTitle": {
-    "message": "Vyloučené kanály pro drops"
+    "message": "Blokované kanály"
   },
   "excludedChannelsDescription": {
-    "message": "Farmení kampaní tyto streamery přeskočí."
+    "message": "Lurkloot tyto kanály nikdy nesleduje, ani kvůli dropům, ani kvůli čemukoli jinému, takže z vašeho sledování nedostávají nic. Stream, který otevřete sami, se přehraje."
   },
   "excludedChannelsEmpty": {
-    "message": "Žádné vyloučené kanály pro drops."
+    "message": "Žádné blokované kanály."
   },
   "settingsGroupCategories": {
     "message": "Kategorie"
@@ -1731,7 +1731,7 @@
     "message": "kampaň už není způsobilá"
   },
   "activityReasonChannelExcluded": {
-    "message": "kanál je vyloučený"
+    "message": "kanál je blokovaný"
   },
   "activityReasonChannelOffline": {
     "message": "kanál šel offline"
@@ -2362,6 +2362,12 @@
   },
   "watchlistOrderHint": {
     "message": "sleduje se první live kanál"
+  },
+  "blockedChannel": {
+    "message": "Blokovaný"
+  },
+  "blockedChannelHint": {
+    "message": "V blokovaných kanálech, takže ho Lurkloot nikdy nesleduje."
   },
   "watchlistStreakToggle": {
     "message": "Udržovat sérii sledování na kanálu $1"

@@ -882,10 +882,10 @@
     "message": "고급 및 호환성"
   },
   "twitchSectionDescription": {
-    "message": "시청 소스 우선순위, 채널 포인트, 카테고리, 제외 채널, Twitch 호환성."
+    "message": "시청 소스 우선순위, 채널 포인트, 카테고리, 차단된 채널, Twitch 호환성."
   },
   "kickSectionDescription": {
-    "message": "시청 소스 우선순위, 일일 챌린지, 카테고리, 제외 채널, Kick 호환성."
+    "message": "시청 소스 우선순위, 일일 챌린지, 카테고리, 차단된 채널, Kick 호환성."
   },
   "twitchAdvancedDescription": {
     "message": "캠페인 가용성과 Lurkloot가 사용하는 heartbeat 및 인벤토리 전송. Twitch가 동작하지 않을 때만 변경하세요."
@@ -1059,16 +1059,16 @@
     "message": "Kick 일일 챌린지의 시청 시간 목표를 달성하면 보상을 수령합니다."
   },
   "settingsGroupExcludedChannels": {
-    "message": "제외 채널"
+    "message": "차단된 채널"
   },
   "excludedChannelsTitle": {
-    "message": "제외된 드롭 채널"
+    "message": "차단된 채널"
   },
   "excludedChannelsDescription": {
-    "message": "캠페인 파밍 시 이 스트리머는 건너뜁니다."
+    "message": "Lurkloot은 드롭이든 다른 용도든 이 채널들을 절대 시청하지 않으므로, 여러분의 시청 기록에 전혀 반영되지 않습니다. 직접 여는 스트림은 그대로 재생됩니다."
   },
   "excludedChannelsEmpty": {
-    "message": "제외된 드롭 채널이 없습니다."
+    "message": "차단된 채널이 없습니다."
   },
   "settingsGroupCategories": {
     "message": "카테고리"
@@ -1731,7 +1731,7 @@
     "message": "캠페인 자격 없음"
   },
   "activityReasonChannelExcluded": {
-    "message": "채널이 제외됨"
+    "message": "채널이 차단됨"
   },
   "activityReasonChannelOffline": {
     "message": "채널이 오프라인됨"
@@ -2362,6 +2362,12 @@
   },
   "watchlistOrderHint": {
     "message": "첫 라이브 채널을 시청"
+  },
+  "blockedChannel": {
+    "message": "차단됨"
+  },
+  "blockedChannelHint": {
+    "message": "차단된 채널에 포함되어 있어 Lurkloot이 절대 시청하지 않습니다."
   },
   "watchlistStreakToggle": {
     "message": "$1 연속 시청 기록 유지"

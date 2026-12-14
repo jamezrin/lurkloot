@@ -882,10 +882,10 @@
     "message": "Lanjutan & kompatibilitas"
   },
   "twitchSectionDescription": {
-    "message": "Prioritas sumber tonton, channel points, kategori, saluran dikecualikan, dan kompatibilitas Twitch."
+    "message": "Prioritas sumber tonton, channel points, kategori, saluran yang diblokir, dan kompatibilitas Twitch."
   },
   "kickSectionDescription": {
-    "message": "Prioritas sumber tonton, tantangan harian, kategori, saluran dikecualikan, dan kompatibilitas Kick."
+    "message": "Prioritas sumber tonton, tantangan harian, kategori, saluran yang diblokir, dan kompatibilitas Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Ketersediaan kampanye, plus transport heartbeat dan inventaris yang dipakai Lurkloot. Ubah hanya jika Twitch berhenti bekerja."
@@ -1059,16 +1059,16 @@
     "message": "Klaim hadiah tantangan harian Kick setelah target waktu tonton tercapai."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Saluran dikecualikan"
+    "message": "Saluran yang diblokir"
   },
   "excludedChannelsTitle": {
-    "message": "Saluran drop dikecualikan"
+    "message": "Saluran yang diblokir"
   },
   "excludedChannelsDescription": {
-    "message": "Farming kampanye akan melewati streamer ini."
+    "message": "Lurkloot tidak pernah menonton saluran ini, baik untuk drop maupun hal lain, sehingga saluran ini tidak mendapat penayangan dari Anda. Streaming yang Anda buka sendiri tetap diputar."
   },
   "excludedChannelsEmpty": {
-    "message": "Tidak ada saluran drop yang dikecualikan."
+    "message": "Tidak ada saluran yang diblokir."
   },
   "settingsGroupCategories": {
     "message": "Kategori"
@@ -1731,7 +1731,7 @@
     "message": "kampanye tidak lagi memenuhi syarat"
   },
   "activityReasonChannelExcluded": {
-    "message": "saluran dikecualikan"
+    "message": "saluran diblokir"
   },
   "activityReasonChannelOffline": {
     "message": "saluran offline"
@@ -2362,6 +2362,12 @@
   },
   "watchlistOrderHint": {
     "message": "saluran live pertama yang ditonton"
+  },
+  "blockedChannel": {
+    "message": "Diblokir"
+  },
+  "blockedChannelHint": {
+    "message": "Ada di saluran yang diblokir Anda, sehingga Lurkloot tidak pernah menontonnya."
   },
   "watchlistStreakToggle": {
     "message": "Pertahankan streak tonton di $1"

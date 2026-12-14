@@ -1595,9 +1595,12 @@ strategy, then name and id, and last the unlinked campaigns of a platform set to
 farm them last. Channel ordering within the selected campaign is also shared.
 Allow-listed channels rank first. With `preferKnownChannels` (on by default),
 Watchlist channels rank ahead of live follows, and live follows rank ahead of
-other channels. Viewer count breaks ties. Per-platform excluded drop channels
-filter campaign and supplemental provider candidates; explicitly listed
-Watchlist channels remain available for idle watching. The per-platform
+other channels. Viewer count breaks ties. Per-platform blocked channels
+(`excludedChannels`) are never watched: they filter campaign, supplemental
+provider and idle Watchlist candidates, stop a watch already on one, and keep
+watch streaks off them. The streak job reloads settings after fetching the list
+so a channel blocked during discovery receives no watch event. `isChannelBlocked` in `@lurkloot/shared/blockedChannels`
+is the one check; only a watch the user starts ignores it. The per-platform
 `unlinkedCampaigns` (`skip` only), `rewardFilter`, and `blockedCategories`
 narrow eligibility before ranking.
 

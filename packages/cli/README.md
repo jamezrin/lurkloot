@@ -187,8 +187,9 @@ each platform. Twitch defaults to
 Kick defaults to `["drops", "watchlist"]`. Reorder the array to prefer a
 source, including while already watching. Unknown, duplicate and wrong-platform
 entries are discarded; missing sources append in their default order. Idle
-Watchlist keeps its own channel order. Excluded drop channels also apply to
-supplemental providers; explicitly listed Watchlist channels remain allowed.
+Watchlist keeps its own channel order. `excludedChannels` (Blocked channels in
+the app) apply to every source: Drops, supplemental providers, the Watchlist
+and watch streaks. A blocked channel is never watched.
 
 The deprecated `idleWatchlistFallbackOnly` field remains accepted for existing
 configs. When a platform has no explicit priority and that field is `false`, it
