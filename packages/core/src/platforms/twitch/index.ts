@@ -270,6 +270,7 @@ const STREAM_INFO_QUERY = `query StreamInfo($channel: String!) {
   user(login: $channel) {
     id
     displayName
+    profileImageURL(width: 70)
     stream { id type viewersCount game { id name } }
   }
 }`;
@@ -578,6 +579,7 @@ interface TwitchStreamInfoData {
   user?: {
     id?: string;
     displayName?: string;
+    profileImageURL?: string;
     stream?: {
       id?: string;
       type?: string;
@@ -3511,6 +3513,8 @@ export class TwitchAdapter implements PlatformAdapter {
         candidate: {
           ...candidate,
           displayName: response.data.user.displayName ?? candidate.displayName,
+          profileImageUrl:
+            safeHttpsUrl(response.data.user.profileImageURL) ?? candidate.profileImageUrl,
           categoryId: categoryId ?? candidate.categoryId,
           categoryName: stream?.game?.name ?? candidate.categoryName,
           viewerCount: stream?.viewersCount ?? candidate.viewerCount,
@@ -3587,6 +3591,8 @@ export class TwitchAdapter implements PlatformAdapter {
         candidate: {
           ...channel,
           displayName: response.data?.user?.displayName ?? channel.displayName,
+          profileImageUrl:
+            safeHttpsUrl(response.data?.user?.profileImageURL) ?? channel.profileImageUrl,
           categoryId: actualCategoryId ?? channel.categoryId,
           categoryName: stream?.game?.name ?? channel.categoryName,
           viewerCount: stream?.viewersCount ?? channel.viewerCount,

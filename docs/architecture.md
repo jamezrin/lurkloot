@@ -2102,21 +2102,26 @@ The Watchlist shows a live badge on every live channel, not only the one being w
 
 - **Model** (`@lurkloot/shared/models`): `state.watchlistStatus` holds one `WatchlistStatusPoll` per
   platform: the attempt stamp `lastCheckedAt` and, per lowercase login still in the Watchlist, a
-  `WatchlistChannelStatusEntry` with its own `checkedAt` and the last answer (`status`, `fetchedAt`).
-  Persisted, merged as `optionalPlatform`. Farming never reads it.
+  `WatchlistChannelStatusEntry` with its own `checkedAt`, the last answer (`status`, `fetchedAt`) and
+  the channel's last known profile picture (`imageUrl`). Persisted, merged as `optionalPlatform`.
+  Farming never reads it.
 - **Adapter**: the optional `fetchWatchlistStatus(logins)`. A channel the platform did not answer
   for is left out, never reported offline. Twitch sends the anonymous `StreamInfo` batch discovery
   uses for known channels (`batchStreamInfoChecks` in probe mode: 20 channels a request, no
   per-channel fallback, stopped by a 429), so a full Watchlist costs two requests. Kick has no batch
   lookup, so it goes through `checkChannels` as best-effort requests: one `api/v2/channels/<slug>`
-  each, three at a time, stopped by a 429.
+  each, three at a time, stopped by a 429. Both answers carry the channel's profile picture at no
+  extra cost: Twitch's `StreamInfo` asks for `profileImageURL(width: 70)`, the same size as the
+  watch-streak avatars, and Kick's channel response names its owner's `user.profile_pic`. Only an
+  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
   5-minute stamp is due or a Watchlist channel has no entry yet (just added). Every channel gets an
   entry on every attempt, answered or not, so a failing channel waits for the interval like the rest.
   `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it is under 10 minutes
   old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
-  longer in the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
+  longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
+  stale, so it stays until a newer answer brings another or the channel leaves the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
   Like account progress, it holds no lock while reading, commits under the platform lock, and is
   display only (a failure is a debug diagnostic). Every abort (shutdown, host reset) moves an abort
   generation that a poll captures before it loads settings and state; a poll whose loads, read or
@@ -2127,7 +2132,9 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
   up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
   `useWatchlistStatusNow` (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
-  live answer expires (`nextWatchlistStatusExpiry`). Duplicate Watchlist entries are found by login (the row id), never by display name.
+  live answer expires (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
+  the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
+  checks it is https again. Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
 

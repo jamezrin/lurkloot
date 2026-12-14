@@ -628,6 +628,56 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       viewers: 5,
     });
   });
+
+  describe("the channel's picture", () => {
+    const picture = "https://files.example/dano.webp";
+    const pictured: WatchlistStatusPoll = {
+      ...poll,
+      channels: {
+        ...poll.channels,
+        dano: { ...poll.channels.dano!, imageUrl: picture },
+        plain: { checkedAt: "2026-12-05T12:00:00.000Z", imageUrl: "http://files.example/x.webp" },
+      },
+    };
+
+    it("shows the last picture read, even once the answer is too old for a badge", () => {
+      const now = Date.parse("2026-12-05T12:00:00.000Z");
+      expect(streamerItemFromFallback("Dano", idle, t, pictured, now + 9 * 60_000)).toMatchObject({
+        live: true,
+        imageUrl: picture,
+      });
+      expect(streamerItemFromFallback("dano", idle, t, pictured, now + 60 * 60_000)).toMatchObject({
+        live: false,
+        imageUrl: picture,
+      });
+    });
+
+    it("shows none that is not https, and none for a channel without one", () => {
+      for (const name of ["plain", "quiet", "never-read"]) {
+        expect(streamerItemFromFallback(name, idle, t, pictured, POLL_NOW)).not.toHaveProperty(
+          "imageUrl",
+        );
+      }
+    });
+
+    it("falls back to the watched channel's own picture before the first read", () => {
+      const watching = {
+        platform: "kick",
+        status: "watching",
+        channel: { username: "quiet", profileImageUrl: "https://files.example/quiet.webp" },
+      } as WatchSession;
+      expect(streamerItemFromFallback("quiet", watching, t, pictured, POLL_NOW)).toMatchObject({
+        imageUrl: "https://files.example/quiet.webp",
+      });
+    });
+
+    it("draws the picture in the row, and the initials without one", () => {
+      const { container } = mount([{ ...streamer("Dano"), imageUrl: picture }, streamer("Quiet")]);
+      const images = [...container.querySelectorAll("img")].map((image) => image.src);
+      expect(images).toEqual([picture]);
+      expect(container.textContent).toContain("QU");
+    });
+  });
   // An unchanged snapshot keeps its identity, so nothing else re-renders the
   // popup: the clock itself must take the badge down when the answer expires.
   it("takes a live badge down when its answer expires, with the same poll object", () => {
