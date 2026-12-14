@@ -13,6 +13,7 @@ import {
   currentManagedPageContextTabsRevision,
   type TabRegistry,
 } from "../core/tabRegistry";
+import { recordCampaignHistory } from "../core/campaignHistory";
 import { dropRemovedCampaigns } from "../core/removedCampaigns";
 import { stampObtainedRewards } from "../core/obtainedRewards";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "../core/heartbeatCadence";
@@ -228,8 +229,9 @@ export interface StateTransactionPorts<S extends EngineSettings> {
 }
 
 // Count absent timestamps against the campaigns that will actually be stored.
+// The history keeps what leaves the list first, so a removal drops it from both.
 function prepareCampaigns(latest: SchedulerState, next: SchedulerState): SchedulerState {
-  return stampObtainedRewards(latest, dropRemovedCampaigns(next));
+  return stampObtainedRewards(latest, dropRemovedCampaigns(recordCampaignHistory(latest, next)));
 }
 
 export function createStateTransaction<S extends EngineSettings>(ports: StateTransactionPorts<S>) {

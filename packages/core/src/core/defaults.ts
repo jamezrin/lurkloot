@@ -12,6 +12,7 @@ import { isRecord } from "@lurkloot/shared/records";
 import { currentReasonCode } from "@lurkloot/shared/events";
 import { normalizeWatchStreakState } from "./watchStreaks";
 import { normalizeRemovedCampaigns } from "./removedCampaigns";
+import { normalizeCampaignHistory } from "./campaignHistory";
 import { normalizeObtainedRewardTimes } from "./obtainedRewards";
 import { normalizeStoredCampaigns } from "./storedCampaigns";
 
@@ -164,6 +165,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
   const watchStreaks = normalizeStoredWatchStreaks(stored?.watchStreaks);
   const removedCampaigns = normalizeRemovedCampaigns(stored?.removedCampaigns);
   const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
+  const campaignHistory = normalizeCampaignHistory(stored?.campaignHistory);
   return {
     ...DEFAULT_STATE,
     ...operationalState,
@@ -184,6 +186,7 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     ...(watchStreaks ? { watchStreaks } : { watchStreaks: undefined }),
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
     ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
+    ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),
   };
 }
 

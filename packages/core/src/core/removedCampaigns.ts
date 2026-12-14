@@ -11,8 +11,9 @@ import {
 } from "@lurkloot/shared/models";
 
 // Campaigns the user removed from Completed (#1238). Removing one deletes it
-// from the stored campaigns and records its id, because the platform keeps
-// reporting it: every refresh would otherwise store it again.
+// from the stored campaigns, or from the campaign history (campaignHistory.ts),
+// and records its id, because the platform may report it again: a refresh
+// would otherwise store it again.
 //
 // A record only ever keeps out a campaign that is finished or expired. One that
 // has a reward to earn again is stored like any other, so Lurkloot never skips
@@ -38,20 +39,38 @@ export function withoutRemovedCampaigns(
   return kept.length === campaigns.length ? campaigns : kept;
 }
 
-// Deletes every removed campaign that is over from the stored campaigns. The
-// state transaction runs it on each commit, so no writer can store one again.
-// A campaign's claims move to its record as it goes (see rememberedClaims).
+// Deletes every removed campaign that is over from the stored campaigns and the
+// campaign history. The state transaction runs it on each commit, so no writer
+// can store one again. A campaign's claims move to its record as it goes (see
+// rememberedClaims).
 export function dropRemovedCampaigns(state: SchedulerState): SchedulerState {
   let next = state;
   for (const platform of PLATFORMS) {
     const records = state.removedCampaigns?.[platform];
     const campaigns = state.campaigns[platform];
     const kept = withoutRemovedCampaigns(campaigns, records);
-    if (!records || kept === campaigns) continue;
-    const keptIds = new Set(kept.map(({ id }) => id));
-    const dropped = new Map(
-      campaigns.filter(({ id }) => !keptIds.has(id)).map((campaign) => [campaign.id, campaign]),
+    const history = state.campaignHistory?.[platform] ?? [];
+    const keptHistory = withoutRemovedCampaigns(
+      history.map(({ campaign }) => campaign),
+      records,
     );
+    if (!records || (kept === campaigns && keptHistory.length === history.length)) continue;
+    const keptIds = new Set([...kept, ...keptHistory].map(({ id }) => id));
+    const dropped = new Map(
+      [...campaigns, ...history.map(({ campaign }) => campaign)]
+        .filter(({ id }) => !keptIds.has(id))
+        .map((campaign) => [campaign.id, campaign]),
+    );
+    if (keptHistory.length !== history.length) {
+      const remaining = history.filter(({ campaign }) => keptIds.has(campaign.id));
+      const campaignHistory = { ...next.campaignHistory };
+      if (remaining.length > 0) campaignHistory[platform] = remaining;
+      else delete campaignHistory[platform];
+      next = {
+        ...next,
+        campaignHistory: Object.keys(campaignHistory).length > 0 ? campaignHistory : undefined,
+      };
+    }
     next = {
       ...next,
       campaigns: { ...next.campaigns, [platform]: kept },
@@ -73,8 +92,8 @@ export function dropRemovedCampaigns(state: SchedulerState): SchedulerState {
   return next;
 }
 
-// Removes the named campaigns. An id that is not a stored campaign that is over
-// is ignored: the popup may have listed it a moment ago.
+// Removes the named campaigns. An id that is not a stored or kept campaign that
+// is over is ignored: the popup may have listed it a moment ago.
 export function removeCampaigns(
   state: SchedulerState,
   platform: Platform,
@@ -83,9 +102,10 @@ export function removeCampaigns(
   const requested = new Set(ids);
   const records = state.removedCampaigns?.[platform] ?? [];
   const recorded = new Set(records.map(({ id }) => id));
-  const over = state.campaigns[platform].filter(
-    (campaign) => requested.has(campaign.id) && isCampaignOver(campaign),
-  );
+  const over = [
+    ...state.campaigns[platform],
+    ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
+  ].filter((campaign) => requested.has(campaign.id) && isCampaignOver(campaign));
   if (over.length === 0) return state;
   return dropRemovedCampaigns({
     ...state,
@@ -100,14 +120,16 @@ export function removeCampaigns(
 }
 
 // The claims an earlier check recorded, for preserveClaimedRewards: those of
-// the stored campaigns and of the removed ones. Twitch can stop reporting a
-// claim, and without the removed ones' a finished campaign would then read as
-// unfinished and come back. A stored campaign's own claims win.
+// the stored campaigns, of the kept ones and of the removed ones. Twitch can
+// stop reporting a claim, and without the removed ones' a finished campaign
+// would then read as unfinished and come back. A stored campaign's own claims
+// win, then a kept one's.
 export function rememberedClaims(state: SchedulerState, platform: Platform): ClaimHistory[] {
   return [
     ...(state.removedCampaigns?.[platform] ?? []).map(({ claimed }) => ({
       rewards: claimed.map((reward) => ({ ...reward, status: "claimed" as const })),
     })),
+    ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
     ...state.campaigns[platform],
   ];
 }

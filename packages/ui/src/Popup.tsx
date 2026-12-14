@@ -98,6 +98,7 @@ import {
   channelViewFromSession,
   gameItemsFromCampaigns,
   campaignSection,
+  campaignsWithHistory,
   pinCampaignAt,
   platformPins,
   rankCampaigns,
@@ -1643,17 +1644,23 @@ export function PopupFrame({
   // Every campaign the platform reported, in scheduler order. Each view picks
   // the sections it owns (campaignSection), so a campaign is never missing from
   // the popup entirely — it is in the Queue, under Skipped or Upcoming, or in
-  // Completed.
+  // Completed. The kept ones the platform no longer reports follow, for
+  // Completed alone (campaignsWithHistory).
   // With the user's subscription marks applied first, as the engine applies
   // them on its next check, so a mark reorders the list at once and the cards'
   // reasons describe the order shown.
   const subscriptionMarks = settings.platform[platform].subscribedRewardMarks ?? [];
   // One instant for the order and the views, so both judge the same rewards.
   const rankedAt = Date.now();
+  const campaignHistory = snapshot.state.campaignHistory?.[platform];
+  const historyAccountId = snapshot.state.authHealth[platform].accountId;
   const rawCampaigns = rankCampaigns(
-    snapshot.state.campaigns[platform].map((campaign) =>
-      applySubscriptionMarks(campaign, subscriptionMarks),
-    ),
+    campaignsWithHistory(
+      snapshot.state.campaigns[platform],
+      campaignHistory,
+      historyAccountId,
+      settings,
+    ).map((campaign) => applySubscriptionMarks(campaign, subscriptionMarks)),
     settings,
     rankedAt,
   );
@@ -1696,6 +1703,8 @@ export function PopupFrame({
     );
   const derivationInputs = [
     snapshot.state.campaigns[platform],
+    campaignHistory,
+    historyAccountId,
     snapshot.settings,
     snapshot.accountSettings,
     session,

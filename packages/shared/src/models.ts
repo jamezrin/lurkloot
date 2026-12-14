@@ -807,6 +807,13 @@ export interface RemovedCampaign {
   claimed: ClaimedRewardRecord[];
 }
 
+// A campaign kept after the platform stopped reporting it (campaignHistory),
+// without its channel list, and the account that was signed in when it left.
+export interface CampaignHistoryEntry {
+  campaign: DropCampaign;
+  accountId?: string;
+}
+
 export interface SchedulerState {
   // Host transient summaries are attached to snapshots, not restored as an
   // active provider session. Provider credentials never belong in this state.
@@ -852,6 +859,11 @@ export interface SchedulerState {
   // `campaigns`, which every refresh replaces and the scheduler empties while a
   // platform is signed out or paused. Written only by stampObtainedRewards.
   obtainedRewardTimes?: ObtainedRewardTimes;
+  // Campaigns the platform stopped reporting after the account earned from
+  // them, so Completed still lists them: up to 100 per platform, never one that
+  // `campaigns` holds. Written only by recordCampaignHistory and by removals
+  // from Completed; farming never reads it.
+  campaignHistory?: Partial<Record<Platform, CampaignHistoryEntry[]>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak attempts and their day history (#1272), read and written only
   // by the streak lane. Runtime only: never exported with the settings.

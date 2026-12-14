@@ -9,7 +9,7 @@ import {
   stampObtainedRewards,
 } from "@lurkloot/core/obtainedRewards";
 import { createTabRegistry } from "@lurkloot/core/tabRegistry";
-import { campaignCompletedAt } from "@lurkloot/shared/campaignFilters";
+import { campaignCompletedAt, campaignsWithHistory } from "@lurkloot/shared/campaignFilters";
 import type {
   DropCampaign,
   DropReward,
@@ -412,6 +412,42 @@ function view(source: DropCampaign, on = false): CampaignView {
     settings: current,
   });
 }
+
+describe("campaignsWithHistory", () => {
+  const options = settings(false);
+  const live = [campaign("live", [badge()])];
+  const done = campaign("done", [badge({ obtainedAt: "2026-12-10T10:00:00.000Z" })]);
+  const ended = campaign("ended", [badge(), subscriberItem()], "2026-12-01T00:00:00Z");
+  const running = campaign("running", [badge(), subscriberItem()], "2099-01-01T00:00:00Z");
+
+  it("adds the kept campaigns that are finished or over, after the stored ones", () => {
+    const shown = campaignsWithHistory(
+      live,
+      [{ campaign: done }, { campaign: ended }, { campaign: running }],
+      undefined,
+      options,
+    );
+    expect(shown.map(({ id }) => id)).toEqual(["live", "done", "ended"]);
+  });
+
+  it("leaves out one the platform reports again, and one earned on another account", () => {
+    const shown = campaignsWithHistory(
+      [...live, { ...done, name: "Reported again" }],
+      [
+        { campaign: done, accountId: "account-1" },
+        { campaign: ended, accountId: "account-2" },
+      ],
+      "account-1",
+      options,
+    );
+    expect(shown.map(({ name }) => name)).toEqual(["Campaign live", "Reported again"]);
+  });
+
+  it("is the stored list itself when no kept campaign shows", () => {
+    expect(campaignsWithHistory(live, undefined, undefined, options)).toBe(live);
+    expect(campaignsWithHistory(live, [{ campaign: running }], undefined, options)).toBe(live);
+  });
+});
 
 describe("completedTabOrder", () => {
   const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`;

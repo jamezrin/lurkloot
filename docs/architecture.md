@@ -374,15 +374,31 @@ and never take the commit lock or call `saveState` themselves.
   `SchedulerState` key as `platform`, `optionalPlatform`, `newestTimestamp` or `global`, and
   `mergePlatformState` is derived from it. A new key does not compile until it is classified.
 - **Campaigns removed from Completed (#1238):** `state.removedCampaigns` records, per platform, the
-  id of each campaign the user deleted with `removeCompletedCampaigns`. The platform keeps reporting
-  such a campaign, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
-  every state it commits: no writer can store one again while it is finished or expired. One that has
+  id of each campaign the user deleted with `removeCompletedCampaigns`. The platform may report
+  such a campaign again, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
+  every state it commits: no writer can store one again while it is finished or expired, in the
+  stored campaigns or in the campaign history.
+  A removal accepts the id of a kept campaign as well as a stored one. One that has
   a reward to earn again is stored, shown in the Queue and farmed, and is dropped once it is over. A
-  record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`,
-  because Twitch can stop reporting a claim and the campaign would then read as unfinished. The key
+  record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`
+  with those of the kept campaigns, because Twitch can stop reporting a claim and the campaign would
+  then read as unfinished. The key
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
+- **Campaigns the platform stops reporting:** Twitch reports a campaign only while it runs or while
+  the account is part way through it, so one that is finished and over leaves every refresh, and the
+  stored list with it. `state.campaignHistory` keeps it: both commit paths run
+  `recordCampaignHistory` (`core/campaignHistory.ts`) against the state they replace, before
+  `dropRemovedCampaigns`. A campaign that leaves the stored list with a reward obtained, or finished,
+  is kept without its channel list, with the account id its platform's auth health carried; one stored
+  again is taken out, so a campaign is never in both. Past 100 per platform the ones last earned from
+  longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
+  it is signed out or paused keeps its running campaigns too; they show only once over. The popup adds
+  the kept campaigns that are finished or expired, and not of another account, after the stored ones
+  (`campaignsWithHistory` in `campaignFilters.ts`), so only Completed lists them; the Games view, pins
+  and farming read the stored list alone. The key is `global`, since a tick's copy may predate either
+  writer. A reset clears it.
 - **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
   as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
   refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's

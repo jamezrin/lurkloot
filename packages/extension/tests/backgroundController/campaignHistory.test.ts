@@ -1,0 +1,207 @@
+import { describe, expect, it, vi } from "vitest";
+import type { DropCampaign, DropReward, SchedulerState } from "@lurkloot/shared/models";
+import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
+import {
+  MAX_CAMPAIGN_HISTORY,
+  normalizeCampaignHistory,
+  recordCampaignHistory,
+} from "@lurkloot/core/campaignHistory";
+import { mergeSchedulerState } from "@lurkloot/core/defaults";
+import { DEFAULT_STATE } from "../../src/core/storage";
+import { allDiagnostics, farming, harness } from "../helpers/backgroundController";
+
+// Campaigns the platform stops reporting after the account earned from them
+// stay in the campaign history, so Completed still lists them.
+
+const drops = (
+  id: string,
+  status: DropReward["status"],
+  overrides: Partial<DropCampaign> = {},
+): DropCampaign => ({
+  id,
+  platform: "twitch",
+  name: id,
+  status: "active",
+  allowedChannels: ["channel_one", "channel_two"],
+  rewards: [
+    {
+      id: `${id}-reward`,
+      name: "Reward",
+      requiredMinutes: 60,
+      watchedMinutes: status === "claimed" ? 60 : 10,
+      status,
+      claimKey: `user#${id}`,
+    },
+  ],
+  ...overrides,
+});
+const finished = (id: string) => drops(id, "claimed", { status: "completed" });
+
+const stored = (campaigns: DropCampaign[], accountId = "account-1"): SchedulerState => ({
+  ...DEFAULT_STATE,
+  authHealth: { twitch: { status: "healthy", accountId }, kick: { status: "healthy" } },
+  campaigns: { twitch: campaigns, kick: [] },
+});
+
+const twitchOnly = () => {
+  const settings = farming(DEFAULT_SETTINGS);
+  return {
+    ...settings,
+    platform: { ...settings.platform, kick: { ...settings.platform.kick, enabled: false } },
+  };
+};
+
+function reporting(campaigns: DropCampaign[]) {
+  const env = harness(twitchOnly(), { initialState: stored(campaigns) });
+  vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue(campaigns);
+  vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({
+    status: "healthy",
+    accountId: "account-1",
+  });
+  return env;
+}
+
+const ids = (env: ReturnType<typeof harness>) => env.state.campaigns.twitch.map(({ id }) => id);
+const historyIds = (state: SchedulerState) =>
+  state.campaignHistory?.twitch?.map(({ campaign }) => campaign.id);
+
+describe("campaign history", () => {
+  it("keeps a finished campaign the platform stops reporting", async () => {
+    const env = reporting([finished("done"), drops("open", "in_progress")]);
+    await env.controller.tick(["twitch"]);
+    const obtainedAt = env.state.campaigns.twitch[0]?.rewards[0]?.obtainedAt;
+    expect(obtainedAt).toBeDefined();
+
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([drops("open", "in_progress")]);
+    await env.controller.tick(["twitch"]);
+
+    expect(ids(env)).toEqual(["open"]);
+    const [entry] = env.state.campaignHistory?.twitch ?? [];
+    expect(entry).toMatchObject({
+      accountId: "account-1",
+      campaign: { id: "done", rewards: [{ status: "claimed", obtainedAt }] },
+    });
+    // The channel list is left out.
+    expect(entry?.campaign.allowedChannels).toBeUndefined();
+  });
+
+  it("does not keep a campaign nothing was earned from", async () => {
+    const env = reporting([finished("done"), drops("open", "in_progress")]);
+    await env.controller.tick(["twitch"]);
+
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("done")]);
+    await env.controller.tick(["twitch"]);
+
+    expect(ids(env)).toEqual(["done"]);
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+
+  it("takes a campaign out of the history when the platform reports it again", async () => {
+    const env = reporting([finished("done")]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    expect(historyIds(env.state)).toEqual(["done"]);
+
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("done")]);
+    await env.controller.tick(["twitch"]);
+
+    expect(ids(env)).toEqual(["done"]);
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+
+  it("keeps the claims of a kept campaign when the platform reports it without them", async () => {
+    const env = reporting([finished("done")]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([drops("done", "locked")]);
+    await env.controller.tick(["twitch"]);
+
+    expect(env.state.campaigns.twitch[0]?.rewards[0]?.status).toBe("claimed");
+  });
+
+  it("removes a kept campaign from Completed for good", async () => {
+    const env = reporting([finished("done")]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+
+    await env.controller.handleMessage({
+      type: "removeCompletedCampaigns",
+      platform: "twitch",
+      campaignIds: ["done"],
+    });
+
+    expect(env.state.campaignHistory).toBeUndefined();
+    expect(env.state.removedCampaigns?.twitch).toEqual([
+      { id: "done", claimed: [{ id: "done-reward", claimKey: "user#done" }] },
+    ]);
+    expect(allDiagnostics(env).map(({ message }) => message)).toContain(
+      "Removed 1 campaign from Completed",
+    );
+
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("done")]);
+    await env.controller.tick(["twitch"]);
+    expect(ids(env)).toEqual([]);
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+});
+
+describe("campaign history records", () => {
+  const obtainedOn = (id: string, day: number): DropCampaign => {
+    const campaign = finished(id);
+    return {
+      ...campaign,
+      rewards: campaign.rewards.map((reward) => ({
+        ...reward,
+        obtainedAt: new Date(Date.UTC(2026, 0, day)).toISOString(),
+      })),
+    };
+  };
+
+  it("keeps the most recently finished campaigns past the cap", () => {
+    const kept = Array.from({ length: MAX_CAMPAIGN_HISTORY }, (_, index) => ({
+      campaign: obtainedOn(`old-${index}`, 2 + (index % 20)),
+    }));
+    const previous: SchedulerState = {
+      ...stored([obtainedOn("newest", 28), obtainedOn("oldest", 1)]),
+      campaignHistory: { twitch: kept },
+    };
+
+    const next = recordCampaignHistory(previous, {
+      ...previous,
+      campaigns: { twitch: [], kick: [] },
+    });
+
+    const keptIds = historyIds(next) ?? [];
+    expect(keptIds).toHaveLength(MAX_CAMPAIGN_HISTORY);
+    expect(keptIds).toContain("newest");
+    expect(keptIds).not.toContain("oldest");
+  });
+
+  it("leaves a state with nothing to keep as it is", () => {
+    const state = stored([finished("done")]);
+    expect(recordCampaignHistory(state, state)).toBe(state);
+  });
+
+  it("drops unreadable records on load", () => {
+    expect(normalizeCampaignHistory({ twitch: "x", kick: [null, {}, { campaign: {} }] })).toBe(
+      undefined,
+    );
+    expect(
+      normalizeCampaignHistory({
+        twitch: [
+          { campaign: finished("done"), accountId: "account-1" },
+          { campaign: { ...finished("kick-one"), platform: "kick" } },
+          { campaign: finished("done"), accountId: 5 },
+        ],
+      }),
+    ).toEqual({ twitch: [{ campaign: finished("done") }] });
+    expect(
+      mergeSchedulerState({ campaignHistory: { twitch: [{ campaign: finished("done") }] } })
+        .campaignHistory,
+    ).toEqual({ twitch: [{ campaign: finished("done") }] });
+  });
+});
