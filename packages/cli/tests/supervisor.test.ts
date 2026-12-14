@@ -16,6 +16,7 @@ import {
   createSupervisor,
   ENGINE_RETRY_MS,
   ENGINE_START_OFFSET_MS,
+  REFUSAL_MEMORY_MS,
   REGISTRY_CHECK_MS,
   UnknownAccountError,
 } from "../src/runtime/supervisor";
@@ -634,6 +635,10 @@ describe("several accounts of one user", () => {
     await farm.supervisor.reconcile();
     await settle();
     expect(farm.count("twitch-2")).toBe(1);
+    // Nor is the old one given out, though the account repeats none any more.
+    expect(farm.supervisor.accounts()).toEqual([
+      { account: expect.anything(), engine: undefined, failed: false },
+    ]);
     stopping.resolve();
     await settle();
     expect(farm.count("twitch-2")).toBe(2);
@@ -655,6 +660,78 @@ describe("several accounts of one user", () => {
     await settle();
     await expect(second).resolves.toEqual([]);
     expect(refused.ticks("twitch-2")).toBe(1);
+  });
+
+  it.each([
+    ["has gone", false],
+    ["is still stopping", true],
+  ])(
+    "gives a single run to one set aside before, whose engine %s, once the other is refused",
+    async (_name, slow) => {
+      const farm = setupUsers({ twitch: OWL, "twitch-2": OWL });
+      await farm.supervisor.open();
+      const refusing = deferred<void>();
+      const stopping = deferred<void>();
+      // The work of `twitch` goes on until after `twitch-2` was stopped for it.
+      farm.last("twitch").refresh.mockImplementation(async () => {
+        await refusing.promise;
+        return [];
+      });
+      const first = farm.last("twitch").engine;
+      const { runOnce } = first;
+      first.runOnce = async () => {
+        await runOnce();
+        farm.answer("twitch", rejected);
+        await first.controller.tick(["twitch"], "manual_tick");
+      };
+      const second = farm.last("twitch-2").engine;
+      const { stop } = second;
+      if (slow)
+        second.stop = async () => {
+          await stopping.promise;
+          await stop();
+        };
+      const done = vi.fn();
+      const ran = farm.supervisor.runOnce().finally(done);
+      await settle();
+      expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+      expect(farm.count("twitch-2")).toBe(1);
+      refusing.resolve();
+      await settle();
+      expect(farm.repeats()).toEqual({});
+      if (slow) {
+        expect(farm.count("twitch-2")).toBe(1);
+        expect(done).not.toHaveBeenCalled();
+        stopping.resolve();
+        await settle();
+      }
+      await expect(ran).resolves.toEqual([]);
+      expect(farm.count("twitch-2")).toBe(2);
+      expect(farm.ticks("twitch-2")).toBe(1);
+    },
+  );
+
+  it.each([
+    ["at once when the last refusal is long ago", REFUSAL_MEMORY_MS, 1],
+    ["after two when it is not", REFUSAL_MEMORY_MS / 2, 2],
+  ])("counts a later refusal %s", async (_name, working, needed) => {
+    const farm = setupKnown();
+    await farm.run();
+    farm.answer("twitch", rejected);
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    farm.answer("twitch", healthy());
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
+    await vi.advanceTimersByTimeAsync(working);
+    const refusedFor = async () => {
+      farm.answer("twitch", rejected);
+      for (let checks = 1; checks <= 5; checks += 1) {
+        await vi.advanceTimersByTimeAsync(MINUTE);
+        if (farm.repeats()["twitch-2"] === undefined) return checks;
+      }
+      return undefined;
+    };
+    expect(await refusedFor()).toBe(needed);
   });
 
   // Architecture rule "Trace failures across ticks": nothing here may go on
@@ -688,6 +765,24 @@ describe("several accounts of one user", () => {
       }
       expect([farm.count("twitch"), farm.count("twitch-2")]).toEqual([1, 2]);
       expect(farm.running()).toEqual(["twitch"]);
+    });
+
+    it("needs twice as many refusals in a row each time", async () => {
+      const farm = setupKnown();
+      await farm.run();
+      const refuse = async (checks: number) => {
+        farm.answer("twitch", rejected);
+        await vi.advanceTimersByTimeAsync(checks * MINUTE);
+        const { "twitch-2": repeats } = farm.repeats();
+        farm.answer("twitch", healthy());
+        await vi.advanceTimersByTimeAsync(MINUTE);
+        return repeats === undefined;
+      };
+      for (const needed of [1, 2, 4, 8, 16]) {
+        if (needed > 1) expect(await refuse(needed - 1)).toBe(false);
+        expect(await refuse(needed)).toBe(true);
+      }
+      expect([farm.count("twitch"), farm.count("twitch-2")]).toEqual([1, 5]);
     });
 
     it("settles when the check passes and the work after it is refused each time", async () => {
