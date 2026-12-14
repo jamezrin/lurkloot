@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, CircleCheck, LogOut } from "lucide-react";
 import {
   AccountAvatar,
@@ -14,7 +14,7 @@ import {
   signInStatus,
   useT,
 } from "@lurkloot/ui";
-import type { AccountView, SignInAnswer } from "@lurkloot/shared/controlPlane";
+import type { AccountView } from "@lurkloot/shared/controlPlane";
 import type { Platform } from "@lurkloot/shared/models";
 import type { AuthApi } from "../auth";
 import { describeAuthError, isUnknownAccount } from "../errors";
@@ -23,6 +23,7 @@ import type { Translate } from "../i18n";
 import { PLATFORM_LABEL } from "../platformLabel";
 import { EnvironmentNote, ImportedNote, type Notice, NoticeLine } from "./notices";
 import { SignInMethods } from "./SignInMethods";
+import { type OnDone, useDeviceLogin } from "./useDeviceLogin";
 
 /** What an open row shows. */
 export type RowPanel = "details" | "signIn" | "remove";
@@ -81,7 +82,7 @@ export function AccountRow({
   panel: RowPanel | undefined;
   onPanel(panel: RowPanel | undefined): void;
   onView(view: "queue" | "settings"): void;
-  onSignedIn(result: SignInAnswer, imported: boolean): void;
+  onSignedIn: OnDone;
   // Reads the list again, and never fails.
   onChanged(): Promise<void>;
   // The row goes away with the focus in it.
@@ -222,12 +223,7 @@ export function AccountRow({
           <SignedInNote name={name} platform={platform} signedIn={signedIn} />
         ) : null}
         {panel === "signIn" ? (
-          <SignInMethods
-            api={api}
-            target={{ kind: "account", account }}
-            pending={account.deviceLogin}
-            onDone={onSignedIn}
-          />
+          <RowSignIn api={api} account={account} onSignedIn={onSignedIn} />
         ) : null}
         {panel === "details" ? (
           <Actions
@@ -269,6 +265,23 @@ export function AccountRow({
       </div>
     </li>
   );
+}
+
+function RowSignIn({
+  api,
+  account: { id, platform, deviceLogin: listed },
+  onSignedIn,
+}: {
+  api: AuthApi;
+  account: AccountView;
+  onSignedIn: OnDone;
+}): React.ReactElement {
+  // The same one through each newer list, whose accounts are new objects, or a
+  // device login would never be read: its interval starts over with the target.
+  const target = useMemo(() => ({ platform, accountId: id }), [platform, id]);
+  const onSubmit = () => onSignedIn;
+  const deviceLogin = useDeviceLogin({ api, target, listed, onSubmit });
+  return <SignInMethods api={api} target={target} deviceLogin={deviceLogin} onSubmit={onSubmit} />;
 }
 
 function detail(account: AccountView, entry: AccountEntry, t: Translate): string {

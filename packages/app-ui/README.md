@@ -34,7 +34,8 @@ A platform can have several accounts, and the app shows one of them at a time. I
 remembers the one viewed last, on this client only; serve farms them all whichever
 it is. **Add account** on the Accounts page takes the platform and the settings to
 start with, the defaults or a copy of another account's, and then shows the ways
-to sign in. The account it adds becomes the one shown.
+to sign in. The account it adds becomes the one shown, unless another was picked
+meanwhile.
 
 The Settings page has a switch between the account shown and All accounts. It
 opens on the account, a search covers both, and Reset settings acts on the one

@@ -1,14 +1,16 @@
 import type React from "react";
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { LoaderCircle } from "lucide-react";
 import { accountEntry, accountName, Dropdown, Segmented, useT } from "@lurkloot/ui";
 import type { AccountView } from "@lurkloot/shared/controlPlane";
 import { type Platform, PLATFORMS } from "@lurkloot/shared/models";
-import { type AuthApi, isDeviceLoginFinished } from "../auth";
+import type { AuthApi, SignInTarget } from "../auth";
 import { DESKTOP_HOST_PROPERTY } from "../desktopHost";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "../formStyles";
 import { PLATFORM_LABEL } from "../platformLabel";
-import { ImportedNote } from "./notices";
-import { type OnDone, SignInMethods } from "./SignInMethods";
+import { ImportedNote, NoticeLine } from "./notices";
+import { deviceOutcome, SignInMethods } from "./SignInMethods";
+import { type OnDone, useDeviceLogin } from "./useDeviceLogin";
 
 // The option that copies no account's settings. An id is never empty.
 const DEFAULTS = "";
@@ -20,25 +22,22 @@ export function AddAccount({
   api,
   accounts,
   startOn,
-  waitingSince,
+  signInAtOnce,
   closable,
   onSubmit,
-  onDone,
   onCancel,
   onFocusLost,
 }: {
   api: AuthApi;
   accounts: readonly AccountView[];
   startOn: Platform;
-  // When the device login was started that this was opened for, if any.
-  waitingSince?: string;
+  // Opens at the second step, for a device login that waits.
+  signInAtOnce: boolean;
   // Whether the first step can be cancelled.
   closable: boolean;
   // As in SignInMethods.
   onSubmit(): OnDone;
-  onDone: OnDone;
-  // With the platform once the user went on to sign in to it.
-  onCancel(signingInTo?: Platform): void;
+  onCancel(): void;
   // The form goes away with the focus in it.
   onFocusLost(): void;
 }): React.ReactElement {
@@ -47,9 +46,7 @@ export function AddAccount({
   const formRef = useRef<HTMLElement>(null);
   const [platform, setPlatform] = useState(startOn);
   const [copied, setCopied] = useState(DEFAULTS);
-  const [signingIn, setSigningIn] = useState(waitingSince !== undefined);
-  // A device login that was not started in this form.
-  const [foundWaiting, setFoundWaiting] = useState(waitingSince);
+  const [signingIn, setSigningIn] = useState(signInAtOnce);
   // The user who signed in and has an account already.
   const [here, setHere] = useState<{ name: string; imported: boolean } | undefined>();
   const pending = useSyncExternalStore(api.subscribe, api.latestDeviceLogins)[platform];
@@ -60,11 +57,34 @@ export function AddAccount({
   const copyable = ofPlatform.filter(({ repeats }) => repeats === undefined);
   // Not the one chosen, which may be gone since.
   const copySettingsFrom = copyable.find(({ id }) => id === copied)?.id;
-  // serve does not say which settings a login it already had is for.
-  const settingsUnknown =
-    foundWaiting !== undefined
-    && !isDeviceLoginFinished(pending)
-    && pending?.startedAt === foundWaiting;
+  // The same one through each newer list, or a device login would never be read.
+  const target = useMemo<SignInTarget>(
+    () => ({ platform, options: copySettingsFrom === undefined ? {} : { copySettingsFrom } }),
+    [platform, copySettingsFrom],
+  );
+  const submit = () => {
+    setHere(undefined);
+    return tellOf(onSubmit());
+  };
+  const deviceLogin = useDeviceLogin({
+    api,
+    target,
+    listed: signingIn ? pending : null,
+    onSubmit: submit,
+  });
+  const { login, waiting, starting, cancelling, found } = deviceLogin;
+  // The form is about to close.
+  const added = login?.result?.outcome === "added";
+  // serve does not say which settings a login is for that was not started here, so
+  // none are shown while it waits, and they are chosen again once it is over.
+  if (signingIn && found && !waiting && !added) setSigningIn(false);
+
+  const cancel = async () => {
+    if (cancelling || added) return;
+    // Else the code could still be approved, with nobody here to see it.
+    if ((waiting || starting) && (await deviceLogin.cancel()) !== "cancelled") return;
+    onCancel();
+  };
 
   const latestOnFocusLost = useRef(onFocusLost);
   latestOnFocusLost.current = onFocusLost;
@@ -84,12 +104,22 @@ export function AddAccount({
     if (here) hereRef.current?.scrollIntoView({ block: "nearest" });
   }, [here]);
 
-  // The button that was pressed is gone.
-  const pressed = useRef(false);
+  // What was pressed, or waited for, is gone. Later, for the place in its group that
+  // the platform choice has yet to learn, and for a code that is still to be drawn.
+  const wasSigningIn = useRef(signingIn);
   useLayoutEffect(() => {
-    if (!signingIn || !pressed.current) return;
-    pressed.current = false;
-    formRef.current?.querySelector<HTMLElement>("[data-sign-in-methods] button")?.focus();
+    if (wasSigningIn.current === signingIn) return;
+    wasSigningIn.current = signingIn;
+    // The form itself has it from when it was opened at the code.
+    const { activeElement, body } = document;
+    if (!signingIn && activeElement !== body && activeElement !== formRef.current) return;
+    queueMicrotask(() =>
+      formRef.current
+        ?.querySelector<HTMLElement>(
+          signingIn ? "[data-sign-in-methods] button" : '[aria-pressed="true"]',
+        )
+        ?.focus(),
+    );
   }, [signingIn]);
 
   // Only this form shows it, so an answer that comes after it was closed leaves
@@ -126,11 +156,13 @@ export function AddAccount({
           onChange={(next) => {
             setPlatform(next);
             setCopied(DEFAULTS);
+            setHere(undefined);
+            deviceLogin.reset();
           }}
           itemAttribute="data-add-platform"
         />
       </Field>
-      {copyable.length > 0 && !settingsUnknown ? (
+      {copyable.length > 0 && !(signingIn && found) ? (
         <Field label={t("accountAddSettings")}>
           <div className="w-60 max-w-full min-w-0">
             <Dropdown
@@ -163,20 +195,15 @@ export function AddAccount({
         <div className="border-t border-[var(--surface-edge)] pt-3">
           <SignInMethods
             api={api}
-            target={{
-              kind: "add",
-              platform,
-              options: copySettingsFrom === undefined ? {} : { copySettingsFrom },
-            }}
-            pending={pending}
-            onSubmit={() => {
-              setHere(undefined);
-              return tellOf(onSubmit());
-            }}
-            onDone={tellOf(onDone)}
+            target={target}
+            deviceLogin={deviceLogin}
+            codeOnly={waiting || added}
+            onSubmit={submit}
           />
         </div>
-      ) : null}
+      ) : (
+        <NoticeLine notice={deviceOutcome(login, t, platform)} />
+      )}
       {here ? (
         <div ref={hereRef} className="space-y-3">
           <p
@@ -198,8 +225,8 @@ export function AddAccount({
             data-add-sign-in
             className={PRIMARY_BUTTON}
             onClick={() => {
-              pressed.current = true;
-              setFoundWaiting(isDeviceLoginFinished(pending) ? undefined : pending?.startedAt);
+              setHere(undefined);
+              deviceLogin.reset();
               setSigningIn(true);
             }}
           >
@@ -210,9 +237,19 @@ export function AddAccount({
           <button
             type="button"
             data-add-cancel
-            className={SECONDARY_BUTTON}
-            onClick={() => onCancel(signingIn ? platform : undefined)}
+            aria-busy={cancelling}
+            // Not `disabled`, which would take the focus from it.
+            aria-disabled={cancelling}
+            className={`${SECONDARY_BUTTON} aria-disabled:cursor-not-allowed aria-disabled:opacity-70`}
+            onClick={() => void cancel()}
           >
+            {cancelling ? (
+              <LoaderCircle
+                size={12}
+                aria-hidden
+                className="animate-spin motion-reduce:animate-none"
+              />
+            ) : null}
             {t("appDeviceLoginCancel")}
           </button>
         ) : null}

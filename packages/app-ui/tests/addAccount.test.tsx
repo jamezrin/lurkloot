@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@lurkloot/locales/messages/en.json";
 import type { AccountsAnswer, DeviceLoginAnswer } from "@lurkloot/shared/controlPlane";
 import type { Platform } from "@lurkloot/shared/models";
-import { DEVICE_LOGIN_POLL_MS } from "../src/accounts/SignInMethods";
+import { DEVICE_LOGIN_POLL_MS } from "../src/accounts/useDeviceLogin";
+import { ControlPlaneError } from "../src/api";
 import { DESKTOP_HOST_PROPERTY, TWITCH_SIGN_IN_EVENT } from "../src/desktopHost";
 import { resetFixture, setFixtureDeviceToken } from "../fixture/controlPlane";
 import {
@@ -225,9 +226,8 @@ describe("the second step", () => {
       if (at === "choose") await click(inForm("[data-add-sign-in]"));
       await paste(addForm(), "as_owl");
       await vi.waitFor(() => expect(rowOf("twitch-3")).not.toBeNull());
-      expect(client.calls.find(({ method }) => method === "POST")?.body).toMatchObject({
-        options: {},
-      });
+      const sent = client.calls.find(({ method }) => method === "POST")?.body;
+      expect((sent as { options: unknown }).options).toEqual({});
     },
   );
 
@@ -267,24 +267,85 @@ describe("the second step", () => {
     expect(code()).toBeUndefined();
   });
 
-  it("cancels one that is only being started, and shows it in no form opened since", async () => {
+  it("shows only the code while it waits, and then the rest with the same choice", async () => {
+    const { client } = await mountPage();
+    await click(addButton());
+    await copyFrom("twitch-2");
+    await click(inForm("[data-add-sign-in]"));
+    await startCode(addForm());
+    await vi.waitFor(() => expect(code()).toBe("WDJB-MJHT"));
+    expect(inForm("[data-browser-login-address]")).toBeNull();
+    expect(inForm("[data-import-open]")).toBeNull();
+    expect(settings()?.textContent).toBe("accountAddCopy:fixture_alt");
+    await click(inForm("[data-device-login-cancel]"));
+    await vi.waitFor(() => expect(inForm("[data-browser-login-address]")).not.toBeNull());
+    expect(step()).toBe("signIn");
+    expect(inForm("[data-account-notice]")?.textContent).toBe("appDeviceLoginCancelled");
+    await paste(addForm(), "as_owl");
+    await vi.waitFor(() => expect(rowOf("twitch-3")).not.toBeNull());
+    expect(client.calls.find(({ path }) => path.endsWith("/browser-login"))?.body).toMatchObject({
+      options: { copySettingsFrom: "twitch-2" },
+    });
+  });
+
+  it("closes only once serve has cancelled the one that is being started", async () => {
     const { client, release } = holding(
       (method, path) => ["POST", "DELETE"].includes(method) && path.endsWith("/device-login"),
     );
-    const { api } = await mountPage({ client });
+    await mountPage({ client });
     await startCode(await addTo("kick"));
     await cancel();
     expect(requests(client).at(-1)).toBe("DELETE /v1/accounts/sign-in/kick/device-login");
-    await addTo("kick");
+    expect(inForm("[data-add-cancel]")?.getAttribute("aria-busy")).toBe("true");
+    await cancel();
+    expect(requests(client)).toHaveLength(2);
     // The start is answered, and then the cancel.
     await release();
-    expect(code()).toBeUndefined();
-    await act(async () => void (await api.accounts()));
-    expect(code()).toBeUndefined();
+    expect(addForm()).not.toBeNull();
     await release();
-    await act(async () => void (await api.accounts()));
+    expect(addForm()).toBeNull();
+    expect(document.activeElement).toBe(addButton());
+    await addTo("kick");
     expect(code()).toBeUndefined();
-    expect(inForm("[data-device-login]")?.getAttribute("data-device-login-status")).toBe("idle");
+  });
+
+  it("cancels again when the cancel got to serve before the start did", async () => {
+    const client = fixtureClient();
+    const { request } = client;
+    let begin!: () => void;
+    const held = new Promise<void>((resolve) => (begin = resolve));
+    client.request = (async (method: "POST", path: string, body?: unknown) => {
+      if (method === "POST") await held;
+      return request(method, path, body);
+    }) as Client["request"];
+    await mountPage({ client });
+    await startCode(await addTo("kick"));
+    await cancel();
+    expect(addForm()).not.toBeNull();
+    await act(async () => begin());
+    await vi.waitFor(() => expect(addForm()).toBeNull());
+    const { deviceLogins } = await fixtureClient().request<AccountsAnswer>("GET", "/v1/accounts");
+    expect(deviceLogins.kick?.status).toBe("cancelled");
+  });
+
+  it("stays open when the cancel failed, and can be pressed again", async () => {
+    const client = fixtureClient();
+    const { request } = client;
+    let refuse = true;
+    client.request = (async (method: "DELETE", path: string, body?: unknown) => {
+      if (method === "DELETE" && refuse) throw new ControlPlaneError(0, "network_error", "x");
+      return request(method, path, body);
+    }) as Client["request"];
+    await mountPage({ client });
+    await startCode(await addTo("kick"));
+    await vi.waitFor(() => expect(code()).toBe("482913"));
+    await cancel();
+    expect(code()).toBe("482913");
+    expect(inForm('[data-account-notice="error"]')?.textContent).toBe("appErrorNetwork");
+    expect(inForm("[data-add-cancel]")?.getAttribute("aria-busy")).toBe("false");
+    refuse = false;
+    await cancel();
+    expect(addForm()).toBeNull();
   });
 });
 
@@ -471,29 +532,91 @@ describe("an answer that comes late", () => {
     expect(viewed.choose).not.toHaveBeenCalled();
   });
 
-  it("is told of when a code was approved just before it was cancelled", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    await mountPage();
+  it("does not bring back the code before the one that is shown", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const client = fixtureClient();
+    const { request } = client;
+    let answerPoll!: () => void;
+    client.request = (async (method: "GET", path: string, body?: unknown) => {
+      const answer = await request<DeviceLoginAnswer>(method, path, body);
+      if (method !== "GET" || !path.endsWith("/device-login")) return answer;
+      await new Promise<void>((resolve) => (answerPoll = resolve));
+      return { deviceLogin: { ...answer.deviceLogin, userCode: "OLD" } };
+    }) as Client["request"];
+    const { api } = await mountPage({ client });
     await startCode(await addTo("kick"));
-    const elsewhere = fixtureClient();
-    for (let count = 0; count < 15; count += 1)
-      await elsewhere.request("GET", "/v1/accounts/sign-in/kick/device-login");
-    await cancel();
-    await vi.waitFor(() => expect(rowOf("kick-2")).not.toBeNull());
-    await openRow("kick-2");
-    expect(noteOf("kick-2")).toBe("accountAdded:fixture_viewer_2");
+    await act(() => vi.advanceTimersByTimeAsync(DEVICE_LOGIN_POLL_MS));
+    // Another window replaces it, as the list says before the poll is answered.
+    await fixtureClient().request("POST", "/v1/accounts/sign-in/kick/device-login", {});
+    await act(async () => void (await api.accounts()));
+    expect(settings()).toBeNull();
+    await act(async () => answerPoll());
+    expect(code()).toBe("482913");
   });
 
-  it("also ends the form when its own Cancel came after the approval", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    await mountPage();
-    await startCode(await addTo("kick"));
+  it("is not taken for that of a code which could not be started", async () => {
     const elsewhere = fixtureClient();
+    await elsewhere.request("POST", "/v1/accounts/sign-in/kick/device-login", {});
     for (let count = 0; count < 15; count += 1)
       await elsewhere.request("GET", "/v1/accounts/sign-in/kick/device-login");
-    await click(inForm("[data-device-login-cancel]"));
-    await vi.waitFor(() => expect(isOpen("kick-2")).toBe(true));
-    expect(addForm()).toBeNull();
+    const client = fixtureClient();
+    const { request } = client;
+    let refuse!: () => void;
+    const refused = new Promise<never>(
+      (_resolve, reject) => (refuse = () => reject(new ControlPlaneError(0, "network_error", "x"))),
+    );
+    client.request = ((method: "POST", path: string, body?: unknown) =>
+      method === "POST" ? refused : request(method, path, body)) as Client["request"];
+    const { viewed, frame } = await mountPage({ client });
+    await startCode(await addTo("kick"));
+    await cancel();
+    await act(async () => refuse());
+    await vi.waitFor(() => expect(addForm()).toBeNull());
+    expect(viewed.choose).not.toHaveBeenCalled();
+    expect(frame.accountsChanged).not.toHaveBeenCalled();
+  });
+
+  describe("to a code that was approved just before", () => {
+    const approved = async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const page = await mountPage();
+      await startCode(await addTo("kick"));
+      const elsewhere = fixtureClient();
+      for (let count = 0; count < 15; count += 1)
+        await elsewhere.request("GET", "/v1/accounts/sign-in/kick/device-login");
+      return page;
+    };
+    const expectAdded = async ({ viewed, frame }: Awaited<ReturnType<typeof approved>>) => {
+      await vi.waitFor(() => expect(isOpen("kick-2")).toBe(true));
+      expect(addForm()).toBeNull();
+      expect(noteOf("kick-2")).toBe("accountAdded:fixture_viewer_2");
+      // Nor does a poll tell of it again.
+      await act(() => vi.advanceTimersByTimeAsync(2 * DEVICE_LOGIN_POLL_MS));
+      expect(viewed.choose).toHaveBeenCalledOnce();
+      expect(frame.accountsChanged).toHaveBeenCalledOnce();
+    };
+
+    it.each(["[data-add-cancel]", "[data-device-login-cancel]"])(
+      "is the success it is when it is cancelled (%s)",
+      async (button) => {
+        const page = await approved();
+        await click(inForm(button));
+        await expectAdded(page);
+      },
+    );
+
+    it.each([false, true])(
+      "is taken from the list, once, when that says so first (then cancelled: %s)",
+      async (cancelled) => {
+        const page = await approved();
+        await act(async () => {
+          await page.api.accounts();
+          // In the same breath.
+          if (cancelled) inForm("[data-add-cancel]")?.click();
+        });
+        await expectAdded(page);
+      },
+    );
   });
 });
 
@@ -505,22 +628,103 @@ describe("a device login that waits when the page is opened", () => {
       body,
     );
 
-  it("opens the form with its code", async () => {
+  it("opens the form with its code alone", async () => {
     await start("kick", { options: { copySettingsFrom: "kick" } });
-    const { client } = await mountPage();
-    expect(step()).toBe("signIn");
+    await mountPage();
     expect(methodsFor("kick")).not.toBeNull();
     expect(code()).toBe("482913");
     expect(addForm().contains(document.activeElement)).toBe(true);
     // serve does not say what it starts with, and this must not say otherwise.
     expect(settings()).toBeNull();
+    expect(inForm("[data-import-open]")).toBeNull();
+  });
+
+  it("has the settings chosen again once it is over, and sends them", async () => {
+    await start("kick");
+    const { client } = await mountPage();
     await click(inForm("[data-device-login-cancel]"));
-    await vi.waitFor(() => expect(settings()?.textContent).toBe("accountAddDefaults"));
-    await startCode(addForm());
-    await vi.waitFor(() => expect(code()).toBe("482913"));
-    expect(settings()).not.toBeNull();
+    await vi.waitFor(() => expect(step()).toBe("choose"));
+    expect(inForm("[data-account-notice]")?.textContent).toBe("appDeviceLoginCancelled");
+    expect(document.activeElement).toBe(platformOption("kick"));
+    await click(platformOption("twitch"));
+    expect(inForm("[data-account-notice]")).toBeNull();
+    await click(platformOption("kick"));
+    await copyFrom("kick");
+    await click(inForm("[data-add-sign-in]"));
+    expect(inForm("[data-account-notice]")).toBeNull();
+    expect(step()).toBe("signIn");
+    await pick(addForm(), kickFile("as_owl"));
+    await vi.waitFor(() => expect(rowOf("kick-2")).not.toBeNull());
+    const sent = client.calls.find(({ path }) => path.endsWith("/import"))?.body;
+    expect((sent as { options: unknown }).options).toEqual({ copySettingsFrom: "kick" });
+  });
+
+  it.each([
+    ["expired", {}, "appDeviceLoginExpired"],
+    ["failed", { errorCode: "upstream_unavailable" }, "appDeviceLoginFailed"],
+  ])("says in the first step that it %s", async (status, more, said) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await start("kick");
+    const client = fixtureClient();
+    const { request } = client;
+    client.request = (async (method: "GET", path: string, body?: unknown) => {
+      const answer = await request<{ deviceLogin?: object }>(method, path, body);
+      return method === "GET" && path.endsWith("/device-login")
+        ? { deviceLogin: { ...answer.deviceLogin, status, ...more } }
+        : answer;
+    }) as Client["request"];
+    const { api } = await mountPage({ client });
+    await act(() => vi.advanceTimersByTimeAsync(DEVICE_LOGIN_POLL_MS));
+    expect(step()).toBe("choose");
+    expect(inForm("[data-account-notice]")?.textContent).toBe(said);
+    // The list may still have it as waiting.
+    await act(async () => void (await api.accounts()));
+    await click(inForm("[data-add-sign-in]"));
+    expect(step()).toBe("signIn");
+    expect(code()).toBeUndefined();
     await cancel();
-    expect(requests(client).at(-1)).toBe("DELETE /v1/accounts/sign-in/kick/device-login");
+    await click(addButton());
+    expect(inForm("[data-account-notice]")).toBeNull();
+  });
+
+  it("goes back too when its user was here already", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    setFixtureDeviceToken("as_fixture_viewer");
+    await start("kick");
+    await mountPage();
+    await act(() => vi.advanceTimersByTimeAsync(15 * DEVICE_LOGIN_POLL_MS));
+    await vi.waitFor(() => expect(alreadyHere()).toContain("accountAlreadyHere:fixture_viewer"));
+    expect(step()).toBe("choose");
+    await click(platformOption("twitch"));
+    expect(alreadyHere()).toBeUndefined();
+  });
+
+  it("takes the place of the other ways when another window started it", async () => {
+    const { client, api } = await mountPage();
+    await click(addButton());
+    await copyFrom("twitch-2");
+    await click(inForm("[data-add-sign-in]"));
+    await start("twitch");
+    await act(async () => void (await api.accounts()));
+    expect(code()).toBe("WDJB-MJHT");
+    expect(settings()).toBeNull();
+    expect(inForm("[data-browser-login-address]")).toBeNull();
+    expect(inForm("[data-import-open]")).toBeNull();
+    await cancel();
+    expect(addForm()).toBeNull();
+    expect(requests(client)).toEqual(["DELETE /v1/accounts/sign-in/twitch/device-login"]);
+  });
+
+  it("is told from the one started here that it replaced", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    await mountPage();
+    await startCode(await addTo("kick"));
+    expect(settings()).not.toBeNull();
+    vi.setSystemTime(Date.now() + 5000);
+    await start("kick");
+    await act(() => vi.advanceTimersByTimeAsync(DEVICE_LOGIN_POLL_MS));
+    expect(code()).toBe("482913");
+    expect(settings()).toBeNull();
   });
 
   it.each(["twitch", "kick"] as const)("opens on the newest one (%s)", async (platform) => {
@@ -646,6 +850,38 @@ describe("in the app", () => {
     // The button is in the header here, outside the page.
     expect(container.querySelector("[data-accounts]")!.contains(addButton())).toBe(false);
     expect(document.activeElement).toBe(addButton());
+  });
+
+  it("leaves the account on screen that was picked while the sign-in waited", async () => {
+    const { client, release } = holding((_method, path) => path.endsWith("/browser-login"));
+    await mountApp(client);
+    const pickAccount = async (id: string) => {
+      await click(switcher());
+      await click(document.querySelector(`[data-account-option="${id}"]`));
+    };
+    const add = async (token: string) => {
+      await click(switcher());
+      await click(document.querySelector("[data-account-add]"));
+      await paste(await addTo("twitch"), token);
+    };
+    const shown = () => switcher().getAttribute("data-account-switcher");
+    await add("as_owl");
+    await pickAccount("kick");
+    await release();
+    await vi.waitFor(() => expect(rowOf("twitch-3")).not.toBeNull());
+    expect(addForm()).toBeNull();
+    expect(shown()).toBe("kick");
+    expect(isOpen("twitch-3")).toBe(false);
+    await openRow("twitch-3");
+    expect(noteOf("twitch-3")).toBe(text("accountAdded").replace("$1", "owl"));
+    await openRow("twitch-3");
+    // Back to what it was is no change.
+    await add("as_wren");
+    await pickAccount("twitch");
+    await pickAccount("kick");
+    await release();
+    await vi.waitFor(() => expect(shown()).toBe("twitch-4"));
+    expect(isOpen("twitch-4")).toBe(true);
   });
 
   it("does not open again by itself with the page", async () => {

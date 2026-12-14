@@ -89,8 +89,6 @@ export function createAuthApi(client: ControlPlaneClient) {
   >();
   let changesSent = 0;
   let changesOpen = 0;
-  // The starts that were not answered yet, each with its place in that order.
-  const starting = new Map<string, number>();
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of [...listeners]) listener();
@@ -140,25 +138,13 @@ export function createAuthApi(client: ControlPlaneClient) {
     const answer = await answering.finally(() => (changesOpen -= 1));
     const key = targetKey(target);
     if (sent < (deviceLogins.get(key)?.sent ?? 0)) return answer;
-    keepDeviceLogin(key, { login: answer.deviceLogin, asOf: requested, sent });
+    deviceLogins.set(key, { login: answer.deviceLogin, asOf: requested, sent });
+    if (known) {
+      known = withDeviceLogin(known, key, answer.deviceLogin);
+      notify();
+    }
     return answer;
   };
-
-  const keepDeviceLogin = (
-    key: string,
-    change: { login: DeviceLoginView | null; asOf: number; sent: number },
-  ): void => {
-    deviceLogins.set(key, change);
-    if (!known) return;
-    known = withDeviceLogin(known, key, change.login);
-    notify();
-  };
-
-  const cancelDeviceLogin = (target: SignInTarget) =>
-    changedDeviceLogin(
-      target,
-      client.request<DeviceLoginAnswer>("DELETE", signInPath(target, "device-login")),
-    );
 
   const runSwitchAll = async (enabled: boolean): Promise<void> => {
     let failed: readonly string[] = [];
@@ -214,46 +200,22 @@ export function createAuthApi(client: ControlPlaneClient) {
         // The options go in the file's own object.
         target.options && isRecord(file) ? { ...file, ...optionsOf(target) } : file,
       ),
-    startDeviceLogin: async (target: SignInTarget) => {
-      const answering = changedDeviceLogin(
+    startDeviceLogin: (target: SignInTarget) =>
+      changedDeviceLogin(
         target,
         client.request<DeviceLoginAnswer<DeviceLoginView>>(
           "POST",
           signInPath(target, "device-login"),
           optionsOf(target),
         ),
-      );
-      const key = targetKey(target);
-      const sent = changesSent;
-      starting.set(key, sent);
-      try {
-        return await answering;
-      } finally {
-        if (starting.get(key) === sent) starting.delete(key);
-      }
-    },
+      ),
     deviceLogin: (target: SignInTarget) =>
       client.request<DeviceLoginAnswer>("GET", signInPath(target, "device-login")),
-    cancelDeviceLogin,
-    // Cancels the device login that adds an account to this platform, if one waits
-    // or is being started. It is off the list at once, as nobody looks at it any
-    // more. Answers with the sign-in if it was approved before that.
-    abandonDeviceLogin: async (platform: Platform): Promise<SignInAnswer | undefined> => {
-      const key = targetKey({ platform });
-      if (!starting.has(key) && isDeviceLoginFinished(known?.deviceLogins[platform]))
-        return undefined;
-      const answering = cancelDeviceLogin({ platform });
-      const sent = changesSent;
-      // No list counts until serve has answered.
-      keepDeviceLogin(key, { login: null, asOf: Number.POSITIVE_INFINITY, sent });
-      try {
-        return (await answering).deviceLogin?.result;
-      } finally {
-        // It still has this one when serve did not do it: the next list says so.
-        const kept = deviceLogins.get(key);
-        if (kept?.sent === sent) kept.asOf = Math.min(kept.asOf, requested);
-      }
-    },
+    cancelDeviceLogin: (target: SignInTarget) =>
+      changedDeviceLogin(
+        target,
+        client.request<DeviceLoginAnswer>("DELETE", signInPath(target, "device-login")),
+      ),
     logout: (accountId: string) =>
       client.request<LogoutAnswer>("POST", `${accountPath(accountId)}/logout`, {}),
     // With all that Lurkloot has of the account.

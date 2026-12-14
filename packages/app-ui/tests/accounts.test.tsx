@@ -10,7 +10,8 @@ import type {
   PauseAllAnswer,
 } from "@lurkloot/shared/controlPlane";
 import { createDemoPopupAdapter } from "@lurkloot/ui";
-import { DEVICE_LOGIN_POLL_MS, DeviceLoginFlow } from "../src/accounts/SignInMethods";
+import { SignInMethods } from "../src/accounts/SignInMethods";
+import { DEVICE_LOGIN_POLL_MS, useDeviceLogin } from "../src/accounts/useDeviceLogin";
 import { ControlPlaneError } from "../src/api";
 import type { AuthApi } from "../src/auth";
 import {
@@ -933,6 +934,14 @@ describe("signing in to a platform that has no account", () => {
         () => new Promise<DeviceLoginAnswer>((resolve) => (answerCancel = resolve)),
       ),
     } as unknown as AuthApi;
+    const target = { platform: "twitch" } as const;
+    const onSubmit = () => () => undefined;
+    const Methods = () => {
+      const deviceLogin = useDeviceLogin({ api, target, listed: pendingLogin, onSubmit });
+      return (
+        <SignInMethods api={api} target={target} deviceLogin={deviceLogin} onSubmit={onSubmit} />
+      );
+    };
     document.body.innerHTML = '<div id="root"></div>';
     const container = document.getElementById("root")!;
     const adapter = { ...createDemoPopupAdapter(), openLink: vi.fn() };
@@ -941,12 +950,7 @@ describe("signing in to a platform that has no account", () => {
       root.render(
         <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
           <I18nContext.Provider value={i18n}>
-            <DeviceLoginFlow
-              api={api}
-              target={{ platform: "twitch" }}
-              initial={pendingLogin}
-              onDone={() => undefined}
-            />
+            <Methods />
           </I18nContext.Provider>
         </PopupRuntimeContext.Provider>,
       );

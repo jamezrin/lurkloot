@@ -2966,7 +2966,12 @@ list asked for before that does not undo. A failure stays until it is dismissed 
 there is no account at all, when nobody is signed in to the platform on screen, and for a device login
 that still waits. Each opened form is told from the next: an answer closes or changes only the form it was
 sent from, and one that comes after it was closed is told of on the row of its account, without moving the
-user to it. `abandonDeviceLogin` of `src/auth.ts` takes the login of a closed form off the list at once.
+user to it. An added account is shown, and its row opened, unless the user picked another one meanwhile.
+While a code waits for approval the form shows nothing but that code, and it closes only once serve has
+answered the cancel, as the code could be approved otherwise with the form gone. serve does not say which
+settings a login was started with, so one this form did not start leads back to the first step when it ends
+without an account. `useDeviceLogin` follows a login for the form and for the rows: its end may come from a
+poll, from the list or from a cancel that was too late, and is told once.
 `packages/app-ui/tests/accounts.test.tsx`, `addAccount.test.tsx` and `auth.test.ts` guard this. The adapter keeps UI-only preferences in
 browser `localStorage` or the selected runtime store and takes `languageOverride` out of every settings save, putting it back on every
 snapshot. The pasted Twitch address lives only in an uncontrolled input that is cleared before the

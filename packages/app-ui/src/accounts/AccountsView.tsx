@@ -40,10 +40,8 @@ interface OpenRow {
 interface AddForm {
   key: number;
   platform: Platform;
-  // When the device login was started that it was opened for.
-  waitingSince?: string;
-  // What `choices` was at when it was opened.
-  chosenBefore: number;
+  // It opens at its second step, for a device login that waits.
+  signInAtOnce: boolean;
 }
 
 /** What the page is to open: a row, or the form that adds an account. */
@@ -60,7 +58,7 @@ export function AccountsView({
   onAskedShown,
 }: {
   api: AuthApi;
-  viewed: Pick<ViewedAccounts, "choose" | "shown">;
+  viewed: Pick<ViewedAccounts, "choose" | "shown" | "subscribe">;
   frame: PopupHostViewFrame;
   // Until `onAskedShown`.
   asked?: Asked;
@@ -87,6 +85,16 @@ export function AccountsView({
     choices.current += 1;
     setOpen(next);
   };
+  // Counts the accounts the user picked to look at, here or in the switcher.
+  const picks = useRef(0);
+  useEffect(
+    () =>
+      viewed.subscribe(() => {
+        picks.current += 1;
+      }),
+    [viewed],
+  );
+  const shownId = () => viewed.shown(api.latest())?.id;
 
   const forms = useRef(0);
   const newForm = (): AddForm => {
@@ -99,15 +107,14 @@ export function AccountsView({
     return {
       key: forms.current,
       platform: platform ?? "twitch",
-      chosenBefore: choices.current,
+      signInAtOnce: false,
     };
   };
   const [form, setForm] = useState<AddForm | undefined>(() => {
     const [waiting] = PLATFORMS.flatMap((platform) => api.latestDeviceLogins()[platform] ?? [])
       .filter((login) => !isDeviceLoginFinished(login))
       .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
-    if (waiting)
-      return { ...newForm(), platform: waiting.platform, waitingSince: waiting.startedAt };
+    if (waiting) return { ...newForm(), platform: waiting.platform, signInAtOnce: true };
     return viewed.shown(listed)?.placeholder || accounts.length === 0 ? newForm() : undefined;
   });
   // Without an account there is nothing else to do here, so it is never closed then.
@@ -141,19 +148,6 @@ export function AccountsView({
     focusAdding.current = true;
     setForm(newForm());
   };
-  const cancelForm = (closed: AddForm, signingInTo: Platform | undefined) => {
-    choices.current += 1;
-    setForm(undefined);
-    if (signingInTo === undefined) return;
-    void api.abandonDeviceLogin(signingInTo).then(
-      (result) => {
-        if (result) void onSignedIn(result, false, closed);
-      },
-      // It ends by itself, and the form shows it again until then.
-      () => {},
-    );
-  };
-
   const latestOpenForm = useRef(openForm);
   latestOpenForm.current = openForm;
   useEffect(() => {
@@ -212,18 +206,17 @@ export function AccountsView({
     else focusOnAdding();
   });
 
-  // `from` is the form that a sign-in was sent from, and `chosenBefore` what
-  // `choices` was at then.
+  // `sentFrom` is what a sign-in that adds an account was sent from, so that it does
+  // not undo what the user did since.
   const onSignedIn = async (
     result: SignInAnswer,
     imported: boolean,
-    from?: AddForm,
-    chosenBefore?: number,
+    sentFrom?: { form: AddForm; choices: number; picks: number; shown: string | undefined },
   ) => {
     const { accountId: id, login, platform, outcome } = result;
     const replacedCheck = api.latest().find((account) => account.id === id)?.auth.checkedAt;
     await onChanged();
-    const added = from !== undefined && outcome === "added";
+    const added = sentFrom !== undefined && outcome === "added";
     setSignedIn((before) => ({
       ...before,
       [id]: {
@@ -236,14 +229,14 @@ export function AccountsView({
     // The row of an account that was signed in to is open already, unless the user
     // has closed it.
     if (!added) return;
-    // The user is still at it.
-    if (latestForm.current === from) {
-      setForm(undefined);
-      viewed.choose({ id, platform });
-    }
-    // Only if nothing was opened or closed since, and not over another sign-in or
-    // question.
-    if (choices.current === chosenBefore)
+    // The account on screen can also change by itself, once another is gone.
+    const stillShown = picks.current === sentFrom.picks || shownId() === sentFrom.shown;
+    const atIt = latestForm.current === sentFrom.form;
+    if (atIt) setForm(undefined);
+    if (!stillShown) return;
+    if (atIt) viewed.choose({ id, platform });
+    // Not over another sign-in or question either.
+    if (choices.current === sentFrom.choices)
       setOpen((now) => (!now || now.panel === "details" ? { id, panel: "details" } : now));
   };
 
@@ -276,15 +269,21 @@ export function AccountsView({
           api={api}
           accounts={accounts}
           startOn={form.platform}
-          waitingSince={form.waitingSince}
+          signInAtOnce={form.signInAtOnce}
           closable={accounts.length > 0}
           onSubmit={() => {
-            const chosenBefore = choices.current;
-            return (result, imported) => void onSignedIn(result, imported, form, chosenBefore);
+            const sentFrom = {
+              form,
+              choices: choices.current,
+              picks: picks.current,
+              shown: shownId(),
+            };
+            return (result, imported) => void onSignedIn(result, imported, sentFrom);
           }}
-          // One that was under way already.
-          onDone={(result, imported) => void onSignedIn(result, imported, form, form.chosenBefore)}
-          onCancel={(signingInTo) => cancelForm(form, signingInTo)}
+          onCancel={() => {
+            choices.current += 1;
+            setForm(undefined);
+          }}
           onFocusLost={() => {
             focusAdding.current = true;
           }}

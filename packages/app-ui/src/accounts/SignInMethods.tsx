@@ -3,84 +3,51 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { ExternalLink, FileUp, KeyRound, MonitorSmartphone, X } from "lucide-react";
 import { cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/ui";
-import type {
-  AccountView,
-  AddAccountOptions,
-  DeviceLoginView,
-  SignInAnswer,
-} from "@lurkloot/shared/controlPlane";
+import type { AccountView, DeviceLoginView } from "@lurkloot/shared/controlPlane";
 import type { Platform } from "@lurkloot/shared/models";
-import { ControlPlaneError, isControlPlaneError } from "../api";
-import { type AuthApi, isDeviceLoginFinished, type SignInTarget } from "../auth";
+import { ControlPlaneError } from "../api";
+import type { AuthApi, SignInTarget } from "../auth";
 import {
   hasTwitchSignInWindow,
   onTwitchSignIn,
   SIGN_IN_WINDOW_FRAGMENT,
   type TwitchSignInResult,
 } from "../desktopHost";
-import { describeAuthError, isUnknownAccount } from "../errors";
+import { describeAuthError } from "../errors";
 import { INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "../formStyles";
 import type { Translate } from "../i18n";
 import { type Notice, NoticeLine } from "./notices";
-
-// How often a device login is read while it waits for approval.
-export const DEVICE_LOGIN_POLL_MS = 2000;
+import { type DeviceLogin, type OnDone, useSignInFailure } from "./useDeviceLogin";
 
 // A credentials file is a few hundred bytes. serve refuses a body over 64 KiB.
 const MAX_CREDENTIALS_FILE_BYTES = 64 * 1024;
 
-/** What a sign-in is for: an account, which accepts only its own user, or a new
- * one. */
-export type SignInFor =
-  | { kind: "account"; account: AccountView }
-  | { kind: "add"; platform: Platform; options: AddAccountOptions };
-
-/** `imported` says the sign-in came from a credentials file, which the user
- * should delete. */
-export type OnDone = (result: SignInAnswer, imported: boolean) => void;
-
 /** The ways to sign in to an account, or to add one. It shows what went wrong and
- * stays as it is then; what follows a sign-in is for `onDone`. */
+ * stays as it is then; what follows a sign-in is for what `onSubmit` returns. */
 export function SignInMethods({
   api,
-  target: signInFor,
-  pending,
+  target,
+  deviceLogin,
+  codeOnly = false,
   onSubmit,
-  onDone,
 }: {
   api: AuthApi;
-  target: SignInFor;
-  // The device login this one may have under way already.
-  pending: DeviceLoginView | null;
-  // The user has started one, which may take minutes. Its end goes to what this
-  // returns instead of to `onDone`, so that each is told from the others.
-  onSubmit?(): OnDone;
-  onDone: OnDone;
+  // The same object for as long as it is the same target.
+  target: SignInTarget;
+  deviceLogin: DeviceLogin;
+  // Leaves out every way but the code.
+  codeOnly?: boolean;
+  // The user has started a sign-in, which may take minutes. Its end goes to what
+  // this returns, so that each is told from the others.
+  onSubmit(): OnDone;
 }): React.ReactElement {
   const t = useT();
-  const { platform } = signInFor.kind === "add" ? signInFor : signInFor.account;
-  const accountId = signInFor.kind === "account" ? signInFor.account.id : undefined;
-  const copySettingsFrom =
-    signInFor.kind === "add" ? signInFor.options.copySettingsFrom : undefined;
-  // The same one through each newer list, whose accounts are new objects, or a
-  // device login would never be read: its interval starts over with the target.
-  const target = useMemo<SignInTarget>(
-    () =>
-      accountId === undefined
-        ? { platform, options: copySettingsFrom ? { copySettingsFrom } : {} }
-        : { platform, accountId },
-    [platform, accountId, copySettingsFrom],
-  );
-  const latestOnDone = useRef(onDone);
-  latestOnDone.current = onDone;
-  const done = useCallback<OnDone>((result, imported) => {
-    latestOnDone.current(result, imported);
-  }, []);
-  const methods = { api, target, onSubmit, onDone: done };
+  const { platform, accountId } = target;
+  const methods = { api, target, onSubmit };
 
   return (
     <div data-sign-in-methods={accountId ?? platform} className="space-y-3">
-      {platform === "twitch" ? <BrowserLogin {...methods} /> : null}
+      {platform === "twitch" && !codeOnly ? <BrowserLogin {...methods} /> : null}
       <Method
         icon={MonitorSmartphone}
         title={t(platform === "kick" ? "appKickDeviceLoginTitle" : "appTwitchDeviceLoginTitle")}
@@ -88,33 +55,14 @@ export function SignInMethods({
           platform === "kick" ? "appKickDeviceLoginDescription" : "appTwitchDeviceLoginDescription",
         )}
       >
-        <DeviceLoginFlow {...methods} initial={pending} phoneOnly={platform === "kick"} />
+        <DeviceLoginFlow
+          target={target}
+          deviceLogin={deviceLogin}
+          phoneOnly={platform === "kick"}
+        />
       </Method>
-      <ImportCredentials {...methods} />
+      {codeOnly ? null : <ImportCredentials {...methods} />}
     </div>
-  );
-}
-
-/** What to show of a sign-in that failed. Nothing for an account that is gone:
- * the newer list, asked for here, takes it off the page. */
-function useFailure(api: AuthApi, { platform, accountId, options }: SignInTarget) {
-  const t = useT();
-  const copies = options?.copySettingsFrom !== undefined;
-  return useCallback(
-    (error: unknown): Notice | undefined => {
-      if (accountId !== undefined && isUnknownAccount(error)) {
-        void api.accounts().catch(() => {});
-        return undefined;
-      }
-      // The account to copy the settings from is gone, as the newer list says. It
-      // has nothing to do with what was pasted.
-      if (copies && isControlPlaneError(error) && error.code === "invalid_request") {
-        void api.accounts().catch(() => {});
-        return { tone: "error", text: t("appErrorGeneric", error.code) };
-      }
-      return { tone: "error", text: describeAuthError(error, t, platform) };
-    },
-    [accountId, api, copies, platform, t],
   );
 }
 
@@ -161,24 +109,22 @@ function ImportCredentials({
   api,
   target,
   onSubmit,
-  onDone,
 }: {
   api: AuthApi;
   target: SignInTarget;
-  onSubmit?(): OnDone;
-  onDone: OnDone;
+  onSubmit(): OnDone;
 }): React.ReactElement {
   const t = useT();
   const { platform } = target;
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
-  const failed = useFailure(api, target);
+  const failed = useSignInFailure(api, target);
 
   const importFile = async (file: File) => {
     setBusy(true);
     setNotice(undefined);
-    const finish = onSubmit?.() ?? onDone;
+    const finish = onSubmit();
     try {
       finish(await api.importCredentials(target, await readCredentialsFile(file)), true);
     } catch (error) {
@@ -243,12 +189,10 @@ function BrowserLogin({
   api,
   target,
   onSubmit,
-  onDone,
 }: {
   api: AuthApi;
   target: SignInTarget;
-  onSubmit?(): OnDone;
-  onDone: OnDone;
+  onSubmit(): OnDone;
 }): React.ReactElement {
   const t = useT();
   const { adapter } = usePopupRuntime();
@@ -259,10 +203,12 @@ function BrowserLogin({
   const [hasAddress, setHasAddress] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
-  const failed = useFailure(api, target);
+  const failed = useSignInFailure(api, target);
   const { accountId } = target;
   // Where the end of the sign-in in the window goes.
   const finishWindow = useRef<OnDone | undefined>(undefined);
+  const latestOnSubmit = useRef(onSubmit);
+  latestOnSubmit.current = onSubmit;
   // The accounts there were when the window was asked for. A newer list may have
   // the one it added before the window says so.
   const listedBefore = useRef<readonly AccountView[] | undefined>(undefined);
@@ -272,7 +218,7 @@ function BrowserLogin({
   const windowSignedIn = useCallback(
     async (login: string | undefined, environmentOverride: boolean) => {
       const before = listedBefore.current ?? api.latest();
-      const finish = finishWindow.current ?? onDone;
+      const finish = finishWindow.current ?? latestOnSubmit.current();
       await api.accounts().catch(() => {});
       const ofTwitch = api
         .latest()
@@ -294,7 +240,7 @@ function BrowserLogin({
         false,
       );
     },
-    [accountId, api, onDone],
+    [accountId, api],
   );
 
   useEffect(() => {
@@ -327,7 +273,7 @@ function BrowserLogin({
   const openLink = async (inWindow: boolean) => {
     setNotice(undefined);
     if (inWindow) {
-      finishWindow.current = onSubmit?.();
+      finishWindow.current = onSubmit();
       listedBefore.current = api.latest();
     }
     try {
@@ -354,7 +300,7 @@ function BrowserLogin({
     if (!address) return;
     setBusy(true);
     setNotice(undefined);
-    const finish = onSubmit?.() ?? onDone;
+    const finish = onSubmit();
     try {
       finish(await api.completeBrowserLogin(target, address), false);
     } catch (error) {
@@ -509,114 +455,22 @@ function QrCode({ value, label }: { value: string; label: string }): React.React
   );
 }
 
-/** A device-code sign-in (Twitch) or TV link (Kick): show the link and code,
- * poll until the server says how it ended, and let the user cancel.
+/** A device-code sign-in (Twitch) or TV link (Kick): the link and code while it
+ * waits, and how it ended.
  * `phoneOnly` is for a link only a phone app opens (Kick's TV link has no
  * page on the desktop site): it is shown as a QR code, and offered as a link
  * only on a touch screen. */
-export function DeviceLoginFlow({
-  api,
-  target,
-  initial,
-  onSubmit,
-  onDone,
-  phoneOnly = false,
+function DeviceLoginFlow({
+  target: { platform, accountId },
+  deviceLogin: { login, waiting, starting, cancelling, notice, start, cancel },
+  phoneOnly,
 }: {
-  api: AuthApi;
   target: SignInTarget;
-  // The newest one known, whoever started it.
-  initial?: DeviceLoginView | null;
-  onSubmit?(): OnDone;
-  onDone: OnDone;
-  phoneOnly?: boolean;
+  deviceLogin: DeviceLogin;
+  phoneOnly: boolean;
 }): React.ReactElement {
   const t = useT();
-  const { platform } = target;
   const { adapter } = usePopupRuntime();
-  const [login, setLogin] = useState<DeviceLoginView | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice | undefined>();
-  const failed = useFailure(api, target);
-  // When the newest login shown here was started, which tells it from others.
-  const newest = useRef(Number.NEGATIVE_INFINITY);
-  // Bumped with each login shown, so a poll sent before cannot bring back an
-  // older one, or one that was cancelled.
-  const pollGeneration = useRef(0);
-  // Where the end of the one started here goes.
-  const finish = useRef<OnDone | undefined>(undefined);
-  const show = useCallback((next: DeviceLoginView | null) => {
-    pollGeneration.current += 1;
-    if (next) newest.current = Date.parse(next.startedAt);
-    setLogin(next);
-  }, []);
-
-  // Pick up one that is running already: started in another tab, before a reload,
-  // or here just before the row was closed. Only a newer one than any shown: the
-  // list may still have what was cancelled here as pending.
-  useEffect(() => {
-    if (!initial || isDeviceLoginFinished(initial)) return;
-    if (Date.parse(initial.startedAt) <= newest.current) return;
-    finish.current = undefined;
-    show(initial);
-  }, [initial, show]);
-
-  const pending = Boolean(login && !isDeviceLoginFinished(login));
-  useEffect(() => {
-    if (!pending) return;
-    let cancelled = false;
-    const interval = setInterval(() => {
-      const generation = pollGeneration.current;
-      void api.deviceLogin(target).then(
-        (answer) => {
-          if (cancelled || generation !== pollGeneration.current) return;
-          show(answer.deviceLogin);
-          if (answer.deviceLogin?.result)
-            (finish.current ?? onDone)(answer.deviceLogin.result, false);
-        },
-        // Only a missed poll, which the next one makes up for, unless the account
-        // is gone.
-        (error: unknown) => {
-          if (!cancelled && isUnknownAccount(error)) setNotice(failed(error));
-        },
-      );
-    }, DEVICE_LOGIN_POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [api, failed, onDone, pending, show, target]);
-
-  const start = async () => {
-    setBusy(true);
-    setNotice(undefined);
-    const submitted = onSubmit?.();
-    try {
-      show((await api.startDeviceLogin(target)).deviceLogin);
-      finish.current = submitted;
-    } catch (error) {
-      setNotice(failed(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const cancel = async () => {
-    setBusy(true);
-    try {
-      const { deviceLogin } = await api.cancelDeviceLogin(target);
-      show(deviceLogin);
-      // It was approved before that.
-      if (deviceLogin?.result) (finish.current ?? onDone)(deviceLogin.result, false);
-    } catch (error) {
-      setNotice(failed(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Somebody signed in, but no account was added: that is for whoever asked to say.
-  const addedNobody = target.accountId === undefined && login?.result?.outcome === "refreshed";
-  const outcome = login && !addedNobody ? deviceOutcome(login, t, platform) : undefined;
   const offerLink = !phoneOnly || isTouchScreen();
 
   return (
@@ -625,7 +479,7 @@ export function DeviceLoginFlow({
       data-device-login-status={login?.status ?? "idle"}
       className="space-y-2"
     >
-      {pending && login?.verificationUrl && login.userCode ? (
+      {waiting && login?.verificationUrl && login.userCode ? (
         <div className="space-y-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
           <div className="flex flex-wrap items-center gap-3">
             <div>
@@ -652,7 +506,7 @@ export function DeviceLoginFlow({
               <button
                 type="button"
                 data-device-login-cancel
-                disabled={busy}
+                disabled={cancelling}
                 className={SECONDARY_BUTTON}
                 onClick={() => void cancel()}
               >
@@ -664,7 +518,7 @@ export function DeviceLoginFlow({
           {phoneOnly ? (
             <div className="flex flex-wrap items-center gap-3">
               <QrCode value={login.verificationUrl} label={t("appDeviceLoginQrLabel")} />
-              <p className="min-w-0 flex-1 text-label leading-relaxed text-zinc-600 dark:text-zinc-300">
+              <p className="min-w-0 flex-1 basis-44 text-label leading-relaxed text-zinc-600 dark:text-zinc-300">
                 {t("appKickDeviceLoginScan")}
               </p>
             </div>
@@ -687,24 +541,28 @@ export function DeviceLoginFlow({
         <button
           type="button"
           data-device-login-start
-          disabled={busy || pending}
+          disabled={starting || waiting}
           className={SECONDARY_BUTTON}
           onClick={() => void start()}
         >
           {t("appDeviceLoginStart")}
         </button>
       )}
-      <NoticeLine notice={notice ?? outcome} />
+      <NoticeLine notice={notice ?? deviceOutcome(login, t, platform, accountId)} />
     </div>
   );
 }
 
-function deviceOutcome(
-  login: DeviceLoginView,
+/** How a device login ended. */
+export function deviceOutcome(
+  login: DeviceLoginView | null,
   t: Translate,
   platform: Platform,
+  accountId?: string,
 ): Notice | undefined {
-  switch (login.status) {
+  // Somebody signed in, but no account was added: that is for whoever asked to say.
+  if (accountId === undefined && login?.result?.outcome === "refreshed") return undefined;
+  switch (login?.status) {
     case "approved":
       return { tone: "ok", text: t("appDeviceLoginApproved") };
     case "expired":
