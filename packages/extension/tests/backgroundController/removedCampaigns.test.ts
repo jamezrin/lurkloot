@@ -6,6 +6,7 @@ import {
   normalizeRemovedCampaigns,
   removeCampaigns,
 } from "@lurkloot/core/removedCampaigns";
+import { canRemoveFromCompleted, isRemovedFromCompleted } from "@lurkloot/shared/campaignFilters";
 import { DEFAULT_STATE } from "../../src/core/storage";
 import { allDiagnostics, deferred, farming, harness } from "../helpers/backgroundController";
 
@@ -186,6 +187,108 @@ describe("removing campaigns from Completed", () => {
     for (let tick = 0; tick < 5; tick += 1) await env.controller.tick(["twitch"]);
 
     expect(env.deps.createNotification.mock.calls).toHaveLength(before);
+  });
+});
+
+describe("removing a campaign the reward filter finishes while it runs", () => {
+  // A claimed badge beside a subscription item, with subscriptions skipped.
+  const partly = (status: DropCampaign["status"] = "active"): DropCampaign => ({
+    id: "partly",
+    platform: "twitch",
+    name: "partly",
+    status,
+    rewards: [
+      {
+        id: "partly-badge",
+        name: "Badge",
+        benefits: [{ name: "Badge", type: "badge" }],
+        requirement: "watch",
+        requiredMinutes: 60,
+        watchedMinutes: 60,
+        status: "claimed",
+        claimKey: "user#partly",
+      },
+      {
+        id: "partly-sub",
+        name: "Subscriber item",
+        benefits: [{ name: "Subscriber item", type: "item" }],
+        requirement: "subscription",
+        requiredSubs: 1,
+        requiredMinutes: 0,
+        watchedMinutes: 0,
+        status: "locked",
+      },
+    ],
+  });
+  const byRewardFilter = () => {
+    const settings = twitchOnly();
+    return {
+      ...settings,
+      completedByRewardFilter: true,
+      platform: {
+        ...settings.platform,
+        twitch: {
+          ...settings.platform.twitch,
+          rewardFilter: {
+            ...settings.platform.twitch.rewardFilter,
+            subscriptions: "skip" as const,
+          },
+        },
+      },
+    };
+  };
+
+  it("records it and keeps it stored until it is over", async () => {
+    const env = harness(byRewardFilter(), { initialState: stored([partly()]) });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([partly()]);
+
+    await remove(env, ["partly"]);
+
+    expect(env.state.removedCampaigns?.twitch?.map(({ id }) => id)).toEqual(["partly"]);
+    expect(allDiagnostics(env).map(({ message }) => message)).toContain(
+      "Removed 1 campaign from Completed",
+    );
+    await env.controller.tick(["twitch"]);
+    expect(ids(env)).toEqual(["partly"]);
+
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([partly("expired")]);
+    await env.controller.tick(["twitch"]);
+    expect(ids(env)).toEqual([]);
+  });
+
+  it("is offered, and hidden, only while the choices finish it", () => {
+    const removed = [{ id: "partly" }];
+    expect(canRemoveFromCompleted(partly(), byRewardFilter())).toBe(true);
+    expect(isRemovedFromCompleted(partly(), removed, byRewardFilter())).toBe(true);
+    expect(isRemovedFromCompleted(partly(), undefined, byRewardFilter())).toBe(false);
+    // With the option off it is Skipped, which a removal never hides.
+    const off = { ...byRewardFilter(), completedByRewardFilter: false };
+    expect(canRemoveFromCompleted(partly(), off)).toBe(false);
+    expect(isRemovedFromCompleted(partly(), removed, off)).toBe(false);
+    // Choices that leave it a reward to farm bring it back.
+    const subs = byRewardFilter();
+    const farmsSubs = {
+      ...subs,
+      platform: {
+        ...subs.platform,
+        twitch: {
+          ...subs.platform.twitch,
+          rewardFilter: { ...subs.platform.twitch.rewardFilter, subscriptions: "include" as const },
+        },
+      },
+    };
+    expect(isRemovedFromCompleted(partly(), removed, farmsSubs)).toBe(false);
+  });
+
+  it("ignores it with Finish campaigns by Rewards to farm off", async () => {
+    const env = harness(
+      { ...byRewardFilter(), completedByRewardFilter: false },
+      { initialState: stored([partly()]) },
+    );
+
+    await remove(env, ["partly"]);
+
+    expect(env.state.removedCampaigns).toBeUndefined();
   });
 });
 

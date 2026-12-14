@@ -52,6 +52,28 @@ export function isCampaignOver(campaign: DropCampaign): boolean {
   return isCampaignFinished(campaign) || isCampaignExpired(campaign);
 }
 
+// Whether Completed offers to remove the campaign: one that is over, or one the
+// Rewards to farm choices finish (completedByRewardFilter) while it still runs.
+// The engine deletes only one that is over (dropRemovedCampaigns). The other
+// stays stored, and is hidden only while those choices finish it.
+export function canRemoveFromCompleted(campaign: DropCampaign, settings: EngineSettings): boolean {
+  return isCampaignOver(campaign) || isCampaignFinishedForDisplay(campaign, settings);
+}
+
+// A stored campaign the user removed from Completed that the popup leaves out:
+// one Completed would list. A removed campaign that is over is not stored at
+// all; one finished only by the Rewards to farm choices is, and shows again in
+// the section it falls in once the choices no longer finish it.
+export function isRemovedFromCompleted(
+  campaign: DropCampaign,
+  removed: readonly { id: string }[] | undefined,
+  settings: EngineSettings,
+): boolean {
+  if (!removed?.some(({ id }) => id === campaign.id)) return false;
+  const section = campaignSection(campaign, settings);
+  return section === "completed" || section === "expired";
+}
+
 // Whether every reward the campaign's Rewards to farm choices cover (its
 // farming scope, preconditions included) is obtained, and there is at least
 // one. A campaign none of whose rewards match the choices has nothing obtained

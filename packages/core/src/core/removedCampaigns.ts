@@ -1,9 +1,10 @@
-import { isCampaignOver } from "@lurkloot/shared/campaignFilters";
+import { isCampaignFinishedForDisplay, isCampaignOver } from "@lurkloot/shared/campaignFilters";
 import {
   PLATFORMS,
   type ClaimedRewardRecord,
   type DropCampaign,
   type DropReward,
+  type EngineSettings,
   type Platform,
   type RemovedCampaign,
   type SchedulerState,
@@ -130,4 +131,36 @@ export function normalizeRemovedCampaigns(value: unknown): SchedulerState["remov
     if (records.size > 0) normalized[platform] = [...records.values()];
   }
   return Object.keys(normalized).length > 0 ? normalized : undefined;
+}
+
+// Records as removed the named campaigns the Rewards to farm choices finish
+// (completedByRewardFilter) while they still run. Unlike one that is over, such
+// a campaign stays stored and farmed like any other: the popup hides it only
+// while those choices finish it (isRemovedFromCompleted), so a change of choices
+// that leaves it a reward to farm brings it back to the Queue, and
+// dropRemovedCampaigns deletes it once it is over. Any other id is ignored.
+export function removeCampaignsFinishedByChoices(
+  state: SchedulerState,
+  platform: Platform,
+  ids: readonly string[],
+  settings: EngineSettings,
+): SchedulerState {
+  const requested = new Set(ids);
+  const records = state.removedCampaigns?.[platform] ?? [];
+  const recorded = new Set(records.map(({ id }) => id));
+  const finished = state.campaigns[platform].filter(
+    (campaign) =>
+      requested.has(campaign.id)
+      && !recorded.has(campaign.id)
+      && !isCampaignOver(campaign)
+      && isCampaignFinishedForDisplay(campaign, settings),
+  );
+  if (finished.length === 0) return state;
+  return {
+    ...state,
+    removedCampaigns: {
+      ...state.removedCampaigns,
+      [platform]: [...records, ...finished.map(({ id }) => ({ id, claimed: [] }))],
+    },
+  };
 }

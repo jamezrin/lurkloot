@@ -30,6 +30,7 @@ import {
   rewardRequiresSubscription,
 } from "@lurkloot/shared/rewards";
 import {
+  canRemoveFromCompleted,
   isCampaignExpired,
   isCampaignOver,
   isCampaignFinished,
@@ -357,7 +358,7 @@ export function campaignViewFromCampaign(
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
     section: settings ? campaignSection(campaign, settings) : "queue",
     completedAt: settings ? campaignCompletedAt(campaign, settings) : undefined,
-    canRemove: isCampaignOver(campaign),
+    canRemove: settings ? canRemoveFromCompleted(campaign, settings) : isCampaignOver(campaign),
     linked: campaign.accountLinked !== false,
     linkUrl: campaign.accountLinkUrl || undefined,
     pageUrl: campaign.url || undefined,
