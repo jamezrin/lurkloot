@@ -2445,7 +2445,7 @@
     "message": "Twitch serisi: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "İzleme serileri"
+    "message": "İzleme serileri takibi"
   },
   "watchStreakHistoryWindow": {
     "message": "son 12 hafta"
@@ -2461,6 +2461,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Kanallar · $1 gün"
+  },
+  "watchStreakHistorySort": {
+    "message": "Kanalları sırala"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "En yüksek seri önce"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 onaylandı"
