@@ -94,6 +94,53 @@ describe("parseConfig", () => {
     expect(config.settings.platform.twitch).toBeDefined();
   });
 
+  it("keeps the settings document beside the combined settings", () => {
+    const config = parseConfig(
+      {
+        settings: { schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION, pollIntervalMinutes: 7 },
+        accounts: {
+          twitch: { autoClaim: false, watchlistChannels: ["a"] },
+          "twitch-2": { watchlistChannels: ["b"] },
+          kick: { enabled: false },
+        },
+      },
+      CONFIG_PATH,
+    );
+    expect(config.document.layout).toBe("accounts");
+    expect(Object.keys(config.document.accounts)).toEqual(["twitch", "twitch-2", "kick"]);
+    expect(config.settings).toMatchObject({
+      pollIntervalMinutes: 7,
+      autoClaim: false,
+      platform: { twitch: { enabled: true, watchlistChannels: ["a"] }, kick: { enabled: false } },
+    });
+    expect(parseConfig({ settings: {} }, CONFIG_PATH).document.layout).toBe("old");
+    expect(parseConfig({ accounts: {} }, CONFIG_PATH).settings).toEqual(DEFAULT_CLI_SETTINGS);
+  });
+
+  it("warns about an account's entry by its path in the file", () => {
+    const config = parseConfig(
+      {
+        settings: { schemaVersion: 6, enabledLogLevels: ["error"] },
+        accounts: {
+          "twitch-2": {
+            idleWatchlistChannels: ["a"],
+            categoryMode: "exclude",
+            farmingEligibility: { farmSubscriptionCampaigns: false },
+            priorityMode: "priority_list_only",
+          },
+        },
+      },
+      CONFIG_PATH,
+    );
+    expect(config.warnings).toEqual([
+      LEGACY_WARNING,
+      "accounts.twitch-2.priorityMode is from an older version; its value now belongs in accounts.twitch-2.rewardFilter.favouriteKinds and accounts.twitch-2.rewardFilter.kinds",
+      'accounts.twitch-2.categoryMode "exclude" is now "all", with its categories moved to accounts.twitch-2.blockedCategories',
+      "accounts.twitch-2.farmingEligibility.farmSubscriptionCampaigns is now accounts.twitch-2.rewardFilter.subscriptions",
+      "accounts.twitch-2.idleWatchlistChannels is deprecated; use accounts.twitch-2.watchlistChannels",
+    ]);
+  });
+
   it("warns once when enabledLogLevels is present", () => {
     const config = parseConfig({ settings: { enabledLogLevels: ["error"] } }, CONFIG_PATH);
     expect(config.warnings).toEqual([
