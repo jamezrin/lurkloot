@@ -588,6 +588,42 @@ interface TwitchStreamInfoData {
   };
 }
 
+type StreamUser = NonNullable<TwitchStreamInfoData["user"]>;
+
+class StreamObservations {
+  private readonly entries = new Map<string, { user: StreamUser; at: number }>();
+  generation = 0;
+
+  invalidate(channelId: string): void {
+    this.generation++;
+    for (const [login, entry] of this.entries)
+      if (entry.user.id === channelId) this.entries.delete(login);
+  }
+
+  get(candidate: ChannelCandidate): StreamUser | undefined {
+    if (!candidate.isAclMatch || candidate.broadcastId || candidate.live !== undefined) return;
+    const entry = this.entries.get(candidate.username.toLowerCase());
+    if (!entry || (candidate.channelId && entry.user.id !== candidate.channelId)) return;
+    const age = Date.now() - entry.at;
+    if (age >= 0 && age < (entry.user.stream ? 30_000 : 60_000)) return entry.user;
+  }
+
+  remember(candidate: ChannelCandidate, user: StreamUser, generation: number, at: number): void {
+    if (
+      !candidate.isAclMatch
+      || !user.id
+      || generation !== this.generation
+      || (user.stream !== null && !user.stream?.id)
+    )
+      return;
+    const login = candidate.username.toLowerCase();
+    if ((this.entries.get(login)?.at ?? -1) > at) return;
+    this.entries.delete(login);
+    if (this.entries.size >= 8192) this.entries.delete(this.entries.keys().next().value!);
+    this.entries.set(login, { user, at });
+  }
+}
+
 interface TwitchChannelPointsData {
   community?: {
     channel?: {
@@ -731,6 +767,7 @@ function campaignDetailsFreshnessSpread(dropID: string): number {
 }
 
 export class TwitchDiscoveryState {
+  streams = new StreamObservations();
   private readonly campaignDetailsByDropId = new Map<string, CachedCampaignDetails>();
   private readonly accountLinkingDiagnosticFingerprints = new Map<string, string>();
   private readonly subscriptionEvidenceFingerprints = new Map<string, string>();
@@ -776,6 +813,7 @@ export class TwitchDiscoveryState {
   }
 
   recordPlaybackNotice(notice: PlaybackNotice, now = Date.now()): void {
+    this.streams.invalidate(notice.channelId);
     if (notice.type === "stream-down") this.streamDownAt.set(notice.channelId, now);
     else this.streamDownAt.delete(notice.channelId);
   }
@@ -817,6 +855,7 @@ export class TwitchDiscoveryState {
     // that would otherwise never have "changed" the identity (going from
     // unknown to known) still gets invalidated.
     if (previousUserId !== userId) {
+      this.streams = new StreamObservations();
       this.availabilityGeneration += 1;
       this.availableCampaignsByChannel.clear();
       this.progressConfirmedAvailabilityByPair.clear();
@@ -2930,6 +2969,8 @@ export class TwitchAdapter implements PlatformAdapter {
     const checks = new Array<ChannelCheck | undefined>(candidates.length);
     const streamCandidates: Array<{ candidate: ChannelCandidate; index: number }> = [];
     let trustedDirectoryCandidates = 0;
+    let streamHits = 0;
+    signal?.throwIfAborted();
     for (let index = 0; index < candidates.length; index += 1) {
       const candidate = candidates[index];
       const prechecked = precheckedStreams?.get(candidate.username.toLowerCase());
@@ -2956,7 +2997,11 @@ export class TwitchAdapter implements PlatformAdapter {
           candidate,
         };
       } else {
-        streamCandidates.push({ candidate, index });
+        const user = campaign && this.discoveryState.streams.get(candidate);
+        if (user) {
+          checks[index] = this.streamCheck(candidate, user, campaign);
+          streamHits++;
+        } else streamCandidates.push({ candidate, index });
       }
     }
     const streamCheckResult = await this.batchStreamInfoChecks(
@@ -3011,6 +3056,7 @@ export class TwitchAdapter implements PlatformAdapter {
       const streamInfoBatches = streamCheckResult.batchRequests;
       const summary = [
         `${streamCandidates.length} candidates batch-checked`,
+        `${streamHits} stream cache hits`,
         `${checked} candidates evaluated`,
         `${streamInfoBatches} StreamInfo batch requests`,
         `${streamCheckResult.singleFallbacks} StreamInfo single fallbacks`,
@@ -3074,7 +3120,7 @@ export class TwitchAdapter implements PlatformAdapter {
         checked: candidates.length,
         observations: observations(),
         metrics: {
-          cacheHits: availabilityResult.cacheHits,
+          cacheHits: availabilityResult.cacheHits + streamHits,
           cacheMisses: availabilityResult.cacheMisses,
           batchRequests: streamCheckResult.batchRequests + availabilityResult.batchRequests,
           singleFallbacks:
@@ -3093,7 +3139,7 @@ export class TwitchAdapter implements PlatformAdapter {
       checked: candidates.length,
       observations: observations(),
       metrics: {
-        cacheHits: availabilityResult.cacheHits,
+        cacheHits: availabilityResult.cacheHits + streamHits,
         cacheMisses: availabilityResult.cacheMisses,
         batchRequests: streamCheckResult.batchRequests + availabilityResult.batchRequests,
         singleFallbacks:
@@ -3443,6 +3489,9 @@ export class TwitchAdapter implements PlatformAdapter {
     signal?: AbortSignal,
     probe?: TwitchKnownChannelProbe,
   ): Promise<{ checks: ChannelCheck[]; singleFallbacks: number }> {
+    const cache = this.discoveryState.streams;
+    const generation = cache.generation;
+    const at = Date.now();
     let raw: unknown;
     try {
       raw = await this.fetcher.fetchJson<unknown>(
@@ -3495,28 +3544,38 @@ export class TwitchAdapter implements PlatformAdapter {
         checks.push(await this.checkChannel(candidate, { campaign, signal }));
         continue;
       }
-      const stream = response.data.user.stream;
-      if (probe && stream === undefined) continue;
-      const categoryId = stream?.game?.id;
-      checks.push({
-        live: Boolean(stream),
-        ...(!stream && this.streamEndReported(response.data.user.id ?? candidate.channelId)
-          ? { offlineConfirmed: true }
-          : {}),
-        categoryMatches: twitchStreamCategoryMatches(categoryId, campaign),
-        candidate: {
-          ...candidate,
-          displayName: response.data.user.displayName ?? candidate.displayName,
-          categoryId: categoryId ?? candidate.categoryId,
-          categoryName: stream?.game?.name ?? candidate.categoryName,
-          viewerCount: stream?.viewersCount ?? candidate.viewerCount,
-          channelId: response.data.user.id ?? candidate.channelId,
-          broadcastId: stream?.id ?? candidate.broadcastId,
-          live: Boolean(stream),
-        },
-      });
+      const user = response.data.user;
+      if (probe && user.stream === undefined) continue;
+      if (!probe && campaign && !signal?.aborted) cache.remember(candidate, user, generation, at);
+      checks.push(this.streamCheck(candidate, user, campaign));
     }
     return { checks, singleFallbacks };
+  }
+
+  private streamCheck(
+    candidate: ChannelCandidate,
+    user: StreamUser,
+    campaign?: DropCampaign,
+  ): ChannelCheck {
+    const stream = user.stream;
+    const categoryId = stream?.game?.id;
+    return {
+      live: Boolean(stream),
+      ...(!stream && this.streamEndReported(user.id ?? candidate.channelId)
+        ? { offlineConfirmed: true }
+        : {}),
+      categoryMatches: twitchStreamCategoryMatches(categoryId, campaign),
+      candidate: {
+        ...candidate,
+        displayName: user.displayName ?? candidate.displayName,
+        categoryId: categoryId ?? candidate.categoryId,
+        categoryName: stream?.game?.name ?? candidate.categoryName,
+        viewerCount: stream?.viewersCount ?? candidate.viewerCount,
+        channelId: user.id ?? candidate.channelId,
+        broadcastId: stream?.id ?? candidate.broadcastId,
+        live: Boolean(stream),
+      },
+    };
   }
 
   // Whether the Hermes playback topic said this channel's stream ended (#759).
