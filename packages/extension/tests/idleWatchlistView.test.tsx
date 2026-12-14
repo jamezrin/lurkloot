@@ -365,7 +365,9 @@ describe("watchlist watch-streak controls (#897)", () => {
     // popup's tab switch mounts the Streaks tab again, and it must show the
     // choice just made, not read back the stale one and keep it.
     it("keeps a choice whose save has not landed when the tab mounts again", async () => {
-      const getStorage = vi.fn(async () => ({ [WATCH_STREAK_VIEW_KEY]: { sort: "count" } }));
+      const getStorage = vi.fn(async (_keys?: string | string[]) => ({
+        [WATCH_STREAK_VIEW_KEY]: { sort: "count" },
+      }));
       const patchStorage = vi.fn(() => new Promise<void>(() => {}));
       const adapter = { getStorage, patchStorage } as unknown as PopupAdapter;
       document.body.innerHTML = "<div id=app></div>";
@@ -397,7 +399,10 @@ describe("watchlist watch-streak controls (#897)", () => {
       act(() => root?.unmount());
 
       await mountWithHost();
-      expect(getStorage).toHaveBeenCalledTimes(2);
+      // Once per mount. Other cards on the page read keys of their own.
+      expect(getStorage.mock.calls.filter(([key]) => key === WATCH_STREAK_VIEW_KEY)).toHaveLength(
+        2,
+      );
       expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
       expect(
         container.querySelector(`[data-watch-streaks-sort="due"]`)?.getAttribute("aria-pressed"),
