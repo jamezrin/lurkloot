@@ -1,3 +1,4 @@
+import { testStorage } from "./helpers/fakeFarming";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -181,12 +182,14 @@ describe("CLI subscription wait reporting", () => {
       once: true,
       // Storage refuses every write, so no tick commits and no commit hook
       // runs; only the run's own report can log the stored wait.
-      stateStore: {
-        load: async () => stateWithSubscriptionWait("stored"),
-        save: async () => {
-          throw new Error("read-only storage");
+      storage: testStorage({
+        state: {
+          load: async () => stateWithSubscriptionWait("stored"),
+          save: async () => {
+            throw new Error("read-only storage");
+          },
         },
-      },
+      }),
     });
     expect(logger.info).toHaveBeenCalledWith(expect.stringContaining("Reward stored"), "twitch");
   });
@@ -542,12 +545,14 @@ describe("runLoop interval baseline", () => {
       statePath: join(dir, "disabled-state.json"),
       transport,
       logger: createLogger("error"),
-      stateStore: {
-        load: async () => state,
-        save: async (next) => {
-          state = next;
+      storage: testStorage({
+        state: {
+          load: async () => state,
+          save: async (next) => {
+            state = next;
+          },
         },
-      },
+      }),
     });
     try {
       await vi.waitFor(() => expect(state.sessions.twitch.status).toBe("paused"));
@@ -602,12 +607,14 @@ describe("runLoop interval baseline", () => {
     const running = runLoop({
       settings,
       statePath: join(dir, "interval-state.json"),
-      stateStore: {
-        load: async () => state,
-        save: async (next) => {
-          state = next;
+      storage: testStorage({
+        state: {
+          load: async () => state,
+          save: async (next) => {
+            state = next;
+          },
         },
-      },
+      }),
       transport,
       logger,
       checkCredentialAvailability: async () => ({ status: "available" }),
@@ -793,16 +800,18 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
   const running = runLoop({
     settings,
     statePath,
-    stateStore: {
-      load: async () => {
-        await options.beforeLoadState?.();
-        return state;
+    storage: testStorage({
+      state: {
+        load: async () => {
+          await options.beforeLoadState?.();
+          return state;
+        },
+        save: async (next) => {
+          await options.onStateSave?.(statePath, next);
+          state = next;
+        },
       },
-      save: async (next) => {
-        await options.onStateSave?.(statePath, next);
-        state = next;
-      },
-    },
+    }),
     transport,
     logger: options.logger ?? createLogger("error"),
     checkCredentialAvailability: async () => ({ status: "available" }),

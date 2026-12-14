@@ -30,6 +30,7 @@ import {
 } from "@lurkloot/shared/rewards";
 import {
   isCampaignExpired,
+  isCampaignOver,
   isCampaignFinished,
   isCampaignFinishedForDisplay,
 } from "@lurkloot/shared/campaignFilters";
@@ -76,7 +77,7 @@ export {
   type CampaignRankTier,
 } from "@lurkloot/shared/ranking";
 import { campaignRankTier, rewardOrderKind } from "@lurkloot/shared/ranking";
-import { campaignSection } from "@lurkloot/shared/campaignFilters";
+import { campaignCompletedAt, campaignSection } from "@lurkloot/shared/campaignFilters";
 
 export function gameItemsFromCampaigns(campaigns: DropCampaign[], t: TFunction): GameItem[] {
   const discovered = new Map<string, GameItem>();
@@ -354,6 +355,8 @@ export function campaignViewFromCampaign(
     rankTier: settings ? campaignRankTier(campaign, settings) : "strategy",
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
     section: settings ? campaignSection(campaign, settings) : "queue",
+    completedAt: settings ? campaignCompletedAt(campaign, settings) : undefined,
+    canRemove: isCampaignOver(campaign),
     linked: campaign.accountLinked !== false,
     linkUrl: campaign.accountLinkUrl || undefined,
     pageUrl: campaign.url || undefined,
@@ -600,4 +603,27 @@ export function reuseUnchangedViews(
     return kept;
   });
   return changed ? shared : previous;
+}
+
+// The Completed view's order (newest first). Finished: by when Lurkloot saw
+// each campaign finished, one with no time yet (it finished since the engine
+// last stored the campaigns) on top. Expired: by when each ended. Ties, such
+// as the campaigns already finished when the times were first recorded, go by
+// end time, then keep their order.
+export function completedTabOrder(
+  rows: readonly CampaignView[],
+  tab: "finished" | "expired",
+): CampaignView[] {
+  const time = (value: string | undefined, missing: number): number => {
+    const parsed = value ? Date.parse(value) : Number.NaN;
+    return Number.isNaN(parsed) ? missing : parsed;
+  };
+  const ended = (row: CampaignView) => time(row.ends, Number.NEGATIVE_INFINITY);
+  const finished = (row: CampaignView) => time(row.completedAt, Number.POSITIVE_INFINITY);
+  const byNewest = (left: number, right: number) => (left === right ? 0 : left > right ? -1 : 1);
+  return [...rows].sort(
+    (left, right) =>
+      (tab === "finished" ? byNewest(finished(left), finished(right)) : 0)
+      || byNewest(ended(left), ended(right)),
+  );
 }

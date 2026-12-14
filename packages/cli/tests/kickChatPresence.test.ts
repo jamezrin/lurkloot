@@ -1,3 +1,4 @@
+import { testStorage } from "./helpers/fakeFarming";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,12 +75,14 @@ function runOptions() {
   return {
     settings,
     statePath: join(dir, "state.json"),
-    stateStore: {
-      load: async () => state,
-      save: async (next: typeof state) => {
-        state = next;
+    storage: testStorage({
+      state: {
+        load: async () => state,
+        save: async (next: typeof state) => {
+          state = next;
+        },
       },
-    },
+    }),
     logger: createLogger("error"),
   };
 }

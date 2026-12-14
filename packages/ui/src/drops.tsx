@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  Flag,
   Gift,
   Hourglass,
   Link2,
@@ -31,6 +32,7 @@ import {
   useT,
 } from "./context";
 import {
+  formatClockTime,
   formatCountdown,
   formatDateTime,
   formatMinutes,
@@ -230,6 +232,16 @@ export function CampaignCard({
     : Math.max(0, (endsAt - windowStart) / 60_000);
   const outOfTime =
     watchLeft !== undefined && minutesToEnd !== undefined && watchLeft > minutesToEnd;
+  // When the campaign being farmed should be done: now plus the watch time
+  // left. Recalculate when farming starts or the watch time changes, not as the
+  // clock runs, so while the platform is slow to credit watching the estimate
+  // stays put, and it moves once the credit comes in. None when the watching
+  // cannot fit before the end: the watch time already warns of that.
+  const estimatedCompletion = React.useMemo(
+    () => (farmingNow && watchLeft !== undefined ? Date.now() + watchLeft * 60_000 : undefined),
+    [farmingNow, watchLeft],
+  );
+  const showEstimate = estimatedCompletion !== undefined && !outOfTime;
   // The watch time as words: what is left, against the whole when some of it is
   // done, and whether it still fits before the end.
   const watchTimeValue = stats.complete
@@ -422,48 +434,72 @@ export function CampaignCard({
                 </Tip>
               ))}
             </div>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-body leading-tight text-zinc-500 dark:text-zinc-400">
-              <span className="min-w-0 truncate">{game.name}</span>
-              {!timeline || finished ? (
-                <>
-                  <span aria-hidden className="text-zinc-300 dark:text-zinc-600">
-                    ·
-                  </span>
-                  <span className="shrink-0 tabular">{rewardsLabel}</span>
-                </>
-              ) : null}
-              {deadline ? (
-                <>
-                  <span aria-hidden className="text-zinc-300 dark:text-zinc-600">
-                    ·
-                  </span>
-                  <Deadline
-                    tone={deadline.tone}
-                    label={deadline.label}
-                    hint={deadline.hint}
-                    onClick={onToggle}
-                  />
-                </>
-              ) : null}
-              {watchLeft !== undefined ? (
-                <>
-                  <span aria-hidden className="text-zinc-300 dark:text-zinc-600">
+            {/* The row's facts, then the estimate where the campaign is farmed.
+                The estimate takes a line of its own when the row has no room
+                for it, rather than squeezing the game name: the row breaks
+                before it, and the outer box's negative start margin hides the
+                separator it then starts its line with. */}
+            <div className="mt-0.5 -ms-4 flex min-w-0 flex-wrap items-center gap-y-0.5 overflow-hidden text-body leading-tight text-zinc-500 dark:text-zinc-400">
+              <div className="flex min-w-0 flex-initial items-center gap-1.5 ps-4">
+                <span className="min-w-0 truncate">{game.name}</span>
+                {!timeline || finished ? (
+                  <>
+                    <span aria-hidden className="text-zinc-300 dark:text-zinc-600">
+                      ·
+                    </span>
+                    <span className="shrink-0 tabular">{rewardsLabel}</span>
+                  </>
+                ) : null}
+                {deadline ? (
+                  <>
+                    <span aria-hidden className="text-zinc-300 dark:text-zinc-600">
+                      ·
+                    </span>
+                    <Deadline
+                      tone={deadline.tone}
+                      label={deadline.label}
+                      hint={deadline.hint}
+                      onClick={onToggle}
+                    />
+                  </>
+                ) : null}
+                {watchLeft !== undefined ? (
+                  <>
+                    <span aria-hidden className="text-zinc-300 dark:text-zinc-600">
+                      ·
+                    </span>
+                    <RowFact
+                      attribute="data-campaign-watch-left"
+                      icon={<Hourglass size={10} aria-hidden="true" />}
+                      label={t("watchToGo", formatMinutes(watchLeft))}
+                      hint={[
+                        `${t("campaignFactWatchTime")}: ${watchTimeValue}`,
+                        ...(watchTimeDetail ? [watchTimeDetail] : []),
+                      ].join("\n")}
+                      className={
+                        outOfTime ? "font-medium text-amber-600 dark:text-amber-400" : undefined
+                      }
+                      onClick={onToggle}
+                    />
+                  </>
+                ) : null}
+              </div>
+              {showEstimate ? (
+                <span className="inline-flex shrink-0 items-center gap-1.5 ps-1.5">
+                  <span aria-hidden className="w-1 text-center text-zinc-300 dark:text-zinc-600">
                     ·
                   </span>
                   <RowFact
-                    attribute="data-campaign-watch-left"
-                    icon={<Hourglass size={10} aria-hidden="true" />}
-                    label={t("watchToGo", formatMinutes(watchLeft))}
+                    attribute="data-campaign-estimated-completion"
+                    icon={<Flag size={10} aria-hidden="true" />}
+                    label={t("estimatedCompletion", formatClockTime(estimatedCompletion, locale))}
                     hint={[
-                      `${t("campaignFactWatchTime")}: ${watchTimeValue}`,
-                      ...(watchTimeDetail ? [watchTimeDetail] : []),
+                      formatDateTime(new Date(estimatedCompletion).toISOString(), locale),
+                      t("estimatedCompletionHint"),
                     ].join("\n")}
-                    className={
-                      outOfTime ? "font-medium text-amber-600 dark:text-amber-400" : undefined
-                    }
                     onClick={onToggle}
                   />
-                </>
+                </span>
               ) : null}
             </div>
             {timeline && !finished ? (

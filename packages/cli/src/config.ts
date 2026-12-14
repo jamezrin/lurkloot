@@ -1,3 +1,4 @@
+import { parseStorageBackend, type StorageBackend } from "./runtimeStorage";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parse as parseJsonc, printParseErrorCode, type ParseError } from "jsonc-parser";
@@ -19,6 +20,8 @@ export type Transport = (typeof TRANSPORTS)[number];
 
 export interface CliConfig {
   transport: Transport;
+  storage?: StorageBackend;
+  uiPreferences?: "browser" | "server";
   // Absolute, resolved relative to the config file's directory.
   authDir: string;
   settings: CliSettings;
@@ -29,7 +32,13 @@ export interface CliConfig {
 const ENABLED_LOG_LEVELS_WARNING =
   "settings.enabledLogLevels is deprecated and ignored; use --log debug|info|warn|error";
 
-const CONFIG_KEYS = new Set<string>(["transport", "authDir", "settings"]);
+const CONFIG_KEYS = new Set<string>([
+  "transport",
+  "authDir",
+  "settings",
+  "storage",
+  "uiPreferences",
+]);
 
 function json(value: unknown): string {
   return JSON.stringify(value);
@@ -49,6 +58,11 @@ export function defaultConfigJsonc(): string {
   // pick that library by name. Use "http" only for a lighter Twitch-only
   // setup; Kick's API can reject plain Node TLS requests.
   "transport": "impersonate",
+
+  // Runtime storage defaults to "json".
+  // "storage": "sqlite",
+  // The web app defaults to "browser". Share UI preferences across clients with:
+  // "uiPreferences": "server",
 
   // Credentials are stored separately in this directory, relative to this file.
   "authDir": "auth",
@@ -260,6 +274,12 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
     throw new Error("Config must be a JSON object");
   }
   const data = raw as Record<string, unknown>;
+  if (
+    data.uiPreferences !== undefined
+    && data.uiPreferences !== "browser"
+    && data.uiPreferences !== "server"
+  )
+    throw new Error('uiPreferences must be "browser" or "server"');
   const unknown = Object.keys(data).filter((key) => !CONFIG_KEYS.has(key));
   if (unknown.length > 0) {
     throw new Error(
@@ -306,6 +326,8 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
   );
   return {
     transport: transport as Transport,
+    ...(data.uiPreferences !== undefined ? { uiPreferences: data.uiPreferences } : {}),
+    ...(data.storage !== undefined ? { storage: parseStorageBackend(data.storage) } : {}),
     authDir,
     settings,
     configPath,
@@ -416,6 +438,8 @@ export function saveConfigSettings(config: CliConfig, settings: CliSettings): vo
     `${JSON.stringify(
       {
         transport: config.transport,
+        storage: config.storage,
+        uiPreferences: config.uiPreferences,
         authDir: relative(dirname(config.configPath), config.authDir) || ".",
         settings,
       },

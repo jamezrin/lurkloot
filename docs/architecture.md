@@ -34,7 +34,28 @@ Package-qualified paths below are written as `packages/<package>/...` when owner
 - `entrypoints/twitch.content.ts` and `entrypoints/kick.content.ts` start shared playback telemetry/control on platform pages.
 - `entrypoints/popup/` adapts WXT/browser APIs to the shared React popup UI in `packages/ui`, which talks only to the background controller through runtime messages. `entrypoints/app/` is the app tab: the same UI in the window frame, in an extension page of its own (see "Window frame and the app UI").
 
-State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through `packages/cli/src/storage.ts` in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's run loop reads `state.json` through `createStateFile`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+The CLI selects its runtime backend once at startup. `packages/cli/src/runtimeStorage.ts`
+owns the factory registry and derives the valid `storage` config values from it. A backend
+provides separate `DocumentStore` instances for scheduler state, activity,
+diagnostics, UI preferences and Twitch Extension cooldowns, and a close operation. A shared
+`schedulerStore` wraps the state document and normalizes it with `mergeSchedulerState`. The
+loop accepts a backend name or one complete injected store. A missing
+document reads as undefined. Other failures reach the owner, which handles validation, versioning,
+retention and retries. The loop drains writes and closes the host and histories before closing
+the backend. The diagnostics export command uses the same backend through a read-only view.
+SQLite opens an existing database read-only and treats a missing one as empty without
+creating a file. Busy and locked statements retry with bounded asynchronous delays. A new local backend implements
+this contract, registers its factory and runs the contract suite in `runtimeStorage.test.ts`.
+
+`jsonStorage.ts` preserves the default JSON paths and state cache. `sqliteStorage.ts` opens
+one owner-private database at `<state path>.sqlite` and replaces each named JSON document and
+its timestamp in a single statement. SQLite schema version 1 is recorded in `PRAGMA user_version`.
+Both the runtime and read-only export reject newer schemas. The two stores remain independent
+when switching. Run only one writer per state path and preferences file. Multiple clients can
+share one server, but separate processes can overwrite each other's read-modify-write updates.
+The editable farming settings and private credential store have separate owners.
+
+State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
 
 ### Scheduler admission
 
@@ -321,6 +342,25 @@ and never take the commit lock or call `saveState` themselves.
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
+- **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
+  as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
+  refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
+  campaigns while its sign-in is unavailable (a restart checks it again) or it is paused, so the
+  times live in their own record, `state.obtainedRewardTimes` (platform, campaign id, reward id).
+  Campaign and reward IDs are opaque keys, including names inherited from Object.prototype.
+  Both commit paths run `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they
+  replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it
+  stays obtained, a newly obtained one gets the commit's time, and one stored as no longer obtained
+  loses it. A campaign missing from the stored list keeps its times; past 500 such campaigns per
+  platform the oldest are dropped. Both commit paths filter removed campaigns before counting
+  absent records. The key is `global`, since a tick's copy may predate a stamp.
+  State stored before the record existed is moved into it from the rewards' own times. The
+  Completed list's Finished tab orders by
+  `campaignCompletedAt`, the latest time among the rewards that finish a campaign. For a campaign finished only
+  by the reward filter, only rewards in farming scope count. Permanent removal still uses
+  `isCampaignOver` in the UI and engine so an active campaign stays available if choices change.
+  Expired orders by end time
+  (`completedTabOrder` in `viewModels.ts`). Both are newest first.
 - **Things that already happened (#599):** a claim or a tab change is recorded even after its
   operation was superseded. A watch decision commits only while its selection is current and nothing
   it depended on changed; see "Scheduler tick effects".
@@ -614,7 +654,7 @@ of optional hooks:
 
 | Port | Extension | CLI |
 | --- | --- | --- |
-| `storage` | `browser.storage.local` | `state.json` (saved atomically: temporary file, then rename); settings through an injectable `SettingsStore`: under `run` the config file's, never written; under `serve` the config-file store (`src/settingsStore.ts`, #1000), which saves them to `config.json` |
+| `storage` | `browser.storage.local` | JSON or SQLite runtime storage, settings through an injectable `SettingsStore`: under `run` the config file's, never written; under `serve` the config-file store (`src/settingsStore.ts`, #1000), which saves them to `config.json` |
 | `events` | Activity store (IndexedDB), OS notifications, locale catalogs | The logger and bounded activity and diagnostics histories |
 | `jobs` | `browser.alarms` (`src/core/jobs.ts`) | Node timers (`src/runtime/jobs.ts`) |
 | `adapters` | Browser transports and compatibility resolution | Node transports |
@@ -814,11 +854,38 @@ restart. `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the
 
 The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETWORKS` or
 `LURKLOOT_SERVE_INSECURE` is set; a token, when set, is required on every request that does not come
-from a trusted network; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
+from a trusted network or carry a session cookie of the app's own sign-in; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and `GET /v1/session` is assembled from named fields of the snapshot's auth
 health and the credential store's presence reading, never by spreading objects, so it carries no
 account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
+
+The app's own sign-in (`src/runtime/webLogin.ts`) lets a browser in without handing it the token.
+It exists only when a token is set and serve has an auth directory. Each install chooses its method
+once, for every browser: `password`, or `token`, the token alone pasted into each tab as before;
+until someone chooses, `GET /v1/login` reports `method: null` and the page asks. `POST
+/v1/login/setup` sets a password, so chooses `password`, for a caller the access check lets in
+without one: the token holder, a trusted network, or insecure mode. `POST /v1/login/method` with
+`{method: "token"}` chooses the token, for any caller let in; it removes a password, which signs out
+every browser, except that a first-visit choice (`firstChoice: true`) is refused with
+`password_already_set` where another browser set one meanwhile. `POST /v1/login` checks the
+password; `POST /v1/login/password` changes it, with the current password unless the caller holds
+the token, which is how a forgotten one is replaced; `POST /v1/logout` clears the cookie. These
+answer before the access check, behind the Host and Origin checks. `web-login.json` in the auth
+directory keeps the method and, for a password, a scrypt hash (N=2^14, r=8, p=1, 16-byte salt) and
+the key that signs session cookies, never the password; no file, or one that does not parse, counts
+as nothing chosen, so the token can choose again. With `token` chosen no cookie passes. A session cookie is `<issued>.<HMAC-SHA256>`, `HttpOnly`,
+`SameSite=Strict`, and not `Secure`, since serve is plain HTTP. It is named by a random id kept
+with the password, not by the port, which every container shares, so two installs on one host keep
+apart. It has no expiry or idle timeout: the server re-sends it once it is a week old,
+whenever the browser next calls, so the browser's own cookie cap (400 days) is never reached.
+Changing the password draws a new signing key, which signs out every browser. Five wrong passwords
+from one address, at sign-in or as the current one when changing it, are free; then that address
+waits 30 s, doubling to 15 minutes, until a success. Behind a reverse proxy every browser shares the
+proxy's address, so they wait together; the token still lets one in. The desktop app's serve has a
+token and an auth directory too, but its window is let in by the launch token, asks for that alone if
+it is ever refused, and shows no sign-in settings, so no method is ever chosen there.
+`packages/cli/tests/serveWebLogin.test.ts` covers it.
 
 Trusted networks (`src/runtime/trustedNetworks.ts`, #1276) only ever widen access. `tokenlessRefusal`
 in `controlPlane.ts` decides, from three things: the socket peer's address is in the list, no
@@ -957,13 +1024,29 @@ dependencies.
 ```
 Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
  ├─ supervisor ── spawn, stdin pipe ───────────▶ --port 0 --ready-json --exit-with-stdin
- │      ◀── {"event":"ready","url":…} on stdout   --config <app data>/config.json
+ │      ◀── {"event":"ready","url":…} on stdout   --server-preferences --config <app data>/config.json
  │      stdout + stderr ──▶ <app log dir>/serve.log    ├─ farming loop (@lurkloot/core)
  ├─ window ── http://127.0.0.1:<port>/ ────────▶       ├─ control plane + app UI
  │      token in sessionStorage (init script)           └─ cycletls binary (#1031)
  └─ tray: Open, Quit
 ```
 
+- **UI preferences.** `PreferenceStore` in `@lurkloot/shared/preferences` provides reads,
+  key writes and field patches. Extension surfaces use only the named display keys in
+  `browser.storage.local`. They share a Web Lock for each object they patch. The app tab
+  migrates its old sidebar choice under the lock sidebar saves take, so a second tab's
+  migration cannot replace a newer choice. The toolbar reads the tour language separately.
+  The web app defaults to per-browser `localStorage`, independent of the runtime backend.
+  Each desktop launch gets a fresh port, so the shell requests `--server-preferences`.
+  This flag or `"uiPreferences": "server"` enables GET and POST at `/v1/preferences`
+  behind the control-plane guards. The session advertises `serverPreferences`. The UI loads
+  preferences after authentication and before mounting the frame. A failed load shows a
+  notice and uses defaults while allowing future saves. Only desktop defaults to an expanded
+  sidebar at every width. The access token stays in session storage.
+  The version 1 document stores `sidebar`, `language`, `platform`, `appearance`,
+  `collapsedSections` and `platformSwitch` as native JSON values. The server validates edits, serializes writes
+  and merges individual theme and section fields. It omits unknown keys from responses,
+  preserves them on disk and refuses to overwrite a newer document version.
 - **Sidecar.** The whole executable folder ships as the app's `sidecar/` resource, not as a
   Tauri `externalBin`, so `app/`, `impit/` and `cycletls/` stay beside `lurkloot` as the
   executable expects. `packages/desktop/scripts/prepareSidecar.mjs` builds it with the CLI's
@@ -1013,13 +1096,16 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   WebView2, WKWebView; CI: `build-desktop.yml`). The paste fallback covers a web view that hides
   the fragment.
 - **Data.** `config.json` lives in the OS's app-data folder for the bundle identifier
-  `name.jamezrin.lurkloot`; serve keeps `auth/` and `state.json` beside it. The identifier fixes
+  `name.jamezrin.lurkloot`. Beside it, serve keeps `auth/` and either the JSON documents
+  (including `state.json` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier fixes
   that path, so it must never change (#1028 updates keep it).
 - **Window and tray.** Closing the window hides it and farming continues; the tray has Open and
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
   the session bus (`tray.rs`), checked at start and again on each close; without one, closing
   the window quits instead. A second launch
-  focuses the running window (the single-instance plugin).
+  focuses the running window (the single-instance plugin). On macOS the Dock icon shows only while
+  a window is open (`dock.rs`): every path that shows or hides a window records it with
+  `set_window_open`, and the app's activation policy follows.
 - **Updates (#1028).** `updates.rs` and `tauri-plugin-updater`, from Rust only: no capability gives
   the page its commands.
   - **Checks:** a found update is announced, never installed. The tray item and the window get
@@ -1109,6 +1195,10 @@ tested too (#598).
 | A changed per-platform setting that requests a missing adapter feature warns once per key, including after support is lost; the CLI guard checks effects and known gaps per transport and sign-in (#1090) | `adapterSettings.test.ts`; `backgroundController/chatPresence.test.ts`; `packages/cli/tests/inertSettings.test.ts` |
 | Without browser tabs every watch is tabless and heartbeat failures never fall back to a tab | `controllerContract.test.ts` ("watch surface") |
 | Only a user close of the watch tab pauses; the extension's own closes (finished campaign, restart) do not, and late playback from a closed tab is ignored | `controllerContract.test.ts` ("browser tabs", extension host) |
+| Runtime backends isolate documents, replace them atomically, distinguish missing data from errors and survive reopening | `packages/cli/tests/runtimeStorage.test.ts`, `packages/cli/scripts/smokeExecutable.mjs` |
+| The preference API preserves unknown stored keys and serializes object patches across clients | `packages/cli/tests/preferences.test.ts`, `packages/app-ui/tests/app.test.tsx` |
+| Extension surfaces order sidebar migration and saves under one lock | `preferenceStore.test.ts` |
+| Activity recovered after a storage outage keeps full session totals, and an invalid snapshot is replaced | `packages/cli/tests/activityStore.test.ts` |
 | The CLI's `state.json` save is atomic | `packages/cli/tests/storage.test.ts` |
 | The CLI's activity history is bounded, survives a restart, clears, keeps no diagnostics, and is answered over `serve` | `packages/cli/tests/activityStore.test.ts`, `packages/cli/tests/serveActivity.test.ts`, `packages/cli/tests/serve.test.ts` ("control plane message allow-list") |
 | The popup reads the stored settings and state verbatim | `controllerContract.test.ts` ("runtime snapshot") |
@@ -2164,7 +2254,7 @@ declares `language` and `twitchExtensions` (`CLI_HOST_CAPABILITIES` in
   log's diagnostics stream, which a host without the preference never shows,
   whatever the merged settings default to), and the rate, GitHub star and Ko-fi nudges.
 - `language`: the language setting. Split from `extensionPreferences` because
-  the app UI keeps a language of its own (in `localStorage`, since the CLI
+  the app UI keeps a language of its own (in the UI preference store, since the CLI
   config cannot hold `languageOverride`) without the extension's preferences.
 - `activityHistory`: the Activity log's fetches, sessions, clear and export,
   and the critical-failure report's activity prefetch. Both hosts keep a
@@ -2256,7 +2346,11 @@ The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. T
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
 so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
 the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry and of the
-platform switch, since picking an account picks its platform. It reads the
+platform switch, since picking an account picks its platform. The user can keep the platform
+switch as well: General → Appearance offers **Show the Twitch and Kick switch** only in a frame
+with `accountsView`. It is a UI preference (`PLATFORM_SWITCH_KEY`, `platformSwitch` in the
+preferences document), off by default, read by `usePlatformSwitchPreference` and passed to
+`WorkspaceRail` as `platformSwitch`. It reads the
 sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
 uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
 platform, and "Manage accounts", which opens the view. A platform has one account today; a second
@@ -2339,7 +2433,7 @@ unlisted page `app.html`, which is neither in the manifest nor web-accessible. I
 `createExtensionPageAdapter` (`src/core/extensionPageAdapter.ts`), the adapter the toolbar popup is
 built on, so it has the extension's host capabilities and every action, and never imports
 `@lurkloot/app-ui`. Its frame is `appTabWindowFrame` in `src/core/appTab.ts`: `combineDropViews`,
-the sidebar choice in the page's `localStorage`, and no host views. The extension signs in with the
+the sidebar choice in `browser.storage.local`, and no host views. The extension signs in with the
 browser's own sessions, so there is no Accounts view, no `signInView` (the status line's Sign in
 opens the platform's sign-in page, as in the popup) and no `accountsView` (no account block). The
 toolbar popup reaches it through the optional `PopupAdapter.openInTab`, which only its adapter
@@ -2353,14 +2447,25 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each
 `RuntimeMessage` to `/v1/session/messages` and returns its `result`, and the Accounts view
-(`src/accounts.tsx`) drives the sign-in routes. On a 401 the client asks for the access token once,
-through one shared prompt however many requests are waiting, keeps it in `sessionStorage` and sends
-it as `Authorization: Bearer`; a refused token is cleared and asked for again. Typed errors become
+(`src/accounts.tsx`) drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
+sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
+`src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
+one) or the access token (recorded for every browser); with a password chosen it asks for that;
+with the token chosen, or where serve offers no sign-in, for the token alone, which it keeps in
+`sessionStorage` and sends as `Authorization: Bearer` (a refused token is cleared and asked for
+again). Every request is
+sent with `credentials: "same-origin"`, so the session cookie rides along. Another 401, such as
+`wrong_password`, is the caller's to show and never opens the prompt. Settings carries a
+**Sign-in for this page** group after Appearance (`signInSettingsGroup`, passed as the window
+frame's `settingsGroups`, which the shared registry places and searches like its own): the method,
+switching to a password by setting one and to the token after a warning; changing the password; and
+signing this browser out. In the desktop app's window (`DESKTOP_HOST_PROPERTY`), let in by its launch
+token, the group is not shown and the prompt asks for the token alone (`tokenOnly`), as before. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
 connection as one warning rather than per request. An account card shows either the ways to sign in
 or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth
 health alone, which is stale for a platform that is off: the engine only probes the ones that are on. The adapter keeps UI-only preferences in
-`localStorage` and takes `languageOverride` out of every settings save, putting it back on every
+browser `localStorage` or the selected runtime store and takes `languageOverride` out of every settings save, putting it back on every
 snapshot. The pasted Twitch address lives only in an uncontrolled input that is cleared before the
 request is sent. The app never stores or shows a token. In development Vite proxies `/v1` to a
 running serve unchanged (its `Host` stays the loopback dev origin and matches `Origin`, so serve's
@@ -2446,8 +2551,9 @@ The popup shows one category at a time. The activity/diagnostics switch selects 
 The CLI's output is already English, so it logs mirrored diagnostics at `debug` — their ids and reason codes stay available under `--log debug` without repeating each activity line at its own level. It formats each activity variant directly, passes diagnostic messages through, and routes each batch in its original order through the existing `--log`-filtered stderr logger. Log retention belongs to Docker, systemd, Loki, or another external collector; `state.json` never contains event data, and legacy event fields disappear after the state is loaded and saved.
 
 The CLI reporter queues each batch for the activity store and sends the batch to the logger.
-Both `run` and `serve` use `packages/cli/src/activityStore.ts`. The default file is
-`state.json.activity.json` beside `state.json`. The store retains structured timeline
+Both `run` and `serve` use `packages/cli/src/activityStore.ts`. JSON uses
+`state.json.activity.json` beside `state.json`. SQLite stores the same snapshot in the
+`activity` row and recent diagnostics in the `diagnostics` row. The store retains structured timeline
 events and session summaries.
 Both backends use the shared batch filter and stored event conversion. Stored timeline
 rows keep stable interruption reasons and details. The shared diagnostic redactor
@@ -2457,9 +2563,13 @@ follows the shared 30-day and 2,000-record limits. Session
 summaries keep open sessions and recent ended sessions within the 200-per-platform
 response limit.
 
-The CLI serializes in-memory mutations and writes compact snapshots through the same
-atomic file helper as `state.json`. Batches coalesce within a 30-second write interval.
-A failed write keeps the live history available. Both histories resolve sidecar paths through
+The CLI serializes in-memory mutations and writes compact snapshots through the selected store. Batches coalesce within a 30-second write interval.
+A failed write keeps the live history available. After a failed initial read, activity keeps
+a bounded timeline and complete session totals for the new events, and adds both to the stored
+history once a read succeeds (`mergeSessionDelta`). Timeline retention never lowers a session
+total. A snapshot that is oversized or not valid history counts as empty, so the next write
+replaces it. Diagnostics combine the
+live ring with the previous records. Neither history overwrites unread data on shutdown. With JSON, both histories resolve sidecar paths through
 `stateSidecarPath` in `packages/cli/src/storage.ts`, appending `.activity.json` or
 `.diagnostics.json` to the full state filename. Both use `readJsonSidecar` with a 4 MiB
 limit and the same atomic JSON writer. An unsupported activity file version leaves the
@@ -2575,8 +2685,8 @@ retries on a later tick. It keeps previously learned completion until the lookup
 a different account or sign-out. An explicit non-web client refusal parks that provider for the
 lifetime of the credential revision. The lane emits one English warning, yields to other watch sources
 and leaves auth health to the regular probe. Reloading credentials aborts stale provider
-sessions and discovery, then permits a new probe. The CLI's `twitch-extension-lane.json`
-sits beside `state.json` and uses the same atomic writer. Both reads and writes are bounded.
+sessions and discovery, then permits a new probe. The CLI stores cooldowns in the SQLite
+`twitch-extension-lane` row or the atomic JSON file `twitch-extension-lane.json` beside `state.json`. Both backends limit cooldown reads and writes to 8 KiB.
 Core validates provider and channel keys and expiry, and restores only deadlines belonging
 to the authenticated login. The CLI lane and socket tests cover selection, NoPixelV chat and
 pack logging, restart, refusal across hours of ticks, socket admission and shutdown.

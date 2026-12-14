@@ -137,3 +137,38 @@ it("bundles a distinct scene for each new immersive theme and its picker sample"
     expect(svg).not.toMatch(/<script|(?:href|src)="(?!#)/i);
   }
 });
+
+it("retries failed theme fields without overwriting another surface's choices", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const adapter = createDemoPopupAdapter();
+  const patch = vi.spyOn(adapter, "patchStorage").mockRejectedValueOnce(new Error("quota"));
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const click = (name: string) =>
+    act(async () => {
+      Array.from(container.querySelectorAll("button"))
+        .find((item) => item.textContent === name)!
+        .click();
+    });
+  try {
+    await act(async () =>
+      root.render(
+        <ThemeProvider adapter={adapter}>
+          <ThemePicker />
+        </ThemeProvider>,
+      ),
+    );
+    await click("themeAlwaysDark");
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    await adapter.setStorage({ "popup:appearance": { light: "latte" } });
+    await click("Vice City");
+    expect(patch).toHaveBeenLastCalledWith("popup:appearance", { mode: "dark", dark: "vice-city" });
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(await adapter.getStorage("popup:appearance")).toEqual({
+      "popup:appearance": { mode: "dark", dark: "vice-city", light: "latte" },
+    });
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});

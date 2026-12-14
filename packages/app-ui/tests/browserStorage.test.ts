@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { SIDEBAR_STORAGE_KEY } from "@lurkloot/ui";
+import { serverPreferences } from "../src/preferences";
 import { storageOrMemory } from "../src/browserStorage";
 
 describe("storageOrMemory", () => {
@@ -28,5 +30,20 @@ describe("storageOrMemory", () => {
     expect(storage).not.toBe(refusing);
     storage.setItem("b", "2");
     expect(storage.getItem("b")).toBe("2");
+  });
+});
+
+it("reports a failed save and sends only the next changed keys after recovery", async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce({})
+    .mockRejectedValueOnce(new Error("disk full"))
+    .mockResolvedValueOnce({});
+  const preferences = await serverPreferences({ request });
+  await expect(preferences.setLanguage("es")).rejects.toThrow("disk full");
+  expect(preferences.language()).toBe("browser");
+  await preferences.setStorage({ [SIDEBAR_STORAGE_KEY]: "collapsed" });
+  expect(request).toHaveBeenLastCalledWith("POST", "/v1/preferences", {
+    sidebar: "collapsed",
   });
 });

@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-`lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click the account at the bottom of the sidebar, then **Manage accounts**. The same menu switches between Twitch and Kick.
+`lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click the account at the bottom of the sidebar, then **Manage accounts**. The same menu switches between Twitch and Kick. To switch from the top of the sidebar as well, turn on **Show the Twitch and Kick switch** in Settings.
 
 Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
 
@@ -13,12 +13,36 @@ Changes you make there are saved to the CLI's `config.json` straight away, and a
 
 Start `lurkloot serve`, or the Docker Compose setup in [Run the CLI with Docker](/guide/headless/docker), and open `http://127.0.0.1:8420/` on the same machine.
 
-If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setup sets), the page asks for it once. It is kept in that browser tab only.
+If an access token is set (`LURKLOOT_SERVE_TOKEN`, which the Docker Compose setup sets), the page asks you to sign in.
+
+## Signing in
+
+The first time, the page asks how you want to sign in. The choice is for every browser that opens this Lurkloot:
+
+- **Create a password for sign-in.** Paste the access token once and choose a password (8 to 256 characters). From then on the page asks for the password only, and a browser stays signed in until you sign out. There is no time limit and nothing to renew.
+- **Use the access token for sign-in.** The page asks for the access token, as it did before passwords existed. It keeps the token for that browser tab only, so each new tab asks again.
+
+To change your choice later, open **Settings** and find **Sign-in for this page**, after **Appearance**:
+
+- **Sign-in method** switches between **Password** and **Access token**. Switching to a password asks for the new one. Switching to the access token removes the password and signs out every browser.
+- **Change password** sets a new one, and signs out every other browser. Signed in with the access token? Leave the current password empty.
+- **Sign out of this browser** ends the sign-in here.
+
+With a password:
+
+- Forgot it? Choose **Use the access token instead**, paste the token, then set a new password in **Settings** without the old one.
+- After five wrong passwords, the page makes you wait before the next try, longer each time, up to 15 minutes.
+
+On a [trusted network](#skipping-the-token-on-your-own-network), the page lets you in without asking. To sign in from other devices with a password, choose **Password** under **Sign-in method**.
+
+The choice, and the password as a scrypt hash (never the password itself), are kept in `web-login.json`, in the folder that holds the CLI's sign-ins (`./data/auth` with Docker). Delete that file to start over: the page then asks how you want to sign in again.
+
+The access token still works as before for scripts, which send it as `Authorization: Bearer`, and the desktop app uses it without asking. Without a token there is nothing to sign in to, and the page does not ask.
 
 ## What is different from the popup
 
 - No tab settings, no auto-start and no in-page panel. The CLI has no browser.
-- The language is chosen per browser, in the app.
+- The app remembers language and appearance per browser by default. You can [share these choices across browsers](/guide/headless/config#runtime-storage).
 - Activity has no Diagnostics tab. To save diagnostics for a bug report, see [Report a problem](/guide/troubleshooting/report-a-problem#from-the-cli).
 
 ## Opening it from another machine
@@ -27,7 +51,7 @@ By default the app only answers on the machine it runs on. To reach it from else
 
 - An access token is required, unless you [trust your own network](#skipping-the-token-on-your-own-network). `serve` will not listen on other addresses without one of the two, unless you [turn the check off](#turning-the-check-off). Set the token in `LURKLOOT_SERVE_TOKEN` (at least 16 characters).
 - Start it with `--host 0.0.0.0` (or the address the proxy connects to), plus the token. Docker already does this. Left on its default address, `serve` turns away requests that arrive under another name, so the app will not load through a proxy.
-- Put it behind a reverse proxy that serves HTTPS, such as Caddy or Traefik, so the token is never sent in the clear. With nginx, add `proxy_set_header Host $http_host;`.
+- Put it behind a reverse proxy that serves HTTPS, such as Caddy or Traefik, so the token and your password are never sent in the clear. With nginx, add `proxy_set_header Host $http_host;`.
 - Keep the plain HTTP port itself closed to other machines, for example with a firewall, so the only way in is through the proxy.
 
 Do not expose it to the internet without HTTPS and a token. Anyone who can use it can change your settings and sign-ins.

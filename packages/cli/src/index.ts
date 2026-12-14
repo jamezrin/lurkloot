@@ -50,7 +50,7 @@ import {
   exportCliDiagnostics,
   loadDiagnostics,
 } from "./runtime/diagnostics";
-import { loadState } from "./storage";
+import { openRuntimeReader } from "./runtimeStorage";
 import { serveLoop } from "./runtime/serve";
 import {
   DEFAULT_SERVE_HOST,
@@ -146,7 +146,7 @@ const validateConfigCommand: CommandModule = {
       withNotificationEnv(config.settings, notificationEnv),
     );
     process.stdout.write(
-      `${JSON.stringify({ transport: config.transport, authDir: config.authDir, settings }, null, 2)}\n`,
+      `${JSON.stringify({ transport: config.transport, storage: config.storage ?? "json", uiPreferences: config.uiPreferences ?? "browser", authDir: config.authDir, settings }, null, 2)}\n`,
     );
   },
 };
@@ -245,15 +245,20 @@ const diagnosticsCommand: CommandModule = {
             ...notificationSecrets(config.settings.notifications),
             ...notificationEnvSecrets(),
           ];
+          const storage = await openRuntimeReader(
+            config.storage ?? "json",
+            path,
+            config.configPath,
+          );
           const [state, { events, savedAt }] = await Promise.all([
-            loadState(path),
-            loadDiagnostics(path, secrets),
-          ]);
+            storage.state.load(),
+            loadDiagnostics(storage.diagnostics, secrets),
+          ]).finally(() => storage.close());
           const { report } = exportCliDiagnostics({
             snapshot: { state, settings: toEngineSettings(config.settings) },
             events,
             secrets,
-            history: { source: "saved sidecar", savedAt },
+            history: { source: storage.diagnosticSource, savedAt },
           });
           if (argv.out === "-") {
             process.stdout.write(report);
@@ -352,8 +357,10 @@ const runCommand: CommandModule = {
     );
     await runLoop({
       notificationEnv,
+      configPath: config.configPath,
       settings: config.settings,
       statePath: statePath(argv.state as string | undefined, config),
+      storage: config.storage,
       transport: handle,
       logger,
       once: Boolean(argv.once),
@@ -390,6 +397,11 @@ const serveCommand: CommandModule = {
         describe: "State file (default: <configDir>/state.json)",
       })
       // For launchers such as the desktop app (#1023); see the README.
+      .option("server-preferences", {
+        type: "boolean",
+        default: false,
+        describe: "Share UI preferences through the selected runtime store",
+      })
       .option("ready-json", {
         type: "boolean",
         default: false,
@@ -439,6 +451,7 @@ const serveCommand: CommandModule = {
       configPath: config.configPath,
       settings: config.settings,
       statePath: statePath(argv.state as string | undefined, config),
+      storage: config.storage,
       transport: handle,
       logger,
       checkCredentialAvailability: async (platform) =>
@@ -450,6 +463,7 @@ const serveCommand: CommandModule = {
       notificationEnv,
       describeCredentials: () => describeCredentialHealth(config.authDir),
       auth: { authDir: config.authDir, kickSignInBackend: signInBackendOf(transport) },
+      serverPreferences: argv.serverPreferences === true || config.uiPreferences === "server",
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
       ...(argv.exitWithStdin ? { exitWithInput: process.stdin } : {}),
     });

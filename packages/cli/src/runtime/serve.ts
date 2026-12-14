@@ -20,17 +20,18 @@ import {
   type ControlPlane,
   type ServeBinding,
 } from "./controlPlane";
+import type { DocumentStore } from "../runtimeStorage";
+import { preferenceRoutes } from "./preferences";
 import { defaultAppRoot } from "./appAssets";
 import { createAuthFlows, createAuthRoutes, type AuthFlowsOptions } from "./controlPlaneAuth";
+import { createWebLogin } from "./webLogin";
 import { runLoop, type FarmingController, type FarmingHost, type RunOptions } from "./run";
 import { environmentManagedFields } from "../notificationEnv";
 
 export interface ServeOptions extends Omit<RunOptions, "once" | "startHost"> {
   binding: ServeBinding;
-  // The config file the settings come from. Without an injected settingsStore,
-  // serve reads and saves settings through the config-file store on this path,
-  // so the control plane's settings messages are applied and kept (#1000).
-  configPath?: string;
+  // The shell needs server preferences even when storage is implicit.
+  serverPreferences?: boolean;
   // The network-free credential reading `auth status` reports. Presence and
   // source only; never a credential value.
   describeCredentials: () => Record<Platform, LocalCredentialHealth>;
@@ -100,6 +101,7 @@ export async function startControllerControlPlane(
     | "appRoot"
     | "readyOutput"
   > & {
+    preferences?: DocumentStore;
     settingsWritable?: boolean;
     // The notification channel fields the environment sets, by channel.
     notificationEnvironmentFields?: NotificationEnvironmentFields;
@@ -112,15 +114,17 @@ export async function startControllerControlPlane(
 ): Promise<FarmingHost & Omit<ControlPlane, "close">> {
   const readSnapshot = async () =>
     (await controller.handleMessage({ type: "getSnapshot" })) as RuntimeSnapshot<EngineSettings>;
-  const describeSession = async () =>
-    buildSessionView({
+  const describeSession = async () => ({
+    ...(options.preferences ? { serverPreferences: true } : {}),
+    ...buildSessionView({
       version: CLI_VERSION,
       snapshot: await readSnapshot(),
       credentials: options.describeCredentials(),
       ...(options.notificationEnvironmentFields
         ? { notificationEnvironmentFields: options.notificationEnvironmentFields }
         : {}),
-    });
+    }),
+  });
   // A changed credential reaches the next adapter built; a tick right away
   // lets the auth probe, which owns auth health, report it without waiting.
   const flows = options.auth
@@ -162,8 +166,17 @@ export async function startControllerControlPlane(
         return handleActivityMessage(message);
       },
       describeSession,
-      ...(flows ? { routes: createAuthRoutes(flows, describeSession) } : {}),
+      routes: [
+        ...(flows ? createAuthRoutes(flows, describeSession) : []),
+        ...(options.preferences ? preferenceRoutes(options.preferences) : []),
+      ],
       ...(appRoot ? { appRoot } : {}),
+      // The password lives beside the CLI's own sign-ins, in its private store.
+      ...(options.auth && options.binding.token
+        ? {
+            webLogin: createWebLogin({ authDir: options.auth.authDir }),
+          }
+        : {}),
     });
   } catch (error) {
     await flows?.close();
@@ -206,6 +219,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
   const {
     binding,
     configPath,
+    serverPreferences,
     describeCredentials,
     onListening,
     auth,
@@ -234,6 +248,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
   try {
     await runLoop({
       ...runOptions,
+      configPath,
       diagnosticSecrets,
       // A caller's own stop signal still stops the loop alongside the input one.
       ...(stop
@@ -243,11 +258,12 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
               : stop.signal,
           }
         : {}),
-      startHost: (controller, diagnostics, activityHistory) =>
+      startHost: (controller, diagnostics, activityHistory, preferences) =>
         startControllerControlPlane(controller, {
           binding,
           describeCredentials,
           logger: runOptions.logger,
+          ...(serverPreferences && configPath ? { preferences } : {}),
           settingsWritable: Boolean(runOptions.settingsStore?.applyPatch),
           notificationEnvironmentFields: environmentManagedFields(runOptions.notificationEnv ?? []),
           activityHistory,

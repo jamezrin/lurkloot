@@ -75,6 +75,27 @@ function rewardRejected(code: CampaignFarmingRejectionCode, reward: DropReward):
   return { farmable: false, code, rewardId: reward.id, rewardName: reward.name };
 }
 
+const IMMEDIATE_REWARD_BLOCKERS: ReadonlySet<CampaignFarmingRejectionCode> = new Set([
+  "insufficient_time",
+  "reward_not_started",
+  "subscription_required",
+  "action_required",
+]);
+
+// Pick the earliest relevant reward blocker in platform reward order (#391):
+// 1. Immediate/upcoming blockers on rewards whose prerequisites are met and
+//    whose window has not ended (preserving platform order across codes).
+// 2. Rewards whose window has already ended (root cause when later tiers wait on them).
+// 3. Downstream rewards blocked only by unmet prerequisites.
+function selectRepresentativeRewardBlocker(blockers: readonly Rejection[]): Rejection {
+  return (
+    blockers.find((blocker) => IMMEDIATE_REWARD_BLOCKERS.has(blocker.code))
+    ?? blockers.find((blocker) => blocker.code === "reward_window_ended")
+    ?? blockers.find((blocker) => blocker.code === "reward_prerequisites_unmet")
+    ?? rejected("no_farmable_reward")
+  );
+}
+
 function parsedTime(value: string | undefined): number | undefined {
   if (!value) return undefined;
   const time = Date.parse(value);
@@ -218,18 +239,7 @@ export function evaluateCampaignFarming(
     );
   }
 
-  const precedence: CampaignFarmingRejectionCode[] = [
-    "reward_prerequisites_unmet",
-    "reward_not_started",
-    "reward_window_ended",
-    "insufficient_time",
-    "subscription_required",
-    "action_required",
-  ];
-  return (
-    precedence.flatMap((code) => blockers.filter((blocker) => blocker.code === code))[0]
-    ?? rejected("no_farmable_reward")
-  );
+  return selectRepresentativeRewardBlocker(blockers);
 }
 
 export type CampaignFarmingRejection = Rejection;

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
+import { withTwitchExtensionsOn } from "./helpers/demoExtensions";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 
 let root: Root | undefined;
@@ -24,7 +25,8 @@ describe("popup Twitch extension toggle", () => {
     document.body.innerHTML = "<div id=app></div>";
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
-    const demo = createDemoPopupAdapter();
+    // On, so the rail lists it; the page stays open while it is switched off.
+    const demo = withTwitchExtensionsOn(createDemoPopupAdapter());
     // A real tick can take many seconds; the switch must not wait for it.
     const send = vi.fn(async (message: RuntimeMessage) => {
       if (message.type === "setTwitchExtensionEnabled") return { enabled: message.enabled };
@@ -70,5 +72,13 @@ describe("popup Twitch extension toggle", () => {
     });
     expect(providerSwitch(container).getAttribute("aria-checked")).toBe(String(initial));
     expect(providerSwitch(container).disabled).toBe(false);
+
+    await act(async () => providerSwitch(container).click());
+    expect(container.querySelector('button[data-view="nopixel"]')).not.toBeNull();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[data-view="queue"]')!.click(),
+    );
+    expect(container.querySelector('button[data-view="nopixel"]')).toBeNull();
+    expect(container.querySelector('button[data-view="alienware"]')).not.toBeNull();
   });
 });
