@@ -73,7 +73,9 @@ export function describeAuthError(error: unknown, t: Translate, platform?: Platf
     case "invalid_request":
       return t("appErrorInvalidRedirect");
     case "login_rejected":
-      return t("appErrorLoginRejected");
+      return platform === "kick"
+        ? `${PLATFORM_LABEL[platform]}: ${t("authSignInRejected")}`
+        : t("appErrorLoginRejected");
     case "other_user":
       return error.login ? t("accountOtherUser", error.login) : t("accountOtherUserUnnamed");
     case "unknown_user":

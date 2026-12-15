@@ -28,7 +28,7 @@ If you have the Lurkloot extension, you can use its sign-ins instead, for either
 
 ## Keep it in the tray
 
-Closing the window keeps Lurkloot farming. Choose *Pause all* from the tray to pause every running account. *Resume all* restarts the accounts remembered by *Pause all*. If that list is empty, it starts every signed-in account.
+Closing the window keeps Lurkloot farming. Choose *Pause all* from the tray to pause every running account. *Resume all* restarts the accounts remembered by *Pause all*. If you resume the last remembered account by hand and then pause it again, the next *Resume all* leaves it paused and clears the selection. With no selection, *Resume all* starts every signed-in account.
 
 Choose *Open Lurkloot* to return to the window or *Quit* to exit. On a Linux desktop with no tray, closing the window quits. On a Mac, the tray is the menu bar, and Lurkloot is in the Dock only while its window is open.
 

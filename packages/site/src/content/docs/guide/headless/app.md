@@ -45,7 +45,7 @@ Open the account menu at the top of the sidebar and choose **Manage accounts**. 
 
 - **Sign in again** renews the selected account. If you sign in as someone else, Lurkloot keeps the original sign-in.
 - **Remove** deletes that account’s sign-in, settings, progress and history from Lurkloot. It leaves the account on Twitch or Kick intact.
-- **Pause all** remembers which accounts were running, even across a restart. **Resume all** starts those accounts again. If there are no remembered accounts left, it starts every signed-in account.
+- **Pause all** remembers which accounts were running, even across a restart. **Resume all** starts those accounts again. If you resume the last remembered account by hand and then pause it again, the next *Resume all* leaves it paused and clears the selection. With no selection, *Resume all* starts every signed-in account.
 
 ## Settings for one account or all
 
