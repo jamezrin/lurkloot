@@ -47,6 +47,7 @@ it.each([
   { sidebar: "banana" },
   { platform: '"kick"' },
   { language: "unknown" },
+  { watchStreakHistorySort: "date" },
   { appearance: '{"mode":"dark"}' },
   { appearance: { mode: "purple" } },
   { collapsedSections: { kick: "false" } },
@@ -70,6 +71,14 @@ it("leaves a newer preferences document alone", async () => {
   const store = fixture({ version: 2, language: "es" });
   await expect(store.save({ language: "en" })).rejects.toThrow(/version/);
   expect(store.disk()).toEqual({ version: 2, language: "es" });
+});
+
+it("keeps the Watch Streak Tracker's channel sort", async () => {
+  const store = fixture({});
+  await store.save({ watchStreakHistorySort: "name" });
+  expect(await store.read()).toEqual({ watchStreakHistorySort: "name" });
+  await store.save({ watchStreakHistorySort: "run" });
+  expect(store.disk()).toEqual({ version: 1, watchStreakHistorySort: "run" });
 });
 
 it("retains future theme fields without exposing them or blocking edits", async () => {

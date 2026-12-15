@@ -10,6 +10,7 @@ interface Change {
 export interface ChangelogEntry {
   version: string;
   date?: string;
+  description?: string;
   changes: Change[];
 }
 
