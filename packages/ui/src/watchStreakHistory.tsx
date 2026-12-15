@@ -13,6 +13,7 @@ import {
   shiftDayKey,
   summarizeWatchStreakHistory,
   type WatchStreakHistory,
+  type WatchStreakHistorySort,
 } from "@lurkloot/shared/watchStreakHistory";
 import {
   viewWatchStreakRows,
@@ -28,6 +29,8 @@ import { Segmented, TextCheckbox } from "./controls";
 import { useWatchStreakView } from "./watchStreakView";
 import { cn, CompactRow, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
+import { PageCard } from "./pageCard";
+import { useWatchStreakHistorySort } from "./watchStreakHistorySort";
 
 // The Watchlist's Streaks tab: which streaks are kept by default, the account's
 // own streaks with a flame each (#1272), then twelve weeks of what Lurkloot saw
@@ -101,6 +104,7 @@ export function WatchStreaksTab({
   setting = true,
   onShowChannels,
   fill = false,
+  withHistory = true,
   now = Date.now(),
 }: {
   streaks: IdleWatchlistStreaks;
@@ -109,6 +113,9 @@ export function WatchStreaksTab({
   onShowChannels(): void;
   // Without rows, the prompt to add a channel takes the whole card.
   fill?: boolean;
+  // Whether the history is drawn under the rows. As cards, it has a card of
+  // its own (WatchStreakHistoryPageCard) instead.
+  withHistory?: boolean;
   now?: number;
 }): React.ReactElement {
   const t = useT();
@@ -126,9 +133,17 @@ export function WatchStreaksTab({
       />
     </EmptyPanel>
   );
-  if (fill && empty && !hasAnyDay(history)) return prompt;
+  if (fill && empty && !(withHistory && hasAnyDay(history))) return prompt;
   return (
-    <div data-watch-streaks-tab className="space-y-2">
+    <div
+      data-watch-streaks-tab
+      className={cn(
+        "space-y-2",
+        // The rows scroll by themselves only to keep the history under them
+        // close. Without it, the card's own body is the one scroll.
+        !withHistory && "[&_[data-watch-streak-rows]]:max-h-none",
+      )}
+    >
       {setting ? <WatchStreakDefaultField streaks={streaks} /> : null}
       {rows === undefined ? (
         <EmptyPanel>
@@ -172,7 +187,7 @@ export function WatchStreaksTab({
           </p>
         </>
       )}
-      {hasAnyDay(history) || rows?.length ? (
+      {withHistory && hasWatchStreakHistory(streaks) ? (
         <WatchStreakHistoryCard history={history} now={now} />
       ) : null}
     </div>
@@ -259,9 +274,12 @@ function StreakRow({
 export function WatchStreakHistoryCard({
   history,
   now = Date.now(),
+  titled = true,
 }: {
   history: WatchStreakHistory | undefined;
   now?: number;
+  // Off inside a card whose header already names it: only the window shows.
+  titled?: boolean;
 }): React.ReactElement {
   const t = useT();
   const { locale } = React.useContext(I18nContext);
@@ -274,14 +292,17 @@ export function WatchStreakHistoryCard({
     day: "numeric",
     month: "short",
   });
-  // The channels the strips have something to show for, the last one seen first.
+  // The channels the strips have something to show for: the longest run first,
+  // or by name. A tie on the run goes by name too.
+  const [sort, setSort] = useWatchStreakHistorySort();
   const firstDay = shiftDayKey(today, 1 - STRIP_DAYS);
+  const byName = new Intl.Collator(tag, { sensitivity: "base", numeric: true });
   const channels = Object.entries(history ?? {})
-    .map(([channel, days]) => ({ channel, last: Object.keys(days).sort().at(-1) ?? "" }))
-    .filter(({ last }) => last >= firstDay)
+    .filter(([, days]) => Object.keys(days).some((key) => key >= firstDay))
+    .map(([channel, days]) => ({ channel, run: channelStreakRun(days).run }))
     .sort(
       (left, right) =>
-        right.last.localeCompare(left.last) || left.channel.localeCompare(right.channel),
+        (sort === "run" ? right.run - left.run : 0) || byName.compare(left.channel, right.channel),
     )
     .map(({ channel }) => channel);
   const formatDay = (key: string) => dayFormat.format(dayKeyToDate(key));
@@ -290,15 +311,19 @@ export function WatchStreakHistoryCard({
     <section
       data-watch-streak-history
       aria-label={t("watchStreakHistoryTitle")}
-      className="overflow-hidden rounded-xl border border-[var(--surface-edge)] bg-white dark:bg-zinc-900"
+      className="@container overflow-hidden rounded-xl border border-[var(--surface-edge)] bg-white dark:bg-zinc-900"
     >
-      <div className="flex items-stretch">
+      {/* Too narrow for the calendar and the stats side by side (the popup's
+          Streaks tab), the stats go under the calendar as one row. */}
+      <div className="flex items-stretch @max-[24rem]:flex-col">
         <div className="min-w-0 flex-1 px-3 pt-2.5 pb-3">
           <div className="mb-1.5 flex items-center gap-1.5">
             <Flame size={12} aria-hidden className="shrink-0 text-orange-500" />
-            <span className="text-body font-semibold text-zinc-900 dark:text-zinc-50">
-              {t("watchStreakHistoryTitle")}
-            </span>
+            {titled ? (
+              <span className="text-body font-semibold text-zinc-900 dark:text-zinc-50">
+                {t("watchStreakHistoryTitle")}
+              </span>
+            ) : null}
             <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">
               {t("watchStreakHistoryWindow")}
             </span>
@@ -313,7 +338,7 @@ export function WatchStreakHistoryCard({
             }
           />
         </div>
-        <dl className="flex w-32 shrink-0 flex-col justify-center divide-y divide-[var(--surface-edge)] border-s border-[var(--surface-edge)]">
+        <dl className="flex w-32 shrink-0 flex-col justify-center divide-y divide-[var(--surface-edge)] border-s border-[var(--surface-edge)] @max-[24rem]:w-auto @max-[24rem]:flex-row @max-[24rem]:divide-x @max-[24rem]:divide-y-0 @max-[24rem]:border-s-0 @max-[24rem]:border-t">
           <Stat
             id="total"
             value={number.format(summary.totalCredited)}
@@ -335,8 +360,22 @@ export function WatchStreakHistoryCard({
 
       {channels.length > 0 ? (
         <div className="border-t border-[var(--surface-edge)] px-3 py-2">
-          <div className="mb-1.5 text-meta font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
-            {t("watchStreakHistoryChannels", String(STRIP_DAYS))}
+          <div className="mb-1.5 flex min-h-6 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="text-meta font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
+              {t("watchStreakHistoryChannels", String(STRIP_DAYS))}
+            </span>
+            {channels.length > 1 ? (
+              <Segmented<WatchStreakHistorySort>
+                label={t("watchStreakHistorySort")}
+                value={sort}
+                onChange={setSort}
+                itemAttribute="data-watch-streak-strip-sort"
+                options={[
+                  { value: "run", label: t("watchStreakHistorySortRun") },
+                  { value: "name", label: t("watchStreakHistorySortName") },
+                ]}
+              />
+            ) : null}
           </div>
           <ul className="divide-y divide-[var(--surface-edge)]">
             {channels.map((channel) => (
@@ -362,6 +401,35 @@ export function WatchStreakHistoryCard({
   );
 }
 
+/** Whether there is a history to show: a day on record, or a listed channel
+ * whose days are still to come. */
+export function hasWatchStreakHistory({ rows, history }: IdleWatchlistStreaks): boolean {
+  return hasAnyDay(history) || Boolean(rows?.length);
+}
+
+/** The history as a card of the Watchlist page, under the Streaks card. Its
+ * body scrolls on its own, so neither card scrolls the other away. */
+export function WatchStreakHistoryPageCard({
+  history,
+  className,
+  now,
+}: {
+  history: WatchStreakHistory | undefined;
+  className?: string;
+  now?: number;
+}): React.ReactElement {
+  return (
+    <PageCard
+      headingId="watchlist-section-history"
+      labelKey="watchStreakHistoryTitle"
+      attributes={{ "data-watchlist-section": "history" }}
+      className={className}
+    >
+      <WatchStreakHistoryCard history={history} now={now} titled={false} />
+    </PageCard>
+  );
+}
+
 function hasAnyDay(history: WatchStreakHistory | undefined): boolean {
   return Object.values(history ?? {}).some((days) => Object.keys(days).length > 0);
 }
@@ -378,7 +446,10 @@ function Stat({
   flame?: boolean;
 }): React.ReactElement {
   return (
-    <div data-watch-streak-stat={id} className="flex flex-col-reverse px-2 py-1.5 text-center">
+    <div
+      data-watch-streak-stat={id}
+      className="flex min-w-0 flex-col-reverse px-2 py-1.5 text-center @max-[24rem]:flex-1"
+    >
       <dt className="truncate text-meta text-zinc-400 dark:text-zinc-500">{label}</dt>
       <dd className="flex items-center justify-center gap-0.5 text-sm font-semibold text-zinc-900 tabular dark:text-zinc-50">
         {flame ? <Flame size={12} aria-hidden className="text-orange-500" /> : null}

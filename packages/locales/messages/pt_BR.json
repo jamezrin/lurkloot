@@ -2472,7 +2472,7 @@
     "message": "Sequência Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Sequências de visualização"
+    "message": "Acompanhamento de sequências de visualização"
   },
   "watchStreakHistoryWindow": {
     "message": "últimas 12 semanas"
@@ -2488,6 +2488,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Canais · $1 dias"
+  },
+  "watchStreakHistorySort": {
+    "message": "Ordenar canais"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Maior sequência"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 confirmadas"
