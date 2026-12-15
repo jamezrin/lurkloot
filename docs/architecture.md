@@ -850,7 +850,7 @@ setting outside `platform`. It is used while every platform has one account and 
 those values. An account's file has its own `kind`, `lurkloot-account-settings`, which the extension
 refuses, and holds that account's settings only. Both are parsed by `parseSettingsDocument`, so they
 follow the config's rules, and neither carries anything in `UNEXPORTED_SETTING_KEYS`. The accounts
-come from `farmAccounts`, whose stand-ins let the commands work before the first sign-in
+come from `farmAccounts`, whose placeholders let the commands work before the first sign-in
 (`packages/cli/tests/settingsTransfer.test.ts`). An entry no account has is kept and gets a warning
 from `validate-config`, `run` and `serve`.
 
@@ -936,16 +936,17 @@ The loop has three parts:
   account's credentials and platform only. What it built is released when the engine cannot be
   (`packages/cli/tests/runAccounts.test.ts`).
 
-The accounts are `farmAccounts` (see the credential store below): for each platform the first in the
-registry's order, where one an `SA_*` variable supplies comes first, or a signed-out stand-in when
-there is none. Any further account of a platform is `idle`: it gets no engine, one warning names it,
-and its sign-in and documents stay. `auth status`, `discover` and `diagnostics export` mark or name
-the same ones, and `GET /v1/accounts` lists only those in use. `run`, `serve` and `discover` refuse
+The accounts are `farmAccounts` (see the credential store below): every known one, and for a platform
+with none a signed-out `placeholder`, whose id and engine the first sign-in takes over. An account
+that signs in the same user as an older one of its platform **repeats** it: it has no engine, one
+warning names both, and its sign-in and documents stay. `repeatedAccounts` in `accountRegistry.ts`
+is the only rule for that. `auth status`, `discover` and `diagnostics export` apply it to what is
+stored, the supervisor to what the checks find as well. `run`, `serve` and `discover` refuse
 to start, before any file is created, when the registry cannot be read. `run` and `serve` also
 refuse when the transport's library cannot be loaded (`assertTransportLoads`), because an engine
 that fails is only tried again, which would make a broken install look like a running one. `run
 --once` ticks every account once, and exits 1 when one of them could not. `discover` runs one pass
-per account (`packages/cli/src/runtime/discover.ts`).
+per account (`packages/cli/src/runtime/discover.ts`). A named pass exits 1 if that account is disabled, missing or a repeat.
 
 The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guards:
 
@@ -953,10 +954,28 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
   later. If it cannot stop, the account stays off until Lurkloot restarts and shows as failed, also
   when its id leaves the list and comes back. An id that left the list gets no new engine until the
   old one has stopped. `stop` tries such an engine again with the others, and reports it.
+- **One engine per user.** Which accounts may have an engine is worked out again in each pass, from the
+  list and from what each account's own checks found. A check that finds another user, or that
+  changes whether the sign-in works, asks for a pass. The user found stays known while later checks
+  get no answer. The user the file has for an account an `SA_*` variable supplies never counts, and
+  neither does one an earlier run found. When an account is removed, a replacement for the same
+  platform user waits for its engine to stop and for outstanding manual claims to settle, even if
+  the caller stopped waiting. A failed stop blocks takeover. Other users continue.
+- **Only a lost sign-in lets the next account take over.** An account loses it when it is signed out or
+  refused (`invalid_credentials`), and has it again at the next healthy check. A pause, an outage, a
+  block and an engine that fails change nothing.
+- **Two accounts of one user do not keep starting and stopping each other.** The first refusal counts at
+  once. Each time a refused sign-in turns out to work after all, twice as many refusals in a row are
+  needed, with no limit. A new sign-in, or an hour with no refusal since the first healthy check
+  after the last one (`REFUSAL_MEMORY_MS`), makes it one again. So the newer account can start
+  again and again only if the older one works for an hour in between, and otherwise after 1, 2, 4, 8
+  and so on refusals. An account whose checks pass while the work after them is refused keeps
+  farming, and the newer one stays off: the sign-in works. The tests drive two hours of ticks
+  over this.
 - **Accounts do not wait for each other.** Reading the list and matching the engines to it is one
   step without a break, so two passes never overlap. Creating, starting and stopping run per
   account. Documents that cannot be read fail their own account only. Engines of one platform start
-  five seconds apart, for load only.
+  five seconds apart, for load only. A sign-in tick during startup shares that first scheduled tick.
 - **A list that cannot be read changes nothing.** Running engines go on, with the credentials they
   last read, and one warning is logged. Only `open` rejects, naming the file, before it has touched
   any document.
@@ -997,7 +1016,8 @@ keeps the request guard, body handling, dispatch and the checks of a message's s
 | `POST /v1/accounts/sign-in/:platform/import` | `controlPlaneAuth.ts` |
 | `GET`, `POST /v1/preferences` | `preferences.ts` |
 
-A sign-in names a platform, not an account, and `sign-in` can never be an account id. An unknown id is a
+A sign-in route names a platform, not an account, and goes to the account of the user who signed in
+(`saveSignIn` with the target `match`, see below). `sign-in` can never be an account id. An unknown id is a
 404 `unknown_account`, and an account whose engine failed or is not there yet a 503
 `account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
 A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it
@@ -1080,7 +1100,8 @@ the flow's resources (Kick's cycletls process). A start claims the platform's sl
 anything, so racing starts leave one flow, and whatever fails from then on settles it. A poll that
 ignores the abort, such as a hung cycletls request, is raced against the signal, so a cancel never
 waits on it. A flow aborted after approval saves nothing. A browser login is aborted by the same
-events until the moment it stores the sign-in, and then answers 409 `login_cancelled`. Each login
+events until the moment it stores the sign-in, and then answers 409 `login_cancelled`. A refusal of
+`saveSignIn` is a 422 `login_rejected`, and a device login ends as `failed` with its message. Each login
 module checks the platform's answer where it reads it. The routes write only the auth store. Auth
 health stays the probe's: after a change, `serve` has the supervisor read the account list again, so
 a new account gets its engine, and then sends that account `tickNow`, and the probe reports the
@@ -1103,14 +1124,35 @@ is `<authDir>/credentials.json`. It keeps these invariants, which
   and then names it. An identity that cannot be recorded waits for the next check instead. Reading
   takes no lock, and neither does a change that changes nothing, so both work in a read-only folder.
   `packages/cli/tests/accountRegistryLock.test.ts` guards this with real processes.
-- Lurkloot farms one account per platform, and `farmAccounts` and `accountsInUse` alone say which.
+- Every account is farmed, except one that repeats another. `farmAccounts` and `repeatedAccounts` alone
+  say which.
 - Ids are `twitch` and `kick`, then `twitch-2` and so on. The file remembers the highest number given out
   and the removed ids, so an id is never given to another account. Only an `SA_*` variable brings
   a removed `twitch` or `kick` back.
 - The `SA_*` variables apply to the accounts `twitch` and `kick` only. They are layered over what is read
   and never stored, so a sign-in stores only what the platform just issued.
-- A sign-in replaces the account's credentials and name whole. Its id is looked up when it is stored,
-  not when the flow starts, because the account may be removed in between.
+- A sign-in replaces the account's credentials and name whole.
+
+`packages/cli/src/auth/signIn.ts` is the only caller of `signInAccount`
+(`packages/cli/tests/accountBoundary.test.ts`). Every way to sign in ends in its `saveSignIn`, whose
+rules `packages/cli/tests/signIn.test.ts` guards:
+
+- It finds out who signed in before it stores anything. `createIdentifyUser` asks through the
+  adapter's `checkAuthHealth`, on a transport made for that one question, so there is no second way to
+  ask a platform. Fifteen seconds without an answer count as none. The Twitch browser sign-in has its
+  user from Twitch's token validation and asks nobody.
+- The target says which account it may go to: `account` takes only that account's user, `add` takes
+  anyone, and `match`, a command that names no account, takes the user's account, else the only one
+  whose user is not known, else a new one. A user who already has an account is never added again.
+  Without an answer, `match` stores the sign-in only when the platform has no account.
+- The stored user of an account an `SA_*` variable supplies counts as not known, since the variable may
+  sign in somebody else.
+- The account is chosen when the sign-in is stored, not when the flow starts, and again under the
+  registry's lock. When the accounts changed in between (`AccountsChangedError`), it chooses again.
+- `prepare` runs before an added account is stored, and `discard` undoes it when its id was not used.
+  Two sign-ins of one process never prepare the same id.
+- A sign-in that was refused (`SignInRefusedError`) or cancelled stores nothing. No message names a
+  platform user id.
 
 A sign-in or logout that cannot use the file stops the `auth` command with the reason, and gives a 500 over
 the control plane, with the reason in the log only.
@@ -1120,8 +1162,24 @@ Twitch's rotated Kasada cookie is saved only while the stored sign-in is the one
 with (`signedInAt`), so a later sign-in never gets the earlier one's cookie. A failure to save it is a
 warning (`packages/cli/tests/accountTransport.test.ts`).
 
+A command that takes `--account <id>` accepts only an account of `readAccounts`, and stops before it
+starts anything when there is none, or when it belongs to the other platform. `auth import` signs in
+to each platform of the file on its own, so one that fails does not stop the other, and exits 1 when
+one did. `auth … logout` and the sign-ins name every account by its id, and a sign-in also says the
+username.
+
+`--account`, and every list of accounts a command prints, leaves out the placeholder of a platform with no
+account. Commands use it only where they worked before the first sign-in: `discover` without
+`--account` looks at that platform without a sign-in, `config export` and `config import` treat it
+as an account, named or not, since `config.json` can have its settings already, and the config's
+entry for it is not reported as unknown. `diagnostics export` covers it when `run` or `serve` has stored anything for it
+(`packages/cli/tests/{config,settingsTransfer}.test.ts`).
+
 `auth remove <id>` drops the account's record first and then deletes its documents
-(`deleteAccountDocuments`) and its settings in `config.json`. An old-layout file is converted for
+(`deleteAccountDocuments`) and its settings in `config.json`. `removeAccountEverywhere`
+(`packages/cli/src/accountRemoval.ts`) owns that order and the refusals. It takes the two deletions as
+functions and prints nothing: once the account is gone, what could not be deleted is a note in its
+result (`packages/cli/tests/accountRemoval.test.ts`). An old-layout file is converted for
 that only when it has a setting for the account. A config it cannot write is a warning naming the
 entry to delete, since the account is gone by then. For `twitch` and `kick` it names the old documents' files it leaves. It
 refuses an account that an `SA_*` variable supplies. When the documents cannot be deleted, or a
@@ -2832,8 +2890,8 @@ checks pass), or answers it from `fixture/controlPlane.ts`, which the app-ui tes
 against.
 
 The account router (`src/accountRouting.ts`) joins the accounts' engines into the one snapshot the
-views expect, and relies on there being at most one account per platform. It finds an account by its
-platform, never by an id. Its `ROUTES` table says where each message type goes, and a new type does
+views expect. The app shows one account per platform, the first in serve's list. The router finds it by
+its platform, never by an id. Its `ROUTES` table says where each message type goes, and a new type does
 not compile without an entry:
 
 | Message | Goes to | Answer |

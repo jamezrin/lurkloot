@@ -29,6 +29,14 @@ describe("CLI account boundary", () => {
     expect(filesMatching(cliSrc, /["'`]credentials\.json["'`]/)).toEqual(["accountRegistry.ts"]);
   });
 
+  // It checks who signed in first, so no sign-in can go to somebody else's account.
+  it("stores a sign-in only from auth/signIn.ts", () => {
+    expect(filesMatching(cliSrc, /\bsignInAccount\b/)).toEqual([
+      "accountRegistry.ts",
+      join("auth", "signIn.ts"),
+    ]);
+  });
+
   it("names createAccountEngine only in accountEngine.ts and run.ts", () => {
     expect(filesMatching(cliSrc, /\bcreateAccountEngine\b/)).toEqual([
       join("runtime", "accountEngine.ts"),

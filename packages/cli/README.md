@@ -332,6 +332,9 @@ into any account of the same platform, but not into the extension. To back up ev
 half of the account's platform. Without `--account`, an account's file goes to the platform's only
 account.
 
+Without `--account`, both commands also work before the first sign-in: a platform with no account
+uses the settings its first account will have, and `--account` also takes that account's id.
+
 An import keeps the comments of `config.json`, as any [save](#config) does, and the entries of other
 accounts. Neither command handles [notification channels](#discord-notifications): an export leaves
 them out, and an import keeps the local ones.
@@ -468,8 +471,9 @@ pnpm cli auth twitch browser-login   # Twitch sign-in in a browser, full campaig
 pnpm cli auth twitch device-login    # Twitch device-code OAuth, no browser
 pnpm cli auth kick device-login      # Kick smart-TV link flow, no browser
 pnpm cli auth import creds.json      # import an extension export ("-" = stdin)
-pnpm cli auth kick logout            # forget stored credentials for a platform
+pnpm cli auth kick logout            # forget the stored credentials
 pnpm cli auth status
+pnpm cli auth twitch browser-login --account twitch-2   # sign in to one account again
 pnpm cli auth remove twitch-2        # remove an account, its settings and its stored data
 ```
 
@@ -501,13 +505,15 @@ pnpm cli auth remove twitch-2        # remove an account, its settings and its s
 - `source` is `stored`, `environment` (an `SA_*` variable) or `none`.
 - `status` is `checking` when there is a credential, which only `run` and
   `serve` verify, and otherwise `missing_credentials`, with a `reasonCode` saying why.
+- `repeats` is there only for an account that is not farmed, because it is the same
+  user as an earlier one. It is that account's id.
 
-- `idle` is `true` for an account that is not farmed, and is left out otherwise.
-
-Lurkloot farms one account per platform, the first in this list. If an `SA_*` variable
-supplies `twitch` while `twitch-2` is stored, `twitch` is farmed and `twitch-2` is idle:
-its sign-in and data stay, and `run`, `serve` and `discover` log which account they
-leave out.
+Lurkloot farms every account in this list at once. Only when two of them sign in the same
+user is the later one left out. Its sign-in and data stay, and `run`, `serve` and
+`discover` log which account they leave out. Pausing the first one does not start the
+other. It takes over when the first one is signed out or removed, or when the platform
+refuses its sign-in, until that works again. Who an `SA_*` variable signs in is only known
+once `run` or `serve` has checked it.
 
 An account that was signed out stays in the list. With no accounts the list is
 empty. If the file cannot be read, the command names it and exits with code 1.
@@ -564,7 +570,21 @@ command says that the lock is in the way, try again.
 
 ### Signing in
 
-Signing in replaces everything stored for that account.
+A sign-in goes to the account of the user who signed in, so the CLI asks Twitch or Kick who
+that is before it saves anything. If that user has no account yet, it goes to the only account
+of the platform whose user is not known, such as one from an earlier version. Otherwise it
+adds an account. It replaces everything stored for the account it goes to. The command says which
+account it added or refreshed, with the username when it is known.
+
+To sign in to one account again, add `--account <id>` with its id from `auth status`. The sign-in
+is then saved only if that account's user signed in. If someone else did, such as the user your
+browser was still signed in as, the command names them and saves nothing. An account whose user is
+not known yet takes anyone. An id that is unknown, or belongs to the other platform, stops the
+command before the sign-in starts.
+
+Nothing is saved when the platform refuses the sign-in. If the platform does not say who signed
+in, a sign-in without `--account` is saved only when that platform has no account yet, because it
+could go to the wrong one. Try again later. A command that saved nothing exits with code 1.
 
 - **`auth twitch browser-login`** is the recommended Twitch login. It prints a
   Twitch sign-in link. Open it in any browser and sign in; Twitch then sends you
@@ -588,7 +608,10 @@ Signing in replaces everything stored for that account.
   confirm the code, and the session token is saved — no cookie export needed.
   The link does not open in a desktop browser (kick.com has no page for it).
 - **`auth import`** ingests a credential blob exported by the updated extension
-  (Settings → **Export credentials**) for Twitch and/or Kick. A Twitch web
+  (Settings → **Export credentials**) for Twitch and/or Kick. It signs in to each
+  platform on its own and says how each went: one that is refused does not stop the
+  other, and the command then exits with code 1. With `--account <id>` it imports that
+  account's platform only. A Twitch web
   import needs the exported device ID and Kasada session cookie as well as the
   OAuth token. The extension reads that cookie from `k.twitchcdn.net`, so
   clicking **Export credentials** asks for that one extra site permission. If
@@ -648,7 +671,8 @@ Hermes socket to close. The socket is dropped if the peer takes more than
   account, and `accounts` with each account and each entry of the config.
 - `config export [--out <file>] [--account <id>]` and `config import <file> [--account <id>]` — see
   [Exporting and importing settings](#exporting-and-importing-settings).
-- `discover` — one discovery pass per enabled platform.
+- `discover [--account <id>]` — one discovery pass per account that is on, or for one account.
+  It also looks on a platform with no account, without a sign-in.
 - `run` — full farming loop (discovery + watch heartbeats) until SIGINT/SIGTERM,
   persisting `state.json`. `pnpm cli run --once` is the explicit refresh command:
   it discovers campaigns, refreshes authoritative progress, claims eligible
@@ -657,12 +681,13 @@ Hermes socket to close. The socket is dropped if the peer takes more than
   plus [the app](#the-app) and a local HTTP control plane (see
   [Control plane](#control-plane-serve)).
   It takes `--transport` and `--state` like `run`, but has no `--once`.
-- `auth import <file>` — import an extension credential export ("-" = stdin).
-- `auth twitch browser-login` — Twitch sign-in in a browser; paste back the address it ends on.
-- `auth twitch device-login` — Twitch device-code OAuth (no browser).
-- `auth kick device-login` — Kick smart-TV link flow (no browser).
-- `auth <platform> logout` — forget the stored `twitch` / `kick` credentials (an
-  `SA_*` env override, if set, still applies — it warns when that's the case).
+- `auth import <file> [--account <id>]` — import an extension credential export ("-" = stdin).
+- `auth twitch browser-login [--account <id>]` — Twitch sign-in in a browser; paste back the address it ends on.
+- `auth twitch device-login [--account <id>]` — Twitch device-code OAuth (no browser).
+- `auth kick device-login [--account <id>]` — Kick smart-TV link flow (no browser).
+- `auth <platform> logout [--account <id>]` — forget the stored `twitch` / `kick` credentials (an
+  `SA_*` env override, if set, still applies — it warns when that's the case). With several
+  accounts on the platform it needs `--account`, and lists their ids without it.
 - `auth status` — list each account with its username and which credentials it has.
 - `auth remove <id>` — remove an account, its settings and its stored data.
 
@@ -756,11 +781,11 @@ credential.
 | Endpoint | Answer |
 | --- | --- |
 | `GET /v1/accounts/sign-in/twitch/browser-login` | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
-| `POST /v1/accounts/sign-in/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then replaces the stored Twitch login with it. Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
+| `POST /v1/accounts/sign-in/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then saves it to the [account of that user](#signing-in). Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
 | `POST /v1/accounts/sign-in/{twitch,kick}/device-login` | Starts the Twitch device-code flow or the Kick TV link, and cancels one already in flight for that platform. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
 | `GET /v1/accounts/sign-in/{twitch,kick}/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved`, `expired`, `failed` (with `error.message`) or `cancelled`. Only `approved` writes the store. |
 | `DELETE /v1/accounts/sign-in/{twitch,kick}/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
-| `POST /v1/accounts/sign-in/{twitch,kick}/import` | Body: the file the extension's **Export credentials** saves. Signs in to the named platform only, by the rules of `auth import`, and replaces its stored login. Answers `{ platform, environmentOverride }`. A pending device login of that platform is cancelled. |
+| `POST /v1/accounts/sign-in/{twitch,kick}/import` | Body: the file the extension's **Export credentials** saves. Signs in to the named platform only, by the rules of `auth import`. Answers `{ platform, environmentOverride }`. A pending device login of that platform is cancelled. |
 | `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its platform's device login. Answers `{ platform, forgotten, environmentOverride }`. |
 
 Every POST needs `Content-Type: application/json`; an empty body counts as
@@ -780,7 +805,7 @@ were. Sign-in errors use these codes:
 | 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`. |
 | 400 | `invalid_credentials_file` | The imported body is not an extension export, or has no sign-in. |
 | 409 | `login_cancelled` | The device login was replaced or cancelled while it was starting. |
-| 422 | `login_rejected` | Twitch rejected the token, or it was not issued to the sign-in link's client. |
+| 422 | `login_rejected` | Twitch or Kick rejected the sign-in or did not say who signed in, or Twitch's token was not issued to the sign-in link's client. The message says which. A device login ends as `failed` instead. |
 | 422 | `credentials_file_lacks_platform` | The imported file has no sign-in for that platform. |
 | 422 | `credentials_file_incomplete` | Its Twitch sign-in lacks the device ID or Kasada session cookie. |
 | 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. Logout answers this too, and a device login ends as `failed`. |
@@ -1089,7 +1114,7 @@ Omit `--out` (or pass `--out -`) for stdout. A file specified with `--out` must 
 
 The command writes one report per account, each after a line `Account: <id>`. Pass
 `--account <id>` for one account; an unknown id exits with code 1 and lists the ids. An
-account that is not farmed says `(idle)` after its id. With
+account that is the same user as an earlier one says `(repeats <id>)` after its id. With
 `--out`, one file holds all the reports. With no accounts it prints a "No accounts" note.
 
 The command works while farming or after shutdown. It reads the local config,

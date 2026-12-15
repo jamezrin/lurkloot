@@ -1,16 +1,25 @@
-import { PLATFORMS } from "@lurkloot/shared/models";
+import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 import {
-  accountIdFor,
   loadAccountCredentials,
-  signInAccount,
+  newAccountId,
   type PlatformCredentials,
+  readAccounts,
+  signInAccount,
 } from "../../src/accountRegistry";
 
-// Signs in to each platform the credentials have, as the sign-in flows do.
+function firstAccountId(authDir: string, platform: Platform, env: NodeJS.ProcessEnv): string {
+  const first = readAccounts(authDir, env).accounts.find(
+    (account) => account.platform === platform,
+  );
+  return first?.id ?? newAccountId(authDir, platform, env);
+}
+
+// Signs in to the first account of each platform the credentials have, without
+// saying who it is.
 export function signIn(authDir: string, credentials: PlatformCredentials): void {
   for (const platform of PLATFORMS) {
     if (!credentials[platform]) continue;
-    signInAccount(authDir, accountIdFor(authDir, platform, {}), platform, credentials);
+    signInAccount(authDir, firstAccountId(authDir, platform, {}), platform, credentials);
   }
 }
 
@@ -20,6 +29,6 @@ export function storedCredentials(
   env: NodeJS.ProcessEnv = {},
 ): PlatformCredentials {
   const load = (platform: "twitch" | "kick") =>
-    loadAccountCredentials(authDir, accountIdFor(authDir, platform, env), env);
+    loadAccountCredentials(authDir, firstAccountId(authDir, platform, env), env);
   return { ...load("twitch"), ...load("kick") };
 }

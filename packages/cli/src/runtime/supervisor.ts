@@ -6,7 +6,9 @@ import {
   type Account,
   type AccountsReading,
   type CheckedIdentity,
-  describeIdle,
+  describeRepeated,
+  isOfSignIn,
+  repeatedAccounts,
 } from "../accountRegistry";
 import { documentOwner, seedAccount } from "../accountSeed";
 import type { Logger } from "../logger";
@@ -21,28 +23,34 @@ export const ENGINE_START_OFFSET_MS = 5_000;
 export const REGISTRY_CHECK_MS = 5_000;
 // How long after a failure an engine is created again.
 export const ENGINE_RETRY_MS = 60_000;
+// How long a sign-in has to work until its next refusal counts at once again.
+export const REFUSAL_MEMORY_MS = 60 * 60_000;
 
 export interface SupervisedAccount {
   // As in the registry, with the user the engine's healthy check found.
   account: Account;
-  // Absent while it is being created, and after a failure.
+  // Absent while it is being created, after a failure, and while the account
+  // repeats another.
   engine?: AccountEngine;
   failed: boolean;
+  // The older account that signs in the same user and farms in its place.
+  repeats?: string;
 }
 
 // Runs one engine per account and follows the account list: it creates, starts,
 // retries, stops and replaces engines, and nothing else does. What an engine
-// does, or fails at, never holds up another.
+// does, or fails at, never holds up another. Of several accounts with one user
+// only the oldest has an engine, until its sign-in is gone or refused.
 export interface Supervisor {
   // Deletes what removed accounts left, then creates an engine for every
-  // account. Rejects when the account list cannot be read. An engine that
-  // fails is retried, and does not make this reject.
+  // account that farms. Rejects when the account list cannot be read. An engine
+  // that fails is retried, and does not make this reject.
   open(): Promise<void>;
   // Resolves once every current engine has started or failed. From then on the
   // account list is followed.
   start(): Promise<void>;
-  // A single tick per account, with no recurring jobs. Resolves with the ids of
-  // the accounts that could not run one.
+  // A single tick per account that farms, with no recurring jobs. Resolves with
+  // the ids of the accounts that could not run one.
   runOnce(): Promise<string[]>;
   // In the registry's order.
   accounts(): SupervisedAccount[];
@@ -104,11 +112,17 @@ const SETTINGS_MESSAGES: ReadonlySet<RuntimeMessage["type"]> = new Set([
   "updateIdleWatchlist",
 ]);
 
-// One account of the list and its engine. After a failure the same entry gets
-// the next engine, once the last one has stopped.
+// One account of the list and its engine. The same entry gets the next engine,
+// once the last one has stopped.
 interface Entry {
   account: Account;
   failed: boolean;
+  // See SupervisedAccount.
+  repeats?: string;
+  // Whether there is an engine, from the moment it is being created until it has
+  // stopped. A `stuck` one could not stop. It may still hold its transport and
+  // documents, so it gets no successor.
+  phase: "down" | "up" | "stopping" | "stuck";
   engine?: AccountEngine;
   // Aborted when the current engine is to go. Ends its waits and unanswered
   // messages.
@@ -117,9 +131,31 @@ interface Entry {
   // be, `ready` once it is open too, has failed or is to go.
   creating: Promise<void>;
   ready: Promise<void>;
+  starting?: Promise<boolean>;
+  // Aborting delivery ends the caller's wait, not the platform's manual claim.
+  claims: Set<Promise<unknown>>;
+  // Settles once the last engine taken down has stopped, or could not, and the
+  // entry has its next one if it may have one. Never rejects.
+  stopping: Promise<void>;
   unregister?: () => void;
   retry?: ReturnType<typeof setTimeout>;
   identity?: CheckedIdentity;
+  // The user of the newest healthy check of this run. It stays while later checks
+  // get no answer, or an outage would make an account look like nobody's.
+  user?: CheckedIdentity;
+  // Set when the account is signed out or its sign-in is refused, until a check
+  // is healthy again. Another account with the same user farms meanwhile.
+  lost: boolean;
+  // Refusals since the last healthy check, and how many make the sign-in lost.
+  // That doubles each time one turns out to work after all, and is one again
+  // once it has worked for REFUSAL_MEMORY_MS. So a platform that keeps changing
+  // its answer does not keep starting and stopping the other account. One whose
+  // checks pass while the work after them is refused stays with this account.
+  // That is meant: the sign-in works, and its drops are farmed.
+  refusals: number;
+  refusalsNeeded: number;
+  // The first healthy check after the last refusal, on the monotonic clock.
+  workingSince?: number;
   // What recordIdentity last accepted, the check it last failed to save, and
   // whether a failure since it last accepted one was logged.
   recorded?: string;
@@ -133,17 +169,19 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
   // Accounts that left the list, until their engine and documents are gone. The
   // id gets no new engine before that.
   const removing = new Map<string, Promise<void>>();
+  // Retain the identity until stop succeeds, even when the id leaves the list.
+  const draining = new Map<Entry, Promise<void>>();
   // Accounts that left the list, whose engine could not stop. It may still hold
   // its transport and documents, so an id that comes back gets this entry again
   // and no new engine.
   const stuck = new Map<string, Entry>();
-  let order: string[] = [];
+  // The accounts as last read.
+  let listed: readonly Account[] = [];
   const nextStart: Partial<Record<Platform, number>> = {};
   const halted = new AbortController();
   let opened = false;
   let farming = false;
   let warnedLookup = false;
-  const warnedIdle = new Set<string>();
   let poll: ReturnType<typeof setInterval> | undefined;
   let discarding: Promise<void> | undefined;
   let starting: Promise<void> | undefined;
@@ -173,6 +211,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     const { account, gone } = entry;
     const { id, platform } = account;
     const { signal } = gone;
+    const user = userOf(account, entry.user);
+    if (user !== undefined) {
+      for (const [previous, stopped] of draining) {
+        if (
+          previous.account.platform !== platform
+          || userOf(previous.account, previous.user) !== user
+        )
+          continue;
+        await withAbortSignal(stopped, signal);
+        await withAbortSignal(Promise.allSettled(previous.claims), signal);
+      }
+    }
     const removedAt = readRemoval(id);
     await discardRemoved(id, removedAt);
     if (signal.aborted) return;
@@ -189,7 +239,14 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     if (halted.signal.aborted) engine.stopJobs();
     engine.controller.onCommit((change) => {
       if (change.kind !== "state" || signal.aborted) return;
-      noteIdentity(entry, change.state.authHealth[platform]);
+      const health = change.state.authHealth[platform];
+      noteIdentity(entry, health);
+      // A user an earlier run found does not count: an SA_* variable may sign in
+      // somebody else by now. A refusal does, since a paused account checks
+      // nothing that could repeat it.
+      const isNew = health.checkedAt !== change.previous.authHealth[platform].checkedAt;
+      const isRefused = health.status === "invalid_credentials" && entry.refusals === 0;
+      if (isNew || isRefused) noteCheck(entry, health);
     });
     entry.unregister = settings.register(id, async (settingsPatch, tick) => {
       await engine.controller.handleMessage({
@@ -200,7 +257,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     });
   }
 
-  function bringUp(entry: Entry): void {
+  // Gives the entry its next engine, unless it has one, waits to try again or
+  // may have none. Returns whether it did.
+  function bringUp(entry: Entry): boolean {
+    if (
+      entry.phase !== "down"
+      || entry.retry !== undefined
+      || entry.repeats !== undefined
+      || halted.signal.aborted
+      || entries.get(entry.account.id) !== entry
+    )
+      return false;
+    entry.phase = "up";
     entry.gone = new AbortController();
     entry.failed = false;
     const { signal } = entry.gone;
@@ -211,6 +279,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     entry.ready = withAbortSignal(opening, signal).catch((error: unknown) =>
       fail(entry, signal, error),
     );
+    if (farming) void startEngine(entry);
+    return true;
   }
 
   function fail(entry: Entry, gone: AbortSignal, error: unknown): void {
@@ -218,28 +288,59 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     if (gone.aborted) return;
     entry.failed = true;
     logger.error(`Could not start the account: ${errorMessage(error)}`, entry.account.id);
-    void recover(entry);
+    takeDown(entry);
   }
 
-  async function recover(entry: Entry): Promise<void> {
+  // Stops the entry's engine. What comes next depends on where the entry stands
+  // once it has stopped, not on why it was stopped.
+  function takeDown(entry: Entry): void {
+    if (entry.phase !== "up") return;
+    entry.phase = "stopping";
+    entry.stopping = replaceEngine(entry);
+  }
+
+  async function replaceEngine(entry: Entry): Promise<void> {
     const { id } = entry.account;
     try {
       await close(entry);
     } catch (error) {
-      // It may still hold its transport and documents, so it gets no successor.
+      entry.phase = "stuck";
+      entry.failed = true;
       logger.error(
         `Could not stop the account, so it stays off until Lurkloot restarts: ${errorMessage(error)}`,
         id,
       );
       return;
     }
+    entry.phase = "down";
     entry.engine = undefined;
+    if (!entry.failed) {
+      bringUp(entry);
+      return;
+    }
     if (halted.signal.aborted || entries.get(id) !== entry) return;
     entry.retry = setTimeout(() => {
+      entry.retry = undefined;
       bringUp(entry);
-      if (farming) void launch(entry, (engine) => engine.start());
     }, ENGINE_RETRY_MS);
     logger.info(`Trying again in ${ENGINE_RETRY_MS / 1_000} s`, id);
+  }
+
+  // Leaves the farming to `older`, which has the same user.
+  function setAside(entry: Entry, older: string): void {
+    if (entry.repeats !== older) logger.warn(describeRepeated(entry.account.id, older), "run");
+    entry.repeats = older;
+    clearTimeout(entry.retry);
+    entry.retry = undefined;
+    if (entry.phase !== "stuck") entry.failed = false;
+    takeDown(entry);
+  }
+
+  async function startEngine(entry: Entry): Promise<void> {
+    const started = launch(entry, (engine) => engine.start());
+    entry.starting = started;
+    await started;
+    if (entry.starting === started) entry.starting = undefined;
   }
 
   // Runs `action` on the entry's engine at its turn. Resolves with whether it
@@ -280,9 +381,14 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
 
   async function remove(entry: Entry): Promise<void> {
     const { id } = entry.account;
+    const stopped = close(entry);
+    draining.set(entry, stopped);
     try {
-      await close(entry);
+      await stopped;
+      // A claim can outlive stop. Only its replacement needs to wait for it.
+      void Promise.allSettled(entry.claims).then(() => draining.delete(entry));
     } catch (error) {
+      entry.phase = "stuck";
       entry.failed = true;
       stuck.set(id, entry);
       logger.error(
@@ -302,14 +408,14 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     }
   }
 
-  // Makes the entries match the list, and returns those it added. It runs
-  // without a break, so two passes never overlap, and what it sets off runs per
-  // account, so an engine that is slow to come or go delays no later pass.
+  // Makes the entries match the list and what the checks found, and returns those
+  // it gave an engine. It runs without a break, so two passes never overlap, and
+  // what it sets off runs per account, so an engine that is slow to come or go
+  // delays no later pass.
   function apply(accounts: readonly Account[]): Entry[] {
-    const added: Entry[] = [];
-    order = accounts.map(({ id }) => id);
+    listed = accounts;
     for (const [id, entry] of entries) {
-      if (order.includes(id)) continue;
+      if (accounts.some((account) => account.id === id)) continue;
       entries.delete(id);
       removing.set(
         id,
@@ -319,41 +425,76 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     for (const account of accounts) {
       const known = entries.get(account.id);
       if (known) {
+        // Refusals of an earlier sign-in say nothing about this one.
+        if (known.account.signedInAt !== account.signedInAt) {
+          known.refusals = 0;
+          known.refusalsNeeded = 1;
+          known.workingSince = undefined;
+        }
         known.account = account;
+        if (account.signedOut) known.lost = true;
         continue;
       }
       // A later pass creates it.
       if (removing.has(account.id)) continue;
       const left = stuck.get(account.id);
       if (left) {
-        left.account = account;
-        left.identity = undefined;
+        Object.assign(left, {
+          account,
+          identity: undefined,
+          user: undefined,
+          repeats: undefined,
+          ...unchecked(account),
+        } satisfies Partial<Entry>);
         entries.set(account.id, left);
         stuck.delete(account.id);
         continue;
       }
-      const entry: Entry = {
+      entries.set(account.id, {
         account,
         failed: false,
+        phase: "down",
         gone: new AbortController(),
         creating: Promise.resolve(),
         ready: Promise.resolve(),
+        claims: new Set(),
+        stopping: Promise.resolve(),
         warnedIdentity: false,
-      };
-      entries.set(account.id, entry);
-      added.push(entry);
-      bringUp(entry);
-      if (farming) void launch(entry, (engine) => engine.start());
+        ...unchecked(account),
+      });
     }
-    return added;
+    const repeated = findRepeated();
+    const given: Entry[] = [];
+    for (const { id } of accounts) {
+      const entry = entries.get(id);
+      if (!entry) continue;
+      const older = repeated.get(id);
+      if (older !== undefined) {
+        setAside(entry, older);
+        continue;
+      }
+      const before = entry.repeats;
+      entry.repeats = undefined;
+      if (bringUp(entry)) given.push(entry);
+      if (before !== undefined && entry.phase !== "stuck")
+        logger.info(
+          `The account ${id} is farmed now, because ${before} no longer farms the same user`,
+          "run",
+        );
+    }
+    return given;
   }
 
-  function warnIdle({ accounts, idle = [] }: AccountsReading): void {
-    for (const account of idle) {
-      if (warnedIdle.has(account.id)) continue;
-      warnedIdle.add(account.id);
-      logger.warn(describeIdle(account, accounts), "run");
-    }
+  // By the user each account's own check found, or else the one in the list.
+  function findRepeated(): Map<string, string> {
+    const lost = [...entries].flatMap(([id, entry]) => (entry.lost ? [id] : []));
+    return repeatedAccounts(
+      listed.map((account) => {
+        const user = entries.get(account.id)?.user;
+        return { ...account, userId: userOf(account, user) };
+      }),
+      new Set(lost),
+    );
   }
 
   async function reconcile(): Promise<void> {
@@ -371,7 +512,6 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       return;
     }
     warnedLookup = false;
-    warnIdle(reading);
     await Promise.all(apply(reading.accounts).map((entry) => entry.ready));
   }
 
@@ -439,6 +579,32 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     }
   }
 
+  // Follows what a check says about who the account is and whether its sign-in
+  // works. One that got no answer says neither, so it changes nothing.
+  function noteCheck(entry: Entry, health: PlatformAuthHealth): void {
+    const { account } = entry;
+    const { status, accountId, checkedAt } = health;
+    if (checkedAt === undefined || !isOfSignIn(account, { checkedAt })) return;
+    const userId = userOf(account, entry.user);
+    const { lost } = entry;
+    if (status === "healthy") {
+      if (entry.refusals >= entry.refusalsNeeded) entry.refusalsNeeded *= 2;
+      entry.refusals = 0;
+      entry.lost = false;
+      entry.workingSince ??= performance.now();
+      if (accountId !== undefined) entry.user = { userId: accountId, checkedAt };
+    } else if (status === "invalid_credentials") {
+      const { workingSince } = entry;
+      if (workingSince !== undefined && performance.now() - workingSince >= REFUSAL_MEMORY_MS)
+        entry.refusalsNeeded = 1;
+      entry.workingSince = undefined;
+      entry.refusals += 1;
+      if (entry.refusals >= entry.refusalsNeeded) entry.lost = true;
+    }
+    if (entry.lost === lost && userOf(account, entry.user) === userId) return;
+    if (opened && !halted.signal.aborted) apply(listed);
+  }
+
   function stopJobs(): void {
     halted.abort();
     clearInterval(poll);
@@ -468,8 +634,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     async open() {
       const reading = options.readAccounts();
       if (reading.lookupFailed) throw new Error(describeFailure(reading));
-      warnIdle(reading);
-      discarding = discardLeftovers([...reading.accounts, ...(reading.idle ?? [])]);
+      discarding = discardLeftovers(reading.accounts);
       await discarding;
       if (halted.signal.aborted) return;
       opened = true;
@@ -482,27 +647,42 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         poll = setInterval(() => {
           reconcile().catch((error: unknown) => logger.error(errorMessage(error), "run"));
         }, REGISTRY_CHECK_MS);
-        await Promise.all(
-          [...entries.values()].map((entry) => launch(entry, (engine) => engine.start())),
-        );
+        await Promise.all([...entries.values()].map(startEngine));
       })()),
     async runOnce() {
-      const ran = await Promise.all(
-        [...entries].map(async ([id, entry]) =>
-          (await launch(entry, (engine) => engine.runOnce())) ? [] : [id],
-        ),
-      );
-      return ran.flat();
+      // Those that ran or failed. One that was set aside did neither.
+      const done = new Set<Entry>();
+      const failed: string[] = [];
+      // Again for an account that may farm now, as the one it repeats was refused.
+      for (;;) {
+        const next = [...entries.values()].filter(
+          (entry) => entry.repeats === undefined && !done.has(entry),
+        );
+        if (next.length === 0 || halted.signal.aborted) return failed;
+        await Promise.all(
+          next.map(async (entry) => {
+            // It gets its next engine only then.
+            await entry.stopping;
+            const { signal } = entry.gone;
+            const ran = await launch(entry, (engine) => engine.runOnce());
+            if (!ran && signal.aborted && !entry.failed) return;
+            done.add(entry);
+            if (!ran) failed.push(entry.account.id);
+          }),
+        );
+      }
     },
     accounts: () =>
-      order.flatMap((id) => {
+      listed.flatMap(({ id }) => {
         const entry = entries.get(id);
         if (!entry) return [];
-        const { account, identity, failed } = entry;
+        const { account, identity, failed, phase, repeats } = entry;
         return {
           account: identity ? withIdentity(account, identity) : account,
-          engine: failed ? undefined : entry.engine,
+          // One that is being stopped is nobody's to use.
+          engine: phase === "up" ? entry.engine : undefined,
           failed,
+          ...(repeats === undefined ? {} : { repeats }),
         };
       }),
     async send(id, message) {
@@ -511,12 +691,25 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       const { engine, gone } = entry;
       if (!engine || gone.signal.aborted) throw new AccountUnavailableError(id);
       const deliver = async (): Promise<unknown> => {
+        // A newly signed-in account already gets a tick in its scheduled slot.
+        if (message.type === "tickNow" && entry.starting) {
+          await entry.starting;
+          gone.signal.throwIfAborted();
+          return engine.controller.handleMessage({ type: "getSnapshot" });
+        }
         // It can go while the message waits for its turn in the hub.
         gone.signal.throwIfAborted();
         // The controller ignores a message that is not its own.
-        return engine.controller.handleMessage(
+        const sent = engine.controller.handleMessage(
           message as Parameters<FarmingController["handleMessage"]>[0],
         );
+        if (message.type !== "claimReward") return sent;
+        entry.claims.add(sent);
+        try {
+          return await sent;
+        } finally {
+          entry.claims.delete(sent);
+        }
       };
       // A save that names no platform asks every account to tick.
       const tick =
@@ -538,9 +731,21 @@ function describeFailure(reading: AccountsReading): string {
   return reading.failure ?? "The list of accounts could not be read";
 }
 
-// Whether a check can be about the account's current sign-in.
-function isOfSignIn({ signedInAt }: Account, { checkedAt }: CheckedIdentity): boolean {
-  return !signedInAt || !(Date.parse(checkedAt) < Date.parse(signedInAt));
+// The user id of the account's current sign-in, as far as it is known.
+function userOf(account: Account, found: CheckedIdentity | undefined): string | undefined {
+  return found && isOfSignIn(account, found) ? found.userId : account.userId;
+}
+
+// Where an account stands before any check. Its sign-in counts as working.
+function unchecked(
+  account: Account,
+): Pick<Entry, "lost" | "refusals" | "refusalsNeeded" | "workingSince"> {
+  return {
+    lost: account.signedOut === true,
+    refusals: 0,
+    refusalsNeeded: 1,
+    workingSince: undefined,
+  };
 }
 
 // As recordIdentity would leave the account.

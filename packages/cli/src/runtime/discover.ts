@@ -1,7 +1,12 @@
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
-import type { Account } from "../accountRegistry";
+import {
+  type Account,
+  describeRepeated,
+  repeatedAccounts,
+  unknownAccountMessage,
+} from "../accountRegistry";
 import { reportCliEvents } from "../events";
 import type { Logger } from "../logger";
 import { type CliSettings, toEngineSettings } from "../settings";
@@ -10,21 +15,39 @@ import type { TransportHandle } from "../transport";
 import { formatDiscoveredCampaign } from "./status";
 
 // `lurkloot discover`: one discovery pass per account, one after another, with
-// each account's lines logged under its id. Resolves with whether every account
-// could try; a pass that finds nothing or is refused is only logged.
+// each account's lines logged under its id. One that repeats another is left
+// out, as `run` leaves it out. Resolves with whether every account could try,
+// and the one named, if any, did. A pass that finds nothing or is refused is
+// only logged.
 export async function discoverAccounts(options: {
   accounts: readonly Account[];
+  // Covers this account only.
+  accountId?: string;
   settings: CliSettingsDocument;
   logger: Logger;
   createTransport(account: Account): Promise<TransportHandle>;
 }): Promise<boolean> {
   const { accounts, logger } = options;
+  const { accountId } = options;
+  if (accountId !== undefined && !accounts.some(({ id }) => id === accountId)) {
+    logger.error(unknownAccountMessage(accountId, accounts), accountId);
+    return false;
+  }
+  const repeated = repeatedAccounts(accounts);
   let complete = true;
   for (const account of accounts) {
     const { id, platform } = account;
+    if (options.accountId !== undefined && id !== options.accountId) continue;
+    const older = repeated.get(id);
+    if (older !== undefined) {
+      logger.warn(describeRepeated(id, older), id);
+      if (id === options.accountId) complete = false;
+      continue;
+    }
     const settings = composeAccountSettings(options.settings, account);
     if (!settings.platform[platform].enabled) {
       logger.info("disabled in config — skipping", id);
+      if (id === accountId) complete = false;
       continue;
     }
     try {

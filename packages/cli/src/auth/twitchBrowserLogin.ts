@@ -3,9 +3,16 @@ import { createInterface } from "node:readline/promises";
 import { withAbortSignal } from "@lurkloot/core/abort";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { isRecord } from "@lurkloot/shared/records";
-import { accountIdFor, retryWhileLocked, signInAccount } from "../accountRegistry";
 import type { Logger } from "../logger";
 import { TWITCH_ANDROID_CLIENT_ID } from "../twitch";
+import {
+  describeSignIn,
+  type IdentifyUser,
+  saveSignIn,
+  SignInRefusedError,
+  type SignInResult,
+  type SignInTarget,
+} from "./signIn";
 
 // Twitch no longer issues device codes to its Android client, but it still
 // completes a normal browser sign-in for it when the redirect is twitch.tv's
@@ -63,7 +70,7 @@ export function parseTwitchRedirect(input: string): string {
   return token;
 }
 
-export interface ValidatedTwitchToken {
+interface ValidatedTwitchToken {
   clientId: string;
   userId?: string;
   login?: string;
@@ -71,8 +78,7 @@ export interface ValidatedTwitchToken {
 
 // Confirms the token is live and was issued to the Android client: the GQL
 // Client-ID must match the token's client, or Twitch counts no watch time. A
-// user id or name that is not text counts as none, and the first healthy check
-// of the sign-in finds it.
+// user id or name that is not text counts as none.
 export async function validateTwitchAndroidToken(
   token: string,
   fetchImpl: typeof fetch = fetch,
@@ -117,39 +123,39 @@ async function readRedirectInput(): Promise<string> {
 // Reads, validates and saves the token from a pasted redirect address: the one
 // path both `auth twitch browser-login` and `serve` take. Nothing is written
 // unless Twitch confirms the token, and the return value carries no token. It
-// names the account the sign-in went to. Once `signal` aborts it stores nothing
-// and rejects, without waiting for an answer.
-export async function completeTwitchBrowserLogin(
-  authDir: string,
-  address: string,
-  fetchImpl: typeof fetch = fetch,
-  env: NodeJS.ProcessEnv = process.env,
-  signal?: AbortSignal,
-): Promise<ValidatedTwitchToken & { accountId: string }> {
+// names the account the sign-in went to. Twitch's confirmation says who signed
+// in, so `identify` is asked only when it does not. Once `signal` aborts it
+// stores nothing and rejects, without waiting for an answer.
+export async function completeTwitchBrowserLogin(options: {
+  authDir: string;
+  address: string;
+  target: SignInTarget;
+  identify: IdentifyUser;
+  fetchImpl?: typeof fetch;
+  env?: NodeJS.ProcessEnv;
+  signal?: AbortSignal;
+}): Promise<SignInResult> {
+  const { authDir, address, target, identify, fetchImpl, env, signal } = options;
   const token = parseTwitchRedirect(address);
   signal?.throwIfAborted();
-  const validated = await withAbortSignal(
+  const { clientId, userId, login } = await withAbortSignal(
     validateTwitchAndroidToken(token, fetchImpl, signal),
     signal,
   );
-  const { clientId, userId, login } = validated;
   try {
-    const accountId = await retryWhileLocked(() => {
-      signal?.throwIfAborted();
-      const id = accountIdFor(authDir, "twitch", env);
-      signInAccount(
-        authDir,
-        id,
-        "twitch",
-        { twitch: { authToken: token, clientId } },
-        { userId, login },
-        env,
-      );
-      return id;
+    return await saveSignIn({
+      authDir,
+      platform: "twitch",
+      credentials: { twitch: { authToken: token, clientId } },
+      target,
+      ...(userId === undefined ? {} : { user: { userId, login } }),
+      identify,
+      env,
+      signal,
     });
-    return { ...validated, accountId };
   } catch (error) {
     signal?.throwIfAborted();
+    if (error instanceof SignInRefusedError) throw error;
     throw new SignInNotSavedError(errorMessage(error));
   }
 }
@@ -157,6 +163,8 @@ export async function completeTwitchBrowserLogin(
 export async function twitchBrowserLogin(
   authDir: string,
   logger: Logger,
+  identify: IdentifyUser,
+  target: SignInTarget,
   readInput: () => Promise<string> = readRedirectInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
@@ -168,9 +176,12 @@ export async function twitchBrowserLogin(
     "Twitch then sends you to https://www.twitch.tv/#access_token=…. Copy that whole address. If twitch.tv removes the #access_token part before you can copy it, open the browser's developer tools on the Network tab with Preserve log on before signing in, and copy the location header of the id.twitch.tv redirect.",
     "login",
   );
-  const validated = await completeTwitchBrowserLogin(authDir, await readInput(), fetchImpl);
-  logger.info(
-    `Twitch browser login complete${validated.login ? ` for ${validated.login}` : ""}; token saved`,
-    "login",
-  );
+  const result = await completeTwitchBrowserLogin({
+    authDir,
+    address: await readInput(),
+    target,
+    identify,
+    fetchImpl,
+  });
+  logger.info(`Twitch browser login complete. ${describeSignIn(result)}`, "login");
 }

@@ -106,6 +106,59 @@ describe("discover", () => {
     ]);
   });
 
+  it.each(["disabled", "removed"])("fails a named pass when the account is %s", async (why) => {
+    const { logger, lines } = recorder();
+    const createTransport = vi.fn(async () => transportFor("twitch-2"));
+    expect(
+      await discoverAccounts({
+        accounts: why === "removed" ? ACCOUNTS.filter(({ id }) => id !== "twitch-2") : ACCOUNTS,
+        accountId: "twitch-2",
+        settings: parseSettingsDocument({ accounts: { "twitch-2": { enabled: false } } }).document,
+        logger,
+        createTransport,
+      }),
+    ).toBe(false);
+    expect(createTransport).not.toHaveBeenCalled();
+    expect(lines).toEqual([
+      ["twitch-2", expect.stringContaining(why === "removed" ? "no account" : "disabled")],
+    ]);
+  });
+
+  it("looks once for a user with two accounts", async () => {
+    const { logger, lines } = recorder();
+    const createTransport = vi.fn(async ({ id }: { id: string }) => transportFor(id));
+    const complete = await discoverAccounts({
+      accounts: ACCOUNTS.map((each) => ({ ...each, userId: "42" })),
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
+      logger,
+      createTransport,
+    });
+    expect(complete).toBe(true);
+    expect(createTransport.mock.calls.map(([{ id }]) => id)).toEqual(["twitch", "kick"]);
+    expect(lines.filter(([scope]) => scope === "twitch-2")).toEqual([
+      ["twitch-2", expect.stringContaining("it is the same user as twitch")],
+    ]);
+  });
+
+  it("covers the named account only, and says when it repeats another", async () => {
+    const { logger, lines } = recorder();
+    const createTransport = vi.fn(async ({ id }: { id: string }) => transportFor(id));
+    const discover = (accounts: typeof ACCOUNTS) =>
+      discoverAccounts({
+        accounts,
+        accountId: "twitch-2",
+        settings: settingsDocument(DEFAULT_CLI_SETTINGS),
+        logger,
+        createTransport,
+      });
+    expect(await discover(ACCOUNTS)).toBe(true);
+    expect(createTransport.mock.calls.map(([{ id }]) => id)).toEqual(["twitch-2"]);
+    lines.length = 0;
+    expect(await discover(ACCOUNTS.map((each) => ({ ...each, userId: "42" })))).toBe(false);
+    expect(createTransport).toHaveBeenCalledOnce();
+    expect(lines).toEqual([["twitch-2", expect.stringContaining("the same user as twitch")]]);
+  });
+
   it("goes on with the other accounts when one has no transport, and says so", async () => {
     const { logger, lines } = recorder();
     const complete = await discoverAccounts({

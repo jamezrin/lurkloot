@@ -51,7 +51,9 @@ export function describeAuthError(error: unknown, t: Translate, platform?: Platf
     case "invalid_request":
       return t("appErrorInvalidRedirect");
     case "login_rejected":
-      return t("appErrorLoginRejected");
+      return platform === "kick"
+        ? `${PLATFORM_LABEL[platform]}: ${t("authSignInRejected")}`
+        : t("appErrorLoginRejected");
     case "login_cancelled":
       return t("appDeviceLoginCancelled");
     case "invalid_credentials_file":
@@ -82,7 +84,7 @@ interface AccountCard extends AccountView {
   deviceLogin: DeviceLoginView | null;
 }
 
-// serve has at most one account per platform.
+// The platform's first account, which is the one the app shows.
 function cardOf(answer: AccountsAnswer, platform: Platform): AccountCard | undefined {
   const account = answer.accounts.find((candidate) => candidate.platform === platform);
   return account && { ...account, deviceLogin: answer.deviceLogins[platform] };

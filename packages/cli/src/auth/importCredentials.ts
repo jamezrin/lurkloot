@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  accountIdFor,
   hasKickAuth,
   hasTwitchAuth,
-  retryWhileLocked,
-  signInAccount,
   type PlatformCredentials,
+  platformOf,
 } from "../accountRegistry";
+import { PLATFORM_LABELS } from "../settingsDocument";
 import { TWITCH_WEB_CLIENT_ID } from "../twitch";
+import { type IdentifyUser, saveSignIn, type SignInResult } from "./signIn";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 
@@ -29,8 +29,9 @@ export function readCredentialBlob(source: string): PlatformCredentials {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`Credential blob is not valid JSON: ${errorMessage(error)}`);
+  } catch {
+    // Node's own error quotes the text, which has credentials in it.
+    throw new Error("Credential blob is not valid JSON");
   }
   return parseCredentialBlob(parsed);
 }
@@ -84,27 +85,63 @@ export function platformImport(
   return { twitch };
 }
 
-export async function importCredentials(
-  authDir: string,
-  source: string,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<{ credentials: PlatformCredentials; ignoredTwitch: boolean }> {
+// How one platform's part of a file went.
+export type ImportOutcome =
+  | { platform: Platform; signIn: SignInResult }
+  // Why it was not saved.
+  | { platform: Platform; failure: string };
+
+// Signs in to each platform the file has, or to the named account's only. Each
+// goes its own way: one that fails does not stop the other, and may come after
+// one that was saved. Throws when there is nothing to sign in with.
+export async function importCredentials({
+  authDir,
+  source,
+  identify,
+  accountId,
+  env = process.env,
+}: {
+  authDir: string;
+  source: string;
+  identify: IdentifyUser;
+  accountId?: string;
+  env?: NodeJS.ProcessEnv;
+}): Promise<{ outcomes: ImportOutcome[]; ignoredTwitch: boolean }> {
   const creds = readCredentialBlob(source);
-  const twitch = importableTwitch(creds.twitch);
-  const ignoredTwitch = creds.twitch !== undefined && twitch === undefined;
-  if (ignoredTwitch && !creds.kick?.sessionToken) {
+  const platforms = accountId === undefined ? PLATFORMS : [platformOf(accountId)];
+  const parts: Array<[Platform, PlatformCredentials]> = [];
+  let ignoredTwitch = false;
+  for (const platform of platforms) {
+    try {
+      const part = platformImport(creds, platform);
+      if (part) parts.push([platform, part]);
+    } catch (error) {
+      if (!(error instanceof TwitchExportIncompleteError)) throw error;
+      ignoredTwitch = true;
+    }
+  }
+  if (parts.length === 0) {
     throw new Error(
-      "This Twitch export lacks a device ID or Kasada session cookie; export again from the updated extension and allow access to k.twitchcdn.net when asked, or run auth twitch browser-login",
+      ignoredTwitch
+        ? "This Twitch export lacks a device ID or Kasada session cookie; export again from the updated extension and allow access to k.twitchcdn.net when asked, or run auth twitch browser-login"
+        : `The file has no ${platforms.map((platform) => PLATFORM_LABELS[platform]).join(" or ")} sign-in`,
     );
   }
-  const credentials = { ...creds, twitch };
-  const signedIn = { twitch: hasTwitchAuth(credentials), kick: hasKickAuth(credentials) };
-  for (const platform of PLATFORMS) {
-    if (!signedIn[platform]) continue;
-    await retryWhileLocked(() => {
-      const id = accountIdFor(authDir, platform, env);
-      signInAccount(authDir, id, platform, credentials, undefined, env);
-    });
+  const outcomes: ImportOutcome[] = [];
+  for (const [platform, credentials] of parts) {
+    try {
+      const signIn = await saveSignIn({
+        authDir,
+        platform,
+        credentials,
+        target: accountId === undefined ? { kind: "match" } : { kind: "account", id: accountId },
+        identify,
+        env,
+      });
+      outcomes.push({ platform, signIn });
+    } catch (error) {
+      outcomes.push({ platform, failure: errorMessage(error) });
+    }
   }
-  return { credentials, ignoredTwitch };
+  return { outcomes, ignoredTwitch };
 }

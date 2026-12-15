@@ -18,6 +18,7 @@ import {
   CURRENT_SETTINGS_SCHEMA_VERSION,
   SETTINGS_SCHEMA_VERSION_KEY,
 } from "@lurkloot/shared/settingsSchema";
+import { unknownAccountMessage } from "./accountRegistry";
 import type { CliSettings, CliSettingsDiagnostic } from "./settings";
 import {
   accountEntry,
@@ -44,6 +45,9 @@ export interface AccountSettingsExport {
   platform: Platform;
   settings: CliAccountSettings;
 }
+
+// The accounts here include the placeholder of a platform with none: config.json
+// can have its settings before the first sign-in.
 
 // Its message is for the user.
 export class SettingsTransferError extends Error {
@@ -207,11 +211,9 @@ function parsed<T>(read: () => T, describe = (message: string) => message): T {
 }
 
 function findAccount(accounts: readonly AccountRef[], id: string): AccountRef {
-  const account = accounts.find((known) => known.id === id);
+  const account = accounts.find((candidate) => candidate.id === id);
   if (account) return account;
-  throw new SettingsTransferError(
-    `There is no account ${id}. The accounts are: ${listed(accounts)}`,
-  );
+  throw new SettingsTransferError(unknownAccountMessage(id, accounts));
 }
 
 function accountForFile(

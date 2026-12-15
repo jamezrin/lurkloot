@@ -131,6 +131,27 @@ describe("exportSettings", () => {
     expect(message).toContain("--account");
   });
 
+  it("covers the settings of a platform with no account yet, also by name", () => {
+    const accounts = [
+      { id: "twitch", platform: "twitch" as const },
+      { id: "kick", platform: "kick" as const, placeholder: true as const },
+    ];
+    const differing = documentOf({ twitch: { autoClaim: false } });
+    expect(failure(() => exportSettings(differing, accounts))).toMatch(/are: twitch, kick$/);
+    expect(exportSettings(differing, accounts, "kick")).toMatchObject({ platform: "kick" });
+    const nobody = accounts.map((account) => ({ ...account, placeholder: true as const }));
+    expect(exportSettings(differing, nobody, "twitch")).toMatchObject({
+      settings: { autoClaim: false },
+    });
+    expect(failure(() => exportSettings(differing, nobody, "kick-2"))).toContain(
+      "no account kick-2",
+    );
+    // Settings can be there before the first sign-in.
+    const before = importSettings(emptyDocument(), nobody, accountFile("kick", { enabled: false }));
+    expect(before.document.accounts.kick.enabled).toBe(false);
+    expect(exportSettings(emptyDocument(), nobody).kind).toBe(SETTINGS_EXPORT_KIND);
+  });
+
   it("does not count twitchExtensions as a difference", () => {
     const extensions = documentOf({ twitch: { twitchExtensions: { nopixel: { enabled: true } } } });
     expect(exportSettings(extensions, ONE_EACH).kind).toBe(SETTINGS_EXPORT_KIND);

@@ -16,23 +16,26 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AccountsChangedError,
   accountCredentialHealth,
-  accountIdFor,
   assertAccountsReadable,
   createAvailabilityCheck,
   credentialAvailabilityOf,
   farmAccounts,
   loadAccountCredentials,
+  newAccountId,
   readAccounts,
   recordIdentity,
   refreshAccountCredentials,
   removeAccount,
   removedAt,
+  repeatedAccounts,
   signInAccount,
   signOutAccount,
   updateSessionCookie,
   type Account,
   type PlatformCredentials,
+  type SignInExpectation,
 } from "../src/accountRegistry";
 
 // The real functions, recorded so a test can see the order of the calls.
@@ -117,18 +120,16 @@ describe("the file of the previous version", () => {
 
 describe("account ids", () => {
   it("are never given out again after removal", () => {
-    expect(accountIdFor(dir, "twitch", {})).toBe("twitch");
+    expect(newAccountId(dir, "twitch", {})).toBe("twitch");
     signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } });
-    expect(accountIdFor(dir, "twitch", {})).toBe("twitch");
-    expect(signOutAccount(dir, "twitch")).toBe(true);
-    expect(accountIdFor(dir, "twitch", {})).toBe("twitch");
+    expect(newAccountId(dir, "twitch", {})).toBe("twitch-2");
     expect(removeAccount(dir, "twitch")).toBe(true);
-    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-2");
-    expect(accountIdFor(dir, "kick", {})).toBe("kick");
+    expect(newAccountId(dir, "twitch", {})).toBe("twitch-2");
+    expect(newAccountId(dir, "kick", {})).toBe("kick");
 
     signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
     removeAccount(dir, "twitch-2");
-    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-3");
+    expect(newAccountId(dir, "twitch", {})).toBe("twitch-3");
     expect(() => signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "c" } })).toThrow(
       "twitch-2",
     );
@@ -157,17 +158,71 @@ describe("account ids", () => {
     ).toThrow("twitch-2 was removed");
   });
 
-  it("name the first account when a platform has several, in number order", () => {
+  it("leave out those taken, and the one an SA_* variable supplies", () => {
+    const env = { SA_TWITCH_AUTH_TOKEN: "env" };
+    expect(newAccountId(dir, "twitch", env)).toBe("twitch-2");
+    expect(newAccountId(dir, "kick", env)).toBe("kick");
+    expect(newAccountId(dir, "twitch", env, new Set(["twitch-2", "twitch-3"]))).toBe("twitch-4");
+    // Looking for one gives none out.
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it("are listed in number order", () => {
     for (const number of [10, 2, 3])
       signInAccount(dir, `twitch-${number}`, "twitch", { twitch: { authToken: "a" } });
     signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
     expect(ids()).toEqual(["twitch-2", "twitch-3", "twitch-10", "kick"]);
-    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-2");
   });
 
   it("must match the platform", () => {
     expect(() => signInAccount(dir, "kick", "twitch", { twitch: { authToken: "a" } })).toThrow();
     expect(existsSync(path)).toBe(false);
+  });
+});
+
+describe("a sign-in that expects", () => {
+  const credentials = { twitch: { authToken: "new" } };
+  const signIn = (id: string, expected: SignInExpectation, env: NodeJS.ProcessEnv = {}) =>
+    signInAccount(dir, id, "twitch", credentials, undefined, env, expected);
+
+  it("a new account is refused for one that is known", () => {
+    const text = writeFileAs(OLD_FILE);
+    const supplied = { SA_TWITCH_AUTH_TOKEN: "env" };
+    expect(() => signIn("twitch", { expect: "new" })).toThrow(AccountsChangedError);
+    expect(readFileSync(path, "utf8")).toBe(text);
+    rmSync(path);
+    expect(() => signIn("twitch", { expect: "new" }, supplied)).toThrow(AccountsChangedError);
+    signIn("twitch-2", { expect: "new" }, supplied);
+    expect(ids()).toEqual(["twitch-2"]);
+  });
+
+  it("a known account is refused for one that is gone", () => {
+    writeFileAs(OLD_FILE);
+    signIn("twitch", { expect: "existing" });
+    removeAccount(dir, "twitch");
+    const text = readFileSync(path, "utf8");
+    expect(() => signIn("twitch", { expect: "existing" })).toThrow(AccountsChangedError);
+    expect(readFileSync(path, "utf8")).toBe(text);
+    // The variable keeps it known.
+    signIn("twitch", { expect: "existing" }, { SA_TWITCH_AUTH_TOKEN: "env" });
+    expect(ids()).toEqual(["twitch", "kick"]);
+  });
+
+  it("something of the other accounts is refused when that changed before the lock", () => {
+    writeFileAs(OLD_FILE);
+    const seen: string[][] = [];
+    const confirm = (known: readonly Account[]) => {
+      seen.push(known.map(({ id }) => id));
+      // Another process signs in between the first look and the lock.
+      if (seen.length === 1) signInAccount(dir, "twitch-5", "twitch", credentials);
+      return known.length === 2;
+    };
+    expect(() => signIn("twitch", { expect: "existing", confirm })).toThrow(AccountsChangedError);
+    expect(seen).toEqual([
+      ["twitch", "kick"],
+      ["twitch", "twitch-5", "kick"],
+    ]);
+    expect(loadAccountCredentials(dir, "twitch", {}).twitch?.authToken).toBe("a");
   });
 });
 
@@ -327,7 +382,6 @@ describe("environment variables", () => {
     writeFileAs(OLD_FILE);
     removeAccount(dir, "twitch");
     expect(ids(readAccounts(dir, env))).toEqual(["twitch", "kick"]);
-    expect(accountIdFor(dir, "twitch", env)).toBe("twitch");
   });
 
   it("do not make an account when the token is empty", () => {
@@ -390,17 +444,24 @@ describe("createAvailabilityCheck", () => {
 });
 
 describe("farmAccounts", () => {
-  it("farms the first account of a platform and names the ones left idle", () => {
+  it("has every account of a platform, in order", () => {
+    signInAccount(dir, "twitch-10", "twitch", { twitch: { authToken: "b" } });
     signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "a" } });
-    expect(farmAccounts(dir, {}).accounts.map(({ id }) => id)).toEqual(["twitch-2", "kick"]);
-    expect(farmAccounts(dir, {}).idle).toBeUndefined();
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "c" } });
+    expect(ids(farmAccounts(dir, {}))).toEqual(["twitch-2", "twitch-10", "kick"]);
     const env = { SA_TWITCH_AUTH_TOKEN: "env" };
-    const reading = farmAccounts(dir, env);
-    expect(reading.accounts.map(({ id }) => id)).toEqual(["twitch", "kick"]);
-    expect(reading.idle?.map(({ id }) => id)).toEqual(["twitch-2"]);
-    // Both are still known, and the idle one keeps its sign-in.
-    expect(ids(readAccounts(dir, env))).toEqual(["twitch", "twitch-2"]);
-    expect(loadAccountCredentials(dir, "twitch-2", env)).toEqual({ twitch: { authToken: "a" } });
+    expect(ids(farmAccounts(dir, env))).toEqual(["twitch", "twitch-2", "twitch-10", "kick"]);
+  });
+
+  it("says which accounts are signed out", () => {
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "a" } });
+    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "b" } });
+    const signedOut = (env: NodeJS.ProcessEnv) =>
+      farmAccounts(dir, env).accounts.flatMap((each) => (each.signedOut ? [each.id] : []));
+    expect(signedOut({})).toEqual([]);
+    signOutAccount(dir, "twitch");
+    expect(signedOut({})).toEqual(["twitch"]);
+    expect(signedOut({ SA_TWITCH_AUTH_TOKEN: "env" })).toEqual([]);
   });
 
   it("leaves out whose sign-in is stored while an SA_* variable supplies another", () => {
@@ -416,8 +477,8 @@ describe("farmAccounts", () => {
 
   it("stands in for a platform with no account", () => {
     const accounts: Account[] = [
-      { id: "twitch", platform: "twitch", recorded: false },
-      { id: "kick", platform: "kick", recorded: false },
+      { id: "twitch", platform: "twitch", recorded: false, placeholder: true },
+      { id: "kick", platform: "kick", recorded: false, placeholder: true },
     ];
     expect(farmAccounts(dir, {})).toEqual({ accounts, lookupFailed: false });
   });
@@ -426,9 +487,37 @@ describe("farmAccounts", () => {
     writeFileAs(OLD_FILE);
     removeAccount(dir, "twitch");
     expect(farmAccounts(dir, {}).accounts).toEqual([
-      { id: "twitch-2", platform: "twitch", recorded: false },
+      { id: "twitch-2", platform: "twitch", recorded: false, placeholder: true },
       { id: "kick", platform: "kick", recorded: true },
     ]);
+  });
+});
+
+describe("repeatedAccounts", () => {
+  const known = (id: string, userId?: string, extra: Partial<Account> = {}): Account => ({
+    id,
+    platform: id.startsWith("kick") ? "kick" : "twitch",
+    recorded: true,
+    userId,
+    ...extra,
+  });
+  const repeated = (accounts: Account[], lost: string[] = []) =>
+    Object.fromEntries(repeatedAccounts(accounts, new Set(lost)));
+
+  it("names the oldest account of the same user on the platform", () => {
+    const three = [known("twitch", "1"), known("twitch-2", "1"), known("twitch-3", "1")];
+    expect(repeated([...three, known("kick", "1")])).toEqual({
+      "twitch-2": "twitch",
+      "twitch-3": "twitch",
+    });
+    expect(repeated(three, ["twitch"])).toEqual({ "twitch-3": "twitch-2" });
+  });
+
+  it("leaves out accounts that are signed out or whose user is not known", () => {
+    const out = { signedOut: true } as const;
+    expect(repeated([known("twitch"), known("twitch-2")])).toEqual({});
+    expect(repeated([known("twitch", "1", out), known("twitch-2", "1")])).toEqual({});
+    expect(repeated([known("twitch", "1"), known("twitch-2", "1", out)])).toEqual({});
   });
 });
 
@@ -500,7 +589,7 @@ describe("a file that cannot be used", () => {
     });
     const refused = [
       () => assertAccountsReadable(dir),
-      () => accountIdFor(dir, "twitch", {}),
+      () => newAccountId(dir, "twitch", {}),
       () => signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "new" } }),
       () => updateSessionCookie(dir, "twitch", "cookie"),
       () => recordIdentity(dir, "twitch", { userId: "42", checkedAt: CHECKED_LATER }, {}),
@@ -532,13 +621,12 @@ describe("a file that cannot be used", () => {
       failure: expect.stringContaining(path),
     });
     expect(loadAccountCredentials(dir, "kick", env)).toEqual({ kick: { sessionToken: "env" } });
-    expect(accountIdFor(dir, "kick", env)).toBe("kick");
-    expect(() => accountIdFor(dir, "twitch", env)).toThrow(path);
+    expect(() => newAccountId(dir, "twitch", env)).toThrow(path);
   });
 
   it("gives no id out twice when the numbers given out are missing", () => {
     writeFileAs({ version: 2, removed: { "twitch-3": CHECKED_LATER }, accounts: [] });
-    expect(accountIdFor(dir, "twitch", {})).toBe("twitch-4");
+    expect(newAccountId(dir, "twitch", {})).toBe("twitch-4");
   });
 });
 

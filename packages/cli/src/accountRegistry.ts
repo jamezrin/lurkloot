@@ -42,8 +42,12 @@ export interface Account {
   userId?: string;
   signedInAt?: string;
   // False for an account that has no record in the file: one supplied by an
-  // SA_* variable, or a signed-out stand-in (see farmAccounts).
+  // SA_* variable, or a placeholder.
   recorded: boolean;
+  // Nothing signs the account in: no stored credential and no SA_* variable.
+  signedOut?: true;
+  // The signed-out stand-in of a platform with no account (see farmAccounts).
+  placeholder?: true;
 }
 
 export interface AccountsReading {
@@ -53,8 +57,6 @@ export interface AccountsReading {
   lookupFailed: boolean;
   // Why the lookup failed. Names the file, and quotes nothing of it.
   failure?: string;
-  // Known accounts that are not farmed (see farmAccounts).
-  idle?: Account[];
 }
 
 export interface CheckedIdentity {
@@ -66,7 +68,7 @@ export interface CheckedIdentity {
 // The fields of one account in the file. Only those of its platform are set.
 type StoredCredentials = TwitchCredentials & KickCredentials;
 
-interface AccountRecord extends Omit<Account, "recorded"> {
+interface AccountRecord extends Omit<Account, "recorded" | "signedOut" | "placeholder"> {
   // Absent while the account is signed out.
   credentials?: StoredCredentials;
 }
@@ -107,48 +109,80 @@ export function readAccounts(
   return { accounts: knownAccounts(registry, env), ...lookup };
 }
 
-// The known accounts, plus a signed-out stand-in for a platform with none. It
-// has the id a sign-in would get. A failed lookup adds no stand-in, because it
-// does not say that the platform has no account. An account signed in by an SA_*
-// variable comes without the stored name, which may be another user's. One
-// account per platform is farmed, and `idle` has the others.
+// The known accounts, plus a signed-out placeholder for a platform with none. It
+// has the id a sign-in would get. A failed lookup adds no placeholder, because
+// it does not say that the platform has no account. An account signed in by an
+// SA_* variable comes without the stored user, who may be somebody else.
 export function farmAccounts(
   authDir: string,
   env: NodeJS.ProcessEnv = process.env,
 ): AccountsReading {
   const { registry, ...lookup } = lookUp(authDir);
-  const accounts = knownAccounts(registry, env).map((account) =>
+  const accounts = withoutSuppliedUsers(knownAccounts(registry, env), env);
+  if (lookup.lookupFailed) return { accounts, ...lookup };
+  for (const platform of PLATFORMS) {
+    if (accounts.some((account) => account.platform === platform)) continue;
+    accounts.push({
+      id: nextId(registry, platform),
+      platform,
+      recorded: false,
+      placeholder: true,
+    });
+  }
+  return { accounts: accounts.sort(byPlatformAndNumber), ...lookup };
+}
+
+// The accounts, without the stored user of one an SA_* variable signs in: the
+// variable may sign in somebody else.
+export function withoutSuppliedUsers(
+  accounts: readonly Account[],
+  env: NodeJS.ProcessEnv = process.env,
+): Account[] {
+  return accounts.map((account) =>
     supplyingVariable(account.id, env) === undefined
       ? account
       : { ...account, login: undefined, userId: undefined },
   );
-  if (lookup.lookupFailed) return { accounts, ...lookup };
-  const inUse = accountsInUse(accounts);
-  const idle = accounts.filter((account) => !inUse.includes(account));
-  for (const platform of PLATFORMS) {
-    if (inUse.some((account) => account.platform === platform)) continue;
-    inUse.push({ id: nextId(registry, platform), platform, recorded: false });
+}
+
+// The accounts that sign in the same user as an older one, each with the id of
+// the one it repeats. Only the oldest farms. An account that is signed out, or
+// whose user is not known, repeats none. Nobody repeats an account in `lost`,
+// whose sign-in does not work. Takes the accounts in their order.
+export function repeatedAccounts(
+  accounts: readonly Account[],
+  lost: ReadonlySet<string> = new Set(),
+): Map<string, string> {
+  const repeated = new Map<string, string>();
+  const farming: Account[] = [];
+  for (const account of accounts) {
+    const { id, platform, userId } = account;
+    if (account.signedOut || userId === undefined) continue;
+    const older = farming.find((other) => other.platform === platform && other.userId === userId);
+    if (older) repeated.set(id, older.id);
+    else if (!lost.has(id)) farming.push(account);
   }
-  return {
-    accounts: inUse.sort(byPlatformAndNumber),
-    ...lookup,
-    ...(idle.length > 0 ? { idle } : {}),
-  };
+  return repeated;
 }
 
-// The account in use on each platform: its first. An account an SA_* variable
-// supplies has the bare id, so it goes before any other, as the variable goes
-// before a stored sign-in. Takes the known accounts, in their order.
-export function accountsInUse<T extends Pick<Account, "platform">>(accounts: readonly T[]): T[] {
-  return PLATFORMS.flatMap(
-    (platform) => accounts.find((account) => account.platform === platform) ?? [],
-  );
+// Whether a check can be about the account's current sign-in.
+export function isOfSignIn(
+  { signedInAt }: Account,
+  { checkedAt }: Pick<CheckedIdentity, "checkedAt">,
+): boolean {
+  return !signedInAt || !(Date.parse(checkedAt) < Date.parse(signedInAt));
 }
 
-// The warning for an account that is left idle.
-export function describeIdle({ id, platform }: Account, accounts: readonly Account[]): string {
-  const inUse = accounts.find((account) => account.platform === platform);
-  return `The account ${id} is not farmed, because ${inUse?.id ?? "another"} is in use and Lurkloot farms one account per platform. Its sign-in and data are kept`;
+// Why a command that was given this id stops.
+export function unknownAccountMessage(id: string, accounts: ReadonlyArray<{ id: string }>): string {
+  return accounts.length > 0
+    ? `There is no account ${id}. The accounts are: ${accounts.map((account) => account.id).join(", ")}`
+    : `There is no account ${id}: there are no accounts`;
+}
+
+// The log line for an account that is left out.
+export function describeRepeated(id: string, older: string): string {
+  return `The account ${id} is not farmed, because it is the same user as ${older}. Its sign-in and data are kept`;
 }
 
 // The SA_* variable that signs the account in, if one does.
@@ -166,18 +200,21 @@ export function assertAccountsReadable(authDir: string): void {
   readRegistry(authDir);
 }
 
-// The platform's first account, else the next id, which no account ever had.
-// Throws when the file cannot be used, because any id would be a guess.
-export function accountIdFor(
+// The id for an account that is added now: one no account ever had, that is not
+// in `taken`, and that no SA_* variable supplies. Throws when the file cannot be
+// used, because any id would be a guess.
+export function newAccountId(
   authDir: string,
   platform: Platform,
   env: NodeJS.ProcessEnv = process.env,
+  taken: ReadonlySet<string> = new Set(),
 ): string {
-  // With an SA_* variable the first account is the bare id, whatever the file says.
-  if (env[PRIMARY_ENV_KEY[platform]]) return platform;
   const registry = readRegistry(authDir);
-  const first = knownAccounts(registry, env).find((account) => account.platform === platform);
-  return first?.id ?? nextId(registry, platform);
+  for (;;) {
+    const id = nextId(registry, platform);
+    if (!taken.has(id) && supplyingVariable(id, env) === undefined) return id;
+    markIssued(registry, id);
+  }
 }
 
 // Holds only the account's own platform. Every field is optional: a transport
@@ -220,8 +257,26 @@ export function refreshAccountCredentials(
   Object.assign(target, effectiveCredentials(registry, id, env));
 }
 
+// The accounts are not what a sign-in was decided on any more.
+export class AccountsChangedError extends Error {
+  constructor(id: string) {
+    super(`The accounts changed while signing in to ${id}`);
+    this.name = "AccountsChangedError";
+  }
+}
+
+// What has to hold for a sign-in to be stored.
+export interface SignInExpectation {
+  // Whether the account is one that is added now, or a known one.
+  expect: "new" | "existing";
+  // Asked with the known accounts as they are when the sign-in is stored.
+  confirm?(known: readonly Account[]): boolean;
+}
+
 // Stores a new sign-in, creating the account if needed. Nothing of the earlier
-// sign-in is kept: its cookies and name may belong to another user.
+// sign-in is kept: its cookies and name may belong to another user. Throws
+// AccountsChangedError when `expected` does not hold, which is checked under the
+// lock. Only auth/signIn.ts calls this, as it checks who signed in.
 export function signInAccount(
   authDir: string,
   id: string,
@@ -229,16 +284,26 @@ export function signInAccount(
   credentials: PlatformCredentials,
   identity?: { userId?: string; login?: string },
   env: NodeJS.ProcessEnv = process.env,
+  expected?: SignInExpectation,
 ): void {
   const parsed = parseId(id);
   if (parsed?.platform !== platform) throw new Error(`"${id}" is not a ${platform} account id`);
   update(authDir, (registry) => {
+    if (expected) {
+      const known = knownAccounts(registry, env);
+      const found = known.some((account) => account.id === id) ? "existing" : "new";
+      if (found !== expected.expect || expected.confirm?.(known) === false)
+        throw new AccountsChangedError(id);
+    }
     const existing = registry.accounts.find((account) => account.id === id);
     // A login can finish after its account was removed. Only an SA_* variable
     // brings a removed id back, and only a bare one.
     const suppliedByEnvironment = Boolean(accountEnvironment(id, env)[PRIMARY_ENV_KEY[platform]]);
-    if (!existing && Object.hasOwn(registry.removed, id) && !suppliedByEnvironment)
+    if (!existing && Object.hasOwn(registry.removed, id) && !suppliedByEnvironment) {
+      // Added and removed again by another process since the id was chosen.
+      if (expected) throw new AccountsChangedError(id);
       throw new Error(`The account ${id} was removed and its id cannot be used again`);
+    }
     registry.accounts = registry.accounts.filter((account) => account !== existing);
     registry.accounts.push({
       id,
@@ -467,9 +532,15 @@ function effectiveCredentials(
 }
 
 function knownAccounts(registry: Registry, env: NodeJS.ProcessEnv): Account[] {
-  const accounts = registry.accounts.map(
-    ({ credentials: _credentials, ...account }): Account => ({ ...account, recorded: true }),
-  );
+  const accounts = registry.accounts.map(({ credentials, ...account }): Account => {
+    const { id, platform } = account;
+    const { present } = credentialPresence(
+      platform,
+      { [platform]: credentials },
+      accountEnvironment(id, env),
+    );
+    return { ...account, recorded: true, ...(present ? {} : { signedOut: true }) };
+  });
   for (const platform of PLATFORMS) {
     if (!env[PRIMARY_ENV_KEY[platform]]) continue;
     if (accounts.some((account) => account.id === platform)) continue;
