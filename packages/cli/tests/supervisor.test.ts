@@ -547,6 +547,43 @@ describe("several accounts of one user", () => {
     expect(farm.count("twitch-2")).toBe(1);
   });
 
+  it("keeps a removed user's outstanding manual claim ahead of takeover", async () => {
+    const farm = setupKnown();
+    await farm.run();
+    const claim = deferred<void>();
+    const controller = farm.last("twitch").engine.controller;
+    const original = controller.handleMessage.bind(controller);
+    vi.spyOn(controller, "handleMessage").mockImplementation(async (message) => {
+      if (message.type === "claimReward") {
+        await claim.promise;
+        throw new Error("claim ended after removal");
+      }
+      return original(message);
+    });
+    const sending = farm.supervisor
+      .send("twitch", {
+        type: "claimReward",
+        platform: "twitch",
+        campaignId: "c",
+        rewardId: "r",
+      })
+      .catch(() => undefined);
+    await flush();
+    farm.remove("twitch");
+    const pending = farm.supervisor.reconcile();
+    try {
+      await settle();
+      await sending;
+      expect(farm.steps).toContain("stopped twitch");
+      expect(farm.count("twitch-2")).toBe(0);
+    } finally {
+      claim.resolve();
+      await pending;
+    }
+    await flush();
+    expect(farm.count("twitch-2")).toBe(1);
+  });
+
   it("does not take over a removed user's engine when stop fails", async () => {
     const farm = setupKnown();
     await farm.run();

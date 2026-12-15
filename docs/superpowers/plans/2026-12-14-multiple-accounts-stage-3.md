@@ -221,7 +221,7 @@ export interface AccountView { /* as today, plus */ placeholder?: true; repeats?
   - `DELETE` stops the engine, then deletes sign-in, settings, state, activity and diagnostics; with an `SA_*` variable it is refused with `account_supplied_by_environment`. It also works for a repeated account and one whose engine failed.
   - No answer, log line or error has a token, address, code of Kick's link, or user id.
 - [ ] **Step 2: Run. Expected: FAIL.**
-- [ ] **Step 3: Implement.** `AuthFlows` keys its records by target, `add:twitch` or an account id, instead of by platform. `prepare` records the prior settings entry before writing. On cancellation or a competing sign-in, `discard` restores only fields that preparation changed and that still hold the prepared value. Keep pre-existing entries and concurrent edits. Remove a newly created entry only if nothing else changed.
+- [ ] **Step 3: Implement.** `AuthFlows` keys its records by target, `add:twitch` or an account id, instead of by platform. `prepare` records the prior settings entry before writing. If another sign-in has claimed the id, leave its settings untouched. Otherwise `discard` restores only fields that preparation changed and that still hold the prepared value. Keep pre-existing entries and concurrent edits. Remove a newly created entry only if nothing else changed.
 - [ ] **Step 4: Run. Expected: PASS.**
 - [ ] **Step 5: Commit:** `feat(cli): sign in, add and remove single accounts over the control plane`
 
