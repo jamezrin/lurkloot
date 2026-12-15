@@ -349,10 +349,20 @@ export async function collectDiscoverySnapshot(
       // Keep the entire inventory for progress and claims. Only the startup
       // tick may select from this prefix; the lane publishes the full scan.
       const checked = new Map(observations.map((entry) => [entry.campaign, entry]));
+      // A repeat window can open while a directory request is in flight.
+      // Only offer a prefix if it still covers the highest ranked campaigns.
+      const observedAt = now();
+      if (
+        settings
+        && rankCampaigns(campaigns, settings, observedAt)
+          .slice(0, checked.size)
+          .some((item) => !checked.has(item))
+      )
+        continue;
       const accepted = await offer({
         platform: adapter.platform,
         revision: 0,
-        observedAt: now(),
+        observedAt,
         campaigns: campaigns.map((item) => checked.get(item) ?? { campaign: item, candidates: [] }),
         idleCandidates: [],
         followedChannels,

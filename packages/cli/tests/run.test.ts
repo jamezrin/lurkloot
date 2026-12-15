@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as scheduler from "@lurkloot/core/scheduler";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import { resolveCompatibility } from "@lurkloot/core";
 import { heartbeatContextKey } from "@lurkloot/core/heartbeatCadence";
@@ -887,6 +888,75 @@ describe("runLoop heartbeat driver", () => {
       }
     },
   );
+
+  it("uses the full scan when the first watch expires after preflight", async () => {
+    const select = scheduler.selectWatchTargetFromSnapshot;
+    const spy = vi
+      .spyOn(scheduler, "selectWatchTargetFromSnapshot")
+      .mockImplementationOnce(async (input) => {
+        const result = await select(input);
+        if (result.decision.action === "watch")
+          vi.setSystemTime(HEARTBEAT_TEST_START.getTime() + 3 * 3_600_000);
+        return result;
+      });
+    const { running, readState, watcher, twitch } = await startHeartbeatDriver({
+      twitchSettings: { campaignPins: ["first"] },
+      refreshCampaigns: async () => [
+        {
+          ...HEARTBEAT_TEST_CAMPAIGN,
+          id: "first",
+          endsAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+        },
+        HEARTBEAT_TEST_CAMPAIGN,
+      ],
+    });
+    try {
+      expect(spy).toHaveBeenCalled();
+      expect(readState().sessions.twitch.campaignId).toBe(HEARTBEAT_TEST_CAMPAIGN.id);
+      expect(watcher.start).toHaveBeenCalledOnce();
+      expect(twitch.refreshCampaigns).toHaveBeenCalledOnce();
+    } finally {
+      spy.mockRestore();
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("waits for a higher priority repeat window opening during a directory read", async () => {
+    const calls: string[] = [];
+    const { running, readState, watcher } = await startHeartbeatDriver({
+      refreshCampaigns: async () => [
+        { ...HEARTBEAT_TEST_CAMPAIGN, endsAt: new Date(Date.now() + 2 * 3_600_000).toISOString() },
+        {
+          ...HEARTBEAT_TEST_CAMPAIGN,
+          id: "daily",
+          endsAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+          rewards: [
+            ...HEARTBEAT_TEST_CAMPAIGN.rewards,
+            {
+              ...HEARTBEAT_TEST_CAMPAIGN.rewards[0]!,
+              id: "repeat",
+              repeat: { times: 6, grantCount: 1 },
+              availableFrom: new Date(Date.now() + 30_000).toISOString(),
+            },
+          ],
+        },
+      ],
+      listCandidates: async ({ id }) => {
+        calls.push(id);
+        if (calls.length === 1) vi.setSystemTime(Date.now() + 40_000);
+        return [HEARTBEAT_TEST_CHANNEL];
+      },
+    });
+    try {
+      expect(calls).toEqual([HEARTBEAT_TEST_CAMPAIGN.id, "daily"]);
+      expect(readState().sessions.twitch.campaignId).toBe("daily");
+      expect(watcher.start).toHaveBeenCalledOnce();
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
 
   it("passes over an offline pin and keeps the first live watch if later discovery fails", async () => {
     const calls: string[] = [];

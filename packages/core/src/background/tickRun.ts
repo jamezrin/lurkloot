@@ -361,14 +361,14 @@ export function createTickRun<S extends EngineSettings>(
       trigger === "ranking_changed" || trigger === "tick_superseded"
         ? discoveryPlatforms.filter((platform) => !discoverySnapshot(platform).snapshot)
         : discoveryPlatforms;
-    const apply = (readDiscovery: typeof discoverySnapshot) =>
+    const apply = (readDiscovery: typeof discoverySnapshot, persisted = onPersisted) =>
       applyDiscovery({
         tickContext,
         signal,
         trigger,
         tickAdapters,
         heldRewardClaims,
-        onPersisted,
+        onPersisted: persisted,
         schedulerPlatforms,
         discoveryPlatforms,
         currentState,
@@ -378,6 +378,7 @@ export function createTickRun<S extends EngineSettings>(
     const first = refreshPlatforms[0];
     const handle = first && tickAdapters[first];
     let startup: Promise<ClaimedRewards> | undefined;
+    let watchCommitted = false;
     if (
       handle
       && ports.startingAccount?.(first)
@@ -404,8 +405,13 @@ export function createTickRun<S extends EngineSettings>(
         // Keep this view local to the deciding tick. Invalidation must still
         // withdraw it at each publication gate, even under the state lock.
         const view: DiscoverySnapshotState = { snapshot };
-        startup = apply((platform) =>
-          platform === first && !scanSignal.aborted ? view : discoverySnapshot(platform),
+        startup = apply(
+          (platform) =>
+            platform === first && !scanSignal.aborted ? view : discoverySnapshot(platform),
+          (state) => {
+            watchCommitted = state.sessions[first].status === "watching";
+            onPersisted?.(state);
+          },
         );
         await startup;
         return true;
@@ -416,7 +422,12 @@ export function createTickRun<S extends EngineSettings>(
     // and never run its effects a second time after the remaining scan.
     if (!startup) return apply(discoverySnapshot);
     await reportBestEffort(correlateTickDiagnostics(drainDiscoveryEvents(first), tickContext));
-    return startup;
+    const claimed = await startup;
+    // The early selection can expire before publication. Re-select from the
+    // finished scan and latest committed state, never replay the prefix tick.
+    if (!watchCommitted && !signal.aborted && discoverySnapshot(first).snapshot)
+      tickInBackground([first], "tick_superseded");
+    return claimed;
   }
 
   async function applyDiscovery({
@@ -591,6 +602,13 @@ export function createTickRun<S extends EngineSettings>(
         }
       }, schedulerPlatforms);
       const { settings, state, revision, adapters, selections } = decided!;
+      // A partial inventory of channels cannot justify idle or no-match effects.
+      if (
+        !failure
+        && discoverySnapshot(platform).snapshot?.complete === false
+        && selections[platform]?.decision.action !== "watch"
+      )
+        return;
       // What storage holds now: the tick's own read, unless something saved since.
       const loadLatest = async (): Promise<SchedulerState> =>
         stateRevision() === revision ? state : await ports.storage.loadState();

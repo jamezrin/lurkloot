@@ -931,8 +931,10 @@ The loop has three parts:
   campaigns in farming priority order. A saved search backoff only applies while a healthy watch
   exists, so restart rechecks the higher-ranked campaigns. An adapter that checks channels per
   campaign can offer the tick a private view of the full inventory with just the channels checked
-  so far (revision zero). The scheduler must find a watch before the tick uses this view. The
-  normal commit and heartbeat path runs once, then the same scan continues. Only the finished
+  so far (revision zero). Before each offer, discovery checks that those campaigns still lead
+  the ranking. The scheduler must find a watch before the tick uses this view. If the tick
+  commits a watch, the scan finishes without repeating the startup effects. Otherwise a fresh
+  tick selects from the finished scan and latest state without another directory read. Only the finished
   scan enters the discovery lane cache. A later directory failure cannot undo the published
   watch. Adapters that check all campaigns together wait for their batch, as before.
   Its controller also ticks the platform the account is not on, switched off in its settings, so
