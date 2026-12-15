@@ -632,6 +632,11 @@ describe("importing the extension's credentials file", () => {
 });
 
 describe("describeAuthError", () => {
+  it("names Kick when Kick rejects the imported credentials", () => {
+    const refused = new ControlPlaneError(422, "login_rejected", "rejected");
+    expect(describeAuthError(refused, i18n.t, "kick")).toBe("Kick: authSignInRejected");
+  });
+
   const unavailable = new ControlPlaneError(503, "upstream_unavailable", "upstream down");
 
   it("names the platform a sign-in request was for when it is unreachable", () => {
