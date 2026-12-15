@@ -137,6 +137,8 @@ interface Entry {
   creating: Promise<void>;
   ready: Promise<void>;
   starting?: Promise<boolean>;
+  // Aborting delivery ends the caller's wait, not the platform's manual claim.
+  claims: Set<Promise<unknown>>;
   // Settles once the last engine taken down has stopped, or could not, and the
   // entry has its next one if it may have one. Never rejects.
   stopping: Promise<void>;
@@ -229,6 +231,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         )
           continue;
         await withAbortSignal(stopped, signal);
+        await withAbortSignal(Promise.allSettled(previous.claims), signal);
       }
     }
     const removedAt = readRemoval(id);
@@ -407,7 +410,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     draining.set(entry, stopped);
     try {
       await stopped;
-      draining.delete(entry);
+      // A claim can outlive stop. Only its replacement needs to wait for it.
+      void Promise.allSettled(entry.claims).then(() => draining.delete(entry));
     } catch (error) {
       entry.phase = "stuck";
       entry.failed = true;
@@ -499,6 +503,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         gone: new AbortController(),
         creating: Promise.resolve(),
         ready: Promise.resolve(),
+        claims: new Set(),
         stopping: Promise.resolve(),
         warnedIdentity: false,
         announcedUsers: new Set(),
@@ -755,9 +760,16 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         // It can go while the message waits for its turn in the hub.
         gone.signal.throwIfAborted();
         // The controller ignores a message that is not its own.
-        return engine.controller.handleMessage(
+        const sent = engine.controller.handleMessage(
           message as Parameters<FarmingController["handleMessage"]>[0],
         );
+        if (message.type !== "claimReward") return sent;
+        entry.claims.add(sent);
+        try {
+          return await sent;
+        } finally {
+          entry.claims.delete(sent);
+        }
       };
       // A save that names no platform asks every account to tick.
       const tick =

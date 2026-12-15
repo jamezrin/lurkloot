@@ -71,6 +71,17 @@ describe("the settings of a new account", () => {
     }
   });
 
+  it("leaves settings committed by another sign-in alone, even for matching fields", async () => {
+    const known = ["twitch"];
+    const settings = setup({ twitch: COPIED }, "twitch", known);
+    await settings.prepare("twitch-2");
+    known.push("twitch-2");
+    settings.edit("twitch-2", { watchlistChannels: ["theirs"] });
+    const committed = structuredClone(settings.accounts);
+    await settings.discard("twitch-2");
+    expect(settings.accounts).toEqual(committed);
+  });
+
   it("keep what somebody else changed since", async () => {
     // Another process may have given the id to an account meanwhile.
     const settings = setup({ twitch: COPIED }, "twitch");
