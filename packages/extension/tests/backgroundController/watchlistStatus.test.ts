@@ -199,6 +199,61 @@ describe("Watchlist status job", () => {
     expect(Object.keys(env.state.watchlistStatus?.kick?.channels ?? {})).toEqual(["dano"]);
   });
 
+  it("stores a channel's picture beside its answer, not in it", async () => {
+    const picture = "https://files.example/dano.webp";
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(
+      async (): Promise<Answers> => ({ dano: { ...live, imageUrl: picture } }),
+    );
+
+    await runJob(env);
+
+    const entry = env.state.watchlistStatus?.kick?.channels.dano;
+    expect(entry?.imageUrl).toBe(picture);
+    expect(entry?.status).toEqual(live);
+  });
+
+  // A live badge goes stale; a profile picture does not. The row keeps showing
+  // the last one read until a newer answer brings another, or the channel
+  // leaves the Watchlist.
+  it("keeps a picture past its answer's age, until a newer one replaces it", async () => {
+    const kept = "https://files.example/kept.webp";
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["silent", "bare", "changed"]), {
+      initialState: state({
+        watchlistStatus: {
+          kick: {
+            lastCheckedAt: ago(6),
+            channels: {
+              // Unanswered now, and its answer is too old to keep.
+              silent: { checkedAt: ago(6), status: live, fetchedAt: ago(30), imageUrl: kept },
+              // Answered without a picture this time.
+              bare: { checkedAt: ago(6), status: live, fetchedAt: ago(6), imageUrl: kept },
+              // Answered with a new picture.
+              changed: { checkedAt: ago(6), status: live, fetchedAt: ago(6), imageUrl: kept },
+              gone: { checkedAt: ago(6), status: live, fetchedAt: ago(6), imageUrl: kept },
+            },
+          },
+        },
+      }),
+    });
+    env.kick.fetchWatchlistStatus = vi.fn(
+      async (): Promise<Answers> => ({
+        bare: { live: false },
+        changed: { live: false, imageUrl: "https://files.example/new.webp" },
+      }),
+    );
+
+    await runJob(env);
+
+    const channels = env.state.watchlistStatus?.kick?.channels;
+    expect(channels?.silent).toEqual({ checkedAt: expect.any(String), imageUrl: kept });
+    expect(channels?.bare?.imageUrl).toBe(kept);
+    expect(channels?.changed?.imageUrl).toBe("https://files.example/new.webp");
+    expect(channels?.gone).toBeUndefined();
+  });
+
   it("treats a failed read as unanswered, without touching auth or the session", async () => {
     const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
       initialState: state(),
