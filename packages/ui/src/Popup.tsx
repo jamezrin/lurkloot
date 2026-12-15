@@ -12,6 +12,7 @@ import {
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
+import { useCampaignHistoryClock } from "./campaignHistoryClock";
 import { RotateCcw } from "lucide-react";
 import type {
   AccountKeys,
@@ -1556,6 +1557,7 @@ export function PopupFrame({
     return { select: selectRewardLane, pending, failed: failedRewardLanes };
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
   const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
+  useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
 
   if (!snapshot) {
     return (
@@ -1716,7 +1718,8 @@ export function PopupFrame({
     t,
     removedFromCompleted,
     // Which campaigns are listed can change with the time alone, as a kept
-    // campaign ends, while the snapshot stays the same.
+    // campaign ends, while the snapshot stays the same (useCampaignHistoryClock
+    // re-renders then).
     shownCampaigns.map(({ id }) => id).join("\n"),
   ] as const;
   const inputsChanged =

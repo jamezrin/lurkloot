@@ -402,7 +402,9 @@ and never take the commit lock or call `saveState` themselves.
   the kept campaigns that are finished or expired, and not of another account, after the stored ones
   (`campaignsWithHistory` in `campaignFilters.ts`), judged with the subscription marks applied as the
   stored ones are, so only Completed lists them. Which kept campaigns show can change with the time
-  alone, so the ids listed are one of the popup's derivation inputs. The Games view, pins
+  alone, so the ids listed are one of the popup's derivation inputs, and `useCampaignHistoryClock`
+  re-renders the popup as a kept campaign ends: an unchanged snapshot keeps its identity, so nothing
+  else would. The Games view, pins
   and farming read the stored list alone. The key is `global`, since a tick's copy may predate either
   writer, and `platform` in `@lurkloot/shared/platformState`, so a host that farms each account in
   its own engine keeps each account's history in that account's state. A reset clears it.
