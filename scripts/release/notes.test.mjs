@@ -44,3 +44,18 @@ test("falls back to a placeholder for a version that has no entry yet", () => {
     ["## New", "- Older."].join("\n"),
   );
 });
+
+test("puts an optional introduction before the changes in candidates and releases", () => {
+  const entry = { ...changelog[1], description: "  Thanks @helper!\n\nJoin us.  " };
+  for (const pending of [true, false]) {
+    assert.equal(
+      releaseNotes([entry], entry.version, { pending }),
+      "Thanks @helper!\n\nJoin us.\n\n## New\n- Older.",
+    );
+  }
+  assert.equal(
+    releaseNotes([{ ...entry, changes: [] }], entry.version),
+    "Thanks @helper!\n\nJoin us.",
+  );
+  assert.equal(releaseNotes([{ ...entry, description: "  " }], entry.version), "## New\n- Older.");
+});
