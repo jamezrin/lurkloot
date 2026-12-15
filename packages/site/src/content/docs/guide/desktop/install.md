@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-The desktop app is the CLI's [web app](/guide/headless/app) in a window of its own, with the CLI inside it. It farms like `lurkloot serve`, keeps going from [the tray](/guide/desktop/using#keep-it-in-the-tray) when you close the window, and needs no terminal. It is in *beta*, and on macOS it is an *untested beta*: automated checks run on every build, but nobody has used it on a real Mac yet.
+The desktop app is the CLI's [web app](/guide/headless/app) in a window of its own, with the CLI inside it. It farms like `lurkloot serve`, keeps going from [the tray](/guide/desktop/using#keep-it-in-the-tray) when you close the window, and needs no terminal. The desktop app is in *beta*.
 
 ## Download it
 
@@ -14,7 +14,7 @@ Each [GitHub release](https://github.com/jamezrin/lurkloot/releases/latest) has 
 | System | Download |
 | --- | --- |
 | Windows | `lurkloot-desktop-<version>-windows-x64-setup.exe`, or the `.msi`, or the `-portable.zip` to run without installing |
-| macOS (Apple Silicon), untested | `lurkloot-desktop-<version>-macos-arm64.dmg` |
+| macOS (Apple Silicon) | `lurkloot-desktop-<version>-macos-arm64.dmg` |
 | macOS (Intel), untested | `lurkloot-desktop-<version>-macos-x64.dmg` |
 | Linux (x64) | `lurkloot-desktop-<version>-linux-x64.AppImage`, or the `.deb` |
 | Linux (arm64) | `lurkloot-desktop-<version>-linux-arm64.AppImage`, or the `.deb` |
@@ -35,7 +35,7 @@ To run it without installing, unzip the `-portable.zip` anywhere you like, such 
 
 ### macOS
 
-The macOS app is an untested beta, so expect rough edges. If you have a Mac, [help test it](#helping-test-the-macos-app). If something does not work, [open a bug report](https://github.com/jamezrin/lurkloot/issues/new?template=bug_report.yml). The [browser extension](/guide/getting-started/install) and [Docker](/guide/headless/docker) both work on a Mac without it.
+The macOS app is still in beta. If you have a Mac, [help test it](#helping-test-the-macos-app). If something does not work, [open a bug report](https://github.com/jamezrin/lurkloot/issues/new?template=bug_report.yml). The [browser extension](/guide/getting-started/install) and [Docker](/guide/headless/docker) both work on a Mac without it.
 
 1. Open the `.dmg` and drag Lurkloot to Applications.
 2. Open Lurkloot. macOS says it cannot check the app for malicious software. Select *Done*.
@@ -43,8 +43,8 @@ The macOS app is an untested beta, so expect rough edges. If you have a Mac, [he
 
 #### Helping test the macOS app
 
-The macOS app has only been through automated checks, so a report from a real Mac is worth a lot.
-If you have one, comment on [issue #1284](https://github.com/jamezrin/lurkloot/issues/1284) with
+On an M4 Mac mini, a tester signed in to Twitch and Kick and confirmed a drop was claimed with the window closed. We’d especially like to hear from Intel Mac users.
+If you have a Mac, comment on [issue #1284](https://github.com/jamezrin/lurkloot/issues/1284) with
 what worked and what did not. Any one of these helps:
 
 - getting past the warning above, and whether these steps match what you see;

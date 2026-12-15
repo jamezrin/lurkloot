@@ -3,6 +3,7 @@ import {
   integrityExpiry,
   integrityFromHeaders,
   OPAQUE_INTEGRITY_CEILING_MS,
+  twitchIntegrityHeaders,
 } from "@lurkloot/core/twitchIntegrity";
 
 function jwt(payload: Record<string, unknown>): string {
@@ -27,6 +28,48 @@ describe("integrityFromHeaders", () => {
       deviceId: "dev",
       expiresAt: exp * 1000,
     });
+  });
+
+  it("does not copy Client-Version or User-Agent from a page request", () => {
+    const bundle = integrityFromHeaders([
+      { name: "Client-Integrity", value: "v4.local.opaque" },
+      { name: "Authorization", value: "OAuth tok" },
+      { name: "Client-Version", value: "build" },
+      { name: "User-Agent", value: "Browser" },
+    ]);
+    expect(bundle).not.toHaveProperty("clientVersion");
+    expect(bundle).not.toHaveProperty("userAgent");
+  });
+
+  it("replays a minted client version and prefers the bundle user agent", () => {
+    expect(
+      twitchIntegrityHeaders(
+        {
+          integrity: "token",
+          deviceId: "dev",
+          clientSessionId: "sess",
+          clientVersion: "build",
+          userAgent: "MintUA",
+          expiresAt: 1,
+        },
+        "FallbackUA",
+      ),
+    ).toEqual({
+      "User-Agent": "MintUA",
+      "Client-Integrity": "token",
+      "X-Device-Id": "dev",
+      "Client-Session-Id": "sess",
+      "Client-Version": "build",
+    });
+    expect(
+      twitchIntegrityHeaders({ integrity: "token", deviceId: "dev", expiresAt: 1 }, "FallbackUA"),
+    ).toEqual({
+      "User-Agent": "FallbackUA",
+      "Client-Integrity": "token",
+      "X-Device-Id": "dev",
+    });
+    expect(twitchIntegrityHeaders(undefined, "FallbackUA")).toEqual({ "User-Agent": "FallbackUA" });
+    expect(twitchIntegrityHeaders(undefined)).toEqual({});
   });
 
   it("returns undefined when no Client-Integrity header is present", () => {
