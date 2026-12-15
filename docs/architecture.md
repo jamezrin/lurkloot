@@ -1497,7 +1497,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
 - **Navigation.** The window loads only the running serve's origin and the shell's own status
   page (`shell/`, served from Tauri's own origin, read from the window rather than hard-coded:
   it differs on Windows). `window.open`, `target="_blank"` and navigations to any other http(s)
-  address open in the system browser; anything else is refused (`navigation.rs`). Restarting
+  address open in the system browser; anything else is refused (`navigation.rs`). The
+  opener plugin runs without its click script, which would cancel `target="_blank"` clicks before
+  the shell sees them (`tests/blank_links.rs`). Restarting
   serve gives it a new port, which becomes the only allowed serve origin. Remote pages get no
   Tauri commands (no capabilities are granted).
 - **Twitch sign-in window (#1026).** In the desktop app Twitch's browser sign-in needs no paste.

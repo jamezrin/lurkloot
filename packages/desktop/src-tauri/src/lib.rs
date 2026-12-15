@@ -129,6 +129,16 @@ impl Shell {
     }
 }
 
+/// The plugin that opens the system browser, without its click script. That
+/// script cancels every click on a `target="_blank"` link to call a plugin
+/// command, which no page here may use: the link would do nothing. Without it
+/// the click reaches `on_new_window`. tests/blank_links.rs checks this.
+pub fn opener_plugin() -> impl tauri::plugin::Plugin<Wry> {
+    tauri_plugin_opener::Builder::new()
+        .open_js_links_on_click(false)
+        .build()
+}
+
 pub fn run() {
     let shell = Arc::new(Shell::default());
     let app = tauri::Builder::default()
@@ -136,7 +146,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app)
         }))
-        .plugin(tauri_plugin_opener::init())
+        .plugin(opener_plugin())
         // Rust only: no capability grants the page its commands (#1028).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Arc::clone(&shell))
