@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "Hesap ekle"
   },
+  "accountAddSettings": {
+    "message": "Ayarlar"
+  },
+  "accountAddDefaults": {
+    "message": "Varsayılan ayarlarla başla"
+  },
+  "accountAddCopy": {
+    "message": "Kopyala: $1"
+  },
+  "accountAddWarning": {
+    "message": "Burada zaten bir $1 hesabınız var. $1, hesaplarınızın aynı bağlantıdan farm yaptığını görebilir ve bunlara karşı harekete geçebilir. Lurkloot bunu gizlemek için hiçbir şey yapmıyor."
+  },
+  "accountAlreadyHere": {
+    "message": "$1 hesabı zaten burada."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Başka bir hesap eklemek için özel bir tarayıcı penceresinden oturum açın."
+  },
+  "accountAdded": {
+    "message": "$1 hesabı eklendi."
+  },
   "accountNeedsYou": {
     "message": "Başka bir hesap ilginizi bekliyor"
+  },
+  "accountsPauseAll": {
+    "message": "Tümünü duraklat"
+  },
+  "accountsResumeAll": {
+    "message": "Tümünü sürdür"
+  },
+  "accountsSomeFailed": {
+    "message": "Değiştirilemedi: $1. Tekrar deneyin."
+  },
+  "accountViewDrops": {
+    "message": "Drop'ları gör"
+  },
+  "accountSettingsAction": {
+    "message": "Hesap ayarları"
+  },
+  "accountRemove": {
+    "message": "Kaldır"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 hesabı, oturum açma bilgileri, ayarları ve farm geçmişiyle birlikte Lurkloot'tan kaldırılır. Bu işlem geri alınamaz."
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 hesabı kaldırıldı ve Lurkloot'tan çıkış yapıldı, ancak bazı verileri silinemedi. Lurkloot günlüğünde neyin kaldığı yazıyor."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 bu oturum açmayı artık kabul etmiyor, bu yüzden bu hesap farm yapmayı durdurdu. Ayarları ve geçmişi korunuyor."
+  },
+  "accountRepeatsDetail": {
+    "message": "Bu, $1 ile aynı kullanıcı; bu nedenle bu hesap farm yapmıyor. Kaldırabilirsiniz."
+  },
+  "accountOtherUser": {
+    "message": "$1 olarak oturum açtınız; bu hesap değil. Hiçbir şey değiştirilmedi."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Başka biri olarak oturum açtınız, bu hesap olarak değil. Hiçbir şey değiştirilmedi."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot oturum açan kişiyi doğrulayamadı, bu yüzden hiçbir şey değiştirilmedi. Tekrar deneyin."
   },
   "appAccountsIntro": {
     "message": "Lurkloot'u Twitch ve Kick'e giriş yaptırın. Oturum açma bilginiz, Lurkloot'un çalıştığı makinedeki kendi özel deposunda saklanır. Bu sayfa hiçbir zaman belirteç göstermez veya saklamaz."
   },
-  "appAccountSignedIn": {
-    "message": "Oturum açıldı"
-  },
-  "appAccountChecking": {
-    "message": "Kontrol ediliyor…"
-  },
   "appAccountSignedOut": {
     "message": "Oturum açılmadı"
   },
-  "appAccountRejected": {
-    "message": "Oturum açma artık geçerli değil"
-  },
   "appAccountUnavailable": {
     "message": "Şu an kontrol edilemiyor"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot tarafından kaydedildi"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Bir ortam değişkeninden"
   },
   "appAccountEnvironmentNote": {
     "message": "Bir SA_* ortam değişkeni bu oturum açmayı hâlâ sağlıyor; bu yüzden Lurkloot, burada oturum açsanız da kapatsanız da onu kullanmaya devam eder. Bu sayfadaki oturum açmayı kullanmak için değişkeni kaldırın ve Lurkloot'u yeniden başlatın."

@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "Tambah akun"
   },
+  "accountAddSettings": {
+    "message": "Pengaturan"
+  },
+  "accountAddDefaults": {
+    "message": "Mulai dengan pengaturan default"
+  },
+  "accountAddCopy": {
+    "message": "Salin dari $1"
+  },
+  "accountAddWarning": {
+    "message": "Anda sudah punya akun $1 di sini. $1 bisa melihat bahwa akun-akun Anda farm dari koneksi yang sama, dan bisa bertindak terhadap akun-akun itu. Lurkloot tidak melakukan apa pun untuk menyembunyikannya."
+  },
+  "accountAlreadyHere": {
+    "message": "$1 sudah ada di sini."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Untuk menambahkan akun lain, masuk dari jendela peramban pribadi."
+  },
+  "accountAdded": {
+    "message": "$1 telah ditambahkan."
+  },
   "accountNeedsYou": {
     "message": "Akun lain membutuhkan Anda"
+  },
+  "accountsPauseAll": {
+    "message": "Jeda semua"
+  },
+  "accountsResumeAll": {
+    "message": "Lanjutkan semua"
+  },
+  "accountsSomeFailed": {
+    "message": "Tidak dapat mengubah: $1. Coba lagi."
+  },
+  "accountViewDrops": {
+    "message": "Lihat drop"
+  },
+  "accountSettingsAction": {
+    "message": "Pengaturan akun"
+  },
+  "accountRemove": {
+    "message": "Hapus"
+  },
+  "accountRemoveConfirm": {
+    "message": "Akun $1 akan dihapus dari Lurkloot beserta info masuk, pengaturan, dan riwayat farm-nya. Ini tidak bisa dibatalkan."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Akun $1 telah dihapus dan keluar dari Lurkloot, tetapi sebagian datanya tidak bisa dihapus. Log Lurkloot menunjukkan apa yang tersisa."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 tidak lagi menerima masuk ini, jadi akun ini berhenti farm. Pengaturan dan riwayatnya tetap disimpan."
+  },
+  "accountRepeatsDetail": {
+    "message": "Ini pengguna yang sama dengan $1, jadi akun ini tidak akan farm. Anda bisa menghapusnya."
+  },
+  "accountOtherUser": {
+    "message": "Anda masuk sebagai $1, bukan akun ini. Tidak ada yang diubah."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Anda masuk sebagai orang lain, bukan sebagai akun ini. Tidak ada yang diubah."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot tidak dapat memeriksa siapa yang masuk, jadi tidak ada yang diubah. Coba lagi."
   },
   "appAccountsIntro": {
     "message": "Masukkan Lurkloot ke Twitch dan Kick. Sesi masuk Anda disimpan di penyimpanan pribadi Lurkloot di mesin tempat ia berjalan. Halaman ini tidak pernah menampilkan atau menyimpan token."
   },
-  "appAccountSignedIn": {
-    "message": "Sudah masuk"
-  },
-  "appAccountChecking": {
-    "message": "Memeriksa…"
-  },
   "appAccountSignedOut": {
     "message": "Belum masuk"
   },
-  "appAccountRejected": {
-    "message": "Masuk tidak lagi valid"
-  },
   "appAccountUnavailable": {
     "message": "Tidak bisa diperiksa sekarang"
-  },
-  "appAccountSourceStored": {
-    "message": "Disimpan oleh Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Dari variabel lingkungan"
   },
   "appAccountEnvironmentNote": {
     "message": "Variabel lingkungan SA_* masih menyediakan masuk ini, jadi Lurkloot terus memakainya apa pun yang Anda masuk atau keluarkan di sini. Hapus variabel itu dan mulai ulang Lurkloot untuk memakai masuk dari halaman ini."

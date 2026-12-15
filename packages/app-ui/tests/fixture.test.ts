@@ -42,6 +42,13 @@ const refusal = async (answer: ReturnType<typeof handleFixtureRequest>) => {
 // The app is developed and tested against this stand-in, so it has to refuse
 // what serve refuses (packages/cli/tests/serve.test.ts).
 describe("fixture control plane", () => {
+  it("offers no sign-in of the page's own", async () => {
+    expect(await handleFixtureRequest("GET", "/v1/login", undefined)).toEqual({
+      status: 200,
+      body: { available: false, method: null, signedIn: false },
+    });
+  });
+
   it("lists two Twitch accounts, one to sign in again, and one of Kick", async () => {
     const answer = await list();
     expect(answer.accounts).toMatchObject([
@@ -216,6 +223,13 @@ describe("the fixture's sign-ins", () => {
     const [first, second] = (await list()).accounts;
     expect(second!.auth.status).toBe("healthy");
     expect(second!.farming?.watching?.channel).not.toBe(first!.farming?.watching?.channel);
+  });
+
+  it("has yet to check an account that was just added", async () => {
+    await signIn("as_owl");
+    const added = async () => (await view("twitch-3"))!.auth.status;
+    expect(await added()).toBe("checking");
+    expect(await added()).toBe("healthy");
   });
 
   it("gives the first account of a platform the stand-in's id", async () => {

@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "添加账号"
   },
+  "accountAddSettings": {
+    "message": "设置"
+  },
+  "accountAddDefaults": {
+    "message": "使用默认设置"
+  },
+  "accountAddCopy": {
+    "message": "从 $1 复制"
+  },
+  "accountAddWarning": {
+    "message": "你这里已有一个 $1 账号。$1 可以看到你的账号通过同一连接挂机，并可能对这些账号采取措施。Lurkloot 不会为此做任何隐瞒。"
+  },
+  "accountAlreadyHere": {
+    "message": "这是 $1，已经在这里了。"
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "要添加其他账号，请在隐私浏览窗口中登录。"
+  },
+  "accountAdded": {
+    "message": "已添加 $1。"
+  },
   "accountNeedsYou": {
     "message": "另一个账号需要你处理"
+  },
+  "accountsPauseAll": {
+    "message": "全部暂停"
+  },
+  "accountsResumeAll": {
+    "message": "全部恢复"
+  },
+  "accountsSomeFailed": {
+    "message": "无法更改：$1。请重试。"
+  },
+  "accountViewDrops": {
+    "message": "查看掉宝"
+  },
+  "accountSettingsAction": {
+    "message": "账号设置"
+  },
+  "accountRemove": {
+    "message": "移除"
+  },
+  "accountRemoveConfirm": {
+    "message": "将从 Lurkloot 中移除 $1，包括其登录信息、设置和挂机记录。此操作无法撤销。"
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 已移除并已从 Lurkloot 退出登录，但其部分数据无法删除。Lurkloot 的日志会说明残留内容。"
+  },
+  "accountRejectedDetail": {
+    "message": "$1 不再接受此次登录，因此该账号已停止挂机。其设置和记录会被保留。"
+  },
+  "accountRepeatsDetail": {
+    "message": "这与 $1 是同一用户，因此该账号不会挂机。你可以移除它。"
+  },
+  "accountOtherUser": {
+    "message": "你登录的是 $1，不是此账号。未做任何更改。"
+  },
+  "accountOtherUserUnnamed": {
+    "message": "你登录的是其他人，而不是此账号。未做任何更改。"
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot 无法确认登录的是谁，因此未做任何更改。请重试。"
   },
   "appAccountsIntro": {
     "message": "让 Lurkloot 登录 Twitch 和 Kick。你的登录信息保存在运行 Lurkloot 的机器上 Lurkloot 自己的私有存储中。此页面从不显示或保存令牌。"
   },
-  "appAccountSignedIn": {
-    "message": "已登录"
-  },
-  "appAccountChecking": {
-    "message": "正在检查…"
-  },
   "appAccountSignedOut": {
     "message": "未登录"
   },
-  "appAccountRejected": {
-    "message": "登录已失效"
-  },
   "appAccountUnavailable": {
     "message": "暂时无法检查"
-  },
-  "appAccountSourceStored": {
-    "message": "由 Lurkloot 保存"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "来自环境变量"
   },
   "appAccountEnvironmentNote": {
     "message": "一个 SA_* 环境变量仍在提供此登录，因此无论你在此处登录还是退出，Lurkloot 都会继续使用它。请移除该变量并重启 Lurkloot，才能使用此页面的登录。"

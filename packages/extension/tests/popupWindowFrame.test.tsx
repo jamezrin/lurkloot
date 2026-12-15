@@ -151,6 +151,35 @@ describe("popup frame", () => {
     expect(container.querySelector('[data-rail-group="host"]')).toBeNull();
   });
 
+  it("lets a host's view open the drops and the settings", async () => {
+    const { container } = await mount({
+      hostCapabilities: CLI_CAPABILITIES,
+      windowFrame: {
+        hostViews: [
+          {
+            id: "accounts",
+            labelKey: "navAccounts",
+            icon: () => null,
+            render: ({ openView }) => (
+              <>
+                <button type="button" data-open="queue" onClick={() => openView("queue")} />
+                <button type="button" data-open="settings" onClick={() => openView("settings")} />
+              </>
+            ),
+          },
+        ],
+      },
+    });
+    for (const view of ["queue", "settings"]) {
+      await click(container.querySelector('button[data-host-view="accounts"]'));
+      await click(container.querySelector(`[data-open="${view}"]`));
+      expect(container.querySelector("[data-host-view-panel]")).toBeNull();
+      expect(
+        container.querySelector(`button[data-view="${view}"]`)?.getAttribute("aria-current"),
+      ).toBe("page");
+    }
+  });
+
   it("fills the window and lists the host's views in the rail", async () => {
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,
@@ -551,7 +580,7 @@ describe("window shell", () => {
         needsUser: false,
       })),
       selected: "twitch",
-      onSelect: () => undefined,
+      onSelect: () => true,
       onAdd: () => undefined,
     },
   };

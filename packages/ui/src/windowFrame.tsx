@@ -40,7 +40,9 @@ export interface PopupWindowFrame {
     entries: readonly AccountEntry[] | undefined;
     // The id of the one shown.
     selected?: string;
-    onSelect(id: string): void;
+    // False when that account has nothing to show and another stays on screen.
+    // The view opens then.
+    onSelect(id: string): boolean;
     // The user asked to add an account, and the view was opened for it.
     onAdd(): void;
   };
@@ -157,7 +159,9 @@ export function WindowFrame({
               selected={accounts.selected}
               collapsed={collapsed}
               pageOpen={hostView === accounts.view}
-              onSelect={accounts.onSelect}
+              onSelect={(id) => {
+                if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
+              }}
               onAdd={() => {
                 onHostViewChange(accounts.view);
                 accounts.onAdd();

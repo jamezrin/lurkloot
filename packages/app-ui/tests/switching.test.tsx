@@ -580,20 +580,17 @@ describe("choosing another account of the same platform", () => {
     expect(container.querySelector("[data-app-notice]")).toBeNull();
   });
 
-  it("keeps the Accounts page open, with a card of the account chosen", async () => {
+  it("keeps the Accounts page open, with the row that was open", async () => {
     const { container } = await openApp();
     await click(container.querySelector("[data-account-switcher]"));
     await click(document.querySelector("[data-account-manage]"));
-    const login = () => container.querySelector('[data-account="twitch"] [data-account-login]');
-    await vi.waitFor(() => expect(login()?.textContent).toBe("fixture_viewer"));
     const page = container.querySelector("[data-accounts]");
-    const card = container.querySelector('[data-account="twitch"]');
-    const kick = container.querySelector('[data-account="kick"]');
+    const row = container.querySelector('[data-account-row="kick"]');
+    await click(row?.querySelector("[data-account-open]"));
     await choose("twitch-2");
     expect(container.querySelector("[data-accounts]")).toBe(page);
-    expect(login()?.textContent).toBe("fixture_alt");
-    expect(container.querySelector('[data-account="twitch"]')).not.toBe(card);
-    expect(container.querySelector('[data-account="kick"]')).toBe(kick);
+    expect(container.querySelector('[data-account-row="kick"]')).toBe(row);
+    expect(row?.querySelector("[data-account-open]")?.getAttribute("aria-expanded")).toBe("true");
   });
 });
 

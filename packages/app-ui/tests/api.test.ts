@@ -73,6 +73,18 @@ describe("control plane client", () => {
     });
   });
 
+  it("keeps who signed in instead of the account's user", async () => {
+    const client = createControlPlaneClient({
+      tokenStore: sessionTokenStore(sessionStorage),
+      promptToken: async () => null,
+      fetchImpl: async () =>
+        json(409, { error: { code: "other_user", message: "Not this one", login: "nightowl" } }),
+    });
+    await expect(
+      client.request("POST", "/v1/accounts/twitch/sign-in/browser-login", {}),
+    ).rejects.toMatchObject({ code: "other_user", login: "nightowl" });
+  });
+
   it("reports a request that got no answer as network_error", async () => {
     const client = createControlPlaneClient({
       tokenStore: sessionTokenStore(sessionStorage),

@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "खाता जोड़ें"
   },
+  "accountAddSettings": {
+    "message": "सेटिंग्स"
+  },
+  "accountAddDefaults": {
+    "message": "डिफ़ॉल्ट सेटिंग्स से शुरू करें"
+  },
+  "accountAddCopy": {
+    "message": "$1 से कॉपी करें"
+  },
+  "accountAddWarning": {
+    "message": "आपका यहाँ पहले से एक $1 खाता है। $1 के लिए यह देखना संभव है कि आपके खाते एक ही कनेक्शन से फ़ार्म करते हैं, और उनके खिलाफ़ कार्रवाई करना भी संभव है। Lurkloot इसे छिपाने के लिए कुछ नहीं करता।"
+  },
+  "accountAlreadyHere": {
+    "message": "$1 पहले से यहाँ है।"
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "कोई अलग खाता जोड़ने के लिए, किसी निजी ब्राउज़र विंडो से साइन इन करें।"
+  },
+  "accountAdded": {
+    "message": "$1 खाता जोड़ा गया।"
+  },
   "accountNeedsYou": {
     "message": "एक और खाते को आपकी ज़रूरत है"
+  },
+  "accountsPauseAll": {
+    "message": "सभी रोकें"
+  },
+  "accountsResumeAll": {
+    "message": "सभी फिर शुरू करें"
+  },
+  "accountsSomeFailed": {
+    "message": "बदलाव नहीं हो सका: $1। फिर से कोशिश करें।"
+  },
+  "accountViewDrops": {
+    "message": "ड्रॉप्स देखें"
+  },
+  "accountSettingsAction": {
+    "message": "खाते की सेटिंग्स"
+  },
+  "accountRemove": {
+    "message": "हटाएँ"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 खाता उसके साइन इन, सेटिंग्स और फ़ार्मिंग इतिहास के साथ Lurkloot से हटा दिया जाएगा। यह वापस नहीं लिया जा सकता।"
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 खाता हटा दिया गया और Lurkloot से साइन आउट हो गया है, लेकिन उसका कुछ डेटा नहीं हटाया जा सका। Lurkloot का लॉग बताता है कि क्या बचा है।"
+  },
+  "accountRejectedDetail": {
+    "message": "$1 के लिए अब यह साइन इन मान्य नहीं है, इसलिए यह खाता फ़ार्म करना बंद कर चुका है। इसकी सेटिंग्स और इतिहास सुरक्षित रखे गए हैं।"
+  },
+  "accountRepeatsDetail": {
+    "message": "यह $1 वाला ही उपयोगकर्ता है, इसलिए यह खाता फ़ार्म नहीं करेगा। आप इसे हटा सकते हैं।"
+  },
+  "accountOtherUser": {
+    "message": "आपने $1 के रूप में साइन इन किया है, जो यह खाता नहीं है। कुछ नहीं बदला गया।"
+  },
+  "accountOtherUserUnnamed": {
+    "message": "आपने किसी और के रूप में साइन इन किया है, इस खाते के रूप में नहीं। कुछ नहीं बदला गया।"
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot जाँच नहीं कर सका कि किसने साइन इन किया है, इसलिए कुछ नहीं बदला गया। फिर से कोशिश करें।"
   },
   "appAccountsIntro": {
     "message": "Lurkloot को Twitch और Kick में साइन इन कराएँ। आपका साइन इन उस मशीन पर, जहाँ Lurkloot चलता है, Lurkloot के अपने निजी स्टोर में सेव रहता है। यह पेज कभी कोई टोकन न दिखाता है, न रखता है।"
   },
-  "appAccountSignedIn": {
-    "message": "साइन इन है"
-  },
-  "appAccountChecking": {
-    "message": "जाँच हो रही है…"
-  },
   "appAccountSignedOut": {
     "message": "साइन इन नहीं है"
   },
-  "appAccountRejected": {
-    "message": "साइन इन अब मान्य नहीं है"
-  },
   "appAccountUnavailable": {
     "message": "अभी जाँच नहीं हो सकती"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot द्वारा सेव किया गया"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "एनवायरनमेंट वेरिएबल से"
   },
   "appAccountEnvironmentNote": {
     "message": "एक SA_* एनवायरनमेंट वेरिएबल अब भी यह साइन इन दे रहा है, इसलिए आप यहाँ साइन इन या साइन आउट कुछ भी करें, Lurkloot उसी का उपयोग करता रहेगा। वेरिएबल हटाकर Lurkloot को रीस्टार्ट करें, तब इस पेज का साइन इन उपयोग होगा।"

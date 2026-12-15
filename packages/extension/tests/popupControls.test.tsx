@@ -53,6 +53,26 @@ describe("Segmented", () => {
     expect(onChange).toHaveBeenCalledWith("drops");
   });
 
+  it("keeps its choice in sight when it is disabled", () => {
+    const onChange = vi.fn();
+    const container = mount(
+      <Segmented
+        label="Show"
+        value="all"
+        options={options}
+        onChange={onChange}
+        disabled
+        itemAttribute="data-facet"
+      />,
+    );
+    const item = (value: string) =>
+      container.querySelector<HTMLButtonElement>(`[data-facet="${value}"]`)!;
+    expect(item("all").getAttribute("aria-pressed")).toBe("true");
+    expect(item("drops").disabled).toBe(true);
+    act(() => item("drops").click());
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("never un-presses the only pressed option", () => {
     const onChange = vi.fn();
     const container = mount(

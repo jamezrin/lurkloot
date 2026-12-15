@@ -2,7 +2,7 @@
 
 The full-window app UI for `lurkloot serve`: the extension popup's own views
 (Queue, Completed, Games, Watchlist, Activity, Settings) in a window-sized
-frame, plus an Accounts view for signing in, all over the CLI's HTTP control
+frame, plus an Accounts page for signing in and for managing each account, all over the CLI's HTTP control
 plane. A header across the window holds what is being farmed and the farming
 switch. The sidebar starts with the account shown, whose menu lists all accounts with
 their status and opens Accounts. The sidebar collapses to icons and
@@ -25,14 +25,17 @@ Every request goes to the same origin, under `/v1`
   every five seconds, as the popup does. Start and stop farming is the status
   strip's switch (`setAutomation`). Settings changes are saved to the CLI's
   `config.json`.
-- `/v1/accounts/<id>/sign-in/...` for the account shown, `/v1/accounts/sign-in/...`
-  for a platform with none, and `/v1/accounts/<id>/logout`: Twitch browser
+- `/v1/accounts/<id>/sign-in/...` for an account, `/v1/accounts/sign-in/...`
+  to add one, `DELETE /v1/accounts/<id>`, `pause-all`, `resume-all` and `/v1/accounts/<id>/logout`: Twitch browser
   sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
   the Kick phone app), import of the extension's credentials file, sign-out.
 
 A platform can have several accounts, and the app shows one of them at a time. It
 remembers the one viewed last, on this client only; serve farms them all whichever
-it is. Nothing in the app offers a second account of a platform yet.
+it is. **Add account** on the Accounts page takes the platform and the settings to
+start with, the defaults or a copy of another account's, and then shows the ways
+to sign in. The account it adds becomes the one shown, unless another was picked
+meanwhile.
 
 The Settings page has a switch between the account shown and All accounts. It
 opens on the account, a search covers both, and Reset settings acts on the one

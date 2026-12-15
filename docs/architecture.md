@@ -2812,16 +2812,23 @@ and of the platform switch, since picking an account picks its platform. Closed,
 shown with its platform and status, and an amber mark says that another account needs the user. Its menu
 groups all accounts by platform; only they scroll, so **Add account** and **Manage accounts** stay in
 reach. Adding opens `view` first and then tells the host (`onAdd`). With no entries the button itself does
-that. A host leaves the signed-out stand-in of a platform with no account out of `entries`, so it is never
+that. `onSelect` answers whether there is anything to show of the account; if not, as for one that repeats
+another, the frame opens `view`. A host leaves the signed-out stand-in of a platform with no account out of `entries`, so it is never
 shown as an account.
 
 `accountEntry` (`accountStatus.ts`) turns an `AccountView` of `GET /v1/accounts` into an entry. The status
 comes from `automationPresentation`, the status strip's own mapping, shortened, so the two cannot
 disagree. An account that repeats another is told apart first, because it has no engine. `needsUser` is for
 what only the user can end: a refused sign-in, a critical failure, a repeated account. An account the user
-turned off waits for nobody, unless it repeats another. The Accounts page still shows the sign-in alone
-(`accountStatusDisplay`). `tests/accountStatus.test.ts` and `packages/app-ui/tests/switcher.test.tsx`
-guard these.
+turned off waits for nobody, unless it repeats another. The engine never checks the sign-in of an account
+that is off, so `signInStatus` goes by the saved sign-in where the last check is older than it.
+`accountActivity` says what an account is doing in a sentence. `tests/accountStatus.test.ts` and
+`packages/app-ui/tests/switcher.test.tsx` guard these.
+
+A host's own view gets a `PopupHostViewFrame` when it renders: `openView` goes to the drops or the settings,
+and `accountsChanged` reads a fresh snapshot together with its settings. The popup keeps the settings it
+holds through an ordinary poll, so without it the header's play and pause would still show what a page
+of the host has changed.
 
 The user can keep the platform switch as well, under the account switcher: General → Appearance offers
 **Show the Twitch and Kick switch** only in a frame with `accounts`. It is a UI preference
@@ -2949,10 +2956,10 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends each
-`RuntimeMessage` through the account router, and the Accounts view (`src/accounts.tsx`) polls
-`GET /v1/accounts` and drives the sign-in routes. The app itself polls that list too, every five
-seconds and after a change of what an account is doing, for the switcher: a snapshot says nothing of the
-accounts that are not shown. On a 401 `unauthorized` the client asks the user to
+`RuntimeMessage` through the account router, and the Accounts page (`src/accounts/`) drives the routes of each
+account. The app polls `GET /v1/accounts` every five seconds and after a change of what an account is
+doing, since a snapshot says nothing of the accounts that are not shown. The switcher and the Accounts
+page both show that one list (`latest` and `subscribe` of `src/auth.ts`). On a 401 `unauthorized` the client asks the user to
 sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
 `src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
 one) or the access token (recorded for every browser); with a password chosen it asks for that;
@@ -2967,9 +2974,28 @@ switching to a password by setting one and to the token after a warning; changin
 signing this browser out. In the desktop app's window (`DESKTOP_HOST_PROPERTY`), let in by its launch
 token, the group is not shown and the prompt asks for the token alone (`tokenOnly`), as before. Typed errors become
 `ControlPlaneError`s; the app shows a refused settings change with its `paths`, and a lost
-connection as one warning rather than per request. An account card shows either the ways to sign in
-or the sign-in it holds with **Sign out**, by `credential.source` (the local store) and not by auth
-health alone, which is stale for a platform that is off: the engine only probes the ones that are on. The adapter keeps UI-only preferences in
+connection as one warning rather than per request. The Accounts page has a row for each account. What is done there goes to the
+id of the row, whichever account the app shows, and never to another account after a 404: the row is gone
+with the next list, and nothing is said. One row is open at a time, kept by id, so a question or a
+half-done sign-in is never put to the account that takes its place in the list. A sign-in is asked for by
+`credential.source` (the local store) and not by auth health alone, which is stale for an account that is
+off. For the same reason the refusal of a sign-in that was replaced on the page stops counting until a later
+check (`accountSeen`). What can end after the page was closed is kept by `src/auth.ts`, not by the page:
+**Pause all** and **Resume all** with the accounts they could not change (`switchedAll`), the removed
+accounts with data left behind (`leftovers`), and the device logins started or cancelled here, which a
+list asked for before that does not undo. A failure stays until it is dismissed or no longer holds. **Add account**
+(`AddAccount`) chooses a platform and the settings to start with, and then shows the same ways to sign in
+(`SignInMethods`), with the choice disabled so that what is sent is what is shown. It opens by itself when
+there is no account at all, when nobody is signed in to the platform on screen, and for a device login
+that still waits. Each opened form is told from the next: an answer closes or changes only the form it was
+sent from, and one that comes after it was closed is told of on the row of its account, without moving the
+user to it. An added account is shown, and its row opened, unless the user picked another one meanwhile.
+While a code waits for approval the form shows nothing but that code, and it closes only once serve has
+answered the cancel, as the code could be approved otherwise with the form gone. serve does not say which
+settings a login was started with, so one this form did not start leads back to the first step when it ends
+without an account. `useDeviceLogin` follows a login for the form and for the rows: its end may come from a
+poll, from the list or from a cancel that was too late, and is told once.
+`packages/app-ui/tests/accounts.test.tsx`, `addAccount.test.tsx` and `auth.test.ts` guard this. The adapter keeps UI-only preferences in
 browser `localStorage` or the selected runtime store and takes `languageOverride` out of every settings save, putting it back on every
 snapshot. The pasted Twitch address lives only in an uncontrolled input that is cleared before the
 request is sent. The app never stores or shows a token. In development Vite proxies `/v1` to a
@@ -3072,8 +3098,8 @@ when serve cannot be reached, and `tickNow` also when neither account runs. With
 platforms off. Messages use the account list last read
 (`knownAccounts` in `src/auth.ts`). It is read again after a 404 `unknown_account` to a message that
 may follow the platform, followed by one retry, after an `account_unavailable` that can mean the
-account now repeats another one, and whenever the Accounts view polls it or a sign-in
-or sign-out ends. `tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps the fixture
+account now repeats another one, and whenever the app polls it or something
+changes on the Accounts page. `tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps the fixture
 refusing what serve refuses.
 
 `serve` hosts the built bundle itself (#980). The CLI build (`pnpm build:cli`) builds the app UI

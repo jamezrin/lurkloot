@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "Konto hinzufügen"
   },
+  "accountAddSettings": {
+    "message": "Einstellungen"
+  },
+  "accountAddDefaults": {
+    "message": "Mit den Standardeinstellungen beginnen"
+  },
+  "accountAddCopy": {
+    "message": "Von $1 kopieren"
+  },
+  "accountAddWarning": {
+    "message": "Du hast hier schon ein $1-Konto. $1 kann sehen, dass deine Konten von derselben Verbindung aus farmen, und könnte gegen sie vorgehen. Lurkloot tut nichts, um das zu verbergen."
+  },
+  "accountAlreadyHere": {
+    "message": "$1 ist schon hier."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Um ein anderes Konto hinzuzufügen, melde dich in einem privaten Browserfenster an."
+  },
+  "accountAdded": {
+    "message": "Konto $1 wurde hinzugefügt."
+  },
   "accountNeedsYou": {
     "message": "Ein anderes Konto braucht dich"
+  },
+  "accountsPauseAll": {
+    "message": "Alle pausieren"
+  },
+  "accountsResumeAll": {
+    "message": "Alle fortsetzen"
+  },
+  "accountsSomeFailed": {
+    "message": "Konnte nicht geändert werden: $1. Versuch es noch einmal."
+  },
+  "accountViewDrops": {
+    "message": "Drops anzeigen"
+  },
+  "accountSettingsAction": {
+    "message": "Kontoeinstellungen"
+  },
+  "accountRemove": {
+    "message": "Entfernen"
+  },
+  "accountRemoveConfirm": {
+    "message": "Konto $1 wird mit Anmeldung, Einstellungen und Farm-Verlauf aus Lurkloot entfernt. Das lässt sich nicht rückgängig machen."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Konto $1 wurde entfernt und ist in Lurkloot abgemeldet, aber einige seiner Daten konnten nicht gelöscht werden. Das Protokoll von Lurkloot zeigt, was übrig ist."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 akzeptiert diese Anmeldung nicht mehr, daher farmt dieses Konto nicht mehr. Einstellungen und Verlauf bleiben erhalten."
+  },
+  "accountRepeatsDetail": {
+    "message": "Das ist derselbe Nutzer wie $1, daher farmt dieses Konto nicht. Du kannst es entfernen."
+  },
+  "accountOtherUser": {
+    "message": "Du hast dich als $1 angemeldet, nicht mit diesem Konto. Es wurde nichts geändert."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Du hast dich als jemand anderes angemeldet, nicht mit diesem Konto. Es wurde nichts geändert."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot konnte nicht prüfen, wer sich angemeldet hat, daher wurde nichts geändert. Versuch es noch einmal."
   },
   "appAccountsIntro": {
     "message": "Melde Lurkloot bei Twitch und Kick an. Deine Anmeldung wird im eigenen privaten Speicher von Lurkloot auf dem Rechner gespeichert, auf dem es läuft. Diese Seite zeigt nie ein Token an und speichert keines."
   },
-  "appAccountSignedIn": {
-    "message": "Angemeldet"
-  },
-  "appAccountChecking": {
-    "message": "Wird geprüft…"
-  },
   "appAccountSignedOut": {
     "message": "Nicht angemeldet"
   },
-  "appAccountRejected": {
-    "message": "Anmeldung nicht mehr gültig"
-  },
   "appAccountUnavailable": {
     "message": "Gerade nicht prüfbar"
-  },
-  "appAccountSourceStored": {
-    "message": "Von Lurkloot gespeichert"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Aus einer Umgebungsvariable"
   },
   "appAccountEnvironmentNote": {
     "message": "Eine SA_*-Umgebungsvariable liefert diese Anmeldung weiterhin, daher nutzt Lurkloot sie unabhängig davon, was du hier an- oder abmeldest. Entferne die Variable und starte Lurkloot neu, um die Anmeldung dieser Seite zu verwenden."

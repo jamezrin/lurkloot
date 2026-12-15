@@ -35,6 +35,7 @@ import type {
   PlatformAuthHealthView,
   RemoveAccountAnswer,
   SignInAnswer,
+  WebLoginStatus,
 } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import {
@@ -112,6 +113,9 @@ interface FixtureAccount extends OwnSettings {
   signedIn: boolean;
   // The platform refuses its sign-in.
   rejected: boolean;
+  // Just added: the platform was not asked about its sign-in yet. It is once the
+  // account was listed.
+  unchecked?: boolean;
   // Nobody signed in to the platform yet.
   placeholder: boolean;
   // Its engine could not start.
@@ -267,8 +271,14 @@ function error(
 
 const unknownAccount = () => error(404, "unknown_account", "There is no such account");
 
-function authHealthOf({ signedIn, rejected, login }: FixtureAccount): PlatformAuthHealth {
+function authHealthOf({
+  signedIn,
+  rejected,
+  unchecked,
+  login,
+}: FixtureAccount): PlatformAuthHealth {
   if (!signedIn) return { status: "missing_credentials", reasonCode: "credentials_missing" };
+  if (unchecked) return { status: "checking" };
   const checkedAt = new Date().toISOString();
   return rejected
     ? { status: "invalid_credentials", checkedAt, reasonCode: "credentials_rejected" }
@@ -520,6 +530,7 @@ async function listAccounts(): Promise<AccountsAnswer> {
   for (const account of listed) {
     account.login ??= account.lateLogin;
     account.lateLogin = undefined;
+    account.unchecked = false;
   }
   return {
     version: demo.version,
@@ -586,7 +597,7 @@ function signIn(target: Target, token: string | undefined): Answer {
       account.block = structuredClone(copied.block);
     }
     account.block = { ...account.block, enabled: true };
-    record(account, { login, lateLogin });
+    record(account, { login, lateLogin, unchecked: true });
   }
   return ok<SignInAnswer>({
     platform,
@@ -784,6 +795,9 @@ export async function handleFixtureRequest(
   body: unknown,
   authorization?: string,
 ): Promise<Answer> {
+  // Read before the app is let in. The fixture has no password of the page's own.
+  if (method === "GET" && url === "/v1/login")
+    return ok<WebLoginStatus>({ available: false, method: null, signedIn: false });
   const token = process.env.LURKLOOT_FIXTURE_TOKEN;
   if (token && authorization !== `Bearer ${token}`)
     return error(401, "unauthorized", "A valid bearer token is required");

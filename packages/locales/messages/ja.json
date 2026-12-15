@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "アカウントを追加"
   },
+  "accountAddSettings": {
+    "message": "設定"
+  },
+  "accountAddDefaults": {
+    "message": "初期設定で始める"
+  },
+  "accountAddCopy": {
+    "message": "$1 からコピー"
+  },
+  "accountAddWarning": {
+    "message": "ここには既に $1 のアカウントがあります。$1 は、あなたのアカウントが同じ接続からファームしていることを見ることができ、それらに対して措置を取る可能性があります。Lurkloot はそれを隠すために何もしません。"
+  },
+  "accountAlreadyHere": {
+    "message": "$1 はすでに追加されています。"
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "別のアカウントを追加するには、プライベートブラウジングのウィンドウからサインインしてください。"
+  },
+  "accountAdded": {
+    "message": "$1 を追加しました。"
+  },
   "accountNeedsYou": {
     "message": "別のアカウントが対応を待っています"
+  },
+  "accountsPauseAll": {
+    "message": "すべて一時停止"
+  },
+  "accountsResumeAll": {
+    "message": "すべて再開"
+  },
+  "accountsSomeFailed": {
+    "message": "変更できませんでした: $1。もう一度お試しください。"
+  },
+  "accountViewDrops": {
+    "message": "Drops を表示"
+  },
+  "accountSettingsAction": {
+    "message": "アカウントの設定"
+  },
+  "accountRemove": {
+    "message": "削除"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 のアカウントを、サインイン、設定、ファームの履歴とともに Lurkloot から削除します。この操作は元に戻せません。"
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 は削除され、Lurkloot からサインアウトしましたが、一部のデータは削除できませんでした。残っているものは Lurkloot のログに表示されます。"
+  },
+  "accountRejectedDetail": {
+    "message": "$1 がこのサインインをもう受け付けないため、このアカウントはファームを停止しました。設定と履歴は保持されます。"
+  },
+  "accountRepeatsDetail": {
+    "message": "$1 と同じユーザーのため、このアカウントはファームしません。削除できます。"
+  },
+  "accountOtherUser": {
+    "message": "$1 としてサインインしました。このアカウントではありません。何も変更されていません。"
+  },
+  "accountOtherUserUnnamed": {
+    "message": "別の人としてサインインしました。このアカウントではありません。何も変更されていません。"
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot はサインインした人を確認できなかったため、何も変更されていません。もう一度お試しください。"
   },
   "appAccountsIntro": {
     "message": "Lurkloot を Twitch と Kick にサインインさせます。サインイン情報は、Lurkloot を実行しているマシン上の Lurkloot 専用ストアに保存されます。このページがトークンを表示したり保存したりすることはありません。"
   },
-  "appAccountSignedIn": {
-    "message": "サインイン済み"
-  },
-  "appAccountChecking": {
-    "message": "確認中…"
-  },
   "appAccountSignedOut": {
     "message": "サインインしていません"
   },
-  "appAccountRejected": {
-    "message": "サインインが無効になりました"
-  },
   "appAccountUnavailable": {
     "message": "今は確認できません"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot が保存"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "環境変数から"
   },
   "appAccountEnvironmentNote": {
     "message": "SA_* 環境変数がこのサインインを提供し続けているため、ここでサインインやサインアウトをしても Lurkloot は引き続きそれを使用します。変数を削除して Lurkloot を再起動すると、このページのサインインが使われます。"

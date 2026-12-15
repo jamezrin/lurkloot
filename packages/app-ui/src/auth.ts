@@ -1,13 +1,19 @@
 import type {
   AccountsAnswer,
   AccountView,
+  AddAccountOptions,
   BrowserLoginLink,
   DeviceLoginAnswer,
   DeviceLoginView,
   LogoutAnswer,
+  MessageAnswer,
+  PauseAllAnswer,
+  RemoveAccountAnswer,
   SignInAnswer,
 } from "@lurkloot/shared/controlPlane";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
+import { isRecord } from "@lurkloot/shared/records";
 import type { ControlPlaneClient } from "./api";
 
 // The account list and the sign-in routes of `lurkloot serve` (#978), typed by
@@ -22,33 +28,145 @@ export function isDeviceLoginFinished(login: DeviceLoginView | null | undefined)
 export interface SignInTarget {
   platform: Platform;
   accountId?: string;
+  // How the account starts that is added. An account takes none.
+  options?: AddAccountOptions;
 }
+
+const accountPath = (accountId: string) => `/v1/accounts/${encodeURIComponent(accountId)}`;
 
 function signInPath({ platform, accountId }: SignInTarget, method: string): string {
   return accountId === undefined
     ? `/v1/accounts/sign-in/${platform}/${method}`
-    : `/v1/accounts/${encodeURIComponent(accountId)}/sign-in/${method}`;
+    : `${accountPath(accountId)}/sign-in/${method}`;
+}
+
+const optionsOf = ({ options }: SignInTarget) => (options ? { options } : {});
+
+const targetKey = ({ platform, accountId }: SignInTarget) => accountId ?? `add:${platform}`;
+
+/** The list with another device login for `key`. */
+function withDeviceLogin(
+  list: AccountsAnswer,
+  key: string,
+  login: DeviceLoginView | null,
+): AccountsAnswer {
+  const platform = key.startsWith("add:") ? (key.slice("add:".length) as Platform) : undefined;
+  return platform
+    ? { ...list, deviceLogins: { ...list.deviceLogins, [platform]: login } }
+    : {
+        ...list,
+        accounts: list.accounts.map((account) =>
+          account.id === key ? { ...account, deviceLogin: login } : account,
+        ),
+      };
+}
+
+/** The last Pause all or Resume all: under way, or what it could not do. */
+export interface SwitchedAll {
+  enabled: boolean;
+  busy: boolean;
+  // The ids of the accounts it could not change, as long as the list agrees.
+  failed: readonly string[];
+  // Why serve did not do it at all.
+  error?: unknown;
 }
 
 const NO_ACCOUNTS: readonly AccountView[] = [];
+const NO_DEVICE_LOGINS: AccountsAnswer["deviceLogins"] = { twitch: null, kick: null };
 
 export function createAuthApi(client: ControlPlaneClient) {
   // The newest list read, by whoever asked. An answer overtaken by that of a
   // later request does not count.
-  let known: readonly AccountView[] | undefined;
+  let known: AccountsAnswer | undefined;
   let requested = 0;
   let newest = 0;
+  // Device logins started or cancelled here. `asOf` is the last list asked for
+  // before that was answered: it, and any older one, may still say otherwise.
+  // `sent` orders them, as a start may be answered after the cancel that followed.
+  const deviceLogins = new Map<
+    string,
+    { login: DeviceLoginView | null; asOf: number; sent: number }
+  >();
+  let changesSent = 0;
+  let changesOpen = 0;
   const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of [...listeners]) listener();
+  };
+  // Both outlive the page that asked, which may be closed by the time of the
+  // answer.
+  let switched: SwitchedAll | undefined;
+  let switching: Promise<void> | undefined;
+  let leftovers = NO_ACCOUNTS;
 
   const accounts = async (): Promise<AccountsAnswer> => {
     const request = ++requested;
-    const answer = await client.request<AccountsAnswer>("GET", "/v1/accounts");
+    let answer = await client.request<AccountsAnswer>("GET", "/v1/accounts");
+    for (const [key, { login, asOf }] of deviceLogins)
+      if (request <= asOf) answer = withDeviceLogin(answer, key, login);
     if (request > newest) {
       newest = request;
-      known = answer.accounts;
-      for (const listener of [...listeners]) listener();
+      known = answer;
+      // No older list counts from here on, and no older change is to come.
+      if (changesOpen === 0)
+        for (const [key, { asOf }] of deviceLogins) if (asOf < request) deviceLogins.delete(key);
+      dropSwitched(answer.accounts);
+      notify();
+    }
+    // For one that was overtaken, the newer list.
+    return known ?? answer;
+  };
+
+  // Leaves only the accounts that are still not as they were to be. The list says
+  // so whoever changed them, and in whatever order the answers came.
+  const dropSwitched = (listed: readonly AccountView[]): void => {
+    if (!switched || switched.busy || switched.failed.length === 0) return;
+    const { enabled } = switched;
+    const failed = switched.failed.filter((id) =>
+      listed.some((account) => account.id === id && account.enabled !== enabled),
+    );
+    if (failed.length < switched.failed.length)
+      switched = failed.length > 0 ? { ...switched, failed } : undefined;
+  };
+
+  const changedDeviceLogin = async <Answer extends DeviceLoginAnswer>(
+    target: SignInTarget,
+    answering: Promise<Answer>,
+  ): Promise<Answer> => {
+    const sent = ++changesSent;
+    changesOpen += 1;
+    const answer = await answering.finally(() => (changesOpen -= 1));
+    const key = targetKey(target);
+    if (sent < (deviceLogins.get(key)?.sent ?? 0)) return answer;
+    deviceLogins.set(key, { login: answer.deviceLogin, asOf: requested, sent });
+    if (known) {
+      known = withDeviceLogin(known, key, answer.deviceLogin);
+      notify();
     }
     return answer;
+  };
+
+  const runSwitchAll = async (enabled: boolean): Promise<void> => {
+    let failed: readonly string[] = [];
+    let problem: { error?: unknown } = {};
+    try {
+      ({ failed } = await client.request<PauseAllAnswer>(
+        "POST",
+        `/v1/accounts/${enabled ? "resume" : "pause"}-all`,
+        {},
+      ));
+    } catch (error) {
+      problem = { error };
+    }
+    // Before it counts as done, or what is on screen is still of before.
+    const listed = await accounts().catch(() => undefined);
+    switching = undefined;
+    switched =
+      failed.length > 0 || "error" in problem
+        ? { enabled, busy: false, failed, ...problem }
+        : undefined;
+    if (listed) dropSwitched(listed.accounts);
+    notify();
   };
 
   return {
@@ -56,10 +174,12 @@ export function createAuthApi(client: ControlPlaneClient) {
     // The accounts of the newest list, which is read only when there is none
     // yet, or with `reread`.
     knownAccounts: async (reread = false): Promise<readonly AccountView[]> =>
-      (!reread && known) || (await accounts()).accounts,
+      (reread || !known ? await accounts() : known).accounts,
     // The same list without asking for one: empty when none was read yet.
-    latest: (): readonly AccountView[] => known ?? NO_ACCOUNTS,
-    // Called after each newer list.
+    latest: (): readonly AccountView[] => known?.accounts ?? NO_ACCOUNTS,
+    // The sign-ins under way that add an account, as of the same list.
+    latestDeviceLogins: () => known?.deviceLogins ?? NO_DEVICE_LOGINS,
+    // Called after each newer list, and when any of what is below changes.
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -67,27 +187,82 @@ export function createAuthApi(client: ControlPlaneClient) {
     browserLoginLink: () =>
       client.request<BrowserLoginLink>("GET", "/v1/accounts/sign-in/twitch/browser-login"),
     completeBrowserLogin: (target: SignInTarget, address: string) =>
-      client.request<SignInAnswer>("POST", signInPath(target, "browser-login"), { address }),
+      client.request<SignInAnswer>("POST", signInPath(target, "browser-login"), {
+        address,
+        ...optionsOf(target),
+      }),
     // `file` is the parsed content of the extension's credentials file. Only
     // this platform's sign-in is taken from it.
     importCredentials: (target: SignInTarget, file: unknown) =>
-      client.request<SignInAnswer>("POST", signInPath(target, "import"), file),
-    startDeviceLogin: (target: SignInTarget) =>
-      client.request<DeviceLoginAnswer<DeviceLoginView>>(
+      client.request<SignInAnswer>(
         "POST",
-        signInPath(target, "device-login"),
-        {},
+        signInPath(target, "import"),
+        // The options go in the file's own object.
+        target.options && isRecord(file) ? { ...file, ...optionsOf(target) } : file,
+      ),
+    startDeviceLogin: (target: SignInTarget) =>
+      changedDeviceLogin(
+        target,
+        client.request<DeviceLoginAnswer<DeviceLoginView>>(
+          "POST",
+          signInPath(target, "device-login"),
+          optionsOf(target),
+        ),
       ),
     deviceLogin: (target: SignInTarget) =>
       client.request<DeviceLoginAnswer>("GET", signInPath(target, "device-login")),
     cancelDeviceLogin: (target: SignInTarget) =>
-      client.request<DeviceLoginAnswer>("DELETE", signInPath(target, "device-login")),
-    logout: (accountId: string) =>
-      client.request<LogoutAnswer>(
-        "POST",
-        `/v1/accounts/${encodeURIComponent(accountId)}/logout`,
-        {},
+      changedDeviceLogin(
+        target,
+        client.request<DeviceLoginAnswer>("DELETE", signInPath(target, "device-login")),
       ),
+    logout: (accountId: string) =>
+      client.request<LogoutAnswer>("POST", `${accountPath(accountId)}/logout`, {}),
+    // With all that Lurkloot has of the account.
+    remove: async (accountId: string): Promise<RemoveAccountAnswer> => {
+      // The answer has no name, and the next list no account.
+      const account = known?.accounts.find(({ id }) => id === accountId);
+      const answer = await client.request<RemoveAccountAnswer>("DELETE", accountPath(accountId));
+      if (answer.incomplete && account) {
+        leftovers = [...leftovers, account];
+        notify();
+      }
+      return answer;
+    },
+    // The removed accounts that serve could not delete everything of.
+    leftovers: () => leftovers,
+    dismissLeftovers: (): void => {
+      leftovers = NO_ACCOUNTS;
+      notify();
+    },
+    // Whether one account farms, whichever is on screen.
+    setEnabled: async (
+      { id, platform }: Pick<AccountView, "id" | "platform">,
+      enabled: boolean,
+    ): Promise<void> => {
+      await client.request<MessageAnswer<unknown>>("POST", `${accountPath(id)}/messages`, {
+        type: "setAutomation",
+        platform,
+        enabled,
+      } satisfies RuntimeMessage);
+    },
+    // Pause all, or Resume all. serve switches the accounts one after another, so
+    // this can take minutes. Until then a second call sends nothing. It never
+    // fails: `switchedAll` says what went wrong.
+    switchAll: (enabled: boolean): Promise<void> => {
+      if (switching) return switching;
+      switched = { enabled, busy: true, failed: [] };
+      switching = runSwitchAll(enabled);
+      notify();
+      return switching;
+    },
+    // Undefined once everything was changed, or it was dismissed.
+    switchedAll: (): SwitchedAll | undefined => switched,
+    dismissSwitchedAll: (): void => {
+      if (switched?.busy) return;
+      switched = undefined;
+      notify();
+    },
   };
 }
 

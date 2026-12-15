@@ -54,7 +54,8 @@ async function mount(
 ) {
   document.body.innerHTML = '<div id="root"></div>';
   const container = document.getElementById("root")!;
-  const onSelect = vi.fn();
+  // False: the account has nothing to show.
+  const onSelect = vi.fn((_id: string): boolean => true);
   const onAdd = vi.fn();
   const adapter = { ...createDemoPopupAdapter(), getStorage: async () => ({}) };
   const render = async (entries: readonly AccountEntry[] | undefined, selected?: string) => {
@@ -250,6 +251,17 @@ describe("the open switcher", () => {
     await click(row("twitch-2"));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("twitch-2");
     await vi.waitFor(() => expect(menu()).toBeNull());
+  });
+
+  it("opens the page for an account that has nothing to show", async () => {
+    const { onSelect } = await mount([entry("twitch"), entry("twitch-2")], "twitch");
+    await click(switcher());
+    await click(row("twitch-2"));
+    expect(page()).toBeNull();
+    onSelect.mockReturnValue(false);
+    await click(switcher());
+    await click(row("twitch-2"));
+    expect(page()).not.toBeNull();
   });
 
   it("opens the page to manage accounts, or to add one", async () => {

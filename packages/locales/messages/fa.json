@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "افزودن حساب"
   },
+  "accountAddSettings": {
+    "message": "تنظیمات"
+  },
+  "accountAddDefaults": {
+    "message": "با تنظیمات پیش‌فرض شروع کنید"
+  },
+  "accountAddCopy": {
+    "message": "کپی از $1"
+  },
+  "accountAddWarning": {
+    "message": "شما از قبل یک حساب $1 اینجا دارید. $1 می‌تواند ببیند که حساب‌های شما از یک اتصال فارم می‌کنند و ممکن است علیه آن‌ها اقدام کند. Lurkloot کاری برای پنهان کردن آن نمی‌کند."
+  },
+  "accountAlreadyHere": {
+    "message": "حساب $1 از قبل اینجاست."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "برای افزودن حساب دیگر، از یک پنجرهٔ مرور خصوصی وارد شوید."
+  },
+  "accountAdded": {
+    "message": "حساب $1 اضافه شد."
+  },
   "accountNeedsYou": {
     "message": "حساب دیگری به شما نیاز دارد"
+  },
+  "accountsPauseAll": {
+    "message": "توقف همه"
+  },
+  "accountsResumeAll": {
+    "message": "ادامه همه"
+  },
+  "accountsSomeFailed": {
+    "message": "تغییر داده نشد: $1. دوباره امتحان کنید."
+  },
+  "accountViewDrops": {
+    "message": "نمایش دراپ‌ها"
+  },
+  "accountSettingsAction": {
+    "message": "تنظیمات حساب"
+  },
+  "accountRemove": {
+    "message": "حذف"
+  },
+  "accountRemoveConfirm": {
+    "message": "حساب $1 همراه با ورود، تنظیمات و سابقهٔ فارمش از Lurkloot حذف می‌شود. این کار قابل برگشت نیست."
+  },
+  "accountRemoveIncomplete": {
+    "message": "حساب $1 حذف شد و از Lurkloot خارج شد، اما برخی از داده‌هایش حذف نشد. گزارش Lurkloot نشان می‌دهد چه چیزی باقی مانده است."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 دیگر این ورود را نمی‌پذیرد، بنابراین این حساب دیگر فارم نمی‌کند. تنظیمات و سابقهٔ آن نگه داشته می‌شود."
+  },
+  "accountRepeatsDetail": {
+    "message": "این همان کاربر $1 است، پس این حساب فارم نمی‌کند. می‌توانید آن را حذف کنید."
+  },
+  "accountOtherUser": {
+    "message": "با نام $1 وارد شده‌اید، نه با این حساب. چیزی تغییر نکرد."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "با شخص دیگری وارد شده‌اید، نه با این حساب. چیزی تغییر نکرد."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot نتوانست بررسی کند چه کسی وارد شده است، بنابراین چیزی تغییر نکرد. دوباره امتحان کنید."
   },
   "appAccountsIntro": {
     "message": "Lurkloot را به Twitch و Kick وصل کنید. ورود شما در فضای خصوصی Lurkloot روی رایانه‌ای که آن را اجرا می‌کند ذخیره می‌شود. این صفحه هرگز توکنی را نشان نمی‌دهد یا نگه نمی‌دارد."
   },
-  "appAccountSignedIn": {
-    "message": "واردشده"
-  },
-  "appAccountChecking": {
-    "message": "در حال بررسی…"
-  },
   "appAccountSignedOut": {
     "message": "واردنشده"
   },
-  "appAccountRejected": {
-    "message": "ورود دیگر معتبر نیست"
-  },
   "appAccountUnavailable": {
     "message": "فعلاً نمی‌توان بررسی کرد"
-  },
-  "appAccountSourceStored": {
-    "message": "ذخیره‌شده توسط Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "از متغیر محیطی"
   },
   "appAccountEnvironmentNote": {
     "message": "متغیر محیطی SA_* هنوز این ورود را تأمین می‌کند، پس Lurkloot هر کاری که اینجا ورود یا خروج کنید، همچنان از آن استفاده می‌کند. متغیر را حذف کنید و Lurkloot را دوباره راه‌اندازی کنید تا از ورود این صفحه استفاده شود."

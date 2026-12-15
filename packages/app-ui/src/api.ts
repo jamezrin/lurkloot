@@ -12,13 +12,22 @@ export class ControlPlaneError extends Error {
   readonly status: number;
   readonly code: string;
   readonly paths?: readonly string[];
+  // Who signed in, for "other_user" only.
+  readonly login?: string;
 
-  constructor(status: number, code: string, message: string, paths?: readonly string[]) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    paths?: readonly string[],
+    login?: string,
+  ) {
     super(message);
     this.name = "ControlPlaneError";
     this.status = status;
     this.code = code;
     if (paths) this.paths = paths;
+    if (login) this.login = login;
   }
 }
 
@@ -179,7 +188,11 @@ export async function errorFrom(response: Response): Promise<ControlPlaneError> 
   }
   const error =
     parsed && typeof parsed === "object" && "error" in parsed
-      ? (parsed as { error?: { code?: unknown; message?: unknown; paths?: unknown } }).error
+      ? (
+          parsed as {
+            error?: { code?: unknown; message?: unknown; paths?: unknown; login?: unknown };
+          }
+        ).error
       : undefined;
   const code = typeof error?.code === "string" ? error.code : `http_${response.status}`;
   const message =
@@ -187,5 +200,6 @@ export async function errorFrom(response: Response): Promise<ControlPlaneError> 
   const paths = Array.isArray(error?.paths)
     ? error.paths.filter((path): path is string => typeof path === "string")
     : undefined;
-  return new ControlPlaneError(response.status, code, message, paths);
+  const login = typeof error?.login === "string" ? error.login : undefined;
+  return new ControlPlaneError(response.status, code, message, paths, login);
 }

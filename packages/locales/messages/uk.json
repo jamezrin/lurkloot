@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "Додати обліковий запис"
   },
+  "accountAddSettings": {
+    "message": "Налаштування"
+  },
+  "accountAddDefaults": {
+    "message": "Почати зі стандартних налаштувань"
+  },
+  "accountAddCopy": {
+    "message": "Скопіювати з: $1"
+  },
+  "accountAddWarning": {
+    "message": "У вас тут уже є обліковий запис $1. $1 може бачити, що ваші облікові записи фармлять з одного з'єднання, і може вжити заходів проти них. Lurkloot нічого не робить, щоб це приховати."
+  },
+  "accountAlreadyHere": {
+    "message": "Обліковий запис $1 уже є тут."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Щоб додати інший обліковий запис, увійдіть у приватному вікні браузера."
+  },
+  "accountAdded": {
+    "message": "Обліковий запис $1 додано."
+  },
   "accountNeedsYou": {
     "message": "Іншому обліковому запису потрібна увага"
+  },
+  "accountsPauseAll": {
+    "message": "Призупинити всі"
+  },
+  "accountsResumeAll": {
+    "message": "Відновити всі"
+  },
+  "accountsSomeFailed": {
+    "message": "Не вдалося змінити: $1. Спробуйте ще раз."
+  },
+  "accountViewDrops": {
+    "message": "Переглянути drops"
+  },
+  "accountSettingsAction": {
+    "message": "Налаштування облікового запису"
+  },
+  "accountRemove": {
+    "message": "Видалити"
+  },
+  "accountRemoveConfirm": {
+    "message": "Обліковий запис $1 буде видалено з Lurkloot разом із входом, налаштуваннями та історією фарму. Це не можна скасувати."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Обліковий запис $1 та його вхід видалено з Lurkloot, але частину його даних не вдалося видалити. У журналі Lurkloot видно, що залишилося."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 більше не приймає цей вхід, тож цей обліковий запис припинив фармити. Його налаштування та історія збережені."
+  },
+  "accountRepeatsDetail": {
+    "message": "Це той самий користувач, що й $1, тож цей обліковий запис не фармить. Його можна видалити."
+  },
+  "accountOtherUser": {
+    "message": "Ви увійшли як $1, а не під цим обліковим записом. Нічого не змінено."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Ви увійшли як інша людина, а не під цим обліковим записом. Нічого не змінено."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot не зміг перевірити, хто увійшов, тому нічого не змінено. Спробуйте ще раз."
   },
   "appAccountsIntro": {
     "message": "Увійдіть до Lurkloot у Twitch і Kick. Ваш вхід зберігається в приватному сховищі Lurkloot на комп’ютері, де він працює. Ця сторінка ніколи не показує і не зберігає токени."
   },
-  "appAccountSignedIn": {
-    "message": "Вхід виконано"
-  },
-  "appAccountChecking": {
-    "message": "Перевірка…"
-  },
   "appAccountSignedOut": {
     "message": "Вхід не виконано"
   },
-  "appAccountRejected": {
-    "message": "Вхід більше не дійсний"
-  },
   "appAccountUnavailable": {
     "message": "Зараз не можна перевірити"
-  },
-  "appAccountSourceStored": {
-    "message": "Збережено Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Зі змінної середовища"
   },
   "appAccountEnvironmentNote": {
     "message": "Змінна середовища SA_* досі задає цей вхід, тож Lurkloot продовжує його використовувати, що б ви не робили тут зі входом і виходом. Щоб користуватися входом із цієї сторінки, видаліть змінну й перезапустіть Lurkloot."

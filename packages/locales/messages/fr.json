@@ -2663,32 +2663,77 @@
   "accountAdd": {
     "message": "Ajouter un compte"
   },
+  "accountAddSettings": {
+    "message": "Paramètres"
+  },
+  "accountAddDefaults": {
+    "message": "Commencer avec les paramètres par défaut"
+  },
+  "accountAddCopy": {
+    "message": "Copier depuis $1"
+  },
+  "accountAddWarning": {
+    "message": "Vous avez déjà un compte $1 ici. $1 peut voir que vos comptes farment depuis la même connexion, et pourrait agir contre eux. Lurkloot ne fait rien pour le cacher."
+  },
+  "accountAlreadyHere": {
+    "message": "Le compte $1 est déjà là."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Pour ajouter un autre compte, connectez-vous depuis une fenêtre de navigation privée."
+  },
+  "accountAdded": {
+    "message": "Le compte $1 a été ajouté."
+  },
   "accountNeedsYou": {
     "message": "Un autre compte a besoin de vous"
+  },
+  "accountsPauseAll": {
+    "message": "Tout mettre en pause"
+  },
+  "accountsResumeAll": {
+    "message": "Tout reprendre"
+  },
+  "accountsSomeFailed": {
+    "message": "Impossible de modifier : $1. Réessayez."
+  },
+  "accountViewDrops": {
+    "message": "Voir les drops"
+  },
+  "accountSettingsAction": {
+    "message": "Paramètres du compte"
+  },
+  "accountRemove": {
+    "message": "Retirer"
+  },
+  "accountRemoveConfirm": {
+    "message": "Le compte $1 sera retiré de Lurkloot avec sa connexion, ses paramètres et son historique de farm. Cette action est irréversible."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Le compte $1 a été retiré et déconnecté de Lurkloot, mais certaines de ses données n'ont pas pu être supprimées. Le journal de Lurkloot indique ce qui reste."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 n'accepte plus cette connexion, donc ce compte a cessé de farmer. Ses paramètres et son historique sont conservés."
+  },
+  "accountRepeatsDetail": {
+    "message": "C'est le même utilisateur que $1, donc celui-ci ne farme pas. Vous pouvez le retirer."
+  },
+  "accountOtherUser": {
+    "message": "La connexion s'est faite avec $1, et non avec ce compte. Rien n'a été modifié."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "La connexion s'est faite avec une autre personne, et non avec ce compte. Rien n'a été modifié."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot n'a pas pu vérifier qui s'était connecté, donc rien n'a été modifié. Réessayez."
   },
   "appAccountsIntro": {
     "message": "Connectez Lurkloot à Twitch et Kick. Votre connexion est enregistrée dans le stockage privé de Lurkloot, sur la machine où il tourne. Cette page n’affiche ni ne conserve jamais de jeton."
   },
-  "appAccountSignedIn": {
-    "message": "Connecté"
-  },
-  "appAccountChecking": {
-    "message": "Vérification…"
-  },
   "appAccountSignedOut": {
     "message": "Non connecté"
   },
-  "appAccountRejected": {
-    "message": "La connexion n’est plus valide"
-  },
   "appAccountUnavailable": {
     "message": "Vérification impossible pour le moment"
-  },
-  "appAccountSourceStored": {
-    "message": "Enregistrée par Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Depuis une variable d’environnement"
   },
   "appAccountEnvironmentNote": {
     "message": "Une variable d’environnement SA_* fournit toujours cette connexion : Lurkloot continue de l’utiliser, quoi que vous connectiez ou déconnectiez ici. Supprimez la variable et redémarrez Lurkloot pour utiliser la connexion de cette page."
