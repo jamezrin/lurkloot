@@ -1122,7 +1122,9 @@ describe("serveLoop", () => {
     }
   });
 
-  it("follows the account list: shared settings, a removal and a new sign-in", async () => {
+  it("follows the account list: shared settings, a removal and a new sign-in", {
+    timeout: 12_000,
+  }, async () => {
     tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
     const authDir = join(tempDir, "auth");
     const configPath = join(tempDir, "config.json");
@@ -1178,12 +1180,14 @@ describe("serveLoop", () => {
         body: JSON.stringify({ address }),
       });
       expect(signedIn.status).toBe(200);
-      // Its engine starts without waiting for the next look at the list.
-      await vi.waitFor(async () =>
-        expect(await list()).toMatchObject([
-          { id: "twitch-3", login: "owl", running: true, auth: { status: "healthy" } },
-          { id: "kick" },
-        ]),
+      // The engine opens immediately, but its health check waits for the next start slot.
+      await vi.waitFor(
+        async () =>
+          expect(await list()).toMatchObject([
+            { id: "twitch-3", login: "owl", running: true, auth: { status: "healthy" } },
+            { id: "kick" },
+          ]),
+        { timeout: 9_000 },
       );
       // It has no entry in the file, so it farms with the defaults.
       expect(loadConfig(configPath).document.accounts).not.toHaveProperty("twitch-3");

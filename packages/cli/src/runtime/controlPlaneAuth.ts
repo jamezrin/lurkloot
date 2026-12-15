@@ -135,7 +135,9 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   // Why a sign-in was not saved, as the routes answer it.
   const notSaved = (error: unknown): RequestError =>
     error instanceof SignInRefusedError
-      ? new RequestError(422, "login_rejected", error.message)
+      ? error.reason === "unknown_user"
+        ? new RequestError(503, "upstream_unavailable", error.message)
+        : new RequestError(422, "login_rejected", error.message)
       : storeError(SIGN_IN_NOT_SAVED, error);
 
   const changed = (accountId: string) => {

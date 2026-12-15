@@ -898,44 +898,55 @@ describe("serve: who signed in", () => {
     send(port, "POST", "/v1/accounts/sign-in/kick/import", {
       credentials: { kick: { sessionToken: KICK_TOKEN } },
     });
-  const refusals: Array<[string, IdentifyUser, RegExp]> = [
+  const refusals: Array<[string, IdentifyUser, RegExp, number, string]> = [
     [
       "the platform refuses it",
       async () => {
         throw new SignInRefusedError("rejected", "Kick rejected the sign-in");
       },
       /Kick rejected/,
+      422,
+      "login_rejected",
     ],
-    ["nobody can tell", async () => undefined, /did not say who signed in/],
+    [
+      "nobody can tell",
+      async () => undefined,
+      /did not say who signed in/,
+      503,
+      "upstream_unavailable",
+    ],
   ];
 
-  it.each(refusals)("saves nothing when %s, and says so", async (_name, identify, message) => {
-    signInAccount(dir, "kick", "kick", { kick: { sessionToken: "keep" } }, { userId: "other" });
-    const before = await storedFile();
-    const kick = kickClient([{ token: KICK_TOKEN }]);
-    const { port, handleMessage } = await start({
-      identify,
-      kick: kick.start,
-      sleep: async () => {},
-    });
+  it.each(refusals)(
+    "saves nothing when %s, and says so",
+    async (_name, identify, message, status, code) => {
+      signInAccount(dir, "kick", "kick", { kick: { sessionToken: "keep" } }, { userId: "other" });
+      const before = await storedFile();
+      const kick = kickClient([{ token: KICK_TOKEN }]);
+      const { port, handleMessage } = await start({
+        identify,
+        kick: kick.start,
+        sleep: async () => {},
+      });
 
-    const imported = await importKick(port);
-    expect(imported.status).toBe(422);
-    expect(imported.json).toEqual({
-      error: { code: "login_rejected", message: expect.stringMatching(message) },
-    });
+      const imported = await importKick(port);
+      expect(imported.status).toBe(status);
+      expect(imported.json).toEqual({
+        error: { code, message: expect.stringMatching(message) },
+      });
 
-    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
-    await vi.waitFor(async () =>
-      expect(await deviceLoginOf(port, "kick")).toMatchObject({
-        status: "failed",
-        error: { message: expect.stringMatching(message) },
-      }),
-    );
-    expect(kick.dispose).toHaveBeenCalledOnce();
-    expect(await storedFile()).toBe(before);
-    expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
-  });
+      await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
+      await vi.waitFor(async () =>
+        expect(await deviceLoginOf(port, "kick")).toMatchObject({
+          status: "failed",
+          error: { message: expect.stringMatching(message) },
+        }),
+      );
+      expect(kick.dispose).toHaveBeenCalledOnce();
+      expect(await storedFile()).toBe(before);
+      expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
+    },
+  );
 
   it("ticks the account of that user", async () => {
     signInAccount(dir, "kick", "kick", { kick: { sessionToken: "keep" } }, { userId: "other" });

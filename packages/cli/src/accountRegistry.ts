@@ -165,6 +165,14 @@ export function repeatedAccounts(
   return repeated;
 }
 
+// Whether a check can be about the account's current sign-in.
+export function isOfSignIn(
+  { signedInAt }: Account,
+  { checkedAt }: Pick<CheckedIdentity, "checkedAt">,
+): boolean {
+  return !signedInAt || !(Date.parse(checkedAt) < Date.parse(signedInAt));
+}
+
 // Why a command that was given this id stops.
 export function unknownAccountMessage(id: string, accounts: ReadonlyArray<{ id: string }>): string {
   return accounts.length > 0

@@ -7,6 +7,7 @@ import {
   type AccountsReading,
   type CheckedIdentity,
   describeRepeated,
+  isOfSignIn,
   repeatedAccounts,
 } from "../accountRegistry";
 import { documentOwner, seedAccount } from "../accountSeed";
@@ -130,6 +131,7 @@ interface Entry {
   // be, `ready` once it is open too, has failed or is to go.
   creating: Promise<void>;
   ready: Promise<void>;
+  starting?: Promise<boolean>;
   // Settles once the last engine taken down has stopped, or could not, and the
   // entry has its next one if it may have one. Never rejects.
   stopping: Promise<void>;
@@ -165,6 +167,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
   // Accounts that left the list, until their engine and documents are gone. The
   // id gets no new engine before that.
   const removing = new Map<string, Promise<void>>();
+  // Retain the identity until stop succeeds, even when the id leaves the list.
+  const draining = new Map<Entry, Promise<void>>();
   // Accounts that left the list, whose engine could not stop. It may still hold
   // its transport and documents, so an id that comes back gets this entry again
   // and no new engine.
@@ -205,6 +209,17 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     const { account, gone } = entry;
     const { id, platform } = account;
     const { signal } = gone;
+    const user = userOf(account, entry.user);
+    if (user !== undefined) {
+      for (const [previous, stopped] of draining) {
+        if (
+          previous.account.platform !== platform
+          || userOf(previous.account, previous.user) !== user
+        )
+          continue;
+        await withAbortSignal(stopped, signal);
+      }
+    }
     const removedAt = readRemoval(id);
     await discardRemoved(id, removedAt);
     if (signal.aborted) return;
@@ -261,7 +276,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     entry.ready = withAbortSignal(opening, signal).catch((error: unknown) =>
       fail(entry, signal, error),
     );
-    if (farming) void launch(entry, (engine) => engine.start());
+    if (farming) void startEngine(entry);
     return true;
   }
 
@@ -318,6 +333,13 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     takeDown(entry);
   }
 
+  async function startEngine(entry: Entry): Promise<void> {
+    const started = launch(entry, (engine) => engine.start());
+    entry.starting = started;
+    await started;
+    if (entry.starting === started) entry.starting = undefined;
+  }
+
   // Runs `action` on the entry's engine at its turn. Resolves with whether it
   // ran to its end, and never rejects.
   async function launch(
@@ -356,8 +378,11 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
 
   async function remove(entry: Entry): Promise<void> {
     const { id } = entry.account;
+    const stopped = close(entry);
+    draining.set(entry, stopped);
     try {
-      await close(entry);
+      await stopped;
+      draining.delete(entry);
     } catch (error) {
       entry.phase = "stuck";
       entry.failed = true;
@@ -617,9 +642,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         poll = setInterval(() => {
           reconcile().catch((error: unknown) => logger.error(errorMessage(error), "run"));
         }, REGISTRY_CHECK_MS);
-        await Promise.all(
-          [...entries.values()].map((entry) => launch(entry, (engine) => engine.start())),
-        );
+        await Promise.all([...entries.values()].map(startEngine));
       })()),
     async runOnce() {
       // Those that ran or failed. One that was set aside did neither.
@@ -663,6 +686,12 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       const { engine, gone } = entry;
       if (!engine || gone.signal.aborted) throw new AccountUnavailableError(id);
       const deliver = async (): Promise<unknown> => {
+        // A newly signed-in account already gets a tick in its scheduled slot.
+        if (message.type === "tickNow" && entry.starting) {
+          await entry.starting;
+          gone.signal.throwIfAborted();
+          return engine.controller.handleMessage({ type: "getSnapshot" });
+        }
         // It can go while the message waits for its turn in the hub.
         gone.signal.throwIfAborted();
         // The controller ignores a message that is not its own.
@@ -688,14 +717,6 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
 
 function describeFailure(reading: AccountsReading): string {
   return reading.failure ?? "The list of accounts could not be read";
-}
-
-// Whether a check can be about the account's current sign-in.
-function isOfSignIn(
-  { signedInAt }: Account,
-  { checkedAt }: Pick<CheckedIdentity, "checkedAt">,
-): boolean {
-  return !signedInAt || !(Date.parse(checkedAt) < Date.parse(signedInAt));
 }
 
 // The user id of the account's current sign-in, as far as it is known.

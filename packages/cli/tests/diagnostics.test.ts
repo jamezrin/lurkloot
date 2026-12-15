@@ -58,6 +58,7 @@ beforeEach(async () => {
   statePath = join(dir, "custom-state.json");
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -430,6 +431,7 @@ describe("diagnostics export per account", () => {
   });
 
   it("marks an account that repeats another, until that one is refused", async () => {
+    vi.stubEnv("SA_TWITCH_AUTH_TOKEN", undefined);
     const accounts = [owl, account("twitch-2", "nightowl", "4711"), slug];
     const headings = async () => (await exportWith("json", accounts)).text.match(/^Account: .*$/gm);
     expect(await headings()).toEqual([
@@ -443,6 +445,8 @@ describe("diagnostics export per account", () => {
     await storage.state.save(state);
     await storage.close();
     expect(await headings()).toEqual(["Account: twitch", "Account: twitch-2", "Account: kick"]);
+    accounts[0] = { ...owl, signedInAt: new Date(Date.parse(at) + 1).toISOString() };
+    expect(await headings()).toContain("Account: twitch-2 (repeats twitch)");
   });
 
   it("covers one account with --account and lists the ids for an unknown one", async () => {
