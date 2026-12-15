@@ -101,7 +101,7 @@
       },
       {
         "kind": "improved",
-        "text": "Upgrading the CLI? Mount the whole data folder in Docker. Lurkloot copies existing progress and history per account and backs up the old config before converting it. Older versions can’t read the new sign-in file, so you’ll need to sign in again if you downgrade."
+        "text": "Upgrading the CLI? Mount the whole data folder in Docker. Lurkloot copies existing progress and history per account and backs up the old config before converting it. If you downgrade to 1.x, sign in again. It reads your pre-upgrade local progress and history and can’t see changes saved by 2.0."
       },
       {
         "kind": "improved",

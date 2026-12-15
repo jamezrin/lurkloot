@@ -96,7 +96,7 @@ To drop an account together with its settings and the progress and history store
 lurkloot auth remove twitch
 ```
 
-It refuses an account that an environment variable below signs in.
+The command removes the sign-in first. If it warns that it could not delete settings or stored data, those may remain on disk. It refuses to remove an account signed in through an environment variable.
 
 If you used an older version of the CLI, the files it left in the data folder are not deleted. They can still hold this account's history and user id. The command names the ones it finds, and you can delete them yourself.
 
