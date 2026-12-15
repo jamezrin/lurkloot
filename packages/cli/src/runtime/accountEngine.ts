@@ -135,7 +135,9 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
   // Timers fire into the controller once it exists.
   let dispatchJob: (name: string) => void = () => undefined;
   const jobs = createNodeJobScheduler((name) => dispatchJob(name));
+  const firstTicks = new Set<Platform>();
   const controller = createBackgroundController({
+    startingAccount: (platform) => firstTicks.has(platform),
     // No browser tabs or integrity capture.
     capabilities: CLI_CAPABILITIES,
     // Node's fetch, for the notification channels. Each channel's adapter
@@ -211,6 +213,8 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     },
   });
   const stopExtensionCommits = controller.onCommit(extensionLane.onCommit);
+  // Reconciliation retires the previous watch. Keep that pause in storage so
+  // heartbeat recovery cannot reuse it while discovery selects a new channel.
   const farmingController: FarmingController = {
     ...controller,
     async handleMessage(message) {
@@ -221,13 +225,32 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
       }
       const result = await controller.handleMessage(message);
       if (result && "settings" in result && "state" in result) {
+        const state = disabledReason.outgoing(result.state);
+        const sessions = { ...state.sessions };
+        for (const platform of firstTicks) {
+          const session = sessions[platform];
+          if (
+            result.settings.platform[platform].enabled
+            && session.status === "paused"
+            && (session.reasonCode === "runtime_restart"
+              || session.reasonCode === "platform_disabled")
+          ) {
+            sessions[platform] = {
+              ...session,
+              status: "starting",
+              reasonCode: "no_existing_session",
+              message: "Starting automation",
+            };
+          }
+        }
         return {
           ...result,
           // The environment's fields stay in the process; the list of accounts
           // tells the app which fields the environment sets instead.
           settings: withoutNotificationEnv(result.settings, notificationEnv),
           state: {
-            ...disabledReason.outgoing(result.state),
+            ...state,
+            sessions,
             twitchExtensions: extensionLane.snapshot(),
           },
         };
@@ -349,7 +372,10 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     // cadence may already be due while the first campaign refresh is slow or
     // blocked, and a stop has to work for that entire interval.
     void runJob(WATCH_ALARM_NAME);
-    for (const platform of options.platforms) void runJob(TICK_JOBS[platform]);
+    for (const platform of options.platforms) {
+      firstTicks.add(platform);
+      void runJob(TICK_JOBS[platform]).finally(() => firstTicks.delete(platform));
+    }
   };
 
   return {

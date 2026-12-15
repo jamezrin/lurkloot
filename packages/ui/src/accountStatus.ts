@@ -92,6 +92,7 @@ function farmingStatus(account: AccountView): AccountStatus {
     case "stopping":
       return { labelKey: "pausedStatus", tone: "muted" };
     case "starting":
+      return { labelKey: "automationStarting", tone: "muted" };
     case "checking":
       return { labelKey: "automationChecking", tone: "muted" };
     case "needs_sign_in":

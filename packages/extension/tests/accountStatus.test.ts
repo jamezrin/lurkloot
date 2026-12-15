@@ -68,7 +68,7 @@ describe("accountEntry", () => {
       false,
     ],
     ["its tab closed", { manualClosePaused: true }, "pausedStatus", "muted", false],
-    ["starting", { session: { status: "starting" } }, "automationChecking", "muted", false],
+    ["starting", { session: { status: "starting" } }, "automationStarting", "muted", false],
     ["its sign-in checked", { auth: "checking" }, "automationChecking", "muted", false],
     [
       "no engine yet",
