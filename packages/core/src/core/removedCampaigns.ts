@@ -160,7 +160,9 @@ export function normalizeRemovedCampaigns(value: unknown): SchedulerState["remov
 // a campaign stays stored and farmed like any other: the popup hides it only
 // while those choices finish it (isRemovedFromCompleted), so a change of choices
 // that leaves it a reward to farm brings it back to the Queue, and
-// dropRemovedCampaigns deletes it once it is over. Any other id is ignored.
+// dropRemovedCampaigns deletes it once it is over. A kept campaign
+// (campaignHistory.ts) counts too: Completed lists it while it runs, once the
+// platform has stopped reporting it. Any other id is ignored.
 export function removeCampaignsFinishedByChoices(
   state: SchedulerState,
   platform: Platform,
@@ -170,7 +172,10 @@ export function removeCampaignsFinishedByChoices(
   const requested = new Set(ids);
   const records = state.removedCampaigns?.[platform] ?? [];
   const recorded = new Set(records.map(({ id }) => id));
-  const finished = state.campaigns[platform].filter(
+  const finished = [
+    ...state.campaigns[platform],
+    ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
+  ].filter(
     (campaign) =>
       requested.has(campaign.id)
       && !recorded.has(campaign.id)

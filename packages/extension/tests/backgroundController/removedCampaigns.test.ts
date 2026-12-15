@@ -280,6 +280,25 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
     expect(isRemovedFromCompleted(partly(), removed, farmsSubs)).toBe(false);
   });
 
+  it("records a kept one the platform stopped reporting while it runs", async () => {
+    const env = harness(byRewardFilter(), {
+      initialState: { ...stored([]), campaignHistory: { twitch: [{ campaign: partly() }] } },
+    });
+
+    await remove(env, ["partly"]);
+
+    expect(env.state.removedCampaigns?.twitch?.map(({ id }) => id)).toEqual(["partly"]);
+    expect(env.state.campaignHistory?.twitch?.map(({ campaign }) => campaign.id)).toEqual([
+      "partly",
+    ]);
+    // Once it is over, it leaves the history.
+    const over = dropRemovedCampaigns({
+      ...env.state,
+      campaignHistory: { twitch: [{ campaign: partly("expired") }] },
+    });
+    expect(over.campaignHistory).toBeUndefined();
+  });
+
   it("ignores it with Finish campaigns by Rewards to farm off", async () => {
     const env = harness(
       { ...byRewardFilter(), completedByRewardFilter: false },

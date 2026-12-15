@@ -394,11 +394,15 @@ and never take the commit lock or call `saveState` themselves.
   is kept without its channel list, with the account id its platform's auth health carried; one stored
   again is taken out, so a campaign is never in both. Past 100 per platform the ones last earned from
   longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
-  it is signed out or paused keeps its running campaigns too; they show only once over. The popup adds
+  it is signed out or paused keeps its running campaigns too; they show only once over, or while the
+  Rewards to farm choices finish them, and such a running one can be removed like a stored one
+  (`removeCampaignsFinishedByChoices`). The popup adds
   the kept campaigns that are finished or expired, and not of another account, after the stored ones
   (`campaignsWithHistory` in `campaignFilters.ts`), so only Completed lists them; the Games view, pins
   and farming read the stored list alone. The key is `global`, since a tick's copy may predate either
-  writer. A reset clears it. `keepFinishedCampaigns` (on by default) turns it off. A commit reads
+  writer, and `platform` in `@lurkloot/shared/platformState`, so a host that farms each account in
+  its own engine keeps each account's history in that account's state. A reset clears it.
+  `keepFinishedCampaigns` (on by default, one value per account) turns it off. A commit reads
   the settings only when it drops a campaign worth keeping (`hasCampaignsToKeep`), so the tick
   baselines' settings loads are unchanged, and keeps nothing while it is off. `saveSettingsCommit`
   deletes the history in its own commit when the setting is saved off, and at startup while it is
