@@ -1,11 +1,23 @@
 [
   {
     "version": "2.0.0",
-    "description": "Lurkloot 2.0 is our biggest release yet. You can now farm from a desktop app, open the extension in a full tab, or run Lurkloot on a server and check in from your phone.\n\nA special thank-you to @Nevicar. He opened 12 issues with bug reports and ideas, and 13 of his pull requests made it into 2.0. What I appreciate most is how often he followed a problem all the way from a detailed report to a fix, complete with tests, translations and a guide update. When Twitch put a five-hour drop ahead of a one-hour drop, he traced how that affected both the reward you saw next and the one Lurkloot was trying to earn.\n\nYou’ll see his work every time the Queue estimates when you’ll finish, a preferred channel goes live and Lurkloot switches to it, or a campaign moves to Completed once you’ve earned the rewards you chose. He also brought us streak filters and sorting, channel blocking across every automatic watch, password sign-in for the web app, and a tidier sidebar. He added profile pictures to the Watchlist and gave the Watch Streak Tracker its own card so you can scroll through your history without losing your place in the channel list.\n\nWhen I asked for help testing Lurkloot Desktop on a Mac, Nevicar put it through its paces on his M4 Mac mini. He signed in to Twitch and Kick, confirmed a drop was claimed with the window closed, and checked that his sign-ins and settings survived a restart. He also spotted the stray Dock icon at startup, which we fixed for 2.0. Thank you, Nevicar, for taking the time to test it and tell us exactly what happened. See his report at https://github.com/jamezrin/lurkloot/issues/1284.\n\nThanks to @EthanC for Discord alerts, @gyilkoss for fixing idle CLI connections, @mcanalejas for making skipped rewards easier to understand, and @flaviomartil for improving the macOS installation instructions. Thanks, too, to everyone who tested a build, reported a bug or suggested a better way to do something.\n\nWant to help shape the next release? Tell us what tripped you up, test a build, improve a translation or send a pull request. First-time contributors are welcome at https://github.com/jamezrin/lurkloot.",
+    "description": "Lurkloot 2.0 is our biggest release yet. You can now farm from a desktop app, open the extension in a full tab, or run Lurkloot on a server and check in from your phone. The desktop app and CLI can farm several Twitch and Kick accounts at once, even two or more on the same platform.\n\nA special thank-you to @Nevicar. He opened 12 issues with bug reports and ideas, and 13 of his pull requests made it into 2.0. What I appreciate most is how often he followed a problem all the way from a detailed report to a fix, complete with tests, translations and a guide update. When Twitch put a five-hour drop ahead of a one-hour drop, he traced how that affected both the reward you saw next and the one Lurkloot was trying to earn.\n\nYou’ll see his work every time the Queue estimates when you’ll finish, a preferred channel goes live and Lurkloot switches to it, or a campaign moves to Completed once you’ve earned the rewards you chose. He also brought us streak filters and sorting, channel blocking across every automatic watch, password sign-in for the web app, and a tidier sidebar. He added profile pictures to the Watchlist and gave the Watch Streak Tracker its own card so you can scroll through your history without losing your place in the channel list.\n\nWhen I asked for help testing Lurkloot Desktop on a Mac, Nevicar put it through its paces on his M4 Mac mini. He signed in to Twitch and Kick, confirmed a drop was claimed with the window closed, and checked that his sign-ins and settings survived a restart. He also spotted the stray Dock icon at startup, which we fixed for 2.0. Thank you, Nevicar, for taking the time to test it and tell us exactly what happened. See his report at https://github.com/jamezrin/lurkloot/issues/1284.\n\nThanks to @EthanC for Discord alerts, @gyilkoss for fixing idle CLI connections, @mcanalejas for making skipped rewards easier to understand, and @flaviomartil for improving the macOS installation instructions. Thanks, too, to everyone who tested a build, reported a bug or suggested a better way to do something.\n\nWant to help shape the next release? Tell us what tripped you up, test a build, improve a translation or send a pull request. First-time contributors are welcome at https://github.com/jamezrin/lurkloot.",
     "changes": [
       {
         "kind": "new",
         "text": "The desktop app is in beta for Windows, macOS and Linux. Sign in to Twitch and Kick, close the window and keep farming from the tray. You can start it at login and install updates from the app. Windows also has a portable ZIP."
+      },
+      {
+        "kind": "new",
+        "text": "Use the username at the top of the sidebar to switch accounts without interrupting anyone’s drops. Manage accounts shows who’s farming, paused or due to sign in again. Pause all remembers which accounts to resume, even after a restart."
+      },
+      {
+        "kind": "new",
+        "text": "Each account has its own queue, Watchlist, game preferences, activity and progress. Start with defaults or copy settings from another account on the same platform. Choose All accounts for shared settings such as notifications and the daily pause."
+      },
+      {
+        "kind": "new",
+        "text": "Sign in from the desktop or web app with Import from the extension. Choose the platform and open the file saved by Export credentials. Delete the file after importing the sign-ins you need."
       },
       {
         "kind": "new",
@@ -65,7 +77,7 @@
       },
       {
         "kind": "new",
-        "text": "The CLI and desktop app can send alerts to a Discord webhook."
+        "text": "The CLI and desktop app can send alerts to a Discord webhook. Alerts include the account username when known."
       },
       {
         "kind": "new",
@@ -85,6 +97,18 @@
       },
       {
         "kind": "improved",
+        "text": "On startup, the desktop app and CLI can start watching a priority drop while they check the rest of the queue. Twitch discovery reuses recent channel checks across campaigns and looks up several directories at once."
+      },
+      {
+        "kind": "improved",
+        "text": "Upgrading the CLI? Mount the whole data folder in Docker. Lurkloot copies existing progress and history per account and backs up the old config before converting it. Older versions can’t read the new sign-in file, so you’ll need to sign in again if you downgrade."
+      },
+      {
+        "kind": "improved",
+        "text": "If you use scripts, auth status now returns an accounts list instead of twitch and kick objects. The /v1/session routes are gone. Read IDs from GET /v1/accounts and send commands to POST /v1/accounts/<id>/messages."
+      },
+      {
+        "kind": "improved",
         "text": "Finished campaigns appear newest first by when Lurkloot saw them finish. Expired campaigns sort by end date. Remove finished or expired campaigns permanently, individually or a whole tab at a time."
       },
       {
@@ -97,7 +121,7 @@
       },
       {
         "kind": "improved",
-        "text": "Only enabled Twitch extensions appear in the sidebar. In the desktop and web apps, you can show the Twitch and Kick switch at the top as well as switching from your account menu."
+        "text": "Only enabled Twitch extensions appear in the sidebar. In the desktop and web apps, you can show a Twitch and Kick switch alongside the account menu."
       },
       {
         "kind": "improved",
@@ -130,6 +154,10 @@
       {
         "kind": "fixed",
         "text": "The desktop update bar no longer covers the account switcher. On macOS, the Dock icon disappears when the window closes and the app quits cleanly."
+      },
+      {
+        "kind": "fixed",
+        "text": "Fixed a problem that could cause Twitch to reject a fresh integrity token after you imported a sign-in from the extension."
       },
       {
         "kind": "fixed",

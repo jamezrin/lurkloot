@@ -1,6 +1,6 @@
 # Lurkloot Privacy Policy
 
-Last updated: December 13, 2026
+Last updated: December 15, 2026
 
 Lurkloot does not send user data to the developer or analytics services, and does not sell user data. It contacts platforms and opt-in reward providers only to perform the requested farming actions. The desktop app also checks GitHub for updates, and the command-line version and the desktop app can post to a Discord webhook the user adds.
 
@@ -9,6 +9,8 @@ Lurkloot does not send user data to the developer or analytics services, and doe
 The extension stores its settings, scheduler state, campaign progress, managed-tab identifiers, and a compact diagnostic event log locally in the user's browser using extension storage. It also stores a short-lived Twitch "Client-Integrity" token bundle so it can replay the same page-issued headers Twitch requires when claiming a drop; this bundle expires and is refreshed from the user's own Twitch page traffic. All of this data remains on the user's device and is not sent to the developer or to any third-party or analytics service.
 
 The diagnostic event log records the extension's own activity — campaign and reward names and ids, channel names, managed-tab identifiers, reason codes and timings — so a problem can be diagnosed after the fact. It is bounded and pruned automatically, it never contains passwords, cookies or session tokens, and it can be turned off or cleared at any time in the extension. The extension never uploads it. The activity view offers a "Copy log" button that places its contents on the user's clipboard; where the user then pastes it is entirely the user's choice.
+
+The desktop app and CLI store Twitch and Kick sign-ins on the device running Lurkloot. Each account has its own settings, progress, activity and diagnostics. When a user imports a sign-in through the web app, the browser sends the contents of the entire credentials file to the CLI instance serving that page. It imports only the selected platform’s sign-in. Removing an account deletes its local sign-in and account data from the current store. Files left by older versions and user-made backups can still contain account data.
 
 ## Platform Access
 
@@ -21,7 +23,7 @@ To authorize requests inside that session, the extension reads certain session v
 
 These values are used only to talk to each platform's own API as the logged-in user. The extension never asks for the user's password. These platform session values are not sent to the developer, analytics services, or optional reward providers. The Kick session token is not persisted; the Twitch integrity bundle is stored only transiently and expires.
 
-The one exception is **Settings → Export credentials**, which exists so the user can sign in Lurkloot's own headless command-line version. Only after the user starts the export and confirms it does the extension read the Twitch `auth-token` and `unique_id` cookies, Twitch's Kasada session cookie (`KP_UIDz-ssn`, from `k.twitchcdn.net`) and the Kick `session_token`, and save them as a JSON file on the user's device. The extension never sends that file anywhere. Anyone holding it can use those sessions, so the user should keep it private and never attach it to a bug report.
+The one exception is **Settings → Export credentials**, which exists so the user can sign in to Lurkloot’s desktop app or command-line version. Only after the user starts the export and confirms it does the extension read the Twitch `auth-token` and `unique_id` cookies, Twitch's Kasada session cookie (`KP_UIDz-ssn`, from `k.twitchcdn.net`) and the Kick `session_token`, and save them as a JSON file on the user's device. The extension never sends that file anywhere. Anyone holding it can use those sessions, so the user should keep it private and never attach it to a bug report.
 
 ## Optional Twitch Reward Providers
 
@@ -39,7 +41,7 @@ The desktop app checks GitHub for a new version shortly after it starts and ever
 
 ## Discord Notifications (CLI and Desktop App Only)
 
-The browser extension never contacts Discord. The headless command-line version, which the desktop app also runs, can post reward and "no drops left" alerts to a Discord channel, but only when the user adds a Discord webhook URL to its configuration or environment. Each message carries the alert's title and text (the reward, campaign or platform it is about) and the platform. A drop reward alert also carries the reward's image URL, the game and when the campaign ends; a Kick daily challenge alert carries the card's image URL but no game or campaign end; a "no drops left" alert carries no reward, image, game or campaign end. Nothing else is sent: no account names, credentials, settings or diagnostics. Discord's own privacy policy applies to messages it receives. The webhook URL, including its token, is sent to Discord as the address of each request, as any webhook requires. Otherwise it stays on the user's machine: it is left out of settings exports and diagnostic reports.
+The browser extension never contacts Discord. The headless command-line version, which the desktop app also runs, can post reward and "no drops left" alerts to a Discord channel, but only when the user adds a Discord webhook URL to its configuration or environment. Each message carries the alert's title and text (the reward, campaign or platform it is about) and the platform. A drop reward alert also carries the reward's image URL, the game and when the campaign ends; a Kick daily challenge alert carries the card's image URL but no game or campaign end; a "no drops left" alert carries no reward, image, game or campaign end. When known, the Twitch or Kick username appears in the alert and is visible to anyone who can read the channel. The alert does not include credentials, settings or diagnostics. Discord's own privacy policy applies to messages it receives. The webhook URL, including its token, is sent to Discord as the address of each request, as any webhook requires. Otherwise it stays on the user's machine: it is left out of settings exports and diagnostic reports.
 
 ## Remote Code
 
