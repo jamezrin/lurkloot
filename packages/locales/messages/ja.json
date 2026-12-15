@@ -2472,7 +2472,7 @@
     "message": "Twitch ストリーク: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "視聴ストリーク"
+    "message": "視聴ストリークトラッカー"
   },
   "watchStreakHistoryWindow": {
     "message": "直近12週間"
@@ -2488,6 +2488,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "チャンネル · $1日"
+  },
+  "watchStreakHistorySort": {
+    "message": "チャンネルの並べ替え"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "連続数が多い順"
+  },
+  "watchStreakHistorySortName": {
+    "message": "名前順"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 確定"

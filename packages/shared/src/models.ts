@@ -924,6 +924,9 @@ export interface WatchlistChannelStatus {
   displayName?: string;
   categoryName?: string;
   viewerCount?: number;
+  // The channel's profile picture (https), when the platform sent one. The
+  // entry keeps it as its own `imageUrl` rather than in `status`.
+  imageUrl?: string;
 }
 
 export interface WatchlistChannelStatusEntry {
@@ -935,6 +938,10 @@ export interface WatchlistChannelStatusEntry {
   status?: WatchlistChannelStatus;
   // When `status` was read.
   fetchedAt?: string;
+  // The channel's last known profile picture (https). Unlike `status` it does
+  // not go stale: it stays while the channel is in the Watchlist, and a newer
+  // answer replaces it.
+  imageUrl?: string;
 }
 
 // One of the account's watch streaks, as the platform itself reports it (#1272).

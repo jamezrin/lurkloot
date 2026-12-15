@@ -2472,7 +2472,7 @@
     "message": "Twitch स्ट्रीक: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "वॉच स्ट्रीक"
+    "message": "वॉच स्ट्रीक ट्रैकर"
   },
   "watchStreakHistoryWindow": {
     "message": "पिछले 12 हफ़्ते"
@@ -2488,6 +2488,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "चैनल · $1 दिन"
+  },
+  "watchStreakHistorySort": {
+    "message": "चैनल क्रमबद्ध करें"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "सबसे ऊँची स्ट्रीक"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 पुष्ट"

@@ -2472,7 +2472,7 @@
     "message": "Twitch-Watch-Streak: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Watch-Streaks"
+    "message": "Watch-Streak-Tracker"
   },
   "watchStreakHistoryWindow": {
     "message": "letzte 12 Wochen"
@@ -2488,6 +2488,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Kanäle · $1 Tage"
+  },
+  "watchStreakHistorySort": {
+    "message": "Kanäle sortieren"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Höchster Streak"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 bestätigt"

@@ -2472,7 +2472,7 @@
     "message": "Série Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Série sledování"
+    "message": "Sledovač sérií sledování"
   },
   "watchStreakHistoryWindow": {
     "message": "posledních 12 týdnů"
@@ -2488,6 +2488,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Kanály · $1 dní"
+  },
+  "watchStreakHistorySort": {
+    "message": "Řadit kanály"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Nejvyšší série"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: potvrzeno $2"
