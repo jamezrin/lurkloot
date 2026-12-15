@@ -2774,7 +2774,7 @@ so the background stays continuous behind the sidebar toggle.
 `Popup.tsx` holds the runtime and the views, and draws them in one of two frames that take the same
 `FrameProps` (`frame.tsx`): `CompactFrame` (`compactFrame.tsx`) for the toolbar popup, the in-page
 panel, the site demo and the tour, and `WindowFrame` (`windowFrame.tsx`) for the extension's app tab
-and the serve app. Sizes, the header, the sidebar, the account block and Open in tab belong to the
+and the serve app. Sizes, the header, the sidebar, the account switcher and Open in tab belong to the
 frame that has them; `Popup.tsx` only picks the frame, and reads from `useWindowFrameLayout` whether
 the drops and Watchlist views are combined. What one host alone has stays out of `@lurkloot/ui`:
 Accounts, serve sign-in and the HTTP adapter in `app-ui`, extension messaging, browser sign-in and
@@ -2798,22 +2798,60 @@ play and pause in one track at the end of the strip, as in the popup. In both fr
 with what it refreshes, beside the title of the drops views and beside Activity's last check, and
 the other views have none. The rail becomes a sidebar
 (`WorkspaceRail`'s `sidebar`), which the user collapses to icons or expands to labels. In a host
-with no account block its platform switch is the popup rail's own (`PlatformRail`), in the same
+with no accounts its platform switch is the popup rail's own (`PlatformRail`), in the same
 place: under the brand row and above the entries, whose counts and presence it decides. Collapsed, it stacks the two status dots, named by
 tooltips. It defaults to expanded from `COMBINED_DROPS_MEDIA_QUERY` and collapsed below it.
 The user's choice is kept under `SIDEBAR_STORAGE_KEY` in the host's `storage`. The popup's rail
 still collapses by container query (`RailMode` "auto"), and every rail and strip prop is optional,
-so the popup's DOM is unchanged. `accountsView` names the host view that manages accounts; with it
-the foot of the sidebar shows `AccountSwitcher`, in place of that view's own entry and of the
-platform switch, since picking an account picks its platform. The user can keep the platform
-switch as well: General → Appearance offers **Show the Twitch and Kick switch** only in a frame
-with `accountsView`. It is a UI preference (`PLATFORM_SWITCH_KEY`, `platformSwitch` in the
-preferences document), off by default, read by `usePlatformSwitchPreference` and passed to
-`WorkspaceRail` as `platformSwitch`. It reads the
-sign-in from `authHealth` through `accountStatusDisplay`, the same mapping the app UI's Accounts page
-uses. Its menu lists each platform's account with its own sign-in, where picking one shows that
-platform, and "Manage accounts", which opens the view. A platform has one account today; a second
-would be another row there.
+so the popup's DOM is unchanged.
+
+`PopupWindowFrame.accounts` is how a host with accounts of its own lists them: `entries`, the id
+`selected`, what picking and adding one do, and the host `view` that manages them. With it the sidebar
+shows `AccountSwitcher` (`accountSwitcher.tsx`) under the brand row, in place of that view's own entry
+and of the platform switch, since picking an account picks its platform. Closed, it names the account
+shown with its platform and status, and an amber mark says that another account needs the user. Its menu
+groups all accounts by platform; only they scroll, so **Add account** and **Manage accounts** stay in
+reach. Adding opens `view` first and then tells the host (`onAdd`). With no entries the button itself does
+that. A host leaves the signed-out stand-in of a platform with no account out of `entries`, so it is never
+shown as an account.
+
+`accountEntry` (`accountStatus.ts`) turns an `AccountView` of `GET /v1/accounts` into an entry. The status
+comes from `automationPresentation`, the status strip's own mapping, shortened, so the two cannot
+disagree. An account that repeats another is told apart first, because it has no engine. `needsUser` is for
+what only the user can end: a refused sign-in, a critical failure, a repeated account. An account the user
+turned off waits for nobody, unless it repeats another. The Accounts page still shows the sign-in alone
+(`accountStatusDisplay`). `tests/accountStatus.test.ts` and `packages/app-ui/tests/switcher.test.tsx`
+guard these.
+
+The user can keep the platform switch as well, under the account switcher: General → Appearance offers
+**Show the Twitch and Kick switch** only in a frame with `accounts`. It is a UI preference
+(`PLATFORM_SWITCH_KEY`, `platformSwitch` in the preferences document), off by default, read by
+`usePlatformSwitchPreference` and passed to `WorkspaceRail` as `platformSwitch`.
+
+A host whose platforms can have several accounts passes the one it shows as
+`PopupWindowFrame.selection` (`key` and `platform`). The popup then shows that platform, stores no
+platform of its own, and hands a pick on the platform switch to `onPlatformChange`. Two things can change,
+and each takes its own state with it:
+
+- **What is on screen** (every change of `selection.key`, also to the other platform): activity,
+  sessions, the diagnostics request, and a Clear, armed or running. A Clear that ends later does
+  nothing unless its account is on screen then (`clearActivityHistory`).
+- **Which account a platform shows** (`startAccountVisit`, when it is not the one last shown there):
+  picks and presses under way. A look at the other platform alone takes none of them back, unless the
+  account was replaced meanwhile. A message keeps the visits of when it was sent, and its late answer
+  or end counts only for the same visit.
+
+When `selection` changes to an account the snapshot is not of, the popup also drops the snapshot. The view
+gives way to a loading line, which also ends the state of its own components. The sidebar and an
+open host view stay. `PopupAdapter.knownSnapshot` is what the host last heard of the new account, so
+one seen before shows at once while the popup asks again. An answer about another account, or one
+without a key from an earlier visit, is left alone (`isForShownAccount`). The first answer of the new
+account brings its settings too, unlike a later poll. One that cannot say what they are now is not the
+first: that of an account with no engine, or one a Twitch Extension's toggle overtook. Edits still saving stay
+queued for the account they were made for. The other platform's account, when the snapshot already
+has it, is the ordinary change of platform. The extension passes no `selection`, and none of this
+runs there. `packages/app-ui/tests/switching.test.tsx` guards it, and `rewardLaneOptimistic.test.tsx`
+the reward lanes.
 
 In the window frame a view's title row and body share one column capped at 64rem
 (`WINDOW_CONTENT_CLASS`), so a wide screen gets a margin rather than stretched rows; campaign lists
@@ -2900,7 +2938,7 @@ built on, so it has the extension's host capabilities and every action, and neve
 `@lurkloot/app-ui`. Its frame is `appTabWindowFrame` in `src/core/appTab.ts`: `combineDropViews`,
 the sidebar choice in `browser.storage.local`, and no host views. The extension signs in with the
 browser's own sessions, so there is no Accounts view, no `signInView` (the status line's Sign in
-opens the platform's sign-in page, as in the popup) and no `accountsView` (no account block). The
+opens the platform's sign-in page, as in the popup) and no `accounts` (no account switcher). The
 toolbar popup reaches it through the optional `PopupAdapter.openInTab`, which only its adapter
 (`entrypoints/popup/app.tsx`) sets; the popup frame then shows Open in tab beside the Lurkloot name
 in the rail, and a window frame never does. `openAppTab` focuses an open app tab, and its window,
@@ -2912,7 +2950,9 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
 same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends each
 `RuntimeMessage` through the account router, and the Accounts view (`src/accounts.tsx`) polls
-`GET /v1/accounts` and drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
+`GET /v1/accounts` and drives the sign-in routes. The app itself polls that list too, every five
+seconds and after a change of what an account is doing, for the switcher: a snapshot says nothing of the
+accounts that are not shown. On a 401 `unauthorized` the client asks the user to
 sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
 `src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
 one) or the access token (recorded for every browser); with a password chosen it asks for that;
@@ -2938,17 +2978,25 @@ checks pass), or answers it from `fixture/controlPlane.ts`, which the app-ui tes
 against.
 
 The account router (`src/accountRouting.ts`) joins the accounts' engines into the one snapshot the
-views expect. The app shows one account per platform, the first in serve's list. The router finds it by
-its platform, never by an id. Its `ROUTES` table says where each message type goes, and a new type does
-not compile without an entry:
+views expect. The app shows one account per platform at a time. Which one is
+`src/viewedAccount.ts`'s to say: the one the user chose there, or without a choice, or once that one is
+gone, the one shown until now, else the platform's first that farms, else its first, else its
+placeholder. An account that repeats another has no engine, so the one it repeats shows instead. An
+account nobody chose stays on screen until it is gone, the chosen one is back or the user chooses, so
+a sign-in in another window moves nobody; the app remembers it for this visit and never stores it as
+a choice. The choice is of this client alone: it is
+kept in the UI preferences (`SELECTED_ACCOUNT_KEY`, `account` in the preferences document) in place of
+the platform, no other open window follows it, and it starts, stops and changes no farming. Only the
+user changes the stored choice. "The platform's account" below is the one shown. The router's `ROUTES`
+table says where each message type goes, and a new type does not compile without an entry:
 
 | Message | Goes to | Answer |
 | --- | --- | --- |
-| `getSnapshot`, `tickNow` | Both accounts | One merged snapshot |
+| `getSnapshot`, `tickNow` | The account of each platform | One merged snapshot |
 | A message that names a platform, activity queries included | That platform's account | A snapshot is merged with the other account's last one; anything else is unchanged |
-| `saveSettings` | Each account's own settings to it, in order: its `platform.<p>` block and, for the account of `accountPlatform`, the per-account keys. Shared keys go once, with the first of these, or without one to the account that is to tick, else the first running one | Merged snapshot |
-| `clearActivity` | Both accounts | Fails if either does |
-| `testNotificationChannel` | The first running account | Unchanged |
+| `saveSettings` | Each account's own settings to it, in order: its `platform.<p>` block and, for the account of `accountPlatform`, the per-account keys. Shared keys go once, with the first of these, or without one to the account that is to tick, else the first running one, those shown before the rest | Merged snapshot |
+| `clearActivity` | The account of the platform it names, which is how the app sends it; without one, that of each platform | Fails if one does |
+| `testNotificationChannel` | The first running account, those shown before the rest | Unchanged |
 | `setTwitchExtensionEnabled` | Twitch | Unchanged |
 
 `SETTING_SCOPES` says which keys an account has its own value of (see "CLI settings").
@@ -2959,7 +3007,9 @@ never reaches serve.
 In a merged snapshot the state comes from `mergePlatformStates`, each `platform.<p>` block from its
 own account, because an engine shows the other platform off and at its defaults, and the shared
 settings from the newest snapshot of either. `accountSettings` has each account's own values of the
-per-account keys. `settings` has a value for them too, but of whichever account answered last, so
+per-account keys. The router keeps the last answer of every account by its id, and takes those of the
+accounts shown when it joins them. So an answer that comes after another account was chosen is kept
+for its own account and shows nowhere else. `settings` has a value for them too, but of whichever account answered last, so
 readers of an account's values use `accountSettings`. An account that never answered shows the
 defaults, with `enabled` from `GET /v1/accounts`; the other account's values say nothing about it.
 `accountKeys` says which account each platform's data is of, and leaves out a platform whose data is
@@ -2974,7 +3024,9 @@ message that changes or deletes something of an account (`sendChange` and `updat
 `Popup.tsx`; `FOR_SHOWN_ACCOUNT` in the router), and the router sends to that id whatever the list
 says. serve answers `unknown_account` when the account is gone. The change then fails with the usual
 notice, and the popup reads a new snapshot. Without a key for the platform nothing is sent at all.
-Messages that only read follow the platform to its new account, and so do `tickNow` and a save of shared
+The reads of one account's history (`getActivity`, `getActivitySessions`, `exportDiagnostics`) are
+bound to the account on screen in the same way. Other messages that only read follow the platform to
+its new account, and so do `tickNow` and a save of shared
 settings alone, which no single account owns. An id is never given to another account, so a first
 sign-in, which keeps the id of the signed-out stand-in, changes nothing here.
 
@@ -2991,10 +3043,18 @@ router and the views share that rule (`accountSettingOwner`). Without `accountSe
 returns the snapshot's `settings` itself, and no message changes (`accountSettings.test.ts` and
 `popupAccountSettings.test.tsx` in `packages/extension/tests/`).
 
-Requests overlap, and a snapshot that may predate a change answered meanwhile, by either account,
+Requests overlap, and a snapshot that may predate a change answered meanwhile, by any account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is
 followed by a fresh `getSnapshot`. So is a late poll when a change failed since the last snapshot,
-because that change may have been saved. If the fresh one fails, the late answer is shown only when
+because that change may have been saved.
+
+What the router last heard of an account can also be old without anything overtaking it: nobody asks an
+account that is off screen, and `setTwitchExtensionEnabled` answers without a snapshot. The router
+marks both (`outdatedSince`). Until a request sent later is answered, a late poll of that account is
+not dropped, and a joined snapshot asks it first (`joined`). So a snapshot the popup gets has every
+change answered before it, except for an account that cannot answer.
+
+If a fresh `getSnapshot` fails, the late answer is shown only when
 no newer snapshot came meanwhile. No setting is sent twice, as the second request could undo what
 another client saved in between. When a save asks both accounts to tick, its request leaves out
 `tickAfterSavePlatforms`, and serve's settings hub has the other engine tick. A save of per-account
@@ -3007,10 +3067,12 @@ stored. An activity query without a
 platform is refused, since a cursor belongs to one history. An account that answers
 `account_unavailable`, or fails to read its own snapshot (`internal_error` to `getSnapshot`; a
 failed `tickNow` is reported), keeps its last campaigns and shows `authHealth` `unavailable` in the
-app only; nothing stores it, and the next answer replaces it. The snapshot fails only when both
-accounts do, or when serve cannot be reached. Messages use the account list last read
+app only; one not asked yet shows `checking`; nothing stores it, and the next answer replaces it. A snapshot fails only
+when serve cannot be reached, and `tickNow` also when neither account runs. With no account at all it is the defaults, with both
+platforms off. Messages use the account list last read
 (`knownAccounts` in `src/auth.ts`). It is read again after a 404 `unknown_account` to a message that
-may follow the platform, followed by one retry, and whenever the Accounts view polls it or a sign-in
+may follow the platform, followed by one retry, after an `account_unavailable` that can mean the
+account now repeats another one, and whenever the Accounts view polls it or a sign-in
 or sign-out ends. `tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps the fixture
 refusing what serve refuses.
 

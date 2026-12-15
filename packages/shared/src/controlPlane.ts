@@ -114,7 +114,7 @@ export interface PlatformAuthHealthView {
 export interface AccountFarmingView {
   session: Pick<WatchSession, "status" | "reasonCode">;
   manualClosePaused?: true;
-  // Its critical health is flagged.
+  // Its critical health is flagged, and the check for that is on.
   failing?: true;
   // `title` is the campaign's, or the id of the Twitch Extension it is for. A
   // channel of the watchlist has none.

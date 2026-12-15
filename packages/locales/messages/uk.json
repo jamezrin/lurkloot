@@ -2642,6 +2642,30 @@
   "windowAccountManage": {
     "message": "Керувати обліковими записами"
   },
+  "accountFarming": {
+    "message": "Фармиться"
+  },
+  "accountNothingToFarm": {
+    "message": "Нічого фармити"
+  },
+  "accountSignInAgain": {
+    "message": "Увійдіть знову"
+  },
+  "accountRepeats": {
+    "message": "Той самий користувач, що й $1"
+  },
+  "accountAddFirst": {
+    "message": "Додайте обліковий запис"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch або Kick"
+  },
+  "accountAdd": {
+    "message": "Додати обліковий запис"
+  },
+  "accountNeedsYou": {
+    "message": "Іншому обліковому запису потрібна увага"
+  },
   "appAccountsIntro": {
     "message": "Увійдіть до Lurkloot у Twitch і Kick. Ваш вхід зберігається в приватному сховищі Lurkloot на комп’ютері, де він працює. Ця сторінка ніколи не показує і не зберігає токени."
   },

@@ -46,7 +46,7 @@ Open **Activity** to see every reward claimed, every channel switch and every fi
 Both start with Twitch and Kick switched on, and begin farming as soon as you sign in:
 
 1. Open the desktop app, or the [CLI's web app](/guide/headless/app) in your browser.
-2. Click the account at the bottom of the sidebar, then **Manage accounts**.
+2. Click **Add an account** at the top of the sidebar.
 3. Sign in to Twitch, Kick or both. [Sign in to the CLI](/guide/headless/sign-in) explains the options.
 4. Switch off a platform you do not want, with the switch at the top of the window.
 

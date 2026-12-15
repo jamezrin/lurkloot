@@ -116,8 +116,20 @@ describe("the frames' boundary", () => {
 
   it("keeps each frame apart from the other and from the runtime", () => {
     const forbidden = {
-      "frame.tsx": ["./Popup", "./compactFrame", "./windowFrame", "./windowShell"],
-      "compactFrame.tsx": ["./Popup", "./windowFrame", "./windowShell", "./windowLoading"],
+      "frame.tsx": [
+        "./Popup",
+        "./compactFrame",
+        "./windowFrame",
+        "./windowShell",
+        "./accountSwitcher",
+      ],
+      "compactFrame.tsx": [
+        "./Popup",
+        "./windowFrame",
+        "./windowShell",
+        "./windowLoading",
+        "./accountSwitcher",
+      ],
       "windowFrame.tsx": ["./Popup", "./compactFrame"],
     };
     for (const [name, modules] of Object.entries(forbidden)) {

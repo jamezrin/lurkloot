@@ -4,8 +4,8 @@ The full-window app UI for `lurkloot serve`: the extension popup's own views
 (Queue, Completed, Games, Watchlist, Activity, Settings) in a window-sized
 frame, plus an Accounts view for signing in, all over the CLI's HTTP control
 plane. A header across the window holds what is being farmed and the farming
-switch. The sidebar starts with the Twitch/Kick switch and ends with the account
-of the platform shown (its menu opens Accounts). The sidebar collapses to icons and
+switch. The sidebar starts with the account shown, whose menu lists all accounts with
+their status and opens Accounts. The sidebar collapses to icons and
 remembers the choice. In a
 window at least 1280px wide, Queue, Games and Completed are cards on one Drops
 page, side by side when there is room; a narrower window keeps the popup's
@@ -29,6 +29,10 @@ Every request goes to the same origin, under `/v1`
   for a platform with none, and `/v1/accounts/<id>/logout`: Twitch browser
   sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
   the Kick phone app), import of the extension's credentials file, sign-out.
+
+A platform can have several accounts, and the app shows one of them at a time. It
+remembers the one viewed last, on this client only; serve farms them all whichever
+it is. Nothing in the app offers a second account of a platform yet.
 
 The Settings page has a switch between the account shown and All accounts. It
 opens on the account, a search covers both, and Reset settings acts on the one
@@ -107,5 +111,6 @@ pnpm --filter @lurkloot/app-ui test
 ```
 
 The tests run the adapter, the token prompt, polling, the Accounts flows and
-the capability gating against the fixture control plane, and which account each
-setting is shown for and saved to.
+the capability gating against the fixture control plane, which account each
+setting is shown for and saved to, and that nothing of one account shows under
+another while the user switches.

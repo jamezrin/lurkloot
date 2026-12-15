@@ -9,7 +9,7 @@ import { resetFixture } from "../fixture/controlPlane";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { SettingsView } from "../../ui/src/settings";
 import { resetPatch } from "../../ui/src/accountSettings";
-import { click, mountApp, unmountApp } from "./appHarness";
+import { click, mountApp, showPlatformSwitch, unmountApp, viewPlatform } from "./appHarness";
 import { fixtureClient } from "./helpers";
 
 const english = en as Record<string, { message: string }>;
@@ -23,6 +23,7 @@ beforeEach(() => {
   resetFixture("onePerPlatform");
   localStorage.clear();
   sessionStorage.clear();
+  showPlatformSwitch();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
 
@@ -55,11 +56,6 @@ const autoClaim = (container: Element) =>
   container
     .querySelector(`[role="switch"][aria-label="${text("autoClaimTitle")}"]`)
     ?.getAttribute("aria-checked");
-
-async function view(container: Element, platform: "twitch" | "kick") {
-  await click(container.querySelector("[data-account-switcher]"));
-  await click(document.querySelector(`[data-account-option="${platform}"]`));
-}
 
 async function search(container: Element, query: string) {
   const input = container.querySelector<HTMLInputElement>("[data-view-toolbar] input")!;
@@ -108,7 +104,7 @@ describe("whose settings the Settings page edits", () => {
 
   it("calls an account without a username by its platform", async () => {
     const { container } = await mountApp();
-    await view(container, "kick");
+    await viewPlatform(container, "kick");
     await open(container);
     expect(option(container, "account").textContent).toBe("Kick");
     expect(hint(container)).toBe(text("settingsScopePlatformHint", "Kick"));
@@ -118,7 +114,7 @@ describe("whose settings the Settings page edits", () => {
     const { container } = await mountApp();
     await open(container);
     expect(autoClaim(container)).toBe("true");
-    await view(container, "kick");
+    await viewPlatform(container, "kick");
     expect(shownScope(container)).toBe("account");
     expect(autoClaim(container)).toBe("false");
     expect(section(container, "twitch")).toBeNull();
@@ -126,7 +122,7 @@ describe("whose settings the Settings page edits", () => {
     expect(section(container, "kick")).not.toBeNull();
 
     await click(option(container, "all"));
-    await view(container, "twitch");
+    await viewPlatform(container, "twitch");
     expect(shownScope(container)).toBe("all");
     expect(hint(container)).toBe(text("settingsScopeAllHint"));
   });
@@ -158,7 +154,7 @@ describe("whose settings the Settings page edits", () => {
 
   it("finds nothing of the other platform's account", async () => {
     const { container } = await mountApp();
-    await view(container, "kick");
+    await viewPlatform(container, "kick");
     await open(container);
     await search(container, "channel points");
     expect(cards(container)).toEqual([]);
@@ -268,7 +264,7 @@ describe("whose settings the Settings page edits", () => {
       path: "/v1/accounts/twitch/messages",
       body: { settingsPatch: { platform: { twitch: { excludedCampaignIds: [] } } } },
     });
-    await view(container, "kick");
+    await viewPlatform(container, "kick");
     expect(forget?.isConnected && forget.textContent).toBe(`${text("forget")}1`);
   });
 
@@ -420,7 +416,7 @@ describe("resetting the settings of the scope shown", () => {
   it("puts the shown account's values back, and leaves the other's", async () => {
     const { container, client } = await settingsPage();
     await click(container.querySelector(`[role="switch"][aria-label="${text("autoClaimTitle")}"]`));
-    await view(container, "kick");
+    await viewPlatform(container, "kick");
     // The fixture's Kick account has it off, which is not the default.
     expect(autoClaim(container)).toBe("false");
     await ready(container);
@@ -432,7 +428,7 @@ describe("resetting the settings of the scope shown", () => {
       "/v1/accounts/twitch/messages",
       "/v1/accounts/kick/messages",
     ]);
-    await view(container, "twitch");
+    await viewPlatform(container, "twitch");
     expect(autoClaim(container)).toBe("false");
   });
 
@@ -466,7 +462,7 @@ describe("resetting the settings of the scope shown", () => {
     for (const leave of [
       () => click(option(container, "all")),
       () => click(option(container, "account")),
-      () => view(container, "kick"),
+      () => viewPlatform(container, "kick"),
     ]) {
       await arm(container);
       expect(asks(container)).toBe(true);
@@ -496,9 +492,9 @@ describe("resetting the settings of the scope shown", () => {
     await toggle();
     await arm(container);
     await confirm(container);
-    await view(container, "kick");
+    await viewPlatform(container, "kick");
     expect(autoClaim(container)).toBe("false");
-    await view(container, "twitch");
+    await viewPlatform(container, "twitch");
     await toggle();
     const edited = autoClaim(container);
     await release(1);
@@ -514,7 +510,7 @@ describe("resetting the settings of the scope shown", () => {
     // The reset put it on, and the edit after the reset turned it off.
     expect(edited).toBe("false");
     await vi.waitFor(() => expect(autoClaim(container)).toBe("false"));
-    await view(container, "kick");
+    await viewPlatform(container, "kick");
     expect(autoClaim(container)).toBe("false");
   });
 

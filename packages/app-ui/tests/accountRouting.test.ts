@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { AccountView } from "@lurkloot/shared/controlPlane";
 import type { AccountKeys, RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
-import type { DropCampaign, Platform } from "@lurkloot/shared/models";
+import type { DropCampaign, Platform, SchedulerState } from "@lurkloot/shared/models";
 import {
   accountOwnSettings,
   splitSettingsPatch,
@@ -16,8 +16,11 @@ import {
 } from "@lurkloot/shared/settings";
 import { createAccountRouter } from "../src/accountRouting";
 import { ControlPlaneError } from "../src/api";
+import { loadViewedAccounts } from "../src/viewedAccount";
 
 const OTHER: Record<Platform, Platform> = { twitch: "kick", kick: "twitch" };
+
+type PlatformBlock = RuntimeSnapshot["settings"]["platform"][Platform];
 
 const unavailable = () => new ControlPlaneError(503, "account_unavailable", "not running");
 
@@ -36,20 +39,20 @@ function account(platform: Platform, id: string = platform, enabled = true): Acc
 }
 
 // What one account's engine answers: its own platform's data, with the other
-// platform off and at its defaults, and empty. Both accounts share one settings
-// document, in which each has its own values of some keys.
-function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
+// platform off and at its defaults, and empty. The accounts share one settings
+// document, in which each has its own `platform` block and values of some keys.
+async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
   const enabled = options.enabled ?? { twitch: true, kick: true };
-  let stored = mergeSettings({
-    ...DEFAULT_SETTINGS,
-    platform: {
-      twitch: { ...DEFAULT_SETTINGS.platform.twitch, enabled: enabled.twitch },
-      kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: enabled.kick },
-    },
-  });
-  const own: Record<Platform, AccountOwnSettings> = {
-    twitch: accountOwnSettings(DEFAULT_SETTINGS),
-    kick: accountOwnSettings(DEFAULT_SETTINGS),
+  // Nothing reads the per-account values in it.
+  let stored = mergeSettings(DEFAULT_SETTINGS);
+  const own = new Map<string, { keys: AccountOwnSettings; block: PlatformBlock }>();
+  const ownOf = ({ id, platform, enabled }: AccountView) => {
+    const found = own.get(id) ?? {
+      keys: accountOwnSettings(DEFAULT_SETTINGS),
+      block: { ...DEFAULT_SETTINGS.platform[platform], enabled },
+    };
+    own.set(id, found);
+    return found;
   };
   let listed = [account("twitch", "twitch", enabled.twitch), account("kick", "kick", enabled.kick)];
   // The list as the app last read it. A reread takes the current one.
@@ -61,29 +64,46 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
   // the engine, or `after` the engine answered.
   const holds: Array<{ id: string; type: string; at: "before" | "after"; until: Promise<void> }> =
     [];
-  const snapshot = ({ id, platform }: AccountView): RuntimeSnapshot => ({
-    settings: overlaySettingsPatch(
-      { ...stored, ...own[platform] },
-      {
-        platform: {
-          [OTHER[platform]]: { ...DEFAULT_SETTINGS.platform[OTHER[platform]], enabled: false },
+  const settingsOf = (target: AccountView) =>
+    ({
+      ...stored,
+      ...ownOf(target).keys,
+      platform: {
+        [target.platform]: ownOf(target).block,
+        [OTHER[target.platform]]: {
+          ...DEFAULT_SETTINGS.platform[OTHER[target.platform]],
+          enabled: false,
         },
       },
-    ) as RuntimeSnapshot["settings"],
-    state: {
-      ...DEFAULT_STATE,
-      campaigns: {
-        ...DEFAULT_STATE.campaigns,
-        [platform]: [{ id: `${id}-campaign` } as DropCampaign].filter(
-          (campaign) => !removed.has(campaign.id),
-        ),
-      },
-      sessions: {
-        ...DEFAULT_STATE.sessions,
-        [platform]: { platform, offlineChecks: 0, status: "watching" },
-      },
-      authHealth: { ...DEFAULT_STATE.authHealth, [platform]: { status: "healthy", login: id } },
+    }) as unknown as RuntimeSnapshot["settings"];
+  const change = (target: AccountView, patch: SettingsPatch) => {
+    const { platform: block, account: ownPatch, all } = splitSettingsPatch(patch);
+    stored = mergeSettings(overlaySettingsPatch(stored, all));
+    const changed = mergeSettings(
+      overlaySettingsPatch(settingsOf(target), { ...ownPatch, platform: block }),
+    );
+    own.set(target.id, {
+      keys: accountOwnSettings(changed),
+      block: changed.platform[target.platform],
+    });
+  };
+  const snapshot = (target: AccountView): RuntimeSnapshot => ({
+    settings: structuredClone(settingsOf(target)),
+    state: stateOf(target),
+  });
+  const stateOf = ({ id, platform }: AccountView): SchedulerState => ({
+    ...DEFAULT_STATE,
+    campaigns: {
+      ...DEFAULT_STATE.campaigns,
+      [platform]: [{ id: `${id}-campaign` } as DropCampaign].filter(
+        (campaign) => !removed.has(campaign.id),
+      ),
     },
+    sessions: {
+      ...DEFAULT_STATE.sessions,
+      [platform]: { platform, offlineChecks: 0, status: "watching" },
+    },
+    authHealth: { ...DEFAULT_STATE.authHealth, [platform]: { status: "healthy", login: id } },
   });
   const accounts = vi.fn(async (reread?: boolean) => {
     if (reread) read = listed;
@@ -108,29 +128,18 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
     if (!target) throw new ControlPlaneError(404, "unknown_account", "no such account");
     const failure = failures.get(id);
     if (failure) throw failure();
+    if (target.repeats) throw unavailable();
     switch (message.type) {
       case "saveSettings": {
         if (message.settingsPatch.platform?.[OTHER[target.platform]])
           throw new ControlPlaneError(400, "settings_unrepresentable", "not of this account");
         if (target.platform === "kick" && message.settingsPatch.twitchExtensions)
           throw new ControlPlaneError(400, "settings_unrepresentable", "not of this account");
-        const {
-          platform: block,
-          account: ownPatch,
-          all,
-        } = splitSettingsPatch(message.settingsPatch);
-        stored = mergeSettings(overlaySettingsPatch(stored, { ...all, platform: block }));
-        own[target.platform] = accountOwnSettings(
-          overlaySettingsPatch({ ...stored, ...own[target.platform] }, ownPatch),
-        );
+        change(target, message.settingsPatch);
         return snapshot(target);
       }
       case "setAutomation":
-        stored = mergeSettings(
-          overlaySettingsPatch(stored, {
-            platform: { [message.platform]: { enabled: message.enabled } },
-          }),
-        );
+        change(target, { platform: { [message.platform]: { enabled: message.enabled } } });
         return snapshot(target);
       case "removeCompletedCampaigns":
         for (const campaign of message.campaignIds) removed.add(campaign);
@@ -147,6 +156,7 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
       case "testNotificationChannel":
         return { ok: true };
       case "setTwitchExtensionEnabled":
+        change(target, { twitchExtensions: { [message.provider]: { enabled: message.enabled } } });
         return { enabled: message.enabled };
       case "selectRewardLane":
         return { selected: true };
@@ -156,21 +166,28 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
         return snapshot(target);
     }
   };
+  const viewed = await loadViewedAccounts(
+    { getStorage: async () => ({}), setStorage: async () => {} },
+    listed,
+  );
+  const shownKeys = (): AccountKeys =>
+    Object.fromEntries(
+      Object.entries(viewed.current(read)).map(([platform, { id }]) => [platform, id]),
+    );
   const router = createAccountRouter({
     accounts,
     post: post as <T>(id: string, message: RuntimeMessage) => Promise<T>,
+    viewed,
   });
   return {
     // As the popup sends from a page that shows the accounts last read.
     router: {
-      send: <T>(
-        message: RuntimeMessage,
-        shown: AccountKeys = Object.fromEntries(
-          // The first of a platform wins, as in the snapshot.
-          read.map(({ platform, id }) => [platform, id]).reverse(),
-        ),
-      ) => router.send<T>(message, shown),
+      send: <T>(message: RuntimeMessage, shown: AccountKeys = shownKeys()) =>
+        router.send<T>(message, shown),
+      known: () => router.known(read),
     },
+    viewed,
+    choose: (id: string) => viewed.choose(read.find((entry) => entry.id === id)!),
     accounts,
     sent,
     ids: () => sent.map(([id]) => id),
@@ -188,6 +205,11 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
     },
     replace: (id: string, next: string) => {
       listed = listed.map((entry) => (entry.id === id ? { ...entry, id: next } : entry));
+    },
+    repeat: (id: string, repeats: string) => {
+      listed = listed.map((entry) =>
+        entry.id === id ? { ...entry, repeats, running: false } : entry,
+      );
     },
     addTwitch: (...ids: string[]) => {
       const [twitch, ...others] = listed;
@@ -208,7 +230,7 @@ const twitchSave: RuntimeMessage = {
 
 describe("one snapshot from two accounts", () => {
   it("asks both accounts and takes each platform's settings and state from its own", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     const merged = await router.send<RuntimeSnapshot>(getSnapshot);
     expect(sent).toEqual([
       ["twitch", getSnapshot],
@@ -226,7 +248,7 @@ describe("one snapshot from two accounts", () => {
   });
 
   it("sends a platform's message to its account and merges the other's last snapshot", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
     const message = { type: "setAutomation", platform: "kick", enabled: false } as const;
@@ -238,7 +260,7 @@ describe("one snapshot from two accounts", () => {
   });
 
   it("shows and changes a platform's first account when it has several", async () => {
-    const { router, addTwitch, remove, fail, ids, sent } = fakeServe();
+    const { router, addTwitch, remove, fail, ids, sent } = await fakeServe();
     addTwitch("twitch-2", "twitch-3");
     const campaigns = async () =>
       (await router.send<RuntimeSnapshot>(getSnapshot)).state.campaigns.twitch.map(({ id }) => id);
@@ -257,7 +279,7 @@ describe("one snapshot from two accounts", () => {
   });
 
   it("asks for the other account's snapshot when it has none yet", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     const message = { type: "setAutomation", platform: "kick", enabled: false } as const;
     const merged = await router.send<RuntimeSnapshot>(message);
     expect(sent).toEqual([
@@ -268,7 +290,7 @@ describe("one snapshot from two accounts", () => {
   });
 
   it("takes the shared settings from the account that answered, not from an older snapshot", async () => {
-    const { router } = fakeServe();
+    const { router } = await fakeServe();
     await router.send(getSnapshot);
     await router.send({ type: "saveSettings", settingsPatch: { notifyRewardEarned: false } });
     const kickOnly = await router.send<RuntimeSnapshot>({
@@ -280,7 +302,7 @@ describe("one snapshot from two accounts", () => {
   });
 
   it("does not read the account list again for every message", async () => {
-    const { router, accounts } = fakeServe();
+    const { router, accounts } = await fakeServe();
     await router.send(getSnapshot);
     await router.send(getSnapshot);
     expect(accounts.mock.calls.filter(([reread]) => reread)).toEqual([]);
@@ -291,7 +313,7 @@ describe("an account that cannot answer", () => {
   it.each(["twitch", "kick"] as const)(
     "shows %s as unavailable and keeps the other's data",
     async (down) => {
-      const serve = fakeServe();
+      const serve = await fakeServe();
       const before = await serve.router.send<RuntimeSnapshot>(getSnapshot);
       serve.fail(down);
       const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
@@ -311,19 +333,19 @@ describe("an account that cannot answer", () => {
   );
 
   it("says whether its platform is on even when it never answered", async () => {
-    const on = fakeServe();
+    const on = await fakeServe();
     on.fail("kick");
     const merged = await on.router.send<RuntimeSnapshot>(getSnapshot);
     expect(merged.state.authHealth.kick).toEqual({ status: "unavailable" });
     expect(merged.settings.platform.kick.enabled).toBe(true);
-    const off = fakeServe({ enabled: { twitch: true, kick: false } });
+    const off = await fakeServe({ enabled: { twitch: true, kick: false } });
     off.fail("kick");
     const answer = await off.router.send<RuntimeSnapshot>(getSnapshot);
     expect(answer.settings.platform.kick.enabled).toBe(false);
   });
 
   it("stays unavailable in the answer to a message for the other platform", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("kick");
     await serve.router.send(getSnapshot);
     const merged = await serve.router.send<RuntimeSnapshot>({
@@ -336,14 +358,14 @@ describe("an account that cannot answer", () => {
   });
 
   it("covers an account that fails to read its own state", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("kick", () => new ControlPlaneError(500, "internal_error", "The request failed"));
     const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
     expect(merged.state.authHealth.kick).toEqual({ status: "unavailable" });
   });
 
   it("reports a refresh that failed for one account", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     serve.fail("kick", () => new ControlPlaneError(500, "internal_error", "The request failed"));
     await expect(serve.router.send({ type: "tickNow" })).rejects.toMatchObject({
@@ -363,30 +385,36 @@ describe("an account that cannot answer", () => {
     ["account_unavailable", 503],
     ["unknown_account", 404],
   ] as const)("refreshes the other account when one answers %s", async (code, status) => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("kick", () => new ControlPlaneError(status, code, "no"));
     const merged = await serve.router.send<RuntimeSnapshot>({ type: "tickNow" });
     expect(merged.state.authHealth.kick).toEqual({ status: "unavailable" });
     expect(merged.state.authHealth.twitch.status).toBe("healthy");
   });
 
-  it("rejects when both fail", async () => {
-    const serve = fakeServe();
+  it("shows both as unavailable when neither runs, but fails a check of them", async () => {
+    const serve = await fakeServe();
     serve.fail("twitch");
     serve.fail("kick");
-    await expect(serve.router.send(getSnapshot)).rejects.toMatchObject({
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.state.authHealth).toEqual({
+      twitch: { status: "unavailable" },
+      kick: { status: "unavailable" },
+    });
+    expect(merged.accountKeys).toEqual({});
+    await expect(serve.router.send({ type: "tickNow" })).rejects.toMatchObject({
       code: "account_unavailable",
     });
   });
 
   it("rejects when serve itself is gone, even if one answer still got through", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("kick", () => new ControlPlaneError(0, "network_error", "Failed to fetch"));
     await expect(serve.router.send(getSnapshot)).rejects.toMatchObject({ code: "network_error" });
   });
 
   it("rejects a message for its own platform", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("kick");
     await expect(
       serve.router.send({ type: "setAutomation", platform: "kick", enabled: false }),
@@ -399,7 +427,7 @@ describe("saving settings", () => {
   const kick = { watchlistChannels: ["xqc"] };
 
   it("sends the shared keys with the Twitch block, then the Kick block alone", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     const merged = await router.send<RuntimeSnapshot>({
       type: "saveSettings",
       settingsPatch: { notifyRewardEarned: false, platform: { twitch, kick } },
@@ -432,9 +460,10 @@ describe("saving settings", () => {
 
   it("starts the second request only after the first answered", async () => {
     const order: string[] = [];
-    const answered = fakeServe();
+    const answered = await fakeServe();
     const router = createAccountRouter({
       accounts: answered.accounts,
+      viewed: answered.viewed,
       post: async <T>(id: string): Promise<T> => {
         order.push(`${id} sent`);
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -455,7 +484,7 @@ describe("saving settings", () => {
   });
 
   it("sends only shared keys in one request", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
     await router.send({ type: "saveSettings", settingsPatch: { notifyRewardEarned: false } });
@@ -465,7 +494,7 @@ describe("saving settings", () => {
   });
 
   it("sends one platform's block with the shared keys to that platform's account", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
     const settingsPatch: SettingsPatch = { notifyRewardEarned: false, platform: { kick } };
@@ -477,7 +506,7 @@ describe("saving settings", () => {
   // names platforms. Sent twice, they could undo what another client saved in
   // between.
   it("sends a save that asks for a tick once", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
     await router.send({
@@ -500,7 +529,7 @@ describe("saving settings", () => {
   it.each(["twitch", "kick"] as const)(
     "sends shared keys through %s when only that account is to tick",
     async (platform) => {
-      const { router, sent } = fakeServe();
+      const { router, sent } = await fakeServe();
       await router.send(getSnapshot);
       sent.length = 0;
       const message: RuntimeMessage = {
@@ -515,7 +544,7 @@ describe("saving settings", () => {
   );
 
   it("has one platform's block tick both accounts when no platform is named", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
     const message: RuntimeMessage = {
@@ -528,7 +557,7 @@ describe("saving settings", () => {
   });
 
   it("saves shared keys through the other account when the first is not running", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("twitch");
     const merged = await serve.router.send<RuntimeSnapshot>({
       type: "saveSettings",
@@ -540,7 +569,7 @@ describe("saving settings", () => {
   });
 
   it("reports a failed second request, and the next snapshot shows what was saved", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     serve.fail("kick", () => new ControlPlaneError(400, "settings_invalid", "bad", ["platform"]));
     const save = serve.router.send({
@@ -556,7 +585,7 @@ describe("saving settings", () => {
   });
 
   it("does not send the Kick block when the first request fails", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("twitch");
     const save = serve.router.send({
       type: "saveSettings",
@@ -573,7 +602,7 @@ describe("saving one account's own settings", () => {
   const packs: SettingsPatch = { twitchExtensions: { nopixel: { autoOpenPacks: true } } };
 
   async function afterSnapshot() {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     serve.sent.length = 0;
     return serve;
@@ -774,7 +803,7 @@ describe("each account's own values", () => {
   const save = (settingsPatch: SettingsPatch) => ({ type: "saveSettings", settingsPatch }) as const;
 
   it("shows both accounts' in one snapshot", async () => {
-    const { router, elsewhere } = fakeServe();
+    const { router, elsewhere } = await fakeServe();
     await elsewhere("twitch", save({ priorityMode: "lowest_availability" }));
     await elsewhere("kick", save({ autoClaim: false }));
     const { accountSettings } = await router.send<RuntimeSnapshot>(getSnapshot);
@@ -786,7 +815,7 @@ describe("each account's own values", () => {
   });
 
   it("shows the defaults for an account that never answered", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.elsewhere("twitch", save({ autoClaim: false }));
     await serve.elsewhere("kick", save({ preferKnownChannels: false }));
     serve.fail("kick");
@@ -800,7 +829,7 @@ describe("each account's own values", () => {
   });
 
   it("keeps an account's last known values while it cannot answer", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.elsewhere("kick", save({ autoClaim: false }));
     await serve.router.send(getSnapshot);
     serve.fail("kick");
@@ -809,7 +838,7 @@ describe("each account's own values", () => {
   });
 
   it("never shows a replaced account's values for the new one", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.elsewhere(
       "twitch",
       save({ autoClaim: false, platform: { twitch: { watchlistChannels: ["shroud"] } } }),
@@ -824,7 +853,7 @@ describe("each account's own values", () => {
   });
 
   it("keeps Twitch's when a late answer comes from Kick", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const release = hold("kick", "setAutomation", "after");
     const change = router.send<RuntimeSnapshot>({
@@ -841,7 +870,7 @@ describe("each account's own values", () => {
   });
 
   it("keeps a change to Kick's when a poll from before it arrives", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const release = hold("kick", "getSnapshot", "after");
     const poll = router.send<RuntimeSnapshot>(getSnapshot);
@@ -865,7 +894,7 @@ const RECIPIENTS: {
 } = {
   getSnapshot: [{ type: "getSnapshot" }, ["twitch", "kick"]],
   tickNow: [{ type: "tickNow" }, ["twitch", "kick"]],
-  clearActivity: [{ type: "clearActivity" }, ["twitch", "kick"]],
+  clearActivity: [{ type: "clearActivity", platform: "kick" }, ["kick"]],
   saveSettings: [
     { type: "saveSettings", settingsPatch: { platform: { kick: { watchlistChannels: [] } } } },
     ["kick"],
@@ -917,7 +946,7 @@ const RECIPIENTS: {
 describe("who receives a message", () => {
   it.each(Object.entries(RECIPIENTS))("sends %s to its accounts", async (_type, row) => {
     const [message, ids] = row;
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await router.send(getSnapshot);
     sent.length = 0;
     await router.send(message);
@@ -927,7 +956,7 @@ describe("who receives a message", () => {
 
 describe("requests that overlap", () => {
   it("ignores a snapshot that arrives after the answer to a later change", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const release = hold("kick", "getSnapshot", "after");
     const poll = router.send<RuntimeSnapshot>(getSnapshot);
@@ -939,7 +968,7 @@ describe("requests that overlap", () => {
   });
 
   it("does not bring a removed campaign back", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const release = hold("kick", "getSnapshot", "after");
     const poll = router.send<RuntimeSnapshot>(getSnapshot);
@@ -954,7 +983,7 @@ describe("requests that overlap", () => {
   });
 
   it("keeps a change whose answer comes after that of a later snapshot request", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const release = hold("kick", "setAutomation", "before");
     const change = router.send<RuntimeSnapshot>(kickOff);
@@ -966,7 +995,7 @@ describe("requests that overlap", () => {
   });
 
   it("ignores a snapshot requested during a change but read before it", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const change = hold("kick", "setAutomation", "before");
     const changed = router.send(kickOff);
@@ -986,7 +1015,7 @@ describe("requests that overlap", () => {
   it.each(["before", "after"] as const)(
     "shows both of two overlapping changes, with the first held %s the engine",
     async (at) => {
-      const { router, hold } = fakeServe();
+      const { router, hold } = await fakeServe();
       await router.send(getSnapshot);
       const release = hold("kick", "setAutomation", at);
       const first = router.send<RuntimeSnapshot>(kickOff);
@@ -1004,7 +1033,7 @@ describe("requests that overlap", () => {
   );
 
   it("keeps shared settings changed through the other account meanwhile", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const release = hold("kick", "setAutomation", "after");
     const change = router.send<RuntimeSnapshot>(kickOff);
@@ -1017,7 +1046,7 @@ describe("requests that overlap", () => {
   });
 
   it("shows a late refresh as it is now, without undoing a change made meanwhile", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     await router.send(getSnapshot);
     const release = hold("kick", "tickNow", "after");
     const refresh = router.send<RuntimeSnapshot>({ type: "tickNow" });
@@ -1027,7 +1056,7 @@ describe("requests that overlap", () => {
   });
 
   it("still answers a change when the snapshot it asks for afterwards fails", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     const release = serve.hold("kick", "setAutomation", "after");
     const change = serve.router.send<RuntimeSnapshot>(kickOff);
@@ -1039,7 +1068,7 @@ describe("requests that overlap", () => {
   });
 
   it("keeps a newer snapshot when the one a late change asks for fails", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     const { router } = serve;
     await router.send(getSnapshot);
     const answer = serve.hold("kick", "setAutomation", "after");
@@ -1063,7 +1092,7 @@ describe("requests that overlap", () => {
   });
 
   it("asks again after a change that failed, as it may have been saved", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     const { router } = serve;
     await router.send(getSnapshot);
     const release = serve.hold("kick", "getSnapshot", "before");
@@ -1079,7 +1108,7 @@ describe("requests that overlap", () => {
   });
 
   it("does not fall back on a late snapshot from before the last one", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     const { router } = serve;
     await router.send(getSnapshot);
     const release = serve.hold("kick", "getSnapshot", "after");
@@ -1093,7 +1122,7 @@ describe("requests that overlap", () => {
   });
 
   it("ignores a late failure once the account has answered again", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     serve.fail("kick");
     const release = serve.hold("kick", "getSnapshot", "after");
@@ -1108,7 +1137,7 @@ describe("requests that overlap", () => {
   });
 
   it("keeps an account unavailable when an answer from before that arrives", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     const release = serve.hold("kick", "getSnapshot", "after");
     const poll = serve.router.send<RuntimeSnapshot>(getSnapshot);
@@ -1120,7 +1149,7 @@ describe("requests that overlap", () => {
   });
 
   it("has a first snapshot even when a change was answered meanwhile", async () => {
-    const { router, hold } = fakeServe();
+    const { router, hold } = await fakeServe();
     const releases = [hold("twitch", "getSnapshot", "after"), hold("kick", "getSnapshot", "after")];
     const poll = router.send<RuntimeSnapshot>(getSnapshot);
     await router.send({ type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true });
@@ -1156,14 +1185,14 @@ describe("messages that are not answered with a snapshot", () => {
   ];
 
   it.each(byPlatform)("passes %j to its platform's account only, unchanged", async (message, r) => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await expect(router.send(message)).resolves.toEqual(r);
     expect(sent).toEqual([[(message as { platform: Platform }).platform, message]]);
   });
 
   it("refuses an activity query that names no platform", async () => {
     // One cursor cannot page through two histories.
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     await expect(router.send({ type: "getActivity", category: "activity" })).rejects.toMatchObject({
       code: "invalid_message",
     });
@@ -1171,14 +1200,14 @@ describe("messages that are not answered with a snapshot", () => {
   });
 
   it("sends tickNow to both and answers with their merged snapshot", async () => {
-    const { router, ids } = fakeServe();
+    const { router, ids } = await fakeServe();
     const merged = await router.send<RuntimeSnapshot>({ type: "tickNow" });
     expect(ids()).toEqual(["twitch", "kick"]);
     expect(merged.settings.platform.kick.enabled).toBe(true);
   });
 
   it("clears both histories, and fails if either was not cleared", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await expect(serve.router.send({ type: "clearActivity" })).resolves.toBeNull();
     expect(serve.ids()).toEqual(["twitch", "kick"]);
     serve.sent.length = 0;
@@ -1190,7 +1219,7 @@ describe("messages that are not answered with a snapshot", () => {
   });
 
   it("sends a test notification through the first account that runs", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     const message = { type: "testNotificationChannel", channel: "discord" } as const;
     await expect(serve.router.send(message)).resolves.toEqual({ ok: true });
     expect(serve.ids()).toEqual(["twitch"]);
@@ -1201,7 +1230,7 @@ describe("messages that are not answered with a snapshot", () => {
   });
 
   it("sends a Twitch Extension's switch to Twitch", async () => {
-    const { router, sent } = fakeServe();
+    const { router, sent } = await fakeServe();
     const message = {
       type: "setTwitchExtensionEnabled",
       provider: "nopixel",
@@ -1213,14 +1242,14 @@ describe("messages that are not answered with a snapshot", () => {
 });
 
 describe("an account replaced by another", () => {
-  it("rereads the list after an unknown account and reads from the new one", async () => {
-    const serve = fakeServe();
+  it("rereads the list after an unknown account and asks the new one", async () => {
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     serve.sent.length = 0;
     serve.replace("twitch", "twitch-2");
-    const message = { type: "getActivitySessions", platform: "twitch" } as const;
+    const message = { type: "searchCategories", platform: "twitch", query: "a" } as const;
     await expect(serve.router.send(message)).resolves.toEqual({
-      sessions: [{ id: "twitch-2-session" }],
+      categories: [{ id: "twitch-2", name: "twitch-2" }],
     });
     expect(serve.sent).toEqual([
       ["twitch", message],
@@ -1250,13 +1279,14 @@ describe("an account replaced by another", () => {
       { type: "dismissCriticalFailure", platform: "kick" },
       { type: "resumeAfterManualClose", platform: "kick" },
       { type: "clearActivity" },
+      { type: "clearActivity", platform: "kick" },
     ] satisfies RuntimeMessage[]
   ).map((message) => [message.type, message]);
   const onKick2 = (sent: Array<[string, RuntimeMessage]>) =>
     sent.filter(([id, { type }]) => id === "kick-2" && type !== "getSnapshot");
 
   it.each(changes)("never sends %s to the new one", async (_type, message) => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
     expect(accountKeys).toEqual({ twitch: "twitch", kick: "kick" });
     serve.replace("kick", "kick-2");
@@ -1275,8 +1305,26 @@ describe("an account replaced by another", () => {
     expect(onKick2(serve.sent)).toEqual([["kick-2", expect.anything()]]);
   });
 
+  // The popup shows the answer under the account it asked about, and a cursor is
+  // one history's own.
+  it.each([
+    { type: "getActivity", platform: "kick", category: "activity", cursor: "kick-next" },
+    { type: "getActivitySessions", platform: "kick" },
+    { type: "exportDiagnostics", platform: "kick" },
+  ] satisfies RuntimeMessage[])("never answers %j from the new one", async (message) => {
+    const serve = await fakeServe();
+    const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    serve.replace("kick", "kick-2");
+    await serve.accounts(true);
+    serve.sent.length = 0;
+    await expect(serve.router.send(message, accountKeys)).rejects.toMatchObject({
+      code: "unknown_account",
+    });
+    expect(serve.ids()).toEqual(["kick"]);
+  });
+
   it("never sends a Twitch Extension's switch or option to the new one", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
     serve.replace("twitch", "twitch-2");
     await serve.accounts(true);
@@ -1296,7 +1344,7 @@ describe("an account replaced by another", () => {
   });
 
   it("saves shared settings through whichever account there is", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
     serve.replace("twitch", "twitch-2");
     const saved = await serve.router.send<RuntimeSnapshot>(
@@ -1308,7 +1356,7 @@ describe("an account replaced by another", () => {
   });
 
   it("sends a change nowhere when no account of the platform was shown", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("kick");
     const { accountKeys, settings } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
     // What is shown for Kick are defaults, and not an account's values.
@@ -1338,7 +1386,7 @@ describe("an account replaced by another", () => {
   });
 
   it("never shows the old account's data beside the other platform's answer", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     await serve.router.send(getSnapshot);
     serve.replace("twitch", "twitch-2");
     await serve.accounts(true);
@@ -1361,7 +1409,7 @@ describe("an account replaced by another", () => {
   ] as const)(
     "ignores a late answer to a %s from the account that was replaced",
     async (_, type) => {
-      const serve = fakeServe();
+      const serve = await fakeServe();
       await serve.router.send(getSnapshot);
       const release = serve.hold("kick", type, "after");
       const late = serve.router.send<RuntimeSnapshot>(
@@ -1380,7 +1428,7 @@ describe("an account replaced by another", () => {
   );
 
   it("gives up after one retry", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.fail("twitch", () => new ControlPlaneError(404, "unknown_account", "no such account"));
     const message = { type: "searchCategories", platform: "twitch", query: "a" } as const;
     await expect(serve.router.send(message)).rejects.toMatchObject({ code: "unknown_account" });
@@ -1388,10 +1436,347 @@ describe("an account replaced by another", () => {
   });
 
   it("treats a platform with no account as one that cannot answer", async () => {
-    const serve = fakeServe();
+    const serve = await fakeServe();
     serve.remove("kick");
     const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
     expect(merged.state.authHealth.kick).toEqual({ status: "unavailable" });
     expect(merged.state.campaigns.twitch).toHaveLength(1);
   });
+});
+
+describe("the account the user chose", () => {
+  // A page that showed `twitch`, with `twitch-2` beside it.
+  async function twoTwitch() {
+    const serve = await fakeServe();
+    serve.addTwitch("twitch-2");
+    const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    serve.sent.length = 0;
+    return { ...serve, accountKeys };
+  }
+  const campaigns = ({ state }: RuntimeSnapshot) => state.campaigns.twitch.map(({ id }) => id);
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+  const saveOwn = {
+    type: "saveSettings",
+    settingsPatch: { autoClaim: false, platform: { twitch: { watchlistChannels: ["shroud"] } } },
+    accountPlatform: "twitch",
+  } satisfies RuntimeMessage;
+
+  it.each(Object.entries(RECIPIENTS))("gets %s", async (_type, [message]) => {
+    const serve = await twoTwitch();
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.sent.length = 0;
+    const about =
+      message.type === "saveSettings"
+        ? { ...message, settingsPatch: { platform: { twitch: { watchlistChannels: [] } } } }
+        : "platform" in message
+          ? { ...message, platform: "twitch" as const }
+          : message;
+    await serve.router.send(about);
+    expect(serve.ids()).toContain("twitch-2");
+    expect(serve.ids()).not.toContain("twitch");
+  });
+
+  it("is chosen without a message, and needs only its snapshot", async () => {
+    const serve = await twoTwitch();
+    serve.choose("twitch-2");
+    await settled();
+    expect(serve.sent).toEqual([]);
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(serve.sent).toEqual([
+      ["twitch-2", getSnapshot],
+      ["kick", getSnapshot],
+    ]);
+    expect(merged.accountKeys).toEqual({ twitch: "twitch-2", kick: "kick" });
+    expect(campaigns(merged)).toEqual(["twitch-2-campaign"]);
+    expect(merged.state.authHealth.twitch.login).toBe("twitch-2");
+  });
+
+  it("has nothing of the other one's before it answered", async () => {
+    const serve = await twoTwitch();
+    await serve.router.send(saveOwn);
+    serve.choose("twitch-2");
+    const known = serve.router.known();
+    expect(known.accountKeys).toEqual({ kick: "kick" });
+    expect(campaigns(known)).toEqual([]);
+    expect(known.accountSettings?.twitch).toEqual(accountOwnSettings(DEFAULT_SETTINGS));
+    expect(known.settings.platform.twitch).toEqual({
+      ...DEFAULT_SETTINGS.platform.twitch,
+      enabled: true,
+    });
+    // Nobody has asked it yet, so it is not unavailable either.
+    expect(known.state.authHealth.twitch).toEqual({ status: "checking" });
+    expect(known.state.campaigns.kick.map(({ id }) => id)).toEqual(["kick-campaign"]);
+  });
+
+  it.each([
+    ["poll", getSnapshot],
+    ["change", saveOwn],
+    ["refresh", { type: "tickNow" }],
+  ] as const)("is not replaced by a late answer to a %s", async (_name, message) => {
+    const serve = await twoTwitch();
+    const release = serve.hold("twitch", message.type, "after");
+    const late = serve.router.send<RuntimeSnapshot>(message, serve.accountKeys);
+    await settled();
+    serve.choose("twitch-2");
+    const chosen = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    release();
+    for (const answer of [await late, serve.router.known()]) {
+      expect(answer.accountKeys).toEqual({ twitch: "twitch-2", kick: "kick" });
+      expect(answer.state.campaigns).toEqual(chosen.state.campaigns);
+      expect(answer.accountSettings).toEqual(chosen.accountSettings);
+      expect(answer.settings.platform).toEqual(chosen.settings.platform);
+    }
+  });
+
+  it.each([
+    ["poll", getSnapshot, unavailable],
+    ["poll", getSnapshot, () => new ControlPlaneError(404, "unknown_account", "gone")],
+    ["change", saveOwn, unavailable],
+  ] as const)("is not unavailable when a %s of the other one fails late", async (...row) => {
+    const [, message, failure] = row;
+    const serve = await twoTwitch();
+    serve.fail("twitch", failure);
+    const release = serve.hold("twitch", message.type, "after");
+    const late = serve.router
+      .send<RuntimeSnapshot>(message, serve.accountKeys)
+      .catch(() => undefined);
+    await settled();
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    release();
+    await late;
+    const known = serve.router.known();
+    expect(known.state.authHealth.twitch).toEqual({ status: "healthy", login: "twitch-2" });
+    expect(campaigns(known)).toEqual(["twitch-2-campaign"]);
+  });
+
+  it("is shown as last known at once when the user goes back, and asked again", async () => {
+    const serve = await twoTwitch();
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.sent.length = 0;
+    serve.choose("twitch");
+    const known = serve.router.known();
+    expect(serve.sent).toEqual([]);
+    expect(known.accountKeys).toEqual({ twitch: "twitch", kick: "kick" });
+    expect(campaigns(known)).toEqual(["twitch-campaign"]);
+    await serve.elsewhere("twitch", saveOwn);
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(serve.ids()).toEqual(["twitch", "kick"]);
+    expect(merged.accountSettings?.twitch.autoClaim).toBe(false);
+  });
+
+  it.each(["before", "after"] as const)(
+    "gets no save made for the other one, chosen %s it is sent",
+    async (when) => {
+      const serve = await twoTwitch();
+      const release = serve.hold("twitch", "saveSettings", "after");
+      if (when === "before") serve.choose("twitch-2");
+      const save = serve.router.send<RuntimeSnapshot>(saveOwn, serve.accountKeys);
+      await settled();
+      if (when === "after") serve.choose("twitch-2");
+      release();
+      const answer = await save;
+      expect(serve.sent.filter(([, { type }]) => type === "saveSettings")).toEqual([
+        ["twitch", { type: "saveSettings", settingsPatch: saveOwn.settingsPatch }],
+      ]);
+      expect(answer.accountKeys?.twitch).toBe("twitch-2");
+      expect(answer.accountSettings?.twitch.autoClaim).toBe(true);
+      expect(answer.settings.platform.twitch.watchlistChannels).toEqual([]);
+      serve.choose("twitch");
+      const back = serve.router.known();
+      expect(back.accountSettings?.twitch.autoClaim).toBe(false);
+      expect(back.settings.platform.twitch.watchlistChannels).toEqual(["shroud"]);
+    },
+  );
+
+  it("shares a setting saved through the other one, without a request of its own", async () => {
+    const serve = await twoTwitch();
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.choose("twitch");
+    serve.sent.length = 0;
+    const saved = await serve.router.send<RuntimeSnapshot>({
+      type: "saveSettings",
+      settingsPatch: { notifyRewardEarned: false },
+    });
+    expect(saved.settings.notifyRewardEarned).toBe(false);
+    serve.choose("twitch-2");
+    expect(serve.router.known().settings.notifyRewardEarned).toBe(false);
+    expect(serve.ids()).toEqual(["twitch"]);
+  });
+
+  it("keeps a shared setting through an older answer of an account that went off screen", async () => {
+    const serve = await twoTwitch();
+    const release = serve.hold("twitch", "getSnapshot", "after");
+    const late = serve.router.send(getSnapshot);
+    await settled();
+    serve.choose("twitch-2");
+    await serve.elsewhere("kick", {
+      type: "saveSettings",
+      settingsPatch: { notifyRewardEarned: false },
+    });
+    await serve.router.send(getSnapshot);
+    release();
+    await late;
+    expect(serve.router.known().settings.notifyRewardEarned).toBe(false);
+  });
+
+  it("is the platform's next one once it is gone, and no request fails", async () => {
+    const serve = await twoTwitch();
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.remove("twitch-2");
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.accountKeys?.twitch).toBe("twitch");
+    expect(campaigns(merged)).toEqual(["twitch-campaign"]);
+    expect(merged.state.authHealth.twitch.status).toBe("healthy");
+  });
+
+  it("is the account it repeats, once serve stops it for that", async () => {
+    const serve = await twoTwitch();
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.repeat("twitch-2", "twitch");
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(merged.accountKeys?.twitch).toBe("twitch");
+    expect(merged.state.authHealth.twitch).toEqual({ status: "healthy", login: "twitch" });
+  });
+
+  it("stays on screen when its engine fails, and shared settings go through another", async () => {
+    const serve = await twoTwitch();
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.fail("twitch-2");
+    serve.fail("kick");
+    serve.sent.length = 0;
+    const saved = await serve.router.send<RuntimeSnapshot>({
+      type: "saveSettings",
+      settingsPatch: { notifyRewardEarned: false },
+    });
+    expect(serve.ids().filter((id) => id === "twitch")).toEqual(["twitch"]);
+    expect(saved.settings.notifyRewardEarned).toBe(false);
+    expect(saved.accountKeys?.twitch).toBe("twitch-2");
+    expect(campaigns(saved)).toEqual(["twitch-2-campaign"]);
+    const own = { ...saveOwn, settingsPatch: { autoClaim: false } };
+    await expect(serve.router.send(own)).rejects.toMatchObject({ code: "account_unavailable" });
+  });
+});
+
+// Requests that overlap a change, where what is known of an account is older than
+// the last thing the user did or saw.
+describe("what an account last answered", () => {
+  const nopixelOn = {
+    type: "setTwitchExtensionEnabled",
+    provider: "nopixel",
+    enabled: true,
+  } as const;
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+  it.each([
+    ["that answers with a snapshot", kickOff],
+    ["that does not", nopixelOn],
+  ] as const)(
+    "is not shown again after its return when a change of another one %s is answered meanwhile",
+    async (_name, message) => {
+      const serve = await fakeServe();
+      serve.addTwitch("twitch-2");
+      serve.choose("twitch-2");
+      await serve.router.send(getSnapshot);
+      serve.choose("twitch");
+      const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+      await serve.elsewhere("twitch-2", {
+        type: "saveSettings",
+        settingsPatch: { autoClaim: false, platform: { twitch: { enabled: false } } },
+      });
+
+      const change = serve.hold(message === kickOff ? "kick" : "twitch", message.type, "after");
+      const changed = serve.router.send(message, accountKeys);
+      await settled();
+      const look = serve.hold("twitch-2", "getSnapshot", "after");
+      serve.choose("twitch-2");
+      const back = serve.router.send<RuntimeSnapshot>(getSnapshot);
+      await settled();
+      change();
+      await changed;
+      look();
+      const shown = await back;
+      expect(shown.accountKeys?.twitch).toBe("twitch-2");
+      expect(shown.accountSettings?.twitch.autoClaim).toBe(false);
+      expect(shown.settings.platform.twitch.enabled).toBe(false);
+    },
+  );
+
+  it("is read until no change is answered meanwhile, once it is on screen again", async () => {
+    const serve = await fakeServe();
+    serve.addTwitch("twitch-2");
+    serve.choose("twitch-2");
+    await serve.router.send(getSnapshot);
+    serve.choose("twitch");
+    const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    serve.choose("twitch-2");
+    const looks = [1, 2].map(() => serve.hold("twitch-2", "getSnapshot", "after"));
+    const back = serve.router.send<RuntimeSnapshot>(getSnapshot);
+    for (const release of looks) {
+      await settled();
+      await serve.router.send(nopixelOn, accountKeys);
+      release();
+    }
+    await serve.elsewhere("twitch-2", {
+      type: "saveSettings",
+      settingsPatch: { autoClaim: false },
+    });
+    expect((await back).accountSettings?.twitch.autoClaim).toBe(false);
+  });
+
+  it.each(["twitch", "kick"])(
+    "does not undo a Twitch Extension toggle answered while %s is slow",
+    async (slow) => {
+      const serve = await fakeServe();
+      await serve.router.send(getSnapshot);
+      const release = serve.hold(slow, "getSnapshot", "after");
+      const look = serve.router.send<RuntimeSnapshot>(getSnapshot);
+      await settled();
+      await serve.router.send(nopixelOn);
+      release();
+      expect((await look).accountSettings?.twitch.twitchExtensions.nopixel.enabled).toBe(true);
+    },
+  );
+
+  it("does not undo a Twitch Extension toggle in the answer to the other platform's change", async () => {
+    const serve = await fakeServe();
+    await serve.router.send(getSnapshot);
+    await serve.router.send(nopixelOn);
+    serve.sent.length = 0;
+    const answer = await serve.router.send<RuntimeSnapshot>(kickOff);
+    expect(answer.accountSettings?.twitch.twitchExtensions.nopixel.enabled).toBe(true);
+    // Only what changed without a snapshot is read again, and once.
+    expect(serve.ids()).toEqual(["kick", "twitch"]);
+    await serve.router.send(kickOff);
+    expect(serve.ids()).toEqual(["kick", "twitch", "kick"]);
+  });
+});
+
+describe("a serve with no accounts at all", () => {
+  it.each([getSnapshot, { type: "tickNow" }] as const)(
+    "answers %j with the defaults",
+    async (m) => {
+      const serve = await fakeServe();
+      serve.remove("twitch");
+      serve.remove("kick");
+      await serve.accounts(true);
+      const merged = await serve.router.send<RuntimeSnapshot>(m);
+      expect(serve.sent).toEqual([]);
+      expect(merged.settings).toEqual({
+        ...DEFAULT_SETTINGS,
+        platform: {
+          twitch: { ...DEFAULT_SETTINGS.platform.twitch, enabled: false },
+          kick: { ...DEFAULT_SETTINGS.platform.kick, enabled: false },
+        },
+      });
+      expect(merged.accountKeys).toEqual({});
+      expect(merged.state.campaigns).toEqual({ twitch: [], kick: [] });
+    },
+  );
 });

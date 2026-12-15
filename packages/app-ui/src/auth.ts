@@ -18,15 +18,6 @@ export function isDeviceLoginFinished(login: DeviceLoginView | null | undefined)
   return !login || (login.status !== "starting" && login.status !== "pending");
 }
 
-/** The account the app shows for a platform: the first that farms, or the
- * signed-out stand-in of a platform with none. */
-export function shownAccountOf(
-  accounts: readonly AccountView[],
-  platform: Platform,
-): AccountView | undefined {
-  return accounts.find((account) => account.platform === platform && account.repeats === undefined);
-}
-
 /** What a sign-in is for: an account, or without one to add it. */
 export interface SignInTarget {
   platform: Platform;
@@ -39,12 +30,15 @@ function signInPath({ platform, accountId }: SignInTarget, method: string): stri
     : `/v1/accounts/${encodeURIComponent(accountId)}/sign-in/${method}`;
 }
 
+const NO_ACCOUNTS: readonly AccountView[] = [];
+
 export function createAuthApi(client: ControlPlaneClient) {
   // The newest list read, by whoever asked. An answer overtaken by that of a
   // later request does not count.
   let known: readonly AccountView[] | undefined;
   let requested = 0;
   let newest = 0;
+  const listeners = new Set<() => void>();
 
   const accounts = async (): Promise<AccountsAnswer> => {
     const request = ++requested;
@@ -52,6 +46,7 @@ export function createAuthApi(client: ControlPlaneClient) {
     if (request > newest) {
       newest = request;
       known = answer.accounts;
+      for (const listener of [...listeners]) listener();
     }
     return answer;
   };
@@ -62,6 +57,13 @@ export function createAuthApi(client: ControlPlaneClient) {
     // yet, or with `reread`.
     knownAccounts: async (reread = false): Promise<readonly AccountView[]> =>
       (!reread && known) || (await accounts()).accounts,
+    // The same list without asking for one: empty when none was read yet.
+    latest: (): readonly AccountView[] => known ?? NO_ACCOUNTS,
+    // Called after each newer list.
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     browserLoginLink: () =>
       client.request<BrowserLoginLink>("GET", "/v1/accounts/sign-in/twitch/browser-login"),
     completeBrowserLogin: (target: SignInTarget, address: string) =>

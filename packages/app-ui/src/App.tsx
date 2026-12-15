@@ -1,9 +1,11 @@
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { UserRound, X } from "lucide-react";
 import {
+  accountEntry,
   openHttpsLink,
   Popup,
+  type PopupAccountSelection,
   type PopupAdapter,
   type PopupWindowFrame,
   WindowLoading,
@@ -23,13 +25,16 @@ import {
 } from "./desktopHost";
 import { createHttpPopupAdapter } from "./adapter";
 import type { ControlPlaneClient } from "./api";
-import { createAuthApi } from "./auth";
+import { type AuthApi, createAuthApi } from "./auth";
 import { describeMessageError, isConnectionFailure } from "./errors";
 import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
 import { SignInDialog, signInSettingsGroup } from "./signIn";
 import { createWebLoginApi, type WebLoginApi } from "./webLogin";
 import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
+import type { Platform } from "@lurkloot/shared/models";
+import { loadViewedAccounts, type ViewedAccounts } from "./viewedAccount";
 
 type Phase =
   | { kind: "connecting" }
@@ -38,9 +43,21 @@ type Phase =
       kind: "ready";
       version: string;
       preferences: AppPreferences;
+      viewed: ViewedAccounts;
       initialSidebar?: PopupWindowFrame["initialSidebar"];
       hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
     };
+
+// How often the list of accounts is read, as often as the popup reads a snapshot.
+const ACCOUNTS_POLL_MS = 5000;
+
+// The messages that change what an account is doing, after which the list is read
+// at once, so that the switcher does not lag behind the status strip.
+const CHANGES_FARMING: ReadonlySet<RuntimeMessage["type"]> = new Set([
+  "setAutomation",
+  "tickNow",
+  "dismissCriticalFailure",
+]);
 
 // How long a request error stays up unless dismissed.
 const NOTICE_MS = 8000;
@@ -118,6 +135,8 @@ export function App({
         kind: "ready",
         version: serve.version,
         preferences,
+        // Read before the frame mounts, whose first snapshot is that account's.
+        viewed: await loadViewedAccounts(preferences, serve.accounts),
         initialSidebar,
         // Fixed for the life of the serve process, like the variable itself.
         hostManagedNotificationFields: Object.fromEntries(
@@ -150,6 +169,26 @@ export function App({
     };
   }, [ready, inDesktop, webLogin]);
 
+  // What every account is doing, for the switcher. The snapshots are only of the
+  // accounts shown.
+  const readAccounts = useCallback(async () => {
+    // The snapshots, read as often, say when the connection is lost.
+    await api.accounts().catch(() => {});
+  }, [api]);
+  useEffect(() => {
+    if (!ready) return;
+    // A serve that hangs gets one request, not one more every few seconds.
+    let waiting = false;
+    const interval = setInterval(() => {
+      if (waiting) return;
+      waiting = true;
+      void readAccounts().finally(() => {
+        waiting = false;
+      });
+    }, ACCOUNTS_POLL_MS);
+    return () => clearInterval(interval);
+  }, [ready, readAccounts]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(undefined), NOTICE_MS);
@@ -176,24 +215,31 @@ export function App({
 
   const preferences = phase.kind === "ready" ? phase.preferences : localPreferences;
   const initialSidebar = phase.kind === "ready" ? phase.initialSidebar : undefined;
+  const viewed = phase.kind === "ready" ? phase.viewed : undefined;
+  const selection = useSelection(api, viewed);
+  const accounts = useSyncExternalStore(api.subscribe, api.latest);
   const version = phase.kind === "ready" ? phase.version : undefined;
   const hostManagedNotificationFields =
     phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
   const adapter = useMemo<PopupAdapter | undefined>(
     () =>
-      version === undefined
+      version === undefined || !viewed
         ? undefined
         : {
             ...createHttpPopupAdapter({
               client,
-              accounts: api.knownAccounts,
+              accounts: api,
+              viewed,
               version,
               preferences,
               getMessage: initialCatalogs.browserMessage,
               uiLanguage,
               openLink: openExternal,
               onLanguageChange,
-              onSuccess: () => setConnectionLost(false),
+              onSuccess: ({ type }) => {
+                setConnectionLost(false);
+                if (CHANGES_FARMING.has(type)) readAccounts();
+              },
               onError: (error, message) => {
                 if (isConnectionFailure(error)) {
                   setConnectionLost(true);
@@ -221,8 +267,10 @@ export function App({
       initialCatalogs.browserMessage,
       onLanguageChange,
       preferences,
+      readAccounts,
       uiLanguage,
       version,
+      viewed,
     ],
   );
 
@@ -233,11 +281,31 @@ export function App({
           id: "accounts",
           labelKey: "appNavAccounts",
           icon: UserRound,
-          render: () => <AccountsView api={api} />,
+          render: () => (viewed ? <AccountsView api={api} viewed={viewed} /> : null),
         },
       ],
+      selection,
+      onPlatformChange: (platform) => {
+        const account = viewed?.current(api.latest())[platform];
+        if (account) viewed?.choose(account);
+      },
       signInView: "accounts",
-      accountsView: "accounts",
+      accounts: {
+        view: "accounts",
+        entries: viewed
+          ? accounts
+              .filter(({ placeholder }) => !placeholder)
+              .map((account) => accountEntry(account, accounts))
+          : undefined,
+        selected: selection?.key,
+        onSelect: (id) => {
+          const account = accounts.find((each) => each.id === id);
+          if (account) viewed?.choose(account);
+        },
+        // The frame opens the page, which has no form of its own to add an
+        // account yet: only the ways to sign in to a platform without one.
+        onAdd: () => {},
+      },
       combineDropViews: true,
       initialSidebar,
       ...(signIn?.available
@@ -255,7 +323,18 @@ export function App({
           }
         : {}),
     }),
-    [api, client, initialSidebar, onReload, onSignOut, signIn, webLogin],
+    [
+      accounts,
+      api,
+      client,
+      initialSidebar,
+      onReload,
+      onSignOut,
+      selection,
+      signIn,
+      viewed,
+      webLogin,
+    ],
   );
 
   return (
@@ -274,8 +353,8 @@ export function App({
           {t("appConnectionLost")}
         </div>
       ) : null}
-      {/* One corner for both, at the end of the window: the start holds the sidebar, whose account
-          switcher an update left for later would otherwise cover (#1028). */}
+      {/* One corner for both, at the end of the window: the start holds the sidebar, whose last
+          entries an update left for later would otherwise cover (#1028). */}
       {update || notice ? (
         <div
           data-app-notices
@@ -307,6 +386,24 @@ export function App({
       ) : null}
     </div>
   );
+}
+
+/** The account on screen, which a choice or a newer list of accounts changes. */
+function useSelection(
+  api: AuthApi,
+  viewed: ViewedAccounts | undefined,
+): PopupAccountSelection | undefined {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const ends = [api.subscribe(listener), viewed?.subscribe(listener)];
+      return () => ends.forEach((end) => end?.());
+    },
+    [api, viewed],
+  );
+  const shown = () => viewed?.shown(api.latest());
+  const key = useSyncExternalStore(subscribe, () => shown()?.id);
+  const platform = useSyncExternalStore<Platform | undefined>(subscribe, () => shown()?.platform);
+  return useMemo(() => (key && platform ? { key, platform } : undefined), [key, platform]);
 }
 
 /** The desktop app's "Update ready": installs only when clicked. */

@@ -2642,6 +2642,30 @@
   "windowAccountManage": {
     "message": "مدیریت حساب‌ها"
   },
+  "accountFarming": {
+    "message": "در حال فارم"
+  },
+  "accountNothingToFarm": {
+    "message": "چیزی برای فارم نیست"
+  },
+  "accountSignInAgain": {
+    "message": "دوباره وارد شوید"
+  },
+  "accountRepeats": {
+    "message": "همان کاربر $1"
+  },
+  "accountAddFirst": {
+    "message": "یک حساب اضافه کنید"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch یا Kick"
+  },
+  "accountAdd": {
+    "message": "افزودن حساب"
+  },
+  "accountNeedsYou": {
+    "message": "حساب دیگری به شما نیاز دارد"
+  },
   "appAccountsIntro": {
     "message": "Lurkloot را به Twitch و Kick وصل کنید. ورود شما در فضای خصوصی Lurkloot روی رایانه‌ای که آن را اجرا می‌کند ذخیره می‌شود. این صفحه هرگز توکنی را نشان نمی‌دهد یا نگه نمی‌دارد."
   },

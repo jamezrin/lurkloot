@@ -13,10 +13,13 @@ export interface PreferenceStore {
 export const APPEARANCE_KEY = "popup:appearance";
 export const WATCH_STREAK_VIEW_KEY = "popup:watchStreakView";
 export const SELECTED_PLATFORM_KEY = "popup:selectedPlatform";
+// The id of the account last viewed. A host with accounts keeps it in place of
+// the platform.
+export const SELECTED_ACCOUNT_KEY = "popup:selectedAccount";
 export const WATCH_STREAK_HISTORY_SORT_KEY = "popup:watchStreakHistorySort";
 export const COLLAPSED_SETTINGS_SECTIONS_KEY = "popup:collapsedSettingsSections";
 export const SIDEBAR_STORAGE_KEY = "lurkloot.window.sidebar";
-// Whether a sidebar with an account block also shows the Twitch/Kick switch at
+// Whether a sidebar with the account switcher also shows the Twitch/Kick switch at
 // its top. Off by default: picking an account already picks its platform.
 export const PLATFORM_SWITCH_KEY = "popup:showPlatformSwitch";
 
@@ -39,6 +42,7 @@ export interface UiPreferences {
   sidebar?: "expanded" | "collapsed";
   watchStreakView?: WatchStreakView;
   platform?: Platform;
+  account?: string;
   watchStreakHistorySort?: WatchStreakHistorySort;
   appearance?: { mode?: "light" | "dark" | "system"; light?: string; dark?: string };
   collapsedSections?: Record<string, boolean>;
@@ -49,6 +53,7 @@ export const PREFERENCE_FIELDS = {
   [SIDEBAR_STORAGE_KEY]: "sidebar",
   [WATCH_STREAK_VIEW_KEY]: "watchStreakView",
   [SELECTED_PLATFORM_KEY]: "platform",
+  [SELECTED_ACCOUNT_KEY]: "account",
   [WATCH_STREAK_HISTORY_SORT_KEY]: "watchStreakHistorySort",
   [APPEARANCE_KEY]: "appearance",
   [COLLAPSED_SETTINGS_SECTIONS_KEY]: "collapsedSections",

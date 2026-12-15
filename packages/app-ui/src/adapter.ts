@@ -1,10 +1,12 @@
 import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/ui";
-import type { AccountView, MessageAnswer } from "@lurkloot/shared/controlPlane";
+import type { MessageAnswer } from "@lurkloot/shared/controlPlane";
 import type { AccountKeys, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import { createAccountRouter, isSnapshot } from "./accountRouting";
 import type { AppPreferences } from "./preferences";
 import type { ControlPlaneClient } from "./api";
+import type { AuthApi } from "./auth";
+import type { ViewedAccounts } from "./viewedAccount";
 
 /** What the CLI host behind `lurkloot serve` supports (#977). It farms without
  * tabs, supports Twitch Extension providers, exports no credentials and keeps
@@ -23,8 +25,9 @@ export const CLI_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object.fre
 
 export interface HttpPopupAdapterOptions {
   client: ControlPlaneClient;
-  // The accounts to send messages to (AuthApi.knownAccounts).
-  accounts(reread?: boolean): Promise<readonly AccountView[]>;
+  // The accounts to send messages to, and which of them are shown.
+  accounts: Pick<AuthApi, "knownAccounts" | "latest">;
+  viewed: ViewedAccounts;
   version: string;
   preferences: AppPreferences;
   // Lookup for keys while the language follows the browser: the browser
@@ -70,7 +73,8 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
   };
 
   const router = createAccountRouter({
-    accounts: options.accounts,
+    accounts: options.accounts.knownAccounts,
+    viewed: options.viewed,
     post: async <T>(accountId: string, message: RuntimeMessage) => {
       const path = `/v1/accounts/${encodeURIComponent(accountId)}/messages`;
       return (await client.request<MessageAnswer<T>>("POST", path, message)).result;
@@ -116,6 +120,7 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
       }
       return post<T>(message, shown);
     },
+    knownSnapshot: () => withLanguage(router.known(options.accounts.latest())),
     getStorage: preferences.getStorage,
     setStorage: (values) => savePreference(preferences.setStorage(values)),
     patchStorage: (key, fields) => savePreference(preferences.patchStorage(key, fields)),

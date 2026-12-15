@@ -46,6 +46,9 @@ it.each([
   { watchStreakView: "count" },
   { sidebar: "banana" },
   { platform: '"kick"' },
+  { account: "twitch-1" },
+  { account: "../twitch" },
+  { account: 2 },
   { language: "unknown" },
   { watchStreakHistorySort: "date" },
   { appearance: '{"mode":"dark"}' },
@@ -65,6 +68,13 @@ it("stores whether the sidebar shows the platform switch", async () => {
   await store.save({ platformSwitch: true });
   expect(store.disk()).toEqual({ version: 1, platformSwitch: true });
   expect(await store.read()).toEqual({ platformSwitch: true });
+});
+
+it("stores which account was last viewed", async () => {
+  const store = fixture({});
+  await store.save({ account: "twitch-2" });
+  expect(store.disk()).toEqual({ version: 1, account: "twitch-2" });
+  expect(await store.read()).toEqual({ account: "twitch-2" });
 });
 
 it("leaves a newer preferences document alone", async () => {

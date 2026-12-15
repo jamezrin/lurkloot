@@ -2642,6 +2642,30 @@
   "windowAccountManage": {
     "message": "Spravovat účty"
   },
+  "accountFarming": {
+    "message": "Farmení"
+  },
+  "accountNothingToFarm": {
+    "message": "Nic k farmení"
+  },
+  "accountSignInAgain": {
+    "message": "Přihlaste se znovu"
+  },
+  "accountRepeats": {
+    "message": "Stejný uživatel jako $1"
+  },
+  "accountAddFirst": {
+    "message": "Přidejte účet"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch nebo Kick"
+  },
+  "accountAdd": {
+    "message": "Přidat účet"
+  },
+  "accountNeedsYou": {
+    "message": "Jiný účet vyžaduje vaši pozornost"
+  },
   "appAccountsIntro": {
     "message": "Přihlaste Lurkloot k Twitchi a Kicku. Vaše přihlášení se ukládá do soukromého úložiště Lurkloot na počítači, kde běží. Tato stránka nikdy token nezobrazuje ani neukládá."
   },

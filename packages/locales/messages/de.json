@@ -2642,6 +2642,30 @@
   "windowAccountManage": {
     "message": "Konten verwalten"
   },
+  "accountFarming": {
+    "message": "Farmt"
+  },
+  "accountNothingToFarm": {
+    "message": "Nichts zu farmen"
+  },
+  "accountSignInAgain": {
+    "message": "Erneut anmelden"
+  },
+  "accountRepeats": {
+    "message": "Gleicher Nutzer wie $1"
+  },
+  "accountAddFirst": {
+    "message": "Konto hinzufügen"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch oder Kick"
+  },
+  "accountAdd": {
+    "message": "Konto hinzufügen"
+  },
+  "accountNeedsYou": {
+    "message": "Ein anderes Konto braucht dich"
+  },
   "appAccountsIntro": {
     "message": "Melde Lurkloot bei Twitch und Kick an. Deine Anmeldung wird im eigenen privaten Speicher von Lurkloot auf dem Rechner gespeichert, auf dem es läuft. Diese Seite zeigt nie ein Token an und speichert keines."
   },

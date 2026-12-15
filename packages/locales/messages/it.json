@@ -2642,6 +2642,30 @@
   "windowAccountManage": {
     "message": "Gestisci account"
   },
+  "accountFarming": {
+    "message": "Farming in corso"
+  },
+  "accountNothingToFarm": {
+    "message": "Niente da farmare"
+  },
+  "accountSignInAgain": {
+    "message": "Accedi di nuovo"
+  },
+  "accountRepeats": {
+    "message": "Stesso utente di $1"
+  },
+  "accountAddFirst": {
+    "message": "Aggiungi un account"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch o Kick"
+  },
+  "accountAdd": {
+    "message": "Aggiungi account"
+  },
+  "accountNeedsYou": {
+    "message": "Un altro account richiede la tua attenzione"
+  },
   "appAccountsIntro": {
     "message": "Accedi a Lurkloot con Twitch e Kick. Il tuo accesso viene salvato nell’archivio privato di Lurkloot, sulla macchina su cui gira. Questa pagina non mostra né conserva mai un token."
   },

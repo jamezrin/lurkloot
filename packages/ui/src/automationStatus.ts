@@ -58,7 +58,7 @@ export function automationPresentation({
   enabled: boolean;
   pending: boolean;
   authHealth: PlatformAuthHealth;
-  session?: WatchSession;
+  session?: Pick<WatchSession, "status"> & Partial<WatchSession>;
   manualClosePaused?: boolean;
   // The platform's selected manual-watch record. Read only in the manual-watch
   // state: the record can outlive the pause it explained, and the session's own

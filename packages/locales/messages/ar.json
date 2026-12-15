@@ -2642,6 +2642,30 @@
   "windowAccountManage": {
     "message": "إدارة الحسابات"
   },
+  "accountFarming": {
+    "message": "يفارم"
+  },
+  "accountNothingToFarm": {
+    "message": "لا يوجد ما يُفارَم"
+  },
+  "accountSignInAgain": {
+    "message": "سجّل الدخول مجددًا"
+  },
+  "accountRepeats": {
+    "message": "نفس مستخدم $1"
+  },
+  "accountAddFirst": {
+    "message": "أضف حسابًا"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch أو Kick"
+  },
+  "accountAdd": {
+    "message": "إضافة حساب"
+  },
+  "accountNeedsYou": {
+    "message": "حساب آخر يحتاج إليك"
+  },
   "appAccountsIntro": {
     "message": "سجّل دخول Lurkloot إلى Twitch وKick. يُحفظ تسجيل دخولك في المخزن الخاص بـ Lurkloot على الجهاز الذي يعمل عليه. هذه الصفحة لا تعرض أي رمز ولا تحتفظ به."
   },

@@ -4,6 +4,7 @@ import { PLATFORMS } from "@lurkloot/shared/models";
 import type { UiPreferences } from "@lurkloot/shared/preferences";
 import { asRecord, isRecord } from "@lurkloot/shared/records";
 import { WATCH_STREAK_SORTS } from "@lurkloot/shared/watchStreaks";
+import { isAccountId } from "../accountRegistry";
 import type { DocumentStore } from "../runtimeStorage";
 import { type ControlPlaneRoute, RequestError } from "./controlPlane";
 
@@ -12,6 +13,8 @@ const validators: Record<keyof UiPreferences, (value: unknown) => boolean> = {
   language: (value) => LOCALE_OPTIONS.some(({ value: locale }) => locale === value),
   sidebar: (value) => value === "expanded" || value === "collapsed",
   platform: (value) => PLATFORMS.some((platform) => platform === value),
+  // Not that there is such an account: it can be removed later all the same.
+  account: (value) => typeof value === "string" && isAccountId(value),
   watchStreakView: (value) =>
     isRecord(value)
     && Object.entries(value).every(([key, field]) =>

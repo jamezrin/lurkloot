@@ -263,8 +263,13 @@ export interface PopupAdapter extends PreferenceStore {
   version: string;
   // `shown` are the `accountKeys` of the snapshot on screen when the user acted.
   // Only a host that answers them gets them, with every message that changes
-  // something, so that it never changes another account instead.
+  // something, so that it never changes another account instead. A host that
+  // chooses the account (PopupWindowFrame.selection) also gets that one with the
+  // messages that read its history.
   send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T>;
+  // For a host that chooses the account: what it last heard of the accounts shown
+  // now, without asking. `accountKeys` leaves out one it heard nothing of yet.
+  knownSnapshot?(): RuntimeSnapshot;
   getMessage(key: string, substitutions?: string | string[]): string;
   // Optional: true when getMessage already answers in English for a key the
   // browser's locale lacks, as browser.i18n does from the manifest's

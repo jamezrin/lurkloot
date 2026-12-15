@@ -1,13 +1,15 @@
 import type React from "react";
 import { useLayoutEffect } from "react";
-import type { Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
+import type { Platform } from "@lurkloot/shared/models";
+import type { AccountEntry } from "./accountStatus";
+import { AccountSwitcher } from "./accountSwitcher";
 import { useCombinedDropsViewport } from "./combinedDrops";
 import { FrameContent, type FrameProps, FrameRoot } from "./frame";
 import { cn } from "./primitives";
 import type { PopupHostSettingsGroup } from "./hostSettings";
 import { type PopupHostView, WorkspaceRail } from "./shell";
 import { StatusStrip } from "./statusStrip";
-import { AccountSwitcher, useSidebarCollapsed, WindowHeader } from "./windowShell";
+import { useSidebarCollapsed, WindowHeader } from "./windowShell";
 
 /** A full-window frame instead of the popup's fixed 720x600 one, for a host
  * that runs in a whole browser tab (the CLI app, the extension's app tab). The
@@ -29,11 +31,31 @@ export interface PopupWindowFrame {
   combineDropViews?: boolean;
   // Without a saved choice or host default, follow the viewport.
   initialSidebar?: "expanded" | "collapsed";
-  // The host view that manages accounts. With it the foot of the sidebar
-  // carries an account block for the platform shown, whose menu lists the
-  // accounts and opens that view, in place of the view's own rail entry and
-  // of the platform switch.
-  accountsView?: string;
+  // The host's accounts. With them the top of the sidebar has the account
+  // switcher, in place of the platform switch and of their view's own rail entry.
+  accounts?: {
+    // The host view that manages them, which the switcher opens.
+    view: string;
+    // Undefined until they are read. A platform's signed-out stand-in is none.
+    entries: readonly AccountEntry[] | undefined;
+    // The id of the one shown.
+    selected?: string;
+    onSelect(id: string): void;
+    // The user asked to add an account, and the view was opened for it.
+    onAdd(): void;
+  };
+  // The account the host shows, where a platform can have several. Its platform
+  // is then the one shown, and `key` is that account's in a snapshot's
+  // `accountKeys`. A new one empties what the frame holds of the last account.
+  selection?: PopupAccountSelection;
+  // With `selection`: the user picked a platform, on the platform switch kept
+  // beside the accounts. The host chooses its account.
+  onPlatformChange?(platform: Platform): void;
+}
+
+export interface PopupAccountSelection {
+  key: string;
+  platform: Platform;
 }
 
 // How many window frames are drawn in each document: the root's mark is
@@ -96,7 +118,6 @@ export function WindowFrame({
   combinedPage,
   hostView,
   onHostViewChange,
-  accountAuthOf,
   platformSwitch,
   children,
   ...root
@@ -109,36 +130,39 @@ export function WindowFrame({
   // The host's own destination that is open, if any.
   hostView?: string;
   onHostViewChange(id: string): void;
-  accountAuthOf(platform: Platform): PlatformAuthHealth | undefined;
-  // Show the platform switch beside the account block too.
+  // Show the platform switch beside the account switcher too.
   platformSwitch?: boolean;
 }): React.ReactElement {
   const [collapsed, toggleCollapsed] = useSidebarCollapsed(
     windowFrame.initialSidebar ? windowFrame.initialSidebar === "expanded" : wide,
   );
-  const { accountsView } = windowFrame;
+  const { accounts } = windowFrame;
   const contentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
   return (
     <FrameRoot {...root} kind="window" className={WINDOW_FRAME_CLASS}>
       <WorkspaceRail
         {...rail}
         sidebar={{ collapsed, onToggleCollapsed: toggleCollapsed }}
-        // The account block opens the accounts view, so it needs no entry of
+        // The account switcher opens the accounts' view, so it needs no entry of
         // its own.
-        hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accountsView)}
+        hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
         hostView={hostView}
         onHostViewChange={onHostViewChange}
         combineDropViews={combineDropViews}
         platformSwitch={platformSwitch}
         account={
-          accountsView ? (
+          accounts ? (
             <AccountSwitcher
-              platform={rail.platform}
-              authOf={accountAuthOf}
+              entries={accounts.entries}
+              selected={accounts.selected}
               collapsed={collapsed}
-              selected={hostView === accountsView}
-              onPick={rail.onPlatformChange}
-              onManage={() => onHostViewChange(accountsView)}
+              pageOpen={hostView === accounts.view}
+              onSelect={accounts.onSelect}
+              onAdd={() => {
+                onHostViewChange(accounts.view);
+                accounts.onAdd();
+              }}
+              onManage={() => onHostViewChange(accounts.view)}
             />
           ) : undefined
         }

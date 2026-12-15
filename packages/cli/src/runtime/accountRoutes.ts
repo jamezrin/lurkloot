@@ -10,7 +10,7 @@ import type {
   PauseAllAnswer,
 } from "@lurkloot/shared/controlPlane";
 import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
-import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import type { EngineSettings, Platform } from "@lurkloot/shared/models";
 import {
   NOTIFICATION_CHANNEL_IDS,
   type NotificationChannelId,
@@ -99,7 +99,10 @@ function refuseOtherPlatform(message: ControlPlaneMessage, { platform }: Account
     );
 }
 
-function describeFarming(state: SchedulerState, platform: Platform): AccountFarmingView {
+function describeFarming(
+  { state, settings }: RuntimeSnapshot<EngineSettings>,
+  platform: Platform,
+): AccountFarmingView {
   const { status, reasonCode, channel, campaignId, supplementalWatch } = state.sessions[platform];
   const title =
     supplementalWatch?.id
@@ -107,7 +110,12 @@ function describeFarming(state: SchedulerState, platform: Platform): AccountFarm
   return {
     session: { status, ...(reasonCode ? { reasonCode } : {}) },
     ...(state.manualClosePause?.[platform] ? { manualClosePaused: true } : {}),
-    ...(state.criticalHealth?.[platform]?.status === "flagged" ? { failing: true } : {}),
+    // With the check off nothing clears a failure found before, and the views
+    // show none either.
+    ...(settings.criticalFailurePromptEnabled
+    && state.criticalHealth?.[platform]?.status === "flagged"
+      ? { failing: true }
+      : {}),
     ...(status === "watching" && channel
       ? {
           watching: {
@@ -235,7 +243,7 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
         ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
         credential,
       },
-      farming: describeFarming(state, account.platform),
+      farming: describeFarming(snapshot, account.platform),
     };
   };
 

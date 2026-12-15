@@ -65,7 +65,9 @@ export type RuntimeMessage =
   | ({ type: "getActivity" } & ActivityQuery)
   | { type: "getActivitySessions"; platform: Platform }
   | { type: "exportDiagnostics"; platform: Platform }
-  | { type: "clearActivity" }
+  // With a platform, only the history of that one's account. The extension keeps
+  // one history for both, and never names one.
+  | { type: "clearActivity"; platform?: Platform }
   | { type: "resetExtension" }
   | { type: "exportCliCredentials" }
   // Answers with the asking tab's own id, which a content script cannot read

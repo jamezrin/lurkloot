@@ -2642,6 +2642,30 @@
   "windowAccountManage": {
     "message": "管理账号"
   },
+  "accountFarming": {
+    "message": "挂机中"
+  },
+  "accountNothingToFarm": {
+    "message": "没有可挂机的内容"
+  },
+  "accountSignInAgain": {
+    "message": "请重新登录"
+  },
+  "accountRepeats": {
+    "message": "与 $1 为同一用户"
+  },
+  "accountAddFirst": {
+    "message": "添加账号"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch 或 Kick"
+  },
+  "accountAdd": {
+    "message": "添加账号"
+  },
+  "accountNeedsYou": {
+    "message": "另一个账号需要你处理"
+  },
   "appAccountsIntro": {
     "message": "让 Lurkloot 登录 Twitch 和 Kick。你的登录信息保存在运行 Lurkloot 的机器上 Lurkloot 自己的私有存储中。此页面从不显示或保存令牌。"
   },

@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { encode } from "uqr";
 import {
   CircleCheck,
@@ -14,7 +14,8 @@ import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "
 import type { AccountsAnswer, AccountView, DeviceLoginView } from "@lurkloot/shared/controlPlane";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
 import { ControlPlaneError, isControlPlaneError } from "./api";
-import { isDeviceLoginFinished, shownAccountOf, type AuthApi, type SignInTarget } from "./auth";
+import { isDeviceLoginFinished, type AuthApi, type SignInTarget } from "./auth";
+import type { ViewedAccounts } from "./viewedAccount";
 import {
   hasTwitchSignInWindow,
   onTwitchSignIn,
@@ -81,12 +82,22 @@ type Notice = { tone: "ok" | "error"; text: string };
 
 /** What a platform's card shows: the account the app shows, and the sign-in in
  * progress for it. */
-function cardOf(answer: AccountsAnswer, platform: Platform): AccountView | undefined {
-  const account = shownAccountOf(answer.accounts, platform);
+function cardOf(
+  answer: AccountsAnswer,
+  viewed: ViewedAccounts,
+  platform: Platform,
+): AccountView | undefined {
+  const account = viewed.current(answer.accounts)[platform];
   return account?.placeholder
     ? { ...account, deviceLogin: answer.deviceLogins[platform] }
     : account;
 }
+
+// A card is of one account: a pasted address, a running sign-in and what was said
+// about either must not pass to the next one. A placeholder already has the id
+// its sign-in gives the account, so signing in keeps the card.
+const cardKey = (platform: Platform, view: AccountView | undefined) =>
+  `${platform}/${view?.id ?? ""}`;
 
 // A sign-in on a card is for its account, or adds one where there is none.
 function useSignInTarget(platform: Platform, view: AccountView | undefined): SignInTarget {
@@ -96,7 +107,13 @@ function useSignInTarget(platform: Platform, view: AccountView | undefined): Sig
 
 /** The Accounts view: each platform's account with its masked sign-in status and the CLI's own
  * sign-in flows, over `lurkloot serve`'s sign-in routes. */
-export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
+export function AccountsView({
+  api,
+  viewed,
+}: {
+  api: AuthApi;
+  viewed: ViewedAccounts;
+}): React.ReactElement {
   const t = useT();
   const [status, setStatus] = useState<AccountsAnswer | undefined>();
   const [loadError, setLoadError] = useState<string | undefined>();
@@ -123,6 +140,12 @@ export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
     return () => clearInterval(interval);
   }, [refresh]);
 
+  // Another account chosen while this is open has its own card.
+  const [, choiceChanged] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => viewed.subscribe(choiceChanged), [viewed]);
+  const twitch = status && cardOf(status, viewed, "twitch");
+  const kick = status && cardOf(status, viewed, "kick");
+
   return (
     <section data-accounts className="space-y-3">
       <p className="max-w-[72ch] text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
@@ -134,8 +157,13 @@ export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
         </p>
       ) : null}
       <div className="grid grid-cols-1 gap-3 @[900px]:grid-cols-2 @[900px]:items-start">
-        <TwitchAccount api={api} view={status && cardOf(status, "twitch")} onChanged={refresh} />
-        <KickAccount api={api} view={status && cardOf(status, "kick")} onChanged={refresh} />
+        <TwitchAccount
+          key={cardKey("twitch", twitch)}
+          api={api}
+          view={twitch}
+          onChanged={refresh}
+        />
+        <KickAccount key={cardKey("kick", kick)} api={api} view={kick} onChanged={refresh} />
       </div>
     </section>
   );
