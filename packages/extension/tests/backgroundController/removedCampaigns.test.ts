@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import {
   dropRemovedCampaigns,
   normalizeRemovedCampaigns,
+  rememberedClaims,
   removeCampaigns,
   removeCampaignsFinishedByChoices,
 } from "@lurkloot/core/removedCampaigns";
@@ -59,6 +60,10 @@ function reporting(campaigns: DropCampaign[]) {
 }
 
 const ids = (env: ReturnType<typeof harness>) => env.state.campaigns.twitch.map(({ id }) => id);
+const rememberedClaimIds = (state: SchedulerState) =>
+  rememberedClaims(state, "twitch").flatMap(({ rewards }) =>
+    rewards.filter(({ status }) => status === "claimed").map(({ id }) => id),
+  );
 
 const remove = (env: ReturnType<typeof harness>, campaignIds: string[]) =>
   env.controller.handleMessage({
@@ -288,10 +293,15 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
 
     await remove(env, ["partly"]);
 
-    expect(env.state.removedCampaigns?.twitch?.map(({ id }) => id)).toEqual(["partly"]);
+    // With its claim, which the history may lose before the campaign ends.
+    expect(env.state.removedCampaigns?.twitch).toEqual([
+      { id: "partly", claimed: [{ id: "partly-badge", claimKey: "user#partly" }] },
+    ]);
     expect(env.state.campaignHistory?.twitch?.map(({ campaign }) => campaign.id)).toEqual([
       "partly",
     ]);
+    const forgotten = { ...env.state, campaignHistory: undefined };
+    expect(rememberedClaimIds(forgotten)).toContain("partly-badge");
     // Once it is over, it leaves the history.
     const over = dropRemovedCampaigns({
       ...env.state,
@@ -328,7 +338,9 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
     };
     expect(
       removeCampaignsFinishedByChoices(state, "twitch", ["partly"], marked).removedCampaigns,
-    ).toEqual({ twitch: [{ id: "partly", claimed: [] }] });
+    ).toEqual({
+      twitch: [{ id: "partly", claimed: [{ id: "partly-badge", claimKey: "user#partly" }] }],
+    });
   });
 
   it("ignores it with Finish campaigns by Rewards to farm off", async () => {

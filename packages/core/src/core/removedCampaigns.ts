@@ -163,7 +163,9 @@ export function normalizeRemovedCampaigns(value: unknown): SchedulerState["remov
 // that leaves it a reward to farm brings it back to the Queue, and
 // dropRemovedCampaigns deletes it once it is over. A kept campaign
 // (campaignHistory.ts) counts too: Completed lists it while it runs, once the
-// platform has stopped reporting it. Any other id is ignored.
+// platform has stopped reporting it. Any other id is ignored. The record keeps
+// the claims known now, as the history may lose the campaign first (its cap,
+// or keepFinishedCampaigns turned off); dropRemovedCampaigns adds later ones.
 export function removeCampaignsFinishedByChoices(
   state: SchedulerState,
   platform: Platform,
@@ -191,7 +193,17 @@ export function removeCampaignsFinishedByChoices(
     ...state,
     removedCampaigns: {
       ...state.removedCampaigns,
-      [platform]: [...records, ...finished.map(({ id }) => ({ id, claimed: [] }))],
+      [platform]: [
+        ...records,
+        ...finished.map(({ id, rewards }) => ({
+          id,
+          claimed: rewards
+            .filter(
+              ({ status, claimKey, claimId }) => status === "claimed" && (claimKey || claimId),
+            )
+            .map(claimedRecord),
+        })),
+      ],
     },
   };
 }

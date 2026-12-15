@@ -404,7 +404,7 @@ and never take the commit lock or call `saveState` themselves.
   it is signed out or paused keeps its running campaigns too; they show only once over, or while the
   Rewards to farm choices finish them, and such a running one can be removed like a stored one
   (`removeCampaignsFinishedByChoices`, which judges it with the subscription marks applied, as the
-  popup does). The popup adds
+  popup does, and records the claims known then, since the history may lose the campaign first). The popup adds
   the kept campaigns that are finished or expired, and not of another account, after the stored ones
   (`campaignsWithHistory` in `campaignFilters.ts`), judged with the subscription marks applied as the
   stored ones are, so only Completed lists them. Which kept campaigns show can change with the time
