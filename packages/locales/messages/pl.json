@@ -819,7 +819,7 @@
     "message": "Zachowuj zakończone kampanie"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Zachowuje 100 ostatnich kampanii, z których otrzymałeś nagrody, w Ukończone po tym, jak Twitch lub Kick przestaną je wyświetlać. Wyłączenie usuwa kopie zapisane na tym urządzeniu."
+    "message": "Dla Twitcha i Kicka osobno zachowuje 100 ostatnich kampanii, z których otrzymałeś nagrody, w Ukończone po tym, jak dana platforma przestanie je wyświetlać. Wyłączenie usuwa kopie zapisane na tym urządzeniu."
   },
   "farmingTabsDescription": {
     "message": "Sterowanie farmieniem na kartach wideo. Ustawienia kart są wyłączone, gdy włączony jest tryb bez kart o niskim zużyciu."

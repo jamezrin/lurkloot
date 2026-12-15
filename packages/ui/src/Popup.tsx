@@ -28,6 +28,7 @@ import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type {
   CategorySelection,
+  DropCampaign,
   LanguageOverride,
   Platform,
   TwitchExtensionProviderId,
@@ -1654,13 +1655,16 @@ export function PopupFrame({
   const rankedAt = Date.now();
   const campaignHistory = snapshot.state.campaignHistory?.[platform];
   const historyAccountId = snapshot.state.authHealth[platform].accountId;
+  // A kept campaign is judged with the marks too, so a mark can list it.
+  const withMarks = (campaign: DropCampaign) => applySubscriptionMarks(campaign, subscriptionMarks);
   const rawCampaigns = rankCampaigns(
     campaignsWithHistory(
-      snapshot.state.campaigns[platform],
+      snapshot.state.campaigns[platform].map(withMarks),
       campaignHistory,
       historyAccountId,
       settings,
-    ).map((campaign) => applySubscriptionMarks(campaign, subscriptionMarks)),
+      withMarks,
+    ),
     settings,
     rankedAt,
   );
@@ -1711,6 +1715,9 @@ export function PopupFrame({
     platform,
     t,
     removedFromCompleted,
+    // Which campaigns are listed can change with the time alone, as a kept
+    // campaign ends, while the snapshot stays the same.
+    shownCampaigns.map(({ id }) => id).join("\n"),
   ] as const;
   const inputsChanged =
     !derived.current.inputs

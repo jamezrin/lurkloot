@@ -819,7 +819,7 @@
     "message": "Mantieni le campagne completate"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Mantiene le ultime 100 campagne da cui hai ottenuto ricompense in Completate dopo che Twitch o Kick smettono di elencarle. Disattivandola si eliminano le copie conservate su questo dispositivo."
+    "message": "Per Twitch e Kick separatamente, mantiene le ultime 100 campagne da cui hai ottenuto ricompense in Completate dopo che la piattaforma smette di elencarle. Disattivandola si eliminano le copie conservate su questo dispositivo."
   },
   "farmingTabsDescription": {
     "message": "Controlli per farming con schede video. I controlli specifici delle schede sono disabilitati in modalità tabless a basso consumo."

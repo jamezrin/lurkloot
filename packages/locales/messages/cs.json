@@ -819,7 +819,7 @@
     "message": "Ponechat dokončené kampaně"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Ponechá posledních 100 kampaní, za které jste získali odměny, v Dokončené poté, co je Twitch nebo Kick přestane vypisovat. Vypnutím se smažou kopie uložené v tomto zařízení."
+    "message": "U každé z platforem Twitch a Kick zvlášť ponechá posledních 100 kampaní, za které jste získali odměny, v Dokončené poté, co je přestane vypisovat. Vypnutím se smažou kopie uložené v tomto zařízení."
   },
   "farmingTabsDescription": {
     "message": "Ovládání farmení ve videozáložce. Možnosti záložky jsou vypnuté, když je zapnutý úsporný režim bez záložek."

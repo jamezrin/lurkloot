@@ -819,7 +819,7 @@
     "message": "Keep finished campaigns"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Keeps the last 100 campaigns you got rewards from in Completed after Twitch or Kick stops listing them. Turning it off deletes the copies kept on this device."
+    "message": "For each of Twitch and Kick, keeps the last 100 campaigns you got rewards from in Completed after it stops listing them. Turning it off deletes the copies kept on this device."
   },
   "farmingTabsDescription": {
     "message": "Controls for video-tab farming. Tab-specific controls are disabled while tabless low-resource mode is enabled."

@@ -819,7 +819,7 @@
     "message": "保留已结束的活动"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "在 Twitch 或 Kick 不再列出你获得过奖励的最近 100 个活动后，仍将其保留在“已完成”中。关闭此选项会删除保存在本设备上的副本。"
+    "message": "分别针对 Twitch 和 Kick，在对应平台不再列出你获得过奖励的最近 100 个活动后，仍将其保留在“已完成”中。关闭此选项会删除保存在本设备上的副本。"
   },
   "farmingTabsDescription": {
     "message": "视频标签页挂机相关设置。启用无标签页低资源模式时，标签页专用设置将不可用。"

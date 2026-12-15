@@ -819,7 +819,7 @@
     "message": "Tamamlanan kampanyaları sakla"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Twitch veya Kick bunları listelemeyi bıraktıktan sonra, ödül aldığınız son 100 kampanyayı Tamamlanan altında tutar. Kapatmak, bu cihazda tutulan kopyaları siler."
+    "message": "Twitch ve Kick için ayrı ayrı, ilgili platform bunları listelemeyi bıraktıktan sonra, ödül aldığınız son 100 kampanyayı Tamamlanan altında tutar. Kapatmak, bu cihazda tutulan kopyaları siler."
   },
   "farmingTabsDescription": {
     "message": "Arka planda açılan sekmelerin kontrolü."

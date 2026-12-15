@@ -112,7 +112,12 @@ export function createSettingsTransitions<S extends EngineSettings>(
                 }
               : settings,
         );
-        if (!farming) return commit.previous;
+        if (!farming) {
+          // A config file edited by hand may have turned keepFinishedCampaigns
+          // off while nothing ran.
+          await transaction.forgetFinishedCampaigns(commit.previous);
+          return commit.previous;
+        }
         const nextSettings = commit.settings;
         // Startup is the lifecycle's: no service reacts to this save.
         await transaction.saveSettingsCommit(commit, { startup: true });

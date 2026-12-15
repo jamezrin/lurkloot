@@ -819,7 +819,7 @@
     "message": "Garder les campagnes terminées"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Garde les 100 dernières campagnes pour lesquelles vous avez obtenu des récompenses dans Terminées après que Twitch ou Kick ont cessé de les afficher. La désactivation supprime les copies conservées sur cet appareil."
+    "message": "Pour Twitch et Kick séparément, garde les 100 dernières campagnes pour lesquelles vous avez obtenu des récompenses dans Terminées après que la plateforme a cessé de les afficher. La désactivation supprime les copies conservées sur cet appareil."
   },
   "farmingTabsDescription": {
     "message": "Contrôles du farm avec onglets vidéo. Les contrôles propres aux onglets sont désactivés en mode sans onglet basse consommation."

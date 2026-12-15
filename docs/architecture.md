@@ -391,23 +391,28 @@ and never take the commit lock or call `saveState` themselves.
   stored list with it. `state.campaignHistory` keeps it: both commit paths run
   `recordCampaignHistory` (`core/campaignHistory.ts`) against the state they replace, before
   `dropRemovedCampaigns`. A campaign that leaves the stored list with a reward obtained, or finished,
-  is kept without its channel list, with the account id its platform's auth health carried; one stored
-  again is taken out, so a campaign is never in both. Past 100 per platform the ones last earned from
+  is kept without its channel list, with the account id its platform's auth health carried, or else
+  the last one it carried (`state.campaignAccounts`: auth health carries an id only while healthy,
+  so a check or a failed sign-in can drop it before the campaigns leave); one stored again is taken
+  out, so a campaign is never in both. Past 100 per platform the ones last earned from
   longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
   it is signed out or paused keeps its running campaigns too; they show only once over, or while the
   Rewards to farm choices finish them, and such a running one can be removed like a stored one
   (`removeCampaignsFinishedByChoices`). The popup adds
   the kept campaigns that are finished or expired, and not of another account, after the stored ones
-  (`campaignsWithHistory` in `campaignFilters.ts`), so only Completed lists them; the Games view, pins
+  (`campaignsWithHistory` in `campaignFilters.ts`), judged with the subscription marks applied as the
+  stored ones are, so only Completed lists them. Which kept campaigns show can change with the time
+  alone, so the ids listed are one of the popup's derivation inputs. The Games view, pins
   and farming read the stored list alone. The key is `global`, since a tick's copy may predate either
   writer, and `platform` in `@lurkloot/shared/platformState`, so a host that farms each account in
   its own engine keeps each account's history in that account's state. A reset clears it.
   `keepFinishedCampaigns` (on by default, one value per account) turns it off. A commit reads
-  the settings only when it drops a campaign worth keeping (`hasCampaignsToKeep`), so the tick
-  baselines' settings loads are unchanged, and keeps nothing while it is off. `saveSettingsCommit`
-  deletes the history in its own commit when the setting is saved off, and at startup while it is
-  off (a hand-edited config). The read takes no settings lock: a commit racing the switch may keep
-  one more, which `campaignsWithHistory` hides, as it hides every kept campaign while the setting is
+  the settings only when it drops a campaign worth keeping (`hasCampaignsToKeep`) or brings a
+  history the stored state does not hold (a whole-state commit built before a deletion), so the tick
+  baselines' settings loads are unchanged, and keeps nothing while it is off.
+  `forgetFinishedCampaigns` deletes the history in its own commit on every settings save while the
+  setting is off, so a failed deletion is retried, and at every startup (a hand-edited config). The
+  read takes no settings lock: a commit racing the switch may keep one more, which `campaignsWithHistory` hides, as it hides every kept campaign while the setting is
   off.
 - **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
   as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each

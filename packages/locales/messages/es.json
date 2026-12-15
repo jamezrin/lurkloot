@@ -819,7 +819,7 @@
     "message": "Conservar campañas terminadas"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Conserva las últimas 100 campañas por las que obtuviste recompensas en Completadas después de que Twitch o Kick dejen de listarlas. Desactivarlo elimina las copias guardadas en este dispositivo."
+    "message": "Para Twitch y Kick por separado, conserva las últimas 100 campañas por las que obtuviste recompensas en Completadas después de que la plataforma deje de listarlas. Desactivarlo elimina las copias guardadas en este dispositivo."
   },
   "farmingTabsDescription": {
     "message": "Controles para farmeo con pestañas de vídeo. Los controles de pestaña se deshabilitan mientras el modo sin pestaña de bajo consumo está activo."

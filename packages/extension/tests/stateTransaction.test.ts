@@ -457,4 +457,39 @@ describe("state transaction", () => {
       });
     });
   });
+
+  describe("kept campaigns", () => {
+    const kept = {
+      twitch: [
+        {
+          campaign: {
+            id: "done",
+            platform: "twitch" as const,
+            name: "done",
+            status: "completed" as const,
+            rewards: [],
+          },
+        },
+      ],
+    };
+
+    it("does not let a whole-state commit bring back a deleted history", async () => {
+      const { transaction, state } = store({ ...DEFAULT_SETTINGS, keepFinishedCampaigns: false });
+
+      await transaction.commitWholeState({ ...state(), campaignHistory: kept });
+
+      expect(state().campaignHistory).toBeUndefined();
+    });
+
+    it("reads the settings only for a history the stored state does not hold", async () => {
+      const { transaction, ports, state } = store();
+
+      await transaction.commitWholeState({ ...state(), campaignHistory: kept });
+      expect(state().campaignHistory).toEqual(kept);
+      expect(ports.loadSettings).toHaveBeenCalledTimes(1);
+
+      await transaction.commitWholeState(structuredClone(state()));
+      expect(ports.loadSettings).toHaveBeenCalledTimes(1);
+    });
+  });
 });

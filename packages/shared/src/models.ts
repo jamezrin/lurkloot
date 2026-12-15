@@ -870,6 +870,11 @@ export interface SchedulerState {
   // by recordCampaignHistory and by removals from Completed; farming never
   // reads it.
   campaignHistory?: Partial<Record<Platform, CampaignHistoryEntry[]>>;
+  // The account the stored campaigns of each platform belong to: the last
+  // account id its auth health carried. Auth health carries one only while the
+  // sign-in is healthy, so a check or a failed sign-in can drop it before the
+  // campaigns leave for campaignHistory. Written only by recordCampaignHistory.
+  campaignAccounts?: Partial<Record<Platform, string>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak attempts and their day history (#1272), read and written only
   // by the streak lane. Runtime only: never exported with the settings.

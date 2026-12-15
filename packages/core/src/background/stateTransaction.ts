@@ -17,7 +17,7 @@ import { hasCampaignsToKeep, recordCampaignHistory } from "../core/campaignHisto
 import { dropRemovedCampaigns } from "../core/removedCampaigns";
 import { stampObtainedRewards } from "../core/obtainedRewards";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "../core/heartbeatCadence";
-import { mergePlatformState, schedulerStateEquivalent } from "./platformState";
+import { jsonEquivalent, mergePlatformState, schedulerStateEquivalent } from "./platformState";
 
 // The state transaction (#585): the locks that serialize settings and
 // scheduler-state writes, the commits made under them, and the hooks that
@@ -409,15 +409,31 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
   }
 
   // Whether to keep the campaigns `next` drops (keepFinishedCampaigns). The
-  // settings are read only when it drops one worth keeping, which few commits
-  // do. Read without the settings lock: a commit racing the setting being
-  // turned off may keep one campaign more, which the popup does not show.
+  // settings are read only when it drops one worth keeping, or brings a history
+  // the stored state does not hold (a whole-state commit built before the
+  // history was deleted), which few commits do. Read without the settings lock:
+  // a commit racing the setting being turned off may keep one campaign more,
+  // which the popup does not show.
   async function keepsFinishedCampaigns(
     latest: SchedulerState,
     next: SchedulerState,
   ): Promise<boolean> {
-    if (!hasCampaignsToKeep(latest, next)) return true;
+    const bringsHistory =
+      next.campaignHistory !== undefined
+      && next.campaignHistory !== latest.campaignHistory
+      && !jsonEquivalent(next.campaignHistory, latest.campaignHistory);
+    if (!bringsHistory && !hasCampaignsToKeep(latest, next)) return true;
     return (await ports.loadSettings()).keepFinishedCampaigns;
+  }
+
+  // Deletes the kept campaigns while keepFinishedCampaigns is off. It writes
+  // nothing when there are none, so it is safe to run again, as a retry of a
+  // deletion that failed.
+  async function forgetFinishedCampaigns(settings: S): Promise<void> {
+    if (settings.keepFinishedCampaigns) return;
+    await commit([], undefined, (latest) =>
+      latest.campaignHistory ? { ...latest, campaignHistory: undefined } : undefined,
+    );
   }
 
   // Reads the stored scheduler state between commits.
@@ -615,16 +631,9 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     { startup = false }: { startup?: boolean } = {},
   ): Promise<void> {
     await ports.saveSettings(prepared.settings);
-    // Turning keepFinishedCampaigns off deletes what was kept, at once. At
-    // startup too, for a config file edited by hand.
-    if (
-      !prepared.settings.keepFinishedCampaigns
-      && (startup || prepared.previous.keepFinishedCampaigns)
-    ) {
-      await commit([], undefined, (latest) =>
-        latest.campaignHistory ? { ...latest, campaignHistory: undefined } : undefined,
-      );
-    }
+    // Turning keepFinishedCampaigns off deletes what was kept, at once. Any save
+    // while it is off does too, so a deletion that failed is retried.
+    await forgetFinishedCampaigns(prepared.settings);
     notify(
       {
         kind: "settings",
@@ -663,6 +672,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     commitPlatformSnapshot,
     prepareSettingsCommit,
     saveSettingsCommit,
+    forgetFinishedCampaigns,
     onCommit,
     concludeTick,
     onTickConcluded,

@@ -3,6 +3,7 @@ import type { DropCampaign, DropReward, SchedulerState } from "@lurkloot/shared/
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import {
   MAX_CAMPAIGN_HISTORY,
+  normalizeCampaignAccounts,
   normalizeCampaignHistory,
   recordCampaignHistory,
 } from "@lurkloot/core/campaignHistory";
@@ -171,6 +172,33 @@ describe("Keep finished campaigns", () => {
   });
 });
 
+describe("Keep finished campaigns while off", () => {
+  const off = () => ({ ...twitchOnly(), keepFinishedCampaigns: false });
+  const withKept = (): SchedulerState => ({
+    ...stored([]),
+    campaignHistory: { twitch: [{ campaign: finished("done") }] },
+  });
+
+  it("deletes the kept campaigns at startup, with farming left as it was", async () => {
+    const env = harness(off(), { initialState: withKept() });
+
+    await env.controller.handleStartup();
+
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+
+  it("deletes kept campaigns left behind on any save", async () => {
+    const env = harness(off(), { initialState: withKept() });
+
+    await env.controller.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { notifyRewardEarned: false },
+    });
+
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+});
+
 describe("campaign history records", () => {
   const obtainedOn = (id: string, day: number): DropCampaign => {
     const campaign = finished(id);
@@ -205,9 +233,32 @@ describe("campaign history records", () => {
   });
 
   it("leaves a state with nothing to keep as it is", () => {
-    const state = stored([finished("done")]);
+    const state = { ...stored([finished("done")]), campaignAccounts: { twitch: "account-1" } };
     expect(recordCampaignHistory(state, state, true)).toBe(state);
     expect(recordCampaignHistory(state, state, false)).toBe(state);
+  });
+
+  it("keeps the account a campaign was earned on after the sign-in drops its id", () => {
+    const signedIn = stored([finished("done")]);
+    const checking: SchedulerState = recordCampaignHistory(
+      signedIn,
+      {
+        ...signedIn,
+        authHealth: { ...signedIn.authHealth, twitch: { status: "checking" } },
+      },
+      true,
+    );
+    expect(checking.campaignAccounts).toEqual({ twitch: "account-1" });
+
+    const next = recordCampaignHistory(
+      checking,
+      { ...checking, campaigns: { twitch: [], kick: [] } },
+      true,
+    );
+
+    expect(next.campaignHistory?.twitch).toEqual([
+      { campaign: expect.objectContaining({ id: "done" }), accountId: "account-1" },
+    ]);
   });
 
   it("keeps nothing, and deletes what was kept, when keeping is off", () => {
@@ -240,5 +291,9 @@ describe("campaign history records", () => {
       mergeSchedulerState({ campaignHistory: { twitch: [{ campaign: finished("done") }] } })
         .campaignHistory,
     ).toEqual({ twitch: [{ campaign: finished("done") }] });
+    expect(normalizeCampaignAccounts({ twitch: "account-1", kick: 5 })).toEqual({
+      twitch: "account-1",
+    });
+    expect(normalizeCampaignAccounts({ twitch: "" })).toBeUndefined();
   });
 });

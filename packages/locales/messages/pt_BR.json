@@ -819,7 +819,7 @@
     "message": "Manter campanhas concluídas"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Mantém as últimas 100 campanhas das quais você recebeu recompensas em Concluídas depois que a Twitch ou a Kick deixam de listá-las. Desativar a opção exclui as cópias guardadas neste dispositivo."
+    "message": "Para a Twitch e a Kick, separadamente, mantém as últimas 100 campanhas das quais você recebeu recompensas em Concluídas depois que a plataforma deixa de listá-las. Desativar a opção exclui as cópias guardadas neste dispositivo."
   },
   "farmingTabsDescription": {
     "message": "Controles para farming com abas de vídeo. Controles específicos de aba ficam desativados no modo sem aba de baixo consumo."

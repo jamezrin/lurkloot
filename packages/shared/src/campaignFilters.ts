@@ -240,6 +240,7 @@ export function campaignsWithHistory(
   history: readonly CampaignHistoryEntry[] | undefined,
   accountId: string | undefined,
   settings: EngineSettings,
+  prepare: (campaign: DropCampaign) => DropCampaign = (campaign) => campaign,
 ): DropCampaign[] {
   if (!history?.length || !settings.keepFinishedCampaigns) return campaigns;
   const stored = new Set(campaigns.map(({ id }) => id));
@@ -249,7 +250,7 @@ export function campaignsWithHistory(
         !stored.has(entry.campaign.id)
         && (!accountId || !entry.accountId || entry.accountId === accountId),
     )
-    .map(({ campaign }) => campaign)
+    .map(({ campaign }) => prepare(campaign))
     .filter((campaign) => {
       const section = campaignSection(campaign, settings);
       return section === "completed" || section === "expired";

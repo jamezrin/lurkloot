@@ -448,6 +448,16 @@ describe("campaignsWithHistory", () => {
     expect(campaignsWithHistory(live, [{ campaign: running }], undefined, options)).toBe(live);
   });
 
+  it("judges a kept campaign as prepared, as with subscription marks applied", () => {
+    const claimed = (kept: DropCampaign): DropCampaign => ({
+      ...kept,
+      rewards: kept.rewards.map((reward) => ({ ...reward, status: "claimed" as const })),
+    });
+    const shown = campaignsWithHistory(live, [{ campaign: running }], undefined, options, claimed);
+    expect(shown.map(({ id }) => id)).toEqual(["live", "running"]);
+    expect(shown[1]?.rewards.every(({ status }) => status === "claimed")).toBe(true);
+  });
+
   it("shows none with Keep finished campaigns off", () => {
     const off = { ...options, keepFinishedCampaigns: false };
     expect(campaignsWithHistory(live, [{ campaign: done }], undefined, off)).toBe(live);

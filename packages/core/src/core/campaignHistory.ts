@@ -24,6 +24,10 @@ import {
 // A platform whose sign-in is unavailable, or that is paused, has its list
 // emptied, so its running campaigns land here too. They show only once they are
 // finished or over, and leave again when the platform reports them.
+//
+// Each kept campaign carries the account it was earned on. Auth health carries
+// the account id only while the sign-in is healthy, so campaignAccounts
+// remembers the last one, for campaigns that leave after it was dropped.
 
 // How many campaigns are kept per platform. The most recently finished are
 // kept: the latest time a reward was obtained, or the end of the campaign.
@@ -80,13 +84,29 @@ function newestFirst(entries: CampaignHistoryEntry[]): CampaignHistoryEntry[] {
     .map(({ entry }) => entry);
 }
 
+// `state` with campaignAccounts holding each platform's current account id,
+// when its auth health carries one, or else the one `previous` carried, if none
+// is recorded yet.
+function withCampaignAccounts(previous: SchedulerState, state: SchedulerState): SchedulerState {
+  let accounts = state.campaignAccounts;
+  for (const platform of PLATFORMS) {
+    const accountId =
+      state.authHealth[platform]?.accountId
+      ?? (accounts?.[platform] ? undefined : previous.authHealth[platform]?.accountId);
+    if (accountId && accounts?.[platform] !== accountId)
+      accounts = { ...accounts, [platform]: accountId };
+  }
+  return accounts === state.campaignAccounts ? state : { ...state, campaignAccounts: accounts };
+}
+
 export function recordCampaignHistory(
   previous: SchedulerState,
   next: SchedulerState,
   keep: boolean,
 ): SchedulerState {
-  if (!keep) return next.campaignHistory ? { ...next, campaignHistory: undefined } : next;
-  let result = next;
+  const owned = withCampaignAccounts(previous, next);
+  if (!keep) return owned.campaignHistory ? { ...owned, campaignHistory: undefined } : owned;
+  let result = owned;
   for (const platform of PLATFORMS) {
     const stored = next.campaignHistory?.[platform] ?? [];
     const campaigns = next.campaigns[platform];
@@ -95,7 +115,8 @@ export function recordCampaignHistory(
     const left = leavingCampaigns(previous, next, platform);
     const kept = stored.filter(({ campaign }) => !present.has(campaign.id));
     if (left.length === 0 && kept.length === stored.length) continue;
-    const accountId = previous.authHealth[platform]?.accountId;
+    const accountId =
+      previous.authHealth[platform]?.accountId ?? previous.campaignAccounts?.[platform];
     const leftIds = new Set(left.map(({ id }) => id));
     let entries = [
       ...kept.filter(({ campaign }) => !leftIds.has(campaign.id)),
@@ -115,6 +136,17 @@ export function recordCampaignHistory(
     };
   }
   return result;
+}
+
+// The stored account ids, with anything unreadable left out.
+export function normalizeCampaignAccounts(value: unknown): SchedulerState["campaignAccounts"] {
+  if (!isRecord(value)) return undefined;
+  const normalized: NonNullable<SchedulerState["campaignAccounts"]> = {};
+  for (const platform of PLATFORMS) {
+    const accountId = value[platform];
+    if (typeof accountId === "string" && accountId) normalized[platform] = accountId;
+  }
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 
 // The stored history, with anything unreadable left out. A campaign is checked
