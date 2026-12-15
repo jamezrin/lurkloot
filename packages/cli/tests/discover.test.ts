@@ -106,6 +106,24 @@ describe("discover", () => {
     ]);
   });
 
+  it.each(["disabled", "removed"])("fails a named pass when the account is %s", async (why) => {
+    const { logger, lines } = recorder();
+    const createTransport = vi.fn(async () => transportFor("twitch-2"));
+    expect(
+      await discoverAccounts({
+        accounts: why === "removed" ? ACCOUNTS.filter(({ id }) => id !== "twitch-2") : ACCOUNTS,
+        accountId: "twitch-2",
+        settings: parseSettingsDocument({ accounts: { "twitch-2": { enabled: false } } }).document,
+        logger,
+        createTransport,
+      }),
+    ).toBe(false);
+    expect(createTransport).not.toHaveBeenCalled();
+    expect(lines).toEqual([
+      ["twitch-2", expect.stringContaining(why === "removed" ? "no account" : "disabled")],
+    ]);
+  });
+
   it("looks once for a user with two accounts", async () => {
     const { logger, lines } = recorder();
     const createTransport = vi.fn(async ({ id }: { id: string }) => transportFor(id));

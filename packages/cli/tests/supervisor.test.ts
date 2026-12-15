@@ -249,6 +249,19 @@ describe("farming several accounts", () => {
     for (const id of ["twitch", "twitch-2", "kick"]) expect(farm.ticks(id)).toBeGreaterThan(1);
   });
 
+  it("holds a sign-in tick until the newly added account's start slot", async () => {
+    const farm = setup(["twitch"]);
+    await farm.run();
+    farm.registry.accounts.push(account("twitch-2"));
+    await farm.supervisor.reconcile();
+    const sent = farm.supervisor.send("twitch-2", { type: "tickNow" });
+    await vi.advanceTimersByTimeAsync(ENGINE_START_OFFSET_MS - 1);
+    expect(farm.ticks("twitch-2")).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    await sent;
+    expect(farm.ticks("twitch-2")).toBeGreaterThan(0);
+  });
+
   it("goes on without an engine that cannot be created, and tries it again", async () => {
     const farm = setup();
     farm.createEngine.mockImplementation(async (...args) => {
@@ -507,6 +520,43 @@ describe("several accounts of one user", () => {
     await settle();
     expect(farm.repeats()).toEqual({ "twitch-2": "twitch" });
     expect(farm.steps).toEqual(["stopped twitch-2"]);
+  });
+
+  it("waits for the removed user's engine but lets unrelated accounts start", async () => {
+    const farm = setupKnown();
+    await farm.run();
+    const stopping = deferred<void>();
+    const engine = farm.last("twitch").engine;
+    const stop = engine.stop;
+    engine.stop = async () => {
+      await stopping.promise;
+      await stop();
+    };
+    farm.remove("twitch");
+    farm.registry.accounts.push(account("kick"));
+    const pending = farm.supervisor.reconcile();
+    try {
+      await settle();
+      expect(farm.ticks("kick")).toBeGreaterThan(0);
+      expect(farm.count("twitch-2")).toBe(0);
+    } finally {
+      stopping.resolve();
+      await pending;
+    }
+    await flush();
+    expect(farm.count("twitch-2")).toBe(1);
+  });
+
+  it("does not take over a removed user's engine when stop fails", async () => {
+    const farm = setupKnown();
+    await farm.run();
+    farm.last("twitch").engine.stop = async () => {
+      throw new Error("could not stop");
+    };
+    farm.remove("twitch");
+    await farm.supervisor.reconcile();
+    await settle();
+    expect(farm.count("twitch-2")).toBe(0);
   });
 
   it("starts the newer one when the older one is removed", async () => {
