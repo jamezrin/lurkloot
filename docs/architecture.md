@@ -1253,7 +1253,11 @@ reloads the store into that object before each adapter is built. It has to run b
 not in the availability check, because the adapter fixes the Twitch Client-ID when it is built. An
 unreadable store keeps the last good credentials, and `createAvailabilityCheck` repeats its last
 answer meanwhile, so farming goes on. The web integrity manager belongs to the web session the
-process started with. Adapters use it only while the current Twitch client is the web client, so
+process started with. Each mint reads the Kasada
+SDK version from the script it decoded and the web client's build id from twitch.tv, and the bundle
+keeps that build id and the user agent the mint used so later Twitch GQL requests replay both with
+the token. If twitch.tv cannot be read, the mint reuses the last build id it read, or sends none, and
+logs a warning. Adapters use it only while the current Twitch client is the web client, so
 switching *to* an imported web session still needs a restart.
 `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the request level.
 
@@ -2302,7 +2306,9 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
 - **Day history.** `WatchStreakState.history` keeps one outcome per channel and local day (`credited`
   or `missed`) for 84 days, folded in when an attempt ends. A credited day never turns back into a
   miss. The helpers the popup draws it with are in `@lurkloot/shared/watchStreakHistory`. It is
-  Lurkloot's own record. The counts in the rows are the platform's.
+  Lurkloot's own record. The counts in the rows are the platform's. The tracker orders its channel
+  strips by run or by name; the choice is a UI preference (`popup:watchStreakHistorySort`, the
+  document's `watchStreakHistorySort`), not a setting, so it survives closing the popup.
 - **Popup.** `watchStreakRows` joins the list with the Watchlist and gives each row its status. There
   are no rows for another account's list, or for one older than 15 minutes. `viewWatchStreakRows`
   applies the Streaks tab's view: only followed channels (a channel not known to be followed is
@@ -2521,21 +2527,26 @@ The Watchlist shows a live badge on every live channel, not only the one being w
 
 - **Model** (`@lurkloot/shared/models`): `state.watchlistStatus` holds one `WatchlistStatusPoll` per
   platform: the attempt stamp `lastCheckedAt` and, per lowercase login still in the Watchlist, a
-  `WatchlistChannelStatusEntry` with its own `checkedAt` and the last answer (`status`, `fetchedAt`).
-  Persisted, merged as `optionalPlatform`. Farming never reads it.
+  `WatchlistChannelStatusEntry` with its own `checkedAt`, the last answer (`status`, `fetchedAt`) and
+  the channel's last known profile picture (`imageUrl`). Persisted, merged as `optionalPlatform`.
+  Farming never reads it.
 - **Adapter**: the optional `fetchWatchlistStatus(logins)`. A channel the platform did not answer
   for is left out, never reported offline. Twitch sends the anonymous `StreamInfo` batch discovery
   uses for known channels (`batchStreamInfoChecks` in probe mode: 20 channels a request, no
   per-channel fallback, stopped by a 429), so a full Watchlist costs two requests. Kick has no batch
   lookup, so it goes through `checkChannels` as best-effort requests: one `api/v2/channels/<slug>`
-  each, three at a time, stopped by a 429.
+  each, three at a time, stopped by a 429. Both answers carry the channel's profile picture at no
+  extra cost: Twitch's `StreamInfo` asks for `profileImageURL(width: 70)`, the same size as the
+  watch-streak avatars, and Kick's channel response names its owner's `user.profile_pic`. Only an
+  https URL is kept (`safeHttpsUrl`), in `watchlistStatusFromCheck`.
 - **Job, never the tick** (`background/watchlistStatus.ts`): `lurkloot.watchlist-status` wakes every
   minute on every host. A platform is read when it is enabled, has Watchlist channels, and either its
   5-minute stamp is due or a Watchlist channel has no entry yet (just added). Every channel gets an
   entry on every attempt, answered or not, so a failing channel waits for the interval like the rest.
   `nextWatchlistStatusPoll` keeps an unanswered channel's last answer while it is under 10 minutes
   old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
-  longer in the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
+  longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
+  stale, so it stays until a newer answer brings another or the channel leaves the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
   Like account progress, it holds no lock while reading, commits under the platform lock, and is
   display only (a failure is a debug diagnostic). Every abort (shutdown, host reset) moves an abort
   generation that a poll captures before it loads settings and state; a poll whose loads, read or
@@ -2546,7 +2557,9 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   `freshWatchlistStatus` still accepts it, so a platform turned off does not leave its last answers
   up as live. An unchanged snapshot keeps its identity and does not re-render the popup, so
   `useWatchlistStatusNow` (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
-  live answer expires (`nextWatchlistStatusExpiry`). Duplicate Watchlist entries are found by login (the row id), never by display name.
+  live answer expires (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
+  the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
+  checks it is https again. Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
 
@@ -2919,8 +2932,14 @@ the page's title row. `tests/popupWindowFrame.test.tsx` covers both frames.
 
 From the same viewport a window frame also lays the Watchlist out as cards: `IdleWatchlistPanel` with
 `cards` draws Channels beside Streaks, each scrolling on its own, instead of behind the tab switch
-that the popup and narrower windows keep. Both cards are the page's height whatever they hold, so
-adding a channel moves nothing around it. The add field and the watch order sit in the Channels
+that the popup and narrower windows keep. Both columns are the page's height whatever they hold, so
+adding a channel moves nothing around it. In the Streaks column the history is a card of its own
+under Streaks (`WatchStreakHistoryPageCard`), whenever the tab would draw it, and takes at most half
+the column, so the rows and the calendar each scroll by themselves. Each card keeps room for its
+body under its header (Streaks `min-h-48`, the history `min-h-32`); a window too short for both
+scrolls the column instead, so the history is never cut off. The rows drop the height cap
+that keeps the history close under them in the tab, so the Streaks card's body is their one
+scroll. The add field and the watch order sit in the Channels
 card's `lead`, above its scroll panel, so only the list scrolls. An empty list centers its prompt in
 that panel. Kick keeps no streaks, so it has the same Channels card,
 in the same place and at the same width, with nothing beside it: a page's layout must not depend on
