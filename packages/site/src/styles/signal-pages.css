@@ -109,6 +109,9 @@
 .release header { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
 .release header h2 { font-size: clamp(26px, 2.6vw, 34px); letter-spacing: -.05em; }
 .release header time, .release header > span { font: 12.5px/1.4 var(--font-mono); color: var(--sg-faint); }
+.release-description { display: grid; gap: 12px; margin-top: 16px; max-width: 74ch; overflow-wrap: anywhere; }
+.release-description a { color: var(--sg-text); text-decoration: underline; text-underline-offset: 3px; }
+.release-description a:hover { color: var(--sg-kick); }
 .release ul { display: grid; margin: 20px 0 0; padding: 0; list-style: none; }
 .release li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 20px; padding-block: 12px; border-top: 1px solid var(--sg-line); }
 .release-kind { justify-self: start; align-self: start; margin-top: 3px; padding: 3px 9px; border-radius: 999px; font: 500 11px/1.4 var(--font-body); }
