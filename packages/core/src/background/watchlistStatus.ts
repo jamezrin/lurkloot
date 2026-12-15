@@ -68,7 +68,8 @@ function watchlistStatusWanted(
 
 // The poll after a read: answered channels take the new answer, an unanswered
 // one keeps its last answer while it is fresh enough, and channels no longer in
-// the Watchlist are dropped.
+// the Watchlist are dropped. A channel's picture is kept apart from its answer:
+// it stays until a newer answer brings another, however old it is.
 function nextWatchlistStatusPoll(
   previous: WatchlistStatusPoll | undefined,
   logins: readonly string[],
@@ -78,14 +79,24 @@ function nextWatchlistStatusPoll(
   const now = Date.parse(checkedAt);
   const channels: Record<string, WatchlistChannelStatusEntry> = {};
   for (const login of logins) {
+    const kept = previous?.channels[login];
     const answer = answers[login];
     if (answer) {
-      channels[login] = { checkedAt, status: answer, fetchedAt: checkedAt };
+      const { imageUrl = kept?.imageUrl, ...status } = answer;
+      channels[login] = {
+        checkedAt,
+        status,
+        fetchedAt: checkedAt,
+        ...(imageUrl ? { imageUrl } : {}),
+      };
       continue;
     }
-    const kept = previous?.channels[login];
     const status = freshWatchlistStatus(kept, now);
-    channels[login] = status ? { checkedAt, status, fetchedAt: kept?.fetchedAt } : { checkedAt };
+    channels[login] = {
+      checkedAt,
+      ...(status ? { status, fetchedAt: kept?.fetchedAt } : {}),
+      ...(kept?.imageUrl ? { imageUrl: kept.imageUrl } : {}),
+    };
   }
   return { lastCheckedAt: checkedAt, channels };
 }

@@ -79,6 +79,8 @@ describe("createTransport", () => {
       integrity: "minted",
       deviceId: "device-id",
       clientSessionId: "session-id",
+      clientVersion: "fe5b2c52-54aa-485a-8c6d-92c621919a38",
+      userAgent: "MintUA",
       expiresAt: Date.now() + 60_000,
     };
     let current: typeof bundle | undefined;
@@ -120,6 +122,8 @@ describe("createTransport", () => {
       "Client-Integrity": "minted",
       "X-Device-Id": "device-id",
       "Client-Session-Id": "session-id",
+      "Client-Version": "fe5b2c52-54aa-485a-8c6d-92c621919a38",
+      "User-Agent": "MintUA",
     });
   });
 
