@@ -41,7 +41,8 @@ export function memorySettings(initial: EngineSettings, { patches = true } = {})
   };
   const store: AccountsSettingsStore = {
     load: async ({ id }) => of(id),
-    save: async ({ id, platform }: AccountRef, settings) => {
+    save: async ({ id, platform }: AccountRef, changes) => {
+      const settings = overlaySettingsPatch(of(id), changes);
       if (settings.platform[platform === "kick" ? "twitch" : "kick"].enabled)
         throw new Error(`${id} cannot hold the settings of the other platform`);
       shared = structuredClone(settings);

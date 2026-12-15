@@ -1,4 +1,5 @@
 import { type ExtensionSettings, PLATFORMS, type Platform } from "@lurkloot/shared/models";
+import type { AccountKeys } from "@lurkloot/shared/messages";
 import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
 import {
   applySettingsPatch,
@@ -24,12 +25,30 @@ export interface StoredSettings {
   // Set where each account has its own values. `settings` has values for the
   // same keys, but of no account in particular: read them through settingsOf.
   accountSettings?: Record<Platform, AccountOwnSettings>;
+  // Whose these are, beside `accountSettings`.
+  accountKeys?: AccountKeys;
 }
 
 // The settings of a snapshot, without the rest of it. A host with one value for
 // both platforms gets no `accountSettings` key, not even an undefined one.
-export function storedSettings({ settings, accountSettings }: StoredSettings): StoredSettings {
-  return accountSettings ? { settings, accountSettings } : { settings };
+export function storedSettings({
+  settings,
+  accountSettings,
+  accountKeys,
+}: StoredSettings): StoredSettings {
+  return {
+    settings,
+    ...(accountSettings ? { accountSettings } : {}),
+    ...(accountKeys ? { accountKeys } : {}),
+  };
+}
+
+// Whether two snapshots show the same accounts. Where they do not, nothing held
+// of the one is true of the other.
+export function showsSameAccounts(left: StoredSettings, right: StoredSettings): boolean {
+  return PLATFORMS.every(
+    (platform) => left.accountKeys?.[platform] === right.accountKeys?.[platform],
+  );
 }
 
 // What the views of one platform read. Without accountSettings, `settings`
@@ -46,16 +65,24 @@ export function settingsOf(
   return { ...settings, ...(own as AccountOwnSettings) };
 }
 
-// An edit applied before the host answers, to the account it was made for.
+// An edit applied before the host answers, to the account it was made for:
+// `madeFor` are the accounts shown then. Where the platform has another one by
+// now, the edit's part for it is left out.
 export function withSettingsEdit(
-  { settings, accountSettings }: StoredSettings,
+  stored: StoredSettings,
   patch: SettingsPatch,
   platform: Platform,
+  madeFor: AccountKeys | undefined = stored.accountKeys,
 ): StoredSettings {
+  const { settings, accountSettings, accountKeys } = stored;
   if (!accountSettings) return { settings: applySettingsPatch(settings, patch) };
   const { platform: blocks, account, all } = splitSettingsPatch(patch);
   const edited = { ...accountSettings };
-  for (const owner of PLATFORMS) {
+  const owners = PLATFORMS.filter((owner) => madeFor?.[owner] === accountKeys?.[owner]);
+  const ownBlocks = Object.fromEntries(
+    owners.flatMap((owner) => (blocks?.[owner] ? [[owner, blocks[owner]]] : [])),
+  );
+  for (const owner of owners) {
     const own = Object.entries(account).filter(
       ([key]) => accountSettingOwner(key as AccountSettingKey, platform) === owner,
     );
@@ -65,7 +92,8 @@ export function withSettingsEdit(
       );
   }
   return {
-    settings: applySettingsPatch(settings, { ...all, ...(blocks ? { platform: blocks } : {}) }),
+    ...stored,
+    settings: applySettingsPatch(settings, { ...all, platform: ownBlocks }),
     accountSettings: edited,
   };
 }

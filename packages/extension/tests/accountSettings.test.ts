@@ -1,3 +1,4 @@
+import type { AccountKeys } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import { applySettingsPatch, DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { accountOwnSettings, SETTING_SCOPES } from "@lurkloot/shared/settingScopes";
@@ -9,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   resetPatch,
   settingsOf,
+  showsSameAccounts,
   storedSettings,
   type StoredSettings,
   withSettingsEdit,
@@ -70,6 +72,18 @@ describe("the settings a platform's views read", () => {
   });
 });
 
+describe("whose settings two snapshots show", () => {
+  it("is the same while no account was replaced, added or lost", () => {
+    const of = (accountKeys?: AccountKeys) => ({ ...stored(), accountKeys });
+    expect(showsSameAccounts(single(), single())).toBe(true);
+    expect(showsSameAccounts(of({ twitch: "a", kick: "b" }), of({ kick: "b", twitch: "a" }))).toBe(
+      true,
+    );
+    for (const other of [{ twitch: "a", kick: "c" }, { twitch: "a" }, undefined])
+      expect(showsSameAccounts(of({ twitch: "a", kick: "b" }), of(other))).toBe(false);
+  });
+});
+
 describe("an edit to the stored settings", () => {
   it("reaches only the account it was made for", () => {
     const value = stored();
@@ -117,6 +131,22 @@ describe("an edit to the stored settings", () => {
       });
       expect(next.accountSettings?.kick).toEqual(value.accountSettings?.kick);
     }
+  });
+
+  it("reaches only accounts that are still there, and every shared setting", () => {
+    const value = { ...stored(), accountKeys: { twitch: "a", kick: "c" } };
+    const patch = {
+      autoClaim: true,
+      pollIntervalMinutes: 3,
+      platform: { twitch: { watchlistChannels: ["one"] }, kick: { watchlistChannels: ["two"] } },
+    };
+    const next = withSettingsEdit(value, patch, "kick", { twitch: "a", kick: "b" });
+    expect(next.accountSettings).toEqual(value.accountSettings);
+    expect(next.settings.platform.kick).toEqual(value.settings.platform.kick);
+    expect(next.settings.platform.twitch.watchlistChannels).toEqual(["one"]);
+    expect(next.settings.pollIntervalMinutes).toBe(3);
+    expect(next.accountKeys).toEqual(value.accountKeys);
+    expect(withSettingsEdit(value, patch, "kick").accountSettings?.kick.autoClaim).toBe(true);
   });
 
   it("is the plain patch without settings per account, and adds no accounts", () => {

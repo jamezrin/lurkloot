@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { AccountView } from "@lurkloot/shared/controlPlane";
-import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import type { AccountKeys, RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { DropCampaign, Platform } from "@lurkloot/shared/models";
 import {
   accountOwnSettings,
@@ -160,7 +160,13 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
     post: post as <T>(id: string, message: RuntimeMessage) => Promise<T>,
   });
   return {
-    router,
+    // As the popup sends from a page that shows the accounts last read.
+    router: {
+      send: <T>(
+        message: RuntimeMessage,
+        shown: AccountKeys = Object.fromEntries(read.map(({ platform, id }) => [platform, id])),
+      ) => router.send<T>(message, shown),
+    },
     accounts,
     sent,
     ids: () => sent.map(([id]) => id),
@@ -186,6 +192,11 @@ function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) {
 }
 
 const getSnapshot = { type: "getSnapshot" } as const;
+const kickOff = { type: "setAutomation", platform: "kick", enabled: false } as const;
+const twitchSave: RuntimeMessage = {
+  type: "saveSettings",
+  settingsPatch: { platform: { twitch: { watchlistChannels: ["shroud"] } } },
+};
 
 describe("one snapshot from two accounts", () => {
   it("asks both accounts and takes each platform's settings and state from its own", async () => {
@@ -404,7 +415,10 @@ describe("saving settings", () => {
         return null as T;
       },
     });
-    await router.send({ type: "saveSettings", settingsPatch: { platform: { twitch, kick } } });
+    await router.send(
+      { type: "saveSettings", settingsPatch: { platform: { twitch, kick } } },
+      { twitch: "twitch", kick: "kick" },
+    );
     expect(order.slice(0, 4)).toEqual([
       "twitch sent",
       "twitch answered",
@@ -885,12 +899,6 @@ describe("who receives a message", () => {
 });
 
 describe("requests that overlap", () => {
-  const kickOff = { type: "setAutomation", platform: "kick", enabled: false } as const;
-  const twitchSave: RuntimeMessage = {
-    type: "saveSettings",
-    settingsPatch: { platform: { twitch: { watchlistChannels: ["shroud"] } } },
-  };
-
   it("ignores a snapshot that arrives after the answer to a later change", async () => {
     const { router, hold } = fakeServe();
     await router.send(getSnapshot);
@@ -1178,21 +1186,128 @@ describe("messages that are not answered with a snapshot", () => {
 });
 
 describe("an account replaced by another", () => {
-  it("rereads the list after an unknown account and reaches the new one", async () => {
+  it("rereads the list after an unknown account and reads from the new one", async () => {
     const serve = fakeServe();
     await serve.router.send(getSnapshot);
     serve.sent.length = 0;
     serve.replace("twitch", "twitch-2");
-    const message = { type: "setAutomation", platform: "twitch", enabled: false } as const;
-    const merged = await serve.router.send<RuntimeSnapshot>(message);
+    const message = { type: "getActivitySessions", platform: "twitch" } as const;
+    await expect(serve.router.send(message)).resolves.toEqual({
+      sessions: [{ id: "twitch-2-session" }],
+    });
     expect(serve.sent).toEqual([
       ["twitch", message],
       ["twitch-2", message],
     ]);
-    expect(merged.state.campaigns.twitch.map(({ id }) => id)).toEqual(["twitch-2-campaign"]);
     serve.sent.length = 0;
-    await serve.router.send(getSnapshot);
+    const merged = await serve.router.send<RuntimeSnapshot>(getSnapshot);
     expect(serve.ids().sort()).toEqual(["kick", "twitch-2"]);
+    expect(merged.state.campaigns.twitch.map(({ id }) => id)).toEqual(["twitch-2-campaign"]);
+  });
+
+  // Every message that changes something of one account.
+  const changes: Array<[string, RuntimeMessage]> = (
+    [
+      { type: "saveSettings", settingsPatch: { autoClaim: false }, accountPlatform: "kick" },
+      {
+        type: "saveSettings",
+        settingsPatch: { platform: { kick: { watchlistChannels: ["a"] } } },
+        tickAfterSave: true,
+      },
+      { type: "setPlatformEnabled", platform: "kick", enabled: false },
+      { type: "setAutomation", platform: "kick", enabled: false },
+      { type: "updateIdleWatchlist", platform: "kick", channel: "a", action: "add" },
+      { type: "claimReward", platform: "kick", campaignId: "c", rewardId: "r" },
+      { type: "removeCompletedCampaigns", platform: "kick", campaignIds: ["c"] },
+      { type: "selectRewardLane", platform: "kick", campaignId: "c", track: "t", lane: "l" },
+      { type: "dismissCriticalFailure", platform: "kick" },
+      { type: "resumeAfterManualClose", platform: "kick" },
+      { type: "clearActivity" },
+    ] satisfies RuntimeMessage[]
+  ).map((message) => [message.type, message]);
+  const onKick2 = (sent: Array<[string, RuntimeMessage]>) =>
+    sent.filter(([id, { type }]) => id === "kick-2" && type !== "getSnapshot");
+
+  it.each(changes)("never sends %s to the new one", async (_type, message) => {
+    const serve = fakeServe();
+    const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    expect(accountKeys).toEqual({ twitch: "twitch", kick: "kick" });
+    serve.replace("kick", "kick-2");
+    // The list still has the old one, then no longer.
+    for (let count = 0; count < 2; count += 1) {
+      await expect(serve.router.send(message, accountKeys)).rejects.toMatchObject({
+        code: "unknown_account",
+      });
+      expect(onKick2(serve.sent)).toEqual([]);
+      const next = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+      expect(next.accountKeys).toEqual({ twitch: "twitch", kick: "kick-2" });
+      expect(next.state.campaigns.kick.map(({ id }) => id)).toEqual(["kick-2-campaign"]);
+    }
+    serve.sent.length = 0;
+    await serve.router.send(message, { twitch: "twitch", kick: "kick-2" });
+    expect(onKick2(serve.sent)).toEqual([["kick-2", expect.anything()]]);
+  });
+
+  it("never sends a Twitch Extension's switch or option to the new one", async () => {
+    const serve = fakeServe();
+    const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    serve.replace("twitch", "twitch-2");
+    await serve.accounts(true);
+    serve.sent.length = 0;
+    for (const message of [
+      { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true },
+      {
+        type: "saveSettings",
+        settingsPatch: { twitchExtensions: { nopixel: { autoOpenPacks: true } } },
+        accountPlatform: "kick",
+      },
+    ] satisfies RuntimeMessage[])
+      await expect(serve.router.send(message, accountKeys)).rejects.toMatchObject({
+        code: "unknown_account",
+      });
+    expect(serve.ids()).toEqual(["twitch", "twitch"]);
+  });
+
+  it("saves shared settings through whichever account there is", async () => {
+    const serve = fakeServe();
+    const { accountKeys } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    serve.replace("twitch", "twitch-2");
+    const saved = await serve.router.send<RuntimeSnapshot>(
+      { type: "saveSettings", settingsPatch: { notifyRewardEarned: false } },
+      accountKeys,
+    );
+    expect(saved.settings.notifyRewardEarned).toBe(false);
+    expect(saved.accountKeys).toEqual({ twitch: "twitch-2", kick: "kick" });
+  });
+
+  it("sends a change nowhere when no account of the platform was shown", async () => {
+    const serve = fakeServe();
+    serve.fail("kick");
+    const { accountKeys, settings } = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+    // What is shown for Kick are defaults, and not an account's values.
+    expect(settings.platform.kick.watchlistChannels).toEqual([]);
+    expect(accountKeys).toEqual({ twitch: "twitch" });
+    serve.recover("kick");
+    serve.sent.length = 0;
+    await expect(
+      serve.router.send(
+        {
+          type: "saveSettings",
+          settingsPatch: {
+            notifyRewardEarned: false,
+            platform: { twitch: { enabled: false }, kick: { watchlistChannels: ["a"] } },
+          },
+        },
+        accountKeys,
+      ),
+    ).rejects.toMatchObject({ code: "account_unavailable" });
+    expect(serve.sent).toEqual([]);
+    // It is there with the next snapshot, and keeps its key while it is silent.
+    for (const failing of [false, true]) {
+      if (failing) serve.fail("kick");
+      const next = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+      expect(next.accountKeys).toEqual({ twitch: "twitch", kick: "kick" });
+    }
   });
 
   it("never shows the old account's data beside the other platform's answer", async () => {
@@ -1213,12 +1328,35 @@ describe("an account replaced by another", () => {
     expect(failed.state.authHealth.twitch).toEqual({ status: "unavailable" });
   });
 
+  it.each([
+    ["poll", "getSnapshot"],
+    ["change", "setAutomation"],
+  ] as const)(
+    "ignores a late answer to a %s from the account that was replaced",
+    async (_, type) => {
+      const serve = fakeServe();
+      await serve.router.send(getSnapshot);
+      const release = serve.hold("kick", type, "after");
+      const late = serve.router.send<RuntimeSnapshot>(
+        type === "getSnapshot" ? getSnapshot : kickOff,
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+      serve.replace("kick", "kick-2");
+      const replaced = await serve.router.send<RuntimeSnapshot>(getSnapshot);
+      expect(replaced.accountKeys?.kick).toBe("kick-2");
+      release();
+      for (const merged of [await late, await serve.router.send<RuntimeSnapshot>(twitchSave)]) {
+        expect(merged.accountKeys?.kick).toBe("kick-2");
+        expect(merged.state.campaigns.kick.map(({ id }) => id)).toEqual(["kick-2-campaign"]);
+      }
+    },
+  );
+
   it("gives up after one retry", async () => {
     const serve = fakeServe();
     serve.fail("twitch", () => new ControlPlaneError(404, "unknown_account", "no such account"));
-    await expect(
-      serve.router.send({ type: "setAutomation", platform: "twitch", enabled: false }),
-    ).rejects.toMatchObject({ code: "unknown_account" });
+    const message = { type: "searchCategories", platform: "twitch", query: "a" } as const;
+    await expect(serve.router.send(message)).rejects.toMatchObject({ code: "unknown_account" });
     expect(serve.ids()).toEqual(["twitch", "twitch"]);
   });
 

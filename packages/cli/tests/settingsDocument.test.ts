@@ -237,6 +237,27 @@ describe("migrating an accounts file", () => {
     ]);
   });
 
+  it.each([
+    [{ farmPinnedOnly: true }, true],
+    [{ farmPinnedOnly: false }, false],
+    [{ priorityMode: "priority_list_only" }, true],
+    [{ priorityMode: "priority_list_only", farmPinnedOnly: false }, false],
+  ])("says what became of the old switch for pinned campaigns only (%j)", (entry, emptied) => {
+    const { document, diagnostics } = parseSettingsDocument({
+      settings: { schemaVersion: 6 },
+      accounts: { kick: entry },
+    });
+    const { kinds, favouriteKinds } = document.accounts.kick.rewardFilter;
+    expect([kinds, favouriteKinds].every((list) => list.length === 0)).toBe(emptied);
+    expect(diagnostics.length).toBe(Object.keys(entry).length);
+    for (const { path, message } of diagnostics)
+      expect(message).toBe(
+        emptied
+          ? `${path} is from an older version; accounts.kick.rewardFilter.favouriteKinds and accounts.kick.rewardFilter.kinds are now empty`
+          : `${path} is from an older version and changes nothing here`,
+      );
+  });
+
   it("reports a diagnostic about settings once, whatever the number of entries", () => {
     const { diagnostics } = parseSettingsDocument({
       settings: { ...CURRENT, tablessMode: true },

@@ -41,8 +41,9 @@ export interface AccountRef {
 // runtime/run.ts is what one engine uses.
 export interface AccountsSettingsStore {
   load(account: AccountRef): Promise<EngineSettings>;
-  // `settings` replaces the account's own settings and the shared ones.
-  save(account: AccountRef, settings: EngineSettings): Promise<void>;
+  // Changes only the values in `changes`. The store may have moved on since the
+  // caller loaded it, so a value the caller did not change is not for it to save.
+  save(account: AccountRef, changes: SettingsPatch): Promise<void>;
   applyPatch?(account: AccountRef, current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 
@@ -271,7 +272,7 @@ function parseAccountsLayout(
         Object.hasOwn(own, diagnostic.path.split(".")[0])
         || diagnostic.path.startsWith(`platform.${platform}.`)
       )
-        diagnostics.push(entryDiagnostic(diagnostic, root, platform));
+        diagnostics.push(entryDiagnostic(diagnostic, root, platform, entries[id]));
     }
   }
 
@@ -564,6 +565,7 @@ function entryDiagnostic(
   diagnostic: CliSettingsDiagnostic,
   root: string,
   platform: Platform,
+  entry: CliAccountSettings,
 ): CliSettingsDiagnostic {
   const path = rootedPath(diagnostic.path, root, platform);
   if (diagnostic.code === "limit_exceeded") return { ...diagnostic, path };
@@ -576,7 +578,13 @@ function entryDiagnostic(
     return { code, path, replacement: targets[0], message };
   }
   if (targets.length > 1) {
-    const message = `${path} is from an older version; its value now belongs in ${targets.join(" and ")}`;
+    // Only the old switch for pinned campaigns only has two targets, the lists of
+    // reward kinds that farm the other campaigns. It empties both, or does nothing.
+    const { kinds, favouriteKinds } = entry.rewardFilter;
+    const emptied = kinds.length === 0 && favouriteKinds.length === 0;
+    const message = `${path} is from an older version${
+      emptied ? `; ${targets.join(" and ")} are now empty` : " and changes nothing here"
+    }`;
     return { code, path, replacements: targets, message };
   }
   const message = diagnostic.message.startsWith("platform.")

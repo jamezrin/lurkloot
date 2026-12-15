@@ -1,5 +1,12 @@
 import { parseStorageBackend, type StorageBackend } from "./runtimeStorage";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parse as parseJsonc, printParseErrorCode, type ParseError } from "jsonc-parser";
 import { resolveCompatibility } from "@lurkloot/core";
@@ -437,7 +444,12 @@ function isErrno(error: unknown, code: string): error is NodeJS.ErrnoException {
 // to it count too.
 export function assertExportOutputPath(outputPath: string, config: CliConfig): void {
   const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
-  if (real(outputPath) === real(config.configPath)) {
+  const [output, active] = [outputPath, config.configPath].map((path) =>
+    statSync(path, { bigint: true, throwIfNoEntry: false }),
+  );
+  // A hard link is the same file under a path of its own.
+  const sameFile = output && active && output.dev === active.dev && output.ino === active.ino;
+  if (sameFile || real(outputPath) === real(config.configPath)) {
     throw new Error(
       `--out must not be the active config file (${config.configPath}); the export envelope does not carry "transport"/"authDir" and would corrupt it`,
     );

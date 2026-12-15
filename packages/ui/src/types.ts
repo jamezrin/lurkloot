@@ -1,5 +1,10 @@
 import type { PreferenceStore } from "@lurkloot/shared/preferences";
-import type { CliCredentialBlob, RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import type {
+  AccountKeys,
+  CliCredentialBlob,
+  RuntimeMessage,
+  RuntimeSnapshot,
+} from "@lurkloot/shared/messages";
 import type {
   LanguageOverride,
   CampaignLaneChoice,
@@ -256,7 +261,10 @@ export type ReviewStore = "chrome-web-store" | "firefox-add-ons";
 export interface PopupAdapter extends PreferenceStore {
   requestTwitchExtensionPermission?(provider: TwitchExtensionProviderId): Promise<boolean>;
   version: string;
-  send<T>(message: RuntimeMessage): Promise<T>;
+  // `shown` are the `accountKeys` of the snapshot on screen when the user acted.
+  // Only a host that answers them gets them, with every message that changes
+  // something, so that it never changes another account instead.
+  send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T>;
   getMessage(key: string, substitutions?: string | string[]): string;
   // Optional: true when getMessage already answers in English for a key the
   // browser's locale lacks, as browser.i18n does from the manifest's

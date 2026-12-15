@@ -112,21 +112,29 @@ describe("HTTP popup adapter", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it("splits a save of both platforms, and follows an account to its new id", async () => {
+  it("splits a save of both platforms, and never sends it to an account that came since", async () => {
     const { adapter, client } = adapterFor();
-    await adapter.send({ type: "getSnapshot" });
-    replaceFixtureAccount("twitch", "twitch-2");
-    client.calls.length = 0;
-    const saved = await adapter.send<RuntimeSnapshot>({
+    const message = {
       type: "saveSettings",
       settingsPatch: {
         notifyRewardEarned: false,
         platform: { twitch: { alwaysEnterChat: true }, kick: { enabled: false } },
       },
+    } as const;
+    const requests = () => client.calls.map(({ method, path }) => `${method} ${path}`);
+    const before = await adapter.send<RuntimeSnapshot>({ type: "getSnapshot" });
+    replaceFixtureAccount("twitch", "twitch-2");
+    client.calls.length = 0;
+    await expect(adapter.send(message, before.accountKeys)).rejects.toMatchObject({
+      code: "unknown_account",
     });
-    expect(client.calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
-      "POST /v1/accounts/twitch/messages",
-      "GET /v1/accounts",
+    expect(requests()).toEqual(["POST /v1/accounts/twitch/messages"]);
+
+    const after = await adapter.send<RuntimeSnapshot>({ type: "getSnapshot" });
+    expect(after.settings.platform.twitch.alwaysEnterChat).toBe(false);
+    client.calls.length = 0;
+    const saved = await adapter.send<RuntimeSnapshot>(message, after.accountKeys);
+    expect(requests()).toEqual([
       "POST /v1/accounts/twitch-2/messages",
       "POST /v1/accounts/kick/messages",
     ]);

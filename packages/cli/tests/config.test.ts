@@ -7,6 +7,7 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -158,7 +159,7 @@ describe("parseConfig", () => {
     );
     expect(config.warnings).toEqual([
       LEGACY_WARNING,
-      "accounts.twitch-2.priorityMode is from an older version; its value now belongs in accounts.twitch-2.rewardFilter.favouriteKinds and accounts.twitch-2.rewardFilter.kinds",
+      "accounts.twitch-2.priorityMode is from an older version; accounts.twitch-2.rewardFilter.favouriteKinds and accounts.twitch-2.rewardFilter.kinds are now empty",
       'accounts.twitch-2.categoryMode "exclude" is now "all", with its categories moved to accounts.twitch-2.blockedCategories',
       "accounts.twitch-2.farmingEligibility.farmSubscriptionCampaigns is now accounts.twitch-2.rewardFilter.subscriptions",
       "accounts.twitch-2.idleWatchlistChannels is deprecated; use accounts.twitch-2.watchlistChannels",
@@ -1224,6 +1225,22 @@ describe("settings commands", () => {
     expect(refused(["config", "export", "--out", configPath])).toMatch(
       /--out must not be the active config file/,
     );
+  });
+
+  it("refuses to export over a hard link to the active config file", () => {
+    write({});
+    const before = readFileSync(configPath, "utf8");
+    const link = join(dir, "link.json");
+    linkSync(configPath, link);
+    expect(refused(["config", "export", "--out", link])).toMatch(
+      /--out must not be the active config file/,
+    );
+    expect(readFileSync(configPath, "utf8")).toBe(before);
+    // Another file that exists is replaced, also one with the same content.
+    const copy = join(dir, "copy.json");
+    writeFileSync(copy, before, "utf8");
+    run(["config", "export", "--out", copy]);
+    expect(JSON.parse(readFileSync(copy, "utf8"))).toHaveProperty("kind");
   });
 
   it.skipIf(process.platform === "win32")(

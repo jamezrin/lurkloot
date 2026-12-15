@@ -1,7 +1,6 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Download, RotateCcw, Terminal, Upload } from "lucide-react";
-import type { Platform } from "@lurkloot/shared/models";
 import type { ShownScope } from "./accountSettings";
 import { useT } from "./context";
 import { cn } from "./primitives";
@@ -11,8 +10,8 @@ import type { TranslateFn } from "./settingsSearch";
 // Puts the settings of one scope back to their defaults.
 export interface SettingsReset {
   scope: ShownScope;
-  // The viewed account's platform: a new one is another account's reset.
-  account: Platform;
+  // Differs for each viewed account: a new one is another account's reset.
+  account: string;
   // What the reset does, and whose settings it is about.
   confirmation: string;
   // Says whose it is where the page shows more than one scope.

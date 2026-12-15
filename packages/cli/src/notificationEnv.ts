@@ -129,6 +129,20 @@ export function withoutNotificationEnv<S extends { notifications: NotificationSe
   };
 }
 
+// A patch that leaves the environment's fields as the config file has them.
+function withoutFields(
+  patch: SettingsPatch,
+  values: readonly NotificationEnvValue[],
+): SettingsPatch {
+  if (!patch.notifications) return patch;
+  const notifications = structuredClone(patch.notifications) as Record<
+    string,
+    Record<string, unknown> | undefined
+  >;
+  for (const { channel, field } of values) delete notifications[channel]?.[field];
+  return { ...patch, notifications: notifications as SettingsPatch["notifications"] };
+}
+
 // The value a patch sets for `value`'s field, in the channel's canonical form;
 // undefined when the patch leaves it alone, null when the channel rejects it.
 function patchedValue(
@@ -164,17 +178,7 @@ export function withNotificationEnvOverride(
   };
   return {
     load: async (account) => withNotificationEnv(await store.load(account), values),
-    save: async (account, settings) => {
-      const saved = (await store.load(account)).notifications;
-      await store.save(account, {
-        ...settings,
-        notifications: withFields(
-          settings.notifications,
-          values,
-          (v) => (saved[v.channel] as unknown as Record<string, unknown>)[v.field],
-        ),
-      });
-    },
+    save: (account, changes) => store.save(account, withoutFields(changes, values)),
     ...(store.applyPatch
       ? {
           applyPatch: (account, current, patch) => {
