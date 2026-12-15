@@ -20,7 +20,7 @@ Click **Add an account** at the top of the sidebar, or the account there and the
 - **Twitch:** choose **Sign in to Twitch**. Twitch's own sign-in page opens in a separate window, which closes by itself when you are done. There is nothing to paste.
 - **Kick:** the app shows a QR code and a 6-digit code. Scan the QR code with a phone where you are signed in to the Kick app, and confirm the code there.
 
-When adding an account, you can start with the default settings or copy settings from another account on the same platform. To renew a sign-in, open that account and choose **Sign in again**. If you choose a different Twitch account while a sign-in window is open, Lurkloot closes the first window and opens a new one.
+When [adding another account](/guide/accounts/multiple-accounts#in-the-desktop-app), you can start with the default settings or copy settings from another account on the same platform. To renew a sign-in, open that account and choose **Sign in again**. If you choose a different Twitch account while a sign-in window is open, Lurkloot closes the first window and opens a new one.
 
 For Twitch you can also choose **Sign in with a code**, but that sign-in does not [see every campaign](/guide/headless/sign-in#sign-in-with-a-code).
 
@@ -28,7 +28,7 @@ If you have the Lurkloot extension, you can use its sign-ins instead, for either
 
 ## Keep it in the tray
 
-Closing the window keeps Lurkloot farming. Choose *Pause all* from the tray to pause every running account. *Resume all* restarts only the accounts you paused this way. Accounts you paused individually stay paused.
+Closing the window keeps Lurkloot farming. Choose *Pause all* from the tray to pause every running account. *Resume all* restarts the accounts remembered by *Pause all*. If you resume the last remembered account by hand and then pause it again, the next *Resume all* leaves it paused and clears the selection. With no selection, *Resume all* starts every signed-in account.
 
 Choose *Open Lurkloot* to return to the window or *Quit* to exit. On a Linux desktop with no tray, closing the window quits. On a Mac, the tray is the menu bar, and Lurkloot is in the Dock only while its window is open.
 

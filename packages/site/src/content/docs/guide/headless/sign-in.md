@@ -11,6 +11,8 @@ Commands are shown as `lurkloot …`. With Docker, run them as `docker run --rm 
 
 You can sign in to several accounts on a platform, and Lurkloot farms them all. Run a sign-in command again as another user, and it adds an account. Run it as a user who is already there, and it renews that account's sign-in. Either way it says which account it was. Open the link in a private window if your browser is still signed in as someone else.
 
+Use [one data folder for all accounts](/guide/accounts/multiple-accounts#in-the-cli). The environment variables `SA_TWITCH_AUTH_TOKEN` and `SA_KICK_SESSION_TOKEN` supply only `twitch` and `kick`, respectively. Sign in to additional accounts with the commands below.
+
 ## Twitch
 
 | Method | Sees every campaign? | How |

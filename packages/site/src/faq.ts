@@ -11,7 +11,7 @@ export interface FaqItem {
 
 const multipleAccountsFaq: FaqItem = {
   q: "Can I farm drops on multiple accounts at once?",
-  a: "Yes, one account per browser profile. The extension farms whichever account is signed in to the browser it runs in, so create a separate profile for each account (in Chrome, click your profile icon in the top-right corner), sign in to a different Twitch or Kick account in each one, and install Lurkloot in every profile. Each profile farms on its own with its own settings; there is no single dashboard across them. For many accounts, the headless CLI works the same way: give each account its own config directory, or its own Docker container and data volume.",
+  a: "Yes. In the desktop app or CLI web app, choose Add account in the sidebar menu. One CLI process or Docker container can farm several Twitch and Kick accounts at once. With the browser extension, install Lurkloot in a separate browser profile for each additional account on the same platform. Twitch and Kick can see when accounts share a connection.",
   guide: "/guide/accounts/multiple-accounts",
 };
 

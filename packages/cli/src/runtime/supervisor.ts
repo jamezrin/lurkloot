@@ -88,6 +88,7 @@ interface SupervisorOptions {
     account: Account,
     settings: SettingsStore,
     documents: AccountDocuments,
+    accountName: () => string | undefined,
   ): Promise<AccountEngine>;
   logger: Logger;
 }
@@ -147,6 +148,11 @@ interface Entry {
   // The user of the newest healthy check of this run. It stays while later checks
   // get no answer, or an outage would make an account look like nobody's.
   user?: CheckedIdentity;
+  // A probe can give a name without an ID. It can label alerts but cannot
+  // establish which accounts are the same user.
+  alertName?: { login: string; checkedAt: string };
+  // Only for the local log, never part of a diagnostic or persisted state.
+  announcedUsers: Set<string>;
   // Set when the account is signed out or its sign-in is refused, until a check
   // is healthy again. Another account with the same user farms meanwhile.
   lost: boolean;
@@ -246,6 +252,10 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         },
       },
       storage.account(id),
+      () => {
+        if (signal.aborted || entry.account.signedOut) return undefined;
+        return alertName(entry);
+      },
     );
     entry.engine = engine;
     // Whoever aborted waits for this and stops the engine.
@@ -477,6 +487,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         Object.assign(left, {
           account,
           identity: undefined,
+          alertName: undefined,
           user: undefined,
           repeats: undefined,
           ...unchecked(account),
@@ -495,6 +506,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         claims: new Set(),
         stopping: Promise.resolve(),
         warnedIdentity: false,
+        announcedUsers: new Set(),
         ...unchecked(account),
       });
     }
@@ -627,7 +639,20 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       entry.refusals = 0;
       entry.lost = false;
       entry.workingSince ??= performance.now();
-      if (accountId !== undefined) entry.user = { userId: accountId, checkedAt };
+      if (accountId !== undefined) {
+        if (userId !== accountId) entry.alertName = undefined;
+        entry.user = { userId: accountId, checkedAt };
+      }
+      if (health.login) entry.alertName = { login: health.login, checkedAt };
+      const login = alertName(entry);
+      if (login) {
+        const nameKey = `login:${login}`;
+        const idKey = accountId === undefined ? undefined : `id:${accountId}`;
+        if (!entry.announcedUsers.has(nameKey) && !(idKey && entry.announcedUsers.has(idKey)))
+          logger.info(`${account.id} is signed in as ${login}`, "run");
+        entry.announcedUsers.add(nameKey);
+        if (idKey) entry.announcedUsers.add(idKey);
+      }
     } else if (status === "invalid_credentials") {
       const { workingSince } = entry;
       if (workingSince !== undefined && performance.now() - workingSince >= REFUSAL_MEMORY_MS)
@@ -782,6 +807,11 @@ function unchecked(
     refusalsNeeded: 1,
     workingSince: undefined,
   };
+}
+
+function alertName({ account, alertName, user }: Entry): string | undefined {
+  if (alertName && isOfSignIn(account, alertName)) return alertName.login;
+  return user ? withIdentity(account, user).login : account.login;
 }
 
 // As recordIdentity would leave the account.

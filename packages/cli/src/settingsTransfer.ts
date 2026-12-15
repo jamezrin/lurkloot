@@ -57,8 +57,8 @@ export class SettingsTransferError extends Error {
   }
 }
 
-// Without an id, a full file: possible while there is one account per platform
-// and they agree on what the file holds once.
+// Without an id, the full file can hold at most one entry for each platform
+// and only one value for each setting shared by those entries.
 export function exportSettings(
   document: CliSettingsDocument,
   accounts: readonly AccountRef[],

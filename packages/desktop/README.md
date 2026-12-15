@@ -27,6 +27,10 @@ sources or cycletls, and it farms only through `serve`.
 - Closing the window keeps farming in the tray, which has **Open Lurkloot**, **Pause all**, **Resume all**, **Launch at startup**,
   **Check for updates automatically** and **Quit**. On a Linux desktop with no tray, closing the
   window quits instead. On macOS the Dock icon goes with the window (`src/dock.rs`).
+- Choose **Add account** in the sidebar menu to farm another Twitch or Kick account.
+  Switching the account in view leaves the others running. **Pause all** remembers which
+  accounts to resume across restarts. With no accounts remembered, **Resume all** starts
+  every signed-in account.
 - Quit closes serve's stdin and waits up to 20 s for it to save and exit. If it hasn't, the
   shell kills serve's whole process tree, cycletls included.
 - A second launch focuses the running window.
