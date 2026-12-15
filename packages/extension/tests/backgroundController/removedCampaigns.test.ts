@@ -5,6 +5,7 @@ import {
   dropRemovedCampaigns,
   normalizeRemovedCampaigns,
   removeCampaigns,
+  removeCampaignsFinishedByChoices,
 } from "@lurkloot/core/removedCampaigns";
 import { canRemoveFromCompleted, isRemovedFromCompleted } from "@lurkloot/shared/campaignFilters";
 import { DEFAULT_STATE } from "../../src/core/storage";
@@ -297,6 +298,37 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
       campaignHistory: { twitch: [{ campaign: partly("expired") }] },
     });
     expect(over.campaignHistory).toBeUndefined();
+  });
+
+  it("judges it with the subscription marks applied, as the popup lists it", () => {
+    const settings = byRewardFilter();
+    const farmsSubs = {
+      ...settings,
+      platform: {
+        ...settings.platform,
+        twitch: {
+          ...settings.platform.twitch,
+          rewardFilter: {
+            ...settings.platform.twitch.rewardFilter,
+            subscriptions: "include" as const,
+          },
+        },
+      },
+    };
+    const state = { ...stored([]), campaignHistory: { twitch: [{ campaign: partly() }] } };
+    // Its subscription item is left to farm, until it is marked.
+    expect(removeCampaignsFinishedByChoices(state, "twitch", ["partly"], farmsSubs)).toBe(state);
+
+    const marked = {
+      ...farmsSubs,
+      platform: {
+        ...farmsSubs.platform,
+        twitch: { ...farmsSubs.platform.twitch, subscribedRewardMarks: ["partly:partly-sub"] },
+      },
+    };
+    expect(
+      removeCampaignsFinishedByChoices(state, "twitch", ["partly"], marked).removedCampaigns,
+    ).toEqual({ twitch: [{ id: "partly", claimed: [] }] });
   });
 
   it("ignores it with Finish campaigns by Rewards to farm off", async () => {

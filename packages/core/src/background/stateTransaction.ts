@@ -428,7 +428,8 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
 
   // Deletes the kept campaigns while keepFinishedCampaigns is off. It writes
   // nothing when there are none, so it is safe to run again, as a retry of a
-  // deletion that failed.
+  // deletion that failed. The settings transitions run it after each settings
+  // save and at startup.
   async function forgetFinishedCampaigns(settings: S): Promise<void> {
     if (settings.keepFinishedCampaigns) return;
     await commit([], undefined, (latest) =>
@@ -484,9 +485,23 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
   }
 
   // Commits a whole state the caller built from an earlier load. Every platform
-  // is written, so the caller must hold every platform's lock.
+  // is written, so the caller must hold every platform's lock. The records the
+  // commits themselves keep are taken from the latest state: a removal from
+  // Completed commits without the platform locks, so the caller's copy may
+  // predate it, and would otherwise bring the campaign back and drop its record.
   function commitWholeState(state: SchedulerState): Promise<CommitResult> {
-    return commit(PLATFORMS, undefined, () => state, { writeEquivalent: true });
+    return commit(
+      PLATFORMS,
+      undefined,
+      (latest) => ({
+        ...state,
+        removedCampaigns: latest.removedCampaigns,
+        obtainedRewardTimes: latest.obtainedRewardTimes,
+        campaignHistory: latest.campaignHistory,
+        campaignAccounts: latest.campaignAccounts,
+      }),
+      { writeEquivalent: true },
+    );
   }
 
   // Commits one platform's part of `snapshot`, merged into the latest stored
@@ -631,9 +646,6 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     { startup = false }: { startup?: boolean } = {},
   ): Promise<void> {
     await ports.saveSettings(prepared.settings);
-    // Turning keepFinishedCampaigns off deletes what was kept, at once. Any save
-    // while it is off does too, so a deletion that failed is retried.
-    await forgetFinishedCampaigns(prepared.settings);
     notify(
       {
         kind: "settings",

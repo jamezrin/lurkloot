@@ -187,6 +187,32 @@ describe("Keep finished campaigns while off", () => {
     expect(env.state.campaignHistory).toBeUndefined();
   });
 
+  it("saves the settings when deleting the kept ones fails, and tries again on the next save", async () => {
+    const env = harness(off(), {
+      initialState: withKept(),
+      saveState: vi.fn().mockRejectedValueOnce(new Error("storage unavailable")),
+    });
+
+    await env.controller.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { notifyRewardEarned: false },
+    });
+
+    expect(env.deps.saveSettings).toHaveBeenCalledTimes(1);
+    expect(allDiagnostics(env).map(({ message }) => message)).toContain(
+      "Could not delete the kept finished campaigns: storage unavailable",
+    );
+    await env.controller.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { notifyNoDropsLeft: false },
+    });
+    // The first write, the one that failed, deleted them; the second save tries again.
+    const deletions = vi
+      .mocked(env.deps.saveState)
+      .mock.calls.filter(([state]) => state.campaignHistory === undefined);
+    expect(deletions).toHaveLength(2);
+  });
+
   it("deletes kept campaigns left behind on any save", async () => {
     const env = harness(off(), { initialState: withKept() });
 
@@ -261,6 +287,37 @@ describe("campaign history records", () => {
     ]);
   });
 
+  it("keeps a campaign under the account whose list it was, after a check finds another", () => {
+    const previous: SchedulerState = {
+      ...stored([finished("done"), finished("other")]),
+      campaignAccounts: { twitch: "account-1" },
+    };
+    const checked = recordCampaignHistory(
+      previous,
+      {
+        ...previous,
+        authHealth: {
+          ...previous.authHealth,
+          twitch: { status: "healthy", accountId: "account-2" },
+        },
+      },
+      true,
+    );
+    // The check alone does not change whose the list is.
+    expect(checked.campaignAccounts).toEqual({ twitch: "account-1" });
+
+    const refreshed = recordCampaignHistory(
+      checked,
+      { ...checked, campaigns: { twitch: [finished("other")], kick: [] } },
+      true,
+    );
+
+    expect(refreshed.campaignHistory?.twitch).toEqual([
+      { campaign: expect.objectContaining({ id: "done" }), accountId: "account-1" },
+    ]);
+    expect(refreshed.campaignAccounts).toEqual({ twitch: "account-2" });
+  });
+
   it("keeps nothing, and deletes what was kept, when keeping is off", () => {
     const previous: SchedulerState = {
       ...stored([finished("done")]),
@@ -290,6 +347,13 @@ describe("campaign history records", () => {
     expect(
       mergeSchedulerState({ campaignHistory: { twitch: [{ campaign: finished("done") }] } })
         .campaignHistory,
+    ).toEqual({ twitch: [{ campaign: finished("done") }] });
+    // A campaign with an unreadable reward is left out; the others stay.
+    const damaged = { ...finished("damaged"), rewards: [null] };
+    expect(
+      normalizeCampaignHistory({
+        twitch: [{ campaign: damaged }, { campaign: finished("done") }],
+      }),
     ).toEqual({ twitch: [{ campaign: finished("done") }] });
     expect(normalizeCampaignAccounts({ twitch: "account-1", kick: 5 })).toEqual({
       twitch: "account-1",

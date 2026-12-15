@@ -1,4 +1,5 @@
 import { isCampaignFinishedForDisplay, isCampaignOver } from "@lurkloot/shared/campaignFilters";
+import { applySubscriptionMarks } from "@lurkloot/shared/rewards";
 import {
   PLATFORMS,
   type ClaimedRewardRecord,
@@ -172,6 +173,9 @@ export function removeCampaignsFinishedByChoices(
   const requested = new Set(ids);
   const records = state.removedCampaigns?.[platform] ?? [];
   const recorded = new Set(records.map(({ id }) => id));
+  // Judged with the subscription marks applied, as the popup lists it: a kept
+  // campaign never has them stored, and a stored one only after the next check.
+  const marks = settings.platform[platform].subscribedRewardMarks ?? [];
   const finished = [
     ...state.campaigns[platform],
     ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
@@ -180,7 +184,7 @@ export function removeCampaignsFinishedByChoices(
       requested.has(campaign.id)
       && !recorded.has(campaign.id)
       && !isCampaignOver(campaign)
-      && isCampaignFinishedForDisplay(campaign, settings),
+      && isCampaignFinishedForDisplay(applySubscriptionMarks(campaign, marks), settings),
   );
   if (finished.length === 0) return state;
   return {

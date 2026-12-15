@@ -1659,17 +1659,15 @@ export function PopupFrame({
   const historyAccountId = snapshot.state.authHealth[platform].accountId;
   // A kept campaign is judged with the marks too, so a mark can list it.
   const withMarks = (campaign: DropCampaign) => applySubscriptionMarks(campaign, subscriptionMarks);
-  const rawCampaigns = rankCampaigns(
-    campaignsWithHistory(
-      snapshot.state.campaigns[platform].map(withMarks),
-      campaignHistory,
-      historyAccountId,
-      settings,
-      withMarks,
-    ),
+  const storedCampaigns = snapshot.state.campaigns[platform].map(withMarks);
+  const listedCampaigns = campaignsWithHistory(
+    storedCampaigns,
+    campaignHistory,
+    historyAccountId,
     settings,
-    rankedAt,
+    withMarks,
   );
+  const rawCampaigns = rankCampaigns(listedCampaigns, settings, rankedAt);
   // Removed from Completed while the Rewards to farm choices finish them, so
   // still stored; left out while Completed would list them.
   const removedFromCompleted = snapshot.state.removedCampaigns?.[platform];
@@ -1751,9 +1749,12 @@ export function PopupFrame({
     twitch: gameItemsFromCampaigns(snapshot.state.campaigns.twitch, t),
     kick: gameItemsFromCampaigns(snapshot.state.campaigns.kick, t),
   };
+  // The kept campaigns' games too, so Completed names a game no running
+  // campaign has. The stored campaigns' win, and only they feed Games.
+  const keptGames = gameItemsFromCampaigns(listedCampaigns.slice(storedCampaigns.length), t);
   const gameMap = reuseIfUnchanged(
     derived.current.gameMap,
-    Object.fromEntries(games.map((game) => [game.id, game])),
+    Object.fromEntries([...keptGames, ...games].map((game) => [game.id, game])),
   );
   // Per platform, whether the reward filter asks about subscription rewards.
   // Kept by value: Settings rebuilds its registry whenever this changes identity.
