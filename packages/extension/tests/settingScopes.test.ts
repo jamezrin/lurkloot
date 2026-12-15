@@ -5,6 +5,7 @@ import {
   SETTING_SCOPES,
   accountHasSetting,
   accountOwnSettings,
+  accountSettingOwner,
   splitSettingsPatch,
   type AccountSettingKey,
 } from "@lurkloot/shared/settingScopes";
@@ -105,6 +106,13 @@ describe("setting scopes", () => {
     expect("platform" in splitSettingsPatch({ platform: undefined })).toBe(false);
     expect(split.all).toEqual({});
     expect(Object.keys(splitSettingsPatch({}))).toEqual(["account", "all"]);
+  });
+
+  it("gives a setting to the account it is edited for, and Twitch Extensions to Twitch", () => {
+    expect(accountSettingOwner("autoClaim", "kick")).toBe("kick");
+    expect(accountSettingOwner("autoClaim", undefined)).toBeUndefined();
+    expect(accountSettingOwner("twitchExtensions", "kick")).toBe("twitch");
+    expect(accountSettingOwner("twitchExtensions", undefined)).toBe("twitch");
   });
 
   it("keeps platform entries flat: none shares a name with an account key", () => {

@@ -70,6 +70,39 @@ describe("fixture control plane", () => {
     });
   });
 
+  it("refuses Twitch Extensions through Kick", async () => {
+    const { status, body } = await post("kick", {
+      type: "saveSettings",
+      settingsPatch: { twitchExtensions: { nopixel: { enabled: true } } },
+    });
+    expect(status).toBe(400);
+    expect(body).toMatchObject({
+      error: { code: "settings_unrepresentable", paths: ["twitchExtensions"] },
+    });
+  });
+
+  it("gives each account its own settings, and both the shared ones", async () => {
+    const settingsOf = async (id: string) => {
+      const { body } = await post(id, { type: "getSnapshot" });
+      return (body as MessageAnswer<RuntimeSnapshot>).result.settings;
+    };
+    const before = { twitch: await settingsOf("twitch"), kick: await settingsOf("kick") };
+    expect(before.twitch.autoClaim).not.toBe(before.kick.autoClaim);
+    expect(before.twitch.priorityMode).not.toBe(before.kick.priorityMode);
+    await post("kick", {
+      type: "saveSettings",
+      settingsPatch: { preferKnownChannels: false, pollIntervalMinutes: 7 },
+    });
+    expect(await settingsOf("twitch")).toMatchObject({
+      preferKnownChannels: true,
+      pollIntervalMinutes: 7,
+    });
+    expect(await settingsOf("kick")).toMatchObject({
+      preferKnownChannels: false,
+      pollIntervalMinutes: 7,
+    });
+  });
+
   it("refuses messages serve does not take", async () => {
     expect(await refusal(post("twitch", { type: "exportCliCredentials" }))).toEqual([
       422,

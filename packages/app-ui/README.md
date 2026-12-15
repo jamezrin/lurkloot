@@ -19,7 +19,8 @@ Every request goes to the same origin, under `/v1`
 - `GET /v1/accounts`: the accounts and their sign-in state.
 - `POST /v1/accounts/<id>/messages`: the popup's `RuntimeMessage`s. Each account
   has its own engine for its platform, so the app sends a message to the account
-  it is about and joins the answers into one snapshot. The snapshot is polled
+  it is about and joins the answers into one snapshot. Settings an account has
+  its own value of go to that account alone. The snapshot is polled
   every five seconds, as the popup does. Start and stop farming is the status
   strip's switch (`setAutomation`). Settings changes are saved to the CLI's
   `config.json`.

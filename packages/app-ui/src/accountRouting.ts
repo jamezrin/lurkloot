@@ -3,7 +3,13 @@ import type { AccountView, ControlPlaneErrorCode } from "@lurkloot/shared/contro
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { PLATFORMS, type Platform, type SchedulerState } from "@lurkloot/shared/models";
 import { mergePlatformStates } from "@lurkloot/shared/platformState";
-import type { SettingsPatch } from "@lurkloot/shared/settings";
+import { DEFAULT_SETTINGS, type SettingsPatch } from "@lurkloot/shared/settings";
+import {
+  accountSettingOwner,
+  accountOwnSettings,
+  type AccountSettingKey,
+  splitSettingsPatch,
+} from "@lurkloot/shared/settingScopes";
 import { ControlPlaneError, isControlPlaneError } from "./api";
 
 // `lurkloot serve` farms each account in its own engine, and each engine
@@ -116,8 +122,9 @@ export function createAccountRouter(options: {
 }): AccountRouter {
   // Each platform's last snapshot, and the account that answered it.
   const last: Partial<Record<Platform, { accountId: string; snapshot: RuntimeSnapshot }>> = {};
-  // The shared settings of the newest snapshot, whichever account sent it.
-  let sharedSettings: RuntimeSnapshot["settings"] | undefined;
+  // The settings of the newest snapshot, whichever account sent it. Only the
+  // shared ones are read from it.
+  let newestSettings: RuntimeSnapshot["settings"] | undefined;
   // The platforms whose account could not answer when last asked for a snapshot.
   const silent = new Set<Platform>();
 
@@ -126,7 +133,9 @@ export function createAccountRouter(options: {
   // a request sent after a change was answered is sure to show that change.
   // `clock` orders these moments.
   let clock = 0;
-  // When a change was last answered, by any account, since settings are shared.
+  // When a change was last answered, by any account, since most settings are
+  // shared. One to an account's own settings counts for both too: it costs the
+  // other account a late poll or one more request, never a wrong value.
   let changedAt = 0;
   // When one last failed. It may have been saved all the same.
   let failedAt = 0;
@@ -136,7 +145,7 @@ export function createAccountRouter(options: {
 
   function apply(platform: Platform, accountId: string, sent: number, snapshot: RuntimeSnapshot) {
     last[platform] = { accountId, snapshot };
-    sharedSettings = snapshot.settings;
+    newestSettings = snapshot.settings;
     newest[platform] = Math.max(newest[platform], sent);
     silent.delete(platform);
   }
@@ -235,28 +244,34 @@ export function createAccountRouter(options: {
       await sendTo(platform, { type: "getSnapshot" }).catch(() => markSilent(platform, asked));
       current[platform] = await accountOf(platform).catch(() => undefined);
     }
-    const shared = sharedSettings!;
 
-    const settingsOf = <P extends Platform>(platform: P) =>
-      last[platform]?.snapshot.settings.platform[platform] ?? {
-        // Its account never answered. The other one has the same settings,
-        // except that it shows this platform off.
-        ...shared.platform[platform],
+    const lastOf = (platform: Platform): RuntimeSnapshot | undefined => {
+      const known = last[platform];
+      // A replaced account's data would pass for the new one's.
+      if (silent.has(platform) && known?.accountId !== current[platform]?.id) return undefined;
+      return known?.snapshot;
+    };
+    // An account that never answered shows the defaults. The other one's values
+    // say nothing about it.
+    const blockOf = <P extends Platform>(platform: P) =>
+      lastOf(platform)?.settings.platform[platform] ?? {
+        ...DEFAULT_SETTINGS.platform[platform],
         enabled: current[platform]?.enabled ?? false,
       };
+    const ownOf = (platform: Platform) =>
+      accountOwnSettings(lastOf(platform)?.settings ?? DEFAULT_SETTINGS);
     const stateOf = (platform: Platform): SchedulerState => {
-      const known = last[platform];
-      if (known && !silent.has(platform)) return known.snapshot.state;
-      // Another account's data would pass for this one's.
-      return unansweredState(
-        known?.accountId === current[platform]?.id ? known?.snapshot.state : undefined,
-      );
+      const state = lastOf(platform)?.state;
+      return state && !silent.has(platform) ? state : unansweredState(state);
     };
     return {
+      // The type needs a value for the per-account keys too. It is that of
+      // whichever account answered last, so readers take `accountSettings`.
       settings: {
-        ...shared,
-        platform: { twitch: settingsOf("twitch"), kick: settingsOf("kick") },
+        ...newestSettings!,
+        platform: { twitch: blockOf("twitch"), kick: blockOf("kick") },
       },
+      accountSettings: { twitch: ownOf("twitch"), kick: ownOf("kick") },
       state: mergePlatformStates(
         { twitch: stateOf("twitch"), kick: stateOf("kick") },
         DEFAULT_STATE,
@@ -309,8 +324,34 @@ export function createAccountRouter(options: {
     throw failure;
   }
 
-  // serve refuses a patch with another platform's settings, so each platform's
-  // block goes to its own account. The shared settings go with the first block,
+  // What a patch holds for each account: its platform's block and the keys each
+  // account has its own value of.
+  function accountPatches({
+    settingsPatch,
+    accountPlatform,
+  }: SaveSettings): Partial<Record<Platform, SettingsPatch>> {
+    const { platform: blocks, account } = splitSettingsPatch(settingsPatch);
+    const patches: Partial<Record<Platform, SettingsPatch>> = {};
+    for (const [key, value] of Object.entries(account)) {
+      const owner = accountSettingOwner(key as AccountSettingKey, accountPlatform);
+      if (!owner)
+        throw new ControlPlaneError(
+          400,
+          "invalid_message",
+          `saveSettings needs an accountPlatform for ${key}`,
+        );
+      patches[owner] = { ...patches[owner], [key]: value };
+    }
+    for (const platform of PLATFORMS) {
+      const block = blocks?.[platform];
+      if (block !== undefined)
+        patches[platform] = { ...patches[platform], platform: { [platform]: block } };
+    }
+    return patches;
+  }
+
+  // serve refuses a patch with another account's settings, so each account's
+  // go to it alone. The shared settings go with the first of these requests,
   // or through any account when there is none. The requests run in order, and
   // the first that fails ends the save: what came before it stays saved.
   //
@@ -319,18 +360,26 @@ export function createAccountRouter(options: {
   // shared settings, and tick for the same reason as the first unless the
   // request names the platforms that are to tick.
   async function saveSettings<T>(message: SaveSettings): Promise<T> {
-    const { platform: blocks, ...shared } = message.settingsPatch;
-    const asked = message.tickAfterSavePlatforms;
+    const patches = accountPatches(message);
+    const { account, all: shared } = splitSettingsPatch(message.settingsPatch);
+    const hasShared = Object.keys(shared).length > 0;
+    const ordered = PLATFORMS.filter((platform) => patches[platform] !== undefined);
+    // Other accounts have nothing to react to when only some accounts' own
+    // settings change. A save of `platform` blocks alone keeps its older rule
+    // and ticks both. A tick named only for an account that the save sends
+    // nothing to is lost; no caller does that.
+    const asked =
+      message.tickAfterSavePlatforms
+      ?? (Object.keys(account).length > 0 && !hasShared ? ordered : PLATFORMS);
     const ticks = (platform: Platform) =>
-      Boolean(message.tickAfterSave) && (asked?.includes(platform) ?? true);
-    const ordered = PLATFORMS.filter((platform) => blocks?.[platform] !== undefined);
-    const withShared = (platform: Platform) =>
-      Object.keys(shared).length > 0 && (ordered[0] ?? platform) === platform;
+      Boolean(message.tickAfterSave) && asked.includes(platform);
+    const withShared = (platform: Platform) => hasShared && (ordered[0] ?? platform) === platform;
     const saveTo = (platform: Platform, settingsPatch: SettingsPatch): SaveSettings => {
       const other = PLATFORMS.find((each) => each !== platform)!;
-      // The other account ticks with this request, unless the request with its
-      // own block is the one that has it tick.
-      const ticksBoth = ticks(other) && (withShared(platform) || blocks?.[other] === undefined);
+      // The other account ticks with this request, unless it has a request of
+      // its own to tick with. When the shared keys go here, it is asked by both:
+      // it must react to them even if its own request fails.
+      const ticksBoth = ticks(other) && (withShared(platform) || !ordered.includes(other));
       return {
         type: "saveSettings",
         settingsPatch,
@@ -342,8 +391,8 @@ export function createAccountRouter(options: {
     const saved: Platform[] = [];
     let result: T | undefined;
     for (const platform of ordered) {
-      const block = { platform: { [platform]: blocks![platform] } };
-      const patch = withShared(platform) ? { ...shared, ...block } : block;
+      const own = patches[platform]!;
+      const patch = withShared(platform) ? { ...shared, ...own } : own;
       result = await sendTo<T>(platform, saveTo(platform, patch));
       saved.push(platform);
     }

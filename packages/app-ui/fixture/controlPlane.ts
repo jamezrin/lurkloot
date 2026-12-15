@@ -31,7 +31,14 @@ import {
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
 import { pickPlatformState } from "@lurkloot/shared/platformState";
-import { applySettingsPatch } from "@lurkloot/shared/settings";
+import { applySettingsPatch, DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
+import {
+  accountHasSetting,
+  accountOwnSettings,
+  type AccountOwnSettings,
+  ACCOUNT_SETTING_KEYS,
+  splitSettingsPatch,
+} from "@lurkloot/shared/settingScopes";
 
 type Answer = { status: number; body: unknown };
 
@@ -60,7 +67,22 @@ const SUPPORTED: Partial<Record<RuntimeMessage["type"], { platform: boolean }>> 
 // A few of the settings the CLI config cannot hold, so a refusal can be seen.
 const EXTENSION_ONLY = ["languageOverride", "muteFarmingTabs", "diagnosticLogging"];
 
+// The shared settings and the `platform` blocks. What else an account has its
+// own value of is in `ownSettings`.
 let settings: ExtensionSettings | undefined;
+
+// The two accounts differ, so a view that shows the wrong one's values can be
+// seen.
+const startingOwnSettings = (): Record<Platform, AccountOwnSettings> => ({
+  twitch: accountOwnSettings(DEFAULT_SETTINGS),
+  kick: {
+    ...accountOwnSettings(DEFAULT_SETTINGS),
+    autoClaim: false,
+    priorityMode: "lowest_availability",
+  },
+});
+
+let ownSettings = startingOwnSettings();
 let removedCampaignIds: string[] = [];
 
 interface FixtureAccount {
@@ -95,6 +117,7 @@ const deviceLogins: Partial<Record<Platform, FixtureDeviceLogin>> = {};
 /** Back to the starting state: Twitch signed in, Kick not, demo settings. */
 export function resetFixture(): void {
   settings = undefined;
+  ownSettings = startingOwnSettings();
   removedCampaignIds = [];
   accounts = startingAccounts();
   delete deviceLogins.twitch;
@@ -102,7 +125,7 @@ export function resetFixture(): void {
 }
 
 /** As after `auth remove`: the old id is gone, and the platform has another
- * account, signed out. */
+ * account, signed out. It keeps the old one's settings, unlike serve's. */
 export function replaceFixtureAccount(platform: Platform, id: string): void {
   accounts[platform] = { id, platform, signedIn: false, running: true, activityCleared: false };
 }
@@ -154,11 +177,27 @@ async function everything(): Promise<RuntimeSnapshot> {
   };
 }
 
+// Changes one account's settings. Only the shared ones reach the other account.
+function change(
+  platform: Platform,
+  current: ExtensionSettings,
+  patch: Parameters<typeof applySettingsPatch>[1],
+): void {
+  const { account, platform: blocks, all } = splitSettingsPatch(patch);
+  settings = applySettingsPatch(current, { ...all, platform: blocks });
+  ownSettings[platform] = accountOwnSettings(
+    applySettingsPatch({ ...current, ...ownSettings[platform] }, account),
+  );
+}
+
 async function snapshot(platform: Platform): Promise<RuntimeSnapshot> {
   const all = await everything();
   const other = PLATFORMS.find((candidate) => candidate !== platform)!;
   return {
-    settings: applySettingsPatch(all.settings, { platform: { [other]: { enabled: false } } }),
+    settings: applySettingsPatch(
+      { ...all.settings, ...ownSettings[platform] },
+      { platform: { [other]: { ...DEFAULT_SETTINGS.platform[other], enabled: false } } },
+    ),
     state: pickPlatformState(all.state, platform, DEFAULT_STATE),
   };
 }
@@ -197,9 +236,14 @@ async function handleMessage(id: string, body: unknown): Promise<Answer> {
   const current = await everything();
   switch (message.type) {
     case "saveSettings": {
-      const others = PLATFORMS.filter(
-        (name) => name !== platform && message.settingsPatch.platform?.[name] !== undefined,
-      ).map((name) => `platform.${name}`);
+      const others = [
+        ...PLATFORMS.filter(
+          (name) => name !== platform && message.settingsPatch.platform?.[name] !== undefined,
+        ).map((name) => `platform.${name}`),
+        ...ACCOUNT_SETTING_KEYS.filter(
+          (key) => !accountHasSetting(platform, key) && message.settingsPatch[key] !== undefined,
+        ),
+      ];
       if (others.length)
         return error(
           400,
@@ -215,17 +259,17 @@ async function handleMessage(id: string, body: unknown): Promise<Answer> {
           "Settings the CLI config cannot hold",
           refused,
         );
-      settings = applySettingsPatch(current.settings, message.settingsPatch);
+      change(platform, current.settings, message.settingsPatch);
       return { status: 200, body: { result: await snapshot(platform) } };
     }
     case "setTwitchExtensionEnabled":
-      settings = applySettingsPatch(current.settings, {
+      change(platform, current.settings, {
         twitchExtensions: { [message.provider]: { enabled: message.enabled } },
       });
       return { status: 200, body: { result: { enabled: message.enabled } } };
     case "setAutomation":
     case "setPlatformEnabled":
-      settings = applySettingsPatch(current.settings, {
+      change(platform, current.settings, {
         platform: { [message.platform]: { enabled: message.enabled } },
       });
       return { status: 200, body: { result: await snapshot(platform) } };

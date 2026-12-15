@@ -2769,21 +2769,46 @@ not compile without an entry:
 | --- | --- | --- |
 | `getSnapshot`, `tickNow` | Both accounts | One merged snapshot |
 | A message that names a platform, activity queries included | That platform's account | A snapshot is merged with the other account's last one; anything else is unchanged |
-| `saveSettings` | Each `platform.<p>` block to its own account, in order. Shared keys go once, with the first block, or without one to the account that is to tick, else the first running one | Merged snapshot |
+| `saveSettings` | Each account's own settings to it, in order: its `platform.<p>` block and, for the account of `accountPlatform`, the per-account keys. Shared keys go once, with the first of these, or without one to the account that is to tick, else the first running one | Merged snapshot |
 | `clearActivity` | Both accounts | Fails if either does |
 | `testNotificationChannel` | The first running account | Unchanged |
 | `setTwitchExtensionEnabled` | Twitch | Unchanged |
 
+`SETTING_SCOPES` in `@lurkloot/shared/settingScopes` says which keys an account has its own value of.
+`twitchExtensions` always goes to Twitch, and a save of any other per-account key without an
+`accountPlatform` is refused before anything is sent. `accountPlatform` is for the router alone and
+never reaches serve.
+
 In a merged snapshot the state comes from `mergePlatformStates`, each `platform.<p>` block from its
-own account, because an engine shows the other platform off, and the shared settings from the newest
-snapshot of either. Requests overlap, and a snapshot that may predate a change answered meanwhile
+own account, because an engine shows the other platform off and at its defaults, and the shared
+settings from the newest snapshot of either. `accountSettings` has each account's own values of the
+per-account keys. `settings` has a value for them too, but of whichever account answered last, so
+readers of an account's values use `accountSettings`. An account that never answered shows the
+defaults, with `enabled` from `GET /v1/accounts`; the other account's values say nothing about it.
+The extension neither sends `accountPlatform` nor answers `accountSettings`
+(`tests/controlPlaneContract.test.ts`).
+
+The popup's views read the viewed account's settings through `settingsOf`, and `withSettingsEdit`
+shows an edit before serve answers (`packages/ui/src/accountSettings.ts`). An edit, its message and
+its replay over a later snapshot all belong to the platform on screen when it was made, so a slow or
+failed save never shows on the other account. Twitch Extensions are Twitch's on either view; the
+router and the views share that rule (`accountSettingOwner`). Without `accountSettings` `settingsOf`
+returns the snapshot's `settings` itself, and no message changes (`accountSettings.test.ts` and
+`popupAccountSettings.test.tsx` in `packages/extension/tests/`).
+
+Requests overlap, and a snapshot that may predate a change answered meanwhile, by either account,
 never replaces what that change answered: a late poll is dropped, and any other late answer is
 followed by a fresh `getSnapshot`. So is a late poll when a change failed since the last snapshot,
 because that change may have been saved. If the fresh one fails, the late answer is shown only when
 no newer snapshot came meanwhile. No setting is sent twice, as the second request could undo what
 another client saved in between. When a save asks both accounts to tick, its request leaves out
-`tickAfterSavePlatforms`, and serve's settings hub has the other engine tick. A save that fails
-halfway is reported, and the next snapshot shows what was stored. An activity query without a
+`tickAfterSavePlatforms`, and serve's settings hub has the other engine tick. A save of per-account
+keys without shared ones ticks only the accounts it changes, unless it names others; one of
+`platform` blocks alone ticks both. When the shared keys go with Twitch's request and Kick has one
+of its own, Kick is asked to tick twice, so that it still reacts to the shared change if its own
+request fails. A tick named only for an account that the save sends nothing to is lost, and no
+caller does that. A save that fails halfway is reported, and the next snapshot shows what was
+stored. An activity query without a
 platform is refused, since a cursor belongs to one history. An account that answers
 `account_unavailable`, or fails to read its own snapshot (`internal_error` to `getSnapshot`; a
 failed `tickNow` is reported), keeps its last campaigns and shows `authHealth` `unavailable` in the

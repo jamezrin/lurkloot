@@ -18,18 +18,12 @@ import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type {
   CategorySelection,
-  ExtensionSettings,
   LanguageOverride,
   Platform,
   TwitchExtensionProviderId,
   WatchSourceId,
 } from "@lurkloot/shared/models";
-import {
-  applySettingsPatch,
-  DEFAULT_SETTINGS,
-  mergeSettings,
-  type SettingsPatch,
-} from "@lurkloot/shared/settings";
+import { DEFAULT_SETTINGS, mergeSettings, type SettingsPatch } from "@lurkloot/shared/settings";
 import {
   buildSettingsExportPayload,
   parseSettingsImportPayload,
@@ -43,6 +37,12 @@ import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/sha
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import {
+  settingsOf,
+  storedSettings,
+  type StoredSettings,
+  withSettingsEdit,
+} from "./accountSettings";
 import {
   I18nContext,
   PopupRuntimeContext,
@@ -489,12 +489,13 @@ export function PopupFrame({
   // Settings (the watch-source chip) so opening Settings from the rail starts
   // at the top as usual.
   const [settingsFocus, setSettingsFocus] = useState<string | undefined>(undefined);
-  const settingsRef = useRef<ExtensionSettings | null>(null);
+  const settingsRef = useRef<StoredSettings | null>(null);
   // The settings storage last confirmed, and the edits still on their way to
   // it. The popup shows the first with the second replayed on top, so a save
-  // that fails takes back only what it did not store.
-  const committedSettingsRef = useRef<ExtensionSettings | null>(null);
-  const pendingSettingsEditsRef = useRef<{ patch: SettingsPatch }[]>([]);
+  // that fails takes back only what it did not store. Each edit keeps the
+  // platform it was made on, since by then another one may be on screen.
+  const committedSettingsRef = useRef<StoredSettings | null>(null);
+  const pendingSettingsEditsRef = useRef<{ patch: SettingsPatch; platform: Platform }[]>([]);
   const settingsSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const snapshotRequestGenerationRef = useRef(0);
   const activityRequestScopeRef = useRef(createActivityRequestScope(platform));
@@ -574,26 +575,27 @@ export function PopupFrame({
 
   // Takes `committed` as what storage holds and returns what the popup shows:
   // it with every edit still saving replayed on top.
-  function adoptCommittedSettings(committed: ExtensionSettings): ExtensionSettings {
+  function adoptCommittedSettings(committed: StoredSettings): StoredSettings {
     committedSettingsRef.current = committed;
-    const settings = pendingSettingsEditsRef.current.reduce(
-      (current, edit) => applySettingsPatch(current, edit.patch),
+    const stored = pendingSettingsEditsRef.current.reduce(
+      (current, edit) => withSettingsEdit(current, edit.patch, edit.platform),
       committed,
     );
-    settingsRef.current = settings;
-    return settings;
+    settingsRef.current = stored;
+    return stored;
+  }
+
+  function mergedSettingsOf(nextSnapshot: RuntimeSnapshot): StoredSettings {
+    return { ...storedSettings(nextSnapshot), settings: mergeSettings(nextSnapshot.settings) };
   }
 
   function snapshotWithMergedSettings(nextSnapshot: RuntimeSnapshot): RuntimeSnapshot {
-    return {
-      ...nextSnapshot,
-      settings: adoptCommittedSettings(mergeSettings(nextSnapshot.settings)),
-    };
+    return { ...nextSnapshot, ...adoptCommittedSettings(mergedSettingsOf(nextSnapshot)) };
   }
 
   function snapshotPreservingLocalSettings(nextSnapshot: RuntimeSnapshot): RuntimeSnapshot {
     if (!settingsRef.current) return snapshotWithMergedSettings(nextSnapshot);
-    return { ...nextSnapshot, settings: settingsRef.current };
+    return { ...nextSnapshot, ...settingsRef.current };
   }
 
   const previewPlatform = variantShowsPopup(initialVariant) ? initialVariant.platform : "twitch";
@@ -918,8 +920,9 @@ export function PopupFrame({
           // reflected until the popup is reopened.
           setSnapshot((current) => {
             if (current) {
-              settingsRef.current = current.settings;
-              return { ...nextSnapshot, settings: current.settings };
+              const local = storedSettings(current);
+              settingsRef.current = local;
+              return { ...nextSnapshot, ...local };
             }
             return snapshotPreservingLocalSettings(nextSnapshot);
           });
@@ -1050,7 +1053,10 @@ export function PopupFrame({
       },
       locale,
       at: exportedAt.toISOString(),
-      snapshot,
+      snapshot: snapshot && {
+        ...snapshot,
+        settings: settingsOf(snapshot, request.platform),
+      },
     });
     downloadFile(
       buildDiagnosticsExportFilename(request.platform, exportedAt),
@@ -1086,11 +1092,13 @@ export function PopupFrame({
     // tick can take tens of seconds, and the poll never refreshes settings, so
     // waiting on it would leave the switch greyed out on its old position.
     const nextSettings = adoptCommittedSettings(
-      applySettingsPatch(committedSettingsRef.current ?? snapshot!.settings, {
-        twitchExtensions: { [provider]: { enabled: result } },
-      } as SettingsPatch),
+      withSettingsEdit(
+        committedSettingsRef.current ?? storedSettings(snapshot!),
+        { twitchExtensions: { [provider]: { enabled: result } } } as SettingsPatch,
+        "twitch",
+      ),
     );
-    setSnapshot((current) => (current ? { ...current, settings: nextSettings } : current));
+    setSnapshot((current) => (current ? { ...current, ...nextSettings } : current));
     const generation = snapshotRequestGenerationRef.current;
     void adapter.send<RuntimeSnapshot>({ type: "tickNow" }).then(
       (next) => {
@@ -1102,21 +1110,22 @@ export function PopupFrame({
     return result;
   }
 
+  // Where accounts have their own settings, the edit is for the account on
+  // screen now, whichever is there when the queued save runs.
   async function updateSettings(
     patch: SettingsPatch,
     options?: { tickAfterSave?: boolean; tickAfterSavePlatforms?: Platform[] },
   ): Promise<void> {
     if (!snapshot) return;
     const settingsPatch = patch;
-    const edit = { patch: settingsPatch };
-    committedSettingsRef.current ??= settingsRef.current ?? snapshot.settings;
+    const edit = { patch: settingsPatch, platform };
+    const shown = settingsRef.current ?? storedSettings(snapshot);
+    const perAccount = shown.accountSettings !== undefined;
+    committedSettingsRef.current ??= shown;
     pendingSettingsEditsRef.current = [...pendingSettingsEditsRef.current, edit];
-    const nextSettings = applySettingsPatch(
-      settingsRef.current ?? snapshot.settings,
-      settingsPatch,
-    );
+    const nextSettings = withSettingsEdit(shown, settingsPatch, platform);
     settingsRef.current = nextSettings;
-    setSnapshot((current) => (current ? { ...current, settings: nextSettings } : current));
+    setSnapshot((current) => (current ? { ...current, ...nextSettings } : current));
     const save = settingsSaveQueue.current
       .catch(() => undefined)
       .then(async () => {
@@ -1128,6 +1137,7 @@ export function PopupFrame({
             settingsPatch,
             tickAfterSave: options?.tickAfterSave,
             tickAfterSavePlatforms: options?.tickAfterSavePlatforms,
+            ...(perAccount ? { accountPlatform: platform } : {}),
           });
         } catch (error) {
           failure = { error };
@@ -1142,11 +1152,11 @@ export function PopupFrame({
         pendingSettingsEditsRef.current = pendingSettingsEditsRef.current.filter(
           (pending) => pending !== edit,
         );
-        const settings = adoptCommittedSettings(
-          saved ? mergeSettings(saved.settings) : committedSettingsRef.current!,
+        const stored = adoptCommittedSettings(
+          saved ? mergedSettingsOf(saved) : committedSettingsRef.current!,
         );
         setSnapshot((current) =>
-          saved ? { ...saved, settings } : current ? { ...current, settings } : current,
+          saved ? { ...saved, ...stored } : current ? { ...current, ...stored } : current,
         );
         if (failure) throw failure.error;
       });
@@ -1254,7 +1264,7 @@ export function PopupFrame({
         await settingsSaveQueue.current.catch(() => undefined);
         snapshotRequestGenerationRef.current += 1;
         const nextSnapshot = await adapter.resetExtension!();
-        settingsRef.current = mergeSettings(nextSnapshot.settings);
+        settingsRef.current = mergedSettingsOf(nextSnapshot);
         invalidateActivityRequests("twitch");
         setActivityStream(createActivityStream());
         setActivitySessions([]);
@@ -1324,7 +1334,9 @@ export function PopupFrame({
     );
   }
 
-  const settings = mergeSettings(snapshot.settings);
+  // The viewed account's own values where accounts have them. Nothing below
+  // reads a per-account setting from anywhere else.
+  const settings = mergeSettings(settingsOf(snapshot, platform));
   // Shows the pick at once. The background answers when the platform has
   // taken the lane, before the refresh that shows it in the campaign; a refused
   // pick goes back to what the campaign shows and says it failed.
@@ -1374,7 +1386,10 @@ export function PopupFrame({
   // Downloads the current settings as a portable JSON file. Available only
   // when the host adapter supports it (the live extension, not the demo).
   const exportSettings = adapter.exportSettings
-    ? () => adapter.exportSettings?.(buildSettingsExportPayload(settingsRef.current ?? settings))
+    ? () =>
+        adapter.exportSettings?.(
+          buildSettingsExportPayload(settingsOf(settingsRef.current ?? snapshot, platform)),
+        )
     : undefined;
 
   // Prompts for a settings file, validates/migrates it (never trusting file
@@ -1444,6 +1459,7 @@ export function PopupFrame({
   const derivationInputs = [
     snapshot.state.campaigns[platform],
     snapshot.settings,
+    snapshot.accountSettings,
     session,
     platform,
     t,
