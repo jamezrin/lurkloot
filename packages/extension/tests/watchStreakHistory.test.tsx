@@ -17,9 +17,10 @@ import {
   type WatchStreakHistory,
 } from "@lurkloot/shared/watchStreakHistory";
 import { normalizeWatchStreakState, pruneWatchStreaks } from "@lurkloot/core/watchStreaks";
-import { I18nContext } from "../../ui/src/context";
+import { WATCH_STREAK_HISTORY_SORT_KEY } from "@lurkloot/shared/preferences";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { WatchStreakHistoryCard, signedInStreakList } from "../../ui/src/watchStreakHistory";
-import type { TFunction } from "../../ui/src/types";
+import type { PopupAdapter, TFunction } from "../../ui/src/types";
 
 const NOW = new Date(2026, 10, 27, 15, 0).getTime();
 const TODAY = localDayKey(NOW);
@@ -160,16 +161,26 @@ describe("watch-streak history card", () => {
     return value === undefined ? key : `${key}:${value}`;
   };
 
-  function mount(history: WatchStreakHistory | undefined) {
+  function mount(
+    history: WatchStreakHistory | undefined,
+    runtime?: { adapter: PopupAdapter; preview: boolean },
+  ) {
     document.body.innerHTML = "<div id=app></div>";
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const container = document.getElementById("app")!;
+    const card = (
+      <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+        <WatchStreakHistoryCard history={history} now={NOW} />
+      </I18nContext.Provider>
+    );
     act(() => {
       root = createRoot(container);
       root.render(
-        <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
-          <WatchStreakHistoryCard history={history} now={NOW} />
-        </I18nContext.Provider>,
+        runtime ? (
+          <PopupRuntimeContext.Provider value={runtime}>{card}</PopupRuntimeContext.Provider>
+        ) : (
+          card
+        ),
       );
     });
     return container;
@@ -212,5 +223,105 @@ describe("watch-streak history card", () => {
   it("explains an empty history", () => {
     const container = mount(undefined);
     expect(container.textContent).toContain("watchStreakHistoryEmpty");
+  });
+
+  describe("the order of the channel strips", () => {
+    const strips = (container: HTMLElement) =>
+      [...container.querySelectorAll("[data-watch-streak-channel]")].map((strip) =>
+        strip.getAttribute("data-watch-streak-channel"),
+      );
+    const history: WatchStreakHistory = {
+      alpha: { [day(-2)]: "credited", [day(-1)]: "credited" },
+      Charlie: { [day(-1)]: "credited" },
+      beta: { [day(-3)]: "credited", [day(-1)]: "missed" },
+      zed: { [day(-3)]: "credited", [day(-2)]: "credited", [day(-1)]: "credited" },
+    };
+
+    it("puts the longest run first, a tie by name whatever its case", () => {
+      const container = mount(history);
+      expect(strips(container)).toEqual(["zed", "alpha", "beta", "Charlie"]);
+      expect(
+        container
+          .querySelector('[data-watch-streak-strip-sort="run"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true");
+    });
+
+    it("sorts by name once A–Z is picked, and back", () => {
+      const container = mount(history);
+      act(() =>
+        container.querySelector<HTMLElement>('[data-watch-streak-strip-sort="name"]')!.click(),
+      );
+      expect(strips(container)).toEqual(["alpha", "beta", "Charlie", "zed"]);
+      act(() =>
+        container.querySelector<HTMLElement>('[data-watch-streak-strip-sort="run"]')!.click(),
+      );
+      expect(strips(container)).toEqual(["zed", "alpha", "beta", "Charlie"]);
+    });
+
+    describe("kept between popup opens", () => {
+      // A host whose store answers with `saved`; `save` decides when a write lands.
+      function host(saved: unknown, save: () => Promise<void> = async () => undefined) {
+        const getStorage = vi.fn(async () =>
+          saved === undefined ? {} : { [WATCH_STREAK_HISTORY_SORT_KEY]: saved },
+        );
+        const setStorage = vi.fn(save);
+        return {
+          getStorage,
+          setStorage,
+          adapter: { getStorage, setStorage } as unknown as PopupAdapter,
+        };
+      }
+      const pick = (container: HTMLElement, sort: string) =>
+        act(() =>
+          container.querySelector<HTMLElement>(`[data-watch-streak-strip-sort="${sort}"]`)!.click(),
+        );
+
+      it("opens on the saved order and saves a new one", async () => {
+        const { adapter, getStorage, setStorage } = host("name");
+        const container = mount(history, { adapter, preview: false });
+        await act(async () => {});
+        expect(getStorage).toHaveBeenCalledWith(WATCH_STREAK_HISTORY_SORT_KEY);
+        expect(strips(container)).toEqual(["alpha", "beta", "Charlie", "zed"]);
+        pick(container, "run");
+        expect(strips(container)).toEqual(["zed", "alpha", "beta", "Charlie"]);
+        expect(setStorage).toHaveBeenCalledWith({ [WATCH_STREAK_HISTORY_SORT_KEY]: "run" });
+      });
+
+      it("keeps a change on a card mounted again before the save lands", async () => {
+        const { adapter } = host("run", () => new Promise<void>(() => {}));
+        let container = mount(history, { adapter, preview: false });
+        await act(async () => {});
+        pick(container, "name");
+        act(() => root?.unmount());
+        container = mount(history, { adapter, preview: false });
+        await act(async () => {});
+        expect(strips(container)).toEqual(["alpha", "beta", "Charlie", "zed"]);
+      });
+
+      it("reads a value it does not know as the default", async () => {
+        const { adapter } = host("date");
+        const container = mount(history, { adapter, preview: false });
+        await act(async () => {});
+        expect(strips(container)).toEqual(["zed", "alpha", "beta", "Charlie"]);
+      });
+
+      it("neither reads nor saves in a preview", async () => {
+        const { adapter, getStorage, setStorage } = host("name");
+        const container = mount(history, { adapter, preview: true });
+        await act(async () => {});
+        expect(strips(container)).toEqual(["zed", "alpha", "beta", "Charlie"]);
+        pick(container, "name");
+        expect(strips(container)).toEqual(["alpha", "beta", "Charlie", "zed"]);
+        expect(getStorage).not.toHaveBeenCalled();
+        expect(setStorage).not.toHaveBeenCalled();
+      });
+    });
+
+    it("offers no order for a single channel", () => {
+      const container = mount({ alpha: history.alpha! });
+      expect(strips(container)).toEqual(["alpha"]);
+      expect(container.querySelector("[data-watch-streak-strip-sort]")).toBeNull();
+    });
   });
 });

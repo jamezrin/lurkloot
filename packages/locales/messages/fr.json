@@ -2445,7 +2445,7 @@
     "message": "Série Twitch : $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Séries de visionnage"
+    "message": "Suivi des séries de visionnage"
   },
   "watchStreakHistoryWindow": {
     "message": "12 dernières semaines"
@@ -2461,6 +2461,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Chaînes · $1 jours"
+  },
+  "watchStreakHistorySort": {
+    "message": "Trier les chaînes"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Série la plus longue"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1 : $2 confirmés"
