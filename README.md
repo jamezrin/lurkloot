@@ -36,6 +36,8 @@ It is free and fully open source. There are three ways to run it:
 - **[Desktop app](#the-desktop-app)** for Windows, macOS and Linux, in beta. It farms from the tray, with no browser open.
 - **[CLI and web app](#run-it-without-a-browser)**, in beta, with Docker or as a standalone program, for a server or a NAS.
 
+The desktop app and CLI can [farm several accounts at once](https://lurkloot.jamezrin.com/guide/accounts/multiple-accounts). Choose a username at the top of the sidebar to see that account’s queue and activity. Switching views leaves the others running. Each account has its own Watchlist and game preferences. Notifications and the daily pause apply to all accounts. The extension uses one Twitch and one Kick sign-in per browser profile.
+
 ## What it farms
 
 **Twitch**
@@ -116,7 +118,7 @@ echo "LURKLOOT_SERVE_TOKEN=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 
-Open http://127.0.0.1:8420 and enter the token from `.env` once per tab. The port is reachable from this machine only. Opening it from another machine safely is covered in [The CLI web app](https://lurkloot.jamezrin.com/guide/headless/app#opening-it-from-another-machine).
+Open http://127.0.0.1:8420 and use the token from `.env` to [set a password or sign in with the token per tab](https://lurkloot.jamezrin.com/guide/headless/app#signing-in). The port is reachable from this machine only. Opening it from another machine safely is covered in [The CLI web app](https://lurkloot.jamezrin.com/guide/headless/app#opening-it-from-another-machine).
 
 ### The desktop app
 
@@ -124,7 +126,7 @@ The desktop app is the same app in a window of its own, with the CLI inside it, 
 
 ## Your account stays yours
 
-The extension uses the Twitch and Kick sessions already in your browser. It does not ask for your password, and it does not send your activity to a Lurkloot server. There is no Lurkloot account and no telemetry. The only way session data leaves the extension is Settings → Export credentials, which you run yourself to set up the CLI. That writes a file on your machine. Details are in the [privacy policy](https://lurkloot.jamezrin.com/privacy).
+The extension uses the Twitch and Kick sessions already in your browser. It does not ask for your password, and it does not send your activity to a Lurkloot server. There is no Lurkloot account and no telemetry. The only way session data leaves the extension is Settings → Export credentials, which you run yourself to sign in to the desktop app or CLI. Keep the file private and delete it after importing the sign-ins you need. Details are in the [privacy policy](https://lurkloot.jamezrin.com/privacy).
 
 ## Help
 

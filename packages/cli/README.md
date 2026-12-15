@@ -3,7 +3,23 @@
 A headless command-line / Docker runtime for Lurkloot. It reuses the browser
 extension's farming engine (`@lurkloot/core`) through clean port/adapter seams —
 there is **no faking of `chrome`/`browser` globals**, and **no browser at all**:
-both platforms farm over pure HTTP.
+it uses HTTP for farming and WebSockets for live updates.
+
+## Upgrading from 1.x
+
+Run one instance for all your accounts. In Docker, mount the whole data directory at
+`/data` so Lurkloot can replace the sign-in file. The first run copies existing progress
+and history into [per-account storage](#runtime-storage). The old configuration still works.
+When an account edit converts it, Lurkloot saves the original beside it as `config.json.bak`
+or a numbered backup. To downgrade, restore the old configuration and sign in again.
+Version 1.x reads the local state and history from before the upgrade. It cannot
+see progress or activity saved in the separate account stores by 2.0.
+
+For scripts, read the `accounts` array from `auth status` in place of the old `twitch` and
+`kick` objects. An unreadable sign-in file now gives exit code 1. Replace `/v1/session`
+calls with `GET /v1/accounts` and send messages to `POST /v1/accounts/<id>/messages`.
+Use the returned ID with `--account` to target one account, for example
+`lurkloot discover --account twitch-2`.
 
 ## Quick start
 

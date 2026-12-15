@@ -56,7 +56,7 @@ It prints a `kick.com/tv/login` link and a 6-digit code. Open the link *on your 
 This brings over the Twitch and Kick sign-ins from your browser.
 
 1. In the extension, open Settings → **Export credentials** and confirm. If your browser asks for one more site permission, allow it. Without it, the Twitch part cannot be imported.
-2. If you use the CLI's web app, open its **Accounts** page, choose **Import from the extension** for the platform you want, then **Choose file**, and go to the last step. It signs in to one platform at a time.
+2. If you use the CLI's web app, open its **Accounts** page, choose **Import from the extension** for the platform you want, then **Choose file**, and go to the last step. The web app sends the entire file to your CLI server, which imports one platform at a time. Only do this on a server you trust.
 3. Otherwise, copy the file to the CLI's machine. With Docker, put it in the `data` folder, because the container only sees that folder.
 4. Run `lurkloot auth import <file>`. With Docker, the path is the one inside the container, for example `auth import /data/lurkloot-credentials.json`.
 5. The command says how each platform went. If one was refused, the other is still imported.
@@ -96,7 +96,7 @@ To drop an account together with its settings and the progress and history store
 lurkloot auth remove twitch
 ```
 
-It refuses an account that an environment variable below signs in.
+The command removes the sign-in first. If it warns that it could not delete settings or stored data, those may remain on disk. It refuses to remove an account signed in through an environment variable.
 
 If you used an older version of the CLI, the files it left in the data folder are not deleted. They can still hold this account's history and user id. The command names the ones it finds, and you can delete them yourself.
 

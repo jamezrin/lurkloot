@@ -7,6 +7,8 @@ sidebar:
 
 The Lurkloot CLI is the same farming engine as the extension, without the browser. You start it once on a machine that stays on, and it keeps farming Twitch and Kick by itself. It is in *beta*.
 
+One instance can [farm several accounts at once](/guide/accounts/multiple-accounts#in-the-cli). Run `lurkloot auth status` to see their IDs. To check just one account’s campaigns, use its ID, for example `lurkloot discover --account twitch-2`.
+
 ## Ways to run it
 
 - **[Docker](/guide/headless/docker)**: the easiest on a server or NAS. Works on `amd64` and `arm64`.
