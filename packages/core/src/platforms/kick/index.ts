@@ -119,6 +119,8 @@ interface KickChannelResponse {
     viewer_count?: number;
     session_title?: string;
   } | null;
+  // The channel's owner. profile_pic is null for an account without one.
+  user?: { profile_pic?: string | null } | null;
 }
 
 interface KickClaimResponse {
@@ -962,6 +964,7 @@ export class KickAdapter implements PlatformAdapter {
           categoryName: category?.name ?? channel.categoryName,
           viewerCount: livestream?.viewer_count ?? channel.viewerCount,
           title: livestream?.session_title ?? channel.title,
+          profileImageUrl: safeHttpsUrl(data.user?.profile_pic) ?? channel.profileImageUrl,
           channelId: data.id == null ? channel.channelId : String(data.id),
           broadcastId: livestream?.id == null ? channel.broadcastId : String(livestream.id),
         },

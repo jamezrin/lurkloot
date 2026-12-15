@@ -2472,7 +2472,7 @@
     "message": "Серія Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Серії перегляду"
+    "message": "Трекер серій перегляду"
   },
   "watchStreakHistoryWindow": {
     "message": "останні 12 тижнів"
@@ -2488,6 +2488,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Канали · $1 дн."
+  },
+  "watchStreakHistorySort": {
+    "message": "Сортувати канали"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Спочатку з найдовшою серією"
+  },
+  "watchStreakHistorySortName": {
+    "message": "А–Я"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: підтверджено $2"

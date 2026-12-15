@@ -19,6 +19,17 @@ const kindLabel: Record<ChangeKind, string> = { new: "New", improved: "Improved"
         <div class="release-list">
           {changelog.map(entry => <section class="release" id={`v${entry.version}`} aria-labelledby={`title-v${entry.version}`}>
             <header><h2 id={`title-v${entry.version}`}>v{entry.version}</h2>{entry.date ? <time datetime={entry.date}>{formatDate(entry.date)}</time> : <span>Unreleased</span>}</header>
+            {entry.description?.trim() && (
+              <div class="release-description">
+                {entry.description.trim().split(/\n\s*\n/).map(paragraph => (
+                  <p>{paragraph.split(/((?<![\w@])@[a-z\d-]+\b|https:\/\/[^\s]+[\w/])/i).map((part, index) =>
+                    index % 2 === 0 ? part : (
+                      <a href={part.startsWith("@") ? `https://github.com/${part.slice(1)}` : part}>{part}</a>
+                    )
+                  )}</p>
+                ))}
+              </div>
+            )}
             <ul>{entry.changes.map(change => <li><span class={`release-kind release-kind--${change.kind}`}>{kindLabel[change.kind]}</span><p>{change.text}</p></li>)}</ul>
           </section>)}
         </div>

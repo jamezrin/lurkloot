@@ -14,7 +14,11 @@ import type { EventEmitter } from "@lurkloot/shared/events";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "../../core/fetchError";
-import type { TwitchIntegrity, TwitchIntegrityRequest } from "../../core/twitchIntegrity";
+import {
+  twitchIntegrityHeaders,
+  type TwitchIntegrity,
+  type TwitchIntegrityRequest,
+} from "../../core/twitchIntegrity";
 import { isAuthIdentityValue } from "../../core/defaults";
 import {
   PendingWatcherDiagnostics,
@@ -271,6 +275,7 @@ const STREAM_INFO_QUERY = `query StreamInfo($channel: String!) {
   user(login: $channel) {
     id
     displayName
+    profileImageURL(width: 70)
     stream { id type viewersCount game { id name } }
   }
 }`;
@@ -579,6 +584,7 @@ interface TwitchStreamInfoData {
   user?: {
     id?: string;
     displayName?: string;
+    profileImageURL?: string;
     stream?: {
       id?: string;
       type?: string;
@@ -1199,18 +1205,9 @@ export function createTwitchGqlTransport(
           "Accept-Language": "en-US",
           "Content-Type": "text/plain; charset=UTF-8",
           "Client-ID": clientId,
-          ...(userAgent ? { "User-Agent": userAgent } : {}),
-          // The trio is bound together at mint time and must be replayed together.
-          // Set here rather than left to the fetcher so the sent token is known.
-          ...(sentIntegrity
-            ? {
-                "Client-Integrity": sentIntegrity.integrity,
-                ...(sentIntegrity.deviceId ? { "X-Device-Id": sentIntegrity.deviceId } : {}),
-                ...(sentIntegrity.clientSessionId
-                  ? { "Client-Session-Id": sentIntegrity.clientSessionId }
-                  : {}),
-              }
-            : {}),
+          // Bound at mint time. Set here rather than left to the fetcher so the
+          // token stamped on a failure is the one this request sent.
+          ...twitchIntegrityHeaders(sentIntegrity, userAgent),
         },
         ...(credentials ? { credentials } : {}),
         ...(signal ? { signal } : {}),
@@ -2531,16 +2528,7 @@ export class TwitchAdapter implements PlatformAdapter {
             "Accept-Language": "en-US",
             "Content-Type": "text/plain; charset=UTF-8",
             "Client-ID": this.options.clientId ?? TWITCH_CLIENT_ID,
-            ...(this.options.userAgent ? { "User-Agent": this.options.userAgent } : {}),
-            ...(integrity
-              ? {
-                  "Client-Integrity": integrity.integrity,
-                  ...(integrity.deviceId ? { "X-Device-Id": integrity.deviceId } : {}),
-                  ...(integrity.clientSessionId
-                    ? { "Client-Session-Id": integrity.clientSessionId }
-                    : {}),
-                }
-              : {}),
+            ...twitchIntegrityHeaders(integrity, this.options.userAgent),
           },
           ...(signal ? { signal } : {}),
           body: JSON.stringify(
@@ -3348,16 +3336,7 @@ export class TwitchAdapter implements PlatformAdapter {
             "Accept-Language": "en-US",
             "Content-Type": "text/plain; charset=UTF-8",
             "Client-ID": this.options.clientId ?? TWITCH_CLIENT_ID,
-            ...(this.options.userAgent ? { "User-Agent": this.options.userAgent } : {}),
-            ...(integrity
-              ? {
-                  "Client-Integrity": integrity.integrity,
-                  ...(integrity.deviceId ? { "X-Device-Id": integrity.deviceId } : {}),
-                  ...(integrity.clientSessionId
-                    ? { "Client-Session-Id": integrity.clientSessionId }
-                    : {}),
-                }
-              : {}),
+            ...twitchIntegrityHeaders(integrity, this.options.userAgent),
           },
           ...(signal ? { signal } : {}),
           body: JSON.stringify(
@@ -3588,6 +3567,7 @@ export class TwitchAdapter implements PlatformAdapter {
       candidate: {
         ...candidate,
         displayName: user.displayName ?? candidate.displayName,
+        profileImageUrl: safeHttpsUrl(user.profileImageURL) ?? candidate.profileImageUrl,
         categoryId: categoryId ?? candidate.categoryId,
         categoryName: stream?.game?.name ?? candidate.categoryName,
         viewerCount: stream?.viewersCount ?? candidate.viewerCount,
@@ -3662,6 +3642,8 @@ export class TwitchAdapter implements PlatformAdapter {
         candidate: {
           ...channel,
           displayName: response.data?.user?.displayName ?? channel.displayName,
+          profileImageUrl:
+            safeHttpsUrl(response.data?.user?.profileImageURL) ?? channel.profileImageUrl,
           categoryId: actualCategoryId ?? channel.categoryId,
           categoryName: stream?.game?.name ?? channel.categoryName,
           viewerCount: stream?.viewersCount ?? channel.viewerCount,
