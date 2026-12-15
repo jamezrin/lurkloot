@@ -22,7 +22,8 @@ export interface PauseAll {
   // the memory cannot be written.
   pause(): Promise<PauseAllAnswer>;
   // Resumes the accounts in the memory, or every signed-in one when it names no
-  // account that still exists. One that fails stays in the memory, and so does
+  // account that still exists. A manually exhausted selection is consumed once
+  // without resuming anyone. One that fails stays in the memory, and so does
   // one that repeats another, which cannot be resumed now.
   resume(): Promise<PauseAllAnswer>;
   // Takes an account that is on off the memory, whoever switched it on, unless a
@@ -62,7 +63,11 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
   const { supervisor, isEnabled, document, logger } = options;
   const inTurn = createQueue();
   const inWriteOrder = createQueue();
-  const remembered = new Set(await readMemory(document, logger));
+  const memory = await readMemory(document, logger);
+  const remembered = new Set(memory.accounts);
+  // Distinguish the last manual resume from no prior Pause all. Keeping its id
+  // lets removal invalidate the selection just like a nonempty one.
+  let exhaustedBy = memory.exhaustedBy;
   // Accounts Pause all is about to pause, or is waiting for.
   const pausing = new Set<string>();
   const working = new Set<Working>();
@@ -74,7 +79,11 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
     unsaved = false;
     return inWriteOrder(async () => {
       try {
-        await document.write({ version: VERSION, accounts: [...remembered].sort() });
+        await document.write({
+          version: VERSION,
+          accounts: [...remembered].sort(),
+          ...(exhaustedBy === undefined ? {} : { exhaustedBy }),
+        });
         unsaved = false;
         warned = false;
       } catch (error) {
@@ -186,6 +195,8 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
       !repeated && (on || soon) ? [account] : [],
     );
     if (accounts.length === 0) return { changed: [], failed: [] };
+    const previous = exhaustedBy;
+    exhaustedBy = undefined;
     const added = accounts.map(({ id }) => id).filter((id) => !remembered.has(id));
     for (const { id } of accounts) {
       pausing.add(id);
@@ -197,6 +208,7 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
     } catch (error) {
       for (const { id } of accounts) pausing.delete(id);
       for (const id of added) remembered.delete(id);
+      exhaustedBy = previous;
       throw error;
     }
     const answer = await switchAll(accounts, false, (id, outcome) => {
@@ -215,13 +227,16 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
       if (!listed.some((account) => account.id === id)) remembered.delete(id);
     const switches = await readSwitches(false);
     for (const { account, on, soon } of switches) if (on && !soon) remembered.delete(account.id);
-    const empty = !switches.some(({ account }) => remembered.has(account.id));
+    const empty = !switches.some(
+      ({ account }) => remembered.has(account.id) || account.id === exhaustedBy,
+    );
     const accounts = switches.flatMap(({ account, repeated, on, soon }) => {
       if (repeated || (on && !soon)) return [];
       return (empty ? !account.signedOut : remembered.has(account.id)) ? [account] : [];
     });
     // Each takes itself off the memory once it is on.
     const answer = await switchAll(accounts, true);
+    exhaustedBy = undefined;
     await tidy();
     return answer;
   }
@@ -231,7 +246,9 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
     resume: () => inTurn(resume),
     accountResumed(id) {
       if (pausing.has(id) || mayStill(false, id)) return;
-      if (remembered.delete(id) || unsaved) void tidy();
+      const removed = remembered.delete(id);
+      if (removed && remembered.size === 0) exhaustedBy = id;
+      if (removed || unsaved) void tidy();
     },
     settled: async () => {
       await inTurn(async () => {});
@@ -241,11 +258,14 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
   };
 }
 
-async function readMemory(document: DocumentStore, logger: Logger): Promise<string[]> {
+async function readMemory(
+  document: DocumentStore,
+  logger: Logger,
+): Promise<{ accounts: string[]; exhaustedBy?: string }> {
   let reason = "the document is damaged or from a newer version";
   try {
     const stored = await document.read();
-    if (!stored) return [];
+    if (!stored) return { accounts: [] };
     const { value } = stored;
     if (
       isRecord(value)
@@ -253,7 +273,13 @@ async function readMemory(document: DocumentStore, logger: Logger): Promise<stri
       && Array.isArray(value.accounts)
       && value.accounts.every((id) => typeof id === "string" && isAccountId(id))
     )
-      return value.accounts as string[];
+      return {
+        accounts: value.accounts as string[],
+        exhaustedBy:
+          typeof value.exhaustedBy === "string" && isAccountId(value.exhaustedBy)
+            ? value.exhaustedBy
+            : undefined,
+      };
   } catch (error) {
     // A syntax error quotes the document.
     if (!(error instanceof SyntaxError)) reason = errorMessage(error);
@@ -262,5 +288,5 @@ async function readMemory(document: DocumentStore, logger: Logger): Promise<stri
     `Could not read which accounts Pause all paused, so it starts with none: ${reason}`,
     "storage",
   );
-  return [];
+  return { accounts: [] };
 }

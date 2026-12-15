@@ -1,7 +1,12 @@
 import type { EngineEvent } from "@lurkloot/shared/events";
 import { errorMessage } from "@lurkloot/shared/errors";
 import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
-import { type Account, describeRepeated, repeatedAccounts } from "../accountRegistry";
+import {
+  type Account,
+  describeRepeated,
+  repeatedAccounts,
+  unknownAccountMessage,
+} from "../accountRegistry";
 import { reportCliEvents } from "../events";
 import type { Logger } from "../logger";
 import { type CliSettings, toEngineSettings } from "../settings";
@@ -23,6 +28,11 @@ export async function discoverAccounts(options: {
   createTransport(account: Account): Promise<TransportHandle>;
 }): Promise<boolean> {
   const { accounts, logger } = options;
+  const { accountId } = options;
+  if (accountId !== undefined && !accounts.some(({ id }) => id === accountId)) {
+    logger.error(unknownAccountMessage(accountId, accounts), accountId);
+    return false;
+  }
   const repeated = repeatedAccounts(accounts);
   let complete = true;
   for (const account of accounts) {
@@ -37,6 +47,7 @@ export async function discoverAccounts(options: {
     const settings = composeAccountSettings(options.settings, account);
     if (!settings.platform[platform].enabled) {
       logger.info("disabled in config — skipping", id);
+      if (id === accountId) complete = false;
       continue;
     }
     try {
