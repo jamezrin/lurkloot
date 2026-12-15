@@ -72,7 +72,7 @@ const SHARED_SETTING_KEYS = (Object.keys(SETTING_SCOPES) as (keyof typeof SETTIN
   (key): key is SharedSettingKey => SETTING_SCOPES[key] === "all",
 );
 const ACCEPTED_PATHS = new Set(cliAcceptedSettingPaths());
-const PLATFORM_LABELS: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
+export const PLATFORM_LABELS: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
 
 export function platformOfAccountId(id: string): Platform | undefined {
   return /^(twitch|kick)(-[1-9]\d*)?$/.exec(id)?.[1] as Platform | undefined;
@@ -101,6 +101,14 @@ function ownKeys(platform: Platform): AccountSettingKey[] {
   return ACCOUNT_SETTING_KEYS.filter((key) => accountHasSetting(platform, key));
 }
 
+// The account's own settings: its entry, or the defaults where it has none.
+export function accountEntry(
+  document: CliSettingsDocument,
+  { id, platform }: AccountRef,
+): CliAccountSettings {
+  return document.accounts[id] ?? defaultAccountSettings(platform);
+}
+
 // One account's settings in the shape an engine takes: the shared values, the
 // account's own, and the other platform at its defaults and off.
 export function composeAccountSettings(
@@ -108,9 +116,7 @@ export function composeAccountSettings(
   account: AccountRef,
 ): CliSettings {
   const { platform } = account;
-  const block: RawRecord = {
-    ...(document.accounts[account.id] ?? defaultAccountSettings(platform)),
-  };
+  const block: RawRecord = { ...accountEntry(document, account) };
   const own: RawRecord = {};
   for (const key of ownKeys(platform)) {
     own[key] = block[key];
@@ -130,22 +136,63 @@ export function composeAccountSettings(
 }
 
 // The reverse: the document with the shared values and this account's entry
-// taken from `settings`. An account at the defaults gets no entry it did not
-// have. The old layout cannot hold one account's own change, so such a change
-// moves the document to the other one.
+// taken from `settings`.
 export function withAccountSettings(
   document: CliSettingsDocument,
   account: AccountRef,
   settings: CliSettings,
 ): CliSettingsDocument {
-  const entry = accountPart(settings, account.platform);
-  const before = document.accounts[account.id] ?? defaultAccountSettings(account.platform);
-  const changed = !isDeepStrictEqual(entry, before);
+  return withAccountEntry(
+    { ...document, shared: sharedPart(settings) },
+    account,
+    accountPart(settings, account.platform),
+  );
+}
+
+// The document with the account's own settings set to `entry`. An account at
+// the defaults gets no entry it did not have. The old layout cannot hold one
+// account's own change, so such a change moves the document to the other one.
+export function withAccountEntry(
+  document: CliSettingsDocument,
+  account: AccountRef,
+  entry: CliAccountSettings,
+): CliSettingsDocument {
+  if (isDeepStrictEqual(entry, accountEntry(document, account))) return document;
   return {
-    layout: changed ? "accounts" : document.layout,
-    shared: sharedPart(settings),
-    accounts: changed ? { ...document.accounts, [account.id]: entry } : document.accounts,
+    ...document,
+    layout: "accounts",
+    accounts: { ...document.accounts, [account.id]: entry },
   };
+}
+
+// Whether the `settings` of an old-layout file say anything for the platform's
+// account: a key in its platform block, or one that applies to each account,
+// under any name a version gave it.
+export function oldLayoutHoldsAccount(settings: unknown, platform: Platform): boolean {
+  if (!isRecord(settings)) return false;
+  const version = settingsVersion(settings);
+  return Object.entries(settings).some(([key, value]) => {
+    if (key === SETTINGS_SCHEMA_VERSION_KEY) return false;
+    if (key === "platform") {
+      const block = isRecord(value) ? value[platform] : undefined;
+      return isRecord(block) && Object.keys(block).length > 0;
+    }
+    return landingPaths({ [key]: value }, [platform], version).some((landing) => {
+      const [name, block] = landing.split(".");
+      if (name === "platform") return block === undefined || block === platform;
+      if (scopeOf(name) === "old-layout") return true;
+      return (
+        ACCOUNT_SETTING_KEYS.includes(name as AccountSettingKey)
+        && accountHasSetting(platform, name as AccountSettingKey)
+      );
+    });
+  });
+}
+
+function settingsVersion(settings: RawRecord): RawRecord {
+  return Object.hasOwn(settings, SETTINGS_SCHEMA_VERSION_KEY)
+    ? { [SETTINGS_SCHEMA_VERSION_KEY]: settings[SETTINGS_SCHEMA_VERSION_KEY] }
+    : {};
 }
 
 // Diagnostics and errors of an `accounts` file name full paths in the file, such
@@ -180,9 +227,7 @@ function parseAccountsLayout(
   if (!isRecord(accounts)) throw new Error('Config "accounts" must be a JSON object');
   // One version covers both blocks. A version this build cannot read is the
   // whole file's problem, so it is thrown here, before any key is judged.
-  const version: RawRecord = Object.hasOwn(settings, SETTINGS_SCHEMA_VERSION_KEY)
-    ? { [SETTINGS_SCHEMA_VERSION_KEY]: settings[SETTINGS_SCHEMA_VERSION_KEY] }
-    : {};
+  const version = settingsVersion(settings);
   migrateSettings(version);
 
   const offenders: CliSettingsOffender[] = [];

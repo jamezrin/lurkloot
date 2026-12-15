@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, rm, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseConfig, saveConfigSettings, loadConfig } from "../src/config";
+import { parseConfig, loadConfig } from "../src/config";
+import { createAccountsConfigStore } from "../src/settingsStore";
 import { openRuntimeReader, openRuntimeStorage } from "../src/runtimeStorage";
 
 let dir: string;
@@ -161,14 +162,18 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
     }
   });
 
-  it("preserves the backend across a farming settings import", () => {
-    const config = parseConfig(
-      { storage: backend, uiPreferences: "server" },
-      join(dir, "config.json"),
-    );
-    saveConfigSettings(config, config.settings);
-    expect(loadConfig(config.configPath).storage).toBe(backend);
-    expect(loadConfig(config.configPath).uiPreferences).toBe("server");
+  it("keeps the backend when the settings are saved", async () => {
+    const configPath = join(dir, "config.json");
+    await writeFile(configPath, JSON.stringify({ storage: backend, uiPreferences: "server" }));
+    await createAccountsConfigStore(configPath).update((document) => ({
+      ...document,
+      shared: { ...document.shared, pollIntervalMinutes: 9 },
+    }));
+    expect(loadConfig(configPath)).toMatchObject({
+      storage: backend,
+      uiPreferences: "server",
+      document: { shared: { pollIntervalMinutes: 9 } },
+    });
   });
 });
 

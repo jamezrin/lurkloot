@@ -22,22 +22,11 @@ import {
   REWARD_KINDS,
   SUBSCRIPTION_REWARD_MODES,
 } from "@lurkloot/shared/rewardFilter";
-import {
-  CURRENT_SETTINGS_SCHEMA_VERSION,
-  migrateSettings,
-  type SettingsMigrationDiagnostic,
-} from "@lurkloot/shared/settingsSchema";
+import { migrateSettings, type SettingsMigrationDiagnostic } from "@lurkloot/shared/settingsSchema";
 import {
   UNLINKED_CAMPAIGN_MODES,
   normalizeUnlinkedCampaignMode,
 } from "@lurkloot/shared/unlinkedCampaigns";
-import {
-  SETTINGS_EXPORT_KIND,
-  settingsWithEnvelopeVersion,
-  withoutUnexportedSettings,
-  type ExportedSettings,
-  type SettingsExportEnvelope,
-} from "@lurkloot/shared/settingsExport";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
   NOTIFICATION_CHANNEL_IDS,
@@ -365,61 +354,11 @@ export function parseCliSettings(raw: unknown): CliSettings {
   return parseCliSettingsWithDiagnostics(raw).settings;
 }
 
-export type CliSettingsExportPayload = SettingsExportEnvelope<ExportedSettings<CliSettings>>;
-
-// Uses the same envelope (`kind`/`schemaVersion`) the extension's export does,
-// so a file can be recognized by either host — but the settings block itself
-// is the CLI's own strict schema, not the extension's. Feeding an
-// extension-exported file into `config import` therefore fails with the same
-// per-key "extension-only setting" errors parseCliSettingsWithDiagnostics
-// already gives a copy-pasted config, rather than silently accepting inert
-// extension knobs.
-export function buildCliSettingsExportPayload(settings: CliSettings): CliSettingsExportPayload {
-  return {
-    kind: SETTINGS_EXPORT_KIND,
-    schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION,
-    exportedAt: new Date().toISOString(),
-    settings: withoutUnexportedSettings(parseCliSettingsWithDiagnostics(settings).settings),
-  };
-}
-
-export function parseCliSettingsImportPayload(raw: unknown): CliSettingsParseResult {
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error("Not a lurkloot settings file: expected a JSON object");
-  }
-  const envelope = raw as Record<string, unknown>;
-  if (envelope.kind !== SETTINGS_EXPORT_KIND) {
-    throw new Error('Not a lurkloot settings file: unrecognized "kind"');
-  }
-  if (
-    envelope.settings === null
-    || typeof envelope.settings !== "object"
-    || Array.isArray(envelope.settings)
-  ) {
-    throw new Error('Not a lurkloot settings file: missing "settings"');
-  }
-  // A file's own webhook is ignored, valid or not: `config import` keeps the
-  // local one (see withLocalUnexportedSettings).
-  return parseCliSettingsWithDiagnostics(
-    settingsWithEnvelopeVersion({
-      ...envelope,
-      settings: withoutUnexportedSettings(envelope.settings as CliSettings),
-    }),
-  );
-}
-
-// Imported settings with the settings an import never carries taken from the
-// config they replace.
-export function withLocalUnexportedSettings(
-  imported: CliSettings,
-  local: CliSettings,
-): CliSettings {
-  return { ...imported, notifications: local.notifications };
-}
-
 // The settings as `validate-config` prints them: every secret field of a
 // notification channel that is set is masked.
-export function redactCliSettingsForDisplay(settings: CliSettings): CliSettings {
+export function redactCliSettingsForDisplay<S extends Pick<CliSettings, "notifications">>(
+  settings: S,
+): S {
   const notifications = structuredClone(settings.notifications);
   for (const id of NOTIFICATION_CHANNEL_IDS) {
     const config = notifications[id] as unknown as Record<string, unknown>;

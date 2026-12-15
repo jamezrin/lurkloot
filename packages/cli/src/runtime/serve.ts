@@ -6,7 +6,7 @@ import { environmentManagedFields } from "../notificationEnv";
 import type { DocumentStore } from "../runtimeStorage";
 import { toEngineSettings } from "../settings";
 import { composeAccountSettings } from "../settingsDocument";
-import { createAccountsConfigStore } from "../settingsStore";
+import { createAccountsConfigStore, describeConversion } from "../settingsStore";
 import { accountRoutes, type AccountRoutesOptions } from "./accountRoutes";
 import { defaultAppRoot } from "./appAssets";
 import { startControlPlane, type ControlPlane, type ServeBinding } from "./controlPlane";
@@ -203,11 +203,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
     rest.settingsStore
     ?? (configPath
       ? createAccountsConfigStore(configPath, {
-          onConverted: (backup) =>
-            rest.logger.info(
-              `The config file now keeps each account's settings under "accounts"; the file as it was is in ${backup}`,
-              "config",
-            ),
+          onConverted: (backup) => rest.logger.info(describeConversion(backup), "config"),
           onUnreadable: (error) =>
             rest.logger.warn(
               `${error.message}; keeping the settings last read until it loads again`,

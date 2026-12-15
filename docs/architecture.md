@@ -742,13 +742,24 @@ clamped or defaulted. A rejected patch throws inside the settings commit before 
 and a save that fails leaves the file as it was; the controller has no settings of its own beyond
 what `load` returns, so in both cases its settings stay unchanged. `load` re-parses the file only
 when its inode, size or modification time changed, so a save or a hand edit is seen on the next
-call. `run` never uses the store. `config import` (`saveConfigSettings`) is the only other writer of
-the file.
+call. `run` never uses the store. `config import` and `auth remove` write the file through the
+store's `update`, so every write is atomic and keeps comments, and nothing else writes it once
+`loadConfig` has created it from `defaultConfigJsonc()`, in the `accounts` layout.
+
+`packages/cli/src/settingsTransfer.ts` is the export and import. A full file has the format the
+extension shares, which holds one set of settings per platform and one value of each per-account
+setting outside `platform`. It is used while every platform has one account and the two agree on
+those values. An account's file has its own `kind`, `lurkloot-account-settings`, which the extension
+refuses, and holds that account's settings only. Both are parsed by `parseSettingsDocument`, so they
+follow the config's rules, and neither carries anything in `UNEXPORTED_SETTING_KEYS`. The accounts
+come from `farmAccounts`, whose stand-ins let the commands work before the first sign-in
+(`packages/cli/tests/settingsTransfer.test.ts`). An entry no account has is kept and gets a warning
+from `validate-config`, `run` and `serve`.
 
 A file in the old layout keeps it until a write needs the other one, because an account's own setting
 or the set of entries changes. That write moves the per-account keys from `settings` to the entries
 `twitch` and `kick` and first copies the file, byte for byte, to `config.json.bak`, or to
-`config.json.bak-2` and so on when something else has the name. `serve` logs where the copy is. Three
+`config.json.bak-2` and so on when something else has the name. The writer logs where the copy is. Three
 rules hold for every write: the edited text is parsed back and must give exactly the wanted document,
 entries of unknown accounts included; an entry that does not change keeps its text; and a key written
 twice counts as its last value, as it does for the parser. The text edits are in
@@ -1075,7 +1086,9 @@ with (`signedInAt`), so a later sign-in never gets the earlier one's cookie. A f
 warning (`packages/cli/tests/accountTransport.test.ts`).
 
 `auth remove <id>` drops the account's record first and then deletes its documents
-(`deleteAccountDocuments`). For `twitch` and `kick` it names the old documents' files it leaves. It
+(`deleteAccountDocuments`) and its settings in `config.json`. An old-layout file is converted for
+that only when it has a setting for the account. A config it cannot write is a warning naming the
+entry to delete, since the account is gone by then. For `twitch` and `kick` it names the old documents' files it leaves. It
 refuses an account that an `SA_*` variable supplies. When the documents cannot be deleted, or a
 running process writes them again, the supervisor deletes them: when it sees that the id left the
 list, or the next time it opens that store.
@@ -1701,7 +1714,7 @@ To add version N+1:
 5. Add fixtures to `packages/extension/tests/settingsMigrations.test.ts` for
    version N input, mixed old/current input, and the fully migrated output.
 6. Update `defaultConfigJsonc()` in `packages/cli/src/config.ts` when public
-   property names change.
+   property names change. A per-account setting goes into both entries there.
 
 Released migrations are never edited except to fix a data-loss defect. A later
 semantic change gets a new version and a new migration.

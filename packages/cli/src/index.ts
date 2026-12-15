@@ -7,19 +7,21 @@ import { hideBin } from "yargs/helpers";
 import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 import {
   assertExportOutputPath,
+  formatSettingsDiagnostic,
   loadConfig,
-  saveConfigSettings,
   TRANSPORTS,
   type CliConfig,
   type Transport,
 } from "./config";
+import { redactCliSettingsForDisplay, type CliSettingsDiagnostic } from "./settings";
 import {
-  buildCliSettingsExportPayload,
-  parseCliSettingsImportPayload,
-  redactCliSettingsForDisplay,
-  withLocalUnexportedSettings,
-} from "./settings";
-import type { CliSettingsDocument } from "./settingsDocument";
+  accountEntry,
+  oldLayoutHoldsAccount,
+  platformOfAccountId,
+  type CliSettingsDocument,
+} from "./settingsDocument";
+import { createAccountsConfigStore, describeConversion } from "./settingsStore";
+import { exportSettings, importSettings, unknownAccountWarnings } from "./settingsTransfer";
 import {
   type NotificationEnvValue,
   NotificationEnvError,
@@ -33,6 +35,7 @@ import {
   accountIdFor,
   accountsInUse,
   assertAccountsReadable,
+  byPlatformAndNumber,
   createAvailabilityCheck,
   describeIdle,
   farmAccounts,
@@ -48,6 +51,7 @@ import {
   signOutAccount,
   supplyingVariable,
   type Account,
+  type AccountsReading,
   type PlatformCredentials,
 } from "./accountRegistry";
 import { assertTransportLoads, createAccountTransport, signInBackendOf } from "./transport";
@@ -71,7 +75,7 @@ import { importCredentials } from "./auth/importCredentials";
 import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
-import { createLogger, tolerateClosedReader } from "./logger";
+import { createLogger, tolerateClosedReader, type Logger } from "./logger";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { errorMessage } from "@lurkloot/shared/errors";
 
@@ -84,6 +88,27 @@ function configOf(argv: ArgumentsCamelCase, logger: ReturnType<typeof createLogg
   const config = loadConfig((argv.config as string | undefined) ?? "config.json");
   for (const warning of config.warnings) logger.warn(warning, "config");
   return config;
+}
+
+// Every account with settings of its own: the farmed ones, with the stand-in of
+// a platform that has none yet, and the idle ones.
+function configurableAccounts(authDir: string): AccountsReading {
+  const { accounts, idle = [], ...lookup } = farmAccounts(authDir);
+  return { accounts: [...accounts, ...idle].sort(byPlatformAndNumber), ...lookup };
+}
+
+function warnAboutUnknownAccounts(
+  document: CliSettingsDocument,
+  { accounts, lookupFailed, failure }: AccountsReading,
+  logger: Logger,
+): void {
+  // Without the list, every entry would look unknown.
+  const warnings = lookupFailed
+    ? [
+        `${failure ?? "The accounts cannot be read"}, so the accounts in the config were not checked`,
+      ]
+    : unknownAccountWarnings(document, accounts);
+  for (const warning of warnings) logger.warn(warning, "config");
 }
 
 function resolveTransport(config: CliConfig, override?: string): Transport {
@@ -162,7 +187,7 @@ function failingPlainly(
 // What `run` and `serve` farm: every account of the registry, each with a
 // transport of its own credentials.
 function accountOptions(
-  { authDir }: CliConfig,
+  { authDir, document }: CliConfig,
   transport: Transport,
   logger: ReturnType<typeof createLogger>,
 ): {
@@ -179,9 +204,9 @@ function accountOptions(
   // Every account's credentials, and the object its transport keeps current. A
   // diagnostic of one account must not show another's either.
   const credentials = new Map<string, PlatformCredentials>();
-  const { accounts, idle = [] } = farmAccounts(authDir);
-  for (const { id } of [...accounts, ...idle])
-    credentials.set(id, loadAccountCredentials(authDir, id));
+  const reading = configurableAccounts(authDir);
+  warnAboutUnknownAccounts(document, reading, logger);
+  for (const { id } of reading.accounts) credentials.set(id, loadAccountCredentials(authDir, id));
   const checkAvailability = createAvailabilityCheck(authDir);
   return {
     options: {
@@ -214,34 +239,59 @@ const validateConfigCommand: CommandModule = {
     if (!notificationEnv) return;
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
-    // The effective settings, with every notification secret masked.
-    const settings = redactCliSettingsForDisplay(
-      withNotificationEnv(config.settings, notificationEnv),
-    );
-    process.stdout.write(
-      `${JSON.stringify({ transport: config.transport, storage: config.storage ?? "json", uiPreferences: config.uiPreferences ?? "browser", authDir: config.authDir, settings }, null, 2)}\n`,
-    );
+    const { document } = config;
+    const reading = configurableAccounts(config.authDir);
+    warnAboutUnknownAccounts(document, reading, logger);
+    // The same shape for both layouts: every account there is, and every entry.
+    const ids = new Set([
+      ...reading.accounts.map(({ id }) => id),
+      ...Object.keys(document.accounts),
+    ]);
+    const accounts = [...ids]
+      .map((id) => ({ id, platform: platformOfAccountId(id)! }))
+      .sort(byPlatformAndNumber)
+      .map((account) => [account.id, accountEntry(document, account)] as const);
+    const effective = {
+      transport: config.transport,
+      storage: config.storage ?? "json",
+      uiPreferences: config.uiPreferences ?? "browser",
+      authDir: config.authDir,
+      // With every notification secret masked.
+      settings: redactCliSettingsForDisplay(withNotificationEnv(document.shared, notificationEnv)),
+      accounts: Object.fromEntries(accounts),
+    };
+    process.stdout.write(`${JSON.stringify(effective, null, 2)}\n`);
   },
 };
 
 const configCommand: CommandModule = {
   command: "config",
-  describe: "Export or import the settings block of the config file",
+  describe: "Export or import the settings in the config file",
   builder: (y) =>
     y
       .command({
         command: "export",
         describe: 'Print the current settings as a portable file ("-" or --out - = stdout)',
         builder: (yy) =>
-          yy.option("out", {
-            type: "string",
-            default: "-",
-            describe: 'Output file, or "-" for stdout',
-          }),
-        handler: (argv) => {
+          yy
+            .option("out", {
+              type: "string",
+              default: "-",
+              describe: 'Output file, or "-" for stdout',
+            })
+            .option("account", {
+              type: "string",
+              describe: "Export this account's own settings only",
+            }),
+        handler: failingPlainly(async (argv) => {
           const logger = loggerOf(argv);
           const config = configOf(argv, logger);
-          const payload = buildCliSettingsExportPayload(config.settings);
+          if (!accountsReadableOrExit(config.authDir)) return;
+          const payload = exportSettings(
+            config.document,
+            configurableAccounts(config.authDir).accounts,
+            argv.account as string | undefined,
+          );
           const text = `${JSON.stringify(payload, null, 2)}\n`;
           const out = String(argv.out ?? "-");
           if (out === "-") {
@@ -252,36 +302,57 @@ const configCommand: CommandModule = {
             writeFileSync(outputPath, text, "utf8");
             logger.info(`Exported settings to ${outputPath}`, "config");
           }
-        },
+        }),
       })
       .command({
         command: "import <file>",
         describe: 'Import a settings export into the config file ("-" = stdin)',
         builder: (yy) =>
-          yy.positional("file", {
-            type: "string",
-            describe: "Export file, or - to read stdin",
-            demandOption: true,
-          }),
-        handler: (argv) => {
+          yy
+            .positional("file", {
+              type: "string",
+              describe: "Export file, or - to read stdin",
+              demandOption: true,
+            })
+            .option("account", {
+              type: "string",
+              describe: "Change this account's own settings only",
+            }),
+        handler: failingPlainly(async (argv) => {
           const logger = loggerOf(argv);
-          const config = configOf(argv, logger);
+          const { authDir, configPath } = configOf(argv, logger);
+          if (!accountsReadableOrExit(authDir)) return;
           // yargs-parser renders a bare "-" positional as "" — restore the stdin sentinel.
           const file = argv.file === "" ? "-" : String(argv.file);
           const text =
             file === "-"
               ? readFileSync(0, "utf8")
               : readFileSync(resolve(process.cwd(), file), "utf8");
-          const raw = JSON.parse(text);
-          const { settings, diagnostics } = parseCliSettingsImportPayload(raw);
-          for (const diagnostic of diagnostics) logger.warn(diagnostic.message, "config");
-          // An import never carries notification channels; the config keeps its own.
-          saveConfigSettings(config, withLocalUnexportedSettings(settings, config.settings));
+          const raw = parseExportFile(text, file);
+          const { accounts } = configurableAccounts(authDir);
+          let diagnostics: CliSettingsDiagnostic[] = [];
+          const { changed, backup } = await createAccountsConfigStore(configPath).update(
+            (document) => {
+              const imported = importSettings(
+                document,
+                accounts,
+                raw,
+                argv.account as string | undefined,
+              );
+              diagnostics = imported.diagnostics;
+              return imported.document;
+            },
+          );
+          for (const diagnostic of diagnostics)
+            logger.warn(formatSettingsDiagnostic(diagnostic), "config");
+          if (backup) logger.info(describeConversion(backup), "config");
           logger.info(
-            `Imported settings into ${config.configPath} (comments in the config file were not preserved)`,
+            changed
+              ? `Imported settings into ${configPath}`
+              : `${configPath} already has these settings`,
             "config",
           );
-        },
+        }),
       })
       .demandCommand(1, "Specify a config subcommand (export | import)")
       .strict(),
@@ -289,6 +360,16 @@ const configCommand: CommandModule = {
     /* a subcommand always runs; see demandCommand above */
   },
 };
+
+// Node's own error quotes the text, which may hold a secret when the wrong file
+// was given.
+function parseExportFile(text: string, file: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${file === "-" ? "The input" : file} is not valid JSON`);
+  }
+}
 
 // The credentials of every account, and of the bare ids, which the SA_*
 // variables still supply after a failed lookup.
@@ -635,9 +716,42 @@ function describeAccount(authDir: string, { id, platform, login }: Account, idle
   };
 }
 
+// Deletes what config.json has for an account that was removed. It never throws:
+// the account is gone by now, so a failure is a warning that names the entry.
+async function removeAccountSettings(
+  { configPath, document: { layout } }: CliConfig,
+  id: string,
+  logger: Logger,
+): Promise<void> {
+  try {
+    const { changed, backup } = await createAccountsConfigStore(configPath).update(
+      (document, { settings }) => {
+        const { [id]: entry, ...accounts } = document.accounts;
+        const held =
+          entry !== undefined
+          && (document.layout === "accounts" || oldLayoutHoldsAccount(settings, platformOf(id)));
+        return held ? { ...document, accounts } : document;
+      },
+    );
+    if (backup) logger.info(describeConversion(backup), "config");
+    logger.info(
+      changed
+        ? `Deleted the settings of ${id} from ${configPath}`
+        : `There were no settings for ${id} in ${configPath}`,
+      "auth",
+    );
+  } catch (error) {
+    const entry = layout === "old" ? `settings.platform.${id}` : `accounts.${id}`;
+    logger.warn(
+      `Could not delete the settings of ${id}: ${errorMessage(error)}. If ${configPath} has "${entry}", delete it yourself`,
+      "auth",
+    );
+  }
+}
+
 const authRemoveCommand: CommandModule = {
   command: "remove <id>",
-  describe: "Remove an account: its sign-in and its stored data",
+  describe: "Remove an account: its sign-in, its settings and its stored data",
   builder: (y) =>
     y
       .positional("id", {
@@ -705,7 +819,7 @@ const authRemoveCommand: CommandModule = {
         `Not deleted: ${old.join(", ")}. Lurkloot leaves what an earlier version stored there as it is, and it may still have the history and user id of ${id}`,
         "auth",
       );
-    logger.info(`The settings in ${configPath} stay as they are`, "auth");
+    await removeAccountSettings(config, id, logger);
   }),
 };
 

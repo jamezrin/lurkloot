@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildCliSettingsExportPayload,
-  parseCliSettings,
-  parseCliSettingsImportPayload,
-  toEngineSettings,
-} from "../src/settings";
+import { parseCliSettings, toEngineSettings } from "../src/settings";
 import { parse } from "jsonc-parser";
 import { defaultConfigJsonc, parseConfig } from "../src/config";
+import type { CliSettingsDocument } from "../src/settingsDocument";
+import { exportSettings, importSettings } from "../src/settingsTransfer";
+import { combinedSettings, settingsDocument } from "./helpers/settings";
+
+// The document once its export was written, read and imported into a new config.
+function exportedAndImported(document: CliSettingsDocument): CliSettingsDocument {
+  const accounts = (["twitch", "kick"] as const).map((id) => ({ id, platform: id }));
+  const file: unknown = JSON.parse(JSON.stringify(exportSettings(document, accounts)));
+  return importSettings(parseConfig({}, "/tmp/config.json").document, accounts, file).document;
+}
 
 describe("CLI watch-source priority", () => {
   it("normalizes platform orders and preserves them through the engine and export/import", () => {
@@ -25,11 +30,8 @@ describe("CLI watch-source priority", () => {
     ]);
     expect(settings.platform.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
     expect(toEngineSettings(settings).platform).toEqual(settings.platform);
-    expect(
-      parseCliSettingsImportPayload(
-        JSON.parse(JSON.stringify(buildCliSettingsExportPayload(settings))),
-      ).settings,
-    ).toEqual(settings);
+    const document = settingsDocument(settings);
+    expect(exportedAndImported(document)).toEqual({ ...document, layout: "accounts" });
   });
 
   it("migrates legacy Watchlist-first intent and lets explicit priority win", () => {
@@ -47,27 +49,30 @@ describe("CLI watch-source priority", () => {
   it("generates both source orders in the config template", () => {
     const template = defaultConfigJsonc();
     const config = parseConfig(parse(template), "/tmp/watch-source-config.jsonc");
-    expect(config.settings.platform.twitch.watchSourcePriority).toEqual([
+    expect(combinedSettings(config.document).platform.twitch.watchSourcePriority).toEqual([
       "drops",
       "nopixel",
       "fortnite",
       "alienware",
       "watchlist",
     ]);
-    expect(config.settings.platform.kick.watchSourcePriority).toEqual(["drops", "watchlist"]);
+    expect(combinedSettings(config.document).platform.kick.watchSourcePriority).toEqual([
+      "drops",
+      "watchlist",
+    ]);
     expect(template).not.toContain('"idleWatchlistFallbackOnly"');
   });
 
   it("generates the watch streak settings in the config template", () => {
-    const { settings } = parse(defaultConfigJsonc()) as {
-      settings: { platform: Record<string, Record<string, unknown>> };
+    const { accounts } = parse(defaultConfigJsonc()) as {
+      accounts: Record<string, Record<string, unknown>>;
     };
-    expect(settings.platform.twitch).toMatchObject({
+    expect(accounts.twitch).toMatchObject({
       watchStreakDefault: "picked",
       watchStreakChannels: [],
       watchStreakIgnoredChannels: [],
     });
-    expect(settings.platform.kick).not.toHaveProperty("watchStreakDefault");
+    expect(accounts.kick).not.toHaveProperty("watchStreakDefault");
   });
 
   it("loads a config written with the Watchlist names and warns about each", () => {
@@ -86,17 +91,23 @@ describe("CLI watch-source priority", () => {
       },
       "/tmp/old-watchlist-config.jsonc",
     );
-    expect(config.settings.platform.twitch.watchlistChannels).toEqual(["alpha", "beta"]);
-    expect(config.settings.platform.twitch.watchStreakChannels).toEqual(["beta"]);
-    expect(config.settings.platform.twitch.watchSourcePriority).toEqual([
+    expect(combinedSettings(config.document).platform.twitch.watchlistChannels).toEqual([
+      "alpha",
+      "beta",
+    ]);
+    expect(combinedSettings(config.document).platform.twitch.watchStreakChannels).toEqual(["beta"]);
+    expect(combinedSettings(config.document).platform.twitch.watchSourcePriority).toEqual([
       "watchlist",
       "drops",
       "nopixel",
       "fortnite",
       "alienware",
     ]);
-    expect(config.settings.platform.kick.watchlistChannels).toEqual(["gamma"]);
-    expect(config.settings.platform.kick.watchSourcePriority).toEqual(["watchlist", "drops"]);
+    expect(combinedSettings(config.document).platform.kick.watchlistChannels).toEqual(["gamma"]);
+    expect(combinedSettings(config.document).platform.kick.watchSourcePriority).toEqual([
+      "watchlist",
+      "drops",
+    ]);
     expect(config.warnings).toContain(
       "settings.platform.twitch.idleWatchlistChannels is deprecated; use settings.platform.twitch.watchlistChannels",
     );
@@ -116,12 +127,8 @@ describe("CLI watch-source priority", () => {
       "/tmp/streak-config.jsonc",
     );
     expect(config.warnings).toEqual([]);
-    expect(config.settings.platform.twitch).toMatchObject(chosen);
-    expect(
-      parseCliSettingsImportPayload(
-        JSON.parse(JSON.stringify(buildCliSettingsExportPayload(config.settings))),
-      ).settings.platform.twitch,
-    ).toMatchObject(chosen);
+    expect(combinedSettings(config.document).platform.twitch).toMatchObject(chosen);
+    expect(exportedAndImported(config.document).accounts.twitch).toMatchObject(chosen);
   });
 
   it("refuses an unknown default instead of keeping nothing", () => {
@@ -149,7 +156,9 @@ describe("CLI watch-source priority", () => {
       },
       "/tmp/old-streak-config.jsonc",
     );
-    expect(config.settings.platform.twitch.watchStreakChannels).toEqual(["alpha"]);
+    expect(combinedSettings(config.document).platform.twitch.watchStreakChannels).toEqual([
+      "alpha",
+    ]);
     expect(config.warnings).toContainEqual(expect.stringContaining("watchStreakBudgetMinutes"));
   });
 });

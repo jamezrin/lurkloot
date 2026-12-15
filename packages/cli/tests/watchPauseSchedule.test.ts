@@ -56,6 +56,8 @@ describe("CLI watchPauseSchedule", () => {
     const text = defaultConfigJsonc();
     expect(text).toContain('"watchPauseSchedule"');
     const config = parseConfig(parseConfigJsonc(text, "/tmp/config.json"), "/tmp/config.json");
-    expect(config.settings.watchPauseSchedule).toEqual(DEFAULT_CLI_SETTINGS.watchPauseSchedule);
+    expect(config.document.shared.watchPauseSchedule).toEqual(
+      DEFAULT_CLI_SETTINGS.watchPauseSchedule,
+    );
   });
 });

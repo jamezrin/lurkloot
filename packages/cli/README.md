@@ -149,13 +149,45 @@ warning per command; use the global `--log debug|info|warn|error` option instead
 `diagnosticLogging` is extension-only and is rejected because the CLI's `--log`
 option is its sole event filter.
 
-Supported `settings` keys: `autoClaim`, `priorityMode`,
-`preferKnownChannels`, `completedByRewardFilter`, `offlineRetryLimit`, `pollIntervalMinutes`,
-`notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
-`enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
-`campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
-`categories`, `favouriteCategories`, `blockedCategories`, plus Twitch's
-`autoClaimChannelPoints` and Kick's `autoClaimChallenges`.
+Each account has its own settings, in an entry of `accounts` named after its id. `auth status`
+prints the ids: the first accounts are `twitch` and `kick`. `settings` holds what applies to every
+account:
+
+```jsonc
+{
+  "transport": "impersonate",   // default (impit); also "impit", "cycletls", or "http" for Twitch-only setups
+  "authDir": "auth",            // resolved relative to this file
+  "settings": {                 // every account
+    "pollIntervalMinutes": 5
+  },
+  "accounts": {                 // one entry per account id
+    "twitch": { "watchlistChannels": ["somechannel"] },
+    "kick": { "enabled": false }
+  }
+}
+```
+
+- In `settings`: `offlineRetryLimit`, `pollIntervalMinutes`, `postClaimHandoff` and its two timings,
+  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`,
+  `watchPauseSchedule` and `compatibility`.
+- In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
+  `completedByRewardFilter`, `skipUnfinishableRewards`, `deadlineSafetyMarginMinutes`, `watchSourcePriority`,
+  `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`, `campaignPins`,
+  `excludedCampaignIds`, `unlinkedCampaigns`, `categories`, `favouriteCategories`,
+  `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
+  `autoClaimChannelPoints`, `channelPointsPushClaim`, `strictCampaignAvailability`,
+  `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
+  `autoClaimChallenges`.
+
+A setting left out has its default, never another account's value, and an account without an entry
+has all the defaults. A setting in the wrong place is an error that says where it goes. An entry
+whose id no account has is kept, with a warning from `validate-config`, `run` and `serve`.
+
+A file without `accounts` has the old layout and stays valid. There, `settings` also holds the
+account settings, with each platform's under `settings.platform.twitch` and `settings.platform.kick`.
+They apply to the accounts `twitch` and `kick`, and any other account has the defaults. The file
+moves to the new layout when `serve`, `config import` or `auth remove` has to change one account's
+settings. The file as it was is then copied to `config.json.bak` beside it.
 
 Campaign order has three layers, and only the last one is automatic:
 A platform's `campaignPins` lists its campaign ids to farm first, in that order; then campaigns
@@ -260,19 +292,34 @@ Rejected (extension-only, no effect headlessly): `muteFarmingTabs`, `keepFarming
 The retired `dropsListFilter` is no longer rejected: it is migrated away for
 every host, with a deprecation warning.
 
-```jsonc
-{
-  "transport": "impersonate",   // default (impit); also "impit", "cycletls", or "http" for Twitch-only setups
-  "authDir": "auth",            // resolved relative to this file
-  "settings": {                 // CLI settings schema, merged over defaults
-    "pollIntervalMinutes": 5,
-    "platform": {
-      "twitch": { "enabled": true },
-      "kick":   { "enabled": true }
-    }
-  }
-}
+### Exporting and importing settings
+
+```bash
+pnpm cli config export --out settings.json
+pnpm cli config import settings.json            # "-" reads stdin
+pnpm cli config export --account twitch-2 --out account.json
+pnpm cli config import account.json --account twitch-3
 ```
+
+With one account per platform, `config export` writes both accounts and the shared settings in one
+file, in the extension's format. The extension can import it, but `config import` refuses the
+extension's own exports, because they hold settings only the extension has. The import gives each account its platform's half. The settings the
+file holds once, such as `autoClaim`, go to both accounts, and `twitchExtensions` goes to the Twitch
+account.
+
+That file has room for one account per platform and one value of `autoClaim`, `priorityMode` and so
+on. When a platform has several accounts, or the two accounts differ in one of those settings, the
+export needs `--account <id>`. It then holds that account's own settings only, and can be imported
+into any account of the same platform, but not into the extension. To back up everything, copy
+`config.json`.
+
+`config import --account <id>` changes that account and nothing else. From a full file it takes the
+half of the account's platform. Without `--account`, an account's file goes to the platform's only
+account.
+
+An import keeps the comments of `config.json` and the entries of other accounts. Neither command
+handles [notification channels](#discord-notifications): an export leaves them out, and an import
+keeps the local ones.
 
 ### Settings with limited CLI support
 
@@ -284,7 +331,7 @@ lacks the feature. Once logged, it stays quiet for the rest of that run.
 
 | Setting | Why | Tracked in |
 |---|---|---|
-| `platform.kick.alwaysEnterChat` on `http` | The HTTP transport cannot reach Kick realtime through the WAF | [#1099](https://github.com/jamezrin/lurkloot/issues/1099) |
+| `alwaysEnterChat` of a Kick account on `http` | The HTTP transport cannot reach Kick realtime through the WAF | [#1099](https://github.com/jamezrin/lurkloot/issues/1099) |
 
 All Twitch sign-ins attempt push. If the connection stays unavailable, the
 CLI polls for channel-point claims, and watch streaks are confirmed from
@@ -295,7 +342,7 @@ checks adapter support per transport and Twitch sign-in.
 ### Watch streaks
 
 While Twitch farming runs, the CLI also keeps watch streaks in the background, without
-interrupting Drops. Three settings under `settings.platform.twitch` choose them:
+interrupting Drops. Three settings of the Twitch account choose them:
 
 | Setting | Values |
 |---|---|
@@ -312,7 +359,8 @@ or the `watchStreak*` tuning load with a warning.
 
 NoPixelV, Fortnite and Alienware Arena are available in `run` and `serve` and
 disabled by default.
-Enable a provider in the app's Twitch Extensions settings or in `config.json`:
+Enable a provider in the app's Twitch Extensions settings, or in the Twitch account's entry in
+`config.json`:
 
 ```jsonc
 "twitchExtensions": {
@@ -389,7 +437,7 @@ challenge. At the identity endpoint, this makes the account check report Kick
 as temporarily unavailable, and farming retries with platform backoff. JSON
 credential rejections still ask you to sign in again.
 
-On `impersonate`, `impit` and `cycletls`, set `platform.kick.alwaysEnterChat` to `true` to join the
+On `impersonate`, `impit` and `cycletls`, set the Kick account's `alwaysEnterChat` to `true` to join the
 channel's chat while watching. The CLI opens the chat socket only when needed,
 and `serve` reports presence in `state.chatPresence.kick` in the snapshot.
 Drop discovery signals use their own Pusher connection with the existing
@@ -407,7 +455,7 @@ pnpm cli auth kick device-login      # Kick smart-TV link flow, no browser
 pnpm cli auth import creds.json      # import an extension export ("-" = stdin)
 pnpm cli auth kick logout            # forget stored credentials for a platform
 pnpm cli auth status
-pnpm cli auth remove twitch-2        # remove an account and its stored data
+pnpm cli auth remove twitch-2        # remove an account, its settings and its stored data
 ```
 
 `auth status` prints one entry per account:
@@ -450,8 +498,10 @@ An account that was signed out stays in the list. With no accounts the list is
 empty. If the file cannot be read, the command names it and exits with code 1.
 
 `auth remove <id>` signs the account out and deletes the data stored for it (see
-[Runtime storage](#runtime-storage)). It leaves your settings in `config.json` as they
-are, and refuses an account that an `SA_*` variable supplies. An unknown id exits with
+[Runtime storage](#runtime-storage)) and its settings in `config.json`. If it cannot change
+`config.json`, the account is removed all the same, and a warning names the entry to delete.
+A `config.json` that does not load stops the command before it changes anything.
+It refuses an account that an `SA_*` variable supplies. An unknown id exits with
 code 1 and lists the ids there are.
 
 The previous version's files are left as they are. They may still have the history and
@@ -579,7 +629,10 @@ Hermes socket to close. The socket is dropped if the peer takes more than
 
 ## Commands
 
-- `validate-config` — load + normalize the config; print the effective settings.
+- `validate-config` — load + normalize the config; print the effective settings: `settings` for every
+  account, and `accounts` with each account and each entry of the config.
+- `config export [--out <file>] [--account <id>]` and `config import <file> [--account <id>]` — see
+  [Exporting and importing settings](#exporting-and-importing-settings).
 - `discover` — one discovery pass per enabled platform.
 - `run` — full farming loop (discovery + watch heartbeats) until SIGINT/SIGTERM,
   persisting `state.json`. `pnpm cli run --once` is the explicit refresh command:
@@ -596,6 +649,7 @@ Hermes socket to close. The socket is dropped if the peer takes more than
 - `auth <platform> logout` — forget the stored `twitch` / `kick` credentials (an
   `SA_*` env override, if set, still applies — it warns when that's the case).
 - `auth status` — list each account with its username and which credentials it has.
+- `auth remove <id>` — remove an account, its settings and its stored data.
 
 The CLI is built on [yargs](https://yargs.js.org): every command and subcommand
 has `--help`, unknown flags/subcommands are rejected, and `--config` / `--log`

@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -24,12 +25,19 @@ import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import { signInAccount, signOutAccount } from "../src/accountRegistry";
 import { openRuntimeStorage } from "../src/runtimeStorage";
+import { defaultAccountSettings, type CliSettingsDocument } from "../src/settingsDocument";
+import { createAccountsConfigStore } from "../src/settingsStore";
 import { signIn } from "./helpers/accounts";
 import { accountFile } from "./helpers/fakeFarming";
+import { combinedSettings, settingsDocument } from "./helpers/settings";
 
 const CONFIG_PATH = "/tmp/lurkloot/config.json";
 const CLI_PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url));
 const CLI_PATH = join(CLI_PACKAGE_DIR, "dist/index.mjs");
+const DEFAULT_DOCUMENT: CliSettingsDocument = {
+  ...settingsDocument(DEFAULT_CLI_SETTINGS),
+  layout: "accounts",
+};
 const LEGACY_WARNING =
   "settings.enabledLogLevels is deprecated and ignored; use --log debug|info|warn|error";
 
@@ -105,13 +113,13 @@ describe("parseConfig", () => {
 
   it("merges settings over the CLI defaults", () => {
     const config = parseConfig({ settings: { pollIntervalMinutes: 7 } }, CONFIG_PATH);
-    expect(config.settings.pollIntervalMinutes).toBe(7);
+    expect(combinedSettings(config.document).pollIntervalMinutes).toBe(7);
     // A field left out of the config still gets its default.
-    expect(typeof config.settings.autoClaim).toBe("boolean");
-    expect(config.settings.platform.twitch).toBeDefined();
+    expect(typeof combinedSettings(config.document).autoClaim).toBe("boolean");
+    expect(combinedSettings(config.document).platform.twitch).toBeDefined();
   });
 
-  it("keeps the settings document beside the combined settings", () => {
+  it("reads a file with accounts into one document", () => {
     const config = parseConfig(
       {
         settings: { schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION, pollIntervalMinutes: 7 },
@@ -125,13 +133,12 @@ describe("parseConfig", () => {
     );
     expect(config.document.layout).toBe("accounts");
     expect(Object.keys(config.document.accounts)).toEqual(["twitch", "twitch-2", "kick"]);
-    expect(config.settings).toMatchObject({
-      pollIntervalMinutes: 7,
-      autoClaim: false,
-      platform: { twitch: { enabled: true, watchlistChannels: ["a"] }, kick: { enabled: false } },
+    expect(config.document.shared.pollIntervalMinutes).toBe(7);
+    expect(config.document.accounts).toMatchObject({
+      twitch: { enabled: true, autoClaim: false, watchlistChannels: ["a"] },
+      kick: { enabled: false, autoClaim: true },
     });
     expect(parseConfig({ settings: {} }, CONFIG_PATH).document.layout).toBe("old");
-    expect(parseConfig({ accounts: {} }, CONFIG_PATH).settings).toEqual(DEFAULT_CLI_SETTINGS);
   });
 
   it("warns about an account's entry by its path in the file", () => {
@@ -168,11 +175,13 @@ describe("parseConfig", () => {
   it("loads a top-level farmPinnedOnly with one warning, farming only pins on both platforms", () => {
     const config = parseConfig({ settings: { farmPinnedOnly: true } }, CONFIG_PATH);
     for (const platform of PLATFORMS) {
-      expect(config.settings.platform[platform].rewardFilter).toMatchObject({
+      expect(combinedSettings(config.document).platform[platform].rewardFilter).toMatchObject({
         kinds: [],
         favouriteKinds: [],
       });
-      expect(config.settings.platform[platform]).not.toHaveProperty("farmPinnedOnly");
+      expect(combinedSettings(config.document).platform[platform]).not.toHaveProperty(
+        "farmPinnedOnly",
+      );
     }
     expect(config.warnings).toEqual([
       "settings.farmPinnedOnly moved to platform.twitch and platform.kick farmPinnedOnly; then platform.twitch.farmPinnedOnly is now empty favouriteKinds and kinds in platform.twitch.rewardFilter; then platform.kick.farmPinnedOnly is now empty favouriteKinds and kinds in platform.kick.rewardFilter",
@@ -187,8 +196,8 @@ describe("parseConfig", () => {
       { settings: { schemaVersion: 7, farmingEligibility: { farmUnlinkedCampaigns: false } } },
       CONFIG_PATH,
     );
-    expect(config.settings.platform.twitch.unlinkedCampaigns).toBe("skip");
-    expect(config.settings.platform.kick.unlinkedCampaigns).toBe("skip");
+    expect(combinedSettings(config.document).platform.twitch.unlinkedCampaigns).toBe("skip");
+    expect(combinedSettings(config.document).platform.kick.unlinkedCampaigns).toBe("skip");
     expect(config.warnings).toEqual([
       "settings.farmingEligibility.farmUnlinkedCampaigns moved to platform.twitch and platform.kick unlinkedCampaigns",
     ]);
@@ -199,7 +208,7 @@ describe("parseConfig", () => {
       { settings: { schemaVersion: 6, platform: { twitch: { categoryMode: "exclude" } } } },
       CONFIG_PATH,
     );
-    expect(config.settings.platform.twitch.categoryMode).toBe("all");
+    expect(combinedSettings(config.document).platform.twitch.categoryMode).toBe("all");
     expect(config.warnings).toEqual([
       'settings.platform.twitch.categoryMode "exclude" is now "all", with its categories moved to platform.twitch.blockedCategories',
     ]);
@@ -210,7 +219,7 @@ describe("parseConfig", () => {
       { settings: { running: false, platform: { twitch: { enabled: true } } } },
       CONFIG_PATH,
     );
-    expect(config.settings.platform.twitch.enabled).toBe(false);
+    expect(combinedSettings(config.document).platform.twitch.enabled).toBe(false);
     expect(config.warnings).toEqual([
       "settings.running was removed; automation was switched off, so twitch kept the disabled state they were shown with",
     ]);
@@ -218,7 +227,7 @@ describe("parseConfig", () => {
 
   it("loads a config that still sets tablessMode, warning that it is ignored", () => {
     const config = parseConfig({ settings: { tablessMode: false } }, CONFIG_PATH);
-    expect(config.settings).not.toHaveProperty("tablessMode");
+    expect(combinedSettings(config.document)).not.toHaveProperty("tablessMode");
     expect(config.warnings).toEqual([
       "settings.tablessMode is ignored: the CLI has no browser tabs, so it always watches tabless",
     ]);
@@ -230,7 +239,9 @@ describe("parseConfig", () => {
       { settings: { platform: { kick: { watchlistChannels: channels } } } },
       CONFIG_PATH,
     );
-    expect(config.settings.platform.kick.watchlistChannels).toEqual(channels.slice(0, 30));
+    expect(combinedSettings(config.document).platform.kick.watchlistChannels).toEqual(
+      channels.slice(0, 30),
+    );
     expect(config.warnings).toEqual([
       "settings.platform.kick.watchlistChannels: The kick watchlist holds at most 30 channels; ignoring the other 3: channel31, channel32, channel33",
     ]);
@@ -246,7 +257,7 @@ describe("parseConfig", () => {
       },
       CONFIG_PATH,
     );
-    expect(config.settings.platform.twitch.watchlistChannels).toEqual(channels);
+    expect(combinedSettings(config.document).platform.twitch.watchlistChannels).toEqual(channels);
     expect(config.warnings).toEqual([]);
   });
 
@@ -256,8 +267,10 @@ describe("parseConfig", () => {
       CONFIG_PATH,
     );
     for (const platform of PLATFORMS) {
-      expect(config.settings.platform[platform].campaignPins).toEqual(["pin"]);
-      expect(config.settings.platform[platform].excludedCampaignIds).toEqual(["skip"]);
+      expect(combinedSettings(config.document).platform[platform].campaignPins).toEqual(["pin"]);
+      expect(combinedSettings(config.document).platform[platform].excludedCampaignIds).toEqual([
+        "skip",
+      ]);
     }
     expect(config.warnings).toEqual([
       "settings.campaignPins moved to platform.twitch.campaignPins and platform.kick.campaignPins",
@@ -385,7 +398,7 @@ describe("parseConfig", () => {
 
     const config = loadConfig(path);
 
-    expect(config.settings.idleWatchlistFallbackOnly).toBe(false);
+    expect(config.document.accounts.twitch.watchSourcePriority[0]).toBe("watchlist");
     expect(readFileSync(path, "utf8")).toBe(before);
     expect(statSync(path).mtimeMs).toBe(beforeStat);
     rmSync(dir, { recursive: true, force: true });
@@ -409,9 +422,30 @@ describe("loadConfig", () => {
       expect(generated).toContain('"claimLinkHandling": "auto"');
       expect(config.transport).toBe("impersonate");
       expect(config.authDir).toBe(join(dir, "nested", "auth"));
-      expect(config.settings).toEqual(DEFAULT_CLI_SETTINGS);
+      expect(config.document).toEqual(DEFAULT_DOCUMENT);
       // Owner-only, since it can come to hold a webhook URL.
       if (process.platform !== "win32") expect(statSync(path).mode & 0o077).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("creates a config that the first save of an account's setting does not convert", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lurkloot-config-"));
+    try {
+      const path = join(dir, "config.json");
+      loadConfig(path);
+      const store = createAccountsConfigStore(path);
+      const kick = { id: "kick", platform: "kick" } as const;
+      const settings = await store.load(kick);
+      settings.autoClaim = false;
+      settings.platform.kick.watchlistChannels = ["owl"];
+      await store.save(kick, settings);
+      expect(readdirSync(dir)).toEqual(["config.json"]);
+      expect(readFileSync(path, "utf8")).toContain("Compatibility identifiers are bundled");
+      const { accounts } = loadConfig(path).document;
+      expect(accounts.kick).toMatchObject({ autoClaim: false, watchlistChannels: ["owl"] });
+      expect(accounts.twitch).toEqual(defaultAccountSettings("twitch"));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -432,7 +466,7 @@ describe("loadConfig", () => {
       }`,
       );
 
-      expect(loadConfig(path).settings.pollIntervalMinutes).toBe(7);
+      expect(combinedSettings(loadConfig(path).document).pollIntervalMinutes).toBe(7);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -459,7 +493,8 @@ describe("loadConfig", () => {
         "0 uses exact feasibility; 1-60 adds a safety buffer.",
       );
       expect(defaultConfigJsonc()).toContain('"deadlineSafetyMarginMinutes": 5');
-      expect(loadConfig(path).settings).toEqual(DEFAULT_CLI_SETTINGS);
+      expect(loadConfig(path).warnings).toEqual([]);
+      expect(loadConfig(path).document).toEqual(DEFAULT_DOCUMENT);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -468,14 +503,30 @@ describe("loadConfig", () => {
   it("documents the per-platform eligibility keys in the template", () => {
     // These gate what a headless run earns, so an omitted key is a real
     // documentation gap — and the round-trip above cannot catch it.
-    const platforms = parseJsonc(defaultConfigJsonc()).settings.platform;
+    const { accounts } = parseJsonc(defaultConfigJsonc());
     for (const platform of PLATFORMS) {
       const defaults = DEFAULT_CLI_SETTINGS.platform[platform];
-      expect(platforms[platform]).toMatchObject({
+      expect(accounts[platform]).toMatchObject({
         rewardFilter: defaults.rewardFilter,
         unlinkedCampaigns: defaults.unlinkedCampaigns,
       });
     }
+  });
+
+  it("sets every setting of either kind in the template, and nothing else", () => {
+    const { settings, accounts } = parseJsonc(defaultConfigJsonc());
+    const { schemaVersion, ...shared } = settings;
+    expect(schemaVersion).toBe(CURRENT_SETTINGS_SCHEMA_VERSION);
+    expect(shared).toEqual(DEFAULT_DOCUMENT.shared);
+    expect(Object.keys(accounts)).toEqual(["twitch", "kick"]);
+    for (const platform of PLATFORMS)
+      expect(Object.keys(accounts[platform]).sort()).toEqual(
+        Object.keys(defaultAccountSettings(platform)).sort(),
+      );
+  });
+
+  it("says in the template how an entry gets its name", () => {
+    expect(defaultConfigJsonc()).toContain("lurkloot auth status");
   });
 
   it("documents the category mode and both of its values in the template", () => {
@@ -800,7 +851,7 @@ describe("auth commands", () => {
       const result = runCli(configPath, ["auth", "remove", "twitch", ...args]);
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toContain("Removed the account twitch");
-      expect(result.stderr).toContain(`The settings in ${configPath} stay`);
+      expect(result.stderr).toContain(`Deleted the settings of twitch from ${configPath}`);
       expect(ids()).toEqual(["kick"]);
       expect(readdirSync(`${statePath}.accounts`)).toEqual(["kick"]);
       expect(readFileSync(oldPath, "utf8")).toBe(old);
@@ -816,6 +867,134 @@ describe("auth commands", () => {
         expect(readFileSync(join(`${statePath}.accounts`, "twitch-2", name), "utf8")).not.toContain(
           "OLDCAMPAIGN",
         );
+    });
+
+    // Comments beside an account's entry, and an id no account has.
+    const ACCOUNTS = `{
+  // Kept.
+  "transport": "http",
+  "settings": { "schemaVersion": ${CURRENT_SETTINGS_SCHEMA_VERSION} },
+  "accounts": {
+    // Goes with the entry.
+    "twitch": { "enabled": false },
+    // Kept too.
+    "kick": { "enabled": false },
+    "twitch-9": { "autoClaim": false }
+  }
+}
+`;
+
+    it("deletes the account's entry, and nothing else in the config", () => {
+      writeFileSync(configPath, ACCOUNTS);
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      const { ino } = statSync(configPath);
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(configPath, "utf8")).toBe(
+        ACCOUNTS.replace(/ {4}\/\/ Goes[^\n]*\n[^\n]*\n/, ""),
+      );
+      // Replaced by a rename, so no reader ever has a part of it.
+      expect(statSync(configPath).ino).not.toBe(ino);
+      expect(readdirSync(dir).sort()).toEqual(["auth", "config.json"]);
+    });
+
+    it("shows a complete config to whoever reads it meanwhile", async () => {
+      writeFileSync(configPath, ACCOUNTS);
+      signIn(authDir, { twitch: { authToken: "a" } });
+      const child = spawn(
+        process.execPath,
+        ["--import", NO_NETWORK, CLI_PATH, "auth", "remove", "twitch", "--config", configPath],
+        { env: cliEnv(), stdio: "ignore" },
+      );
+      const exited = once(child, "exit");
+      const seen = new Set<string>();
+      while (child.exitCode === null && child.signalCode === null) {
+        seen.add(Object.keys(loadConfig(configPath).document.accounts).join());
+        await new Promise((resume) => setTimeout(resume, 1));
+      }
+      expect((await exited)[0]).toBe(0);
+      seen.add(Object.keys(loadConfig(configPath).document.accounts).join());
+      expect([...seen]).toEqual(["twitch,kick,twitch-9", "kick,twitch-9"]);
+    });
+
+    it("writes nothing when the config has no entry for the account", () => {
+      writeFileSync(configPath, ACCOUNTS);
+      signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "a" } });
+      const { ino, mtimeMs } = statSync(configPath);
+      const result = runCli(configPath, ["auth", "remove", "twitch-2"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain(`no settings for twitch-2 in ${configPath}`);
+      expect(readFileSync(configPath, "utf8")).toBe(ACCOUNTS);
+      expect(statSync(configPath)).toMatchObject({ ino, mtimeMs });
+    });
+
+    it.each([
+      ["its platform's block", "twitch", { platform: { twitch: { enabled: true } } }],
+      ["a setting of every account", "kick", { autoClaim: true }],
+      ["an older name of one", "twitch", { watchQueueFallbackOnly: false }],
+    ])("converts an old-layout file that holds %s", (_name, id, settings) => {
+      const before = JSON.stringify({ transport: "http", settings });
+      writeFileSync(configPath, before);
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      const result = runCli(configPath, ["auth", "remove", id]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(`${configPath}.bak`, "utf8")).toBe(before);
+      expect(result.stderr).toContain(`${configPath}.bak`);
+      expect(Object.keys(loadConfig(configPath).document.accounts)).toEqual(
+        PLATFORMS.filter((platform) => platform !== id),
+      );
+    });
+
+    it.each([
+      ["only shared settings", "twitch", { pollIntervalMinutes: 5, notifyRewardEarned: false }],
+      [
+        "the other platform's",
+        "kick",
+        {
+          platform: { twitch: { enabled: false }, kick: {} },
+          twitchExtensions: { nopixel: { enabled: true } },
+        },
+      ],
+      ["no settings", "twitch", undefined],
+    ])("leaves an old-layout file alone that holds %s", (_name, id, settings) => {
+      const before = JSON.stringify({ transport: "http", settings });
+      writeFileSync(configPath, before);
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      const result = runCli(configPath, ["auth", "remove", id]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(configPath, "utf8")).toBe(before);
+      expect(readdirSync(dir).sort()).toEqual(["auth", "config.json"]);
+    });
+
+    // Root may write anywhere.
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0).each([
+      ["accounts", ACCOUNTS, '"accounts.twitch"'],
+      [
+        "old",
+        '{ "settings": { "platform": { "twitch": { "enabled": false } } } }',
+        '"settings.platform.twitch"',
+      ],
+    ])("removes the account when it cannot write the %s layout", (_layout, text, entry) => {
+      const readOnly = join(dir, "read-only");
+      mkdirSync(readOnly);
+      configPath = join(readOnly, "config.json");
+      authDir = join(readOnly, "auth");
+      writeFileSync(configPath, text);
+      signIn(authDir, { twitch: { authToken: "a" } });
+      chmodSync(readOnly, 0o500);
+      try {
+        const result = runCli(configPath, ["auth", "remove", "twitch"]);
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stderr).toContain("Removed the account twitch");
+        const warning = result.stderr.split("\n").find((line) => line.includes(entry));
+        expect(warning).toContain("WARN");
+        expect(warning).toContain(configPath);
+        expect(result.stderr).not.toContain("    at ");
+        expect(readFileSync(configPath, "utf8")).toBe(text);
+        expect(ids()).toEqual([]);
+      } finally {
+        chmodSync(readOnly, 0o700);
+      }
     });
 
     it("deletes the stored data in a SQLite store", async () => {
@@ -859,7 +1038,8 @@ describe("auth commands", () => {
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toContain("no stored data");
       expect(result.stderr).not.toContain("Not deleted");
-      expect(readdirSync(dir).sort()).toEqual(["auth", "config.json"]);
+      // The backup of the config, which had settings for the account.
+      expect(readdirSync(dir).sort()).toEqual(["auth", "config.json", "config.json.bak"]);
     });
 
     it("removes the sign-in even when the stored data cannot be deleted", () => {
@@ -921,40 +1101,265 @@ describe("auth commands", () => {
   });
 });
 
-describe("config export/import", () => {
-  it("refuses to export over the active config file and leaves it untouched", () => {
-    const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
-    try {
-      const configPath = writeLegacyConfig(dir);
-      const before = readFileSync(configPath, "utf8");
-      const result = runCli(configPath, ["config", "export", "--out", configPath]);
-      expect(result.status).not.toBe(0);
-      expect(result.stderr).toMatch(/--out must not be the active config file/);
-      expect(readFileSync(configPath, "utf8")).toBe(before);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
+describe("settings commands", () => {
+  let dir: string;
+  let configPath: string;
+  let authDir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
+    configPath = join(dir, "config.json");
+    authDir = join(dir, "auth");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const schemaVersion = CURRENT_SETTINGS_SCHEMA_VERSION;
+  const write = (config: object) =>
+    writeFileSync(configPath, JSON.stringify({ transport: "http", ...config }));
+  const run = (args: string[], env?: NodeJS.ProcessEnv) => {
+    const result = runCli(configPath, args, env);
+    expect(result.status, result.stderr).toBe(0);
+    return result;
+  };
+  const refused = (args: string[]) => {
+    const before = readFileSync(configPath, "utf8");
+    const result = runCli(configPath, args);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toContain("    at ");
+    expect(readFileSync(configPath, "utf8")).toBe(before);
+    return result.stderr;
+  };
+  const addSecondTwitch = () => {
+    signInAccount(authDir, "twitch", "twitch", { twitch: { authToken: "a" } });
+    signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
+  };
+
+  it("prints the same shape for both layouts, complete and with secrets masked", () => {
+    const webhookUrl =
+      "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
+    const shared = { schemaVersion, notifications: { discord: { webhookUrl } } };
+    write({ settings: { ...shared, autoClaim: false, platform: { kick: { enabled: false } } } });
+    const old = run(["validate-config"]);
+    write({
+      settings: shared,
+      accounts: { twitch: { autoClaim: false }, kick: { autoClaim: false, enabled: false } },
+    });
+    const converted = run(["validate-config"]);
+    expect(converted.stdout).toBe(old.stdout);
+    expect(old.stdout + old.stderr).not.toContain("AbC_def");
+    const printed = JSON.parse(old.stdout);
+    expect(Object.keys(printed)).toEqual([
+      "transport",
+      "storage",
+      "uiPreferences",
+      "authDir",
+      "settings",
+      "accounts",
+    ]);
+    expect(printed.settings).toEqual({
+      ...DEFAULT_DOCUMENT.shared,
+      notifications: { discord: { webhookUrl: "[redacted]" } },
+    });
+    expect(printed.accounts).toEqual({
+      twitch: { ...defaultAccountSettings("twitch"), autoClaim: false },
+      kick: { ...defaultAccountSettings("kick"), autoClaim: false, enabled: false },
+    });
+  });
+
+  it("prints every known account and every entry, and warns about an unknown one", () => {
+    addSecondTwitch();
+    write({ accounts: { "twitch-9": { enabled: false }, kick: { enabled: false } } });
+    const result = run(["validate-config"]);
+    const { accounts } = JSON.parse(result.stdout);
+    expect(Object.keys(accounts)).toEqual(["twitch", "twitch-2", "twitch-9", "kick"]);
+    expect(accounts["twitch-2"]).toEqual(defaultAccountSettings("twitch"));
+    expect(accounts["twitch-9"]).toEqual({ ...defaultAccountSettings("twitch"), enabled: false });
+    expect(result.stderr.match(/accounts\.twitch-9/g)).toHaveLength(1);
+    expect(result.stderr).not.toContain("accounts.kick");
+  });
+
+  it("does not call an entry unknown when the accounts cannot be read", () => {
+    write({ accounts: { "twitch-2": {} } });
+    mkdirSync(authDir);
+    const path = join(authDir, "credentials.json");
+    writeFileSync(path, "{broken");
+    const result = run(["validate-config"]);
+    expect(Object.keys(JSON.parse(result.stdout).accounts)).toEqual(["twitch-2"]);
+    expect(result.stderr).toContain(`${path} is not valid JSON`);
+    expect(result.stderr).not.toContain("accounts.twitch-2");
+  });
+
+  it("run and serve warn once about an unknown entry, without a username", async () => {
+    signInAccount(
+      authDir,
+      "twitch",
+      "twitch",
+      { twitch: { authToken: "a" } },
+      { userId: "4242", login: "nightowl" },
+    );
+    write({
+      accounts: { twitch: { enabled: false }, kick: { enabled: false }, "kick-3": {} },
+    });
+    const once = run(["run", "--once"]);
+    // With its input closed, serve stops as soon as it has started.
+    const served = run(["serve", "--port", "0", "--exit-with-stdin"]);
+    for (const { stderr } of [once, served]) {
+      const warnings = stderr.split("\n").filter((line) => line.includes("accounts."));
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("WARN [config] ");
+      expect(warnings[0]).toContain("accounts.kick-3");
+      expect(warnings[0]).toContain("lurkloot auth status");
+      expect(warnings[0]).not.toContain("nightowl");
     }
   });
 
-  it("round-trips settings through export and import", () => {
-    const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
-    try {
-      const configPath = writeLegacyConfig(dir);
-      const exportPath = join(dir, "exported.json");
-      const exportResult = runCli(configPath, ["config", "export", "--out", exportPath]);
-      expect(exportResult.status, exportResult.stderr).toBe(0);
+  it("is quiet on a fresh install", () => {
+    const result = run(["validate-config"]);
+    expect(result.stderr).toBe(`Created default config at ${configPath}\n`);
+    expect(run(["validate-config"]).stderr).toBe("");
+  });
 
-      const importResult = runCli(configPath, ["config", "import", exportPath]);
-      expect(importResult.status, importResult.stderr).toBe(0);
+  it("refuses to export over the active config file and leaves it untouched", () => {
+    write({});
+    expect(refused(["config", "export", "--out", configPath])).toMatch(
+      /--out must not be the active config file/,
+    );
+  });
 
-      const validateResult = runCli(configPath, ["validate-config"]);
-      expect(validateResult.status, validateResult.stderr).toBe(0);
-      const settings = JSON.parse(validateResult.stdout).settings;
-      expect(settings.platform.twitch.enabled).toBe(false);
-      expect(settings.platform.kick.enabled).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  it.skipIf(process.platform === "win32")(
+    "refuses to export through a link to the active config file",
+    () => {
+      write({});
+      const before = readFileSync(configPath, "utf8");
+      const link = join(dir, "link.json");
+      symlinkSync(configPath, link);
+      expect(refused(["config", "export", "--out", link])).toMatch(
+        /--out must not be the active config file/,
+      );
+      expect(readFileSync(configPath, "utf8")).toBe(before);
+    },
+  );
+
+  it("does not quote a file that is not JSON", () => {
+    write({});
+    const file = join(dir, "broken.json");
+    writeFileSync(file, '{"token":secret-value}');
+    const message = refused(["config", "import", file]);
+    expect(message).toContain(`${file} is not valid JSON`);
+    expect(message).not.toContain("secret");
+  });
+
+  it("round-trips settings through export and import before the first sign-in", () => {
+    write({ settings: { autoClaim: false, platform: { kick: { enabled: false } } } });
+    const exportPath = join(dir, "exported.json");
+    run(["config", "export", "--out", exportPath]);
+    const before = readFileSync(configPath, "utf8");
+    expect(run(["config", "import", exportPath]).stderr).toContain("already");
+    expect(readFileSync(configPath, "utf8")).toBe(before);
+
+    rmSync(configPath);
+    run(["config", "import", exportPath]);
+    expect(loadConfig(configPath).document.accounts).toMatchObject({
+      twitch: { autoClaim: false, enabled: true },
+      kick: { autoClaim: false, enabled: false },
+    });
+  });
+
+  it("import keeps comments, and names the backup of a file it converts", () => {
+    const text = `{
+  // About the transport.
+  "transport": "http",
+  "storage": "sqlite",
+  "settings": {
+    "schemaVersion": ${schemaVersion},
+    // About the poll.
+    "pollIntervalMinutes": 5,
+    // About claiming.
+    "autoClaim": true
+  }
+}
+`;
+    writeFileSync(configPath, text);
+    const file = join(dir, "export.json");
+    const exported = (settings: object) =>
+      writeFileSync(file, JSON.stringify({ kind: "lurkloot-settings", schemaVersion, settings }));
+
+    exported({ pollIntervalMinutes: 9 });
+    const shared = run(["config", "import", file]);
+    expect(readFileSync(configPath, "utf8")).toBe(text.replace('Minutes": 5', 'Minutes": 9'));
+    expect(shared.stderr).not.toContain(".bak");
+    expect(existsSync(`${configPath}.bak`)).toBe(false);
+
+    exported({ pollIntervalMinutes: 9, autoClaim: false });
+    const before = readFileSync(configPath, "utf8");
+    const converted = run(["config", "import", file]);
+    expect(converted.stderr.match(/config\.json\.bak/g)).toHaveLength(1);
+    expect(readFileSync(`${configPath}.bak`, "utf8")).toBe(before);
+    const saved = readFileSync(configPath, "utf8");
+    for (const comment of ["// About the transport.", "// About the poll."])
+      expect(saved).toContain(comment);
+    expect(loadConfig(configPath)).toMatchObject({
+      storage: "sqlite",
+      document: { accounts: { twitch: { autoClaim: false }, kick: { autoClaim: false } } },
+    });
+  });
+
+  it("moves one account's settings to another of its platform", () => {
+    addSecondTwitch();
+    write({ accounts: { twitch: { watchlistChannels: ["owl"] }, kick: { enabled: false } } });
+    expect(refused(["config", "export"])).toContain("twitch, twitch-2, kick");
+    expect(refused(["config", "export", "--account", "kick-2"])).toContain(
+      "There is no account kick-2",
+    );
+    const file = join(dir, "twitch.json");
+    writeFileSync(file, run(["config", "export", "--account", "twitch"]).stdout);
+    expect(refused(["config", "import", file])).toContain("--account");
+    expect(refused(["config", "import", file, "--account", "kick"])).toContain("Twitch");
+    run(["config", "import", file, "--account", "twitch-2"]);
+    const { accounts } = loadConfig(configPath).document;
+    expect(accounts["twitch-2"]).toEqual(accounts.twitch);
+    expect(accounts.kick.enabled).toBe(false);
+  });
+
+  it("import reads stdin, and reports a renamed key by its path", () => {
+    write({});
+    const result = spawnSync(
+      process.execPath,
+      ["--import", NO_NETWORK, CLI_PATH, "config", "import", "-", "--config", configPath],
+      {
+        encoding: "utf8",
+        env: cliEnv(),
+        input: JSON.stringify({
+          kind: "lurkloot-account-settings",
+          schemaVersion: 6,
+          platform: "kick",
+          settings: { idleWatchlistChannels: ["owl"] },
+        }),
+      },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain(
+      "settings.idleWatchlistChannels is deprecated; use settings.watchlistChannels",
+    );
+    expect(loadConfig(configPath).document.accounts.kick.watchlistChannels).toEqual(["owl"]);
+  });
+
+  it("import refuses a file that is not JSON without a stack trace", () => {
+    write({});
+    const file = join(dir, "export.json");
+    writeFileSync(file, "nope");
+    expect(refused(["config", "import", file])).toContain("JSON");
+  });
+
+  it.each(["export", "import"])("%s stops at a credentials file it cannot use", (verb) => {
+    write({});
+    mkdirSync(authDir);
+    writeFileSync(join(authDir, "credentials.json"), "{broken");
+    const file = join(dir, "export.json");
+    writeFileSync(file, JSON.stringify({ kind: "lurkloot-settings", settings: {} }));
+    expect(refused(["config", verb, ...(verb === "import" ? [file] : [])])).toContain(
+      "credentials.json is not valid JSON",
+    );
   });
 });
 
@@ -1203,14 +1608,17 @@ it("round-trips Twitch Extension settings through the config and its engine mapp
     alienware: { enabled: true },
   };
   const template = parseJsonc(defaultConfigJsonc());
-  expect(template.settings.twitchExtensions).toEqual({
+  expect(template.accounts.kick).not.toHaveProperty("twitchExtensions");
+  expect(template.accounts.twitch.twitchExtensions).toEqual({
     nopixel: { enabled: false, autoOpenPacks: false },
     fortnite: { enabled: false, allowTakeovers: false },
     alienware: { enabled: false },
   });
   const config = parseConfig({ settings: { twitchExtensions } }, CONFIG_PATH);
-  expect(config.settings.twitchExtensions).toEqual(twitchExtensions);
-  expect(toEngineSettings(config.settings).twitchExtensions).toEqual(twitchExtensions);
+  expect(combinedSettings(config.document).twitchExtensions).toEqual(twitchExtensions);
+  expect(toEngineSettings(combinedSettings(config.document)).twitchExtensions).toEqual(
+    twitchExtensions,
+  );
   expect(() =>
     parseConfig(
       {
@@ -1225,7 +1633,7 @@ describe("subscription marks in the generated config", () => {
   it("lists subscribedRewardMarks for both platforms", () => {
     const config = parseJsonc(defaultConfigJsonc());
 
-    expect(config.settings.platform.twitch.subscribedRewardMarks).toEqual([]);
-    expect(config.settings.platform.kick.subscribedRewardMarks).toEqual([]);
+    expect(config.accounts.twitch.subscribedRewardMarks).toEqual([]);
+    expect(config.accounts.kick.subscribedRewardMarks).toEqual([]);
   });
 });

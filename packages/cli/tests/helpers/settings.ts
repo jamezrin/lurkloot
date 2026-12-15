@@ -7,6 +7,7 @@ import {
   type AccountRef,
   type AccountsSettingsStore,
   type CliSettingsDocument,
+  composeAccountSettings,
   parseSettingsDocument,
 } from "../../src/settingsDocument";
 
@@ -15,6 +16,14 @@ export function settingsDocument(settings: CliSettings): CliSettingsDocument {
   return parseSettingsDocument({
     settings: { schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION, ...settings },
   }).document;
+}
+
+// The settings of the accounts `twitch` and `kick` in one, as the old layout has
+// them. A setting with room for one value has `twitch`'s.
+export function combinedSettings(document: CliSettingsDocument): CliSettings {
+  const twitch = composeAccountSettings(document, { id: "twitch", platform: "twitch" });
+  const kick = composeAccountSettings(document, { id: "kick", platform: "kick" });
+  return { ...twitch, platform: { ...twitch.platform, kick: kick.platform.kick } };
 }
 
 // Settings per account without a file. Every account starts with `initial`.
