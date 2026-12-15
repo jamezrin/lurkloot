@@ -959,7 +959,8 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
   changes whether the sign-in works, asks for a pass. The user found stays known while later checks
   get no answer. The user the file has for an account an `SA_*` variable supplies never counts, and
   neither does one an earlier run found. When an account is removed, a replacement for the same
-  platform user waits for its engine to stop. A failed stop blocks takeover. Other users continue.
+  platform user waits for its engine to stop and for outstanding manual claims to settle, even if
+  the caller stopped waiting. A failed stop blocks takeover. Other users continue.
 - **Only a lost sign-in lets the next account take over.** An account loses it when it is signed out or
   refused (`invalid_credentials`), and has it again at the next healthy check. A pause, an outage, a
   block and an engine that fails change nothing.
