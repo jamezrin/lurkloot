@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "Scan this with your phone's camera. The link opens in the Kick app; it does not open in a computer's browser."
   },
+  "appImportCredentialsTitle": {
+    "message": "Import from the extension"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Uses the sign-in of the browser where you have the Lurkloot extension. There, open Settings and choose Export credentials, then choose that file here."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Choose file"
+  },
+  "appImportCredentialsDone": {
+    "message": "Imported. Delete the file when you are done: anyone who has it can use your accounts."
+  },
   "appDeviceLoginCode": {
     "message": "Code"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch rejected this sign-in. Start again from the sign-in page."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "That is not a credentials file from the Lurkloot extension, or it has no sign-in in it."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "The file has no $1 sign-in. Sign in to $1 in that browser, then export again."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "The Twitch sign-in in the file is incomplete. Export again, and allow access to the site your browser asks about."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Couldn't reach Twitch or Kick. Try again in a moment."

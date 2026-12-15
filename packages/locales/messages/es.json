@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "Escanéalo con la cámara de tu teléfono. El enlace se abre en la app de Kick, no en el navegador de una computadora."
   },
+  "appImportCredentialsTitle": {
+    "message": "Importar desde la extensión"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Usa el inicio de sesión del navegador donde tienes la extensión de Lurkloot. Allí abre Ajustes y elige Exportar credenciales; luego elige aquí ese archivo."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Elegir archivo"
+  },
+  "appImportCredentialsDone": {
+    "message": "Importado. Elimina el archivo cuando termines: cualquiera que lo tenga puede usar tus cuentas."
+  },
   "appDeviceLoginCode": {
     "message": "Código"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch rechazó este inicio de sesión. Empieza de nuevo desde la página de inicio de sesión."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Ese no es un archivo de credenciales de la extensión de Lurkloot, o no contiene ningún inicio de sesión."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "El archivo no tiene inicio de sesión en $1. Inicia sesión en $1 en ese navegador y vuelve a exportar."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "El inicio de sesión de Twitch del archivo está incompleto. Vuelve a exportar y permite el acceso al sitio por el que pregunte tu navegador."
   },
   "appErrorUpstreamUnavailable": {
     "message": "No se pudo conectar con Twitch ni con Kick. Inténtalo de nuevo en un momento."

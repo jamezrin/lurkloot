@@ -1,7 +1,15 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
-import { CircleCheck, ExternalLink, KeyRound, LogOut, MonitorSmartphone, X } from "lucide-react";
+import {
+  CircleCheck,
+  ExternalLink,
+  FileUp,
+  KeyRound,
+  LogOut,
+  MonitorSmartphone,
+  X,
+} from "lucide-react";
 import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/ui";
 import type { AccountsAnswer, AccountView, DeviceLoginView } from "@lurkloot/shared/controlPlane";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
@@ -19,6 +27,9 @@ import type { Translate } from "./i18n";
 // while it waits for approval.
 const ACCOUNTS_POLL_MS = 5000;
 export const DEVICE_LOGIN_POLL_MS = 2000;
+
+// A credentials file is a few hundred bytes. serve refuses a body over 64 KiB.
+const MAX_CREDENTIALS_FILE_BYTES = 64 * 1024;
 
 const PLATFORM_LABEL: Record<Platform, string> = { twitch: "Twitch", kick: "Kick" };
 
@@ -43,6 +54,14 @@ export function describeAuthError(error: unknown, t: Translate, platform?: Platf
       return t("appErrorLoginRejected");
     case "login_cancelled":
       return t("appDeviceLoginCancelled");
+    case "invalid_credentials_file":
+      return t("appErrorCredentialsFileInvalid");
+    case "credentials_file_lacks_platform":
+      return platform
+        ? t("appErrorCredentialsFileLacksPlatform", PLATFORM_LABEL[platform])
+        : t("appErrorCredentialsFileInvalid");
+    case "credentials_file_incomplete":
+      return t("appErrorCredentialsFileIncomplete");
     case "upstream_unavailable":
       return platform
         ? t("appErrorPlatformUnavailable", PLATFORM_LABEL[platform])
@@ -348,6 +367,109 @@ function SignedIn({ text }: { text: string }): React.ReactElement {
   );
 }
 
+/** Whether a sign-in imported on this page is the one in use. The note about the
+ * file outlives the import's own controls, which go once the account is signed
+ * in, and ends with the sign-in. */
+function useImported(signedIn: boolean | undefined) {
+  const [imported, setImported] = useState(false);
+  useEffect(() => {
+    if (signedIn === false) setImported(false);
+  }, [signedIn]);
+  const onImported = useCallback(() => setImported(true), []);
+  return { imported, onImported };
+}
+
+/** Signs in with the file the extension's Settings → Export credentials makes.
+ * The file holds the sign-ins themselves: it is read when picked, sent once, and
+ * never kept in React state or shown. */
+function ImportCredentials({
+  api,
+  platform,
+  onImported,
+  onSignedIn,
+}: {
+  api: AuthApi;
+  platform: Platform;
+  onImported(): void;
+  onSignedIn(): void;
+}): React.ReactElement {
+  const t = useT();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  const importFile = async (file: File) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.importCredentials(platform, await readCredentialsFile(file));
+      onImported();
+      onSignedIn();
+    } catch (failure) {
+      setError(describeAuthError(failure, t, platform));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Method
+      icon={FileUp}
+      title={t("appImportCredentialsTitle")}
+      description={t("appImportCredentialsDescription")}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        data-import-file={platform}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // Cleared, so picking the same file again is a change too.
+          event.target.value = "";
+          if (file) void importFile(file);
+        }}
+      />
+      <button
+        type="button"
+        data-import-open={platform}
+        disabled={busy}
+        className={SECONDARY_BUTTON}
+        onClick={() => inputRef.current?.click()}
+      >
+        <FileUp size={12} aria-hidden />
+        {t("appImportCredentialsChoose")}
+      </button>
+      <NoticeLine notice={error ? { tone: "error", text: error } : undefined} />
+    </Method>
+  );
+}
+
+async function readCredentialsFile(file: File): Promise<unknown> {
+  try {
+    if (file.size <= MAX_CREDENTIALS_FILE_BYTES) return JSON.parse(await file.text());
+  } catch {
+    // Not JSON, or not readable: the same answer as below. The parser's own
+    // message would quote the file.
+  }
+  throw new ControlPlaneError(0, "invalid_credentials_file", "Not a credentials file");
+}
+
+/** The reminder that the picked file still holds a usable sign-in. */
+function ImportedNote({ platform }: { platform: Platform }): React.ReactElement {
+  const t = useT();
+  return (
+    <p
+      role="status"
+      data-import-done={platform}
+      className="rounded-lg bg-amber-50 px-3 py-2 text-label leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+    >
+      {t("appImportCredentialsDone")}
+    </p>
+  );
+}
+
 function TwitchAccount({
   api,
   view,
@@ -361,6 +483,7 @@ function TwitchAccount({
   // Who signed in on this page: serve says so only in the sign-in's answer.
   const [login, setLogin] = useState<string | undefined>();
   const { status, signedIn, onSignedIn } = useAccount(view, onChanged);
+  const { imported, onImported } = useImported(signedIn);
   useEffect(() => {
     if (signedIn === false) setLogin(undefined);
   }, [signedIn]);
@@ -387,8 +510,15 @@ function TwitchAccount({
               onChanged={onSignedIn}
             />
           </Method>
+          <ImportCredentials
+            api={api}
+            platform="twitch"
+            onImported={onImported}
+            onSignedIn={onSignedIn}
+          />
         </>
       ) : null}
+      {imported ? <ImportedNote platform="twitch" /> : null}
       <SignOut api={api} platform="twitch" view={view} onChanged={onChanged} />
     </article>
   );
@@ -405,25 +535,35 @@ function KickAccount({
 }): React.ReactElement {
   const t = useT();
   const { status, signedIn, onSignedIn } = useAccount(view, onChanged);
+  const { imported, onImported } = useImported(signedIn);
   return (
     <article data-account="kick" className={cn(CARD, "space-y-3")}>
       <AccountHeader platform="kick" view={view} status={status} />
       {signedIn ? <SignedIn text={t("appDeviceLoginApproved")} /> : null}
       {signedIn === false ? (
-        <Method
-          icon={MonitorSmartphone}
-          title={t("appKickDeviceLoginTitle")}
-          description={t("appKickDeviceLoginDescription")}
-        >
-          <DeviceLoginFlow
+        <>
+          <Method
+            icon={MonitorSmartphone}
+            title={t("appKickDeviceLoginTitle")}
+            description={t("appKickDeviceLoginDescription")}
+          >
+            <DeviceLoginFlow
+              api={api}
+              platform="kick"
+              initial={view?.deviceLogin}
+              onChanged={onSignedIn}
+              phoneOnly
+            />
+          </Method>
+          <ImportCredentials
             api={api}
             platform="kick"
-            initial={view?.deviceLogin}
-            onChanged={onSignedIn}
-            phoneOnly
+            onImported={onImported}
+            onSignedIn={onSignedIn}
           />
-        </Method>
+        </>
       ) : null}
+      {imported ? <ImportedNote platform="kick" /> : null}
       <SignOut api={api} platform="kick" view={view} onChanged={onChanged} />
     </article>
   );

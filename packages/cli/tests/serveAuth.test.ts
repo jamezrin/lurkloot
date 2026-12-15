@@ -749,6 +749,143 @@ describe("serve: device logins", () => {
   });
 });
 
+describe("serve: importing the extension's credentials file", () => {
+  const IMPORT_TOKEN = "importedsentinel5566778899";
+  const COOKIE = "kasadasentinel112233";
+  const twitch = { authToken: IMPORT_TOKEN, deviceId: "device", kasadaSessionCookie: COOKIE };
+  const importTo = (port: number, platform: Platform, body: unknown) =>
+    send(port, "POST", `/v1/accounts/sign-in/${platform}/import`, body);
+
+  it("signs in to the named platform only, though the file has both", async () => {
+    signIn(dir, { twitch: { authToken: "keep", clientId: "c" }, kick: { sessionToken: "old" } });
+    const { port, supervisor } = await start();
+    const file = { version: 1, credentials: { twitch, kick: { sessionToken: KICK_TOKEN } } };
+
+    const reply = await importTo(port, "kick", file);
+    expect(reply.status).toBe(200);
+    expect(reply.json).toEqual({ platform: "kick", environmentOverride: false });
+    expect(storedCredentials(dir, {})).toEqual({
+      twitch: { authToken: "keep", clientId: "c" },
+      kick: { sessionToken: KICK_TOKEN },
+    });
+    await vi.waitFor(() =>
+      expect(supervisor.send).toHaveBeenCalledWith("kick", { type: "tickNow" }),
+    );
+    expect(supervisor.send).not.toHaveBeenCalledWith("twitch", { type: "tickNow" });
+
+    expect((await importTo(port, "twitch", file)).status).toBe(200);
+    // As `auth import` stores it: Twitch's web identity, with what it needs.
+    expect(storedCredentials(dir, {}).twitch).toEqual({
+      ...twitch,
+      clientId: "kimne78kx3ncx6brgo4mv6wki5h1ko",
+    });
+  });
+
+  it.each<[string, Platform, unknown, number, string]>([
+    ["no credentials", "kick", { version: 1 }, 400, "invalid_credentials_file"],
+    ["a list", "kick", [1], 400, "invalid_credentials_file"],
+    ["null", "kick", null, 400, "invalid_credentials_file"],
+    ["no sign-in", "kick", { credentials: {} }, 400, "invalid_credentials_file"],
+    [
+      "a token that is not text",
+      "kick",
+      { credentials: { kick: { sessionToken: { [IMPORT_TOKEN]: 1 } } } },
+      400,
+      "invalid_credentials_file",
+    ],
+    ["only Twitch", "kick", { credentials: { twitch } }, 422, "credentials_file_lacks_platform"],
+    [
+      "only Kick",
+      "twitch",
+      { credentials: { kick: { sessionToken: KICK_TOKEN } } },
+      422,
+      "credentials_file_lacks_platform",
+    ],
+    [
+      "Twitch without its Kasada cookie",
+      "twitch",
+      { credentials: { twitch: { ...twitch, kasadaSessionCookie: undefined } } },
+      422,
+      "credentials_file_incomplete",
+    ],
+  ])(
+    "refuses a file with %s and keeps the sign-in",
+    async (_name, platform, body, status, code) => {
+      signIn(dir, { twitch: { authToken: "keep" }, kick: { sessionToken: "keep" } });
+      const before = await storedFile();
+      lines.length = 0;
+      const sleep = manualSleep();
+      const { port } = await start({
+        fetchImpl: twitchFetch({}),
+        kick: kickClient([]).start,
+        sleep: sleep.sleep,
+      });
+      await send(port, "POST", `/v1/accounts/sign-in/${platform}/device-login`);
+
+      const reply = await importTo(port, platform, body);
+      expect(reply.status).toBe(status);
+      expect(errorCode(reply)).toBe(code);
+      expect(await storedFile()).toBe(before);
+      // A refused file leaves a device login that still works.
+      expect((await deviceLoginOf(port, platform))?.status).toBe("pending");
+      for (const secret of [IMPORT_TOKEN, COOKIE, KICK_TOKEN]) {
+        expect(JSON.stringify(reply.json)).not.toContain(secret);
+        expect(lines.join("\n")).not.toContain(secret);
+      }
+    },
+  );
+
+  it("ends a device login in flight, which then saves nothing", async () => {
+    const sleep = manualSleep();
+    const kick = kickClient([{ token: "late-approval" }]);
+    const { port } = await start({ kick: kick.start, sleep: sleep.sleep });
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
+    await importTo(port, "kick", { credentials: { kick: { sessionToken: KICK_TOKEN } } });
+    sleep.release();
+    expect((await deviceLoginOf(port, "kick"))?.status).toBe("cancelled");
+    expect(storedCredentials(dir, {}).kick?.sessionToken).toBe(KICK_TOKEN);
+  });
+
+  it("is undone by a sign-out that comes while it waits for the accounts file", async () => {
+    const lock = join(dir, "credentials.json.lock");
+    signIn(dir, { kick: { sessionToken: "old" } });
+    const { port } = await start();
+    await mkdir(lock);
+    await writeFile(join(lock, "someone.json"), "");
+    const importing = importTo(port, "kick", {
+      credentials: { kick: { sessionToken: KICK_TOKEN } },
+    });
+    await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+    const logout = send(port, "POST", "/v1/accounts/kick/logout");
+    await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+    await rm(lock, { recursive: true });
+    expect(errorCode(await importing)).toBe("login_cancelled");
+    expect((await logout).json).toMatchObject({ forgotten: true });
+    expect(storedCredentials(dir, {}).kick?.sessionToken).toBeUndefined();
+  });
+
+  it("reports an SA_* override that still wins", async () => {
+    const { port } = await start({ env: { SA_KICK_SESSION_TOKEN: "env" } });
+    const reply = await importTo(port, "kick", {
+      credentials: { kick: { sessionToken: KICK_TOKEN } },
+    });
+    expect(reply.json).toEqual({ platform: "kick", environmentOverride: true });
+  });
+
+  it("never puts what it imported in a response or log", async () => {
+    lines.length = 0;
+    bodies.length = 0;
+    const { port } = await start();
+    const file = { credentials: { twitch, kick: { sessionToken: KICK_TOKEN } } };
+    await importTo(port, "twitch", file);
+    await importTo(port, "kick", file);
+    await send(port, "GET", "/v1/accounts");
+    expect(lines).toContain("Kick sign-in imported; token saved");
+    for (const secret of [IMPORT_TOKEN, COOKIE, KICK_TOKEN])
+      expect([...bodies, ...lines].join("\n")).not.toContain(secret);
+  });
+});
+
 describe("serve: logout and status", () => {
   it("forgets one platform, cancels its flow and reports an environment override", async () => {
     signIn(dir, {

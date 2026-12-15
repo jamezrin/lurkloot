@@ -27,7 +27,7 @@ Every request goes to the same origin, under `/v1`
   `config.json`.
 - `/v1/accounts/sign-in/...` and `/v1/accounts/<id>/logout`: Twitch browser
   sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
-  the Kick phone app), sign-out.
+  the Kick phone app), import of the extension's credentials file, sign-out.
 
 The Settings page has a switch between the account shown and All accounts. It
 opens on the account, a search covers both, and Reset settings acts on the one

@@ -3,6 +3,7 @@ import type {
   AccountView,
   BrowserLoginAnswer,
   BrowserLoginLink,
+  CredentialsImportAnswer,
   DeviceLoginAnswer,
   DeviceLoginView,
   LogoutAnswer,
@@ -49,6 +50,14 @@ export function createAuthApi(client: ControlPlaneClient) {
       client.request<BrowserLoginAnswer>("POST", "/v1/accounts/sign-in/twitch/browser-login", {
         address,
       }),
+    // `file` is the parsed content of the extension's credentials file. Only
+    // this platform's sign-in is taken from it.
+    importCredentials: (platform: Platform, file: unknown) =>
+      client.request<CredentialsImportAnswer>(
+        "POST",
+        `/v1/accounts/sign-in/${platform}/import`,
+        file,
+      ),
     startDeviceLogin: (platform: Platform) =>
       client.request<DeviceLoginAnswer<DeviceLoginView>>("POST", deviceLoginPath(platform), {}),
     deviceLogin: (platform: Platform) =>

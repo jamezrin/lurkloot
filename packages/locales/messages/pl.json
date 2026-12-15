@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "Zeskanuj to aparatem telefonu. Link otworzy się w aplikacji Kick, a nie w przeglądarce komputera."
   },
+  "appImportCredentialsTitle": {
+    "message": "Import z rozszerzenia"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Używa logowania w przeglądarce, w której masz rozszerzenie Lurkloot. Tam otwórz Ustawienia, wybierz Eksportuj dane logowania, a potem wybierz tutaj ten plik."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Wybierz plik"
+  },
+  "appImportCredentialsDone": {
+    "message": "Zaimportowano. Usuń plik, gdy skończysz: każdy, kto go ma, może korzystać z Twoich kont."
+  },
   "appDeviceLoginCode": {
     "message": "Kod"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch odrzucił to logowanie. Zacznij od nowa na stronie logowania."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "To nie jest plik z danymi logowania z rozszerzenia Lurkloot albo nie ma w nim żadnego logowania."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Plik nie ma logowania do $1. Zaloguj się do $1 w tej przeglądarce, a potem wyeksportuj ponownie."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Logowanie do Twitcha w pliku jest niepełne. Wyeksportuj ponownie i zezwól na dostęp do strony, o którą pyta przeglądarka."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Nie udało się połączyć z Twitchem ani Kickiem. Spróbuj za chwilę."

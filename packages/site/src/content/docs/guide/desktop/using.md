@@ -22,7 +22,9 @@ Click the account at the bottom of the sidebar, then **Manage accounts**.
 
 Farming starts once you are signed in.
 
-For Twitch you can also choose **Sign in with a code**, but that sign-in does not [see every campaign](/guide/headless/sign-in#sign-in-with-a-code). The app cannot import a sign-in from the extension.
+For Twitch you can also choose **Sign in with a code**, but that sign-in does not [see every campaign](/guide/headless/sign-in#sign-in-with-a-code).
+
+If you have the Lurkloot extension, you can use its sign-ins instead, for either platform. Choose **Import from the extension**, then **Choose file**, and pick the file you saved with [**Export credentials**](/guide/settings/backup-and-reset#export-credentials). Delete the file afterwards, because anyone who has it can use your accounts.
 
 ## Keep it in the tray
 

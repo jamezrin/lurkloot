@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "امسح هذا الرمز بكاميرا هاتفك. يفتح الرابط في تطبيق Kick، ولا يفتح في متصفح الكمبيوتر."
   },
+  "appImportCredentialsTitle": {
+    "message": "استيراد من الإضافة"
+  },
+  "appImportCredentialsDescription": {
+    "message": "يستخدم تسجيل الدخول في المتصفح الذي تثبّت فيه إضافة Lurkloot. هناك، افتح الإعدادات واختر تصدير بيانات الاعتماد، ثم اختر هذا الملف هنا."
+  },
+  "appImportCredentialsChoose": {
+    "message": "اختر الملف"
+  },
+  "appImportCredentialsDone": {
+    "message": "تم الاستيراد. احذف الملف عند الانتهاء: كل من يملكه يستطيع استخدام حساباتك."
+  },
   "appDeviceLoginCode": {
     "message": "الرمز"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "رفض Twitch تسجيل الدخول هذا. ابدأ من جديد من صفحة تسجيل الدخول."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "هذا ليس ملف بيانات اعتماد من إضافة Lurkloot، أو أنه لا يحتوي على تسجيل دخول."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "لا يحتوي الملف على تسجيل دخول إلى $1. سجّل الدخول إلى $1 في ذلك المتصفح، ثم صدّر الملف مرة أخرى."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "تسجيل الدخول إلى Twitch في الملف غير مكتمل. صدّر الملف مرة أخرى، واسمح بالوصول إلى الموقع الذي يسأل عنه المتصفح."
   },
   "appErrorUpstreamUnavailable": {
     "message": "تعذّر الوصول إلى Twitch أو Kick. حاول مرة أخرى بعد قليل."

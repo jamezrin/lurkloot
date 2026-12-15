@@ -54,4 +54,4 @@ The desktop app and the CLI's app have **Reset settings** instead. It puts setti
 
 ## Export credentials
 
-**Export credentials** is only for setting up the [CLI](/guide/headless/sign-in). It is a different thing from exporting settings: it saves your Twitch and Kick sign-ins to a file, so that anyone who has the file can act as you on those sites. See [Privacy and account safety](/guide/accounts/privacy).
+**Export credentials** is only for signing in to the [CLI](/guide/headless/sign-in#import-from-the-extension) or the [desktop app](/guide/desktop/using#sign-in). It is a different thing from exporting settings: it saves your Twitch and Kick sign-ins to a file, so that anyone who has the file can act as you on those sites. See [Privacy and account safety](/guide/accounts/privacy).

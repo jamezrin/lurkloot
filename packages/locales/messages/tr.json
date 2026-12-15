@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "Telefonunuzun kamerasıyla tarayın. Bağlantı Kick uygulamasında açılır, bilgisayarın tarayıcısında değil."
   },
+  "appImportCredentialsTitle": {
+    "message": "Uzantıdan içe aktar"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Lurkloot uzantısının bulunduğu tarayıcıdaki oturum açma bilgisini kullanır. Orada Ayarları açın, Giriş bilgilerini indir seçeneğini seçin, sonra buraya o dosyayı seçin."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Dosya seç"
+  },
+  "appImportCredentialsDone": {
+    "message": "İçe aktarıldı. İşiniz bittiğinde dosyayı silin: dosyaya sahip olan herkes hesaplarınızı kullanabilir."
+  },
   "appDeviceLoginCode": {
     "message": "Kod"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch bu oturum açmayı reddetti. Oturum açma sayfasından yeniden başlayın."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Bu, Lurkloot uzantısından bir giriş bilgisi dosyası değil ya da içinde hiç oturum açma bilgisi yok."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Dosyada $1 oturum açma bilgisi yok. O tarayıcıda $1'e oturum açın, sonra yeniden dışa aktarın."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Dosyadaki Twitch oturum açma bilgisi eksik. Yeniden dışa aktarın ve tarayıcınızın sorduğu siteye erişime izin verin."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch veya Kick'e ulaşılamadı. Biraz sonra tekrar deneyin."

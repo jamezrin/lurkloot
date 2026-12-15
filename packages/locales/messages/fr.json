@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "Scannez-le avec l’appareil photo de votre téléphone. Le lien s’ouvre dans l’application Kick, pas dans le navigateur d’un ordinateur."
   },
+  "appImportCredentialsTitle": {
+    "message": "Importer depuis l’extension"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Utilise la connexion du navigateur où se trouve l’extension Lurkloot. Là-bas, ouvrez Paramètres et choisissez Exporter les identifiants, puis choisissez ce fichier ici."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Choisir le fichier"
+  },
+  "appImportCredentialsDone": {
+    "message": "Importé. Supprimez le fichier une fois terminé : toute personne qui le possède peut utiliser vos comptes."
+  },
   "appDeviceLoginCode": {
     "message": "Code"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch a refusé cette connexion. Recommencez depuis la page de connexion."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Ce n’est pas un fichier d’identifiants de l’extension Lurkloot, ou il ne contient aucune connexion."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Le fichier ne contient aucune connexion à $1. Connectez-vous à $1 dans ce navigateur, puis exportez à nouveau."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "La connexion à Twitch dans le fichier est incomplète. Exportez à nouveau et autorisez l’accès au site que votre navigateur vous demande."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Impossible de joindre Twitch ou Kick. Réessayez dans un instant."

@@ -2,6 +2,7 @@ import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 import type {
   BrowserLoginAnswer,
   BrowserLoginLink,
+  CredentialsImportAnswer,
   DeviceLoginAnswer,
   DeviceLoginStatus,
   DeviceLoginView,
@@ -12,6 +13,7 @@ import {
   type Account,
   accountCredentialHealth,
   accountIdFor,
+  type PlatformCredentials,
   retryWhileLocked,
   signInAccount,
   signOutAccount,
@@ -22,6 +24,11 @@ import {
   type DeviceLoginFlow,
   type Sleep,
 } from "../auth/deviceLogin";
+import {
+  parseCredentialBlob,
+  platformImport,
+  TwitchExportIncompleteError,
+} from "../auth/importCredentials";
 import { startKickDeviceLogin } from "../auth/kickDeviceFlow";
 import type { ImpersonationBackend } from "../transport/impersonation";
 import {
@@ -41,7 +48,7 @@ import type { Supervisor } from "./supervisor";
 // `serve`'s sign-in routes (#978). They run the CLI's own login flows (the
 // modules in src/auth/), never a new credential path, and write the same
 // private auth store the `auth` commands write. No response and no log line
-// carries a token, the pasted address, or a Twitch device code; the Kick link
+// carries a token, the pasted address, an imported credential, or a Twitch device code; the Kick link
 // (whose uuid and code let anyone collect the token once approved) goes to the
 // caller only, never to the log.
 
@@ -77,23 +84,25 @@ export interface AuthFlows {
   startDeviceLogin(platform: Platform): Promise<DeviceLoginView>;
   cancelDeviceLogin(platform: Platform): Promise<DeviceLoginView | null>;
   completeTwitchBrowserLogin(address: string): Promise<BrowserLoginAnswer>;
+  importCredentials(platform: Platform, blob: unknown): Promise<CredentialsImportAnswer>;
   logout(account: Pick<Account, "id" | "platform">): Promise<LogoutAnswer>;
   close(): Promise<void>;
 }
 
-// One in-flight device login per platform, and one browser sign-in. A logout, a
+// Per platform, one in-flight device login and one direct sign-in: Twitch's
+// browser sign-in, or an import of the extension's credentials file. A logout, a
 // cancel, close() or starting another of either kind ends what is in flight: its
 // signal aborts the sleep and the request, and a late approval is dropped before
-// anything is saved. Only a browser sign-in waits with that until it is saved,
-// because the pasted address may be refused and the device login still works.
+// anything is saved. Only a direct sign-in waits with that until it is saved,
+// because what it was given may be refused and the device login still works.
 export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   const { authDir, logger } = options;
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now;
   const iso = () => new Date(now()).toISOString();
   const records: Partial<Record<Platform, FlowRecord>> = {};
-  // Twitch's only. It ends as soon as it is aborted, so nothing waits for it.
-  let browserLogin: AbortController | undefined;
+  // These end as soon as they are aborted, so nothing waits for them.
+  const direct: Partial<Record<Platform, AbortController>> = {};
   let closed = false;
 
   const starters: Record<Platform, (signal: AbortSignal) => Promise<DeviceLoginFlow>> = {
@@ -128,7 +137,7 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       : new RequestError(409, "login_cancelled", "The sign-in was cancelled");
 
   const cancel = async (platform: Platform): Promise<DeviceLoginView | null> => {
-    if (platform === "twitch") browserLogin?.abort();
+    direct[platform]?.abort();
     const record = records[platform];
     if (!record) return null;
     record.abort.abort();
@@ -215,7 +224,7 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       // a start racing close()) can never leave a flow nobody can cancel.
       const previous = records[platform];
       records[platform] = record;
-      if (platform === "twitch") browserLogin?.abort();
+      direct[platform]?.abort();
       if (previous) {
         previous.abort.abort();
         await previous.done;
@@ -272,9 +281,9 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
       if (closed) throw new RequestError(503, "shutting_down", "The server is shutting down");
       if (address.length > MAX_ADDRESS_LENGTH)
         throw new RequestError(400, "invalid_redirect", "That is not a Twitch redirect address");
-      browserLogin?.abort();
+      direct.twitch?.abort();
       const own = new AbortController();
-      browserLogin = own;
+      direct.twitch = own;
       let validated: Awaited<ReturnType<typeof completeTwitchBrowserLogin>>;
       try {
         validated = await completeTwitchBrowserLogin(
@@ -298,7 +307,7 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
           "Could not reach Twitch to check the token",
         );
       } finally {
-        if (browserLogin === own) browserLogin = undefined;
+        if (direct.twitch === own) delete direct.twitch;
       }
       // The browser sign-in replaced the login; a device login still pending
       // must not overwrite it when it is approved later.
@@ -310,6 +319,32 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
         environmentOverride: environmentOverride(validated.accountId),
         ...(validated.login ? { login: validated.login } : {}),
       };
+    },
+
+    async importCredentials(platform, blob) {
+      if (closed) throw new RequestError(503, "shutting_down", "The server is shutting down");
+      const credentials = importedCredentials(platform, blob);
+      direct[platform]?.abort();
+      const own = new AbortController();
+      direct[platform] = own;
+      let accountId: string;
+      try {
+        accountId = await retryWhileLocked(() => {
+          own.signal.throwIfAborted();
+          const id = accountIdFor(authDir, platform, env);
+          signInAccount(authDir, id, platform, credentials, undefined, env);
+          return id;
+        });
+      } catch (error) {
+        if (own.signal.aborted) throw cancelledError();
+        throw storeError(SIGN_IN_NOT_SAVED, error);
+      } finally {
+        if (direct[platform] === own) delete direct[platform];
+      }
+      await cancel(platform);
+      logger.info(`${PLATFORM_LABEL[platform]} sign-in imported; token saved`, "serve");
+      changed(accountId);
+      return { platform, environmentOverride: environmentOverride(accountId) };
     },
 
     async logout({ id, platform }) {
@@ -335,6 +370,29 @@ export function createAuthFlows(options: AuthFlowsOptions): AuthFlows {
   };
 }
 
+// One platform's sign-in out of the extension's credentials file. The answers
+// quote nothing of the file.
+function importedCredentials(platform: Platform, blob: unknown): PlatformCredentials {
+  let parsed: PlatformCredentials;
+  try {
+    parsed = parseCredentialBlob(blob);
+  } catch (error) {
+    throw new RequestError(400, "invalid_credentials_file", errorMessage(error));
+  }
+  try {
+    const credentials = platformImport(parsed, platform);
+    if (credentials) return credentials;
+  } catch (error) {
+    if (!(error instanceof TwitchExportIncompleteError)) throw error;
+    throw new RequestError(422, "credentials_file_incomplete", error.message);
+  }
+  throw new RequestError(
+    422,
+    "credentials_file_lacks_platform",
+    `The file has no ${PLATFORM_LABEL[platform]} sign-in`,
+  );
+}
+
 function parseObjectBody(body: unknown): Record<string, unknown> {
   if (typeof body !== "object" || body === null || Array.isArray(body))
     throw new RequestError(400, "invalid_request", "The body must be a JSON object");
@@ -345,6 +403,7 @@ function parseObjectBody(body: unknown): Record<string, unknown> {
 // or to a new one; `sign-in` can never be an account id.
 //   GET    /v1/accounts/sign-in/twitch/browser-login    the sign-in link to open
 //   POST   /v1/accounts/sign-in/twitch/browser-login    { address } the page Twitch ended on
+//   POST   /v1/accounts/sign-in/:platform/import        the extension's credentials file
 //   POST   /v1/accounts/sign-in/:platform/device-login  start (replaces one in flight)
 //   GET    /v1/accounts/sign-in/:platform/device-login  its status
 //   DELETE /v1/accounts/sign-in/:platform/device-login  cancel it
@@ -386,6 +445,12 @@ export function createAuthRoutes(
   for (const platform of PLATFORMS) {
     const path = `/v1/accounts/sign-in/${platform}/device-login`;
     routes.push(
+      {
+        method: "POST",
+        path: `/v1/accounts/sign-in/${platform}/import`,
+        // The body is the file itself.
+        handle: async (body) => ({ body: await flows.importCredentials(platform, body) }),
+      },
       {
         method: "POST",
         path,

@@ -10,7 +10,7 @@ import {
 } from "../accountRegistry";
 import { TWITCH_WEB_CLIENT_ID } from "../twitch";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { PLATFORMS } from "@lurkloot/shared/models";
+import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 
 interface CredentialBlob {
   // The canonical extension export: { version, credentials: { twitch, kick } }.
@@ -18,18 +18,27 @@ interface CredentialBlob {
   credentials?: PlatformCredentials;
 }
 
+// Twitch's web sign-in lacks what the CLI needs to use it.
+export class TwitchExportIncompleteError extends Error {}
+
 // Parses an extension-exported credential blob from a file (or stdin when the
-// source is "-"). Accepts only the canonical { version, credentials } shape.
+// source is "-").
 export function readCredentialBlob(source: string): PlatformCredentials {
   const text =
     source === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(process.cwd(), source), "utf8");
-  let parsed: CredentialBlob;
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(text) as CredentialBlob;
+    parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(`Credential blob is not valid JSON: ${errorMessage(error)}`);
   }
-  const creds = parsed.credentials;
+  return parseCredentialBlob(parsed);
+}
+
+// Accepts only the canonical { version, credentials } shape. Its errors quote
+// nothing of the blob.
+export function parseCredentialBlob(parsed: unknown): PlatformCredentials {
+  const creds = (parsed as CredentialBlob | null)?.credentials;
   if (!creds || typeof creds !== "object") {
     throw new Error(
       'Credential blob is missing a "credentials" object (expected an extension export)',
@@ -50,32 +59,45 @@ export function readCredentialBlob(source: string): PlatformCredentials {
   };
 }
 
+// Extension exports use Twitch's web identity. They are importable once the
+// Kasada session cookie is present, because the CLI can now mint integrity.
+// Returns the Twitch part as it is stored, or undefined when it cannot be used.
+function importableTwitch(twitch: PlatformCredentials["twitch"]): PlatformCredentials["twitch"] {
+  if (!twitch?.authToken || twitch.clientId) return twitch;
+  if (!twitch.deviceId || !twitch.kasadaSessionCookie) return undefined;
+  return { ...twitch, clientId: TWITCH_WEB_CLIENT_ID };
+}
+
+// One platform's sign-in out of a parsed blob, or undefined when it has none.
+// Throws TwitchExportIncompleteError for a Twitch part that cannot be used.
+export function platformImport(
+  creds: PlatformCredentials,
+  platform: Platform,
+): PlatformCredentials | undefined {
+  if (platform === "kick") return hasKickAuth(creds) ? { kick: creds.kick } : undefined;
+  if (!hasTwitchAuth(creds)) return undefined;
+  const twitch = importableTwitch(creds.twitch);
+  if (!twitch)
+    throw new TwitchExportIncompleteError(
+      "This Twitch export lacks a device ID or Kasada session cookie",
+    );
+  return { twitch };
+}
+
 export async function importCredentials(
   authDir: string,
   source: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ credentials: PlatformCredentials; ignoredTwitch: boolean }> {
   const creds = readCredentialBlob(source);
-  // Extension exports use Twitch's web identity. They are importable once the
-  // Kasada session cookie is present, because the CLI can now mint integrity.
-  const browserTwitch = Boolean(creds.twitch?.authToken && !creds.twitch.clientId);
-  const importableWeb = Boolean(
-    browserTwitch && creds.twitch?.deviceId && creds.twitch?.kasadaSessionCookie,
-  );
-  const ignoredTwitch = browserTwitch && !importableWeb;
+  const twitch = importableTwitch(creds.twitch);
+  const ignoredTwitch = creds.twitch !== undefined && twitch === undefined;
   if (ignoredTwitch && !creds.kick?.sessionToken) {
     throw new Error(
       "This Twitch export lacks a device ID or Kasada session cookie; export again from the updated extension and allow access to k.twitchcdn.net when asked, or run auth twitch browser-login",
     );
   }
-  const credentials = {
-    ...creds,
-    twitch: ignoredTwitch
-      ? undefined
-      : importableWeb
-        ? { ...creds.twitch, clientId: TWITCH_WEB_CLIENT_ID }
-        : creds.twitch,
-  };
+  const credentials = { ...creds, twitch };
   const signedIn = { twitch: hasTwitchAuth(credentials), kick: hasKickAuth(credentials) };
   for (const platform of PLATFORMS) {
     if (!signedIn[platform]) continue;

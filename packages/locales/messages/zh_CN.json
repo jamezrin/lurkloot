@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "用手机相机扫描此码。链接会在 Kick 应用中打开，而不会在电脑浏览器中打开。"
   },
+  "appImportCredentialsTitle": {
+    "message": "从扩展导入"
+  },
+  "appImportCredentialsDescription": {
+    "message": "使用安装了 Lurkloot 扩展的浏览器中的登录信息。在那里打开设置，选择导出登录凭据，然后在这里选择该文件。"
+  },
+  "appImportCredentialsChoose": {
+    "message": "选择文件"
+  },
+  "appImportCredentialsDone": {
+    "message": "已导入。用完后请立即删除该文件：拿到它的人都可以使用你的账号。"
+  },
   "appDeviceLoginCode": {
     "message": "代码"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch 拒绝了此次登录。请从登录页面重新开始。"
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "这不是 Lurkloot 扩展导出的登录凭据文件，或者文件中没有登录信息。"
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "文件中没有 $1 的登录信息。请在该浏览器中登录 $1，然后重新导出。"
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "文件中的 Twitch 登录信息不完整。请重新导出，并允许浏览器询问的网站访问。"
   },
   "appErrorUpstreamUnavailable": {
     "message": "无法连接到 Twitch 或 Kick。请稍后再试。"

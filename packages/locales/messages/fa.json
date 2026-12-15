@@ -2759,6 +2759,18 @@
   "appKickDeviceLoginScan": {
     "message": "این را با دوربین گوشی‌تان اسکن کنید. پیوند در برنامه Kick باز می‌شود، نه در مرورگر رایانه."
   },
+  "appImportCredentialsTitle": {
+    "message": "وارد کردن از افزونه"
+  },
+  "appImportCredentialsDescription": {
+    "message": "از ورود در مرورگری استفاده می‌کند که افزونهٔ Lurkloot در آن نصب است. آنجا تنظیمات را باز کنید، خروجی‌گرفتن از اطلاعات ورود را انتخاب کنید، و سپس آن فایل را اینجا انتخاب کنید."
+  },
+  "appImportCredentialsChoose": {
+    "message": "انتخاب فایل"
+  },
+  "appImportCredentialsDone": {
+    "message": "وارد شد. وقتی دیگر به فایل نیاز ندارید، آن را حذف کنید: هرکس آن را داشته باشد می‌تواند از حساب‌های شما استفاده کند."
+  },
   "appDeviceLoginCode": {
     "message": "کد"
   },
@@ -2785,6 +2797,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch این ورود را رد کرد. از صفحهٔ ورود دوباره شروع کنید."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "این فایل اطلاعات ورودِ افزونهٔ Lurkloot نیست، یا هیچ ورودی در آن نیست."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "فایل ورود $1 ندارد. در آن مرورگر به $1 وارد شوید و دوباره خروجی بگیرید."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "ورود Twitch در فایل کامل نیست. دوباره خروجی بگیرید و دسترسی به سایتی را که مرورگر می‌پرسد، اجازه دهید."
   },
   "appErrorUpstreamUnavailable": {
     "message": "به Twitch یا Kick نرسیدیم. لحظه‌ای دیگر دوباره امتحان کنید."
