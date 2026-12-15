@@ -22,6 +22,7 @@ import {
 } from "../settingsDocument";
 import type { TransportHandle } from "../transport";
 import { type AccountEngine, createAccountEngine } from "./accountEngine";
+import { createPauseAll, type PauseAll } from "./pauseAll";
 import { createSettingsHub, type SettingsHub } from "./settingsHub";
 import { createSupervisor, type Supervisor } from "./supervisor";
 
@@ -76,7 +77,11 @@ export interface RunOptions {
   // Started once every account has an engine or failed to get one, before
   // startup reconciliation and the first ticks. `run` passes none, so it starts
   // no server. Ignored with `once`.
-  startHost?: (supervisor: Supervisor, preferences: DocumentStore) => Promise<FarmingHost>;
+  startHost?: (
+    supervisor: Supervisor,
+    preferences: DocumentStore,
+    pauseAll: PauseAll,
+  ) => Promise<FarmingHost>;
   diagnosticSecrets?: () => DiagnosticSecrets;
   // The notification channel fields the environment sets, such as
   // LURKLOOT_DISCORD_WEBHOOK_URL, already validated (notificationEnv.ts). They
@@ -191,6 +196,8 @@ async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Pro
   const hub = createSettingsHub(
     withNotificationEnvOverride(configStore, options.notificationEnv ?? []),
     logger,
+    // Nothing uses the hub before the supervisor opens.
+    (id) => pauseAll.accountResumed(id),
   );
   const supervisor = createSupervisor({
     readAccounts: options.readAccounts,
@@ -202,7 +209,30 @@ async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Pro
       createEngine(options, account, view, documents, hub),
     logger,
   });
+  const pauseAll = await createPauseAll({
+    supervisor,
+    isEnabled: async (account) =>
+      (await configStore.load(account)).platform[account.platform].enabled,
+    document: storage.pausedAccounts,
+    logger,
+  });
+  try {
+    await farm(options, supervisor, () =>
+      options.startHost?.(supervisor, storage.preferences, pauseAll),
+    );
+  } finally {
+    // Its last writes, before the storage closes.
+    await pauseAll.settled();
+  }
+}
 
+// Runs the engines until a stop is asked for, or once.
+async function farm(
+  options: RunOptions,
+  supervisor: Supervisor,
+  startHost: () => Promise<FarmingHost> | undefined,
+): Promise<void> {
+  const { logger } = options;
   logger.info("Starting farming loop", "run");
   if (options.once) {
     await runOnce(supervisor);
@@ -262,9 +292,7 @@ async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Pro
         await supervisor.open();
         if (stopped) return;
         // Record the promise before running host code.
-        startingHost = Promise.resolve().then(() =>
-          options.startHost?.(supervisor, storage.preferences),
-        );
+        startingHost = Promise.resolve().then(startHost);
         started = await startingHost;
       } catch (error) {
         if (stopped) return;

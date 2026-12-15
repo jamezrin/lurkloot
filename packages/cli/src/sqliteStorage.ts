@@ -97,6 +97,8 @@ export async function openSqliteStorage(
       activity: document("activity"),
       diagnostics: document("diagnostics"),
       preferences: document("preferences"),
+      // On the disk once written, like every document here (see `flush` below).
+      pausedAccounts: document("paused-accounts"),
       lane: document("twitch-extension-lane", LANE_BYTES),
       account: (id) => ({
         state: document(`account/${id}/state`),

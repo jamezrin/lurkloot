@@ -61,6 +61,10 @@ export interface Supervisor {
   // created answers messages or failed, without waiting for it to start, nor
   // for the engines of removed accounts to stop.
   reconcile(): Promise<void>;
+  // For an account that was just taken off the list. Resolves once its engine
+  // has stopped and its documents are deleted, and rejects when either failed.
+  // It applies the list as it is now, like `reconcile`.
+  remove(id: string): Promise<void>;
   // Starts no job and no engine from now on, while messages are still answered.
   // For a caller that closes its host between this and `stop`.
   stopJobs(): void;
@@ -167,8 +171,9 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
   const { storage, settings, logger } = options;
   const entries = new Map<string, Entry>();
   // Accounts that left the list, until their engine and documents are gone. The
-  // id gets no new engine before that.
-  const removing = new Map<string, Promise<void>>();
+  // id gets no new engine before that. Each settles with why that failed, if it
+  // did.
+  const removing = new Map<string, Promise<unknown>>();
   // Retain the identity until stop succeeds, even when the id leaves the list.
   const draining = new Map<Entry, Promise<void>>();
   // Accounts that left the list, whose engine could not stop. It may still hold
@@ -228,9 +233,18 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     if (signal.aborted) return;
     await seedAccount(storage, account, { removedAt, logger });
     if (signal.aborted) return;
+    const view = settings.view(id, platform);
     const engine = await options.createEngine(
       account,
-      settings.view(id, platform),
+      {
+        ...view,
+        // An engine that cannot stop must not write back the settings that were
+        // deleted with the account.
+        save: async (next) => {
+          if (entries.get(id) !== entry) throw new UnknownAccountError(id);
+          await view.save(next);
+        },
+      },
       storage.account(id),
     );
     entry.engine = engine;
@@ -379,7 +393,8 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
     await entry.engine?.stop();
   }
 
-  async function remove(entry: Entry): Promise<void> {
+  // Never rejects. Resolves with the error that kept the engine or the data.
+  async function remove(entry: Entry): Promise<unknown> {
     const { id } = entry.account;
     const stopped = close(entry);
     draining.set(entry, stopped);
@@ -395,7 +410,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         `Could not stop the removed account, so its data is kept and it stays off until Lurkloot restarts: ${errorMessage(error)}`,
         id,
       );
-      return;
+      return error;
     }
     try {
       // No time is no removal: the account may only have left the list.
@@ -405,7 +420,27 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
         `The account was removed, but its data could not be deleted: ${errorMessage(error)}`,
         id,
       );
+      return error;
     }
+    return undefined;
+  }
+
+  async function removeNow(id: string): Promise<void> {
+    // The storage closes after a stop.
+    if (!opened || stopping) throw new Error("Lurkloot is not running");
+    const reading = options.readAccounts();
+    if (reading.lookupFailed) throw new Error(describeFailure(reading));
+    apply(reading.accounts);
+    if (entries.has(id)) throw new Error(`The account ${id} is still listed`);
+    const removal = removing.get(id);
+    if (removal) {
+      const failure = await removal;
+      if (failure !== undefined) throw failure;
+      return;
+    }
+    if (stuck.has(id)) throw new Error("Its engine could not stop");
+    // It left the list earlier, or was never on it while this ran.
+    await discardRemoved(id, options.removedAt(id));
   }
 
   // Makes the entries match the list and what the checks found, and returns those
@@ -722,6 +757,7 @@ export function createSupervisor(options: SupervisorOptions): Supervisor {
       );
     },
     reconcile,
+    remove: removeNow,
     stopJobs,
     stop: () => (stopping ??= stopAll()),
   };

@@ -14,7 +14,7 @@ import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "
 import type { AccountsAnswer, AccountView, DeviceLoginView } from "@lurkloot/shared/controlPlane";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
 import { ControlPlaneError, isControlPlaneError } from "./api";
-import { isDeviceLoginFinished, type AuthApi } from "./auth";
+import { isDeviceLoginFinished, shownAccountOf, type AuthApi, type SignInTarget } from "./auth";
 import {
   hasTwitchSignInWindow,
   onTwitchSignIn,
@@ -79,15 +79,19 @@ export function describeAuthError(error: unknown, t: Translate, platform?: Platf
 
 type Notice = { tone: "ok" | "error"; text: string };
 
-/** What a platform's card shows: its account, and the sign-in in progress. */
-interface AccountCard extends AccountView {
-  deviceLogin: DeviceLoginView | null;
+/** What a platform's card shows: the account the app shows, and the sign-in in
+ * progress for it. */
+function cardOf(answer: AccountsAnswer, platform: Platform): AccountView | undefined {
+  const account = shownAccountOf(answer.accounts, platform);
+  return account?.placeholder
+    ? { ...account, deviceLogin: answer.deviceLogins[platform] }
+    : account;
 }
 
-// The platform's first account, which is the one the app shows.
-function cardOf(answer: AccountsAnswer, platform: Platform): AccountCard | undefined {
-  const account = answer.accounts.find((candidate) => candidate.platform === platform);
-  return account && { ...account, deviceLogin: answer.deviceLogins[platform] };
+// A sign-in on a card is for its account, or adds one where there is none.
+function useSignInTarget(platform: Platform, view: AccountView | undefined): SignInTarget {
+  const accountId = view?.placeholder ? undefined : view?.id;
+  return useMemo(() => ({ platform, ...(accountId ? { accountId } : {}) }), [platform, accountId]);
 }
 
 /** The Accounts view: each platform's account with its masked sign-in status and the CLI's own
@@ -143,7 +147,7 @@ function AccountHeader({
   status,
 }: {
   platform: Platform;
-  view?: AccountCard;
+  view?: AccountView;
   status?: PlatformAuthStatus;
 }): React.ReactElement {
   const t = useT();
@@ -231,7 +235,7 @@ function SignOut({
 }: {
   api: AuthApi;
   platform: Platform;
-  view?: AccountCard;
+  view?: AccountView;
   onChanged(): void;
 }): React.ReactElement | null {
   const t = useT();
@@ -322,7 +326,7 @@ function Method({
  * for one that is off its last answer can predate a sign-in or sign-out made
  * here: what is saved decides then. `replaced` is the check whose rejected
  * sign-in this page has since replaced; its verdict no longer counts. */
-function shownStatus({ auth }: AccountCard, replaced: ReplacedCheck): PlatformAuthStatus {
+function shownStatus({ auth }: AccountView, replaced: ReplacedCheck): PlatformAuthStatus {
   if (auth.credential.status === "unavailable") return "unavailable";
   if (auth.credential.source === "none") return "missing_credentials";
   const outdated =
@@ -339,7 +343,7 @@ type ReplacedCheck = { checkedAt?: string } | undefined;
  * of the ways to sign in. A check that could not run (no network) keeps the
  * sign-in; one the platform refused needs a new one. `onSignedIn` is for a
  * sign-in completed here. */
-function useAccount(view: AccountCard | undefined, onChanged: () => void) {
+function useAccount(view: AccountView | undefined, onChanged: () => void) {
   const [replaced, setReplaced] = useState<ReplacedCheck>();
   const latest = useRef(view);
   latest.current = view;
@@ -386,16 +390,17 @@ function useImported(signedIn: boolean | undefined) {
  * never kept in React state or shown. */
 function ImportCredentials({
   api,
-  platform,
+  target,
   onImported,
   onSignedIn,
 }: {
   api: AuthApi;
-  platform: Platform;
+  target: SignInTarget;
   onImported(): void;
   onSignedIn(): void;
 }): React.ReactElement {
   const t = useT();
+  const { platform } = target;
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -404,7 +409,7 @@ function ImportCredentials({
     setBusy(true);
     setError(undefined);
     try {
-      await api.importCredentials(platform, await readCredentialsFile(file));
+      await api.importCredentials(target, await readCredentialsFile(file));
       onImported();
       onSignedIn();
     } catch (failure) {
@@ -478,12 +483,13 @@ function TwitchAccount({
   onChanged,
 }: {
   api: AuthApi;
-  view?: AccountCard;
+  view?: AccountView;
   onChanged(): void;
 }): React.ReactElement {
   const t = useT();
   // Who signed in on this page: serve says so only in the sign-in's answer.
   const [login, setLogin] = useState<string | undefined>();
+  const target = useSignInTarget("twitch", view);
   const { status, signedIn, onSignedIn } = useAccount(view, onChanged);
   const { imported, onImported } = useImported(signedIn);
   useEffect(() => {
@@ -499,7 +505,7 @@ function TwitchAccount({
       ) : null}
       {signedIn === false ? (
         <>
-          <BrowserLogin api={api} onLogin={setLogin} onSignedIn={onSignedIn} />
+          <BrowserLogin api={api} target={target} onLogin={setLogin} onSignedIn={onSignedIn} />
           <Method
             icon={MonitorSmartphone}
             title={t("appTwitchDeviceLoginTitle")}
@@ -507,14 +513,14 @@ function TwitchAccount({
           >
             <DeviceLoginFlow
               api={api}
-              platform="twitch"
+              target={target}
               initial={view?.deviceLogin}
               onChanged={onSignedIn}
             />
           </Method>
           <ImportCredentials
             api={api}
-            platform="twitch"
+            target={target}
             onImported={onImported}
             onSignedIn={onSignedIn}
           />
@@ -532,10 +538,11 @@ function KickAccount({
   onChanged,
 }: {
   api: AuthApi;
-  view?: AccountCard;
+  view?: AccountView;
   onChanged(): void;
 }): React.ReactElement {
   const t = useT();
+  const target = useSignInTarget("kick", view);
   const { status, signedIn, onSignedIn } = useAccount(view, onChanged);
   const { imported, onImported } = useImported(signedIn);
   return (
@@ -551,7 +558,7 @@ function KickAccount({
           >
             <DeviceLoginFlow
               api={api}
-              platform="kick"
+              target={target}
               initial={view?.deviceLogin}
               onChanged={onSignedIn}
               phoneOnly
@@ -559,7 +566,7 @@ function KickAccount({
           </Method>
           <ImportCredentials
             api={api}
-            platform="kick"
+            target={target}
             onImported={onImported}
             onSignedIn={onSignedIn}
           />
@@ -580,10 +587,12 @@ function KickAccount({
  * is nothing to paste unless that window cannot read Twitch's answer. */
 function BrowserLogin({
   api,
+  target,
   onLogin,
   onSignedIn,
 }: {
   api: AuthApi;
+  target: SignInTarget;
   // The name serve gave for the account, if any.
   onLogin(login: string | undefined): void;
   onSignedIn(): void;
@@ -668,7 +677,7 @@ function BrowserLogin({
     setBusy(true);
     setNotice(undefined);
     try {
-      const result = await api.completeBrowserLogin(address);
+      const result = await api.completeBrowserLogin(target, address);
       signedIn(result.login, result.environmentOverride);
     } catch (error) {
       setNotice({ tone: "error", text: describeAuthError(error, t, "twitch") });
@@ -828,18 +837,19 @@ function QrCode({ value, label }: { value: string; label: string }): React.React
  * only on a touch screen. */
 export function DeviceLoginFlow({
   api,
-  platform,
+  target,
   initial,
   onChanged,
   phoneOnly = false,
 }: {
   api: AuthApi;
-  platform: Platform;
+  target: SignInTarget;
   initial?: DeviceLoginView | null;
   onChanged(): void;
   phoneOnly?: boolean;
 }): React.ReactElement {
   const t = useT();
+  const { platform } = target;
   const { adapter } = usePopupRuntime();
   const [login, setLogin] = useState<DeviceLoginView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -863,7 +873,7 @@ export function DeviceLoginFlow({
     let cancelled = false;
     const interval = setInterval(() => {
       const generation = pollGeneration.current;
-      void api.deviceLogin(platform).then(
+      void api.deviceLogin(target).then(
         (answer) => {
           if (cancelled || generation !== pollGeneration.current) return;
           setLogin(answer.deviceLogin);
@@ -876,13 +886,13 @@ export function DeviceLoginFlow({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [api, onChanged, pending, platform]);
+  }, [api, onChanged, pending, target]);
 
   const start = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      setLogin((await api.startDeviceLogin(platform)).deviceLogin);
+      setLogin((await api.startDeviceLogin(target)).deviceLogin);
     } catch (failure) {
       setError(describeAuthError(failure, t, platform));
     } finally {
@@ -893,7 +903,7 @@ export function DeviceLoginFlow({
   const cancel = async () => {
     setBusy(true);
     try {
-      const answer = await api.cancelDeviceLogin(platform);
+      const answer = await api.cancelDeviceLogin(target);
       pollGeneration.current += 1;
       setLogin(answer.deviceLogin);
     } catch (failure) {

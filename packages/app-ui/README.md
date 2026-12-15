@@ -16,7 +16,7 @@ separate views. It is a static bundle; nothing in it farms.
 Every request goes to the same origin, under `/v1`
 ([control plane reference](../cli/README.md#control-plane-serve)):
 
-- `GET /v1/accounts`: the accounts and their sign-in state.
+- `GET /v1/accounts`: the accounts, their sign-in state and what each is doing.
 - `POST /v1/accounts/<id>/messages`: the popup's `RuntimeMessage`s. Each account
   has its own engine for its platform, so the app sends a message to the account
   it is about and joins the answers into one snapshot. A setting that each
@@ -25,7 +25,8 @@ Every request goes to the same origin, under `/v1`
   every five seconds, as the popup does. Start and stop farming is the status
   strip's switch (`setAutomation`). Settings changes are saved to the CLI's
   `config.json`.
-- `/v1/accounts/sign-in/...` and `/v1/accounts/<id>/logout`: Twitch browser
+- `/v1/accounts/<id>/sign-in/...` for the account shown, `/v1/accounts/sign-in/...`
+  for a platform with none, and `/v1/accounts/<id>/logout`: Twitch browser
   sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
   the Kick phone app), import of the extension's credentials file, sign-out.
 
@@ -83,8 +84,11 @@ pnpm dev:app:fixture
 ```
 
 That answers `/v1` from `fixture/controlPlane.ts`: the popup's demo campaigns
-and a simulated sign-in that stores nothing. Set `LURKLOOT_FIXTURE_TOKEN` to
-make the fixture require a bearer token too.
+and a simulated sign-in that stores nothing. It starts with two Twitch accounts,
+one of which has to sign in again, and one Kick account. Set
+`LURKLOOT_FIXTURE_ACCOUNTS=none` to start with none, and `LURKLOOT_FIXTURE_TOKEN`
+to make the fixture require a bearer token too. The top of the file says how to
+sign in as somebody else, or be refused.
 
 ## Building
 

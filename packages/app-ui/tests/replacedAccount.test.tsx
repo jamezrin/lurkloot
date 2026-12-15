@@ -13,7 +13,7 @@ const text = (key: string) => (en as Record<string, { message: string }>)[key]!.
 const rejected = vi.fn();
 
 beforeEach(() => {
-  resetFixture();
+  resetFixture("onePerPlatform");
   localStorage.clear();
   sessionStorage.clear();
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });

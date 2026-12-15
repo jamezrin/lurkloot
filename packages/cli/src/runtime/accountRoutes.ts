@@ -1,14 +1,16 @@
+import { withTimeout } from "@lurkloot/core/abort";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { createActivityMessageHandler } from "@lurkloot/shared/activityHistory";
 import type {
+  AccountFarmingView,
   AccountsAnswer,
   AccountView,
   DeviceLoginView,
   MessageAnswer,
-  PlatformAuthHealthView,
+  PauseAllAnswer,
 } from "@lurkloot/shared/controlPlane";
 import type { DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
-import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
 import {
   NOTIFICATION_CHANNEL_IDS,
   type NotificationChannelId,
@@ -24,6 +26,8 @@ import {
   RequestError,
 } from "./controlPlane";
 import { exportCliDiagnostics, knownNames } from "./diagnostics";
+import type { AccountEngine } from "./accountEngine";
+import type { PauseAll } from "./pauseAll";
 import {
   AccountUnavailableError,
   type SupervisedAccount,
@@ -31,17 +35,24 @@ import {
   UnknownAccountError,
 } from "./supervisor";
 
-// `serve`'s routes for the accounts it farms: the list of them, and the
-// messages each account's engine answers.
+// `serve`'s routes for the accounts it farms: the list of them, pausing and
+// resuming them all, and the messages each account's engine answers.
+
+// How long the list waits for an account's snapshot. They are asked at the same
+// time, so one that hangs costs the whole list no more.
+const SNAPSHOT_WAIT_MS = 2_000;
 
 type NotificationEnvironmentFields = Partial<Record<NotificationChannelId, readonly string[]>>;
 
 export interface AccountRoutesOptions {
   supervisor: Pick<Supervisor, "accounts" | "send">;
+  // Answers the pause-all routes. Without it there are none.
+  pauseAll?: Pick<PauseAll, "pause" | "resume">;
   loadSettings(account: AccountRef): Promise<EngineSettings>;
   // The network-free credential reading `auth status` reports.
   describeCredentials(account: Account): LocalCredentialHealth;
-  deviceLogin(platform: Platform): DeviceLoginView | null;
+  // The device login that signs in to the account, or adds one to the platform.
+  deviceLogin(target: { id: string } | { add: Platform }): DeviceLoginView | null;
   // Whether the settings store applies and saves a patch (serve's config-file
   // store, #1000). Without one, settings messages get settings_read_only.
   settingsWritable: boolean;
@@ -57,7 +68,8 @@ export interface AccountRoutesOptions {
 
 // Its answers for an id the supervisor does not have, and for one with no
 // engine to ask.
-const unknownAccount = () => new RequestError(404, "unknown_account", "There is no such account");
+export const unknownAccount = () =>
+  new RequestError(404, "unknown_account", "There is no such account");
 const unavailable = () =>
   new RequestError(503, "account_unavailable", "The account is not running; the log says why");
 
@@ -87,8 +99,28 @@ function refuseOtherPlatform(message: ControlPlaneMessage, { platform }: Account
     );
 }
 
+function describeFarming(state: SchedulerState, platform: Platform): AccountFarmingView {
+  const { status, reasonCode, channel, campaignId, supplementalWatch } = state.sessions[platform];
+  const title =
+    supplementalWatch?.id
+    ?? state.campaigns[platform].find((campaign) => campaign.id === campaignId)?.name;
+  return {
+    session: { status, ...(reasonCode ? { reasonCode } : {}) },
+    ...(state.manualClosePause?.[platform] ? { manualClosePaused: true } : {}),
+    ...(state.criticalHealth?.[platform]?.status === "flagged" ? { failing: true } : {}),
+    ...(status === "watching" && channel
+      ? {
+          watching: {
+            channel: channel.displayName ?? channel.username,
+            ...(title ? { title } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[] {
-  const { supervisor } = options;
+  const { supervisor, pauseAll } = options;
 
   const send = async (id: string, message: ControlPlaneMessage): Promise<unknown> => {
     try {
@@ -153,39 +185,91 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
     return send(account.id, message);
   };
 
+  // The snapshot each engine still owes the list. An engine that hangs is asked
+  // once, not again with every poll. By engine, so the next one of the account
+  // never gets its answer.
+  const owed = new WeakMap<AccountEngine, Promise<RuntimeSnapshot<EngineSettings>>>();
+  const isCurrent = (id: string, engine: AccountEngine) =>
+    supervisor.accounts().some((entry) => entry.account.id === id && entry.engine === engine);
+
+  // Only while the engine is the account's, because it is asked by id.
+  const snapshotForList = (id: string, engine: AccountEngine) => {
+    const pending = owed.get(engine);
+    if (pending) return pending;
+    const asked = readSnapshot(id);
+    owed.set(engine, asked);
+    const answered = () => void owed.delete(engine);
+    asked.then(answered, answered);
+    return asked;
+  };
+
+  // What the list says of an account besides its settings, from one snapshot.
   // Picks named safe fields only, so nothing added to the account, the snapshot
   // or the credential reading later can leak through the list.
-  const describeHealth = async ({
+  const describeAccount = async ({
     account,
     engine,
     failed,
-  }: SupervisedAccount): Promise<PlatformAuthHealthView> => {
+  }: SupervisedAccount): Promise<Pick<AccountView, "auth" | "farming">> => {
     const { present, source, status } = options.describeCredentials(account);
     const credential = { present, source, status };
-    if (!engine) return { status: failed ? "unavailable" : "checking", credential };
-    try {
-      const { state } = await readSnapshot(account.id);
-      const live = state.authHealth[account.platform];
-      return {
+    const withoutAnswer = (status: "checking" | "unavailable") => ({
+      auth: { status, credential },
+    });
+    if (!engine) return withoutAnswer(failed ? "unavailable" : "checking");
+    const { id } = account;
+    // The account was removed or got another engine since the list was begun.
+    if (!isCurrent(id, engine)) return withoutAnswer("checking");
+    // One account that does not answer must not hide the others.
+    const snapshot = await withTimeout(snapshotForList(id, engine), SNAPSHOT_WAIT_MS).catch(
+      () => undefined,
+    );
+    if (!isCurrent(id, engine)) return withoutAnswer("checking");
+    if (!snapshot) return withoutAnswer("unavailable");
+    const { state } = snapshot;
+    const live = state.authHealth[account.platform];
+    return {
+      auth: {
         status: live.status,
         ...(live.reasonCode ? { reasonCode: live.reasonCode } : {}),
         ...(live.checkedAt ? { checkedAt: live.checkedAt } : {}),
         credential,
-      };
-    } catch {
-      // One account that does not answer must not hide the others.
-      return { status: "unavailable", credential };
-    }
+      },
+      farming: describeFarming(state, account.platform),
+    };
   };
 
+  const switchAllRoute = (
+    path: string,
+    switchAll: () => Promise<PauseAllAnswer>,
+  ): ControlPlaneRoute => ({
+    method: "POST",
+    path,
+    handle: async () => {
+      if (!options.settingsWritable)
+        throw new RequestError(
+          409,
+          "settings_read_only",
+          "This changes settings, which this host reads from its config file only",
+        );
+      return { body: await switchAll() };
+    },
+  });
+
   return [
+    ...(pauseAll
+      ? [
+          switchAllRoute("/v1/accounts/pause-all", pauseAll.pause),
+          switchAllRoute("/v1/accounts/resume-all", pauseAll.resume),
+        ]
+      : []),
     {
       method: "GET",
       path: "/v1/accounts",
       handle: async () => {
         const accounts = await Promise.all(
           supervisor.accounts().map(async (entry): Promise<AccountView> => {
-            const { id, platform, login } = entry.account;
+            const { id, platform, login, placeholder } = entry.account;
             const settings = await options.loadSettings({ id, platform });
             return {
               id,
@@ -193,7 +277,10 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
               ...(login ? { login } : {}),
               enabled: settings.platform[platform].enabled,
               running: entry.engine !== undefined,
-              auth: await describeHealth(entry),
+              ...(await describeAccount(entry)),
+              ...(placeholder ? { placeholder } : {}),
+              ...(entry.repeats === undefined ? {} : { repeats: entry.repeats }),
+              deviceLogin: options.deviceLogin({ id }),
             };
           }),
         );
@@ -208,8 +295,8 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
           ) as AccountsAnswer["notificationChannels"],
           accounts,
           deviceLogins: {
-            twitch: options.deviceLogin("twitch"),
-            kick: options.deviceLogin("kick"),
+            twitch: options.deviceLogin({ add: "twitch" }),
+            kick: options.deviceLogin({ add: "kick" }),
           },
         };
         return { body };

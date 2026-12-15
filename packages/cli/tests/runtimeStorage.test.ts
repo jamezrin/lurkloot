@@ -1,6 +1,15 @@
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, rm, readFile, readdir, writeFile } from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  mkdir,
+  mkdtemp,
+  open as openFile,
+  rm,
+  stat,
+  readFile,
+  readdir,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseConfig, loadConfig } from "../src/config";
@@ -31,6 +40,7 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
         first.diagnostics.write([{ message: "test" }]),
         first.preferences.write({ version: 1, sidebar: "expanded" }),
         first.lane.write({ deadlines: [] }),
+        first.pausedAccounts.write({ version: 1, accounts: ["twitch"] }),
       ]);
     } finally {
       await first.close();
@@ -45,6 +55,12 @@ describe.each(["json", "sqlite"] as const)("%s runtime storage", (backend) => {
         sidebar: "expanded",
       });
       expect((await second.lane.read())?.value).toEqual({ deadlines: [] });
+      expect((await second.pausedAccounts.read())?.value).toEqual({
+        version: 1,
+        accounts: ["twitch"],
+      });
+      // It is no account's document.
+      expect(await second.accountIds()).toEqual([]);
     } finally {
       await second.close();
     }
@@ -253,6 +269,28 @@ describe.each(["json", "sqlite"] as const)("%s document contract", (backend) => 
       await storage.close();
     }
   });
+});
+
+it("has the paused accounts on the disk once a JSON write resolves", async () => {
+  const path = join(dir, "state.json");
+  const storage = await openRuntimeStorage("json", path, "unused");
+  const handle = await openFile(dir, "r");
+  const files = Object.getPrototypeOf(handle) as typeof handle;
+  await handle.close();
+  const synced: number[] = [];
+  const { sync } = files;
+  const spy = vi.spyOn(files, "sync").mockImplementation(async function (this: typeof handle) {
+    synced.push((await this.stat()).ino);
+    await sync.call(this);
+  });
+  try {
+    await storage.pausedAccounts.write({ version: 1, accounts: ["twitch"] });
+  } finally {
+    spy.mockRestore();
+    await storage.close();
+  }
+  // The file before it gets its name, then the folder with the name.
+  expect(synced).toEqual([(await stat(`${path}.paused-accounts.json`)).ino, (await stat(dir)).ino]);
 });
 
 it("validates preference sharing independently of storage", () => {

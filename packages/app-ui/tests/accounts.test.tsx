@@ -15,7 +15,7 @@ import {
   describeAuthError,
 } from "../src/accounts";
 import { ControlPlaneError } from "../src/api";
-import { type AuthApi, createAuthApi } from "../src/auth";
+import { type AuthApi, createAuthApi, shownAccountOf } from "../src/auth";
 import {
   DESKTOP_HOST_PROPERTY,
   SIGN_IN_WINDOW_FRAGMENT,
@@ -39,7 +39,7 @@ const i18n = {
 let root: Root | undefined;
 
 beforeEach(() => {
-  resetFixture();
+  resetFixture("onePerPlatform");
   localStorage.clear();
   sessionStorage.clear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -98,6 +98,7 @@ async function mountStatus(
     enabled: true,
     running: true,
     auth: { ...auth },
+    deviceLogin: null,
   });
   const api = {
     ...answers,
@@ -151,7 +152,7 @@ describe("Accounts", () => {
     );
     expect(input.value).toBe("");
     expect(
-      client.calls.filter((call) => call.path === "/v1/accounts/sign-in/twitch/browser-login"),
+      client.calls.filter((call) => call.path === "/v1/accounts/twitch/sign-in/browser-login"),
     ).toHaveLength(2);
     // The address is never kept: not on the page, not in either storage.
     expect(container.innerHTML).not.toContain("abc123def456");
@@ -205,6 +206,41 @@ describe("Accounts", () => {
     expect(twitch.querySelector("[data-account-notice]")).toBeNull();
   });
 
+  it("adds an account where there is none, and leaves one that repeats it out", async () => {
+    const client = fixtureClient();
+    replaceFixtureAccount("twitch", "twitch-2");
+    const { accounts } = await createAuthApi(client).accounts();
+    const twitch = accounts.find(({ platform }) => platform === "twitch")!;
+    expect(
+      shownAccountOf([{ ...twitch, id: "twitch", repeats: "twitch-2" }, twitch], "twitch"),
+    ).toBe(twitch);
+
+    const mounted = await mountAccounts();
+    const card = mounted.container.querySelector('[data-account="twitch"]')!;
+    expect(card.querySelector("[data-account-status]")?.getAttribute("data-account-status")).toBe(
+      "missing_credentials",
+    );
+    await act(async () =>
+      card.querySelector<HTMLButtonElement>("[data-device-login-start]")!.click(),
+    );
+    await act(async () =>
+      type(
+        card.querySelector<HTMLInputElement>("[data-browser-login-address]")!,
+        "https://www.twitch.tv/#access_token=abc123def456",
+      ),
+    );
+    await act(async () =>
+      card.querySelector<HTMLButtonElement>("[data-browser-login-submit]")!.click(),
+    );
+    await vi.waitFor(() => expect(card.querySelector("[data-account-logout]")).not.toBeNull());
+    expect(
+      mounted.client.calls.filter(({ method }) => method === "POST").map(({ path }) => path),
+    ).toEqual([
+      "/v1/accounts/sign-in/twitch/device-login",
+      "/v1/accounts/sign-in/twitch/browser-login",
+    ]);
+  });
+
   it("signs out of the account the card shows, whatever its id", async () => {
     replaceFixtureAccount("twitch", "twitch-2");
     const { container, client } = await mountAccounts();
@@ -228,7 +264,7 @@ describe("Accounts", () => {
   });
 
   it("reads the accounts again when the one to sign out of is gone", async () => {
-    resetFixture();
+    resetFixture("onePerPlatform");
     const { container, client } = await mountAccounts({ signedIn: true });
     const twitch = container.querySelector('[data-account="twitch"]')!;
     replaceFixtureAccount("twitch", "twitch-2");
@@ -339,6 +375,8 @@ describe("Accounts", () => {
     const { container } = await mountStatus(auth, {
       completeBrowserLogin: async () => ({
         platform: "twitch",
+        accountId: "twitch-7",
+        outcome: "refreshed",
         environmentOverride: false,
         login: "viewer",
       }),
@@ -417,7 +455,7 @@ describe("Accounts", () => {
     );
     expect(client.calls).toContainEqual({
       method: "DELETE",
-      path: "/v1/accounts/sign-in/twitch/device-login",
+      path: "/v1/accounts/twitch/sign-in/device-login",
     });
   });
 
@@ -448,7 +486,7 @@ describe("Accounts", () => {
           <I18nContext.Provider value={i18n}>
             <DeviceLoginFlow
               api={api}
-              platform="twitch"
+              target={{ platform: "twitch" }}
               initial={pendingLogin}
               onChanged={() => undefined}
             />
@@ -479,7 +517,7 @@ describe("Accounts", () => {
       vi.stubGlobal("matchMedia", (query: string) => ({
         matches: touch && query === "(any-pointer: coarse)",
       }));
-      resetFixture();
+      resetFixture("onePerPlatform");
       const { container } = await mountAccounts();
       const kick = container.querySelector('[data-device-login="kick"]')!;
       await act(async () =>
@@ -650,7 +688,7 @@ describe("Twitch sign-in in the desktop app (#1026)", () => {
 
     // The shell posts the address to serve itself, then reports the outcome.
     await client.request("POST", "/v1/accounts/sign-in/twitch/browser-login", {
-      address: "https://www.twitch.tv/#access_token=abc123def456",
+      address: "https://www.twitch.tv/#access_token=as_fixture_viewer",
     });
     client.calls.length = 0;
     await report({ status: "signedIn", login: "fixture_viewer", environmentOverride: false });

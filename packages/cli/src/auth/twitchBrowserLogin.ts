@@ -134,8 +134,11 @@ export async function completeTwitchBrowserLogin(options: {
   fetchImpl?: typeof fetch;
   env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
+  // See saveSignIn.
+  prepare?: (id: string) => Promise<void>;
+  discard?: (id: string) => Promise<void>;
 }): Promise<SignInResult> {
-  const { authDir, address, target, identify, fetchImpl, env, signal } = options;
+  const { authDir, address, target, identify, fetchImpl, env, signal, prepare, discard } = options;
   const token = parseTwitchRedirect(address);
   signal?.throwIfAborted();
   const { clientId, userId, login } = await withAbortSignal(
@@ -152,11 +155,13 @@ export async function completeTwitchBrowserLogin(options: {
       identify,
       env,
       signal,
+      prepare,
+      discard,
     });
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof SignInRefusedError) throw error;
-    throw new SignInNotSavedError(errorMessage(error));
+    throw new SignInNotSavedError(errorMessage(error), { cause: error });
   }
 }
 

@@ -11,9 +11,11 @@ import {
   InvalidActivityCursorError,
 } from "@lurkloot/shared/activityHistory";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
-import type { AccountsAnswer } from "@lurkloot/shared/controlPlane";
-import type { EngineSettings } from "@lurkloot/shared/models";
+import type { AccountFarmingView, AccountsAnswer } from "@lurkloot/shared/controlPlane";
+import { DEFAULT_CRITICAL_HEALTH } from "@lurkloot/shared/criticalHealth";
+import type { ChannelCandidate, EngineSettings } from "@lurkloot/shared/models";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
+import { accountRoutes } from "../src/runtime/accountRoutes";
 import {
   type ControlPlane,
   type ControlPlaneMessage,
@@ -793,6 +795,8 @@ describe("the list of accounts", () => {
             checkedAt: "2026-11-03T00:00:00.000Z",
             credential: { present: true, source: "environment", status: "checking" },
           },
+          farming: { session: { status: "idle" } },
+          deviceLogin: null,
         },
         {
           id: "kick",
@@ -803,6 +807,8 @@ describe("the list of accounts", () => {
             status: "checking",
             credential: { present: false, source: "none", status: "missing_credentials" },
           },
+          farming: { session: { status: "idle" } },
+          deviceLogin: null,
         },
       ],
       notificationChannels: { discord: { environmentFields: [] } },
@@ -811,6 +817,290 @@ describe("the list of accounts", () => {
     // It picks safe fields only, never the platform's user id.
     expect(reply.text).not.toContain(ACCOUNT_SECRET);
     expect(CLI_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+  });
+});
+
+describe("what each account is doing", () => {
+  type Snapshot = ReturnType<typeof snapshot>;
+  const channel: ChannelCandidate = {
+    platform: "twitch",
+    username: "rivalspilot",
+    displayName: "RivalsPilot",
+    url: "https://www.twitch.tv/rivalspilot",
+  };
+  const campaign = { id: "c1", platform: "twitch", name: "Summer Drops", rewards: [] };
+  const farmingOf = async (change: (state: Snapshot["state"]) => void) => {
+    const { port } = await start({
+      accounts: [
+        {
+          id: "twitch",
+          handleMessage: async () => {
+            const answer = snapshot();
+            change(answer.state);
+            return answer;
+          },
+        },
+      ],
+    });
+    const reply = await send(port, { path: "/v1/accounts" });
+    expect(reply.status).toBe(200);
+    return { farming: (reply.json as AccountsAnswer).accounts[0]!.farming, text: reply.text };
+  };
+  const watch = (state: Snapshot["state"], session: object) => {
+    state.campaigns.twitch = [campaign as never];
+    Object.assign(state.sessions.twitch, { status: "watching", channel, ...session });
+  };
+
+  it.each<[string, (state: Snapshot["state"]) => void, AccountFarmingView]>([
+    [
+      "the session's status and reason",
+      (state) => {
+        Object.assign(state.sessions.twitch, { status: "paused", reasonCode: "scheduled_pause" });
+      },
+      { session: { status: "paused", reasonCode: "scheduled_pause" } },
+    ],
+    [
+      "a pause from closing the watch tab",
+      (state) => {
+        state.manualClosePause = { twitch: { pausedAt: "2026-11-03T00:00:00.000Z" } as never };
+      },
+      { session: { status: "idle" }, manualClosePaused: true },
+    ],
+    [
+      "a critical failure",
+      (state) => {
+        state.criticalHealth = { twitch: { ...DEFAULT_CRITICAL_HEALTH, status: "flagged" } };
+      },
+      { session: { status: "idle" }, failing: true },
+    ],
+    [
+      "critical health that is fine",
+      (state) => {
+        state.criticalHealth = { twitch: DEFAULT_CRITICAL_HEALTH };
+      },
+      { session: { status: "idle" } },
+    ],
+    [
+      "the campaign it watches for",
+      (state) => watch(state, { campaignId: "c1", reasonCode: "eligible_campaign" }),
+      {
+        session: { status: "watching", reasonCode: "eligible_campaign" },
+        watching: { channel: "RivalsPilot", title: "Summer Drops" },
+      },
+    ],
+    [
+      "the Twitch Extension it watches for",
+      (state) => watch(state, { supplementalWatch: { id: "nopixel", tablessOnly: true } }),
+      {
+        session: { status: "watching" },
+        watching: { channel: "RivalsPilot", title: "nopixel" },
+      },
+    ],
+    [
+      "a channel of the watchlist, by username when it has no other name",
+      (state) => watch(state, { channel: { ...channel, displayName: undefined } }),
+      { session: { status: "watching" }, watching: { channel: "rivalspilot" } },
+    ],
+    [
+      "no channel once it is not watched any more",
+      (state) => watch(state, { status: "error", campaignId: "c1" }),
+      { session: { status: "error" } },
+    ],
+    [
+      "nothing of the other platform",
+      (state) => {
+        Object.assign(state.sessions.kick, { status: "watching", channel });
+        state.manualClosePause = { kick: { pausedAt: "2026-11-03T00:00:00.000Z" } as never };
+        state.criticalHealth = { kick: { ...DEFAULT_CRITICAL_HEALTH, status: "flagged" } };
+      },
+      { session: { status: "idle" } },
+    ],
+  ])("says %s", async (_name, change, expected) => {
+    expect((await farmingOf(change)).farming).toEqual(expected);
+  });
+
+  it("says nothing else of the state", async () => {
+    const { farming, text } = await farmingOf((state) => {
+      watch(state, {
+        campaignId: "c1",
+        rewardId: ACCOUNT_SECRET,
+        message: `oauth ${TWITCH_SECRET}`,
+        channel: { ...channel, broadcastId: ACCOUNT_SECRET, title: TWITCH_SECRET },
+      });
+      state.authHealth.twitch.message = TWITCH_SECRET as never;
+      state.criticalHealth = {
+        twitch: {
+          ...DEFAULT_CRITICAL_HEALTH,
+          status: "flagged",
+          records: [{ at: "2026-11-03", platform: "twitch", kind: "auth", detail: TWITCH_SECRET }],
+        },
+      };
+    });
+    expect(farming).toEqual({
+      session: { status: "watching" },
+      failing: true,
+      watching: { channel: "RivalsPilot", title: "Summer Drops" },
+    });
+    expect(text).not.toContain(ACCOUNT_SECRET);
+    expect(text).not.toContain(TWITCH_SECRET);
+  });
+
+  it("asks each of five accounts for one snapshot", async () => {
+    const ids = ["twitch", "twitch-2", "twitch-3", "kick", "kick-2"];
+    const { port, handleMessage } = await start({ accounts: ids.map((id) => ({ id })) });
+    const { json } = await send(port, { path: "/v1/accounts" });
+    expect((json as AccountsAnswer).accounts.map(({ farming }) => farming?.session.status)).toEqual(
+      ids.map(() => "idle"),
+    );
+    expect(handleMessage.mock.calls).toEqual(ids.map(() => [{ type: "getSnapshot" }]));
+  });
+
+  // The list's route over a supervisor whose engines a test can change.
+  const listOver = (
+    supervisor: ReturnType<typeof fakeSupervisor>,
+    loadSettings = async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
+  ) => {
+    const route = accountRoutes({
+      supervisor,
+      loadSettings,
+      describeCredentials: noCredentials,
+      deviceLogin: () => null,
+      settingsWritable: false,
+      serverPreferences: false,
+      notificationEnvironmentFields: {},
+    }).find(({ method, path }) => method === "GET" && path === "/v1/accounts")!;
+    return async () => ((await route.handle(undefined, {})).body as AccountsAnswer).accounts;
+  };
+  const engineWith = (handleMessage: () => Promise<unknown>) =>
+    fakeSupervisor(handleMessage, [{ id: "twitch" }]).accounts()[0]!.engine;
+  const silent = () => new Promise<never>(() => {});
+
+  it("waits 2 s in all for accounts that do not answer, and lists them without it", async () => {
+    vi.useFakeTimers();
+    try {
+      const supervisor = fakeSupervisor(
+        async () => snapshot(),
+        [
+          { id: "twitch", handleMessage: silent },
+          { id: "twitch-2" },
+          { id: "twitch-3", running: false },
+          { id: "kick", handleMessage: silent },
+        ],
+      );
+      const done = vi.fn();
+      const answer = listOver(supervisor)();
+      void answer.then(done);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalled();
+      expect(
+        (await answer).map(({ id, auth, farming }) => [id, auth.status, farming !== undefined]),
+      ).toEqual([
+        ["twitch", "unavailable", false],
+        ["twitch-2", "healthy", true],
+        ["twitch-3", "checking", false],
+        ["kick", "unavailable", false],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks an engine that hangs once, however often the list is read", async () => {
+    vi.useFakeTimers();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      let giveUp!: (error: Error) => void;
+      const hang = vi.fn<() => Promise<unknown>>(
+        () => new Promise((_resolve, reject) => (giveUp = reject)),
+      );
+      const supervisor = fakeSupervisor(hang, [{ id: "twitch" }]);
+      const list = listOver(supervisor);
+      const polls = [];
+      for (let count = 0; count < 20; count += 1) {
+        polls.push(list());
+        await vi.advanceTimersByTimeAsync(500);
+      }
+      // Each waited its own 2 s.
+      const late = vi.fn();
+      const last = list();
+      void last.then(late);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(late).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      for (const [account] of await Promise.all([...polls, last])) {
+        expect(account!.auth.status).toBe("unavailable");
+        expect(account).not.toHaveProperty("farming");
+      }
+      expect(hang).toHaveBeenCalledTimes(1);
+
+      // Nobody waits for it by now.
+      giveUp(new Error("gone"));
+      await vi.advanceTimersByTimeAsync(0);
+      hang.mockImplementation(async () => snapshot());
+      expect((await list())[0]!.farming).toEqual({ session: { status: "idle" } });
+      expect(hang).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("asks the next engine of an account whose last one hangs", async () => {
+    vi.useFakeTimers();
+    try {
+      const supervisor = fakeSupervisor(silent, [{ id: "twitch" }]);
+      const list = listOver(supervisor);
+      const waiting = list();
+      await vi.advanceTimersByTimeAsync(100);
+      supervisor.accounts()[0]!.engine = engineWith(async () => snapshot());
+      // No timer runs meanwhile.
+      const [account] = await list();
+      expect(account!.auth.status).toBe("healthy");
+      expect(account!.farming).toEqual({ session: { status: "idle" } });
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect((await waiting)[0]).not.toHaveProperty("farming");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe.each([
+    ["is replaced", () => engineWith(async () => snapshot())],
+    ["is removed", undefined],
+  ])("an account that %s while the list is built", (_name, nextEngine) => {
+    const change = (supervisor: ReturnType<typeof fakeSupervisor>) => {
+      const [entry] = supervisor.accounts().splice(0, 1);
+      // A new entry, as the supervisor gives out new ones.
+      if (nextEngine) supervisor.accounts().push({ ...entry!, engine: nextEngine() });
+    };
+
+    it("has nothing of another engine, before it is asked", async () => {
+      const own = vi.fn(async () => snapshot());
+      const supervisor = fakeSupervisor(own, [{ id: "twitch", login: "owl" }]);
+      const list = listOver(supervisor, async () => {
+        change(supervisor);
+        return toEngineSettings(DEFAULT_CLI_SETTINGS);
+      });
+      const [account] = await list();
+      expect(account).toMatchObject({ login: "owl", auth: { status: "checking" } });
+      expect(account).not.toHaveProperty("farming");
+      expect(supervisor.send).not.toHaveBeenCalled();
+    });
+
+    it("has nothing of the old one either, once it answers", async () => {
+      const supervisor = fakeSupervisor(async () => {
+        change(supervisor);
+        return snapshot();
+      }, [{ id: "twitch", login: "owl" }]);
+      const [account] = await listOver(supervisor)();
+      expect(account).toMatchObject({ login: "owl", auth: { status: "checking" } });
+      expect(account).not.toHaveProperty("farming");
+    });
   });
 });
 
@@ -915,6 +1205,12 @@ describe("accounts of their own", () => {
     const reply = await send(port, { path: "/v1/accounts" });
     expect(reply.status).toBe(200);
     const { accounts } = reply.json as AccountsAnswer;
+    expect(accounts.map(({ farming }) => farming?.session.status)).toEqual([
+      "idle",
+      undefined,
+      undefined,
+      undefined,
+    ]);
     expect(accounts.map(({ id, running, auth }) => [id, running, auth.status])).toEqual([
       ["twitch", true, "healthy"],
       ["twitch-2", false, "unavailable"],
@@ -1195,6 +1491,182 @@ describe("serveLoop", () => {
       const { platform } = await currentSettings(port, "twitch-3");
       expect(platform.twitch).toEqual(toEngineSettings(DEFAULT_CLI_SETTINGS).platform.twitch);
       await vi.waitFor(async () => expect(await storage.accountIds()).not.toContain("twitch-2"));
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("has the stand-in's engine farm in full for the first account", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
+    const authDir = join(tempDir, "auth");
+    const configPath = join(tempDir, "config.json");
+    writeFileSync(
+      configPath,
+      JSON.stringify({ accounts: { twitch: { enabled: true, watchlistChannels: ["alpha"] } } }),
+      "utf8",
+    );
+    const transport = idleTransport();
+    const observing = vi.fn(async () => undefined);
+    const observer = vi.fn(() => ({
+      platform: "twitch" as const,
+      targetKey: undefined,
+      start: observing,
+      drainEvents: () => [],
+      stop: async () => undefined,
+    }));
+    Object.assign(transport.adapters.twitch, {
+      checkChannel: async (candidate: ChannelCandidate) => ({
+        live: true,
+        categoryMatches: true,
+        candidate,
+      }),
+      createDiscoverySignalController: observer,
+    });
+    let port = 0;
+    const running = serveLoop({
+      binding: { host: "127.0.0.1", port: 0 },
+      configPath,
+      settings: loadConfig(configPath).document,
+      statePath: join(tempDir, "state.json"),
+      storage: memoryRuntimeStorage(),
+      ...accountsOn(transport),
+      readAccounts: () => farmAccounts(authDir, {}),
+      removedAt: (id) => removedAt(authDir, id),
+      logger: quiet,
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      describeCredentials: ({ id }) => accountCredentialHealth(authDir, id, {}),
+      auth: {
+        authDir,
+        identify: async () => undefined,
+        env: {},
+        fetchImpl: async () =>
+          Response.json({ client_id: TWITCH_ANDROID_CLIENT_ID, login: "owl", user_id: "1" }),
+      },
+      onListening: (address) => {
+        port = address.port;
+      },
+    });
+    try {
+      await vi.waitFor(() => expect(port).not.toBe(0));
+      await vi.waitFor(() => expect(observing).toHaveBeenCalled());
+      const off = { type: "setPlatformEnabled", platform: "twitch", enabled: false };
+      expect((await postMessage(port, off)).status).toBe(200);
+      observing.mockClear();
+
+      const address = `https://www.twitch.tv/#access_token=${TWITCH_SECRET.replaceAll("-", "")}&token_type=bearer`;
+      const added = await send(port, {
+        method: "POST",
+        path: "/v1/accounts/sign-in/twitch/browser-login",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address }),
+      });
+      expect(added.json).toMatchObject({ accountId: "twitch", outcome: "added" });
+      // A platform switched off keeps its observer away until it is switched on.
+      await vi.waitFor(() => expect(observing).toHaveBeenCalled());
+      const { platform } = await currentSettings(port);
+      expect(platform.twitch).toMatchObject({ enabled: true, watchlistChannels: ["alpha"] });
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+    }
+  });
+
+  it("adds an account with a copy of another's settings, and removes it whole", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "serve-test-"));
+    const authDir = join(tempDir, "auth");
+    const configPath = join(tempDir, "config.json");
+    const channels = (names: string[], enabled: boolean) => ({ enabled, watchlistChannels: names });
+    writeFileSync(
+      configPath,
+      JSON.stringify({ accounts: { twitch: channels(["alpha"], false) } }),
+      "utf8",
+    );
+    const user = { userId: ACCOUNT_SECRET };
+    signInAccount(authDir, "twitch", "twitch", { twitch: { authToken: TWITCH_SECRET } }, user);
+    const statePath = join(tempDir, "state.json");
+    const store = createAccountsConfigStore(configPath);
+    const { load } = store;
+    const firstReads: Record<string, EngineSettings> = {};
+    store.load = async (account) => {
+      const settings = await load(account);
+      firstReads[account.id] ??= settings;
+      return settings;
+    };
+    let port = 0;
+    const running = serveLoop({
+      binding: { host: "127.0.0.1", port: 0 },
+      configPath,
+      settingsStore: store,
+      settings: loadConfig(configPath).document,
+      statePath,
+      ...accountsOn(idleTransport()),
+      readAccounts: () => farmAccounts(authDir, {}),
+      removedAt: (id) => removedAt(authDir, id),
+      logger: quiet,
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      describeCredentials: ({ id }) => accountCredentialHealth(authDir, id, {}),
+      auth: {
+        authDir,
+        identify: async () => undefined,
+        env: {},
+        fetchImpl: async () =>
+          Response.json({ client_id: TWITCH_ANDROID_CLIENT_ID, login: "owl", user_id: "1" }),
+      },
+      onListening: (address) => {
+        port = address.port;
+      },
+    });
+    const list = async () =>
+      ((await send(port, { path: "/v1/accounts" })).json as AccountsAnswer).accounts;
+    const watchlist = async (id: string) =>
+      (await currentSettings(port, id)).platform.twitch.watchlistChannels;
+    try {
+      await vi.waitFor(() => expect(port).not.toBe(0));
+      const address = `https://www.twitch.tv/#access_token=${TWITCH_SECRET.replaceAll("-", "")}&token_type=bearer`;
+      const added = await send(port, {
+        method: "POST",
+        path: "/v1/accounts/sign-in/twitch/browser-login",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ address, options: { copySettingsFrom: "twitch" } }),
+      });
+      expect(added.json).toMatchObject({ accountId: "twitch-2", outcome: "added" });
+      await vi.waitFor(async () =>
+        expect(await list()).toMatchObject([
+          { id: "twitch", enabled: false },
+          { id: "twitch-2", enabled: true, running: true },
+          { id: "kick", placeholder: true },
+        ]),
+      );
+      expect(firstReads["twitch-2"]?.platform.twitch).toMatchObject(channels(["alpha"], true));
+
+      const add = { type: "updateIdleWatchlist", platform: "twitch", action: "add" };
+      await postMessage(port, { ...add, channel: "beta" }, {}, "twitch-2");
+      await postMessage(port, { ...add, channel: "gamma" }, {}, "twitch");
+      expect([await watchlist("twitch"), await watchlist("twitch-2")]).toEqual([
+        ["alpha", "gamma"],
+        ["alpha", "beta"],
+      ]);
+
+      const documents = join(`${statePath}.accounts`, "twitch-2");
+      await vi.waitFor(() => expect(existsSync(documents)).toBe(true));
+      // A change on its way must not bring the settings back.
+      const late = postMessage(port, { ...add, channel: "delta" }, {}, "twitch-2");
+      const removed = await send(port, { method: "DELETE", path: "/v1/accounts/twitch-2" });
+      expect(removed.json).toEqual({
+        platform: "twitch",
+        accountId: "twitch-2",
+        incomplete: false,
+      });
+      // Nothing is left when the answer comes.
+      expect(existsSync(documents)).toBe(false);
+      expect(loadConfig(configPath).document.accounts).not.toHaveProperty("twitch-2");
+      expect((await list()).map(({ id }) => id)).toEqual(["twitch", "kick"]);
+      await late;
+      await new Promise((resolveLater) => setTimeout(resolveLater, 50));
+      expect(existsSync(documents)).toBe(false);
+      expect(loadConfig(configPath).document.accounts).not.toHaveProperty("twitch-2");
+      expect(await watchlist("twitch")).toEqual(["alpha", "gamma"]);
     } finally {
       process.emit("SIGTERM");
       await running;

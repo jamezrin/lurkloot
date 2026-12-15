@@ -37,7 +37,7 @@ Package-qualified paths below are written as `packages/<package>/...` when owner
 The CLI selects its runtime backend once at startup. `packages/cli/src/runtimeStorage.ts`
 owns the factory registry and derives the valid `storage` config values from it. A backend
 provides separate `DocumentStore` instances for scheduler state, activity,
-diagnostics, UI preferences and Twitch Extension cooldowns, and a close operation. A shared
+diagnostics, UI preferences, the accounts Pause all paused and Twitch Extension cooldowns, and a close operation. A shared
 `schedulerStore` wraps the state document and normalizes it with `mergeSchedulerState`. The
 loop accepts a backend name or one complete injected store. A missing
 document reads as undefined. Other failures reach the owner, which handles validation, versioning,
@@ -987,6 +987,9 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 - **One owner per resource.** The supervisor hands each engine its account's documents and its view
   of the settings. `createEngine` builds the rest, the activity history and transport included, and the
   engine's `stop` disposes of it. Whoever opened the storage closes it, after the supervisor's `stop`.
+- **A removal can be waited for.** `remove` is for an account that was just taken off the list. It
+  resolves once the engine has stopped and the documents are deleted, and rejects when either failed.
+  An engine whose account left the list can save no settings any more, even one that will not stop.
 - **Settings go through the hub.** `send` wraps the messages that may save settings in
   `SettingsHub.write`, and the engine adopts other accounts' changes as a `saveSettings` message. An
   engine leaves the hub first when it stops, and its unanswered messages reject.
@@ -996,6 +999,29 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 
 `stopJobs` and `stop` work as on an engine, so the loop can close its host between them. `stop` ends
 every wait, such as the start offset, and stops the engines side by side.
+
+**Pause all** (`packages/cli/src/runtime/pauseAll.ts`) belongs to the loop, like the storage and the
+settings hub. It runs one request at a time, and the accounts of a request one after the other, each
+with 30 seconds of its own. It switches an account with the `setPlatformEnabled` message the header's
+switch sends. It alone writes the `pausedAccounts` document, the accounts it
+paused. Placeholders and repeated accounts are left alone. `packages/cli/tests/pauseAll.test.ts`
+guards its rules:
+
+- The memory is on the disk before the first account is paused, so neither a crash nor a power cut on
+  the way forgets one. Both storage backends sync each write of this document.
+- An account leaves the memory when it is seen on and no pause sent to it can still be saved. That ends
+  with the message itself, or once its engine has stopped, not with the wait for an answer. The hub
+  reports every account it sees on, at each load and save, so no message type or edit of the config
+  file has to be listed. That also puts the memory right after a crash, and a write that failed is
+  tried again with the next report and before the storage closes.
+- Pause all also pauses an account that an earlier Resume all may still switch on, and Resume all
+  resumes one that an earlier Pause all may still pause.
+- Manually resuming the last remembered account persists its id as `exhaustedBy`. The next Resume all
+  consumes that selection without undoing a later manual pause, even across a restart. Removing that
+  account or starting a new Pause all clears the selection. With no remaining selection, Resume all resumes
+  every signed-in account. If it names only accounts that repeat another, it resumes nothing.
+- Whether an account was switched is read from the settings when its message failed, because the save
+  may have come first.
 
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
@@ -1010,16 +1036,22 @@ keeps the request guard, body handling, dispatch and the checks of a message's s
 | --- | --- |
 | `GET /v1/health` | `controlPlane.ts` |
 | `GET /v1/accounts`, `POST /v1/accounts/:id/messages` | `accountRoutes.ts` |
-| `POST /v1/accounts/:id/logout` | `controlPlaneAuth.ts` |
-| `GET`, `POST /v1/accounts/sign-in/twitch/browser-login` | `controlPlaneAuth.ts` |
-| `POST`, `GET`, `DELETE /v1/accounts/sign-in/:platform/device-login` | `controlPlaneAuth.ts` |
-| `POST /v1/accounts/sign-in/:platform/import` | `controlPlaneAuth.ts` |
+| `POST /v1/accounts/pause-all`, `POST /v1/accounts/resume-all` | `accountRoutes.ts`, through `pauseAll.ts` |
+| `POST /v1/accounts/:id/logout`, `DELETE /v1/accounts/:id` | `controlPlaneAuth.ts` |
+| `GET`, `POST …/browser-login` | `controlPlaneAuth.ts` |
+| `POST`, `GET`, `DELETE …/device-login` | `controlPlaneAuth.ts` |
+| `POST …/import` | `controlPlaneAuth.ts` |
 | `GET`, `POST /v1/preferences` | `preferences.ts` |
 
-A sign-in route names a platform, not an account, and goes to the account of the user who signed in
-(`saveSignIn` with the target `match`, see below). `sign-in` can never be an account id. An unknown id is a
+The sign-in routes (`…`) exist below `/v1/accounts/sign-in/:platform`, to add an account (`saveSignIn` with
+the target `add`, see below), and below `/v1/accounts/:id/sign-in`, for that account's user only (the
+target `account`). `sign-in` can never be an account id. An unknown id is a
 404 `unknown_account`, and an account whose engine failed or is not there yet a 503
 `account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
+It reads one snapshot per account, all at once, and waits 2 seconds for them. An engine that still owes
+one is not asked again, and an answer counts only while its engine is the account's. `farming` has the fields
+`automationPresentation` (`packages/ui/src/automationStatus.ts`) chooses a state by, so that a client
+can give every account the same status as the status strip without fetching its snapshot.
 A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it
 (`packages/cli/tests/serve.test.ts`).
 
@@ -1088,24 +1120,29 @@ string) and maps `CliSettingsStoreError`: `unrepresentable` and `invalid` give a
 offending settings `paths`, `config_unreadable` and `config_busy` a 503 and `verification_failed` a 500, whose
 details go to the log only.
 
-Sign-in over the control plane (#978) lives in `packages/cli/src/runtime/controlPlaneAuth.ts`,
-which runs the CLI's own login modules and adds no credential path.
+Sign-in over the control plane (#978) has its routes in `packages/cli/src/runtime/controlPlaneAuth.ts`
+and what they do in `authFlows.ts` beside it, which runs the CLI's own login modules and adds no
+credential path.
 The Twitch device-code flow and the Kick TV link share one start/poll shape
 (`packages/cli/src/auth/deviceLogin.ts`: a `DeviceLoginFlow` started by `startTwitchDeviceLogin` or
 `startKickDeviceLogin`, driven by `waitForDeviceApproval`), and the `auth … device-login` commands
 and `serve` both drive that shape. The browser login's parse-validate-replace path is
-`completeTwitchBrowserLogin`, used the same way. `serve` keeps one device login per platform. A new
-start, a browser login, a logout or shutdown aborts the old flow's sleep and poll, and it releases
-the flow's resources (Kick's cycletls process). A start claims the platform's slot before it awaits
+`completeTwitchBrowserLogin`, used the same way. `serve` keeps one device login per target: an account,
+or adding one to a platform. So the sign-ins of several accounts run side by side. A new
+start, a browser login or an import for that target, a logout or removal of that account, or shutdown
+aborts the old flow's sleep and poll, and it releases the flow's resources (Kick's cycletls process). A start claims the target's slot before it awaits
 anything, so racing starts leave one flow, and whatever fails from then on settles it. A poll that
 ignores the abort, such as a hung cycletls request, is raced against the signal, so a cancel never
 waits on it. A flow aborted after approval saves nothing. A browser login is aborted by the same
 events until the moment it stores the sign-in, and then answers 409 `login_cancelled`. A refusal of
-`saveSignIn` is a 422 `login_rejected`, and a device login ends as `failed` with its message. Each login
-module checks the platform's answer where it reads it. The routes write only the auth store. Auth
+`saveSignIn` has a code per reason (`REFUSALS`), and a device login ends as `failed` with that code and its
+message. Each login module checks the platform's answer where it reads it. Besides the auth store, the
+routes write only the settings of an account they add or remove, through the store `serve` has open. Auth
 health stays the probe's: after a change, `serve` has the supervisor read the account list again, so
 a new account gets its engine, and then sends that account `tickNow`, and the probe reports the
-result. The answer waits for neither, and a failure of either is only logged.
+result. A platform's first account takes over the running engine of its stand-in. When the sign-in switched
+the platform on in the file, `serve` also sends that engine `setPlatformEnabled`, because what reacts to
+the switch runs for a message and not for a changed file (`packages/cli/tests/serve.test.ts`). The answer waits for neither, and a failure of either is only logged.
 
 The credential store is the CLI's account registry, `packages/cli/src/accountRegistry.ts`, and its file
 is `<authDir>/credentials.json`. It keeps these invariants, which
@@ -1150,7 +1187,10 @@ rules `packages/cli/tests/signIn.test.ts` guards:
 - The account is chosen when the sign-in is stored, not when the flow starts, and again under the
   registry's lock. When the accounts changed in between (`AccountsChangedError`), it chooses again.
 - `prepare` runs before an added account is stored, and `discard` undoes it when its id was not used.
-  Two sign-ins of one process never prepare the same id.
+  Two sign-ins of one process never prepare the same id. `serve` uses them for the new account's
+  settings (`packages/cli/src/newAccountSettings.ts`), so they are there before its engine first reads
+  them. If another sign-in has claimed the id, `discard` leaves its settings alone. Otherwise it restores
+  only values `prepare` changed and nobody changed since (`packages/cli/tests/newAccountSettings.test.ts`).
 - A sign-in that was refused (`SignInRefusedError`) or cancelled stores nothing. No message names a
   platform user id.
 
@@ -1186,6 +1226,14 @@ refuses an account that an `SA_*` variable supplies. When the documents cannot b
 running process writes them again, the supervisor deletes them: when it sees that the id left the
 list, or the next time it opens that store.
 
+`DELETE /v1/accounts/:id` runs the same `removeAccountEverywhere` inside `serve`. Its deletions go
+through what `serve` has open: the supervisor's `remove`, which stops the engine first, and the settings
+store's `update`. The answer waits for both, but for the engine and the documents no longer than
+`REMOVAL_WAIT_MS` or until `serve` closes. Then it says `incomplete`, and the supervisor finishes the
+deletion on its own, with no new engine for the id until then. From its start to its end a removal
+refuses sign-ins to that account, so no device login is left behind that nobody can cancel
+(`packages/cli/tests/serveAuth.test.ts`).
+
 The store is live for both `run` and `serve`. The transports read credentials through one object at
 request time, and `createCredentialRefreshingTransport` (`packages/cli/src/transport/index.ts`)
 reloads the store into that object before each adapter is built. It has to run before the adapter,
@@ -1205,7 +1253,7 @@ The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETW
 from a trusted network or carry a session cookie of the app's own sign-in; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
 never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and
-`GET /v1/accounts` is assembled from named fields of the registry's account, the snapshot's auth health
+`GET /v1/accounts` is assembled from named fields of the registry's account, the snapshot's auth health, what it is farming
 and the credential store's presence reading, never by spreading objects. It names a user by login, never
 by the platform's user id. A `getSnapshot` answer is the popup's full snapshot, that user id included.
 Other messages that answer with a snapshot, such as `saveSettings`, give that same snapshot behind the
@@ -1449,7 +1497,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   the fragment.
 - **Data.** `config.json` lives in the OS's app-data folder for the bundle identifier
   `name.jamezrin.lurkloot`. Beside it, serve keeps `auth/` and either the JSON documents (including
-  `state.json.accounts/` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier
+  `state.json.accounts/`, `state.json.paused-accounts.json` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier
   fixes that path, so it must never change (#1028 updates keep it).
 - **Window and tray.** Closing the window hides it and farming continues; the tray has Open and
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
