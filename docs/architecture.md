@@ -1189,8 +1189,8 @@ rules `packages/cli/tests/signIn.test.ts` guards:
 - `prepare` runs before an added account is stored, and `discard` undoes it when its id was not used.
   Two sign-ins of one process never prepare the same id. `serve` uses them for the new account's
   settings (`packages/cli/src/newAccountSettings.ts`), so they are there before its engine first reads
-  them. Another process may have taken the id by the time of the `discard`, so it takes back only the
-  values `prepare` changed and nobody changed since (`packages/cli/tests/newAccountSettings.test.ts`).
+  them. If another sign-in has claimed the id, `discard` leaves its settings alone. Otherwise it restores
+  only values `prepare` changed and nobody changed since (`packages/cli/tests/newAccountSettings.test.ts`).
 - A sign-in that was refused (`SignInRefusedError`) or cancelled stores nothing. No message names a
   platform user id.
 
