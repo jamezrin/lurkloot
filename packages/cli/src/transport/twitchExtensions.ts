@@ -5,7 +5,7 @@ import {
 } from "@lurkloot/core/extensions/host/session";
 import { createTwitchExtensionSessionSource } from "@lurkloot/core/extensions/host/transport";
 import { CURRENT_USER_LOGIN_QUERY } from "@lurkloot/core/twitch";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import { TWITCH_WEB_CLIENT_ID, twitchClientIdentity } from "../twitch";
 
 export interface TwitchExtensionAccess {

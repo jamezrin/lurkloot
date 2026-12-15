@@ -2,11 +2,13 @@ import type { Platform, PlatformAuthReasonCode, PlatformAuthStatus } from "./mod
 import type { NotificationChannelId } from "./notificationChannels";
 
 // What a client of `lurkloot serve` sees on the wire under /v1 (#975, #978):
-// the answers the CLI serializes (packages/cli/src/runtime/controlPlane.ts and
-// controlPlaneAuth.ts) and the app UI reads (packages/app-ui/src/auth.ts).
+// the answers the CLI serializes (controlPlane.ts, accountRoutes.ts and
+// controlPlaneAuth.ts in packages/cli/src/runtime/) and the app UI reads
+// (packages/app-ui/src/auth.ts and accountRouting.ts).
 // Types only. Request handling and the sign-in flows stay in the CLI; fetch and
-// browser storage stay in the app UI. No answer carries a token, a cookie or an
-// account id. `POST /v1/session/messages` takes a RuntimeMessage (messages.ts).
+// browser storage stay in the app UI. No answer carries a token or a cookie, nor
+// the platform's id of the signed-in user, except for what a getSnapshot result
+// holds. `POST /v1/accounts/:id/messages` takes a RuntimeMessage (messages.ts).
 
 export type ControlPlaneErrorCode =
   | "forbidden_client"
@@ -20,6 +22,9 @@ export type ControlPlaneErrorCode =
   | "invalid_json"
   | "invalid_message"
   | "unsupported_message"
+  | "unknown_account"
+  // The account exists, but its engine could not start or is not there yet.
+  | "account_unavailable"
   | "settings_read_only"
   | "settings_unrepresentable"
   | "settings_invalid"
@@ -62,7 +67,7 @@ export interface ControlPlaneErrorBody {
   };
 }
 
-/** The answer to `POST /v1/session/messages`. */
+/** The answer to `POST /v1/accounts/:id/messages`. */
 export interface MessageAnswer<T> {
   result: T;
 }
@@ -91,20 +96,27 @@ export interface PlatformAuthHealthView {
   };
 }
 
-export interface SessionPlatformView {
+export interface AccountView {
+  // Lurkloot's own id, such as `twitch` or `twitch-2`.
+  id: string;
+  platform: Platform;
+  // The username, once known. It is never the platform's user id.
+  login?: string;
   enabled: boolean;
+  // False while its engine could not start, or is not there yet.
+  running: boolean;
   auth: PlatformAuthHealthView;
 }
 
-/** The answer to `GET /v1/session`. */
-export interface SessionView {
-  serverPreferences?: boolean;
-  id: string;
+/** The answer to `GET /v1/accounts`. */
+export interface AccountsAnswer {
   version: string;
-  platforms: Record<Platform, SessionPlatformView>;
+  serverPreferences?: boolean;
   // Per notification channel (#1214), the fields serve's environment sets, such
   // as LURKLOOT_DISCORD_WEBHOOK_URL: read-only in the app. Never a value.
   notificationChannels: Record<NotificationChannelId, { environmentFields: string[] }>;
+  accounts: AccountView[];
+  deviceLogins: Record<Platform, DeviceLoginView | null>;
 }
 
 export type DeviceLoginStatus =
@@ -126,23 +138,13 @@ export interface DeviceLoginView {
   error?: { message: string };
 }
 
-export interface PlatformAuthView {
-  auth: PlatformAuthHealthView;
-  deviceLogin: DeviceLoginView | null;
-}
-
-/** The answer to `GET /v1/session/auth`. */
-export interface SessionAuthAnswer {
-  platforms: Record<Platform, PlatformAuthView>;
-}
-
-/** The answer to the `/v1/session/auth/:platform/device-login` routes. Starting
+/** The answer to the `/v1/accounts/sign-in/:platform/device-login` routes. Starting
  * one always answers with a login; reading or cancelling may find none. */
 export interface DeviceLoginAnswer<Login extends DeviceLoginView | null = DeviceLoginView | null> {
   deviceLogin: Login;
 }
 
-/** The answer to `GET /v1/session/auth/twitch/browser-login`. */
+/** The answer to `GET /v1/accounts/sign-in/twitch/browser-login`. */
 export interface BrowserLoginLink {
   platform: "twitch";
   authorizeUrl: string;
@@ -151,17 +153,17 @@ export interface BrowserLoginLink {
 
 interface CredentialChange {
   platform: Platform;
-  // An SA_* environment variable still supplies this platform's credential,
+  // An SA_* environment variable still supplies this account's credential,
   // so the engine keeps using it whatever the store holds.
   environmentOverride: boolean;
 }
 
-/** The answer to `POST /v1/session/auth/twitch/browser-login`. */
+/** The answer to `POST /v1/accounts/sign-in/twitch/browser-login`. */
 export interface BrowserLoginAnswer extends CredentialChange {
   login?: string;
 }
 
-/** The answer to `POST /v1/session/auth/:platform/logout`. */
+/** The answer to `POST /v1/accounts/:id/logout`. */
 export interface LogoutAnswer extends CredentialChange {
   forgotten: boolean;
 }

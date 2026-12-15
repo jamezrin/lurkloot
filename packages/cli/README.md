@@ -33,6 +33,17 @@ The server leaves per-browser preferences untouched and does not import them.
 Use one running CLI or desktop instance per state path and preferences file. Multiple browsers
 can connect to that instance. Separate writers can overwrite each other's changes.
 
+Each account keeps its own state, activity history, diagnostics and cooldowns. With JSON
+they are in `<state file>.accounts/<id>/` (`state.json.accounts/twitch/` by default); with
+SQLite they are separate documents in the same database. The first time an account runs, it
+gets a copy of what the previous version stored for its platform. The previous version's
+files (`state.json` and the files beside it, or its SQLite documents) are only read, never
+changed or deleted, so an older version still finds them. If one of them is damaged, or an
+old history cannot be read, the account starts without it and the log names the file. An old
+state that cannot be read stops the account, and it is tried again every minute.
+`auth remove <id>` deletes an account's folder or documents, and not the previous version's
+files.
+
 Switching backends leaves the old data in place. Each backend resumes its own history.
 The JSON file descriptions below apply to the default backend.
 
@@ -318,9 +329,10 @@ captures. `allowTakeovers` opts in to eligible takeover actions. Alienware Arena
 reports the Arena points (ARP) earned today against the daily cap; link your
 Twitch account on alienwarearena.com and share your Twitch identity with the
 Arena Rewards Tracker first. After the cap it waits until the next UTC day. The CLI logs
-confirmed rewards and saves completion and cooldown deadlines to
-`twitch-extension-lane.json` beside `state.json`, keyed to the Twitch login.
-A custom `--state` file gets its own companion file. Lane memory contains no credentials.
+confirmed rewards and saves completion and cooldown deadlines to `lane.json` in the
+account's folder, `<state file>.accounts/<id>/` (see [Runtime storage](#runtime-storage)),
+keyed to the Twitch login. The first run of the account copies the previous version's
+`twitch-extension-lane.json` beside the state file. Lane memory contains no credentials.
 
 Every provider uses the Client-ID of the sign-in on file, on either CLI
 transport. Some providers require you to share your Twitch identity with
@@ -351,7 +363,7 @@ these notifications remain unverified for CLI sign-ins. See
 | `http` | ✅ plain Node fetch | ⚠️ Cloudflare WAF may refuse it (403) | Lightest; Twitch-only in practice. |
 | `impersonate` | ✅ | ✅ **impit Chrome 124 TLS/HTTP-2** | Recommended default. Reaches both with no browser. Names the default library, impit today. |
 | `impit` | ✅ | ✅ **impit Chrome 124 TLS/HTTP-2** | impit by name, in process (a native add-on). |
-| `cycletls` | ✅ | ✅ **cycletls Chrome 124 JA3/HTTP-2** | The previous default, kept as a fallback. Runs CycleTLS's Go binary as a separate process, one per CLI, ended when the CLI exits. |
+| `cycletls` | ✅ | ✅ **cycletls Chrome 124 JA3/HTTP-2** | The previous default, kept as a fallback. Runs CycleTLS's Go binary as a separate process, one per account, ended when the CLI exits. |
 
 New Twitch device logins use the **SMARTBOX (Smart TV) client**. Previously
 issued Android tokens retain their recorded client ID. Twitch may hide its
@@ -385,8 +397,8 @@ handshake.
 
 ## Auth
 
-Credentials live in `<authDir>/credentials.json`. The `auth` sub-commands write
-the store; `auth status` reports what is present.
+`<authDir>/credentials.json` lists your accounts and holds their credentials. The
+`auth` sub-commands write it; `auth status` lists what is there.
 
 ```bash
 pnpm cli auth twitch browser-login   # Twitch sign-in in a browser, full campaign list
@@ -395,7 +407,99 @@ pnpm cli auth kick device-login      # Kick smart-TV link flow, no browser
 pnpm cli auth import creds.json      # import an extension export ("-" = stdin)
 pnpm cli auth kick logout            # forget stored credentials for a platform
 pnpm cli auth status
+pnpm cli auth remove twitch-2        # remove an account and its stored data
 ```
+
+`auth status` prints one entry per account:
+
+```json
+{
+  "authDir": "/data/auth",
+  "accounts": [
+    {
+      "id": "twitch",
+      "platform": "twitch",
+      "login": "nightowl",
+      "credentials": { "authToken": true, "deviceId": false, "kasadaSessionCookie": false },
+      "source": "stored",
+      "status": "checking"
+    }
+  ]
+}
+```
+
+- `id` is Lurkloot's own name for the account: `twitch` and `kick` for the first
+  on each platform. An id is never reused for another account.
+- `platform` is `twitch` or `kick`.
+- `login` is the username. It is left out when it is not known yet, and when an
+  `SA_*` variable signs the account in.
+- `credentials` says which values are present, never the values. A Kick account
+  has only `sessionToken`.
+- `source` is `stored`, `environment` (an `SA_*` variable) or `none`.
+- `status` is `checking` when there is a credential, which only `run` and
+  `serve` verify, and otherwise `missing_credentials`, with a `reasonCode` saying why.
+
+- `idle` is `true` for an account that is not farmed, and is left out otherwise.
+
+Lurkloot farms one account per platform, the first in this list. If an `SA_*` variable
+supplies `twitch` while `twitch-2` is stored, `twitch` is farmed and `twitch-2` is idle:
+its sign-in and data stay, and `run`, `serve` and `discover` log which account they
+leave out.
+
+An account that was signed out stays in the list. With no accounts the list is
+empty. If the file cannot be read, the command names it and exits with code 1.
+
+`auth remove <id>` signs the account out and deletes the data stored for it (see
+[Runtime storage](#runtime-storage)). It leaves your settings in `config.json` as they
+are, and refuses an account that an `SA_*` variable supplies. An unknown id exits with
+code 1 and lists the ids there are.
+
+The previous version's files are left as they are. They may still have the history and
+the platform user id of `twitch` or `kick`, so the command names those it finds. Delete them
+yourself if you do not need them.
+
+### The credentials file
+
+`credentials.json` is readable by its owner only (mode `0600`):
+
+```jsonc
+{
+  "version": 2,
+  "issued": { "twitch": 1, "kick": 1 }, // the highest id number given out
+  "removed": {},                         // ids that must not be given out again
+  "accounts": [
+    {
+      "id": "twitch",
+      "platform": "twitch",
+      "login": "nightowl",
+      "userId": "1234567",
+      "signedInAt": "2026-12-13T10:00:00.000Z",
+      "credentials": { "authToken": "…", "clientId": "…" }
+    }
+  ]
+}
+```
+
+A file from an earlier version still works. The first change rewrites it in this
+form, without a backup, because it holds secrets. An earlier version cannot read
+the new form, so going back needs signing in again.
+
+Every write replaces the file with a new one, which a single file mounted into a
+container cannot survive: mount the folder that holds it, not the file. A file that
+is damaged, or from a newer version, is never overwritten. `run`, `serve` and
+`discover` stop at startup and name it, and sign-in commands and routes refuse
+without changing it. Fix or restore the file, or move it away to sign in again. An
+empty file counts as no accounts. If the file breaks while Lurkloot runs, farming goes
+on with the sign-ins it had.
+
+You can run `auth` commands while `run` or `serve` is running. For a moment each change
+keeps a folder named `credentials.json.lock` beside the file, so that two processes never
+undo each other's changes. One left by a crash is cleared after ten seconds. If a
+command says that the lock is in the way, try again.
+
+### Signing in
+
+Signing in replaces everything stored for that account.
 
 - **`auth twitch browser-login`** is the recommended Twitch login. It prints a
   Twitch sign-in link. Open it in any browser and sign in; Twitch then sends you
@@ -431,7 +535,7 @@ pnpm cli auth status
 
 Env-var overrides (useful for Docker secrets) take precedence over the store:
 `SA_TWITCH_AUTH_TOKEN`, `SA_TWITCH_DEVICE_ID`, `SA_TWITCH_CLIENT_ID`,
-`SA_KICK_SESSION_TOKEN`. The rotating Kasada cookie is loaded only from the
+`SA_KICK_SESSION_TOKEN`. They apply to the accounts `twitch` and `kick` only. The rotating Kasada cookie is loaded only from the
 private auth store, so a stale environment value cannot override a refresh.
 
 ### Twitch push (Hermes)
@@ -491,7 +595,7 @@ Hermes socket to close. The socket is dropped if the peer takes more than
 - `auth kick device-login` — Kick smart-TV link flow (no browser).
 - `auth <platform> logout` — forget the stored `twitch` / `kick` credentials (an
   `SA_*` env override, if set, still applies — it warns when that's the case).
-- `auth status` — report which credentials are present.
+- `auth status` — list each account with its username and which credentials it has.
 
 The CLI is built on [yargs](https://yargs.js.org): every command and subcommand
 has `--help`, unknown flags/subcommands are rejected, and `--config` / `--log`
@@ -558,8 +662,18 @@ server. On SIGINT/SIGTERM the server closes first, then the loop shuts down as
 | Endpoint | Answer |
 | --- | --- |
 | `GET /v1/health` | `{ "status": "ok" }`, for liveness checks. |
-| `GET /v1/session` | `{ id, version, platforms }`. `id` is `"default"` (one process serves one account; the id exists so more can follow). Each platform has `enabled` and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. Never a token, cookie or account id. |
-| `POST /v1/session/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
+| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. Never a token, cookie or platform user id. |
+| `POST /v1/accounts/:id/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
+
+Each account is farmed by its own engine, and a message goes to the engine of the account in
+the path. An engine answers for its own platform: it shows the other one switched off, and a
+message that names the other platform is a 400 `invalid_message`. An unknown id is a 404
+`unknown_account`; an account whose engine failed or has not started yet is a 503
+`account_unavailable`.
+
+The `/v1/session` routes of earlier versions are gone, and `/v1/accounts` replaces them. A
+client that used one now asks `GET /v1/accounts` for the account ids, then posts to
+`/v1/accounts/<id>/messages`.
 
 ### Signing in over the control plane
 
@@ -569,13 +683,12 @@ credential.
 
 | Endpoint | Answer |
 | --- | --- |
-| `GET /v1/session/auth` | `{ platforms: { twitch, kick } }`. Each has `auth` (the same masked view as `GET /v1/session`) and `deviceLogin`, the platform's current or last device login, or `null`. |
-| `GET /v1/session/auth/twitch/browser-login` | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
-| `POST /v1/session/auth/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then replaces the stored Twitch login with it. Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
-| `POST /v1/session/auth/{twitch,kick}/device-login` | Starts the Twitch device-code flow or the Kick TV link, and cancels one already in flight for that platform. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
-| `GET /v1/session/auth/{twitch,kick}/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved`, `expired`, `failed` (with `error.message`) or `cancelled`. Only `approved` writes the store. |
-| `DELETE /v1/session/auth/{twitch,kick}/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
-| `POST /v1/session/auth/{twitch,kick}/logout` | Forgets the platform's stored credentials, as `auth <platform> logout` does, and cancels its device login. Answers `{ platform, forgotten, environmentOverride }`. |
+| `GET /v1/accounts/sign-in/twitch/browser-login` | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
+| `POST /v1/accounts/sign-in/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then replaces the stored Twitch login with it. Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
+| `POST /v1/accounts/sign-in/{twitch,kick}/device-login` | Starts the Twitch device-code flow or the Kick TV link, and cancels one already in flight for that platform. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
+| `GET /v1/accounts/sign-in/{twitch,kick}/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved`, `expired`, `failed` (with `error.message`) or `cancelled`. Only `approved` writes the store. |
+| `DELETE /v1/accounts/sign-in/{twitch,kick}/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
+| `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its platform's device login. Answers `{ platform, forgotten, environmentOverride }`. |
 
 Every POST needs `Content-Type: application/json`; an empty body counts as
 `{}`. `environmentOverride: true` means an `SA_*` variable still supplies the
@@ -594,6 +707,7 @@ were. Sign-in errors use these codes:
 | 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`. |
 | 409 | `login_cancelled` | The device login was replaced or cancelled while it was starting. |
 | 422 | `login_rejected` | Twitch rejected the token, or it was not issued to the sign-in link's client. |
+| 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. Logout answers this too, and a device login ends as `failed`. |
 | 502 | `upstream_unavailable` | Twitch or Kick could not be reached to start a flow or check a token. |
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
@@ -689,13 +803,13 @@ also carries `paths`, the dotted settings paths it is about (for example
 ```bash
 # local
 lurkloot serve
-curl -s http://127.0.0.1:8420/v1/session
+curl -s http://127.0.0.1:8420/v1/accounts
 curl -s -H 'content-type: application/json' -d '{"type":"getSnapshot"}' \
-  http://127.0.0.1:8420/v1/session/messages
+  http://127.0.0.1:8420/v1/accounts/twitch/messages
 # stop farming Kick; saved to config.json
 curl -s -H 'content-type: application/json' \
   -d '{"type":"setPlatformEnabled","platform":"kick","enabled":false}' \
-  http://127.0.0.1:8420/v1/session/messages
+  http://127.0.0.1:8420/v1/accounts/kick/messages
 
 # reachable from other machines: a token is required
 LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" lurkloot serve --host 0.0.0.0
@@ -832,18 +946,21 @@ never written to `config.json`, and makes the field read-only in the app
 The farming engine reports typed activity and diagnostic batches directly to
 the CLI. The CLI preserves their causal order, formats activity records into
 human-readable lines, and passes diagnostic messages through unchanged. Lines
-go to stderr and are filtered only by `--log`; `state.json` contains scheduler
-state. Use Docker logs, systemd/journald, Loki, or another external collector
-when long-term retention is needed. Loading and saving an old
+go to stderr and are filtered only by `--log`; each account's `state.json` in its
+folder contains scheduler state. A line from an account's engine names the account
+in its bracket, as `[twitch-2]` or `[twitch-2/run]`, never its username. Use Docker
+logs, systemd/journald, Loki, or another external collector when long-term
+retention is needed. Loading and saving an old
 state file also removes any legacy embedded `events` field.
 
 ### Activity history
 
 `run` and `serve` also keep the activity the extension's Activity view shows
 (claims, farming starts and stops, interruptions, obtained rewards and each
-farming session's point and reward totals) in `state.json.activity.json`, beside
-`state.json` in the data directory. The CLI appends `.activity.json` to the
-full state filename, including when you set `--state`. History keeps up to 2,000
+farming session's point and reward totals) for each account, in `activity.json` in
+the account's folder, `<state file>.accounts/<id>/` (with SQLite, a document in the
+database). A new account starts from a copy of the previous version's
+`state.json.activity.json`, which stays where it is. History keeps up to 2,000
 events from the last 30 days and up to 200 session summaries per platform,
 including open sessions and ones that ended in the last 30 days.
 The app localizes the structured records. Activity snapshots contain structured
@@ -892,13 +1009,18 @@ uses a custom state file. For Docker without Compose, replace
 Attach the resulting text file under **Additional context** in your bug report.
 Omit `--out` (or pass `--out -`) for stdout. A file specified with `--out` must be new.
 
+The command writes one report per account, each after a line `Account: <id>`. Pass
+`--account <id>` for one account; an unknown id exits with code 1 and lists the ids. An
+account that is not farmed says `(idle)` after its id. With
+`--out`, one file holds all the reports. With no accounts it prints a "No accounts" note.
+
 The command works while farming or after shutdown. It reads the local config,
-last saved scheduler state, and up to 500 recent engine diagnostics from the
-saved sidecar. The report identifies its source and includes the sidecar's last
+each account's last saved scheduler state, and up to 500 recent engine diagnostics from
+its saved sidecar (`<state file>.accounts/<id>/diagnostics.json`, or the SQLite
+document). For an account that has not run yet, it reads the previous version's
+files instead. The report identifies its source and includes the sidecar's last
 write time when available. The loop keeps diagnostics across restarts regardless
-of `--log`. It writes a private atomic snapshot beside the state file
-(the full state filename with `.diagnostics.json` appended, so
-`state.json.diagnostics.json` by default) at most once every five seconds
+of `--log`. It writes a private atomic snapshot per account at most once every five seconds
 during farming. It publishes pending rows when the interval ends, even if
 no new diagnostics arrive. Clean shutdown flushes any remaining rows.
 Missing, unreadable or oversized history yields a report with no events.
@@ -909,11 +1031,22 @@ Run one farming process per state file.
 The report includes Lurkloot and runtime versions, selected farming settings,
 auth health codes, session status and recent English diagnostic lines for both
 platforms. Credential values are used only to redact text. Raw settings,
-account IDs, headers, credential fields and diagnostic metadata are excluded.
+platform user IDs, headers, credential fields and diagnostic metadata are excluded.
+Usernames and platform user IDs of every account are replaced by the account ids (whole
+words, any case).
 
-For a live, platform-scoped export, post
+Check the report before you share it. The redaction has limits:
+
+- A name that is percent-encoded, as in a URL, is not removed.
+- A name that nothing stores any more is not removed: a former user of an account, or an
+  account that an `SA_*` variable signed in and that is no longer healthy.
+- If `credentials.json` cannot be read, a warning says that names may remain, and that the
+  report may include an account that was removed.
+
+For a live export of one account, post
 `{"type":"exportDiagnostics","platform":"twitch"}` (or `"kick"`) to
-`/v1/session/messages` on `serve` using its usual authentication. The response's
+`/v1/accounts/<id>/messages` on `serve` using its usual authentication. It has the same
+redaction, so check it too. The response's
 `result.report` is the attachable text and `result.events` contains the redacted
 diagnostic rows for that platform plus unscoped diagnostics.
 
@@ -954,3 +1087,5 @@ browser) and `auth twitch device-login` / `auth kick device-login` all work
 inside the container, or run them on any host and mount the resulting
 `auth/` dir in. An updated extension export can also supply Twitch and Kick
 credentials through `auth import`; Kick alone can use `SA_KICK_SESSION_TOKEN`.
+Mount the folder that holds `credentials.json`, not the file itself: every write
+replaces the file, which a single-file mount cannot survive.

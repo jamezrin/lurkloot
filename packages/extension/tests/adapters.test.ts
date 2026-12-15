@@ -2281,7 +2281,7 @@ describe("TwitchAdapter", () => {
     const ensureIntegrity = vi.fn(async () => true);
     const fetcher = jsonFetcher((_url, init) => {
       expect(operation(init)).toBe("CurrentUser");
-      expect(requestBody(init).query).toContain("currentUser { id }");
+      expect(requestBody(init).query).toContain("query CurrentUser { currentUser { id login } }");
       return { data: { currentUser: { id: "private-user-id" } } };
     });
 
@@ -2301,6 +2301,61 @@ describe("TwitchAdapter", () => {
       checkedAt: expect.any(String),
       message: { key: "authHealthy" },
       accountId: "78020132",
+    });
+  });
+
+  it("reports the signed-in username on a healthy probe", async () => {
+    const fetcher = jsonFetcher(() => ({ data: { currentUser: { id: "42", login: "nightowl" } } }));
+
+    await expect(twitchAdapter(fetcher).checkAuthHealth()).resolves.toMatchObject({
+      status: "healthy",
+      accountId: "42",
+      login: "nightowl",
+    });
+  });
+
+  it.each(["", "two words", "a".repeat(65), 42])(
+    "leaves an unusable Twitch username out of the health: %j",
+    async (login) => {
+      const fetcher = jsonFetcher(() => ({ data: { currentUser: { id: "42", login } } }));
+
+      const health = await twitchAdapter(fetcher).checkAuthHealth();
+
+      expect(health).toMatchObject({ status: "healthy", accountId: "42" });
+      expect(health).not.toHaveProperty("login");
+    },
+  );
+
+  it.each([
+    [
+      { id: 7, username: "NightOwl", slug: "nightowl" },
+      { accountId: "7", login: "NightOwl" },
+    ],
+    [{ user: { id: "7", username: "NightOwl" } }, { accountId: "7", login: "NightOwl" }],
+    [{ slug: "nightowl" }, { login: "nightowl" }],
+    [
+      { id: 7, username: "two words", slug: "nightowl" },
+      { accountId: "7", login: "nightowl" },
+    ],
+    [{ id: 7 }, { accountId: "7" }],
+  ])("reports the signed-in Kick account from %j", async (response, identity) => {
+    const fetcher = jsonFetcher(() => response);
+
+    await expect(kickAdapter(fetcher).checkAuthHealth()).resolves.toEqual({
+      status: "healthy",
+      checkedAt: expect.any(String),
+      ...identity,
+    });
+  });
+
+  it("keeps an anonymous Kick identity answer unavailable", async () => {
+    const fetcher = jsonFetcher(() => ({}));
+
+    await expect(kickAdapter(fetcher).checkAuthHealth()).resolves.toEqual({
+      status: "unavailable",
+      checkedAt: expect.any(String),
+      reasonCode: "platform_unavailable",
+      message: { key: "authPlatformUnavailable" },
     });
   });
 

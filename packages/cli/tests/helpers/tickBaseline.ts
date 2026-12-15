@@ -1,4 +1,4 @@
-import { testStorage } from "./fakeFarming";
+import { accountFile, accountsOn, loopStorage } from "./fakeFarming";
 import { join } from "node:path";
 import { vi } from "vitest";
 import { resolveCompatibility } from "@lurkloot/core";
@@ -286,21 +286,24 @@ export async function runCliBaselineCell(
   await runLoop({
     settings,
     statePath,
-    transport,
+    ...accountsOn(transport, [platform]),
     logger: silentLogger,
     once: true,
-    storage: testStorage({
-      state: {
-        load: async () => {
-          stateLoads += 1;
-          return loadState(statePath);
-        },
-        save: async (state) => {
-          stateSaves += 1;
-          await saveState(statePath, state);
+    storage: loopStorage(
+      {
+        state: {
+          load: async () => {
+            stateLoads += 1;
+            return loadState(statePath);
+          },
+          save: async (state) => {
+            stateSaves += 1;
+            await saveState(statePath, state);
+          },
         },
       },
-    }),
+      platform,
+    ),
   });
   const finalState = await loadState(statePath);
 
@@ -540,7 +543,7 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
   const running = runLoop({
     settings,
     statePath,
-    transport,
+    ...accountsOn(transport, [platform]),
     logger,
     checkCredentialAvailability: async () => ({ status: "available" }),
   });
@@ -559,9 +562,9 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
     await vi.waitFor(() => {
       // The two tick jobs, the heartbeat job and the one-minute account-progress,
       // Watchlist status and watch-streak jobs, plus (since #590) the one-minute
-      // channel-points job while Twitch is enabled. One additional timer can
-      // flush the diagnostics sidecar.
-      const expectedTimers = platform === "twitch" ? 7 : 6;
+      // channel-points job while Twitch is enabled, and the supervisor's look at
+      // the account list. One additional timer can flush the diagnostics sidecar.
+      const expectedTimers = platform === "twitch" ? 8 : 7;
       const pendingTimers = vi.getTimerCount();
       if (pendingTimers < expectedTimers || pendingTimers > expectedTimers + 1) {
         throw new Error(
@@ -592,7 +595,7 @@ async function runCliHeartbeatOverlapCell(directory: string, platform: Platform)
       "discoveryProgressed",
       "heartbeatFinished",
     );
-    const finalState = await loadState(statePath);
+    const finalState = await loadState(accountFile(statePath, platform, "state"));
     result = {
       host: "cli",
       platform,

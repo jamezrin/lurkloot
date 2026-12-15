@@ -64,10 +64,28 @@ See what is signed in:
 lurkloot auth status
 ```
 
+It lists each account with its id (`twitch` and `kick`), its platform and its username. It also shows which sign-in values are stored, where the sign-in comes from (`stored`, or `environment` for the variables below) and a status. The username is missing if Lurkloot has not learned it yet, or if a variable below signs the account in.
+
 Sign out of Twitch (use `kick` instead of `twitch` for Kick):
 
 ```bash
 lurkloot auth twitch logout
 ```
 
-If you set `SA_TWITCH_AUTH_TOKEN` or `SA_KICK_SESSION_TOKEN` as environment variables, those win over whatever is stored. Remove them to use a sign-in made here.
+To drop an account together with the progress and history stored for it, use its id from `auth status`:
+
+```bash
+lurkloot auth remove twitch
+```
+
+Your settings are kept. It refuses an account that an environment variable below signs in.
+
+If you used an older version of the CLI, the files it left in the data folder are not deleted. They can still hold this account's history and user id. The command names the ones it finds, and you can delete them yourself.
+
+If you set `SA_TWITCH_AUTH_TOKEN` or `SA_KICK_SESSION_TOKEN` as environment variables, those win over whatever is stored. Remove them to use a sign-in made here. Lurkloot farms one account on each platform, so a stored account that gives way to a variable is marked `idle` in `auth status`.
+
+## If the sign-in file is damaged
+
+The sign-ins are kept in `credentials.json` in the CLI's data folder. If Lurkloot cannot read that file, `run` and `serve` stop when they start and name it, and signing in is refused. Lurkloot never writes over a file it cannot read. Restore the file from a copy, or move it away and sign in again.
+
+An older version of the CLI cannot read the file this version writes. If you go back to an older version, sign in again.

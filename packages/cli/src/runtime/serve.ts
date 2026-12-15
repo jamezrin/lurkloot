@@ -1,32 +1,19 @@
 import { Socket } from "node:net";
 import type { Readable } from "node:stream";
-import type { DiagnosticRecord } from "@lurkloot/shared/diagnostics";
-import { exportCliDiagnostics } from "./diagnostics";
-import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
-import type { EngineSettings, Platform } from "@lurkloot/shared/models";
-import type { LocalCredentialHealth } from "../authStore";
-import { createCliSettingsStore } from "../settingsStore";
-import { CLI_VERSION } from "../version";
 import { errorMessage } from "@lurkloot/shared/errors";
-import {
-  createActivityMessageHandler,
-  type ActivityHistoryRepository,
-} from "@lurkloot/shared/activityHistory";
-import {
-  buildSessionView,
-  type NotificationEnvironmentFields,
-  isActivityHistoryMessage,
-  startControlPlane,
-  type ControlPlane,
-  type ServeBinding,
-} from "./controlPlane";
-import type { DocumentStore } from "../runtimeStorage";
-import { preferenceRoutes } from "./preferences";
-import { defaultAppRoot } from "./appAssets";
-import { createAuthFlows, createAuthRoutes, type AuthFlowsOptions } from "./controlPlaneAuth";
-import { createWebLogin } from "./webLogin";
-import { runLoop, type FarmingController, type FarmingHost, type RunOptions } from "./run";
+import type { Account, LocalCredentialHealth } from "../accountRegistry";
 import { environmentManagedFields } from "../notificationEnv";
+import type { DocumentStore } from "../runtimeStorage";
+import { toEngineSettings } from "../settings";
+import { createCliSettingsStore } from "../settingsStore";
+import { accountRoutes, type AccountRoutesOptions } from "./accountRoutes";
+import { defaultAppRoot } from "./appAssets";
+import { startControlPlane, type ControlPlane, type ServeBinding } from "./controlPlane";
+import { createAuthFlows, createAuthRoutes, type AuthFlowsOptions } from "./controlPlaneAuth";
+import { preferenceRoutes } from "./preferences";
+import { runLoop, type FarmingHost, type RunOptions } from "./run";
+import type { Supervisor } from "./supervisor";
+import { createWebLogin } from "./webLogin";
 
 export interface ServeOptions extends Omit<RunOptions, "once" | "startHost"> {
   binding: ServeBinding;
@@ -34,7 +21,9 @@ export interface ServeOptions extends Omit<RunOptions, "once" | "startHost"> {
   serverPreferences?: boolean;
   // The network-free credential reading `auth status` reports. Presence and
   // source only; never a credential value.
-  describeCredentials: () => Record<Platform, LocalCredentialHealth>;
+  describeCredentials: (account: Account) => LocalCredentialHealth;
+  // See AccountRoutesOptions.
+  registryAccounts?: () => readonly Account[];
   // Called with the bound address once the control plane listens (port 0 in tests).
   onListening?: (address: { host: string; port: number }) => void;
   // Enables the sign-in routes (controlPlaneAuth.ts) against this auth store.
@@ -87,87 +76,67 @@ function watchStreamEnd(stream: NodeJS.ReadableStream, onEnd: () => void): () =>
   };
 }
 
-// The control plane for one controller: messages go to handleMessage, and the
-// session view is built from the snapshot and the local credential reading.
-export async function startControllerControlPlane(
-  controller: Pick<FarmingController, "handleMessage">,
+// The control plane for the accounts of a supervisor: accountRoutes.ts lists
+// them and takes their messages, controlPlaneAuth.ts signs them in and out.
+export async function startAccountControlPlane(
+  supervisor: Pick<Supervisor, "accounts" | "send" | "reconcile">,
   options: Pick<
     ServeOptions,
     | "binding"
     | "describeCredentials"
+    | "registryAccounts"
     | "logger"
     | "onListening"
     | "auth"
     | "appRoot"
     | "readyOutput"
-  > & {
-    preferences?: DocumentStore;
-    settingsWritable?: boolean;
-    // The notification channel fields the environment sets, by channel.
-    notificationEnvironmentFields?: NotificationEnvironmentFields;
-    recentDiagnostics?: () => readonly DiagnosticRecord[];
-    diagnosticSecrets?: RunOptions["diagnosticSecrets"];
-    // Answers getActivity, getActivitySessions and clearActivity. Without one
-    // they are refused as unsupported.
-    activityHistory?: ActivityHistoryRepository;
-  },
+    | "diagnosticSecrets"
+  > &
+    Pick<AccountRoutesOptions, "loadSettings"> &
+    Partial<Pick<AccountRoutesOptions, "settingsWritable" | "notificationEnvironmentFields">> & {
+      // Shares the UI preferences through this document.
+      preferences?: DocumentStore;
+    },
 ): Promise<FarmingHost & Omit<ControlPlane, "close">> {
-  const readSnapshot = async () =>
-    (await controller.handleMessage({ type: "getSnapshot" })) as RuntimeSnapshot<EngineSettings>;
-  const describeSession = async () => ({
-    ...(options.preferences ? { serverPreferences: true } : {}),
-    ...buildSessionView({
-      version: CLI_VERSION,
-      snapshot: await readSnapshot(),
-      credentials: options.describeCredentials(),
-      ...(options.notificationEnvironmentFields
-        ? { notificationEnvironmentFields: options.notificationEnvironmentFields }
-        : {}),
-    }),
-  });
-  // A changed credential reaches the next adapter built; a tick right away
-  // lets the auth probe, which owns auth health, report it without waiting.
+  // The list first, so a new account has an engine, and then a tick of that
+  // account, so the auth probe, which owns auth health, reports the changed
+  // credential without waiting. The sign-in is stored by now, so a failure here
+  // is not one of the sign-in.
+  const followChange = async (accountId: string): Promise<void> => {
+    try {
+      await supervisor.reconcile();
+      await supervisor.send(accountId, { type: "tickNow" });
+    } catch (error) {
+      options.logger.warn(errorMessage(error), "serve");
+    }
+  };
   const flows = options.auth
     ? createAuthFlows({
         ...options.auth,
         logger: options.logger,
-        onCredentialsChanged: () => {
-          controller
-            .handleMessage({ type: "tickNow" })
-            .catch((error: unknown) => options.logger.warn(errorMessage(error), "serve"));
-        },
+        onCredentialsChanged: (accountId) => void followChange(accountId),
       })
     : undefined;
   const appRoot = options.appRoot === undefined ? defaultAppRoot() : options.appRoot;
-  const handleActivityMessage = options.activityHistory
-    ? createActivityMessageHandler(options.activityHistory)
-    : undefined;
   let plane: Awaited<ReturnType<typeof startControlPlane>>;
   try {
     plane = await startControlPlane({
       ...options.binding,
-      settingsWritable: options.settingsWritable ?? false,
-      activityHistory: handleActivityMessage !== undefined,
       logger: options.logger,
-      handleMessage: async (message) => {
-        if (message.type === "exportDiagnostics") {
-          const snapshot = await readSnapshot();
-          return exportCliDiagnostics({
-            snapshot,
-            events: options.recentDiagnostics?.() ?? [],
-            platform: message.platform,
-            secrets: options.diagnosticSecrets?.(),
-            history: { source: "live buffer" },
-          });
-        }
-        if (!isActivityHistoryMessage(message)) return controller.handleMessage(message);
-        // parseControlPlaneMessage refuses these without a history.
-        if (!handleActivityMessage) throw new Error("No activity history to answer from");
-        return handleActivityMessage(message);
-      },
-      describeSession,
       routes: [
-        ...(flows ? createAuthRoutes(flows, describeSession) : []),
+        // Its `sign-in` goes before an account id.
+        ...(flows ? createAuthRoutes(flows, supervisor) : []),
+        ...accountRoutes({
+          supervisor,
+          loadSettings: options.loadSettings,
+          describeCredentials: options.describeCredentials,
+          registryAccounts: options.registryAccounts,
+          deviceLogin: (platform) => flows?.deviceLogin(platform) ?? null,
+          settingsWritable: options.settingsWritable ?? false,
+          serverPreferences: options.preferences !== undefined,
+          notificationEnvironmentFields: options.notificationEnvironmentFields ?? {},
+          diagnosticSecrets: options.diagnosticSecrets,
+        }),
         ...(options.preferences ? preferenceRoutes(options.preferences) : []),
       ],
       ...(appRoot ? { appRoot } : {}),
@@ -221,6 +190,7 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
     configPath,
     serverPreferences,
     describeCredentials,
+    registryAccounts,
     onListening,
     auth,
     appRoot,
@@ -258,16 +228,17 @@ export async function serveLoop(options: ServeOptions): Promise<void> {
               : stop.signal,
           }
         : {}),
-      startHost: (controller, diagnostics, activityHistory, preferences) =>
-        startControllerControlPlane(controller, {
+      startHost: (supervisor, preferences) =>
+        startAccountControlPlane(supervisor, {
           binding,
           describeCredentials,
+          registryAccounts,
           logger: runOptions.logger,
           ...(serverPreferences && configPath ? { preferences } : {}),
           settingsWritable: Boolean(runOptions.settingsStore?.applyPatch),
           notificationEnvironmentFields: environmentManagedFields(runOptions.notificationEnv ?? []),
-          activityHistory,
-          recentDiagnostics: diagnostics.recent,
+          loadSettings: async () =>
+            settingsStore ? settingsStore.load() : toEngineSettings(rest.settings),
           diagnosticSecrets,
           ...(auth ? { auth } : {}),
           ...(onListening ? { onListening } : {}),

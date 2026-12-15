@@ -1,4 +1,5 @@
-import { saveCredentials } from "../authStore";
+import { isRecord } from "@lurkloot/shared/records";
+import { accountIdFor, retryWhileLocked, signInAccount } from "../accountRegistry";
 import { TWITCH_SMARTBOX_CLIENT_ID } from "../twitch";
 import type { Logger } from "../logger";
 import { waitForDeviceApproval, type DeviceLoginFlow, type DevicePoll } from "./deviceLogin";
@@ -11,6 +12,10 @@ const DEVICE_ENDPOINT = "https://id.twitch.tv/oauth2/device";
 const TOKEN_ENDPOINT = "https://id.twitch.tv/oauth2/token";
 // No scopes are needed for the drops GQL.
 const SCOPES = "";
+// What RFC 8628 says to take when the answer has no interval.
+const DEFAULT_INTERVAL_SECONDS = 5;
+// No date can be that far away, and Twitch's codes last half an hour.
+const MAX_SECONDS = 24 * 60 * 60;
 
 export interface DeviceCode {
   device_code: string;
@@ -32,11 +37,30 @@ export async function requestDeviceCode(
   if (!response.ok) {
     throw new Error(`Device-code request failed: HTTP ${response.status} ${await response.text()}`);
   }
-  return response.json() as Promise<DeviceCode>;
+  return parseDeviceCode(await response.json());
+}
+
+// Throws unless the answer has everything a login needs. Quotes nothing of it,
+// as it has the device code.
+function parseDeviceCode(answer: unknown): DeviceCode {
+  const isText = (value: unknown) => typeof value === "string" && value !== "";
+  const isSeconds = (value: unknown) =>
+    typeof value === "number" && value >= 0 && value <= MAX_SECONDS;
+  const code = isRecord(answer)
+    ? { ...answer, interval: answer.interval ?? DEFAULT_INTERVAL_SECONDS }
+    : {};
+  const { device_code, user_code, verification_uri, interval, expires_in } =
+    code as Partial<DeviceCode>;
+  if (
+    ![device_code, user_code, verification_uri].every(isText)
+    || ![interval, expires_in].every(isSeconds)
+  )
+    throw new Error("Twitch's answer has no usable device code");
+  return code as DeviceCode;
 }
 
 interface TokenResponse {
-  access_token?: string;
+  access_token?: unknown;
   error?: string;
   message?: string;
 }
@@ -60,7 +84,11 @@ async function pollDeviceToken(
     ...(signal ? { signal } : {}),
   });
   const data = (await response.json()) as TokenResponse;
-  if (data.access_token) return { status: "approved", token: data.access_token };
+  if (data.access_token) {
+    if (typeof data.access_token !== "string")
+      throw new Error("Device authorization failed: Twitch's token is not text");
+    return { status: "approved", token: data.access_token };
+  }
   if (data.message === "authorization_pending" || data.error === "authorization_pending")
     return { status: "pending" };
   if (data.message === "slow_down" || data.error === "slow_down") return { status: "slow_down" };
@@ -101,7 +129,14 @@ export async function twitchDeviceLogin(
       "login",
     );
     const accessToken = await waitForDeviceApproval(flow);
-    saveCredentials(authDir, flow.credentials(accessToken));
+    await retryWhileLocked(() =>
+      signInAccount(
+        authDir,
+        accountIdFor(authDir, "twitch"),
+        "twitch",
+        flow.credentials(accessToken),
+      ),
+    );
     logger.info("Twitch device login complete; token saved", "login");
   } finally {
     await flow.dispose();

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createLogger } from "../src/logger";
 import { runLoop } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
-import { idleTransport, testStorage } from "./helpers/fakeFarming";
+import { accountsOn, idleTransport, loopStorage } from "./helpers/fakeFarming";
 
 const servers = vi.hoisted(() => ({ created: 0 }));
 
@@ -33,8 +33,8 @@ describe("lurkloot run", () => {
     await runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(dir, "state.json"),
-      storage: testStorage(),
-      transport: idleTransport(),
+      storage: loopStorage(),
+      ...accountsOn(idleTransport()),
       logger: createLogger("error"),
       once: true,
     });
@@ -46,8 +46,8 @@ describe("lurkloot run", () => {
     const running = runLoop({
       settings: DEFAULT_CLI_SETTINGS,
       statePath: join(dir, "state.json"),
-      storage: testStorage(),
-      transport,
+      storage: loopStorage(),
+      ...accountsOn(transport),
       logger: createLogger("error"),
       checkCredentialAvailability: async () => ({ status: "available" }),
     });

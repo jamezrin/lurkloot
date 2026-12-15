@@ -86,10 +86,10 @@ function isSession(value: unknown): value is FarmingSessionSummary {
   );
 }
 
-class UnsupportedActivityVersionError extends Error {}
+export class UnsupportedActivityVersionError extends Error {}
 
 // Entries the CLI could not have written are dropped, not trusted.
-function parseActivityFile(parsed: unknown): ActivityFile {
+export function parseActivityFile(parsed: unknown): ActivityFile {
   if (!isRecord(parsed) || !("version" in parsed)) {
     throw new SyntaxError("Invalid activity history snapshot");
   }

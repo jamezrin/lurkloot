@@ -1,6 +1,6 @@
 import type React from "react";
 import { useLayoutEffect } from "react";
-import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
+import type { Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
 import { useCombinedDropsViewport } from "./combinedDrops";
 import { FrameContent, type FrameProps, FrameRoot } from "./frame";
 import { cn } from "./primitives";
@@ -96,7 +96,7 @@ export function WindowFrame({
   combinedPage,
   hostView,
   onHostViewChange,
-  accountStatusOf,
+  accountAuthOf,
   platformSwitch,
   children,
   ...root
@@ -109,7 +109,7 @@ export function WindowFrame({
   // The host's own destination that is open, if any.
   hostView?: string;
   onHostViewChange(id: string): void;
-  accountStatusOf(platform: Platform): PlatformAuthStatus | undefined;
+  accountAuthOf(platform: Platform): PlatformAuthHealth | undefined;
   // Show the platform switch beside the account block too.
   platformSwitch?: boolean;
 }): React.ReactElement {
@@ -134,7 +134,7 @@ export function WindowFrame({
           accountsView ? (
             <AccountSwitcher
               platform={rail.platform}
-              statusOf={accountStatusOf}
+              authOf={accountAuthOf}
               collapsed={collapsed}
               selected={hostView === accountsView}
               onPick={rail.onPlatformChange}

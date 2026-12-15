@@ -1,18 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { request as httpRequest } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { EngineSettings, Platform } from "@lurkloot/shared/models";
-import { loadCredentials, saveCredentials, describeCredentialHealth } from "../src/authStore";
+import {
+  accountCredentialHealth,
+  readAccounts,
+  removeAccount,
+  signInAccount,
+} from "../src/accountRegistry";
 import type { Sleep } from "../src/auth/deviceLogin";
 import { startKickDeviceLogin, type TvLinkAuthenticator } from "../src/auth/kickDeviceFlow";
 import type { ControlPlaneMessage } from "../src/runtime/controlPlane";
-import { startControllerControlPlane } from "../src/runtime/serve";
+import { startAccountControlPlane } from "../src/runtime/serve";
 import type { Logger } from "../src/logger";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { TWITCH_ANDROID_CLIENT_ID } from "../src/twitch";
+import { signIn, storedCredentials } from "./helpers/accounts";
+import { deferred } from "./helpers/deferred";
+import { fakeSupervisor } from "./helpers/fakeFarming";
 
 // Sentinels: none may appear in a response or log line, except where the
 // caller must see it (the Kick link goes to the caller, never the log).
@@ -136,11 +144,16 @@ function manualSleep() {
 function twitchFetch(options: {
   validate?: { status: number; body: Record<string, unknown> } | "network";
   tokenAnswers?: Array<Record<string, unknown>>;
+  // The validation answers once this does.
+  validateWhen?: Promise<void>;
+  // Laid over the answer with the device code.
+  device?: Record<string, unknown>;
 }) {
   const tokenAnswers = [...(options.tokenAnswers ?? [])];
   return vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = String(input);
     if (url.endsWith("/oauth2/validate")) {
+      await options.validateWhen;
       if (options.validate === "network") throw new TypeError("fetch failed");
       const validate = options.validate ?? {
         status: 200,
@@ -156,6 +169,7 @@ function twitchFetch(options: {
           verification_uri: "https://www.twitch.tv/activate",
           interval: 5,
           expires_in: 1800,
+          ...options.device,
         }),
         { status: 200 },
       );
@@ -200,6 +214,7 @@ async function start(
     sleep?: Sleep;
     now?: () => number;
     env?: NodeJS.ProcessEnv;
+    accounts?: Parameters<typeof fakeSupervisor>[1];
   } = {},
 ) {
   const env = options.env ?? {};
@@ -211,28 +226,27 @@ async function start(
         }
       : undefined,
   );
-  const host = await startControllerControlPlane(
-    { handleMessage: handleMessage as never },
-    {
-      binding: { host: "127.0.0.1", port: 0 },
-      logger,
-      describeCredentials: () => describeCredentialHealth(dir, env),
-      auth: {
-        authDir: dir,
-        env,
-        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
-        ...(options.kick ? { startDeviceLogin: { kick: options.kick } } : {}),
-        ...(options.sleep ? { sleep: options.sleep } : {}),
-        ...(options.now ? { now: options.now } : {}),
-      },
+  const supervisor = fakeSupervisor(handleMessage, options.accounts);
+  const host = await startAccountControlPlane(supervisor, {
+    binding: { host: "127.0.0.1", port: 0 },
+    logger,
+    loadSettings: async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
+    describeCredentials: ({ id }) => accountCredentialHealth(dir, id, env),
+    auth: {
+      authDir: dir,
+      env,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.kick ? { startDeviceLogin: { kick: options.kick } } : {}),
+      ...(options.sleep ? { sleep: options.sleep } : {}),
+      ...(options.now ? { now: options.now } : {}),
     },
-  );
+  });
   hosts.push(host);
-  return { port: host.port, handleMessage, host };
+  return { port: host.port, handleMessage, host, supervisor };
 }
 
 async function deviceLoginOf(port: number, platform: Platform) {
-  const reply = await send(port, "GET", `/v1/session/auth/${platform}/device-login`);
+  const reply = await send(port, "GET", `/v1/accounts/sign-in/${platform}/device-login`);
   return (reply.json as { deviceLogin: { status: string } | null }).deviceLogin;
 }
 
@@ -243,7 +257,7 @@ async function storedFile(): Promise<string> {
 describe("serve: Twitch browser login", () => {
   it("returns the sign-in link", async () => {
     const { port } = await start();
-    const reply = await send(port, "GET", "/v1/session/auth/twitch/browser-login");
+    const reply = await send(port, "GET", "/v1/accounts/sign-in/twitch/browser-login");
     expect(reply.status).toBe(200);
     const body = reply.json as { authorizeUrl: string; redirectUri: string };
     const url = new URL(body.authorizeUrl);
@@ -253,14 +267,14 @@ describe("serve: Twitch browser login", () => {
   });
 
   it("validates and saves the pasted address, replacing the Twitch login whole", async () => {
-    saveCredentials(dir, {
+    signIn(dir, {
       twitch: { authToken: "oldweb", clientId: "kimne78kx3ncx6brgo4mv6wki5h1ko", deviceId: "d" },
       kick: { sessionToken: "keep-kick" },
     });
     const fetchImpl = twitchFetch({});
     const { port, handleMessage } = await start({ fetchImpl });
 
-    const reply = await send(port, "POST", "/v1/session/auth/twitch/browser-login", {
+    const reply = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
       address: PASTED_ADDRESS,
     });
 
@@ -270,15 +284,20 @@ describe("serve: Twitch browser login", () => {
       environmentOverride: false,
       login: "someone",
     });
-    expect(loadCredentials(dir, {})).toEqual({
+    expect(storedCredentials(dir, {})).toEqual({
       twitch: { authToken: TWITCH_TOKEN, clientId: TWITCH_ANDROID_CLIENT_ID },
       kick: { sessionToken: "keep-kick" },
     });
     expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
       headers: { authorization: `OAuth ${TWITCH_TOKEN}` },
     });
+    expect(readAccounts(dir, {}).accounts[0]).toMatchObject({
+      id: "twitch",
+      userId: "1",
+      login: "someone",
+    });
     // The auth probe owns auth health; serve only asks for a tick.
-    expect(handleMessage).toHaveBeenCalledWith({ type: "tickNow" });
+    await vi.waitFor(() => expect(handleMessage).toHaveBeenCalledWith({ type: "tickNow" }));
   });
 
   it("reports an SA_* override that still wins", async () => {
@@ -286,7 +305,7 @@ describe("serve: Twitch browser login", () => {
       fetchImpl: twitchFetch({}),
       env: { SA_TWITCH_AUTH_TOKEN: "envtoken" },
     });
-    const reply = await send(port, "POST", "/v1/session/auth/twitch/browser-login", {
+    const reply = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
       address: PASTED_ADDRESS,
     });
     expect((reply.json as { environmentOverride: boolean }).environmentOverride).toBe(true);
@@ -330,29 +349,71 @@ describe("serve: Twitch browser login", () => {
       "upstream_unavailable",
     ],
   ])("leaves the store unchanged for %s", async (_name, body, fetchOptions, status, code) => {
-    saveCredentials(dir, { twitch: { authToken: "keepme", clientId: "c" } });
+    signIn(dir, { twitch: { authToken: "keepme", clientId: "c" } });
     const before = await storedFile();
     const { port, handleMessage } = await start({ fetchImpl: twitchFetch(fetchOptions) });
-    const reply = await send(port, "POST", "/v1/session/auth/twitch/browser-login", body);
+    const reply = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", body);
     expect(reply.status).toBe(status);
     expect(errorCode(reply)).toBe(code);
     expect(await storedFile()).toBe(before);
     expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
   });
 
+  it("keeps the sign-in without an identity when Twitch's answer has none that is text", async () => {
+    const body = { client_id: TWITCH_ANDROID_CLIENT_ID, login: "someone", user_id: 42 };
+    const { port } = await start({ fetchImpl: twitchFetch({ validate: { status: 200, body } }) });
+    const reply = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
+      address: PASTED_ADDRESS,
+    });
+    expect(reply.status).toBe(200);
+    expect(readAccounts(dir, {})).toMatchObject({
+      accounts: [{ id: "twitch", login: "someone" }],
+      lookupFailed: false,
+    });
+    expect(readAccounts(dir, {}).accounts[0]?.userId).toBeUndefined();
+  });
+
+  it.each([
+    ["a sign-out", "POST", "/v1/accounts/twitch/logout", 409, "login_cancelled"],
+    ["a cancel", "DELETE", "/v1/accounts/sign-in/twitch/device-login", 409, "login_cancelled"],
+    ["a later sign-in", "POST", "/v1/accounts/sign-in/twitch/device-login", 409, "login_cancelled"],
+    ["the shutdown", "", "", undefined, undefined],
+  ])("stores nothing when Twitch answers after %s", async (_name, method, path, status, code) => {
+    signIn(dir, { twitch: { authToken: "earlier", clientId: "c" } });
+    const answered = deferred<void>();
+    const fetchImpl = twitchFetch({ validateWhen: answered.promise });
+    const { port, host, handleMessage } = await start({ fetchImpl, sleep: manualSleep().sleep });
+    const login = send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
+      address: PASTED_ADDRESS,
+    }).catch(() => undefined);
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    if (path) expect((await send(port, method, path)).status).toBe(200);
+    // Without waiting for an answer that may never come.
+    else await host.close();
+    const after = await storedFile();
+    answered.resolve();
+    const reply = await login;
+    expect(reply?.status).toBe(status);
+    expect(reply && errorCode(reply)).toBe(code);
+    await new Promise((resolveLater) => setTimeout(resolveLater, 10));
+    expect(await storedFile()).toBe(after);
+    expect(after).not.toContain(TWITCH_TOKEN);
+    if (!path) expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
+  });
+
   it("requires a JSON POST and allows only its methods", async () => {
     const { port } = await start({ fetchImpl: twitchFetch({}) });
-    const plain = await send(port, "POST", "/v1/session/auth/twitch/browser-login", undefined, {
+    const plain = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", undefined, {
       "content-type": "text/plain",
     });
     expect(plain.status).toBe(415);
-    const wrong = await send(port, "PUT", "/v1/session/auth/twitch/browser-login");
+    const wrong = await send(port, "PUT", "/v1/accounts/sign-in/twitch/browser-login");
     expect(wrong.status).toBe(405);
     expect(wrong.headers.allow).toBe("GET, POST");
     const foreign = await send(
       port,
       "POST",
-      "/v1/session/auth/kick/logout",
+      "/v1/accounts/kick/logout",
       {},
       {
         origin: "https://evil.example",
@@ -361,7 +422,7 @@ describe("serve: Twitch browser login", () => {
     expect(foreign.status).toBe(403);
     expect(errorCode(foreign)).toBe("forbidden_origin");
     // Kick has no browser sign-in.
-    expect((await send(port, "GET", "/v1/session/auth/kick/browser-login")).status).toBe(404);
+    expect((await send(port, "GET", "/v1/accounts/sign-in/kick/browser-login")).status).toBe(404);
   });
 });
 
@@ -373,7 +434,7 @@ describe("serve: device logins", () => {
     });
     const { port, handleMessage } = await start({ fetchImpl, sleep: sleep.sleep });
 
-    const started = await send(port, "POST", "/v1/session/auth/twitch/device-login");
+    const started = await send(port, "POST", "/v1/accounts/sign-in/twitch/device-login");
     expect(started.status).toBe(200);
     expect((started.json as { deviceLogin: unknown }).deviceLogin).toMatchObject({
       platform: "twitch",
@@ -390,11 +451,11 @@ describe("serve: device logins", () => {
     await vi.waitFor(async () =>
       expect((await deviceLoginOf(port, "twitch"))?.status).toBe("approved"),
     );
-    expect(loadCredentials(dir, {}).twitch).toMatchObject({
+    expect(storedCredentials(dir, {}).twitch).toMatchObject({
       authToken: DEVICE_TOKEN,
       clientId: "ue6666qo983tsx6so1t0vnawi233wa",
     });
-    expect(handleMessage).toHaveBeenCalledWith({ type: "tickNow" });
+    await vi.waitFor(() => expect(handleMessage).toHaveBeenCalledWith({ type: "tickNow" }));
   });
 
   it("runs the Kick TV link to approval and releases its client", async () => {
@@ -402,7 +463,7 @@ describe("serve: device logins", () => {
     const kick = kickClient([{}, { token: KICK_TOKEN }]);
     const { port } = await start({ kick: kick.start, sleep: sleep.sleep });
 
-    const started = await send(port, "POST", "/v1/session/auth/kick/device-login");
+    const started = await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     expect((started.json as { deviceLogin: unknown }).deviceLogin).toMatchObject({
       status: "pending",
       verificationUrl: `https://kick.com/tv/login?uuid=${KICK_UUID}&code=${KICK_CODE}`,
@@ -415,12 +476,28 @@ describe("serve: device logins", () => {
     await vi.waitFor(async () =>
       expect((await deviceLoginOf(port, "kick"))?.status).toBe("approved"),
     );
-    expect(loadCredentials(dir, {}).kick).toEqual({ sessionToken: KICK_TOKEN });
+    expect(storedCredentials(dir, {}).kick).toEqual({ sessionToken: KICK_TOKEN });
     expect(kick.dispose).toHaveBeenCalledTimes(1);
   });
 
+  it("saves under a new id when the account was removed meanwhile", async () => {
+    signIn(dir, { kick: { sessionToken: "old" } });
+    const sleep = manualSleep();
+    const kick = kickClient([{ token: KICK_TOKEN }]);
+    const { port } = await start({ kick: kick.start, sleep: sleep.sleep });
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
+    await vi.waitFor(() => expect(sleep.waiting).toBe(1));
+    removeAccount(dir, "kick");
+    sleep.release();
+    await vi.waitFor(async () =>
+      expect((await deviceLoginOf(port, "kick"))?.status).toBe("approved"),
+    );
+    expect(readAccounts(dir, {}).accounts.map(({ id }) => id)).toEqual(["kick-2"]);
+    expect(storedCredentials(dir, {}).kick).toEqual({ sessionToken: KICK_TOKEN });
+  });
+
   it("expires without touching the store", async () => {
-    saveCredentials(dir, { kick: { sessionToken: "keep-kick" } });
+    signIn(dir, { kick: { sessionToken: "keep-kick" } });
     const before = await storedFile();
     let clock = Date.parse("2026-11-03T00:00:00.000Z");
     const kick = kickClient([]);
@@ -431,7 +508,7 @@ describe("serve: device logins", () => {
         clock += ms;
       },
     });
-    await send(port, "POST", "/v1/session/auth/kick/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     await vi.waitFor(async () =>
       expect(await deviceLoginOf(port, "kick")).toMatchObject({
         status: "expired",
@@ -443,11 +520,11 @@ describe("serve: device logins", () => {
   });
 
   it("fails on a hard error without touching the store", async () => {
-    saveCredentials(dir, { twitch: { authToken: "keepme", clientId: "c" } });
+    signIn(dir, { twitch: { authToken: "keepme", clientId: "c" } });
     const before = await storedFile();
     const fetchImpl = twitchFetch({ tokenAnswers: [{ message: "invalid device code" }] });
     const { port } = await start({ fetchImpl, sleep: async () => {} });
-    await send(port, "POST", "/v1/session/auth/twitch/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/twitch/device-login");
     await vi.waitFor(async () =>
       expect(await deviceLoginOf(port, "twitch")).toMatchObject({
         status: "failed",
@@ -463,10 +540,67 @@ describe("serve: device logins", () => {
         throw new Error("cycletls did not start");
       },
     });
-    const reply = await send(port, "POST", "/v1/session/auth/kick/device-login");
+    const reply = await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     expect(reply.status).toBe(502);
     expect(errorCode(reply)).toBe("upstream_unavailable");
     expect((await deviceLoginOf(port, "kick"))?.status).toBe("failed");
+  });
+
+  it.each([
+    ["no expires_in", { expires_in: undefined }],
+    ["an expires_in that is no number", { expires_in: "soon" }],
+    ["an expiry no date can hold", { expires_in: 1e300 }],
+    ["no device code", { device_code: undefined }],
+    ["a user code that is not text", { user_code: 42 }],
+    ["no address", { verification_uri: undefined }],
+    ["an interval that is no number", { interval: "often" }],
+  ])("fails a start whose answer has %s, and can start again", async (_name, device) => {
+    const { port, host } = await start({ fetchImpl: twitchFetch({ device }) });
+    const path = "/v1/accounts/sign-in/twitch/device-login";
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const reply = await send(port, "POST", path);
+      expect(reply.status).toBe(502);
+      expect(errorCode(reply)).toBe("upstream_unavailable");
+      expect((await deviceLoginOf(port, "twitch"))?.status).toBe("failed");
+    }
+    expect((await send(port, "DELETE", path)).status).toBe(200);
+    await host.close();
+  });
+
+  it("polls every five seconds when Twitch names no interval", async () => {
+    const sleep = vi.fn(manualSleep().sleep);
+    const fetchImpl = twitchFetch({ device: { interval: undefined } });
+    const { port } = await start({ fetchImpl, sleep });
+    await send(port, "POST", "/v1/accounts/sign-in/twitch/device-login");
+    await vi.waitFor(() => expect(sleep.mock.calls[0]?.[0]).toBe(5_000));
+  });
+
+  it("stores no token that is not text", async () => {
+    const sleep = manualSleep();
+    const fetchImpl = twitchFetch({ tokenAnswers: [{ access_token: 42 }] });
+    const { port } = await start({ fetchImpl, sleep: sleep.sleep });
+    await send(port, "POST", "/v1/accounts/sign-in/twitch/device-login");
+    await vi.waitFor(() => expect(sleep.waiting).toBe(1));
+    sleep.release();
+    await vi.waitFor(async () =>
+      expect((await deviceLoginOf(port, "twitch"))?.status).toBe("failed"),
+    );
+    expect(await storedFile()).toBe("");
+  });
+
+  it("waits for another process that is writing the accounts, and holds up nothing", async () => {
+    const lock = join(dir, "credentials.json.lock");
+    await mkdir(lock);
+    await writeFile(join(lock, "someone.json"), "");
+    const { port } = await start({ fetchImpl: twitchFetch({}) });
+    const login = send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
+      address: PASTED_ADDRESS,
+    });
+    await new Promise((resolveLater) => setTimeout(resolveLater, 100));
+    expect((await send(port, "GET", "/v1/accounts")).status).toBe(200);
+    await rm(lock, { recursive: true });
+    expect((await login).status).toBe(200);
+    expect(await storedFile()).toContain(TWITCH_TOKEN);
   });
 
   it("replaces an in-flight flow; the old one never polls or saves again", async () => {
@@ -478,10 +612,10 @@ describe("serve: device logins", () => {
       kick: () => (starts++ === 0 ? first.start() : second.start()),
       sleep: sleep.sleep,
     });
-    await send(port, "POST", "/v1/session/auth/kick/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     await vi.waitFor(() => expect(sleep.waiting).toBe(1));
 
-    await send(port, "POST", "/v1/session/auth/kick/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     // Replaced while sleeping, before its first poll: no client was started.
     expect(first.createClient).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(sleep.waiting).toBe(1));
@@ -489,7 +623,7 @@ describe("serve: device logins", () => {
     await vi.waitFor(() => expect(second.authenticate).toHaveBeenCalledTimes(1));
 
     expect(first.authenticate).not.toHaveBeenCalled();
-    expect(loadCredentials(dir, {}).kick?.sessionToken).toBeUndefined();
+    expect(storedCredentials(dir, {}).kick?.sessionToken).toBeUndefined();
     expect((await deviceLoginOf(port, "kick"))?.status).toBe("pending");
   });
 
@@ -516,7 +650,7 @@ describe("serve: device logins", () => {
       sleep: sleep.sleep,
     });
     const hang = async () => {
-      await send(port, "POST", "/v1/session/auth/kick/device-login");
+      await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
       await vi.waitFor(() => expect(sleep.waiting).toBe(1));
       sleep.release();
       await vi.waitFor(() => expect(authenticate).toHaveBeenCalledTimes(1));
@@ -524,7 +658,7 @@ describe("serve: device logins", () => {
     };
 
     await hang();
-    const cancelled = await send(port, "DELETE", "/v1/session/auth/kick/device-login");
+    const cancelled = await send(port, "DELETE", "/v1/accounts/sign-in/kick/device-login");
     expect((cancelled.json as { deviceLogin: { status: string } }).deviceLogin.status).toBe(
       "cancelled",
     );
@@ -532,14 +666,14 @@ describe("serve: device logins", () => {
     // The hung request answering later saves nothing.
     approve({ token: "late-token" });
     await new Promise((resolveLater) => setTimeout(resolveLater, 10));
-    expect(loadCredentials(dir, {}).kick?.sessionToken).toBeUndefined();
+    expect(storedCredentials(dir, {}).kick?.sessionToken).toBeUndefined();
 
     await hang();
     await host.close();
     expect(dispose).toHaveBeenCalledTimes(2);
     approve({ token: "late-token" });
     await new Promise((resolveLater) => setTimeout(resolveLater, 10));
-    expect(loadCredentials(dir, {}).kick?.sessionToken).toBeUndefined();
+    expect(storedCredentials(dir, {}).kick?.sessionToken).toBeUndefined();
   });
 
   it("keeps one flow when two starts race, and close() reaches it", async () => {
@@ -558,15 +692,15 @@ describe("serve: device logins", () => {
       kick: () => clients[starts++]!.start(),
       sleep: sleep.sleep,
     });
-    await send(port, "POST", "/v1/session/auth/kick/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     await vi.waitFor(() => expect(sleep.waiting).toBe(1));
     sleep.release();
     await vi.waitFor(() => expect(clients[0]!.authenticate).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(sleep.waiting).toBe(1));
 
     const racing = [
-      send(port, "POST", "/v1/session/auth/kick/device-login"),
-      send(port, "POST", "/v1/session/auth/kick/device-login"),
+      send(port, "POST", "/v1/accounts/sign-in/kick/device-login"),
+      send(port, "POST", "/v1/accounts/sign-in/kick/device-login"),
     ];
     await vi.waitFor(() => expect(clients[0]!.dispose).toHaveBeenCalledTimes(1));
     releaseDispose();
@@ -588,7 +722,7 @@ describe("serve: device logins", () => {
     const sleep = manualSleep();
     const kick = kickClient([{}]);
     const { port, host } = await start({ kick: kick.start, sleep: sleep.sleep });
-    await send(port, "POST", "/v1/session/auth/kick/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     await vi.waitFor(() => expect(sleep.waiting).toBe(1));
 
     await host.close();
@@ -605,7 +739,7 @@ describe("serve: device logins", () => {
     const { port, host } = await start({ kick: kick.start });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      await send(port, "POST", "/v1/session/auth/kick/device-login");
+      await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
       await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
       await host.close();
       expect(vi.getTimerCount()).toBe(0);
@@ -617,7 +751,7 @@ describe("serve: device logins", () => {
 
 describe("serve: logout and status", () => {
   it("forgets one platform, cancels its flow and reports an environment override", async () => {
-    saveCredentials(dir, {
+    signIn(dir, {
       twitch: { authToken: "twitchstored", clientId: "c" },
       kick: { sessionToken: "kickstored" },
     });
@@ -628,45 +762,166 @@ describe("serve: logout and status", () => {
       sleep: sleep.sleep,
       env: { SA_KICK_SESSION_TOKEN: "kickenv" },
     });
-    await send(port, "POST", "/v1/session/auth/kick/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
 
-    const reply = await send(port, "POST", "/v1/session/auth/kick/logout");
+    const reply = await send(port, "POST", "/v1/accounts/kick/logout");
     expect(reply.json).toEqual({ platform: "kick", forgotten: true, environmentOverride: true });
-    expect(loadCredentials(dir, {})).toMatchObject({
+    expect(storedCredentials(dir, {})).toMatchObject({
       twitch: { authToken: "twitchstored" },
       kick: { sessionToken: undefined },
     });
     expect((await deviceLoginOf(port, "kick"))?.status).toBe("cancelled");
-    expect(handleMessage).toHaveBeenCalledWith({ type: "tickNow" });
+    await vi.waitFor(() => expect(handleMessage).toHaveBeenCalledWith({ type: "tickNow" }));
 
-    const again = await send(port, "POST", "/v1/session/auth/kick/logout", {});
+    const again = await send(port, "POST", "/v1/accounts/kick/logout", {});
     expect(again.json).toMatchObject({ forgotten: false });
   });
 
-  it("reports masked status per platform", async () => {
-    saveCredentials(dir, { twitch: { authToken: "twitchstored", clientId: "c" } });
+  it("reports masked status per account", async () => {
+    signIn(dir, { twitch: { authToken: "twitchstored", clientId: "c" } });
     const { port } = await start();
-    const reply = await send(port, "GET", "/v1/session/auth");
+    const reply = await send(port, "GET", "/v1/accounts");
     expect(reply.status).toBe(200);
-    expect(reply.json).toEqual({
-      platforms: {
-        twitch: {
+    expect(reply.json).toMatchObject({
+      accounts: [
+        {
+          id: "twitch",
           auth: {
             status: expect.any(String),
             credential: { present: true, source: "stored", status: "checking" },
           },
-          deviceLogin: null,
         },
-        kick: {
+        {
+          id: "kick",
           auth: {
             status: expect.any(String),
             credential: { present: false, source: "none", status: "missing_credentials" },
           },
-          deviceLogin: null,
         },
-      },
+      ],
+      deviceLogins: { twitch: null, kick: null },
     });
     expect(JSON.stringify(reply.json)).not.toContain("twitchstored");
+  });
+});
+
+describe("serve: the accounts after a sign-in or sign-out", () => {
+  const BROWSER_LOGIN = "/v1/accounts/sign-in/twitch/browser-login";
+
+  it("stores the sign-in, then follows the list, then ticks that account", async () => {
+    signIn(dir, { twitch: { authToken: "old" } });
+    const order: string[] = [];
+    const seen = () => storedCredentials(dir, {}).twitch?.authToken;
+    const { port, supervisor } = await start({ fetchImpl: twitchFetch({}) });
+    supervisor.reconcile.mockImplementation(async () => {
+      order.push(`reconcile ${seen()}`);
+    });
+    supervisor.send.mockImplementation(async (id, message) => {
+      order.push(`${message.type} ${id}`);
+    });
+    expect((await send(port, "POST", BROWSER_LOGIN, { address: PASTED_ADDRESS })).status).toBe(200);
+    await vi.waitFor(() => expect(order).toEqual([`reconcile ${TWITCH_TOKEN}`, "tickNow twitch"]));
+  });
+
+  it("ticks the account a sign-in created", async () => {
+    signIn(dir, { twitch: { authToken: "old" } });
+    removeAccount(dir, "twitch");
+    const { port, supervisor } = await start({
+      fetchImpl: twitchFetch({}),
+      accounts: [{ id: "twitch-2" }, { id: "kick" }],
+    });
+    expect((await send(port, "POST", BROWSER_LOGIN, { address: PASTED_ADDRESS })).status).toBe(200);
+    await vi.waitFor(() =>
+      expect(supervisor.send).toHaveBeenCalledWith("twitch-2", { type: "tickNow" }),
+    );
+  });
+
+  it.each([
+    ["the engine is not running", { failed: true }, undefined],
+    ["following the list fails", {}, new Error("list failed")],
+  ])("still succeeds when %s", async (_name, engine, failure) => {
+    lines.length = 0;
+    const { port, supervisor } = await start({
+      fetchImpl: twitchFetch({}),
+      accounts: [{ id: "twitch", ...engine }, { id: "kick" }],
+    });
+    if (failure) supervisor.reconcile.mockRejectedValue(failure);
+    const reply = await send(port, "POST", BROWSER_LOGIN, { address: PASTED_ADDRESS });
+    expect(reply.status).toBe(200);
+    expect(storedCredentials(dir, {}).twitch?.authToken).toBe(TWITCH_TOKEN);
+    if (failure) await vi.waitFor(() => expect(lines).toContain("list failed"));
+    const logout = await send(port, "POST", "/v1/accounts/twitch/logout");
+    expect(logout.json).toMatchObject({ platform: "twitch", forgotten: true });
+  });
+
+  it("does not hold the answer until the engine has started", async () => {
+    const { port, supervisor } = await start({ fetchImpl: twitchFetch({}) });
+    supervisor.reconcile.mockReturnValue(new Promise<never>(() => {}));
+    const reply = await send(port, "POST", BROWSER_LOGIN, { address: PASTED_ADDRESS });
+    expect(reply.status).toBe(200);
+  });
+
+  it("signs out the addressed account only", async () => {
+    signInAccount(dir, "twitch", "twitch", { twitch: { authToken: "first" } });
+    signInAccount(dir, "twitch-2", "twitch", { twitch: { authToken: "second" } });
+    const { port, supervisor } = await start({
+      accounts: [{ id: "twitch" }, { id: "twitch-2" }, { id: "kick" }],
+      env: { SA_TWITCH_AUTH_TOKEN: "envtoken" },
+    });
+    const reply = await send(port, "POST", "/v1/accounts/twitch-2/logout");
+    // The SA_* variables belong to `twitch`, not to this one.
+    expect(reply.json).toEqual({ platform: "twitch", forgotten: true, environmentOverride: false });
+    expect(accountCredentialHealth(dir, "twitch", {}).present).toBe(true);
+    expect(accountCredentialHealth(dir, "twitch-2", {}).present).toBe(false);
+    await vi.waitFor(() =>
+      expect(supervisor.send).toHaveBeenCalledWith("twitch-2", { type: "tickNow" }),
+    );
+  });
+
+  it.each(["twitch-9", "sign-in", "youtube"])("does not sign out the unknown %s", async (id) => {
+    const { port } = await start();
+    const reply = await send(port, "POST", `/v1/accounts/${id}/logout`);
+    expect(reply.status).toBe(404);
+    expect(errorCode(reply)).toBe("unknown_account");
+  });
+});
+
+describe("serve: a credentials file it cannot use", () => {
+  it("refuses sign-ins and logout, keeps the file and names it in the log only", async () => {
+    const path = join(dir, "credentials.json");
+    await writeFile(path, "{broken");
+    lines.length = 0;
+    const kick = kickClient([{ token: KICK_TOKEN }]);
+    const { port, handleMessage } = await start({
+      fetchImpl: twitchFetch({}),
+      kick: kick.start,
+      sleep: async () => {},
+    });
+    const notSaved = "The sign-in could not be saved; the log says why";
+
+    const browser = await send(port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
+      address: PASTED_ADDRESS,
+    });
+    expect(browser.status).toBe(500);
+    expect(browser.json).toEqual({ error: { code: "internal_error", message: notSaved } });
+
+    const logout = await send(port, "POST", "/v1/accounts/kick/logout");
+    expect(logout.status).toBe(500);
+    expect(errorCode(logout)).toBe("internal_error");
+
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
+    await vi.waitFor(async () =>
+      expect(await deviceLoginOf(port, "kick")).toMatchObject({
+        status: "failed",
+        error: { message: notSaved },
+      }),
+    );
+
+    expect(await storedFile()).toBe("{broken");
+    expect(handleMessage).not.toHaveBeenCalledWith({ type: "tickNow" });
+    expect(lines.filter((line) => line === `${path} is not valid JSON`)).toHaveLength(3);
+    expect(lines.join("\n")).not.toContain(TWITCH_TOKEN);
+    expect(lines.join("\n")).not.toContain(KICK_TOKEN);
   });
 });
 
@@ -679,31 +934,30 @@ describe("serve: no secrets out", () => {
     const kick = kickClient([{ token: KICK_TOKEN }]);
     const { port } = await start({ fetchImpl, kick: kick.start, sleep: sleep.sleep });
 
-    await send(port, "GET", "/v1/session/auth/twitch/browser-login");
+    await send(port, "GET", "/v1/accounts/sign-in/twitch/browser-login");
     // A client that puts the address in the query string still gets nothing logged.
     await send(
       port,
       "POST",
-      `/v1/session/auth/twitch/browser-login?address=${encodeURIComponent(PASTED_ADDRESS)}`,
+      `/v1/accounts/sign-in/twitch/browser-login?address=${encodeURIComponent(PASTED_ADDRESS)}`,
       { address: PASTED_ADDRESS },
     );
-    await send(port, "POST", "/v1/session/auth/twitch/device-login");
-    await send(port, "POST", "/v1/session/auth/kick/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/twitch/device-login");
+    await send(port, "POST", "/v1/accounts/sign-in/kick/device-login");
     await vi.waitFor(() => expect(sleep.waiting).toBe(2));
     sleep.release();
     await vi.waitFor(async () => {
       expect((await deviceLoginOf(port, "twitch"))?.status).toBe("approved");
       expect((await deviceLoginOf(port, "kick"))?.status).toBe("approved");
     });
-    await send(port, "GET", "/v1/session/auth");
-    await send(port, "GET", "/v1/session");
-    await send(port, "POST", "/v1/session/auth/twitch/logout");
-    await send(port, "POST", "/v1/session/auth/kick/logout");
+    await send(port, "GET", "/v1/accounts");
+    await send(port, "POST", "/v1/accounts/twitch/logout");
+    await send(port, "POST", "/v1/accounts/kick/logout");
     // A rejected paste carries the token too; its error must not echo it.
     const rejected = await start({
       fetchImpl: twitchFetch({ validate: { status: 401, body: { message: "invalid" } } }),
     });
-    await send(rejected.port, "POST", "/v1/session/auth/twitch/browser-login", {
+    await send(rejected.port, "POST", "/v1/accounts/sign-in/twitch/browser-login", {
       address: PASTED_ADDRESS,
     });
 

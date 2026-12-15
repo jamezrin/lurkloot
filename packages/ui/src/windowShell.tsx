@@ -3,7 +3,7 @@ import { SIDEBAR_STORAGE_KEY } from "@lurkloot/shared/preferences";
 import { useCallback, useState } from "react";
 import { Menu } from "@base-ui/react/menu";
 import { Check, ChevronsUpDown, UserRound, UsersRound } from "lucide-react";
-import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
+import type { Platform, PlatformAuthHealth, PlatformAuthStatus } from "@lurkloot/shared/models";
 import { PLATFORMS } from "./constants";
 import { usePopupRuntime, useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
@@ -68,14 +68,15 @@ function AccountAvatar({ platform }: { platform: Platform }): React.ReactElement
  * per platform today; a second would be one more row here. */
 export function AccountSwitcher({
   platform,
-  statusOf,
+  authOf,
   collapsed,
   selected,
   onPick,
   onManage,
 }: {
   platform: Platform;
-  statusOf(platform: Platform): PlatformAuthStatus | undefined;
+  // Its sign-in, with the username where the check has read one.
+  authOf(platform: Platform): PlatformAuthHealth | undefined;
   // In a sidebar collapsed to icons, the avatar alone.
   collapsed: boolean;
   // The host's Accounts page is open.
@@ -85,10 +86,10 @@ export function AccountSwitcher({
 }): React.ReactElement {
   const t = useT();
   const [portalRef, container] = usePortalContainer();
-  const title = t("windowAccountTitle", PLATFORMS[platform].label);
-  const status = statusOf(platform);
+  const { status, login } = authOf(platform) ?? {};
   const [labelKey, tone] = accountStatusDisplay(status);
-  const label = `${title}: ${t(labelKey)}`;
+  const title = t("windowAccountTitle", PLATFORMS[platform].label);
+  const label = `${title}: ${login ? `${login}, ` : ""}${t(labelKey)}`;
   const trigger = (
     <Menu.Trigger
       ref={portalRef}
@@ -119,8 +120,13 @@ export function AccountSwitcher({
       {collapsed ? null : (
         <>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-label font-semibold text-white">{title}</span>
-            <AccountStatus labelKey={labelKey} tone={tone} className="text-zinc-400" />
+            <AccountName platform={platform} login={login} className="text-white" />
+            <AccountStatus
+              platform={login ? platform : undefined}
+              labelKey={labelKey}
+              tone={tone}
+              className="text-zinc-400"
+            />
           </span>
           <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-zinc-500" />
         </>
@@ -151,7 +157,8 @@ export function AccountSwitcher({
               className="flex flex-col gap-0.5"
             >
               {(Object.keys(PLATFORMS) as Platform[]).map((id) => {
-                const [rowLabelKey, rowTone] = accountStatusDisplay(statusOf(id));
+                const row = authOf(id);
+                const [rowLabelKey, rowTone] = accountStatusDisplay(row?.status);
                 return (
                   <Menu.RadioItem
                     key={id}
@@ -162,10 +169,9 @@ export function AccountSwitcher({
                   >
                     <AccountAvatar platform={id} />
                     <span className="min-w-0 flex-1 leading-tight">
-                      <span className="block truncate text-label font-semibold">
-                        {t("windowAccountTitle", PLATFORMS[id].label)}
-                      </span>
+                      <AccountName platform={id} login={row?.login} />
                       <AccountStatus
+                        platform={row?.login ? id : undefined}
                         labelKey={rowLabelKey}
                         tone={rowTone}
                         className="text-zinc-500 dark:text-zinc-400"
@@ -197,11 +203,38 @@ export function AccountSwitcher({
 const MENU_ROW_CLASS =
   "flex cursor-default items-center rounded-md outline-none select-none data-[highlighted]:bg-zinc-100 dark:data-[highlighted]:bg-zinc-800";
 
+/** The username, or the platform's name while there is none: signed out, or not
+ * checked yet. */
+function AccountName({
+  platform,
+  login,
+  className,
+}: {
+  platform: Platform;
+  login: string | undefined;
+  className?: string;
+}): React.ReactElement {
+  const t = useT();
+  return (
+    <span
+      data-account-name
+      title={login}
+      className={cn("block truncate text-label font-semibold", className)}
+    >
+      {login ?? t("windowAccountTitle", PLATFORMS[platform].label)}
+    </span>
+  );
+}
+
 function AccountStatus({
+  platform,
   labelKey,
   tone,
   className,
 }: {
+  // Named here when the line above is a username: a person often has the same
+  // one on both platforms.
+  platform?: Platform;
   labelKey: string;
   tone: AccountStatusTone;
   className: string;
@@ -210,7 +243,10 @@ function AccountStatus({
   return (
     <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-meta", className)}>
       <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT[tone])} />
-      <span className="truncate">{t(labelKey)}</span>
+      <span className="truncate">
+        {platform ? `${PLATFORMS[platform].label} · ` : null}
+        {t(labelKey)}
+      </span>
     </span>
   );
 }

@@ -48,6 +48,7 @@ export function cachedStateDocument(path: string): DocumentStore {
   let cached: { version: string; text: string } | undefined;
 
   return {
+    location: path,
     async read() {
       // Stat first so a racing rename forces a fresh read on the next tick.
       try {
@@ -84,6 +85,10 @@ export function stateSidecarPath(statePath: string, kind: "activity" | "diagnost
   return `${statePath}.${kind}.json`;
 }
 
+// A document over its limit. A SyntaxError, because like malformed JSON a retry
+// cannot fix it, so it is not a read failure.
+export class OversizedDocumentError extends SyntaxError {}
+
 // Room for JSON escaping and older, indented sidecar snapshots.
 const MAX_SIDECAR_BYTES = 4 * 1024 * 1024;
 
@@ -96,8 +101,8 @@ export async function readJsonSidecar(
   try {
     const stat = await file.stat();
     if (!stat.isFile()) throw new Error("The sidecar is not a regular file");
-    // Like malformed JSON, a retry cannot fix this, so it is not a read failure.
-    if (stat.size > maxBytes) throw new SyntaxError("The sidecar exceeds its size limit");
+    if (stat.size > maxBytes)
+      throw new OversizedDocumentError("The sidecar exceeds its size limit");
 
     // Read at most the snapshot size plus a byte to detect concurrent growth.
     const buffer = Buffer.alloc(stat.size + 1);
@@ -112,7 +117,7 @@ export async function readJsonSidecar(
       }
       offset += bytesRead;
     }
-    throw new Error("The sidecar grew while being read");
+    throw Object.assign(new Error("The sidecar grew while being read"), { code: "EAGAIN" });
   } finally {
     await file.close();
   }

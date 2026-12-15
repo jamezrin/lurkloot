@@ -1,7 +1,8 @@
 import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/ui";
-import type { MessageAnswer } from "@lurkloot/shared/controlPlane";
-import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import type { AccountView, MessageAnswer } from "@lurkloot/shared/controlPlane";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
+import { createAccountRouter, isSnapshot } from "./accountRouting";
 import type { AppPreferences } from "./preferences";
 import type { ControlPlaneClient } from "./api";
 
@@ -19,18 +20,10 @@ export const CLI_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object.fre
   notificationChannels: true,
 });
 
-function isSnapshot(value: unknown): value is RuntimeSnapshot {
-  return (
-    typeof value === "object"
-    && value !== null
-    && "settings" in value
-    && "state" in value
-    && typeof (value as { settings: unknown }).settings === "object"
-  );
-}
-
 export interface HttpPopupAdapterOptions {
   client: ControlPlaneClient;
+  // The accounts to send messages to (AuthApi.knownAccounts).
+  accounts(reread?: boolean): Promise<readonly AccountView[]>;
   version: string;
   preferences: AppPreferences;
   // Lookup for keys while the language follows the browser: the browser
@@ -48,10 +41,11 @@ export interface HttpPopupAdapterOptions {
 
 /** The popup's adapter over `lurkloot serve`'s control plane.
  *
- * `send` posts the popup's own RuntimeMessage to `/v1/session/messages` and
- * returns its `result`. The language is the one setting the CLI config cannot
- * hold, so it is kept here: taken out of every settings save, stored in
- * app storage, and put back on every snapshot the server returns. */
+ * `send` posts the popup's own RuntimeMessage to the accounts it is about
+ * (accountRouting.ts) and returns their `result`. The language is the one
+ * setting the CLI config cannot hold, so it is kept here: taken out of every
+ * settings save, stored in app storage, and put back on every snapshot the
+ * server returns. */
 export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupAdapter {
   const { client, preferences } = options;
 
@@ -74,15 +68,19 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
     } as T;
   };
 
+  const router = createAccountRouter({
+    accounts: options.accounts,
+    post: async <T>(accountId: string, message: RuntimeMessage) => {
+      const path = `/v1/accounts/${encodeURIComponent(accountId)}/messages`;
+      return (await client.request<MessageAnswer<T>>("POST", path, message)).result;
+    },
+  });
+
   const post = async <T>(message: RuntimeMessage): Promise<T> => {
     try {
-      const answer = await client.request<MessageAnswer<T>>(
-        "POST",
-        "/v1/session/messages",
-        message,
-      );
+      const result = await router.send<T>(message);
       options.onSuccess?.(message);
-      return withLanguage(answer.result);
+      return withLanguage(result);
     } catch (error) {
       options.onError?.(error, message);
       throw error;

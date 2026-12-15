@@ -49,7 +49,7 @@ function stubKick(shape: Shape): void {
 }
 
 async function kickAdapter(emit: (event: EngineEvent) => void = () => {}) {
-  const handle = await createTransport("http", CREDENTIALS, "/tmp/auth", ENABLED);
+  const handle = await createTransport("http", CREDENTIALS, ENABLED);
   const { adapter } = handle.createAdapter("kick", emit, DEFAULT_ENGINE_SETTINGS);
   return { handle, adapter };
 }

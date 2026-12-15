@@ -2108,7 +2108,7 @@ export function PopupFrame({
                     combinedPage={combinedDropsPage || combinedWatchlistPage}
                     hostView={hostView?.id}
                     onHostViewChange={openHostView}
-                    accountStatusOf={(id) => snapshot.state.authHealth[id]?.status}
+                    accountAuthOf={(id) => snapshot.state.authHealth[id]}
                     platformSwitch={platformSwitch.shown}
                   />
                 ) : (

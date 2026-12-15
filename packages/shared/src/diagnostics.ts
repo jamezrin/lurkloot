@@ -94,21 +94,27 @@ export interface DiagnosticsExportInput {
     | { source: "saved sidecar" | "saved database"; savedAt?: string };
   snapshot?: RuntimeSnapshot<EngineSettings> | null;
   secrets?: DiagnosticSecrets;
+  // Applied to every free text the report prints, after the secrets check,
+  // such as to take names out of it. Absent for the extension's reports.
+  redactText?: (text: string) => string;
 }
 
 export function buildDiagnosticsExport(input: DiagnosticsExportInput): {
   events: DiagnosticRecord[];
   report: string;
 } {
-  const { snapshot, secrets = [], platform } = input;
-  const events = selectDiagnosticRecords(input.events, platform, secrets);
+  const { snapshot, secrets = [], platform, redactText } = input;
+  const selected = selectDiagnosticRecords(input.events, platform, secrets);
+  const events = redactText
+    ? selected.map((event) => ({ ...event, message: redactText(event.message) }))
+    : selected;
   const field = ([label, value]: readonly [string, unknown]) => {
-    const formatted =
+    const printable =
       typeof value === "string"
       || typeof value === "boolean"
-      || (typeof value === "number" && Number.isFinite(value))
-        ? safeText(String(value), secrets)
-        : "—";
+      || (typeof value === "number" && Number.isFinite(value));
+    const text = printable ? safeText(String(value), secrets) : "—";
+    const formatted = printable && redactText ? redactText(text) : text;
     return `${label}: ${formatted}`;
   };
   const header = [

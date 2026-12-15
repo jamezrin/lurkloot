@@ -24,12 +24,20 @@ import {
   withLocalUnexportedSettings,
 } from "../src/settings";
 import { CliSettingsStoreError, createCliSettingsStore } from "../src/settingsStore";
-import { buildSessionView } from "../src/runtime/controlPlane";
+import { accountRoutes } from "../src/runtime/accountRoutes";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
-import { describeCredentialHealth } from "../src/authStore";
+import type { AccountsAnswer } from "@lurkloot/shared/controlPlane";
 import { createLogger } from "../src/logger";
-import { runLoop, type FarmingController } from "../src/runtime/run";
-import { idleTransport, testStorage } from "./helpers/fakeFarming";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
+import {
+  accountsOn,
+  controllerOf,
+  fakeSupervisor,
+  idleTransport,
+  loopStorage,
+  noCredentials,
+} from "./helpers/fakeFarming";
 
 // A throwaway shape only: no such webhook exists.
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
@@ -291,25 +299,33 @@ describe("settings store with the environment's webhook", () => {
   });
 });
 
-describe("session view notification channels", () => {
-  const view = (webhookUrl: string, fields?: { discord?: readonly string[] }) =>
-    buildSessionView({
-      version: "test",
-      snapshot: {
-        settings: { ...toEngineSettings(DEFAULT_CLI_SETTINGS), ...discord(webhookUrl) },
-        state: structuredClone(DEFAULT_STATE),
-      } as never,
-      credentials: describeCredentialHealth("/nonexistent-lurkloot-auth", {}),
-      ...(fields === undefined ? {} : { notificationEnvironmentFields: fields }),
-    });
+describe("notification channels in the list of accounts", () => {
+  const view = async (webhookUrl: string, fields?: { discord?: readonly string[] }) => {
+    const settings = {
+      ...toEngineSettings(DEFAULT_CLI_SETTINGS),
+      ...discord(webhookUrl),
+    } as ReturnType<typeof toEngineSettings>;
+    const list = accountRoutes({
+      supervisor: fakeSupervisor(async () => ({ settings, state: structuredClone(DEFAULT_STATE) })),
+      loadSettings: async () => settings,
+      describeCredentials: noCredentials,
+      deviceLogin: () => null,
+      settingsWritable: false,
+      serverPreferences: false,
+      notificationEnvironmentFields: fields ?? {},
+    }).find(({ path }) => path === "/v1/accounts")!;
+    return (await list.handle({}, {})).body as AccountsAnswer;
+  };
 
-  it("names the fields the environment sets, and never a value", () => {
-    expect(view("").notificationChannels).toEqual({ discord: { environmentFields: [] } });
-    expect(view(WEBHOOK).notificationChannels).toEqual({ discord: { environmentFields: [] } });
-    expect(view("", { discord: ["webhookUrl"] }).notificationChannels).toEqual({
+  it("names the fields the environment sets, and never a value", async () => {
+    expect((await view("")).notificationChannels).toEqual({ discord: { environmentFields: [] } });
+    expect((await view(WEBHOOK)).notificationChannels).toEqual({
+      discord: { environmentFields: [] },
+    });
+    expect((await view("", { discord: ["webhookUrl"] })).notificationChannels).toEqual({
       discord: { environmentFields: ["webhookUrl"] },
     });
-    expect(JSON.stringify(view(WEBHOOK))).not.toContain(SECRET_TOKEN);
+    expect(JSON.stringify(await view(WEBHOOK))).not.toContain(SECRET_TOKEN);
   });
 });
 
@@ -330,12 +346,12 @@ describe("runLoop with the environment's webhook", () => {
       settings: parseCliSettings(discord(OTHER)),
       notificationEnv: environment(WEBHOOK),
       statePath: join(dir, "state.json"),
-      storage: testStorage(),
-      transport: idleTransport(),
+      storage: loopStorage(),
+      ...accountsOn(idleTransport()),
       logger: { ...createLogger("error"), log: () => {}, error: () => {} },
       checkCredentialAvailability: async () => ({ status: "available" }),
       startHost: async (started) => {
-        controller = started;
+        controller = controllerOf(started);
         return { close: async () => {} };
       },
     });

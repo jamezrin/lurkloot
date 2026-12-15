@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import type { EngineSettings } from "@lurkloot/shared/models";
-import { describeCredentialHealth } from "../src/authStore";
+import { accountCredentialHealth } from "../src/accountRegistry";
 import type { ControlPlaneMessage } from "../src/runtime/controlPlane";
-import { startControllerControlPlane } from "../src/runtime/serve";
+import { startAccountControlPlane } from "../src/runtime/serve";
 import { parseTrustedNetworks } from "../src/runtime/trustedNetworks";
 import { createWebLogin, WEB_LOGIN_FILE } from "../src/runtime/webLogin";
 import type { Logger } from "../src/logger";
+import { fakeSupervisor } from "./helpers/fakeFarming";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 
 // The app's own sign-in: a password the access token sets, then a session
@@ -108,21 +109,19 @@ async function start(token: string | null = TOKEN, trusted?: string) {
         }
       : undefined,
   );
-  const host = await startControllerControlPlane(
-    { handleMessage: handleMessage as never },
-    {
-      binding: {
-        host: trusted ? "0.0.0.0" : "127.0.0.1",
-        port: 0,
-        ...(token ? { token } : {}),
-        ...(trusted ? { trustedNetworks: parseTrustedNetworks(trusted) } : {}),
-      },
-      logger,
-      describeCredentials: () => describeCredentialHealth(dir, {}),
-      auth: { authDir: dir, env: {} },
-      appRoot: null,
+  const host = await startAccountControlPlane(fakeSupervisor(handleMessage), {
+    binding: {
+      host: trusted ? "0.0.0.0" : "127.0.0.1",
+      port: 0,
+      ...(token ? { token } : {}),
+      ...(trusted ? { trustedNetworks: parseTrustedNetworks(trusted) } : {}),
     },
-  );
+    logger,
+    loadSettings: async () => toEngineSettings(DEFAULT_CLI_SETTINGS),
+    describeCredentials: ({ id }) => accountCredentialHealth(dir, id, {}),
+    auth: { authDir: dir, env: {} },
+    appRoot: null,
+  });
   hosts.push(host);
   return host.port;
 }
@@ -165,7 +164,7 @@ describe("serve: the app's sign-in", () => {
       method: "password",
       signedIn: true,
     });
-    expect((await send(port, "GET", "/v1/session", { cookie })).status).toBe(200);
+    expect((await send(port, "GET", "/v1/accounts", { cookie })).status).toBe(200);
 
     const again = await send(port, "POST", "/v1/login/setup", {
       token: TOKEN,
@@ -200,7 +199,7 @@ describe("serve: the app's sign-in", () => {
   it("signs in with the password, and the cookie works like the token", async () => {
     const port = await start();
     await setUp(port);
-    expect((await send(port, "GET", "/v1/session")).status).toBe(401);
+    expect((await send(port, "GET", "/v1/accounts")).status).toBe(401);
 
     const wrong = await send(port, "POST", "/v1/login", { body: { password: "wrong password" } });
     expect(wrong.status).toBe(401);
@@ -214,9 +213,9 @@ describe("serve: the app's sign-in", () => {
     expect(header).toContain("SameSite=Strict");
     expect(header).toContain("Max-Age=34560000");
     const cookie = cookieOf(right);
-    expect((await send(port, "GET", "/v1/session", { cookie })).status).toBe(200);
+    expect((await send(port, "GET", "/v1/accounts", { cookie })).status).toBe(200);
     // The token keeps working beside it, for scripts and the desktop app.
-    expect((await send(port, "GET", "/v1/session", { token: TOKEN })).status).toBe(200);
+    expect((await send(port, "GET", "/v1/accounts", { token: TOKEN })).status).toBe(200);
   });
 
   it("refuses a cookie that was tampered with or made up", async () => {
@@ -232,7 +231,7 @@ describe("serve: the app's sign-in", () => {
       `${name}=${issued}`,
       `${name}=garbage`,
     ])
-      expect((await send(port, "GET", "/v1/session", { cookie: forged })).status).toBe(401);
+      expect((await send(port, "GET", "/v1/accounts", { cookie: forged })).status).toBe(401);
   });
 
   it("keeps a browser signed in with no idle timeout, renewing its cookie as it is used", async () => {
@@ -242,17 +241,17 @@ describe("serve: the app's sign-in", () => {
     const cookie = await setUp(port);
     // Used within the week: nothing to renew.
     vi.setSystemTime(new Date("2026-12-19T10:00:00Z"));
-    const recent = await send(port, "GET", "/v1/session", { cookie });
+    const recent = await send(port, "GET", "/v1/accounts", { cookie });
     expect(recent.status).toBe(200);
     expect(recent.headers["set-cookie"]).toBeUndefined();
     // Left alone for a year: still signed in, and the cookie is sent again.
     vi.setSystemTime(new Date("2027-12-13T10:00:00Z"));
-    const later = await send(port, "GET", "/v1/session", { cookie });
+    const later = await send(port, "GET", "/v1/accounts", { cookie });
     expect(later.status).toBe(200);
     const renewed = cookieOf(later);
     expect(renewed).not.toBe(cookie);
     expect(String(later.headers["set-cookie"])).toContain("Max-Age=34560000");
-    expect((await send(port, "GET", "/v1/session", { cookie: renewed })).status).toBe(200);
+    expect((await send(port, "GET", "/v1/accounts", { cookie: renewed })).status).toBe(200);
   });
 
   it("makes an address wait after five wrong passwords, and a right one waits too", async () => {
@@ -310,9 +309,9 @@ describe("serve: the app's sign-in", () => {
     });
     expect(changed.status).toBe(200);
     const fresh = cookieOf(changed);
-    expect((await send(port, "GET", "/v1/session", { cookie: fresh })).status).toBe(200);
-    expect((await send(port, "GET", "/v1/session", { cookie: first })).status).toBe(401);
-    expect((await send(port, "GET", "/v1/session", { cookie: second })).status).toBe(401);
+    expect((await send(port, "GET", "/v1/accounts", { cookie: fresh })).status).toBe(200);
+    expect((await send(port, "GET", "/v1/accounts", { cookie: first })).status).toBe(401);
+    expect((await send(port, "GET", "/v1/accounts", { cookie: second })).status).toBe(401);
     expect(
       (await send(port, "POST", "/v1/login", { body: { password: "a new password" } })).status,
     ).toBe(200);
@@ -393,7 +392,7 @@ describe("serve: the app's sign-in", () => {
     // No password to sign in with, and the token still lets a script in.
     const signIn = await send(port, "POST", "/v1/login", { body: { password: PASSWORD } });
     expect(errorCode(signIn)).toBe("password_not_set");
-    expect((await send(port, "GET", "/v1/session", { token: TOKEN })).status).toBe(200);
+    expect((await send(port, "GET", "/v1/accounts", { token: TOKEN })).status).toBe(200);
     expect(
       (await send(port, "POST", "/v1/login/method", { token: TOKEN, body: { method: "password" } }))
         .status,
@@ -430,7 +429,7 @@ describe("serve: the app's sign-in", () => {
     expect(String(back.headers["set-cookie"])).toMatch(
       /^lurkloot_session_[0-9a-f]{16}=; .*Max-Age=0/,
     );
-    expect((await send(port, "GET", "/v1/session", { cookie })).status).toBe(401);
+    expect((await send(port, "GET", "/v1/accounts", { cookie })).status).toBe(401);
     const stored = await readFile(join(dir, WEB_LOGIN_FILE), "utf8");
     expect(stored).not.toContain("scrypt");
     expect((await send(port, "GET", "/v1/login")).json).toMatchObject({ method: "token" });

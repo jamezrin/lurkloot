@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import en from "@lurkloot/locales/messages/en.json";
 import { CLI_HOST_CAPABILITIES, createHttpPopupAdapter } from "../src/adapter";
+import { createAuthApi } from "../src/auth";
 import { appPreferences, LANGUAGE_STORAGE_KEY, STORAGE_PREFIX } from "../src/preferences";
 import { App } from "../src/App";
 import {
@@ -15,7 +16,7 @@ import {
 import { loadAppCatalogs } from "../src/i18n";
 import { createTokenPromptBridge } from "../src/tokenPrompt";
 import type { WebLoginApi } from "../src/webLogin";
-import { resetFixture } from "../fixture/controlPlane";
+import { replaceFixtureAccount, resetFixture, stopFixtureAccount } from "../fixture/controlPlane";
 import { fixtureClient } from "./helpers";
 
 const english = en as Record<string, { message: string }>;
@@ -43,6 +44,7 @@ function adapterFor(client = fixtureClient(), onError = vi.fn()) {
     onError,
     adapter: createHttpPopupAdapter({
       client,
+      accounts: createAuthApi(client).knownAccounts,
       version: "2.0.0",
       preferences: appPreferences(localStorage),
       getMessage: () => "",
@@ -74,13 +76,68 @@ describe("HTTP popup adapter", () => {
     expect(adapter.reviewStore).toBeNull();
   });
 
-  it("posts the message to /v1/session/messages and returns its result", async () => {
+  it("posts the message to each account and returns one snapshot", async () => {
     const { adapter, client } = adapterFor();
     const snapshot = await adapter.send<RuntimeSnapshot>({ type: "getSnapshot" });
-    expect(client.calls).toEqual([
-      { method: "POST", path: "/v1/session/messages", body: { type: "getSnapshot" } },
+    const posts = () => client.calls.filter(({ method }) => method === "POST");
+    expect(posts()).toEqual([
+      { method: "POST", path: "/v1/accounts/twitch/messages", body: { type: "getSnapshot" } },
+      { method: "POST", path: "/v1/accounts/kick/messages", body: { type: "getSnapshot" } },
     ]);
     expect(snapshot.state.campaigns.twitch.length).toBeGreaterThan(0);
+    expect(snapshot.state.campaigns.kick.length).toBeGreaterThan(0);
+    expect(snapshot.settings.platform.twitch.enabled).toBe(true);
+    expect(snapshot.settings.platform.kick.enabled).toBe(true);
+    // The list is read once, not before every message.
+    client.calls.length = 0;
+    await adapter.send({ type: "getSnapshot" });
+    expect(client.calls).toHaveLength(2);
+  });
+
+  it("reports success once per message, and none of its parts", async () => {
+    const client = fixtureClient();
+    const onSuccess = vi.fn();
+    const onError = vi.fn();
+    const adapter = createHttpPopupAdapter({
+      client,
+      accounts: createAuthApi(client).knownAccounts,
+      version: "2.0.0",
+      preferences: appPreferences(localStorage),
+      getMessage: () => "",
+      uiLanguage: "en-US",
+      openLink: vi.fn(),
+      onSuccess,
+      onError,
+    });
+    stopFixtureAccount("kick");
+    const snapshot = await adapter.send<RuntimeSnapshot>({ type: "getSnapshot" });
+    expect(snapshot.state.authHealth.kick).toEqual({ status: "unavailable" });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("splits a save of both platforms, and follows an account to its new id", async () => {
+    const { adapter, client } = adapterFor();
+    await adapter.send({ type: "getSnapshot" });
+    replaceFixtureAccount("twitch", "twitch-2");
+    client.calls.length = 0;
+    const saved = await adapter.send<RuntimeSnapshot>({
+      type: "saveSettings",
+      settingsPatch: {
+        autoClaim: false,
+        platform: { twitch: { alwaysEnterChat: true }, kick: { enabled: false } },
+      },
+    });
+    expect(client.calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "POST /v1/accounts/twitch/messages",
+      "GET /v1/accounts",
+      "POST /v1/accounts/twitch-2/messages",
+      "POST /v1/accounts/kick/messages",
+    ]);
+    expect(saved.settings.autoClaim).toBe(false);
+    expect(saved.settings.platform.twitch.alwaysEnterChat).toBe(true);
+    expect(saved.settings.platform.twitch.enabled).toBe(true);
+    expect(saved.settings.platform.kick.enabled).toBe(false);
   });
 
   it("keeps the language in localStorage, out of the CLI config, and on every snapshot", async () => {
@@ -93,7 +150,10 @@ describe("HTTP popup adapter", () => {
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("es");
     expect(languageOnly.settings.languageOverride).toBe("es");
     // Nothing left to save: the server is only asked for the snapshot.
-    expect(client.calls.at(-1)?.body).toEqual({ type: "getSnapshot" });
+    expect(client.calls.filter(({ method }) => method === "POST").map(({ body }) => body)).toEqual([
+      { type: "getSnapshot" },
+      { type: "getSnapshot" },
+    ]);
 
     await adapter.send({
       type: "saveSettings",
@@ -204,7 +264,7 @@ describe("app over the control plane", () => {
           return structuredClone(disk) as T;
         }
         const result = await request<T>(method, path, body);
-        return path === "/v1/session" ? { ...result, serverPreferences: true } : result;
+        return path === "/v1/accounts" ? { ...result, serverPreferences: true } : result;
       };
       const { container } = await mountApp(client);
       const toggle = () => container.querySelector("[data-sidebar-toggle]");
@@ -322,7 +382,7 @@ describe("app over the control plane", () => {
     await vi.waitFor(() => expect(toggle()?.getAttribute("aria-checked")).toBe("true"));
     expect(client.calls).toContainEqual({
       method: "POST",
-      path: "/v1/session/messages",
+      path: "/v1/accounts/twitch/messages",
       body: { type: "setTwitchExtensionEnabled", provider: "nopixel", enabled: true },
     });
     await vi.waitFor(() =>
@@ -350,7 +410,7 @@ describe("app over the control plane", () => {
     await vi.waitFor(() =>
       expect(client.calls).toContainEqual({
         method: "POST",
-        path: "/v1/session/messages",
+        path: "/v1/accounts/twitch/messages",
         body: {
           type: "saveSettings",
           settingsPatch: { notifications: { discord: { webhookUrl: webhook } } },
@@ -373,7 +433,7 @@ describe("app over the control plane", () => {
     const request = client.request;
     client.request = (async (method: "GET" | "POST" | "DELETE", path: string, body?: unknown) => {
       const answer = await request(method, path, body);
-      return method === "GET" && path === "/v1/session"
+      return method === "GET" && path === "/v1/accounts"
         ? {
             ...(answer as object),
             notificationChannels: { discord: { environmentFields: ["webhookUrl"] } },
@@ -399,7 +459,9 @@ describe("app over the control plane", () => {
     const { client } = await mountApp();
     const snapshots = () =>
       client.calls.filter(
-        (call) => (call.body as { type?: string } | undefined)?.type === "getSnapshot",
+        (call) =>
+          call.path === "/v1/accounts/twitch/messages"
+          && (call.body as { type?: string } | undefined)?.type === "getSnapshot",
       ).length;
     const before = snapshots();
 
@@ -411,6 +473,43 @@ describe("app over the control plane", () => {
       vi.advanceTimersByTime(5000);
     });
     await vi.waitFor(() => expect(snapshots()).toBe(before + 2));
+    // Only the first connection read the account list.
+    expect(client.calls.filter((call) => call.path === "/v1/accounts")).toHaveLength(1);
+  });
+
+  it("keeps Twitch's campaigns on screen when Kick's account is not running", async () => {
+    stopFixtureAccount("kick");
+    const { container } = await mountApp();
+    const status = () => container.querySelector("[data-automation-state]");
+    await vi.waitFor(() => expect(status()?.getAttribute("data-automation-state")).toBe("running"));
+    await click(container.querySelector("[data-account-switcher]"));
+    await click(document.querySelector('[data-account-option="kick"]'));
+    await vi.waitFor(() =>
+      expect(status()?.getAttribute("data-automation-state")).toBe("unavailable"),
+    );
+  });
+
+  it("names each account in the switcher by its username, with the platform beside it", async () => {
+    const { container } = await mountApp();
+    const switcher = () => container.querySelector("[data-account-switcher]")!;
+    // A narrow window starts with the sidebar collapsed to icons.
+    await click(container.querySelector("[data-sidebar-toggle]"));
+    await vi.waitFor(() =>
+      expect(switcher().querySelector("[data-account-name]")?.textContent).toBe("fixture_viewer"),
+    );
+    expect(switcher().textContent).toContain(`Twitch · ${text("appAccountSignedIn")}`);
+    expect(switcher().getAttribute("aria-label")).toContain("fixture_viewer");
+
+    await click(switcher());
+    const row = (platform: string) =>
+      document.querySelector(`[data-account-option="${platform}"]`)!;
+    expect(row("twitch").querySelector("[data-account-name]")?.textContent).toBe("fixture_viewer");
+    expect(row("twitch").textContent).toContain(`Twitch · ${text("appAccountSignedIn")}`);
+    // Signed out, there is no username: the platform names the account.
+    expect(row("kick").querySelector("[data-account-name]")?.textContent).toBe(
+      text("windowAccountTitle").replace("$1", "Kick"),
+    );
+    expect(row("kick").textContent).not.toContain("Kick ·");
   });
 
   it("opens Accounts from the status line's Sign in action", async () => {
@@ -583,7 +682,7 @@ it("mounts the frame and can still save when the preferences request fails", asy
       return { language: "ar" } as T;
     }
     const result = await request<T>(method, path, body);
-    return path === "/v1/session" ? { ...result, serverPreferences: true } : result;
+    return path === "/v1/accounts" ? { ...result, serverPreferences: true } : result;
   };
   const { container } = await mountApp(client);
   expect(container.querySelector("[data-app-notice]")).not.toBeNull();
@@ -599,6 +698,7 @@ it("still saves farming settings when language persistence fails", async () => {
   vi.spyOn(preferences, "setLanguage").mockRejectedValue(new Error("disk full"));
   const adapter = createHttpPopupAdapter({
     client,
+    accounts: createAuthApi(client).knownAccounts,
     preferences,
     version: "1",
     getMessage: () => "",
@@ -611,7 +711,7 @@ it("still saves farming settings when language persistence fails", async () => {
       settingsPatch: { languageOverride: "es", autoClaim: false },
     }),
   ).rejects.toThrow("disk full");
-  expect(client.calls[0]?.body).toEqual({
+  expect(client.calls.find(({ method }) => method === "POST")?.body).toEqual({
     type: "saveSettings",
     settingsPatch: { autoClaim: false },
   });

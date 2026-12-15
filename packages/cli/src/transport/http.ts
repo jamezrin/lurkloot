@@ -1,6 +1,6 @@
 import { fetchKickInBackgroundWith } from "@lurkloot/core/kick/transport";
 import { fetchTwitchInBackgroundWith } from "@lurkloot/core/twitch/transport";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import { kickCookieApi, twitchCookieApi } from "./cookieApi";
 import {
   createCliAdapters,

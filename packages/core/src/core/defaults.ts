@@ -66,6 +66,11 @@ function normalizedIsoTimestamp(value: unknown): string | undefined {
   }
 }
 
+// The form the platform id and username of a signed-in account may take.
+export function isAuthIdentityValue(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+}
+
 export function normalizePlatformAuthHealth(value: unknown): PlatformAuthHealth {
   if (!isRecord(value)) return { status: "checking" };
   const status = value.status;
@@ -85,12 +90,10 @@ export function normalizePlatformAuthHealth(value: unknown): PlatformAuthHealth 
       ? (value.reasonCode as PlatformAuthReasonCode)
       : undefined;
   if (reasonCode) health.reasonCode = reasonCode;
-  if (
-    normalizedStatus === "healthy"
-    && typeof value.accountId === "string"
-    && /^[A-Za-z0-9_-]{1,64}$/.test(value.accountId)
-  )
-    health.accountId = value.accountId;
+  if (normalizedStatus === "healthy") {
+    if (isAuthIdentityValue(value.accountId)) health.accountId = value.accountId;
+    if (isAuthIdentityValue(value.login)) health.login = value.login;
+  }
 
   if (isRecord(value.message)) {
     const expectedKey = AUTH_MESSAGE_KEYS[reasonCode ?? normalizedStatus];

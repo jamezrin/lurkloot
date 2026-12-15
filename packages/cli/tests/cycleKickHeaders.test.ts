@@ -4,7 +4,7 @@ import {
   KICK_BEARER_POSITIVE_CASES,
 } from "@lurkloot/core/kick/bearerCases";
 import { kickHeaders } from "../src/transport/kick";
-import type { PlatformCredentials } from "../src/authStore";
+import type { PlatformCredentials } from "../src/accountRegistry";
 
 const creds: PlatformCredentials = {
   twitch: {},

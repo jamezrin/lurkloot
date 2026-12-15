@@ -1,4 +1,4 @@
-import { testStorage } from "./helpers/fakeFarming";
+import { accountsOn, loopStorage } from "./helpers/fakeFarming";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ADAPTER_BACKED_SETTINGS,
@@ -386,10 +386,10 @@ describe("CLI run with inert settings on http (#1090)", () => {
     await runLoop({
       settings,
       statePath: "/nonexistent/state.json",
-      transport,
+      ...accountsOn(transport, ["twitch", "kick"]),
       logger,
       once: true,
-      storage: testStorage({ state: stateStore }),
+      storage: loopStorage({ state: stateStore }),
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
     expect(openHermes).toHaveBeenCalledTimes(1);

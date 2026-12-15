@@ -182,6 +182,24 @@ describe("Watch streak job", () => {
     expect(logins(signedOut)).toEqual(["old"]);
   });
 
+  // Kick's probe reports an account id too, but Kick keeps no watch streaks.
+  it("starts no streak read for a healthy Kick account with an id", async () => {
+    const env = harness(farming(DEFAULT_SETTINGS), {
+      initialState: state({
+        authHealth: {
+          twitch: { status: "healthy", accountId: "42" },
+          kick: { status: "healthy", accountId: "7", login: "NightOwl" },
+        },
+      }),
+    });
+    const read = stubRead(env);
+
+    await runJob(env);
+
+    expect(read).toHaveBeenCalledOnce();
+    expect(env.state.watchStreakLists?.kick).toBeUndefined();
+  });
+
   it("drops a list that belongs to another account", async () => {
     const env = harness(farming(DEFAULT_SETTINGS), {
       initialState: state(stored({ accountId: "7", checkedAt: ago(1) })),

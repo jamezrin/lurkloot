@@ -1,9 +1,20 @@
 import { PLATFORMS } from "@lurkloot/shared/models";
 import { toEngineSettings } from "../src/settings";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,7 +22,10 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { defaultConfigJsonc, loadConfig, parseConfig } from "../src/config";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
-import { saveCredentials } from "../src/authStore";
+import { signInAccount, signOutAccount } from "../src/accountRegistry";
+import { openRuntimeStorage } from "../src/runtimeStorage";
+import { signIn } from "./helpers/accounts";
+import { accountFile } from "./helpers/fakeFarming";
 
 const CONFIG_PATH = "/tmp/lurkloot/config.json";
 const CLI_PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -524,6 +538,313 @@ describe("CLI config warning integration", () => {
   });
 });
 
+describe("auth commands", () => {
+  let dir: string;
+  let configPath: string;
+  let authDir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
+    configPath = writeLegacyConfig(dir);
+    authDir = join(dir, "auth");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const status = (env?: NodeJS.ProcessEnv) => {
+    const result = runCli(configPath, ["auth", "status"], env);
+    expect(result.status, result.stderr).toBe(0);
+    return JSON.parse(result.stdout);
+  };
+
+  it("status lists each account, without credentials or user ids", () => {
+    expect(status()).toEqual({ authDir, accounts: [] });
+
+    const twitch = { authToken: "secret-token", clientId: "client" };
+    const identity = { userId: "4242", login: "nightowl" };
+    signInAccount(authDir, "twitch", "twitch", { twitch }, identity);
+    signIn(authDir, { kick: { sessionToken: "secret-session" } });
+    signOutAccount(authDir, "kick");
+    expect(status()).toEqual({
+      authDir,
+      accounts: [
+        {
+          id: "twitch",
+          platform: "twitch",
+          login: "nightowl",
+          credentials: { authToken: true, deviceId: false, kasadaSessionCookie: false },
+          source: "stored",
+          status: "checking",
+        },
+        {
+          id: "kick",
+          platform: "kick",
+          credentials: { sessionToken: false },
+          source: "none",
+          status: "missing_credentials",
+          reasonCode: "credentials_missing",
+        },
+      ],
+    });
+  });
+
+  it("status does not give an environment sign-in the stored name", () => {
+    signInAccount(authDir, "twitch", "twitch", { twitch: { authToken: "a" } }, { login: "owl" });
+    const [account] = status({ SA_TWITCH_AUTH_TOKEN: "env" }).accounts;
+    expect(account).toMatchObject({ id: "twitch", source: "environment" });
+    expect(account).not.toHaveProperty("login");
+  });
+
+  it("every command agrees on the account in use beside an SA_* variable", async () => {
+    signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "secret-token" } });
+    const env = { SA_TWITCH_AUTH_TOKEN: "env" };
+    const idle = (accounts: Array<{ id: string; idle?: boolean }>) =>
+      accounts.filter((account) => account.idle).map(({ id }) => id);
+    expect(status(env).accounts.map(({ id }: { id: string }) => id)).toEqual([
+      "twitch",
+      "twitch-2",
+    ]);
+    expect(idle(status(env).accounts)).toEqual(["twitch-2"]);
+    expect(idle(status().accounts)).toEqual([]);
+
+    const discover = runCli(configPath, ["discover"], env);
+    expect(discover.status, discover.stderr).toBe(0);
+    expect(discover.stderr).toContain("[twitch] disabled in config");
+    expect(discover.stderr).not.toContain("[twitch-2]");
+    expect(discover.stderr.match(/The account twitch-2 is not farmed/g)).toHaveLength(1);
+
+    const run = runCli(configPath, ["run", "--once"], env);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stderr.match(/The account twitch-2 is not farmed/g)).toHaveLength(1);
+    expect(readdirSync(join(dir, "state.json.accounts")).sort()).toEqual(["kick", "twitch"]);
+
+    const report = runCli(configPath, ["diagnostics", "export"], env);
+    expect(report.stdout.match(/^Account: .*$/gm)).toEqual([
+      "Account: twitch",
+      "Account: twitch-2 (idle)",
+      "Account: kick",
+    ]);
+  });
+
+  it("logout keeps the account and warns while the environment signs it in", () => {
+    signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+    const result = runCli(configPath, ["auth", "kick", "logout"], { SA_KICK_SESSION_TOKEN: "env" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("Forgot stored kick credentials");
+    expect(result.stderr).toContain("still authenticated via an SA_* env override");
+    const accounts = status().accounts as Array<{ id: string; source: string }>;
+    expect(accounts.map(({ id, source }) => [id, source])).toEqual([
+      ["twitch", "stored"],
+      ["kick", "none"],
+    ]);
+  });
+
+  it.each([
+    ["status", ["auth", "status"]],
+    ["logout", ["auth", "kick", "logout"]],
+    ["import", ["auth", "import", "export.json"]],
+    ["remove", ["auth", "remove", "twitch"]],
+    ["run", ["run"]],
+    ["run --once", ["run", "--once"]],
+    ["serve", ["serve", "--port", "0"]],
+    ["discover", ["discover"]],
+  ])("%s stops and names a credentials file it cannot use", (_name, args) => {
+    const path = join(authDir, "credentials.json");
+    mkdirSync(authDir);
+    writeFileSync(path, "{broken");
+    const blob = join(dir, "export.json");
+    writeFileSync(blob, JSON.stringify({ credentials: { kick: { sessionToken: "kk" } } }));
+    const result = runCli(
+      configPath,
+      args.map((arg) => (arg === "export.json" ? blob : arg)),
+    );
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    // The message alone, with no stack trace.
+    expect(result.stderr.trimEnd().split("\n").at(-1)).toBe(`${path} is not valid JSON`);
+    expect(result.stderr).not.toContain("    at ");
+    expect(readFileSync(path, "utf8")).toBe("{broken");
+    // It stopped before it created any state.
+    expect(readdirSync(dir).sort()).toEqual(["auth", "config.json", "export.json"]);
+  });
+
+  it("run starts, and import signs in, with a credentials file a crash left blank", () => {
+    const path = join(authDir, "credentials.json");
+    mkdirSync(authDir);
+    writeFileSync(path, "");
+    const run = runCli(configPath, ["run", "--once", "--log", "error"]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(readFileSync(path, "utf8")).toBe("");
+    const blob = join(dir, "export.json");
+    writeFileSync(blob, JSON.stringify({ credentials: { kick: { sessionToken: "kk" } } }));
+    const imported = runCli(configPath, ["auth", "import", blob]);
+    expect(imported.status, imported.stderr).toBe(0);
+    expect(status().accounts).toMatchObject([{ id: "kick", source: "stored" }]);
+  });
+
+  describe("remove", () => {
+    const runOnce = (...args: string[]) => {
+      const result = runCli(configPath, ["run", "--once", "--log", "error", ...args]);
+      expect(result.status, result.stderr).toBe(0);
+    };
+    const ids = (env?: NodeJS.ProcessEnv) =>
+      (status(env).accounts as Array<{ id: string }>).map(({ id }) => id);
+    const useSqlite = () => {
+      const config = JSON.parse(readFileSync(configPath, "utf8")) as object;
+      writeFileSync(configPath, JSON.stringify({ ...config, storage: "sqlite" }));
+    };
+
+    it.each([
+      ["the default state path", []],
+      ["--state", ["--state", "custom.json"]],
+    ])("deletes the sign-in and the stored data at %s", (_name, stateArgs) => {
+      const args = stateArgs.map((arg) => (arg === "custom.json" ? join(dir, arg) : arg));
+      const statePath = args[1] ?? join(dir, "state.json");
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      // The previous version's history, which `twitch` takes over.
+      const old = JSON.stringify({
+        version: 1,
+        events: [
+          {
+            id: "old",
+            at: "2026-11-19T00:00:00.000Z",
+            category: "activity",
+            level: "info",
+            platform: "twitch",
+            code: "reward_claimed",
+            data: { campaignName: "OLDCAMPAIGN", rewardName: "Hat" },
+          },
+        ],
+        sessions: [],
+      });
+      const oldPath = `${statePath}.activity.json`;
+      writeFileSync(oldPath, old);
+      runOnce(...args);
+      const activityOf = (id: string) =>
+        readFileSync(accountFile(statePath, id, "activity"), "utf8");
+      expect(activityOf("twitch")).toContain("OLDCAMPAIGN");
+
+      const result = runCli(configPath, ["auth", "remove", "twitch", ...args]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("Removed the account twitch");
+      expect(result.stderr).toContain(`The settings in ${configPath} stay`);
+      expect(ids()).toEqual(["kick"]);
+      expect(readdirSync(`${statePath}.accounts`)).toEqual(["kick"]);
+      expect(readFileSync(oldPath, "utf8")).toBe(old);
+      // It only ever names what is there.
+      expect(result.stderr).toContain(`Not deleted: ${oldPath}.`);
+
+      // The next sign-in is a new account, with no history.
+      signIn(authDir, { twitch: { authToken: "c" } });
+      expect(ids()).toEqual(["twitch-2", "kick"]);
+      runOnce(...args);
+      expect(existsSync(accountFile(statePath, "twitch-2", "state"))).toBe(true);
+      for (const name of readdirSync(join(`${statePath}.accounts`, "twitch-2")))
+        expect(readFileSync(join(`${statePath}.accounts`, "twitch-2", name), "utf8")).not.toContain(
+          "OLDCAMPAIGN",
+        );
+    });
+
+    it("deletes the stored data in a SQLite store", async () => {
+      useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" } });
+      runOnce();
+      const stored = async () => {
+        const storage = await openRuntimeStorage("sqlite", join(dir, "state.json"), configPath);
+        return storage.accountIds().finally(() => storage.close());
+      };
+      expect(await stored()).toEqual(["kick", "twitch"]);
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(await stored()).toEqual(["kick"]);
+    });
+
+    it("names the previous version's data that stays in a SQLite store", async () => {
+      useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      const storage = await openRuntimeStorage("sqlite", join(dir, "state.json"), configPath);
+      await storage.state.save(await storage.state.load());
+      await storage.diagnostics.write([]);
+      await storage.close();
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain(`Not deleted: ${join(dir, "state.json.sqlite")}.`);
+    });
+
+    it("names no old data for an account that never had any", () => {
+      signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "a" } });
+      writeFileSync(join(dir, "state.json"), "{}");
+      const result = runCli(configPath, ["auth", "remove", "twitch-2"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).not.toContain("Not deleted");
+    });
+
+    it.each(["json", "sqlite"])("creates no %s store where there is none", (backend) => {
+      if (backend === "sqlite") useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" } });
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("no stored data");
+      expect(result.stderr).not.toContain("Not deleted");
+      expect(readdirSync(dir).sort()).toEqual(["auth", "config.json"]);
+    });
+
+    it("removes the sign-in even when the stored data cannot be deleted", () => {
+      useSqlite();
+      signIn(authDir, { twitch: { authToken: "a" } });
+      const database = join(dir, "state.json.sqlite");
+      writeFileSync(database, "not a database, but long enough to look at");
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("Could not delete the stored data");
+      expect(result.stderr).toContain(database);
+      expect(ids()).toEqual([]);
+    });
+
+    it("lists the accounts for an unknown id, and changes nothing", () => {
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      const before = readFileSync(join(authDir, "credentials.json"), "utf8");
+      for (const id of ["twitch-2", "youtube", "../kick"]) {
+        const result = runCli(configPath, ["auth", "remove", id]);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("twitch, kick");
+      }
+      expect(readFileSync(join(authDir, "credentials.json"), "utf8")).toBe(before);
+    });
+
+    it("says that there are no accounts when there are none", () => {
+      const result = runCli(configPath, ["auth", "remove", "twitch"]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("no accounts");
+    });
+
+    it.each([
+      ["twitch", "SA_TWITCH_AUTH_TOKEN"],
+      ["kick", "SA_KICK_SESSION_TOKEN"],
+    ])("leaves %s alone while %s supplies it", (id, variable) => {
+      signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
+      runOnce();
+      const before = readFileSync(join(authDir, "credentials.json"), "utf8");
+      const result = runCli(configPath, ["auth", "remove", id], { [variable]: "env-secret" });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(variable);
+      expect(result.stderr).not.toContain("env-secret");
+      expect(readFileSync(join(authDir, "credentials.json"), "utf8")).toBe(before);
+      expect(existsSync(accountFile(join(dir, "state.json"), id, "state"))).toBe(true);
+    });
+  });
+
+  it("discover covers every account", () => {
+    signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
+    signInAccount(authDir, "kick", "kick", { kick: { sessionToken: "a" } });
+    const result = runCli(configPath, ["discover"]);
+    expect(result.status, result.stderr).toBe(0);
+    const skipped = result.stderr.split("\n").filter((line) => line.includes("skipping"));
+    expect(skipped.map((line) => /\[([a-z0-9-]+)\] disabled/.exec(line)?.[1])).toEqual([
+      "twitch-2",
+      "kick",
+    ]);
+  });
+});
+
 describe("config export/import", () => {
   it("refuses to export over the active config file and leaves it untouched", () => {
     const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
@@ -561,6 +882,56 @@ describe("config export/import", () => {
   });
 });
 
+it("exports diagnostics per account in the bundled CLI and writes nothing beside the state", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
+  try {
+    const configPath = join(dir, "config.json");
+    const statePath = join(dir, "state.json");
+    writeFileSync(configPath, JSON.stringify({ transport: "http" }));
+    signIn(join(dir, "auth"), {
+      twitch: { authToken: "test-auth-1", deviceId: "test-device-1" },
+      kick: { sessionToken: "test-session-1" },
+    });
+    writeFileSync(
+      `${statePath}.diagnostics.json`,
+      JSON.stringify([
+        {
+          id: "1",
+          at: "2026-11-19T00:00:00.000Z",
+          category: "diagnostic",
+          level: "info",
+          message: "Old line",
+        },
+      ]),
+    );
+    const listing = () => readdirSync(dir).sort();
+    const before = listing();
+    const args = ["diagnostics", "export", "--state", statePath];
+
+    const both = runCli(configPath, args);
+    expect(both.status, both.stderr).toBe(0);
+    expect(both.stdout).toMatch(/Account: twitch\n[\s\S]*Account: kick\n/);
+
+    const one = runCli(configPath, [...args, "--account", "kick"]);
+    expect(one.status, one.stderr).toBe(0);
+    expect(one.stdout).toContain("Account: kick\n");
+    expect(one.stdout).not.toContain("Account: twitch");
+
+    const unknown = runCli(configPath, [...args, "--account", "nope"]);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stdout).toBe("");
+    expect(unknown.stderr).toContain("There is no account nope. The accounts are: twitch, kick");
+
+    const out = join(dir, "report.txt");
+    const written = runCli(configPath, [...args, "--out", out]);
+    expect(written.status, written.stderr).toBe(0);
+    expect(readFileSync(out, "utf8")).toMatch(/Account: twitch\n[\s\S]*Account: kick\n/);
+    expect(listing()).toEqual([...before, "report.txt"].sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 it("exports redacted diagnostics from a custom state path in the bundled CLI", async () => {
   const dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
   try {
@@ -589,7 +960,7 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
         },
       }),
     );
-    saveCredentials(join(dir, "auth"), { twitch, kick: { sessionToken } });
+    signIn(join(dir, "auth"), { twitch, kick: { sessionToken } });
     const seedSidecar = () =>
       writeFileSync(
         sidecar,
@@ -639,13 +1010,18 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
     );
     expect(readFileSync(outputPath, "utf8")).toBe(report);
 
+    // Each account starts with a copy of the previous version's history.
     const ran = runCli(configPath, ["run", "--once", "--log", "error", ...stateArgs], env);
     expect(ran.status, ran.stderr).toBe(0);
-    const restored = readFileSync(sidecar, "utf8");
-    expectRedacted(restored);
-    expect(JSON.parse(restored).length).toBeGreaterThan(secrets.length + 1);
-
+    const before = readFileSync(sidecar, "utf8");
+    for (const id of PLATFORMS) {
+      const restored = readFileSync(accountFile(statePath, id, "diagnostics"), "utf8");
+      expectRedacted(restored);
+      expect(JSON.parse(restored).length).toBeGreaterThan(secrets.length + 1);
+    }
     seedSidecar();
+    expect(readFileSync(sidecar, "utf8")).toBe(before);
+
     const child = spawn(
       process.execPath,
       [CLI_PATH, "serve", "--port", "0", "--config", configPath, ...stateArgs],
@@ -665,7 +1041,7 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
         },
         { timeout: 5_000 },
       );
-      const response = await fetch(`${url}/v1/session/messages`, {
+      const response = await fetch(`${url}/v1/accounts/kick/messages`, {
         method: "POST",
         headers: { authorization: `Bearer ${serveToken}`, "content-type": "application/json" },
         body: JSON.stringify({ type: "exportDiagnostics", platform: "kick" }),
@@ -683,6 +1059,66 @@ it("exports redacted diagnostics from a custom state path in the bundled CLI", a
     rmSync(dir, { recursive: true, force: true });
   }
 }, 15_000);
+
+// A copy of the built CLI with neither library beside it.
+describe("a transport whose library is missing", () => {
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "lurkloot-no-library-"));
+    cpSync(CLI_PATH, join(dir, "dist", "index.mjs"));
+    mkdirSync(join(dir, "node_modules"));
+    symlinkSync(
+      join(CLI_PACKAGE_DIR, "node_modules", "ws"),
+      join(dir, "node_modules", "ws"),
+      "dir",
+    );
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const start = (command: string[], transport: string) => {
+    const data = mkdtempSync(join(dir, "data-"));
+    const ran = spawnSync(
+      process.execPath,
+      [
+        join(dir, "dist", "index.mjs"),
+        ...command,
+        "--transport",
+        transport,
+        "--config",
+        writeLegacyConfig(data),
+      ],
+      { encoding: "utf8", env: cliEnv(), timeout: 10_000 },
+    );
+    return { ...ran, files: readdirSync(data) };
+  };
+  const commands = [["run"], ["run", "--once"], ["serve", "--port", "0"]];
+  const missing: Array<[string, RegExp]> = [
+    ["cycletls", /The cycletls binary is missing/],
+    ["impit", /Cannot find package 'impit'/],
+    ["impersonate", /Cannot find package 'impit'/],
+  ];
+
+  it.each(
+    commands.flatMap((command) =>
+      missing.map(([transport, message]) => [command.join(" "), transport, message, command]),
+    ) as Array<[string, string, RegExp, string[]]>,
+  )(
+    "stops %s on %s before anything starts",
+    (_name, transport, message, command) => {
+      const { status, stderr, files } = start(command, transport);
+      expect(stderr).toMatch(message);
+      expect(stderr).not.toContain("Starting farming loop");
+      expect(status).toBe(1);
+      expect(files).toEqual(["config.json"]);
+    },
+    15_000,
+  );
+
+  it("does not matter to the http transport", () => {
+    const { status, stderr } = start(["run", "--once"], "http");
+    expect(status, stderr).toBe(0);
+  }, 15_000);
+});
 
 it("round-trips Twitch Extension settings through the config and its engine mapping", () => {
   const twitchExtensions = {

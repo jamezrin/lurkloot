@@ -2,6 +2,7 @@ import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
 import { setTimeout as delay } from "node:timers/promises";
 import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
 import { dirname } from "node:path";
+import { OversizedDocumentError } from "./storage";
 import type { DocumentStore, RuntimeDocuments } from "./runtimeStorage";
 
 // DatabaseSync's busy timeout would stall the farming loop and HTTP server.
@@ -74,10 +75,12 @@ export async function openSqliteStorage(
         );
     function document(name: string, limit = Number.MAX_SAFE_INTEGER): DocumentStore {
       return {
+        location: path,
         async read() {
           const row = await retryBusy(() => get?.get(limit, name));
           if (!row) return undefined;
-          if (row.body === null) throw new Error("Document exceeds its size limit");
+          if (row.body === null)
+            throw new OversizedDocumentError("Document exceeds its size limit");
           return { value: JSON.parse(String(row.body)) as unknown, savedAt: String(row.saved_at) };
         },
         async write(value) {
@@ -95,6 +98,28 @@ export async function openSqliteStorage(
       diagnostics: document("diagnostics"),
       preferences: document("preferences"),
       lane: document("twitch-extension-lane", LANE_BYTES),
+      account: (id) => ({
+        state: document(`account/${id}/state`),
+        activity: document(`account/${id}/activity`),
+        diagnostics: document(`account/${id}/diagnostics`),
+        lane: document(`account/${id}/lane`, LANE_BYTES),
+        seeded: document(`account/${id}/seeded`),
+        // SQLite syncs the database before a commit returns (its defaults,
+        // synchronous=FULL with a rollback journal), and each write is a commit.
+        async flush() {},
+      }),
+      async removeAccount(id) {
+        if (readOnly) throw new Error("Read-only SQLite storage");
+        await retryBusy(() =>
+          connection?.prepare("DELETE FROM documents WHERE name GLOB ?").run(`account/${id}/*`),
+        );
+      },
+      async accountIds() {
+        const rows = await retryBusy(() =>
+          connection?.prepare("SELECT name FROM documents WHERE name GLOB 'account/*/*'").all(),
+        );
+        return [...new Set(rows?.map(({ name }) => String(name).split("/")[1]!))];
+      },
       close: () => connection?.close(),
     };
   } catch (error) {

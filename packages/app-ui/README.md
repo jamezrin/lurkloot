@@ -16,12 +16,16 @@ separate views. It is a static bundle; nothing in it farms.
 Every request goes to the same origin, under `/v1`
 ([control plane reference](../cli/README.md#control-plane-serve)):
 
-- `POST /v1/session/messages`: the popup's `RuntimeMessage`s. The snapshot is
-  polled every five seconds, as the popup does. Start and stop farming is the
-  status strip's switch (`setAutomation`). Settings changes are saved to the
-  CLI's `config.json`.
-- `/v1/session/auth/...`: Twitch browser sign-in (recommended), Twitch device
-  code, Kick TV link (a QR code to scan in the Kick phone app), sign-out.
+- `GET /v1/accounts`: the accounts and their sign-in state.
+- `POST /v1/accounts/<id>/messages`: the popup's `RuntimeMessage`s. Each account
+  has its own engine for its platform, so the app sends a message to the account
+  it is about and joins the answers into one snapshot. The snapshot is polled
+  every five seconds, as the popup does. Start and stop farming is the status
+  strip's switch (`setAutomation`). Settings changes are saved to the CLI's
+  `config.json`.
+- `/v1/accounts/sign-in/...` and `/v1/accounts/<id>/logout`: Twitch browser
+  sign-in (recommended), Twitch device code, Kick TV link (a QR code to scan in
+  the Kick phone app), sign-out.
 
 The app shows CLI farming settings, including controls and live status for
 NoPixelV and Alienware Arena. Activity pages through the CLI's history kept by

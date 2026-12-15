@@ -105,7 +105,13 @@ export interface CliSettingsStore {
   applyPatch(current: EngineSettings, patch: SettingsPatch): EngineSettings;
 }
 
-const NESTED_KEYS = ["platform", "compatibility", "twitchExtensions", "notifications"] as const;
+// The blocks overlaySettingsPatch layers group by group ([block, group, key]).
+export const NESTED_KEYS = [
+  "platform",
+  "compatibility",
+  "twitchExtensions",
+  "notifications",
+] as const;
 type NestedKey = (typeof NESTED_KEYS)[number];
 const SCHEMA_VERSION_KEY = "schemaVersion";
 

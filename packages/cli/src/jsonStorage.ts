@@ -1,4 +1,5 @@
 import { LANE_BYTES } from "./runtime/twitchExtensionMemory";
+import { open, readdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import {
   cachedStateDocument,
@@ -10,6 +11,7 @@ import type { DocumentStore, RuntimeDocuments } from "./runtimeStorage";
 
 export function jsonDocument(path: string, limit?: number): DocumentStore {
   return {
+    location: path,
     async read() {
       try {
         return await readJsonSidecar(path, limit);
@@ -33,7 +35,38 @@ export function laneDocument(path: string): DocumentStore {
   );
 }
 
+// The names in a directory. None when it is missing or not a directory.
+async function namesIn(directory: string): Promise<string[]> {
+  try {
+    return await readdir(directory);
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    throw error;
+  }
+}
+
+// Puts every document in an account's folder on the disk, then the folders that
+// lead to them. Not every platform can sync a folder, so that may fail.
+async function flushAccount(folder: string): Promise<void> {
+  const sync = async (path: string, flags: string) => {
+    const file = await open(path, flags);
+    try {
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+  };
+  for (const name of await namesIn(folder)) {
+    // Windows syncs only a file that is open for writing.
+    if (name.endsWith(".json")) await sync(join(folder, name), "r+");
+  }
+  for (const directory of [folder, dirname(folder), dirname(dirname(folder))])
+    await sync(directory, "r").catch(() => undefined);
+}
+
 export function openJsonStorage(path: string, configPath: string): RuntimeDocuments {
+  const accounts = `${path}.accounts`;
   return {
     diagnosticSource: "saved sidecar",
     state: cachedStateDocument(path),
@@ -41,6 +74,32 @@ export function openJsonStorage(path: string, configPath: string): RuntimeDocume
     diagnostics: jsonDocument(stateSidecarPath(path, "diagnostics")),
     preferences: jsonDocument(`${configPath}.preferences.json`),
     lane: laneDocument(path),
+    account(id) {
+      const file = (name: string) => join(accounts, id, `${name}.json`);
+      return {
+        state: cachedStateDocument(file("state")),
+        activity: jsonDocument(file("activity")),
+        diagnostics: jsonDocument(file("diagnostics")),
+        lane: jsonDocument(file("lane"), LANE_BYTES),
+        seeded: jsonDocument(file("seeded")),
+        flush: () => flushAccount(join(accounts, id)),
+      };
+    },
+    removeAccount: (id) => rm(join(accounts, id), { recursive: true, force: true }),
+    async accountIds() {
+      const ids: string[] = [];
+      for (const id of await namesIn(accounts)) {
+        // A write that was cut off leaves only a temporary file, ending in .tmp.
+        // A folder that cannot be read counts, so that it fails for whoever
+        // uses that account's documents and for no other account.
+        const stored = await namesIn(join(accounts, id)).then(
+          (names) => names.some((name) => name.endsWith(".json")),
+          () => true,
+        );
+        if (stored) ids.push(id);
+      }
+      return ids;
+    },
     close() {},
   };
 }

@@ -1,4 +1,4 @@
-import { testStorage } from "./helpers/fakeFarming";
+import { accountsOn, controllerOf, loopStorage, noCredentials } from "./helpers/fakeFarming";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,9 +9,10 @@ import type { WebSocketLike } from "@lurkloot/core/webSocket";
 import type { ChannelCandidate, DropCampaign } from "@lurkloot/shared/models";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ClientOptions } from "ws";
-import { describeCredentialHealth } from "../src/authStore";
+import { refreshAccountCredentials } from "../src/accountRegistry";
 import { createLogger } from "../src/logger";
-import { type FarmingController, runLoop } from "../src/runtime/run";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { createCredentialRefreshingTransport, createTransport } from "../src/transport";
@@ -75,14 +76,17 @@ function runOptions() {
   return {
     settings,
     statePath: join(dir, "state.json"),
-    storage: testStorage({
-      state: {
-        load: async () => state,
-        save: async (next: typeof state) => {
-          state = next;
+    storage: loopStorage(
+      {
+        state: {
+          load: async () => state,
+          save: async (next: typeof state) => {
+            state = next;
+          },
         },
       },
-    }),
+      "kick",
+    ),
     logger: createLogger("error"),
   };
 }
@@ -148,13 +152,13 @@ async function refreshingImpersonate(client: CycleTlsClient) {
   const transport = await createImpersonateTransport(creds, ENABLED, {
     initClient: async () => client,
   });
-  return createCredentialRefreshingTransport(transport, creds, "/unused", {
-    SA_KICK_SESSION_TOKEN: "example-token",
-  });
+  return createCredentialRefreshingTransport(transport, () =>
+    refreshAccountCredentials(creds, "/unused", "kick", { SA_KICK_SESSION_TOKEN: "example-token" }),
+  );
 }
 
 it("does not offer a Kick chat client on HTTP", async () => {
-  const transport = await createTransport("http", {}, "/unused", ENABLED);
+  const transport = await createTransport("http", {}, ENABLED);
   try {
     expect(transport.adapters.kick.createChatPresenceClient).toBeUndefined();
     expect(transport.adapters.twitch.createChatPresenceClient).toBeDefined();
@@ -258,18 +262,18 @@ it.each([
     const running = input
       ? serveLoop({
           ...options,
-          transport,
+          ...accountsOn(transport, ["kick"]),
           binding: { host: "127.0.0.1", port: 0 },
           appRoot: null,
-          describeCredentials: () => describeCredentialHealth("/unused", {}),
+          describeCredentials: noCredentials,
           exitWithInput: input,
         })
       : runLoop({
           ...options,
-          transport,
+          ...accountsOn(transport, ["kick"]),
           once: shutdown === "--once",
           startHost: async (started) => {
-            controller = started;
+            controller = controllerOf(started, "kick");
             return { close: async () => {} };
           },
         });

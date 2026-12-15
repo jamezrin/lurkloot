@@ -179,6 +179,8 @@ function formatRewardObtained(data: RewardObtainedData): string {
 export async function reportCliEvents(
   events: readonly EngineEvent[],
   logger: Logger,
+  // Log scope in place of an event's platform.
+  label?: string,
 ): Promise<void> {
   for (const event of events) {
     // CLI output is already English, so an activity event and its diagnostic
@@ -191,6 +193,7 @@ export async function reportCliEvents(
       || (event.category === "activity" && event.code === "points_earned")
         ? "debug"
         : event.level;
-    logger.log(level, formatCliEvent(event), event.platform ?? event.category);
+    const scope = event.platform && (label ?? event.platform);
+    logger.log(level, formatCliEvent(event), scope ?? event.category);
   }
 }

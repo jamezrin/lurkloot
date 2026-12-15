@@ -188,7 +188,7 @@ standalone `lurkloot` executable (#1022) on a runner per target: `linux-x64` (`u
 `linux-arm64` (`ubuntu-24.04-arm`), `macos-arm64` (`macos-latest`), `macos-x64`
 (`macos-15-intel`) and `windows-x64` (`windows-latest`). Each runner overlays the candidate
 version, runs `pnpm --filter @lurkloot/cli build:executable`, smoke-tests the archive with
-`packages/cli/scripts/smokeExecutable.mjs` (no Node on `PATH`: `serve` must answer `/v1/session`
+`packages/cli/scripts/smokeExecutable.mjs` (no Node on `PATH`: `serve` must answer `/v1/accounts`
 and `/`, a Kick request through each of the shipped `impit/` and `cycletls/` is a warning when
 Kick challenges the runner, and with either folder moved away `serve` on that library must stop
 naming it while `serve` on the other still starts, and `cycletls/` must hold only CycleTLS's Go

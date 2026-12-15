@@ -1,6 +1,6 @@
 import { fetchTwitchInBackgroundWith } from "@lurkloot/core/twitch/transport";
 import type { KickRealtimeConnection } from "@lurkloot/core/kick/realtime";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import { twitchCookieApi } from "./cookieApi";
 import { createNodeKickRealtime } from "./kickRealtime";
 import { createCycleClient, type CycleTlsClient } from "./cycle";

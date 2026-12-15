@@ -140,7 +140,7 @@ describe("createTransport", () => {
     );
     const events: EngineEvent[] = [];
     const emit = (event: EngineEvent) => events.push(event);
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
     try {
       for (let tick = 0; tick < 3; tick += 1) {
         const { adapter } = handle.createAdapter("kick", emit, DEFAULT_ENGINE_SETTINGS);
@@ -219,14 +219,14 @@ describe("createTransport", () => {
   });
 
   it("builds a disposable http transport with both adapters", async () => {
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
     expect(handle.adapters.twitch.platform).toBe("twitch");
     expect(handle.adapters.kick.platform).toBe("kick");
     await expect(handle.dispose()).resolves.toBeUndefined();
   });
 
   it("resolves the Smart TV client to HLS rather than Android Trowel", async () => {
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
 
     const construction = handle.createAdapters(() => {}, DEFAULT_ENGINE_SETTINGS);
 
@@ -251,7 +251,7 @@ describe("createTransport", () => {
         throw new Error(`Unexpected URL ${url}`);
       }),
     );
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
     const campaign = { id: "campaign" } as DropCampaign;
     const reward = { id: "reward", name: "Reward", status: "claimable" } as DropReward;
 
@@ -292,7 +292,7 @@ describe("createTransport", () => {
         }
       }),
     );
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
 
     const first = await handle
       .createAdapters(() => {}, DEFAULT_ENGINE_SETTINGS)
@@ -324,8 +324,8 @@ describe("createTransport", () => {
         }
       }),
     );
-    const firstHandle = await createTransport("http", {}, "/tmp/auth", ENABLED);
-    const secondHandle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const firstHandle = await createTransport("http", {}, ENABLED);
+    const secondHandle = await createTransport("http", {}, ENABLED);
 
     expect(
       (await firstHandle.adapters.twitch.refreshCampaigns()).map((campaign) => campaign.id),
@@ -395,7 +395,7 @@ describe("createTransport", () => {
         }
       }),
     );
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
     const settings = structuredClone(DEFAULT_ENGINE_SETTINGS);
     settings.platform.twitch.categories = [{ id: "game-id", name: "Rust" }];
 
@@ -501,7 +501,7 @@ describe("createTransport", () => {
 
   it("scans a configured game's directory by its slug, not its display name", async () => {
     const { requests } = liveDiscoveryFetch({ requireSlug: true });
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
     const adapter = handle.createAdapters(() => {}, tarkovSettings()).adapters.twitch;
 
     expect((await adapter.refreshCampaigns()).map((campaign) => campaign.id)).toEqual([
@@ -524,7 +524,7 @@ describe("createTransport", () => {
       requireSlug: true,
       gameSlugs: () => new Response("unavailable", { status: 503 }),
     });
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
 
     const campaigns = await handle
       .createAdapters(() => {}, tarkovSettings())
@@ -557,7 +557,7 @@ describe("createTransport", () => {
         },
       },
     });
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
 
     const [campaign] = await handle
       .createAdapters(() => {}, tarkovSettings())
@@ -580,7 +580,7 @@ describe("createTransport", () => {
         });
       },
     });
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
 
     const campaigns = await handle
       .createAdapters(() => {}, tarkovSettings())
@@ -600,7 +600,7 @@ describe("createTransport", () => {
           data: { channel: { id: "channel-id", viewerDropCampaigns: [null, campaign] } },
         }),
     });
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
 
     const campaigns = await handle
       .createAdapters(() => {}, tarkovSettings())
@@ -660,7 +660,7 @@ describe("createTransport", () => {
         }
       }),
     );
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
     const settings = structuredClone(DEFAULT_ENGINE_SETTINGS);
     settings.platform.twitch.categories = [
       { id: "broken", name: "Broken" },
@@ -693,7 +693,7 @@ describe("createTransport", () => {
         }
       }),
     );
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
     const settings = structuredClone(DEFAULT_ENGINE_SETTINGS);
     settings.platform.twitch.categories = [{ id: "game", name: "Rust" }];
 
@@ -718,7 +718,7 @@ describe("createTransport", () => {
     "reports a failed discovery when every live-channel campaign lookup fails with %s",
     async (_label, availableDrops) => {
       liveDiscoveryFetch({ availableDrops });
-      const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+      const handle = await createTransport("http", {}, ENABLED);
 
       // The directories answered, but no lookup did: that is an outage, not an
       // authoritative empty campaign list that would clear the last snapshot.
@@ -786,7 +786,7 @@ describe("createTransport", () => {
         }
       }),
     );
-    const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+    const handle = await createTransport("http", {}, ENABLED);
 
     const campaigns = await handle
       .createAdapters(() => {}, tarkovSettings())
@@ -815,7 +815,6 @@ describe("createTransport", () => {
     const handle = await createTransport(
       "http",
       { twitch: { authToken: "token", clientId: "kd1unb4b3q4t58fwlpcbzcbnm76a8fp" } },
-      "/tmp/auth",
       ENABLED,
     );
     const watcher = handle.createAdapter("twitch", () => {}, {
@@ -866,7 +865,6 @@ describe("createTransport", () => {
       {
         twitch: { authToken: "token", clientId: "custom-web-client" },
       },
-      "/tmp/auth",
       ENABLED,
     );
     const watcher = handle.createAdapter("twitch", () => {}, {
@@ -933,7 +931,7 @@ describe("createTransport", () => {
             throw new Error(`Unexpected Twitch operation ${operation}`);
           }),
         );
-        const handle = await createTransport("http", {}, "/tmp/auth", ENABLED);
+        const handle = await createTransport("http", {}, ENABLED);
         const settings = {
           ...DEFAULT_ENGINE_SETTINGS,
           platform: {

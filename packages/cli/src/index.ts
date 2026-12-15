@@ -4,9 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import yargs, { type Argv, type ArgumentsCamelCase, type CommandModule } from "yargs";
 import { hideBin } from "yargs/helpers";
-import { PLATFORMS, type DropCampaign, type Platform } from "@lurkloot/shared/models";
-import type { EngineEvent } from "@lurkloot/shared/events";
-import { KickWafBlockedError } from "@lurkloot/core/kick/transport";
+import { PLATFORMS, type Platform } from "@lurkloot/shared/models";
 import {
   assertExportOutputPath,
   loadConfig,
@@ -31,26 +29,36 @@ import {
 } from "./notificationEnv";
 import { notificationSecrets } from "@lurkloot/shared/notificationChannels";
 import {
-  credentialAvailabilityOf,
-  describeCredentialHealth,
-  forgetCredentials,
+  accountCredentialHealth,
+  accountIdFor,
+  accountsInUse,
+  assertAccountsReadable,
+  createAvailabilityCheck,
+  describeIdle,
+  farmAccounts,
   hasKickAuth,
   hasTwitchAuth,
-  loadCredentials,
-} from "./authStore";
+  loadAccountCredentials,
+  platformOf,
+  readAccounts,
+  recordIdentity,
+  removeAccount,
+  removedAt,
+  retryWhileLocked,
+  signOutAccount,
+  supplyingVariable,
+  type Account,
+  type PlatformCredentials,
+} from "./accountRegistry";
+import { assertTransportLoads, createAccountTransport, signInBackendOf } from "./transport";
+import { discoverAccounts } from "./runtime/discover";
+import { runLoop, type RunOptions } from "./runtime/run";
+import { diagnosticCredentialValues } from "./runtime/diagnostics";
 import {
-  createCredentialRefreshingTransport,
-  createTransport,
-  signInBackendOf,
-  type EnabledPlatforms,
-} from "./transport";
-import { runLoop } from "./runtime/run";
-import {
-  diagnosticCredentialValues,
-  exportCliDiagnostics,
-  loadDiagnostics,
-} from "./runtime/diagnostics";
-import { openRuntimeReader } from "./runtimeStorage";
+  exportAccountDiagnostics,
+  UnknownDiagnosticsAccountError,
+} from "./runtime/diagnosticsExport";
+import { deleteAccountDocuments, oldDocumentFiles, openRuntimeReader } from "./runtimeStorage";
 import { serveLoop } from "./runtime/serve";
 import {
   DEFAULT_SERVE_HOST,
@@ -59,13 +67,11 @@ import {
   SERVE_TOKEN_ENV,
   ServeConfigError,
 } from "./runtime/controlPlane";
-import { formatDiscoveredCampaign } from "./runtime/status";
 import { importCredentials } from "./auth/importCredentials";
 import { twitchBrowserLogin } from "./auth/twitchBrowserLogin";
 import { twitchDeviceLogin } from "./auth/twitchDeviceFlow";
 import { kickDeviceLogin } from "./auth/kickDeviceFlow";
 import { createLogger, tolerateClosedReader } from "./logger";
-import { reportCliEvents } from "./events";
 import { toEngineSettings } from "./settings";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import { errorMessage } from "@lurkloot/shared/errors";
@@ -85,13 +91,6 @@ function resolveTransport(config: CliConfig, override?: string): Transport {
   // yargs `choices` already rejects bad values, but discover/run can also fall
   // back to the configured transport when none is passed.
   return (override as Transport | undefined) ?? config.transport;
-}
-
-function enabledPlatforms(config: CliConfig): EnabledPlatforms {
-  return {
-    twitch: config.settings.platform.twitch.enabled,
-    kick: config.settings.platform.kick.enabled,
-  };
 }
 
 // The notification channel fields the environment sets (such as
@@ -124,13 +123,88 @@ function statePath(stateArg: string | undefined, config: CliConfig): string {
   return join(dirname(config.configPath), "state.json");
 }
 
-// Re-reads the file/env credential store on each probe and reports
-// availability to the engine's pre-probe gate. The transport reads the same
-// store again before each adapter is built (createCredentialRefreshingTransport),
-// so a login mid-run is used, not only noticed. Never
-// inspects browser cookies and never returns a credential value.
-function runCredentialAvailability(authDir: string, platform: Platform) {
-  return credentialAvailabilityOf(describeCredentialHealth(authDir)[platform]);
+// Whether the sign-ins can be read; false after printing why not, so a command
+// stops with exit code 1 before it opens or starts anything.
+function accountsReadableOrExit(authDir: string): boolean {
+  try {
+    assertAccountsReadable(authDir);
+    return true;
+  } catch (error) {
+    refuseToStart(error);
+    return false;
+  }
+}
+
+// The same for the transport's library. An engine that cannot load it is tried
+// again and again, which would make a broken install look like a running one.
+async function transportLoadsOrExit(transport: Transport): Promise<boolean> {
+  try {
+    await assertTransportLoads(transport);
+    return true;
+  } catch (error) {
+    refuseToStart(error);
+    return false;
+  }
+}
+
+function refuseToStart(error: unknown): void {
+  process.stderr.write(`${errorMessage(error)}\n`);
+  process.exitCode = 1;
+}
+
+// A command whose failure is its message alone. yargs adds the usage and a stack
+// trace to a handler that rejects.
+function failingPlainly(
+  handler: (argv: ArgumentsCamelCase) => Promise<void>,
+): (argv: ArgumentsCamelCase) => Promise<void> {
+  return (argv) => handler(argv).catch(refuseToStart);
+}
+
+// What `run` and `serve` farm: every account of the registry, each with a
+// transport of its own credentials.
+function accountOptions(
+  { authDir }: CliConfig,
+  transport: Transport,
+  logger: ReturnType<typeof createLogger>,
+): {
+  options: Pick<
+    RunOptions,
+    | "readAccounts"
+    | "removedAt"
+    | "recordIdentity"
+    | "createTransport"
+    | "checkCredentialAvailability"
+  >;
+  credentialValues: () => Array<string | undefined>;
+} {
+  // Every account's credentials, and the object its transport keeps current. A
+  // diagnostic of one account must not show another's either.
+  const credentials = new Map<string, PlatformCredentials>();
+  const { accounts, idle = [] } = farmAccounts(authDir);
+  for (const { id } of [...accounts, ...idle])
+    credentials.set(id, loadAccountCredentials(authDir, id));
+  const checkAvailability = createAvailabilityCheck(authDir);
+  return {
+    options: {
+      readAccounts: () => farmAccounts(authDir),
+      removedAt: (id) => removedAt(authDir, id),
+      recordIdentity: (id, identity) => recordIdentity(authDir, id, identity),
+      createTransport: async (account) => {
+        const made = await createAccountTransport(transport, authDir, account, logger);
+        credentials.set(account.id, made.credentials);
+        // From here on there is an answer to fall back on.
+        checkAvailability(account.id);
+        return made.handle;
+      },
+      // Re-reads the file/env credential store on each probe and reports
+      // availability to the engine's pre-probe gate. The transport reads the
+      // same store again before each adapter is built, so a login mid-run is
+      // used, not only noticed. Never inspects browser cookies and never
+      // returns a credential value.
+      checkCredentialAvailability: async ({ id }) => checkAvailability(id),
+    },
+    credentialValues: () => [...credentials.values()].flatMap(diagnosticCredentialValues),
+  };
 }
 
 const validateConfigCommand: CommandModule = {
@@ -217,6 +291,14 @@ const configCommand: CommandModule = {
   },
 };
 
+// The credentials of every account, and of the bare ids, which the SA_*
+// variables still supply after a failed lookup.
+function storedCredentialValues(authDir: string): Array<string | undefined> {
+  const ids = new Set<string>(PLATFORMS);
+  for (const { id } of readAccounts(authDir).accounts) ids.add(id);
+  return [...ids].flatMap((id) => diagnosticCredentialValues(loadAccountCredentials(authDir, id)));
+}
+
 const diagnosticsCommand: CommandModule = {
   command: "diagnostics",
   describe: "Export recent farming diagnostics",
@@ -232,6 +314,10 @@ const diagnosticsCommand: CommandModule = {
               default: "-",
               describe: 'New output file, or "-" for stdout',
             })
+            .option("account", {
+              type: "string",
+              describe: "Report this account only (default: every account)",
+            })
             .option("state", {
               type: "string",
               describe: "State file used by run or serve (default: <configDir>/state.json)",
@@ -241,7 +327,7 @@ const diagnosticsCommand: CommandModule = {
           const path = statePath(argv.state, config);
           const secrets = [
             process.env[SERVE_TOKEN_ENV]?.trim(),
-            ...diagnosticCredentialValues(loadCredentials(config.authDir)),
+            ...storedCredentialValues(config.authDir),
             ...notificationSecrets(config.settings.notifications),
             ...notificationEnvSecrets(),
           ];
@@ -250,16 +336,26 @@ const diagnosticsCommand: CommandModule = {
             path,
             config.configPath,
           );
-          const [state, { events, savedAt }] = await Promise.all([
-            storage.state.load(),
-            loadDiagnostics(storage.diagnostics, secrets),
-          ]).finally(() => storage.close());
-          const { report } = exportCliDiagnostics({
-            snapshot: { state, settings: toEngineSettings(config.settings) },
-            events,
-            secrets,
-            history: { source: storage.diagnosticSource, savedAt },
-          });
+          let result: Awaited<ReturnType<typeof exportAccountDiagnostics>>;
+          try {
+            result = await exportAccountDiagnostics({
+              reading: readAccounts(config.authDir),
+              storage,
+              removedAt: (id) => removedAt(config.authDir, id),
+              settings: toEngineSettings(config.settings),
+              secrets,
+              accountId: argv.account,
+            });
+          } catch (error) {
+            if (!(error instanceof UnknownDiagnosticsAccountError)) throw error;
+            for (const warning of error.warnings) process.stderr.write(`${warning}\n`);
+            refuseToStart(error);
+            return;
+          } finally {
+            await storage.close();
+          }
+          for (const warning of result.warnings) process.stderr.write(`${warning}\n`);
+          const report = result.text;
           if (argv.out === "-") {
             process.stdout.write(report);
           } else {
@@ -284,7 +380,7 @@ const diagnosticsCommand: CommandModule = {
 
 const discoverCommand: CommandModule = {
   command: "discover",
-  describe: "Run one discovery pass per enabled platform",
+  describe: "Run one discovery pass per account of the enabled platforms",
   builder: (y) =>
     y.option("transport", {
       type: "string",
@@ -295,33 +391,17 @@ const discoverCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const creds = loadCredentials(config.authDir);
-    const enabled = enabledPlatforms(config);
-    const handle = await createTransport(transport, creds, config.authDir, enabled);
-    try {
-      for (const platform of PLATFORMS) {
-        if (!enabled[platform]) {
-          logger.info("disabled in config — skipping", platform);
-          continue;
-        }
-        const events: EngineEvent[] = [];
-        const emit = (event: EngineEvent) => events.push(event);
-        const { adapter } = handle.createAdapter(platform, emit, toEngineSettings(config.settings));
-        try {
-          await discoverPlatform(
-            platform,
-            adapter,
-            logger,
-            config.settings.platform[platform].subscribedRewardMarks ?? [],
-          );
-        } finally {
-          adapter.flushRouteDiagnostics?.(emit);
-          await reportCliEvents(events, logger);
-        }
-      }
-    } finally {
-      await handle.dispose();
-    }
+    if (!accountsReadableOrExit(config.authDir)) return;
+    const { accounts, idle = [] } = farmAccounts(config.authDir);
+    for (const account of idle) logger.warn(describeIdle(account, accounts), "discover");
+    const complete = await discoverAccounts({
+      accounts,
+      settings: config.settings,
+      logger,
+      createTransport: async (account) =>
+        (await createAccountTransport(transport, config.authDir, account, logger)).handle,
+    });
+    if (!complete) process.exitCode = 1;
   },
 };
 
@@ -347,30 +427,23 @@ const runCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const creds = loadCredentials(config.authDir);
-    // The store is reloaded before each adapter is built, so a login or logout
-    // made while this runs reaches the engine without a restart.
-    const handle = createCredentialRefreshingTransport(
-      await createTransport(transport, creds, config.authDir, enabledPlatforms(config)),
-      creds,
-      config.authDir,
-    );
+    if (!accountsReadableOrExit(config.authDir)) return;
+    if (!(await transportLoadsOrExit(transport))) return;
+    const { options, credentialValues } = accountOptions(config, transport, logger);
     await runLoop({
       notificationEnv,
       configPath: config.configPath,
       settings: config.settings,
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
-      transport: handle,
+      ...options,
       logger,
       once: Boolean(argv.once),
       diagnosticSecrets: () => [
         process.env[SERVE_TOKEN_ENV]?.trim(),
-        ...diagnosticCredentialValues(creds),
+        ...credentialValues(),
         ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
-      checkCredentialAvailability: async (platform) =>
-        runCredentialAvailability(config.authDir, platform),
     });
   },
 };
@@ -438,30 +511,24 @@ const serveCommand: CommandModule = {
     const logger = loggerOf(argv);
     const config = configOf(argv, logger);
     const transport = resolveTransport(config, argv.transport as string | undefined);
-    const creds = loadCredentials(config.authDir);
-    // The store is reloaded before each adapter is built, so a login or logout
-    // made while this runs reaches the engine without a restart.
-    const handle = createCredentialRefreshingTransport(
-      await createTransport(transport, creds, config.authDir, enabledPlatforms(config)),
-      creds,
-      config.authDir,
-    );
+    if (!accountsReadableOrExit(config.authDir)) return;
+    if (!(await transportLoadsOrExit(transport))) return;
+    const { options, credentialValues } = accountOptions(config, transport, logger);
     await serveLoop({
       binding,
       configPath: config.configPath,
       settings: config.settings,
       statePath: statePath(argv.state as string | undefined, config),
       storage: config.storage,
-      transport: handle,
+      ...options,
       logger,
-      checkCredentialAvailability: async (platform) =>
-        runCredentialAvailability(config.authDir, platform),
       diagnosticSecrets: () => [
-        ...diagnosticCredentialValues(creds),
+        ...credentialValues(),
         ...notificationDiagnosticSecrets(config.settings, notificationEnv),
       ],
       notificationEnv,
-      describeCredentials: () => describeCredentialHealth(config.authDir),
+      describeCredentials: ({ id }) => accountCredentialHealth(config.authDir, id),
+      registryAccounts: () => readAccounts(config.authDir).accounts,
       auth: { authDir: config.authDir, kickSignInBackend: signInBackendOf(transport) },
       serverPreferences: argv.serverPreferences === true || config.uiPreferences === "server",
       ...(argv.readyJson ? { readyOutput: process.stdout } : {}),
@@ -510,26 +577,26 @@ function platformAuthCommand(platform: Platform): CommandModule {
         .command({
           command: "logout",
           describe: `Forget stored ${platform} credentials`,
-          handler: (argv) => {
+          handler: failingPlainly(async (argv) => {
             const logger = loggerOf(argv);
             const { authDir } = configOf(argv, logger);
-            const forgotten = forgetCredentials(authDir, platform);
+            const id = accountIdFor(authDir, platform);
+            const forgotten = await retryWhileLocked(() => signOutAccount(authDir, id));
             logger.info(
               forgotten
                 ? `Forgot stored ${platform} credentials`
                 : `No stored ${platform} credentials to forget`,
               "auth",
             );
-            // The on-disk store is gone, but loadCredentials still layers SA_* env
-            // overrides on top — flag that so "logged out" is not misleading.
-            const remaining = loadCredentials(authDir);
-            if (platform === "twitch" ? hasTwitchAuth(remaining) : hasKickAuth(remaining)) {
+            // An SA_* variable still signs the account in. Say so, or "forgot"
+            // would mislead.
+            if (accountCredentialHealth(authDir, id).present) {
               logger.warn(
                 `${platform} is still authenticated via an SA_* env override; unset it to fully log out`,
                 "auth",
               );
             }
-          },
+          }),
         })
         .demandCommand(
           1,
@@ -541,6 +608,107 @@ function platformAuthCommand(platform: Platform): CommandModule {
     },
   };
 }
+
+// One account as `auth status` prints it: presence, source and the shared safe
+// status and reason code, never a credential value or the platform user id.
+// "checking" means a credential is present but unverified; `run` performs the
+// live probe. `idle` marks an account that is not farmed.
+function describeAccount(authDir: string, { id, platform, login }: Account, idle: boolean) {
+  const creds = loadAccountCredentials(authDir, id);
+  const { source, status, reasonCode } = accountCredentialHealth(authDir, id);
+  return {
+    id,
+    platform,
+    // The stored name may not be the user an SA_* variable signs in.
+    ...(login && source !== "environment" ? { login } : {}),
+    credentials:
+      platform === "twitch"
+        ? {
+            authToken: hasTwitchAuth(creds),
+            deviceId: Boolean(creds.twitch?.deviceId),
+            kasadaSessionCookie: Boolean(creds.twitch?.kasadaSessionCookie),
+          }
+        : { sessionToken: hasKickAuth(creds) },
+    source,
+    status,
+    ...(reasonCode ? { reasonCode } : {}),
+    ...(idle ? { idle } : {}),
+  };
+}
+
+const authRemoveCommand: CommandModule = {
+  command: "remove <id>",
+  describe: "Remove an account: its sign-in and its stored data",
+  builder: (y) =>
+    y
+      .positional("id", {
+        type: "string",
+        describe: "Account id, as `auth status` prints it",
+        demandOption: true,
+      })
+      .option("state", {
+        type: "string",
+        describe: "State file used by run or serve (default: <configDir>/state.json)",
+      }),
+  handler: failingPlainly(async (argv) => {
+    const logger = loggerOf(argv);
+    const config = configOf(argv, logger);
+    const { authDir, configPath } = config;
+    const id = String(argv.id);
+    const refuse = (message: string) => {
+      process.stderr.write(`${message}\n`);
+      process.exitCode = 1;
+    };
+    if (!accountsReadableOrExit(authDir)) return;
+    const ids = readAccounts(authDir).accounts.map((account) => account.id);
+    if (!ids.includes(id)) {
+      refuse(
+        ids.length > 0
+          ? `There is no account ${id}. The accounts are: ${ids.join(", ")}`
+          : `There is no account ${id}: there are no accounts`,
+      );
+      return;
+    }
+    const variable = supplyingVariable(id);
+    if (variable) {
+      refuse(
+        `${variable} supplies the account ${id}, so it cannot be removed. Unset the variable first`,
+      );
+      return;
+    }
+    // First, so no failure below leaves the account signed in.
+    await retryWhileLocked(() => removeAccount(authDir, id));
+    const path = statePath(argv.state as string | undefined, config);
+    const backend = config.storage ?? "json";
+    try {
+      const deleted = await deleteAccountDocuments(backend, path, configPath, id);
+      logger.info(
+        deleted
+          ? `Removed the account ${id} and the data stored for it beside ${path}`
+          : `Removed the account ${id}; there was no stored data for it beside ${path}`,
+        "auth",
+      );
+    } catch (error) {
+      logger.info(`Removed the account ${id}`, "auth");
+      logger.warn(
+        `Could not delete the stored data of ${id}: ${errorMessage(error)}. Lurkloot deletes it when it next runs with this state file`,
+        "auth",
+      );
+    }
+    const platform = platformOf(id);
+    // Only the accounts `twitch` and `kick` were ever in them.
+    const old =
+      id === platform
+        ? await oldDocumentFiles(backend, path, configPath, platform).catch(() => [])
+        : [];
+    if (old.length > 0)
+      logger.warn(
+        `Not deleted: ${old.join(", ")}. Lurkloot leaves what an earlier version stored there as it is, and it may still have the history and user id of ${id}`,
+        "auth",
+      );
+    logger.info(`The settings in ${configPath} stay as they are`, "auth");
+  }),
+};
 
 const authCommand: CommandModule = {
   command: "auth",
@@ -556,12 +724,12 @@ const authCommand: CommandModule = {
             describe: "Export file, or - to read stdin",
             demandOption: true,
           }),
-        handler: (argv) => {
+        handler: failingPlainly(async (argv) => {
           const logger = loggerOf(argv);
           const { authDir } = configOf(argv, logger);
           // yargs-parser renders a bare "-" positional as "" — restore the stdin sentinel.
           const file = argv.file === "" ? "-" : String(argv.file);
-          const { credentials: creds, ignoredTwitch } = importCredentials(authDir, file);
+          const { credentials: creds, ignoredTwitch } = await importCredentials(authDir, file);
           logger.info(
             `Imported credentials${creds.twitch?.authToken ? " (twitch)" : ""}${creds.kick?.sessionToken ? " (kick)" : ""} into ${authDir}`,
             "auth",
@@ -571,77 +739,32 @@ const authCommand: CommandModule = {
               "Skipped the Twitch web token because the export lacked a device ID or Kasada cookie; export again from the updated extension",
               "auth",
             );
-        },
+        }),
       })
       .command(platformAuthCommand("twitch"))
       .command(platformAuthCommand("kick"))
       .command({
         command: "status",
-        describe: "Report which credentials are available",
+        describe: "List the accounts and which credentials each has",
         handler: (argv) => {
           const logger = loggerOf(argv);
           const { authDir } = configOf(argv, logger);
-          const creds = loadCredentials(authDir);
-          const health = describeCredentialHealth(authDir);
-          // Reports presence, source, and the shared safe status/reason code — never
-          // the credential values themselves. "checking" here means a credential is
-          // present but unverified; `run` performs the live probe.
-          process.stdout.write(
-            `${JSON.stringify(
-              {
-                authDir,
-                twitch: {
-                  authToken: hasTwitchAuth(creds),
-                  deviceId: Boolean(creds.twitch?.deviceId),
-                  kasadaSessionCookie: Boolean(creds.twitch?.kasadaSessionCookie),
-                  source: health.twitch.source,
-                  status: health.twitch.status,
-                  ...(health.twitch.reasonCode ? { reasonCode: health.twitch.reasonCode } : {}),
-                },
-                kick: {
-                  sessionToken: hasKickAuth(creds),
-                  source: health.kick.source,
-                  status: health.kick.status,
-                  ...(health.kick.reasonCode ? { reasonCode: health.kick.reasonCode } : {}),
-                },
-              },
-              null,
-              2,
-            )}\n`,
+          assertAccountsReadable(authDir);
+          const known = readAccounts(authDir).accounts;
+          const inUse = accountsInUse(known);
+          const accounts = known.map((account) =>
+            describeAccount(authDir, account, !inUse.includes(account)),
           );
+          process.stdout.write(`${JSON.stringify({ authDir, accounts }, null, 2)}\n`);
         },
       })
-      .demandCommand(1, "Specify an auth subcommand (import | twitch | kick | status)")
+      .command(authRemoveCommand)
+      .demandCommand(1, "Specify an auth subcommand (import | twitch | kick | status | remove)")
       .strict(),
   handler: () => {
     /* a subcommand always runs; see demandCommand above */
   },
 };
-
-async function discoverPlatform(
-  platform: Platform,
-  adapter: { refreshCampaigns(): Promise<DropCampaign[]> },
-  logger: ReturnType<typeof createLogger>,
-  subscriptionMarks: readonly string[],
-): Promise<void> {
-  try {
-    const campaigns = await adapter.refreshCampaigns();
-    logger.info(`discovered ${campaigns.length} campaign(s)`, platform);
-    for (const campaign of campaigns.slice(0, 20)) {
-      for (const line of formatDiscoveredCampaign(campaign, subscriptionMarks))
-        logger.info(line, platform);
-    }
-  } catch (error) {
-    if (error instanceof KickWafBlockedError) {
-      logger.warn(
-        `Cloudflare WAF blocked the request. Use the "impersonate" transport to reach Kick without a browser. (${error.message})`,
-        platform,
-      );
-      return;
-    }
-    logger.error(errorMessage(error), platform);
-  }
-}
 
 function buildCli(argv: string[]): Argv {
   return yargs(argv)
@@ -675,9 +798,12 @@ function buildCli(argv: string[]): Argv {
     .wrap(Math.min(110, process.stdout.columns ?? 110));
 }
 
-buildCli(hideBin(process.argv))
-  .parseAsync()
-  .catch((error) => {
-    process.stderr.write(`${errorMessage(error)}\n`);
-    process.exitCode = 1;
-  });
+// Async, so an error a command throws at once is reported like a rejection.
+async function main(): Promise<void> {
+  await buildCli(hideBin(process.argv)).parseAsync();
+}
+
+main().catch((error) => {
+  process.stderr.write(`${errorMessage(error)}\n`);
+  process.exitCode = 1;
+});

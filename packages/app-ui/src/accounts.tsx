@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { CircleCheck, ExternalLink, KeyRound, LogOut, MonitorSmartphone, X } from "lucide-react";
 import { accountStatusDisplay, cn, openHttpsLink, usePopupRuntime, useT } from "@lurkloot/ui";
-import type { DeviceLoginView, PlatformAuthView } from "@lurkloot/shared/controlPlane";
+import type { AccountsAnswer, AccountView, DeviceLoginView } from "@lurkloot/shared/controlPlane";
 import type { Platform, PlatformAuthStatus } from "@lurkloot/shared/models";
 import { ControlPlaneError, isControlPlaneError } from "./api";
 import { isDeviceLoginFinished, type AuthApi } from "./auth";
@@ -58,11 +58,22 @@ export function describeAuthError(error: unknown, t: Translate, platform?: Platf
 
 type Notice = { tone: "ok" | "error"; text: string };
 
-/** The Accounts view: each platform's masked sign-in status and the CLI's own
+/** What a platform's card shows: its account, and the sign-in in progress. */
+interface AccountCard extends AccountView {
+  deviceLogin: DeviceLoginView | null;
+}
+
+// serve has at most one account per platform.
+function cardOf(answer: AccountsAnswer, platform: Platform): AccountCard | undefined {
+  const account = answer.accounts.find((candidate) => candidate.platform === platform);
+  return account && { ...account, deviceLogin: answer.deviceLogins[platform] };
+}
+
+/** The Accounts view: each platform's account with its masked sign-in status and the CLI's own
  * sign-in flows, over `lurkloot serve`'s sign-in routes. */
 export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
   const t = useT();
-  const [status, setStatus] = useState<Record<Platform, PlatformAuthView> | null>(null);
+  const [status, setStatus] = useState<AccountsAnswer | undefined>();
   const [loadError, setLoadError] = useState<string | undefined>();
   // Only the latest status read may land: a poll that started before a
   // sign-in or sign-out must not put the old status back.
@@ -71,9 +82,9 @@ export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
   const refresh = useCallback(async () => {
     const seq = ++requestSeq.current;
     try {
-      const answer = await api.status();
+      const answer = await api.accounts();
       if (seq !== requestSeq.current) return;
-      setStatus(answer.platforms);
+      setStatus(answer);
       setLoadError(undefined);
     } catch (error) {
       if (seq !== requestSeq.current) return;
@@ -97,9 +108,9 @@ export function AccountsView({ api }: { api: AuthApi }): React.ReactElement {
           {loadError}
         </p>
       ) : null}
-      <div className="grid gap-3 @[900px]:grid-cols-2 @[900px]:items-start">
-        <TwitchAccount api={api} view={status?.twitch} onChanged={refresh} />
-        <KickAccount api={api} view={status?.kick} onChanged={refresh} />
+      <div className="grid grid-cols-1 gap-3 @[900px]:grid-cols-2 @[900px]:items-start">
+        <TwitchAccount api={api} view={status && cardOf(status, "twitch")} onChanged={refresh} />
+        <KickAccount api={api} view={status && cardOf(status, "kick")} onChanged={refresh} />
       </div>
     </section>
   );
@@ -111,32 +122,47 @@ function AccountHeader({
   status,
 }: {
   platform: Platform;
-  view?: PlatformAuthView;
+  view?: AccountCard;
   status?: PlatformAuthStatus;
 }): React.ReactElement {
   const t = useT();
   const [labelKey, tone] = accountStatusDisplay(status);
   const source = view?.auth.credential.source;
+  // serve keeps the name of who was signed in last, also once signed out.
+  const login = source === "none" ? undefined : view?.login;
   return (
     <header className="space-y-2">
-      <div className="flex items-center gap-2">
-        <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">
-          {PLATFORM_LABEL[platform]}
-        </h2>
-        <span
-          data-account-status={status ?? "loading"}
-          className={cn(
-            "rounded-full px-2 py-0.5 text-body font-semibold",
-            tone === "ok" && "bg-[var(--ink)] text-[var(--ink-contrast)]",
-            tone === "muted" && "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
-            tone === "warning"
-              && "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-          )}
-        >
-          {t(labelKey)}
-        </span>
+      {/* The name gives way to the source label, which takes a line of its own
+          once the card is too narrow for both. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex min-w-0 grow basis-48 items-center gap-2">
+          <h2 className="font-display text-[15px] font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50">
+            {PLATFORM_LABEL[platform]}
+          </h2>
+          {login ? (
+            <span
+              data-account-login
+              title={login}
+              className="min-w-0 truncate text-label text-zinc-600 dark:text-zinc-300"
+            >
+              {login}
+            </span>
+          ) : null}
+          <span
+            data-account-status={status ?? "loading"}
+            className={cn(
+              "shrink-0 rounded-full px-2 py-0.5 text-body font-semibold",
+              tone === "ok" && "bg-[var(--ink)] text-[var(--ink-contrast)]",
+              tone === "muted" && "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+              tone === "warning"
+                && "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+            )}
+          >
+            {t(labelKey)}
+          </span>
+        </div>
         {source && source !== "none" ? (
-          <span className="ms-auto text-body text-zinc-500 dark:text-zinc-400">
+          <span className="text-body text-zinc-500 dark:text-zinc-400">
             {t(source === "environment" ? "appAccountSourceEnvironment" : "appAccountSourceStored")}
           </span>
         ) : null}
@@ -184,16 +210,23 @@ function SignOut({
 }: {
   api: AuthApi;
   platform: Platform;
-  view?: PlatformAuthView;
+  view?: AccountCard;
   onChanged(): void;
 }): React.ReactElement | null {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | undefined>();
-  if (view?.auth.credential.source !== "stored" && !notice) return null;
+  const stored = view?.auth.credential.source === "stored";
+  // What a sign-out said is over once the account is signed in again.
+  const wasStored = useRef(stored);
+  useEffect(() => {
+    if (stored && !wasStored.current) setNotice(undefined);
+    wasStored.current = stored;
+  }, [stored]);
+  if (!stored && !notice) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-[var(--surface-edge)] pt-3">
-      {view?.auth.credential.source === "stored" ? (
+      {stored ? (
         <button
           type="button"
           data-account-logout={platform}
@@ -203,18 +236,19 @@ function SignOut({
             setBusy(true);
             setNotice(undefined);
             try {
-              const result = await api.logout(platform);
+              const result = await api.logout(view.id);
               setNotice({
                 tone: "ok",
                 text: result.environmentOverride
                   ? t("appAccountSignedOutEnvironment")
                   : t(result.forgotten ? "appAccountSignedOutDone" : "appAccountNothingToForget"),
               });
-              onChanged();
             } catch (error) {
               setNotice({ tone: "error", text: describeAuthError(error, t, platform) });
             } finally {
               setBusy(false);
+              // Also after a failure: the account may be gone.
+              onChanged();
             }
           }}
         >
@@ -267,7 +301,7 @@ function Method({
  * for one that is off its last answer can predate a sign-in or sign-out made
  * here: what is saved decides then. `replaced` is the check whose rejected
  * sign-in this page has since replaced; its verdict no longer counts. */
-function shownStatus({ auth }: PlatformAuthView, replaced: ReplacedCheck): PlatformAuthStatus {
+function shownStatus({ auth }: AccountCard, replaced: ReplacedCheck): PlatformAuthStatus {
   if (auth.credential.status === "unavailable") return "unavailable";
   if (auth.credential.source === "none") return "missing_credentials";
   const outdated =
@@ -284,7 +318,7 @@ type ReplacedCheck = { checkedAt?: string } | undefined;
  * of the ways to sign in. A check that could not run (no network) keeps the
  * sign-in; one the platform refused needs a new one. `onSignedIn` is for a
  * sign-in completed here. */
-function useAccount(view: PlatformAuthView | undefined, onChanged: () => void) {
+function useAccount(view: AccountCard | undefined, onChanged: () => void) {
   const [replaced, setReplaced] = useState<ReplacedCheck>();
   const latest = useRef(view);
   latest.current = view;
@@ -320,7 +354,7 @@ function TwitchAccount({
   onChanged,
 }: {
   api: AuthApi;
-  view?: PlatformAuthView;
+  view?: AccountCard;
   onChanged(): void;
 }): React.ReactElement {
   const t = useT();
@@ -366,7 +400,7 @@ function KickAccount({
   onChanged,
 }: {
   api: AuthApi;
-  view?: PlatformAuthView;
+  view?: AccountCard;
   onChanged(): void;
 }): React.ReactElement {
   const t = useT();

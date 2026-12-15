@@ -55,7 +55,48 @@ when switching. Run only one writer per state path and preferences file. Multipl
 share one server, but separate processes can overwrite each other's read-modify-write updates.
 The editable farming settings and private credential store have separate owners.
 
-State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
+A backend also keeps separate documents for each account, returned by `account(id)`: `state`,
+`activity`, `diagnostics`, `lane` (Twitch Extension cooldowns) and `seeded`. JSON stores them at
+`<state path>.accounts/<id>/<document>.json`, SQLite as rows named `account/<id>/<document>`, still
+schema version 1. `openStorage` checks the id before it becomes part of a path or a name, and
+`removeAccount(id)` deletes only that account's documents. The documents above it, which hold both
+platforms, are called the old ones here.
+
+`seedAccount` (`packages/cli/src/accountSeed.ts`) prepares an account's documents once. The accounts
+`twitch` and `kick` get a copy of the old documents, reduced to their platform. Rows without a
+platform go to both, and the extension cooldowns to `twitch`. A later account such as `twitch-2`,
+and an id that was removed before, start empty. The `seeded` document, `{ version, at, removedAt }`,
+is written last for every account. While it is missing the copy is repeated, and once it exists
+nothing is copied again; a damaged one, a wrong shape included, only says that the copy finished,
+and is written anew. The copies are on the disk before it (`AccountDocuments.flush`): JSON syncs
+each file and, where the platform can, the folders, and SQLite's commits are durable by default.
+Other saves are not synced.
+
+`removedAt` in the marker is the removal of the id that was known when its documents were begun, and
+`documentOwner` compares it with the one the registry has now. Only when they are the same are the
+documents the current account's. Times would not tell, because a copy can begin before a removal and
+write its marker after it. When the registry's time is not a time, the documents are neither deleted
+nor put in a diagnostics export.
+
+An old document that is damaged, too large or from a newer version is left out with a warning that
+names the file and the cause, never its text, because a retry would not help. So is an old history
+or the cooldowns that cannot be read for a reason that lasts, such as permissions. A failed write, a
+failure that may pass, and any failure to read the old state reject and leave the marker missing.
+The old state goes through `readOldState` (`packages/cli/src/oldState.ts`), which `diagnostics
+export` uses too: it checks the shapes a tick and a snapshot rely on, gives damaged parts their
+defaults and names them. Its table has every `SchedulerState` key, so a new field needs a check
+before it compiles.
+
+The old documents are only read, so the previous version still finds its history.
+`@lurkloot/shared/platformState` splits a scheduler state by platform (`pickPlatformState`) and
+joins the parts again (`mergePlatformStates`). Its table names every `SchedulerState` key, so a new
+field must be classified before it compiles. The supervisor seeds an account before it creates its
+engine, so `run` and `serve` farm from the accounts' own documents only. `diagnostics export` reads
+each account's documents, and the old ones only for an account that was never seeded, and for the
+names to take out. `runtimeStorage.test.ts`, `accountSeed.test.ts` and the extension's
+`platformState.test.ts` guard this.
+
+State and normalized settings are loaded and saved through `packages/extension/src/core/storage.ts` in the extension and through the runtime and settings stores in the CLI. The extension's `storage.ts` keeps a write-through in-memory copy of both documents, so a tick answers its repeated loads from memory and a save is one write. That is sound because the background is their only reader and writer (`storageCache.test.ts` guards it); a change from anywhere else drops the copy through `storage.onChanged`, and a document whose migration or legacy-event import has not landed stays uncached so the next load retries it. The CLI's JSON adapter reads each account's `state.json` through `cachedStateDocument`, which keeps the text of the version it last read or wrote, keyed by the file's device, inode, size and modification time. A load stats the file and reads it only when that version changed, so a tick's dozen loads read the file at most once, and a second process or a hand edit on the same `--state` is still read on the next load. Every load parses and normalizes the text as `loadState` does, so callers get their own objects and the same result as a fresh read; a failed save drops the cached text. `packages/cli/tests/stateFileCache.test.ts` guards it. Settings already work this way: `serve`'s config-file store reparses `config.json` only when it changed on disk, and `run` holds them in memory. The scheduler stores independent `WatchSession`, campaign, manual-watch, and managed-tab state for `twitch` and `kick`; diagnostics and activity events are emitted through the reporter outside `SchedulerState`. A short-lived Twitch Client-Integrity bundle is stored separately so claim mutations can replay page-issued Twitch headers while the token is valid.
 
 ### Scheduler admission
 
@@ -238,7 +279,7 @@ with shared fixtures in `tests/helpers/backgroundController.ts`. Every test keep
 Everything below is created once per controller instance. "In memory" means it is lost on an MV3
 service-worker restart or a CLI process restart. "Persisted" means it is part of `SchedulerState`
 or settings, loaded and saved through the host's storage port (`storage.local` on the extension,
-`state.json` on the CLI).
+each account's `state.json` in its folder on the CLI).
 
 | State group | Where it lives | Written by | Invalidated by | Commit boundary | Restart | Hosts |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -256,7 +297,7 @@ or settings, loaded and saved through the host's storage port (`storage.local` o
 | Twitch integrity (the token, the persisted token, the lifecycle generation) | The integrity service's own state (#589). The token has one in-memory copy, in the tab registry, with the capture waiters and in-flight acquisition; the service is its only writer; the token is also persisted through `saveTwitchIntegrity` | Header capture, refresh, and Twitch's enabled flag from any settings save (#589): a save that disables Twitch cancels a mint in flight and holds off integrity work until it ends, and a serialized reconcile after it follows the stored flag, so a failed save needs no rollback | A newer lifecycle generation, and for persistence a host reset | The service's own lanes, no controller lock (#589): token bookkeeping, then the refresh alarm. A schedule re-checks it owns the lifecycle inside the alarm lane, where a disable's clear also runs | Token reloaded from storage | Extension only |
 | Compatibility reporting (`reportedCompatibility`, route reports) and `campaignEvaluationFingerprints` | In memory | Adapter construction, ticks | Never, within a process | None | Reported again | Both |
 | Host jobs | The job scheduler port: `browser.alarms` (extension), Node timers (CLI) | `ensureCadenceJobs`, `rescheduleTickJobs`, each service's reconcile and reschedule, integrity scheduling | Settings changes, disable | After the settings lock is released, from the latest stored settings; the integrity alarm has its own lane (#589) | Alarms survive a service-worker restart; the CLI re-ensures its cadence jobs on start | Both; jobs whose capability a host lacks are inert (#593) |
-| Twitch Extensions host (`generation`, `knownComplete`, `completedUntil`, `unavailableUntil`, summaries) | In memory in `packages/core/src/extensions/host/host.ts`; deadlines in extension local storage (`twitchExtensionLane`, #594) or CLI `twitch-extension-lane.json` | The host's reconcile loop | Accepted Twitch state commits and settings commits that affect the lane, through `packages/core/src/extensions/host/commitHook.ts` (#594) | Outside the controller | The memory port restores validated, unexpired deadlines; summaries and sessions are re-acquired | Core implementation, wired in both hosts |
+| Twitch Extensions host (`generation`, `knownComplete`, `completedUntil`, `unavailableUntil`, summaries) | In memory in `packages/core/src/extensions/host/host.ts`; deadlines in extension local storage (`twitchExtensionLane`, #594) or CLI per-account `lane` document | The host's reconcile loop | Accepted Twitch state commits and settings commits that affect the lane, through `packages/core/src/extensions/host/commitHook.ts` (#594) | Outside the controller | The memory port restores validated, unexpired deadlines; summaries and sessions are re-acquired | Core implementation, wired in both hosts |
 
 ### Locks and queues
 
@@ -688,6 +729,32 @@ patch rules, the rejections, the atomic write and the run boundary, including a 
 receives settings messages and never writes the file; `packages/cli/tests/serve.test.ts` drives
 each settings message over HTTP.
 
+`createSettingsHub` (`packages/cli/src/runtime/settingsHub.ts`) lets several engines, one per
+account, share one settings store, through the
+supervisor (see "CLI control plane"). `platform.<p>` belongs to that platform's
+engines and every other key is shared. It keeps these invariants, which
+`packages/cli/tests/settingsHub.test.ts` guards:
+
+- **Views.** Each controller gets `view(id, platform)`, which shows the other platform switched off,
+  refuses a patch to it, and never writes its block.
+- **A save writes only what its engine changed**, compared with the settings it patched or last
+  loaded, so it never puts back another engine's older shared value.
+- **One message at a time.** `write` runs a message that may save settings, then gives the changed
+  shared keys to every other registered engine through `adopt`. Until an engine saves them, its view
+  shows the old values, because `commitSettings` works out its reactions from that difference. The
+  adoptions save through the views too, but start no further round, and write nothing of what was
+  adopted: it is in the store already, or a later edit has replaced it. An engine that fails to adopt
+  is logged by key name, never by value, and loads the new values from then on.
+- **One tick request is enough.** A `saveSettings` message with `tickAfterSave` and without
+  `tickAfterSavePlatforms` has every other engine adopt with `tickAfterSave` too, also one with
+  nothing to adopt. Core then picks each engine's tick reason from what changed for it.
+- **No waiting on itself.** A view's loads and saves queue only behind other reads and saves of the
+  document, never behind `write`, so an engine can use its store inside a message or an adoption.
+  Calling `write` from inside either would wait for itself.
+- **No engine keeps the queue.** A message or an adoption holds it for `SETTINGS_TURN_MS` at most, and
+  not at all once its engine unregisters. A message that takes longer is still answered. An adoption
+  that takes longer is refused when it finally applies its patch, so it cannot undo a later change.
+
 Each host passes a static `capabilities` object (`EXTENSION_CAPABILITIES`, `CLI_CAPABILITIES`),
 written by hand. `createBackgroundController` throws `HostCapabilityMismatchError` when a
 capability's ports are present without the capability or the other way round, so a missing port
@@ -768,18 +835,113 @@ let heartbeat recovery resume the previous watch from its persisted cadence.
 
 `lurkloot run` and `lurkloot serve` share one loop, `runLoop` (`packages/cli/src/runtime/run.ts`).
 `serve` passes a `startHost` hook that starts the HTTP control plane
-(`packages/cli/src/runtime/controlPlane.ts`) once the controller exists, before startup
-reconciliation, and the loop closes it first on shutdown; `run` passes none and starts no server
-(`packages/cli/tests/runNoServer.test.ts`). The control plane only forwards the popup's
-`RuntimeMessage` contract to `controller.handleMessage`, behind an explicit allow-list of
-messages the CLI host supports. `serve.ts` handles activity through the shared history handler
-and answers `exportDiagnostics` from the CLI diagnostics ring before forwarding core messages.
-The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its settings patch
-to the controller through the same config store as other settings. `testNotificationChannel` goes to the
-controller like any core message (see "Notification Channels"). Snapshot replies attach the
-lane's transient provider summaries. Core stays free of HTTP.
+(`packages/cli/src/runtime/controlPlane.ts`) once every account has an engine or failed to get one,
+before startup reconciliation, and the loop closes it first on shutdown; `run` passes none and starts
+no server (`packages/cli/tests/runNoServer.test.ts`). The control plane only forwards the popup's
+`RuntimeMessage` contract to the engine of the account a request names, behind an explicit
+allow-list of messages the CLI host supports.
 
-What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the session and
+The loop has three parts:
+
+- **The account engine**, `createAccountEngine` (`packages/cli/src/runtime/accountEngine.ts`), is one
+  controller with its jobs, Twitch Extension lane, diagnostics ring, subscription-wait reporter and
+  transport. `open` restores diagnostics, `start` runs startup reconciliation and then the first
+  jobs, and `stop` runs the teardown below once. `stop` is safe at any point, including during
+  `open` or `start`, and nothing starts after it. `stopJobs` stops the timers alone, so the loop can
+  close the host while messages are still answered. An engine never assumes it is the only one: it
+  registers no process-wide handler, and it leaves the storage behind its documents open.
+  Its controller also ticks the platform the account is not on, switched off by the settings view, so
+  the engine drops every event about that platform. For the same reason core takes an engine's own
+  platform being off for all of farming being off; `disabledReason.ts` turns that `automation_disabled`
+  into `platform_disabled` in events, answers and the saved state, also when every platform is off.
+- **The supervisor**, `createSupervisor` (`packages/cli/src/runtime/supervisor.ts`), runs one engine per
+  account and follows the account list, which it reads again every five seconds and on `reconcile`.
+- **`run.ts`** owns what exists once per process: signals, the host, opening and closing storage, and
+  the settings hub, with the notification environment laid over the base settings store under it. It
+  also builds each engine, with the account's id as its log label and a transport that has that
+  account's credentials and platform only. What it built is released when the engine cannot be
+  (`packages/cli/tests/runAccounts.test.ts`).
+
+The accounts are `farmAccounts` (see the credential store below): for each platform the first in the
+registry's order, where one an `SA_*` variable supplies comes first, or a signed-out stand-in when
+there is none. Any further account of a platform is `idle`: it gets no engine, one warning names it,
+and its sign-in and documents stay. `auth status`, `discover` and `diagnostics export` mark or name
+the same ones, and `GET /v1/accounts` lists only those in use. `run`, `serve` and `discover` refuse
+to start, before any file is created, when the registry cannot be read. `run` and `serve` also
+refuse when the transport's library cannot be loaded (`assertTransportLoads`), because an engine
+that fails is only tried again, which would make a broken install look like a running one. `run
+--once` ticks every account once, and exits 1 when one of them could not. `discover` runs one pass
+per account (`packages/cli/src/runtime/discover.ts`).
+
+The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guards:
+
+- **One engine per id.** A failed engine is stopped before its successor is created, 60 seconds
+  later. If it cannot stop, the account stays off until Lurkloot restarts and shows as failed, also
+  when its id leaves the list and comes back. An id that left the list gets no new engine until the
+  old one has stopped. `stop` tries such an engine again with the others, and reports it.
+- **Accounts do not wait for each other.** Reading the list and matching the engines to it is one
+  step without a break, so two passes never overlap. Creating, starting and stopping run per
+  account. Documents that cannot be read fail their own account only. Engines of one platform start
+  five seconds apart, for load only.
+- **A list that cannot be read changes nothing.** Running engines go on, with the credentials they
+  last read, and one warning is logged. Only `open` rejects, naming the file, before it has touched
+  any document.
+- **Documents first.** No engine is created, and nothing is written for an account, before
+  `seedAccount` succeeded. What a removed id left is deleted before that, and only while the id has
+  no engine. `open`, every engine created and every removal judge by `documentOwner`. A removal time
+  alone does not mean that the account is gone, because it stays after a new sign-in or an `SA_*`
+  variable brought the id back. Without one, documents are never deleted.
+- **One owner per resource.** The supervisor hands each engine its account's documents and its view
+  of the settings. `createEngine` builds the rest, the activity history and transport included, and the
+  engine's `stop` disposes of it. Whoever opened the storage closes it, after the supervisor's `stop`.
+- **Settings go through the hub.** `send` wraps the messages that may save settings in
+  `SettingsHub.write`, and the engine adopts other accounts' changes as a `saveSettings` message. An
+  engine leaves the hub first when it stops, and its unanswered messages reject.
+- **The user of an account** comes from its engine's healthy sign-in check and is recorded once per change. A
+  failure to save it is tried again with the next check. The adapters stamp a check when it begins, so
+  one that began before a new sign-in is ignored.
+
+`stopJobs` and `stop` work as on an engine, so the loop can close its host between them. `stop` ends
+every wait, such as the start offset, and stops the engines side by side.
+
+The lane saves a provider switch with a `saveSettings` message from inside
+`setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
+`saveExtensionSettings`, so that inner save goes through the hub. The outer message must not, or it
+would wait for itself. `packages/cli/tests/accountEngine.test.ts` guards the engine's side of this.
+
+The routes live in modules of their own and reach `controlPlane.ts` through its `routes` option. It
+keeps the request guard, body handling, dispatch and the checks of a message's shape. A path may hold
+`:name` segments, and the first path that matches wins.
+
+| Route | Answered by |
+| --- | --- |
+| `GET /v1/health` | `controlPlane.ts` |
+| `GET /v1/accounts`, `POST /v1/accounts/:id/messages` | `accountRoutes.ts` |
+| `POST /v1/accounts/:id/logout` | `controlPlaneAuth.ts` |
+| `GET`, `POST /v1/accounts/sign-in/twitch/browser-login` | `controlPlaneAuth.ts` |
+| `POST`, `GET`, `DELETE /v1/accounts/sign-in/:platform/device-login` | `controlPlaneAuth.ts` |
+| `GET`, `POST /v1/preferences` | `preferences.ts` |
+
+A sign-in names a platform, not an account, and `sign-in` can never be an account id. An unknown id is a
+404 `unknown_account`, and an account whose engine failed or is not there yet a 503
+`account_unavailable`. `GET /v1/accounts` answers either way, with `running: false` for such an account.
+A message that names the other platform is a 400 `invalid_message`, because the engine would ignore it
+(`packages/cli/tests/serve.test.ts`).
+
+`accountRoutes.ts` answers activity through the shared history handler, from the account's own history,
+and `exportDiagnostics` from its diagnostics ring, before forwarding core messages to its engine.
+Log lines from an engine carry its account id as their scope (`[twitch-2]`, `[twitch-2/run]`), never
+a username. `diagnostics export` (`packages/cli/src/runtime/diagnosticsExport.ts`) reads the
+accounts the registry and the `SA_*` variables give and writes one report per account, with every
+stored username and platform user id replaced by its account id. It cannot remove a percent-encoded
+name, or one that nothing stores any more, so the CLI documentation tells the user to check the
+report first. The CLI host handles `setTwitchExtensionEnabled` through the lane and submits its
+settings patch to the controller through the same config store as other settings.
+`testNotificationChannel` goes to the controller like any core message (see "Notification
+Channels"). Snapshot replies attach the lane's transient provider summaries. Core stays free of
+HTTP.
+
+What a client sees on the wire is typed once, in `@lurkloot/shared/controlPlane`: the accounts and
 sign-in answers, the message envelope and the error body with its codes. It holds types only. The
 CLI's serializers, the app UI's client and the app UI's fixture are all checked against it, so a
 changed field or error code fails the typecheck on each side. HTTP handling and the sign-in flows
@@ -788,9 +950,10 @@ stay in the CLI, `fetch` and browser storage in the app UI
 
 The loop has one shutdown. SIGINT, SIGTERM and the loop's optional `stopSignal` (an `AbortSignal`)
 all run it. Shutdown stops timers and closes the host first, waiting for it to finish binding if
-necessary. It then waits for any startup reconciliation in progress, which can begin a state save
+necessary. The supervisor then stops every engine side by side, and the storage closes after the last
+one. Each engine first waits for any startup reconciliation in progress, which can begin a state save
 after shutdown starts. Once the controller shuts down, including closing the Hermes socket,
-`runLoop` unsubscribes the Twitch Extensions commit hook and closes the lane, including its
+the engine unsubscribes the Twitch Extensions commit hook and closes the lane, including its
 drivers, sockets and queued writes. It gives in-flight jobs and detached background work a shared
 five-second window to report commits. Watcher cleanup waits for any reserved heartbeat result
 commit, including one still reading the latest state before its save. It then closes storage
@@ -831,38 +994,87 @@ offending settings `paths`, `config_unreadable` a 503 and `verification_failed` 
 details go to the log only.
 
 Sign-in over the control plane (#978) lives in `packages/cli/src/runtime/controlPlaneAuth.ts`,
-added through the control plane's `routes` option, so `controlPlane.ts` keeps only the request
-guard, body handling and dispatch. It runs the CLI's own login modules and adds no credential path.
+which runs the CLI's own login modules and adds no credential path.
 The Twitch device-code flow and the Kick TV link share one start/poll shape
 (`packages/cli/src/auth/deviceLogin.ts`: a `DeviceLoginFlow` started by `startTwitchDeviceLogin` or
 `startKickDeviceLogin`, driven by `waitForDeviceApproval`), and the `auth … device-login` commands
 and `serve` both drive that shape. The browser login's parse-validate-replace path is
 `completeTwitchBrowserLogin`, used the same way. `serve` keeps one device login per platform. A new
-start, a browser login, a logout or shutdown aborts the old flow's sleep and poll, and it releases the
-flow's resources (Kick's cycletls process). A start claims the platform's slot before it awaits anything, so racing starts leave one flow. A poll that ignores the abort, such as a hung cycletls request, is raced against the signal, so a cancel never waits on it. A flow aborted after approval saves nothing. The routes write only
-the auth store. Auth health stays the probe's: after a change, `serve` sends `tickNow` and the probe
-reports the result.
+start, a browser login, a logout or shutdown aborts the old flow's sleep and poll, and it releases
+the flow's resources (Kick's cycletls process). A start claims the platform's slot before it awaits
+anything, so racing starts leave one flow, and whatever fails from then on settles it. A poll that
+ignores the abort, such as a hung cycletls request, is raced against the signal, so a cancel never
+waits on it. A flow aborted after approval saves nothing. A browser login is aborted by the same
+events until the moment it stores the sign-in, and then answers 409 `login_cancelled`. Each login
+module checks the platform's answer where it reads it. The routes write only the auth store. Auth
+health stays the probe's: after a change, `serve` has the supervisor read the account list again, so
+a new account gets its engine, and then sends that account `tickNow`, and the probe reports the
+result. The answer waits for neither, and a failure of either is only logged.
 
-The credential store is live for both `run` and `serve`. The transports read credentials through one
-object at request time, and `createCredentialRefreshingTransport`
-(`packages/cli/src/transport/index.ts`) reloads the store into that object before each adapter is
-built. It has to run before the adapter, not in the availability check, because the adapter fixes
-the Twitch Client-ID when it is built. An unreadable store keeps the last good credentials. The web
-integrity manager belongs to the web session the process started with. Each mint reads the Kasada
+The credential store is the CLI's account registry, `packages/cli/src/accountRegistry.ts`, and its file
+is `<authDir>/credentials.json`. It keeps these invariants, which
+`packages/cli/tests/accountRegistry.test.ts` guards:
+
+- The module is the file's only reader and writer. Everything else names an account by its id.
+- A write goes to a temporary file of mode `0600`, which is synced and renamed over the old one. A
+  file that is damaged or from a newer version is never written over, and a registry that could not
+  be read back is never written. A blank file is an empty registry, as a crash could leave one when
+  an earlier version wrote it in place.
+- **One writer at a time, across processes.** Every change takes the lock folder
+  `credentials.json.lock`, reads the file again, and writes it, all synchronously. The file that is
+  renamed over `credentials.json` is the one that holds the lock, so a process that lost the lock
+  cannot write. A lock untouched for ten seconds is taken as left by a crash. `takeLock` says why
+  that is safe. `retryWhileLocked` waits for the lock without blocking, for twelve seconds at most,
+  and then names it. An identity that cannot be recorded waits for the next check instead. Reading
+  takes no lock, and neither does a change that changes nothing, so both work in a read-only folder.
+  `packages/cli/tests/accountRegistryLock.test.ts` guards this with real processes.
+- Lurkloot farms one account per platform, and `farmAccounts` and `accountsInUse` alone say which.
+- Ids are `twitch` and `kick`, then `twitch-2` and so on. The file remembers the highest number given out
+  and the removed ids, so an id is never given to another account. Only an `SA_*` variable brings
+  a removed `twitch` or `kick` back.
+- The `SA_*` variables apply to the accounts `twitch` and `kick` only. They are layered over what is read
+  and never stored, so a sign-in stores only what the platform just issued.
+- A sign-in replaces the account's credentials and name whole. Its id is looked up when it is stored,
+  not when the flow starts, because the account may be removed in between.
+
+A sign-in or logout that cannot use the file stops the `auth` command with the reason, and gives a 500 over
+the control plane, with the reason in the log only.
+
+`createAccountTransport` (`packages/cli/src/transport/index.ts`) builds an account's transport.
+Twitch's rotated Kasada cookie is saved only while the stored sign-in is the one the transport started
+with (`signedInAt`), so a later sign-in never gets the earlier one's cookie. A failure to save it is a
+warning (`packages/cli/tests/accountTransport.test.ts`).
+
+`auth remove <id>` drops the account's record first and then deletes its documents
+(`deleteAccountDocuments`). For `twitch` and `kick` it names the old documents' files it leaves. It
+refuses an account that an `SA_*` variable supplies. When the documents cannot be deleted, or a
+running process writes them again, the supervisor deletes them: when it sees that the id left the
+list, or the next time it opens that store.
+
+The store is live for both `run` and `serve`. The transports read credentials through one object at
+request time, and `createCredentialRefreshingTransport` (`packages/cli/src/transport/index.ts`)
+reloads the store into that object before each adapter is built. It has to run before the adapter,
+not in the availability check, because the adapter fixes the Twitch Client-ID when it is built. An
+unreadable store keeps the last good credentials, and `createAvailabilityCheck` repeats its last
+answer meanwhile, so farming goes on. The web integrity manager belongs to the web session the
+process started with. Each mint reads the Kasada
 SDK version from the script it decoded and the web client's build id from twitch.tv, and the bundle
 keeps that build id and the user agent the mint used so later Twitch GQL requests replay both with
 the token. If twitch.tv cannot be read, the mint reuses the last build id it read, or sends none, and
-logs a warning. Adapters use the manager only while
-the current Twitch client is the web client, so switching *to* an imported web session still needs a
-restart. `packages/cli/tests/credentialRefresh.test.ts` guards the reload at the request level.
+logs a warning. Adapters use it only while the current Twitch client is the web client, so
+switching *to* an imported web session still needs a restart.
+`packages/cli/tests/credentialRefresh.test.ts` guards the reload at the request level.
 
 The bind is loopback unless `LURKLOOT_SERVE_TOKEN`, `LURKLOOT_SERVE_TRUSTED_NETWORKS` or
 `LURKLOOT_SERVE_INSECURE` is set; a token, when set, is required on every request that does not come
 from a trusted network or carry a session cookie of the app's own sign-in; a loopback bind refuses non-loopback `Host` headers (DNS rebinding) and foreign
 `Origin`s; there are no CORS headers. No response carries a credential value: the controller
-never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and `GET /v1/session` is assembled from named fields of the snapshot's auth
-health and the credential store's presence reading, never by spreading objects, so it carries no
-account id either. A `getSnapshot` answer is the popup's full snapshot, account id included.
+never reads one, the sign-in routes answer with presence, source and the Twitch login name only, and
+`GET /v1/accounts` is assembled from named fields of the registry's account, the snapshot's auth health
+and the credential store's presence reading, never by spreading objects. It names a user by login, never
+by the platform's user id. A `getSnapshot` answer is the popup's full snapshot, that user id included.
+Other messages that answer with a snapshot, such as `saveSettings`, give that same snapshot behind the
+same guards.
 
 The app's own sign-in (`src/runtime/webLogin.ts`) lets a browser in without handing it the token.
 It exists only when a token is set and serve has an auth directory. Each install chooses its method
@@ -1082,7 +1294,7 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   (`{ twitchSignInWindow: true }`), and the app UI's Twitch card then shows one **Sign in to
   Twitch** button (`packages/app-ui/src/desktopHost.ts`). It opens the sign-in link marked with
   `#lurkloot-sign-in-window`; the shell catches that in `on_new_window`, takes the link from
-  serve's `GET /v1/session/auth/twitch/browser-login` itself (never the page's), adds a fresh
+  serve's `GET /v1/accounts/sign-in/twitch/browser-login` itself (never the page's), adds a fresh
   `state`, and opens it in a second, incognito window with no token script, whose web data is
   discarded when it closes. That window may load any https page and `about:blank` frames, since
   Twitch's sign-in spans several hosts. Every navigation to the redirect URI,
@@ -1101,9 +1313,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   WebView2, WKWebView; CI: `build-desktop.yml`). The paste fallback covers a web view that hides
   the fragment.
 - **Data.** `config.json` lives in the OS's app-data folder for the bundle identifier
-  `name.jamezrin.lurkloot`. Beside it, serve keeps `auth/` and either the JSON documents
-  (including `state.json` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier fixes
-  that path, so it must never change (#1028 updates keep it).
+  `name.jamezrin.lurkloot`. Beside it, serve keeps `auth/` and either the JSON documents (including
+  `state.json.accounts/` and `config.json.preferences.json`) or `state.json.sqlite`. The identifier
+  fixes that path, so it must never change (#1028 updates keep it).
 - **Window and tray.** Closing the window hides it and farming continues; the tray has Open and
   Quit. On Linux the tray counts as present only while a StatusNotifierWatcher owns its name on
   the session bus (`tray.rs`), checked at start and again on each close; without one, closing
@@ -2025,8 +2237,8 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
   It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it
   over the settings store, so loads report it, saves keep the file's value, and a patch that would
-  change or clear it is `unrepresentable` (400). Snapshot replies reset it to the default, and the
-  session view lists only the field names per channel (`notificationChannels.<id>.environmentFields`),
+  change or clear it is `unrepresentable` (400). Snapshot replies reset it to the default, and
+  `GET /v1/accounts` lists only the field names per channel (`notificationChannels.<id>.environmentFields`),
   which the app passes to the popup as `hostManagedNotificationFields`.
 - **UI.** The settings registry adds `general.notifications.<id>` for each channel, guarded by
   the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: a
@@ -2479,9 +2691,9 @@ stays the toolbar popup's: the app tab's adapter has no onboarding hooks. `tests
 `tests/popupWindowFrame.test.tsx` guard this.
 
 `packages/app-ui` is the window frame's host for `lurkloot serve`. One client (`src/api.ts`) makes every request,
-same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) posts each
-`RuntimeMessage` to `/v1/session/messages` and returns its `result`, and the Accounts view
-(`src/accounts.tsx`) drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
+same-origin and relative (`/v1/...`): the popup adapter (`src/adapter.ts`) sends each
+`RuntimeMessage` through the account router, and the Accounts view (`src/accounts.tsx`) polls
+`GET /v1/accounts` and drives the sign-in routes. On a 401 `unauthorized` the client asks the user to
 sign in once, through one shared prompt however many requests are waiting (`SignInDialog` in
 `src/signIn.tsx`). With nothing chosen it first asks how: a password (the access token and a new
 one) or the access token (recorded for every browser); with a password chosen it asks for that;
@@ -2505,6 +2717,40 @@ request is sent. The app never stores or shows a token. In development Vite prox
 running serve unchanged (its `Host` stays the loopback dev origin and matches `Origin`, so serve's
 checks pass), or answers it from `fixture/controlPlane.ts`, which the app-ui tests also run
 against.
+
+The account router (`src/accountRouting.ts`) joins the accounts' engines into the one snapshot the
+views expect, and relies on there being at most one account per platform. It finds an account by its
+platform, never by an id. Its `ROUTES` table says where each message type goes, and a new type does
+not compile without an entry:
+
+| Message | Goes to | Answer |
+| --- | --- | --- |
+| `getSnapshot`, `tickNow` | Both accounts | One merged snapshot |
+| A message that names a platform, activity queries included | That platform's account | A snapshot is merged with the other account's last one; anything else is unchanged |
+| `saveSettings` | Each `platform.<p>` block to its own account, in order. Shared keys go once, with the first block, or without one to the account that is to tick, else the first running one | Merged snapshot |
+| `clearActivity` | Both accounts | Fails if either does |
+| `testNotificationChannel` | The first running account | Unchanged |
+| `setTwitchExtensionEnabled` | Twitch | Unchanged |
+
+In a merged snapshot the state comes from `mergePlatformStates`, each `platform.<p>` block from its
+own account, because an engine shows the other platform off, and the shared settings from the newest
+snapshot of either. Requests overlap, and a snapshot that may predate a change answered meanwhile
+never replaces what that change answered: a late poll is dropped, and any other late answer is
+followed by a fresh `getSnapshot`. So is a late poll when a change failed since the last snapshot,
+because that change may have been saved. If the fresh one fails, the late answer is shown only when
+no newer snapshot came meanwhile. No setting is sent twice, as the second request could undo what
+another client saved in between. When a save asks both accounts to tick, its request leaves out
+`tickAfterSavePlatforms`, and serve's settings hub has the other engine tick. A save that fails
+halfway is reported, and the next snapshot shows what was stored. An activity query without a
+platform is refused, since a cursor belongs to one history. An account that answers
+`account_unavailable`, or fails to read its own snapshot (`internal_error` to `getSnapshot`; a
+failed `tickNow` is reported), keeps its last campaigns and shows `authHealth` `unavailable` in the
+app only; nothing stores it, and the next answer replaces it. The snapshot fails only when both
+accounts do, or when serve cannot be reached. Messages use the account list last read
+(`knownAccounts` in `src/auth.ts`). It is read again after a 404 `unknown_account`, followed by one
+retry, and whenever the Accounts view polls it or a sign-in or sign-out ends.
+`tests/accountRouting.test.ts` guards all of this, and `tests/fixture.test.ts` keeps the fixture
+refusing what serve refuses.
 
 `serve` hosts the built bundle itself (#980). The CLI build (`pnpm build:cli`) builds the app UI
 and copies it to `packages/cli/dist/app`, beside `dist/index.mjs`, and the Docker image does the
@@ -2584,30 +2830,30 @@ The popup shows one category at a time. The activity/diagnostics switch selects 
 
 The CLI's output is already English, so it logs mirrored diagnostics at `debug` — their ids and reason codes stay available under `--log debug` without repeating each activity line at its own level. It formats each activity variant directly, passes diagnostic messages through, and routes each batch in its original order through the existing `--log`-filtered stderr logger. Log retention belongs to Docker, systemd, Loki, or another external collector; `state.json` never contains event data, and legacy event fields disappear after the state is loaded and saved.
 
-The CLI reporter queues each batch for the activity store and sends the batch to the logger.
-Both `run` and `serve` use `packages/cli/src/activityStore.ts`. JSON uses
-`state.json.activity.json` beside `state.json`. SQLite stores the same snapshot in the
-`activity` row and recent diagnostics in the `diagnostics` row. The store retains structured timeline
-events and session summaries.
-Both backends use the shared batch filter and stored event conversion. Stored timeline
-rows keep stable interruption reasons and details. The shared diagnostic redactor
-replaces credential-shaped detail text and caps details at 1,024 characters. HTTPS activity
-links keep their query parameters and anchors with embedded credentials removed. Activity
-follows the shared 30-day and 2,000-record limits. Session
-summaries keep open sessions and recent ended sessions within the 200-per-platform
-response limit.
+The CLI reporter queues each batch for the activity store and sends the batch to the logger. Both
+`run` and `serve` use `packages/cli/src/activityStore.ts`. JSON uses `activity.json` in the
+account's folder, `<state path>.accounts/<id>/`. SQLite stores the same snapshot in the
+`account/<id>/activity` document and recent diagnostics in `account/<id>/diagnostics`. The store
+retains structured timeline events and session summaries. Both backends use the shared batch filter
+and stored event conversion. Stored timeline rows keep stable interruption reasons and details. The
+shared diagnostic redactor replaces credential-shaped detail text and caps details at 1,024
+characters. HTTPS activity links keep their query parameters and anchors with embedded credentials
+removed. Activity follows the shared 30-day and 2,000-record limits. Session summaries keep open
+sessions and recent ended sessions within the 200-per-platform response limit.
 
-The CLI serializes in-memory mutations and writes compact snapshots through the selected store. Batches coalesce within a 30-second write interval.
-A failed write keeps the live history available. After a failed initial read, activity keeps
-a bounded timeline and complete session totals for the new events, and adds both to the stored
-history once a read succeeds (`mergeSessionDelta`). Timeline retention never lowers a session
-total. A snapshot that is oversized or not valid history counts as empty, so the next write
-replaces it. Diagnostics combine the
-live ring with the previous records. Neither history overwrites unread data on shutdown. With JSON, both histories resolve sidecar paths through
-`stateSidecarPath` in `packages/cli/src/storage.ts`, appending `.activity.json` or
-`.diagnostics.json` to the full state filename. Both use `readJsonSidecar` with a 4 MiB
-limit and the same atomic JSON writer. An unsupported activity file version leaves the
-disk snapshot intact and keeps new history in memory.
+The CLI serializes in-memory mutations and writes compact snapshots through the selected store.
+Batches coalesce within a 30-second write interval. A failed write keeps the live history available.
+After a failed initial read, activity keeps a bounded timeline and complete session totals for the
+new events, and adds both to the stored history once a read succeeds (`mergeSessionDelta`). Timeline
+retention never lowers a session total. A snapshot that is oversized or not valid history counts as
+empty, so the next write replaces it. Diagnostics combine the live ring with the previous records.
+Neither history overwrites unread data on shutdown. With JSON, each account's histories are
+`activity.json` and `diagnostics.json` in its folder. `stateSidecarPath` in
+`packages/cli/src/storage.ts`, which appends `.activity.json` or `.diagnostics.json` to the full
+state filename, names the previous version's files, which `seedAccount` and an export of an account
+not yet copied still read. Both use `readJsonSidecar` with a 4 MiB limit and the same atomic JSON
+writer. An unsupported activity file version leaves the disk snapshot intact and keeps new history
+in memory.
 The same store answers the three activity messages in `serve`. Clear joins the initial
 load and any previous write, then atomically saves an empty history before acknowledging
 the request. Clear fails if the disk snapshot uses an unsupported version.
@@ -2631,7 +2877,7 @@ The CLI reporter also sends diagnostics to the host-owned ring in `runtime/diagn
 before stderr filtering. It projects and redacts rows before retention, caps the ring at
 500 entries and caps the length of each message. Startup restores that bounded history
 from the sidecar after reapplying current redaction. One writer coalesces compact atomic
-snapshots beside the chosen state file at least five seconds apart during farming. An
+snapshots in each account's own storage at least five seconds apart during farming. An
 unref'd timer publishes pending rows at the end of that interval, including when no new
 batch arrives. Writes run outside the controller's locks and the reporter does not wait
 for them. A failed snapshot leaves the previous file intact and keeps the buffer dirty for
@@ -2698,7 +2944,7 @@ Supplemental sessions carry their own watch identity and `tablessOnly` marker. T
 
 The GQL session source takes a Client-ID from its host and delegates authentication to the supplied transport. The extension passes the Twitch adapter's existing web Client-ID and its normal authenticated background fetcher. Privileged provider drivers send channel-scoped viewer authorization directly to their own optional backends. JWTs and vendor session/device properties remain in memory; only validated bounded outcomes and counters reach transient popup snapshots. Provider sessions are not restored after a worker restart. The lane's completion and cooldown deadlines are (#594): the host stores them under `twitchExtensionLane` whenever they change, as provider ids, epoch deadlines and channel logins only, and restores them on the next start after validating each entry and dropping expired ones. Without that, an MV3 worker that is stopped between alarms would forget a finished provider and probe it again on every wake. The memory is tied to the signed-in Twitch login, read from Twitch's `login` cookie (a username, not a credential). It is restored only for the same login, and a change of Twitch's auth cookie stops the providers at once but forgets what the lane learned only if the login changed: Twitch re-sets that cookie on ordinary page loads. A restore never brings back what the host has already cleared (an account change, a disable, an ordinary invalidation), and reset clears the key with the rest of local storage. Disable, revocation, logout, channel changes and manual pause invalidate authority and cancel resources, including late results. Every report and every piece of driver activity (a pack opened, a giveaway joined, a sprite captured, each reported as `reward_obtained`, and a takeover started, logged as a diagnostic) is published through the provider's runtime session, which drops it once the session is no longer the provider's current one or was aborted. Each of those transitions stops or replaces the session first, so the lane meets #585's rule that stale work publishes nothing, without going through the controller's commits (#594). The lane follows the controller's accepted commits through an after-commit hook, not storage events or alarms. A change to its authority (Twitch enabled, a provider's settings, auth, the session's status or channel, a manual pause or watch) stops the providers synchronously, then a reconcile brings them back in line. The hook never waits on that reconcile, so a Twitch tick or auth refresh that settles its commit hooks never waits on provider session reads. Reconciles run one at a time. A tabless-only session commits a heartbeat result every minute, which keeps the driver refresh and session renewal cadence the every-alarm reconcile used to give.
 
-The CLI binds the shared lane in `runtime/run.ts` (#1087). A provider's `enabled` setting
+The CLI binds the shared lane in `runtime/accountEngine.ts` (#1087). A provider's `enabled` setting
 authorizes contact with its backend. `serve` validates provider toggles and persists them to
 `config.json`. The CLI uses Node fetch for NoPixelV and the existing Twitch chat observer when
 NoPixelV holds the watch slot. Fortnite uses Node `ws` for its declared
@@ -2711,19 +2957,20 @@ the Hermes connection subscribes to the watching provider's broadcast topic with
 that JWT and refreshes the provider on its refresh events. The once-a-minute provider
 refresh continues if Twitch refuses the connection or the broadcast topic.
 
-Both CLI transports match GQL Client-ID to the effective credential and resolve the viewer
-login through Twitch's identity query. The lane starts when a configured provider is needed
-or a provider is enabled explicitly. A disable with no active lane saves the setting directly.
-If the viewer lookup fails, the shared host defers provider selection and memory writes and
-retries on a later tick. It keeps previously learned completion until the lookup confirms
-a different account or sign-out. An explicit non-web client refusal parks that provider for the
-lifetime of the credential revision. The lane emits one English warning, yields to other watch sources
-and leaves auth health to the regular probe. Reloading credentials aborts stale provider
-sessions and discovery, then permits a new probe. The CLI stores cooldowns in the SQLite
-`twitch-extension-lane` row or the atomic JSON file `twitch-extension-lane.json` beside `state.json`. Both backends limit cooldown reads and writes to 8 KiB.
-Core validates provider and channel keys and expiry, and restores only deadlines belonging
-to the authenticated login. The CLI lane and socket tests cover selection, NoPixelV chat and
-pack logging, restart, refusal across hours of ticks, socket admission and shutdown.
+Both CLI transports match GQL Client-ID to the effective credential and resolve the viewer login
+through Twitch's identity query. The lane starts when a configured provider is needed or a provider
+is enabled explicitly. A disable with no active lane saves the setting directly. If the viewer
+lookup fails, the shared host defers provider selection and memory writes and retries on a later
+tick. It keeps previously learned completion until the lookup confirms a different account or
+sign-out. An explicit non-web client refusal parks that provider for the lifetime of the credential
+revision. The lane emits one English warning, yields to other watch sources and leaves auth health
+to the regular probe. Reloading credentials aborts stale provider sessions and discovery, then
+permits a new probe. The CLI stores cooldowns in the SQLite `account/<id>/lane` document or the
+atomic JSON file `lane.json` in the account's folder. The previous version's `twitch-extension-lane`
+row or file is copied once by `seedAccount`. Both backends limit cooldown reads and writes to 8 KiB.
+Core validates provider and channel keys and expiry, and restores only deadlines belonging to the
+authenticated login. The CLI lane and socket tests cover selection, NoPixelV chat and pack logging,
+restart, refusal across hours of ticks, socket admission and shutdown.
 
 NoPixelV uses its normal REST watchtime/giveaway protocol. Fortnite uses its normal socket handshake, versioned state reads and sprite capture commands; authoritative participant increments confirm captures, and actual server reward state determines completion. Optional takeovers require separate opt-in, server eligibility and ownership confirmation. Alienware Arena (#1075) sends the Arena Rewards Tracker's one request, a `GET /twitch/extensions/track` a minute with the extension JWT and channel id in headers and no cookies, and reports the `state` it answers. See [provider details and live acceptance](twitch-extensions/foundation.md).
 

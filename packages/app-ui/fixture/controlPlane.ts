@@ -2,12 +2,18 @@
 // the app's look and flows without a CLI, Twitch or Kick. Campaigns and
 // settings come from the popup's own demo data; sign-in is simulated and
 // stores nothing. Answers follow serve's shapes and error codes
-// (packages/cli/src/runtime/controlPlane.ts, controlPlaneAuth.ts).
+// (packages/cli/src/runtime/controlPlane.ts, accountRoutes.ts,
+// controlPlaneAuth.ts). Each account answers for its own platform, as its own
+// engine does.
 //
 // Set LURKLOOT_FIXTURE_TOKEN to make it require `Authorization: Bearer`, as a
-// non-loopback serve does, to try the access token prompt.
+// non-loopback serve does, to try the access token prompt. Set
+// LURKLOOT_FIXTURE_STOPPED=twitch or kick to see that account not running.
+import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { createDemoPopupAdapter } from "@lurkloot/ui";
 import type {
+  AccountsAnswer,
+  AccountView,
   BrowserLoginAnswer,
   BrowserLoginLink,
   ControlPlaneErrorBody,
@@ -16,16 +22,15 @@ import type {
   DeviceLoginView,
   LogoutAnswer,
   PlatformAuthHealthView,
-  SessionAuthAnswer,
-  SessionView,
 } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
-import type { ExtensionSettings, Platform } from "@lurkloot/shared/models";
+import { type ExtensionSettings, type Platform, PLATFORMS } from "@lurkloot/shared/models";
 import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
 } from "@lurkloot/shared/notificationChannels";
+import { pickPlatformState } from "@lurkloot/shared/platformState";
 import { applySettingsPatch } from "@lurkloot/shared/settings";
 
 type Answer = { status: number; body: unknown };
@@ -33,31 +38,55 @@ type Answer = { status: number; body: unknown };
 const demo = createDemoPopupAdapter({ version: "2.0.0-fixture" });
 // The tour's activity and sessions, so the Activity view has rows to show.
 const activityDemo = createDemoPopupAdapter({ version: "2.0.0-fixture", scenario: "tour" });
-const SUPPORTED = new Set([
-  "getSnapshot",
-  "setPlatformEnabled",
-  "setAutomation",
-  "saveSettings",
-  "updateIdleWatchlist",
-  "claimReward",
-  "removeCompletedCampaigns",
-  "selectRewardLane",
-  "searchCategories",
-  "tickNow",
-  "dismissCriticalFailure",
-  "setTwitchExtensionEnabled",
-  "getActivity",
-  "getActivitySessions",
-  "clearActivity",
-  "testNotificationChannel",
-]);
+// The messages serve takes, and whether each has to name a platform.
+const SUPPORTED: Partial<Record<RuntimeMessage["type"], { platform: boolean }>> = {
+  getSnapshot: { platform: false },
+  setPlatformEnabled: { platform: true },
+  setAutomation: { platform: true },
+  saveSettings: { platform: false },
+  updateIdleWatchlist: { platform: true },
+  claimReward: { platform: true },
+  removeCompletedCampaigns: { platform: true },
+  selectRewardLane: { platform: true },
+  searchCategories: { platform: true },
+  tickNow: { platform: false },
+  dismissCriticalFailure: { platform: true },
+  setTwitchExtensionEnabled: { platform: false },
+  getActivity: { platform: false },
+  getActivitySessions: { platform: true },
+  clearActivity: { platform: false },
+  testNotificationChannel: { platform: false },
+};
 // A few of the settings the CLI config cannot hold, so a refusal can be seen.
 const EXTENSION_ONLY = ["languageOverride", "muteFarmingTabs", "diagnosticLogging"];
 
 let settings: ExtensionSettings | undefined;
-let activityCleared = false;
 let removedCampaignIds: string[] = [];
-const signedIn: Record<Platform, boolean> = { twitch: true, kick: false };
+
+interface FixtureAccount {
+  id: string;
+  platform: Platform;
+  login?: string;
+  signedIn: boolean;
+  running: boolean;
+  activityCleared: boolean;
+}
+
+const LOGIN = "fixture_viewer";
+
+function startingAccounts(): Record<Platform, FixtureAccount> {
+  const account = (platform: Platform, signedIn: boolean): FixtureAccount => ({
+    id: platform,
+    platform,
+    ...(signedIn ? { login: LOGIN } : {}),
+    signedIn,
+    running: process.env.LURKLOOT_FIXTURE_STOPPED !== platform,
+    activityCleared: false,
+  });
+  return { twitch: account("twitch", true), kick: account("kick", false) };
+}
+
+let accounts = startingAccounts();
 interface FixtureDeviceLogin extends DeviceLoginView {
   polls: number;
 }
@@ -66,12 +95,21 @@ const deviceLogins: Partial<Record<Platform, FixtureDeviceLogin>> = {};
 /** Back to the starting state: Twitch signed in, Kick not, demo settings. */
 export function resetFixture(): void {
   settings = undefined;
-  activityCleared = false;
   removedCampaignIds = [];
-  signedIn.twitch = true;
-  signedIn.kick = false;
+  accounts = startingAccounts();
   delete deviceLogins.twitch;
   delete deviceLogins.kick;
+}
+
+/** As after `auth remove`: the old id is gone, and the platform has another
+ * account, signed out. */
+export function replaceFixtureAccount(platform: Platform, id: string): void {
+  accounts[platform] = { id, platform, signedIn: false, running: true, activityCleared: false };
+}
+
+/** The account's engine could not start. */
+export function stopFixtureAccount(platform: Platform): void {
+  accounts[platform].running = false;
 }
 
 function ok<T>(body: T): Answer {
@@ -88,7 +126,8 @@ function error(
   return { status, body };
 }
 
-async function snapshot(): Promise<RuntimeSnapshot> {
+// Both platforms' data. No account answers with all of it.
+async function everything(): Promise<RuntimeSnapshot> {
   const base = await demo.send<RuntimeSnapshot>({ type: "getSnapshot" });
   settings ??= base.settings;
   // The CLI's engine settings have no diagnostic logging setting, and the
@@ -104,27 +143,70 @@ async function snapshot(): Promise<RuntimeSnapshot> {
       },
       lastTickAt: new Date(Date.now() - 42_000).toISOString(),
       authHealth: {
-        twitch: signedIn.twitch
-          ? base.state.authHealth.twitch
+        twitch: accounts.twitch.signedIn
+          ? { ...base.state.authHealth.twitch, login: accounts.twitch.login }
           : { status: "missing_credentials", reasonCode: "credentials_missing" },
-        kick: signedIn.kick
-          ? base.state.authHealth.kick
+        kick: accounts.kick.signedIn
+          ? { ...base.state.authHealth.kick, login: accounts.kick.login }
           : { status: "missing_credentials", reasonCode: "credentials_missing" },
       },
     },
   };
 }
 
-async function handleMessage(message: RuntimeMessage): Promise<Answer> {
-  if (!SUPPORTED.has(message.type))
+async function snapshot(platform: Platform): Promise<RuntimeSnapshot> {
+  const all = await everything();
+  const other = PLATFORMS.find((candidate) => candidate !== platform)!;
+  return {
+    settings: applySettingsPatch(all.settings, { platform: { [other]: { enabled: false } } }),
+    state: pickPlatformState(all.state, platform, DEFAULT_STATE),
+  };
+}
+
+async function handleMessage(id: string, body: unknown): Promise<Answer> {
+  const account = PLATFORMS.map((name) => accounts[name]).find((entry) => entry.id === id);
+  if (!account) return error(404, "unknown_account", "There is no such account");
+  const { platform } = account;
+  const type = (body as { type?: unknown } | null | undefined)?.type;
+  if (typeof type !== "string")
+    return error(400, "invalid_message", "The message needs a string type");
+  const supported = SUPPORTED[type as RuntimeMessage["type"]];
+  if (!supported)
     return error(
       422,
       "unsupported_message",
-      `Message type "${message.type}" is not supported by the CLI host`,
+      `Message type "${type}" is not supported by the CLI host`,
     );
-  const current = await snapshot();
+  const message = body as RuntimeMessage;
+  const named = "platform" in message ? message.platform : undefined;
+  if (named === undefined ? supported.platform : !PLATFORMS.includes(named))
+    return error(400, "invalid_message", `${type} needs platform twitch or kick`);
+  const about = [
+    ...(named ? [named] : []),
+    ...(message.type === "saveSettings" ? (message.tickAfterSavePlatforms ?? []) : []),
+    ...(message.type === "setTwitchExtensionEnabled" ? ["twitch"] : []),
+  ];
+  if (about.some((name) => name !== platform))
+    return error(
+      400,
+      "invalid_message",
+      `${type} is not about ${platform}, the platform of this account`,
+    );
+  if (!account.running)
+    return error(503, "account_unavailable", "The account is not running; the log says why");
+  const current = await everything();
   switch (message.type) {
     case "saveSettings": {
+      const others = PLATFORMS.filter(
+        (name) => name !== platform && message.settingsPatch.platform?.[name] !== undefined,
+      ).map((name) => `platform.${name}`);
+      if (others.length)
+        return error(
+          400,
+          "settings_unrepresentable",
+          `${others.join(", ")} cannot be changed through account ${id}`,
+          others,
+        );
       const refused = EXTENSION_ONLY.filter((key) => key in message.settingsPatch);
       if (refused.length)
         return error(
@@ -134,7 +216,7 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
           refused,
         );
       settings = applySettingsPatch(current.settings, message.settingsPatch);
-      return { status: 200, body: { result: await snapshot() } };
+      return { status: 200, body: { result: await snapshot(platform) } };
     }
     case "setTwitchExtensionEnabled":
       settings = applySettingsPatch(current.settings, {
@@ -146,10 +228,10 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
       settings = applySettingsPatch(current.settings, {
         platform: { [message.platform]: { enabled: message.enabled } },
       });
-      return { status: 200, body: { result: await snapshot() } };
+      return { status: 200, body: { result: await snapshot(platform) } };
     case "removeCompletedCampaigns":
       removedCampaignIds = [...removedCampaignIds, ...message.campaignIds];
-      return { status: 200, body: { result: await snapshot() } };
+      return { status: 200, body: { result: await snapshot(platform) } };
     case "searchCategories":
       return { status: 200, body: { result: await demo.send(message) } };
     case "selectRewardLane":
@@ -172,7 +254,7 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
         status: 200,
         body: {
           result:
-            activityCleared || message.category !== "activity"
+            account.activityCleared || message.category !== "activity"
               ? { events: [] }
               : await activityDemo.send(message),
         },
@@ -180,13 +262,15 @@ async function handleMessage(message: RuntimeMessage): Promise<Answer> {
     case "getActivitySessions":
       return {
         status: 200,
-        body: { result: activityCleared ? { sessions: [] } : await activityDemo.send(message) },
+        body: {
+          result: account.activityCleared ? { sessions: [] } : await activityDemo.send(message),
+        },
       };
     case "clearActivity":
-      activityCleared = true;
+      account.activityCleared = true;
       return { status: 200, body: { result: null } };
     default:
-      return { status: 200, body: { result: current } };
+      return { status: 200, body: { result: await snapshot(platform) } };
   }
 }
 
@@ -196,17 +280,26 @@ function deviceView(login: FixtureDeviceLogin | undefined): DeviceLoginView | nu
   return view;
 }
 
-function authView(
-  platform: Platform,
-  { status, reasonCode, checkedAt }: RuntimeSnapshot["state"]["authHealth"][Platform],
-): PlatformAuthHealthView {
+function accountView(account: FixtureAccount, current: RuntimeSnapshot): AccountView {
+  const { id, platform, login, signedIn, running } = account;
+  const credential: PlatformAuthHealthView["credential"] = signedIn
+    ? { present: true, source: "stored", status: "checking" }
+    : { present: false, source: "none", status: "missing_credentials" };
+  const { status, reasonCode, checkedAt } = current.state.authHealth[platform];
   return {
-    status,
-    ...(reasonCode ? { reasonCode } : {}),
-    ...(checkedAt ? { checkedAt } : {}),
-    credential: signedIn[platform]
-      ? { present: true, source: "stored", status: "checking" }
-      : { present: false, source: "none", status: "missing_credentials" },
+    id,
+    platform,
+    ...(login ? { login } : {}),
+    enabled: current.settings.platform[platform].enabled,
+    running,
+    auth: running
+      ? {
+          status,
+          ...(reasonCode ? { reasonCode } : {}),
+          ...(checkedAt ? { checkedAt } : {}),
+          credential,
+        }
+      : { status: "unavailable", credential },
   };
 }
 
@@ -222,58 +315,42 @@ export async function handleFixtureRequest(
   const path = new URL(url, "http://fixture").pathname;
   const route = `${method} ${path}`;
   if (route === "GET /v1/health") return { status: 200, body: { status: "ok" } };
-  if (route === "GET /v1/session") {
-    const current = await snapshot();
-    const view = (platform: Platform) => ({
-      enabled: current.settings.platform[platform].enabled,
-      auth: authView(platform, current.state.authHealth[platform]),
-    });
-    return ok<SessionView>({
-      id: "default",
+  if (route === "GET /v1/accounts") {
+    const current = await everything();
+    return ok<AccountsAnswer>({
       version: demo.version,
-      platforms: { twitch: view("twitch"), kick: view("kick") },
       // The fixture has no environment: every field is the app's to change.
       notificationChannels: Object.fromEntries(
         NOTIFICATION_CHANNEL_IDS.map((id) => [id, { environmentFields: [] }]),
-      ) as unknown as SessionView["notificationChannels"],
+      ) as unknown as AccountsAnswer["notificationChannels"],
+      accounts: PLATFORMS.map((platform) => accountView(accounts[platform], current)),
+      deviceLogins: {
+        twitch: deviceView(deviceLogins.twitch),
+        kick: deviceView(deviceLogins.kick),
+      },
     });
   }
-  if (route === "POST /v1/session/messages") return handleMessage(body as RuntimeMessage);
-  if (route === "GET /v1/session/auth") {
-    const current = await snapshot();
-    const view = (platform: Platform) => ({
-      auth: authView(platform, current.state.authHealth[platform]),
-      deviceLogin: deviceView(deviceLogins[platform]),
-    });
-    return ok<SessionAuthAnswer>({ platforms: { twitch: view("twitch"), kick: view("kick") } });
-  }
-  if (route === "GET /v1/session/auth/twitch/browser-login")
+  if (route === "GET /v1/accounts/sign-in/twitch/browser-login")
     return ok<BrowserLoginLink>({
       platform: "twitch",
       // Not Twitch: the fixture never sends anyone to a real sign-in.
       authorizeUrl: "https://example.com/fixture-twitch-sign-in",
       redirectUri: "https://www.twitch.tv/",
     });
-  if (route === "POST /v1/session/auth/twitch/browser-login") {
+  if (route === "POST /v1/accounts/sign-in/twitch/browser-login") {
     const address = (body as { address?: unknown } | undefined)?.address;
     if (typeof address !== "string" || !/#access_token=\w+/.test(address))
       return error(400, "invalid_redirect", "The pasted address has no access_token");
-    signedIn.twitch = true;
+    Object.assign(accounts.twitch, { signedIn: true, login: LOGIN });
     return ok<BrowserLoginAnswer>({
       platform: "twitch",
       environmentOverride: false,
-      login: "fixture_viewer",
+      login: LOGIN,
     });
   }
-  const match = /^\/v1\/session\/auth\/(twitch|kick)\/(device-login|logout)$/.exec(path);
-  if (match) {
-    const platform = match[1] as Platform;
-    if (match[2] === "logout" && method === "POST") {
-      const forgotten = signedIn[platform];
-      signedIn[platform] = false;
-      delete deviceLogins[platform];
-      return ok<LogoutAnswer>({ platform, forgotten, environmentOverride: false });
-    }
+  const signIn = /^\/v1\/accounts\/sign-in\/(twitch|kick)\/device-login$/.exec(path);
+  if (signIn) {
+    const platform = signIn[1] as Platform;
     if (method === "POST") {
       deviceLogins[platform] = {
         platform,
@@ -298,11 +375,24 @@ export async function handleFixtureRequest(
       // Approved after a few polls, as if the code were confirmed elsewhere.
       if (login?.status === "pending" && ++login.polls >= 15) {
         login.status = "approved";
-        signedIn[platform] = true;
+        Object.assign(accounts[platform], { signedIn: true, login: LOGIN });
       }
       return ok<DeviceLoginAnswer>({ deviceLogin: deviceView(login) });
     }
     return error(405, "method_not_allowed", "Method not allowed");
+  }
+  const byAccount = /^\/v1\/accounts\/([^/]+)\/(messages|logout)$/.exec(path);
+  if (byAccount) {
+    if (method !== "POST") return error(405, "method_not_allowed", "This endpoint allows POST");
+    const id = decodeURIComponent(byAccount[1]!);
+    if (byAccount[2] === "messages") return handleMessage(id, body);
+    const account = PLATFORMS.map((name) => accounts[name]).find((entry) => entry.id === id);
+    if (!account) return error(404, "unknown_account", "There is no such account");
+    const { platform, signedIn: forgotten } = account;
+    // The name stays, as serve keeps it.
+    account.signedIn = false;
+    delete deviceLogins[platform];
+    return ok<LogoutAnswer>({ platform, forgotten, environmentOverride: false });
   }
   return error(404, "not_found", "No such endpoint");
 }

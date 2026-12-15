@@ -22,7 +22,9 @@ describe("control plane contract", () => {
     const names = [...contract.matchAll(/^(?:export )?(?:interface|type) (\w+)/gm)].map(
       ([, name]) => name!,
     );
-    expect(names).toContain("SessionView");
+    expect(names).toContain("AccountsAnswer");
+    // The routes that answered with these are gone.
+    expect(names.filter((name) => name.startsWith("Session"))).toEqual([]);
     const declared = new RegExp(
       `\\b(?:interface|type) (?:${names.join("|")})\\b(?:<[^=]*>)?\\s*[={e]`,
     );
