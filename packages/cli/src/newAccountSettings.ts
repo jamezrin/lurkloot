@@ -18,9 +18,8 @@ interface Preparation {
 // settings the file already has for its id, or with a copy of those of
 // `copyFrom`, an account of the same platform.
 //
-// `discard` may run for an id that another process took meanwhile, so it takes
-// back only the values `prepare` changed, and of those only the ones nobody
-// changed since.
+// Once another sign-in owns an id, its settings are no longer ours to undo.
+// Otherwise, restore only fields that still hold the values we wrote.
 //
 // `switchedOn` says whether `prepare` switched the account on, which an engine
 // that runs for the id already has to be told.
@@ -60,6 +59,7 @@ export function newAccountSettings(
         ([key, value]) => !isDeepStrictEqual(value, before[key]),
       );
       await update((document) => {
+        if (isKnown(id)) return document;
         const current = document.accounts[id] as unknown as Record<string, unknown> | undefined;
         if (!current) return document;
         const restored = { ...current };

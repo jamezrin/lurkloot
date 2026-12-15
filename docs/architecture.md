@@ -959,7 +959,8 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
   changes whether the sign-in works, asks for a pass. The user found stays known while later checks
   get no answer. The user the file has for an account an `SA_*` variable supplies never counts, and
   neither does one an earlier run found. When an account is removed, a replacement for the same
-  platform user waits for its engine to stop. A failed stop blocks takeover. Other users continue.
+  platform user waits for its engine to stop and for outstanding manual claims to settle, even if
+  the caller stopped waiting. A failed stop blocks takeover. Other users continue.
 - **Only a lost sign-in lets the next account take over.** An account loses it when it is signed out or
   refused (`invalid_credentials`), and has it again at the next healthy check. A pause, an outage, a
   block and an engine that fails change nothing.
@@ -1188,8 +1189,8 @@ rules `packages/cli/tests/signIn.test.ts` guards:
 - `prepare` runs before an added account is stored, and `discard` undoes it when its id was not used.
   Two sign-ins of one process never prepare the same id. `serve` uses them for the new account's
   settings (`packages/cli/src/newAccountSettings.ts`), so they are there before its engine first reads
-  them. Another process may have taken the id by the time of the `discard`, so it takes back only the
-  values `prepare` changed and nobody changed since (`packages/cli/tests/newAccountSettings.test.ts`).
+  them. If another sign-in has claimed the id, `discard` leaves its settings alone. Otherwise it restores
+  only values `prepare` changed and nobody changed since (`packages/cli/tests/newAccountSettings.test.ts`).
 - A sign-in that was refused (`SignInRefusedError`) or cancelled stores nothing. No message names a
   platform user id.
 
