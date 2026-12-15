@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Tidak ada pengaturan yang cocok dengan “$1”."
   },
+  "settingsScopeAll": {
+    "message": "Semua akun"
+  },
+  "settingsScopeLabel": {
+    "message": "Pengaturan untuk"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Hanya untuk $1 di $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Hanya untuk akun $1 Anda."
+  },
+  "settingsScopeAllHint": {
+    "message": "Untuk setiap akun."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Tindakan lanjutan"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "Coba reset lagi"
+  },
+  "settingsResetTitle": {
+    "message": "Setel ulang pengaturan"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Mengembalikan semua pengaturan $1 ke default, termasuk Daftar pantau, daftar game, serta kampanye yang disematkan dan dikecualikan. Farming tetap aktif atau nonaktif seperti sekarang."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Mengembalikan pengaturan bersama untuk semua akun ke default, termasuk saluran notifikasi. Pengaturan milik setiap akun tetap dipertahankan."
+  },
+  "settingsResetFailed": {
+    "message": "Pengaturan tidak dapat disetel ulang. Coba lagi."
   },
   "diagnosticLoggingTitle": {
     "message": "Sertakan log diagnostik"

@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "تنظیمی با «$1» پیدا نشد."
   },
+  "settingsScopeAll": {
+    "message": "همهٔ حساب‌ها"
+  },
+  "settingsScopeLabel": {
+    "message": "تنظیمات برای"
+  },
+  "settingsScopeAccountHint": {
+    "message": "فقط برای $1 در $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "فقط برای حساب $1 شما."
+  },
+  "settingsScopeAllHint": {
+    "message": "برای همهٔ حساب‌ها."
+  },
   "settingsSectionAdvancedActions": {
     "message": "کارهای پیشرفته"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "تلاش دوباره برای بازنشانی"
+  },
+  "settingsResetTitle": {
+    "message": "بازنشانی تنظیمات"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "همهٔ تنظیمات $1 را به پیش‌فرض برمی‌گرداند، از جمله فهرست تماشا، فهرست بازی‌ها، و کمپین‌های سنجاق‌شده و کنارگذاشته‌شده‌اش. فارم همان‌طور که هست روشن یا خاموش می‌ماند."
+  },
+  "settingsResetAllConfirm": {
+    "message": "تنظیمات مشترک همهٔ حساب‌ها، از جمله کانال‌های اعلان، به پیش‌فرض برمی‌گردد. تنظیمات مخصوص هر حساب دست‌نخورده می‌ماند."
+  },
+  "settingsResetFailed": {
+    "message": "تنظیمات بازنشانی نشد. دوباره تلاش کنید."
   },
   "diagnosticLoggingTitle": {
     "message": "گزارش‌های عیب‌یابی را هم ثبت کن"

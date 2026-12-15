@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "No settings match “$1”."
   },
+  "settingsScopeAll": {
+    "message": "All accounts"
+  },
+  "settingsScopeLabel": {
+    "message": "Settings for"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Only for $1 on $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Only for your $1 account."
+  },
+  "settingsScopeAllHint": {
+    "message": "For every account."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Advanced actions"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "Try reset again"
+  },
+  "settingsResetTitle": {
+    "message": "Reset settings"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Puts every setting of $1 back to its default, including its Watchlist, its game lists, and its pinned and excluded campaigns. Farming stays on or off as it is."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Puts the settings of all accounts back to their defaults, notification channels included. Each account's own settings stay."
+  },
+  "settingsResetFailed": {
+    "message": "The settings could not be reset. Try again."
   },
   "diagnosticLoggingTitle": {
     "message": "Include diagnostic logs"

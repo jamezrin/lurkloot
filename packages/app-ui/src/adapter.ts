@@ -18,6 +18,7 @@ export const CLI_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object.fre
   language: true,
   activityHistory: true,
   notificationChannels: true,
+  accountSettings: true,
 });
 
 export interface HttpPopupAdapterOptions {

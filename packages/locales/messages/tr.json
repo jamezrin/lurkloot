@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "“$1” ile ilgili ayar bulunamadı."
   },
+  "settingsScopeAll": {
+    "message": "Tüm hesaplar"
+  },
+  "settingsScopeLabel": {
+    "message": "Ayarların geçerli olduğu hesap"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Bu ayarlar yalnızca $2 üzerindeki $1 için geçerlidir."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Yalnızca $1 hesabınız için geçerlidir."
+  },
+  "settingsScopeAllHint": {
+    "message": "Tüm hesaplar için geçerlidir."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Gelişmiş işlemler"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "Tekrar dene"
+  },
+  "settingsResetTitle": {
+    "message": "Ayarları sıfırla"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1 hesabının tüm ayarlarını varsayılana döndürür; İzleme Listesi, oyun listeleri ile sabitlenmiş ve dışlanmış kampanyaları da kapsar. Farm açık ya da kapalı, olduğu gibi kalır."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Tüm hesapların ortak ayarlarını, bildirim kanalları dahil, varsayılana döndürür. Her hesabın kendi ayarları korunur."
+  },
+  "settingsResetFailed": {
+    "message": "Ayarlar sıfırlanamadı. Tekrar deneyin."
   },
   "diagnosticLoggingTitle": {
     "message": "Teknik günlükleri kaydet"

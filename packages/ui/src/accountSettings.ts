@@ -1,13 +1,23 @@
 import { type ExtensionSettings, PLATFORMS, type Platform } from "@lurkloot/shared/models";
-import { applySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
+import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
+import {
+  applySettingsPatch,
+  DEFAULT_ENGINE_SETTINGS,
+  type SettingsPatch,
+} from "@lurkloot/shared/settings";
 import {
   ACCOUNT_SETTING_KEYS,
+  accountHasSetting,
   type AccountOwnSettings,
   accountOwnSettings,
   type AccountSettingKey,
   accountSettingOwner,
+  SETTING_SCOPES,
   splitSettingsPatch,
 } from "@lurkloot/shared/settingScopes";
+
+/** Whose settings the page shows: the viewed account's, or everyone's. */
+export type ShownScope = "account" | "all";
 
 export interface StoredSettings {
   settings: ExtensionSettings;
@@ -57,5 +67,44 @@ export function withSettingsEdit(
   return {
     settings: applySettingsPatch(settings, { ...all, ...(blocks ? { platform: blocks } : {}) }),
     accountSettings: edited,
+  };
+}
+
+/** The edit that puts every setting of a scope back to its default. The keys come
+ * from the scope table and the defaults, so a new setting is reset too.
+ *
+ * An account's `enabled` is not in it: a reset neither starts nor stops farming.
+ * `managed` are the notification fields the host sets itself. The host refuses
+ * a patch that holds one. */
+export function resetPatch(
+  scope: ShownScope,
+  platform: Platform,
+  managed: Partial<Record<NotificationChannelId, readonly string[]>> = {},
+): SettingsPatch {
+  // The patch becomes the page's own settings, so it must not share the defaults.
+  const defaults = structuredClone(DEFAULT_ENGINE_SETTINGS);
+  if (scope === "account") {
+    const { enabled: _enabled, ...block } = defaults.platform[platform];
+    const own = ACCOUNT_SETTING_KEYS.filter((key) => accountHasSetting(platform, key));
+    return {
+      ...Object.fromEntries(own.map((key) => [key, defaults[key]])),
+      platform: { [platform]: block },
+    };
+  }
+  const shared = (Object.keys(SETTING_SCOPES) as (keyof typeof SETTING_SCOPES)[]).filter(
+    (key) => SETTING_SCOPES[key] === "all",
+  );
+  return {
+    ...Object.fromEntries(shared.map((key) => [key, defaults[key]])),
+    notifications: Object.fromEntries(
+      Object.entries(defaults.notifications).map(([id, config]) => [
+        id,
+        Object.fromEntries(
+          Object.entries(config).filter(
+            ([field]) => !managed[id as NotificationChannelId]?.includes(field),
+          ),
+        ),
+      ]),
+    ),
   };
 }

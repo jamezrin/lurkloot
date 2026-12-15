@@ -27,10 +27,9 @@ function header(id: string): HTMLButtonElement {
 
 function expandedSections(): Record<string, boolean> {
   return Object.fromEntries(
-    ["general.drops", "twitch", "twitch.extensions", "kick"].map((id) => [
-      id,
-      header(id).getAttribute("aria-expanded") === "true",
-    ]),
+    ["general.drops", "twitch", "twitch.extensions", "kick"]
+      .filter((id) => document.getElementById(`settings-section-${id}`))
+      .map((id) => [id, header(id).getAttribute("aria-expanded") === "true"]),
   );
 }
 
@@ -60,7 +59,10 @@ afterEach(() => {
   vi.mocked(scrollIntoPanel).mockClear();
 });
 
-async function render(focusGroupId?: string): Promise<void> {
+async function render(
+  focusGroupId?: string,
+  viewedAccount?: { platform: "twitch" | "kick" },
+): Promise<void> {
   await act(async () => {
     root!.render(
       <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
@@ -73,6 +75,7 @@ async function render(focusGroupId?: string): Promise<void> {
             onExtensionEnabledChange={async () => true}
             exportConfirmationResetKey={0}
             {...(focusGroupId ? { focusGroupId } : {})}
+            {...(viewedAccount ? { viewedAccount } : {})}
           />
         </I18nContext.Provider>
       </PopupRuntimeContext.Provider>,
@@ -91,6 +94,16 @@ describe("opening Settings at a group with sections folded", () => {
     ]);
     // Opening it is for this visit: the stored state is the user's.
     expect(adapter.patchStorage).not.toHaveBeenCalled();
+  });
+
+  it("does the same on the page of one account", async () => {
+    await render("twitch.watchSourcePriority", { platform: "twitch" });
+    expect(scrolls).toEqual([
+      {
+        target: "settings-group-twitch.watchSourcePriority",
+        expanded: { "general.drops": false, twitch: true, "twitch.extensions": false },
+      },
+    ]);
   });
 
   it("opens a target that is itself a section", async () => {

@@ -1942,6 +1942,11 @@ export function PopupFrame({
                 : settingsFocus
             }
             showSubscriptionChoice={subscriptionChoice}
+            viewedAccount={
+              hostCapabilities.accountSettings
+                ? { platform, login: snapshot.state.authHealth[platform].login }
+                : undefined
+            }
             platformSwitch={platformSwitch.available ? platformSwitch : undefined}
           />
         ) : view === "activity" && !activityHistory ? (

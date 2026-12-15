@@ -2,6 +2,7 @@ import { ThemePicker } from "./themes/appearance";
 import type React from "react";
 import type {
   CategorySelection,
+  EngineSettings,
   ExtensionSettings,
   LanguageOverride,
   Platform,
@@ -13,6 +14,9 @@ import {
   POLL_INTERVAL_MIN_MINUTES,
   type SettingsPatch,
 } from "@lurkloot/shared/settings";
+import { SETTING_SCOPES } from "@lurkloot/shared/settingScopes";
+import type { ShownScope } from "./accountSettings";
+import { PLATFORMS as PLATFORM_IDS } from "@lurkloot/shared/models";
 import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
 import { PLATFORMS } from "./constants";
 import { Pill } from "./primitives";
@@ -61,7 +65,7 @@ export interface SettingsChangeOptions {
 // This context builds the full inventory of *settings*. The CLI credential
 // export is deliberately not a registry entry: it is an action (not a
 // setting), it owns its own arm/confirm state, and it renders as a
-// standalone button at the foot of the settings view. See settings.tsx.
+// standalone button at the foot of the settings view. See settingsActions.tsx.
 export interface SettingsRegistryContext {
   t: TranslateFn;
   settings: ExtensionSettings;
@@ -85,6 +89,9 @@ export interface SettingsRegistryContext {
   // Per notification channel, the fields the host sets itself, which are
   // read-only here.
   hostManagedNotificationFields?: Partial<Record<NotificationChannelId, readonly string[]>>;
+  // Set only where each account has its own settings: the one the page shows. A
+  // general row of that account's then changes nothing of another's.
+  accountPlatform?: Platform;
   // Set only where the window frame's sidebar has an account block, which
   // replaces the platform switch: whether to show that switch as well. A UI
   // preference of the host, not an engine setting.
@@ -96,8 +103,16 @@ export interface PlatformSwitchSetting {
   setShown(shown: boolean): void;
 }
 
+// Extension-only settings count as everyone's: that host has one value of each.
+function scopeOf(key: keyof EngineSettings): ShownScope {
+  return SETTING_SCOPES[key] === "account" ? "account" : "all";
+}
+
 interface SettingsEntryDef extends SettingsEntryNode {
   render(): React.ReactNode;
+  // Whose value it edits: scopeOf its engine setting. "all" for a row without
+  // one, such as the theme.
+  scope: ShownScope;
   // The host capability this setting depends on. Without it the entry is not
   // in the tree at all, so neither the view nor search can reach it.
   requires?: PopupHostCapability;
@@ -136,6 +151,10 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
   const tabPlaybackDisabled = settings.tablessMode;
   const tabPlaybackDisabledReason = t("tablessDisabledReason");
 
+  const forgetPlatforms: Platform[] = ctx.accountPlatform
+    ? [ctx.accountPlatform]
+    : [...PLATFORM_IDS];
+
   const platformPatch = <P extends Platform>(platform: P, patch: NonNullable<PlatformPatch[P]>) =>
     onSettingsChange({ platform: { [platform]: patch } } as SettingsPatch, {
       tickAfterSave: true,
@@ -153,6 +172,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         entries: [
           {
             id: "general.appearance.language",
+            scope: "all",
             requires: "language",
             titleKey: "settingsLanguageTitle",
             descriptionKey: "settingsLanguageDescription",
@@ -174,6 +194,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.appearance.theme",
+            scope: "all",
             titleKey: "themeAppearance",
             descriptionKey: "themeMode",
             searchKeys: [
@@ -189,6 +210,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ? [
                 {
                   id: "general.appearance.platformSwitch",
+                  scope: "all" as const,
                   titleKey: "platformSwitchTitle",
                   descriptionKey: "platformSwitchDescription",
                   render: () => (
@@ -204,6 +226,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             : []),
           {
             id: "general.appearance.autoStart",
+            scope: scopeOf("autoStartDropFarming"),
             requires: "extensionPreferences",
             titleKey: "autoStartTitle",
             descriptionKey: "autoStartDescription",
@@ -218,6 +241,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.appearance.pauseOnManualWatch",
+            scope: scopeOf("pauseOnManualWatch"),
             requires: "tabs",
             titleKey: "pauseManualTitle",
             descriptionKey: "pauseManualDescription",
@@ -232,6 +256,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.appearance.watchPause",
+            scope: scopeOf("watchPauseSchedule"),
             titleKey: "watchPauseTitle",
             descriptionKey: "watchPauseDescription",
             render: () => (
@@ -243,6 +268,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.appearance.hideTips",
+            scope: "all",
             requires: "extensionPreferences",
             titleKey: "hideTipsTitle",
             descriptionKey: "hideTipsDescription",
@@ -257,6 +283,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.appearance.inPagePanel",
+            scope: "all",
             requires: "extensionPreferences",
             titleKey: "inPagePanelTitle",
             descriptionKey: "inPagePanelDescription",
@@ -278,6 +305,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         entries: [
           {
             id: "general.notifications.rewardEarned",
+            scope: scopeOf("notifyRewardEarned"),
             titleKey: "rewardEarnedTitle",
             descriptionKey: "rewardEarnedDescription",
             render: () => (
@@ -291,6 +319,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.notifications.noDropsLeft",
+            scope: scopeOf("notifyNoDropsLeft"),
             titleKey: "noDropsLeftTitle",
             descriptionKey: "noDropsLeftDescription",
             render: () => (
@@ -306,6 +335,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           ...NOTIFICATION_CHANNEL_IDS.map(
             (id): SettingsEntryDef => ({
               id: `general.notifications.${id}`,
+              scope: scopeOf("notifications"),
               requires: "notificationChannels",
               titleKey: NOTIFICATION_CHANNELS[id].titleKey,
               descriptionKey: NOTIFICATION_CHANNELS[id].descriptionKey,
@@ -335,6 +365,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           // strategy reachable when every queued campaign is pinned or starred.
           {
             id: "general.drops.strategy",
+            scope: scopeOf("priorityMode"),
             titleKey: "campaignPriorityTitle",
             descriptionKey: "campaignPriorityDescription",
             render: () => (
@@ -354,6 +385,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.drops.autoClaim",
+            scope: scopeOf("autoClaim"),
             titleKey: "autoClaimTitle",
             descriptionKey: "autoClaimDescription",
             render: () => (
@@ -367,6 +399,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.drops.skipUnfinishable",
+            scope: scopeOf("skipUnfinishableRewards"),
             titleKey: "skipUnfinishableRewardsTitle",
             descriptionKey: "skipUnfinishableRewardsDescription",
             render: () => (
@@ -382,6 +415,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.drops.preferKnownChannels",
+            scope: scopeOf("preferKnownChannels"),
             titleKey: "preferKnownChannelsTitle",
             descriptionKey: "preferKnownChannelsDescription",
             render: () => (
@@ -398,6 +432,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           // Display only, so saving it needs no tick.
           {
             id: "general.drops.completedByRewardFilter",
+            scope: scopeOf("completedByRewardFilter"),
             titleKey: "completedByRewardFilterTitle",
             descriptionKey: "completedByRewardFilterDescription",
             render: () => (
@@ -411,6 +446,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.drops.forgetExcluded",
+            scope: scopeOf("platform"),
             titleKey: "forgetExcludedTitle",
             descriptionKey: "forgetExcludedDescription",
             render: () => (
@@ -418,20 +454,23 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                 // Distinct ids: migration 11 copied the old shared list onto
                 // both platforms.
                 count={
-                  new Set([
-                    ...settings.platform.twitch.excludedCampaignIds,
-                    ...settings.platform.kick.excludedCampaignIds,
-                  ]).size
+                  new Set(
+                    forgetPlatforms.flatMap((id) => settings.platform[id].excludedCampaignIds),
+                  ).size
                 }
                 onForget={() =>
                   void onSettingsChange(
                     {
-                      platform: {
-                        twitch: { excludedCampaignIds: [] },
-                        kick: { excludedCampaignIds: [] },
-                      },
+                      platform: Object.fromEntries(
+                        forgetPlatforms.map((id) => [id, { excludedCampaignIds: [] }]),
+                      ),
                     },
-                    { tickAfterSave: true },
+                    {
+                      tickAfterSave: true,
+                      ...(ctx.accountPlatform
+                        ? { tickAfterSavePlatforms: [ctx.accountPlatform] }
+                        : {}),
+                    },
                   )
                 }
               />
@@ -446,6 +485,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         entries: [
           {
             id: "general.farmingTabs.tabless",
+            scope: scopeOf("tablessMode"),
             requires: "tabs",
             titleKey: "tablessTitle",
             descriptionKey: "tablessDescription",
@@ -462,6 +502,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.farmingTabs.autoClose",
+            scope: "all",
             requires: "tabs",
             titleKey: "autoCloseTabsTitle",
             descriptionKey: "autoCloseTabsDescription",
@@ -476,6 +517,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.farmingTabs.mute",
+            scope: "all",
             requires: "tabs",
             titleKey: "muteTabsTitle",
             descriptionKey: "muteTabsDescription",
@@ -492,6 +534,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.farmingTabs.keepUnmuted",
+            scope: "all",
             requires: "tabs",
             titleKey: "keepVideosUnmutedTitle",
             descriptionKey: "keepVideosUnmutedDescription",
@@ -508,6 +551,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.farmingTabs.adFocus",
+            scope: "all",
             requires: "tabs",
             titleKey: "adFocusTitle",
             descriptionKey: "adFocusDescription",
@@ -540,6 +584,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         entries: [
           {
             id: "general.advanced.pollInterval",
+            scope: scopeOf("pollIntervalMinutes"),
             titleKey: "schedulerIntervalTitle",
             descriptionKey: "schedulerIntervalDescription",
             render: () => (
@@ -556,6 +601,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.advanced.tablessFallbackFailureLimit",
+            scope: scopeOf("tablessFallbackFailureLimit"),
             requires: "tabs",
             titleKey: "tablessFallbackFailureLimitTitle",
             descriptionKey: "tablessFallbackFailureLimitDescription",
@@ -580,6 +626,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.advanced.kickPageContextRecoverySuccesses",
+            scope: "all",
             requires: "tabs",
             titleKey: "kickPageContextRecoverySuccessesTitle",
             descriptionKey: "kickPageContextRecoverySuccessesDescription",
@@ -604,6 +651,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.advanced.postClaimHandoff",
+            scope: scopeOf("postClaimHandoff"),
             titleKey: "postClaimHandoffTitle",
             descriptionKey: "postClaimHandoffDescription",
             render: () => (
@@ -617,6 +665,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.advanced.postClaimHandoffInterval",
+            scope: scopeOf("postClaimHandoffIntervalSeconds"),
             titleKey: "postClaimHandoffIntervalTitle",
             descriptionKey: "postClaimHandoffIntervalDescription",
             render: () => (
@@ -637,6 +686,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.advanced.postClaimHandoffMax",
+            scope: scopeOf("postClaimHandoffMaxSeconds"),
             titleKey: "postClaimHandoffMaxTitle",
             descriptionKey: "postClaimHandoffMaxDescription",
             render: () => (
@@ -655,6 +705,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.advanced.deadlineSafetyMargin",
+            scope: scopeOf("deadlineSafetyMarginMinutes"),
             titleKey: "deadlineSafetyMarginTitle",
             descriptionKey: "deadlineSafetyMarginDescription",
             render: () => (
@@ -678,6 +729,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           },
           {
             id: "general.advanced.diagnosticLogging",
+            scope: "all",
             requires: "extensionPreferences",
             titleKey: "diagnosticLoggingTitle",
             descriptionKey: "diagnosticLoggingDescription",
@@ -702,6 +754,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
       platform === "twitch"
         ? {
             id: "twitch.autoClaimChannelPoints",
+            scope: scopeOf("platform"),
             titleKey: "autoClaimChannelPointsTitle",
             descriptionKey: "autoClaimChannelPointsDescription",
             render: () => (
@@ -717,6 +770,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
           }
         : {
             id: "kick.autoClaimChallenges",
+            scope: scopeOf("platform"),
             titleKey: "autoClaimChallengesTitle",
             descriptionKey: "autoClaimChallengesDescription",
             render: () => (
@@ -736,6 +790,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     // without it the background warns once that the setting has no effect.
     const chatEntry: SettingsEntryDef = {
       id: `${platform}.alwaysEnterChat`,
+      scope: scopeOf("platform"),
       titleKey: "alwaysEnterChatTitle",
       descriptionKey: "alwaysEnterChatDescription",
       render: () => (
@@ -759,6 +814,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
       ? [
           {
             id: `${platform}.watchStreakDefault`,
+            scope: scopeOf("platform"),
             titleKey: "watchStreakDefaultTitle",
             descriptionKey: "watchStreakDefaultDescription",
             searchKeys: Object.values(WATCH_STREAK_DEFAULT_KEYS),
@@ -793,6 +849,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     const rewardEntries: SettingsEntryDef[] = [
       {
         id: `${platform}.rewards.filter`,
+        scope: scopeOf("platform"),
         titleKey: "rewardKindsTitle",
         descriptionKey: "rewardKindsDescription",
         searchKeys: [
@@ -822,6 +879,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     ];
     rewardEntries.push({
       id: `${platform}.rewards.unlinked`,
+      scope: scopeOf("platform"),
       titleKey: "unlinkedCampaignsTitle",
       descriptionKey: "unlinkedCampaignsDescription",
       searchKeys: ["unlinkedModeInclude", "unlinkedModeSkip", "unlinkedModeLast"],
@@ -842,6 +900,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         entries: [
           {
             id: `${platform}.watchSourcePriority.order`,
+            scope: scopeOf("platform"),
             titleKey: "watchSourcePriorityTitle",
             descriptionKey: "watchSourcePriorityDescription",
             searchKeys: DEFAULT_WATCH_SOURCE_PRIORITY[platform]
@@ -872,6 +931,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         entries: [
           {
             id: `${platform}.categories.games`,
+            scope: scopeOf("platform"),
             titleKey: "settingsGamesPointerTitle",
             descriptionKey: "settingsGamesPointerDescription",
             descriptionSubstitution: details.label,
@@ -905,6 +965,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         entries: [
           {
             id: `${platform}.channels.excluded`,
+            scope: scopeOf("platform"),
             titleKey: "excludedChannelsTitle",
             descriptionKey: "excludedChannelsDescription",
             render: () => (
@@ -935,6 +996,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         ? [
             {
               id: "twitch.advanced.channelPointsPushClaim",
+              scope: scopeOf("platform"),
               titleKey: "channelPointsPushClaimTitle",
               descriptionKey: "channelPointsPushClaimDescription",
               render: () => (
@@ -952,6 +1014,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             },
             {
               id: "twitch.advanced.strictCampaignAvailability",
+              scope: scopeOf("platform"),
               titleKey: "strictCampaignAvailabilityTitle",
               descriptionKey: "strictCampaignAvailabilityDescription",
               render: () => (
@@ -973,6 +1036,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
       const compatibilityResolution = ctx.compatibilityResolution;
       advancedEntries.push({
         id: `${platform}.compatibility.rows`,
+        scope: scopeOf("compatibility"),
         titleKey: "compatibilitySectionTitle",
         descriptionKey: "compatibilitySectionDescription",
         render: () => (
@@ -1016,7 +1080,8 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     ...(ctx.hostGroups ?? []).map(({ descriptionKey, ...group }) => ({
       ...group,
       ...(descriptionKey ? { description: t(descriptionKey) } : {}),
-      entries: [...group.entries],
+      // The host keeps them itself, so they belong to no account.
+      entries: group.entries.map((entry) => ({ ...entry, scope: "all" as const })),
     })),
   );
 
@@ -1040,4 +1105,35 @@ function withHostCapabilities(
       .map((group) => ({ ...group, entries: group.entries.filter(supported) }))
       .filter((group) => group.entries.length > 0),
   }));
+}
+
+/** The part of the page shown for `scope` while `platform`'s account is viewed.
+ * The other platform's account is in neither scope. */
+export function settingsInScope(
+  sections: SettingsSectionDef[],
+  scope: ShownScope,
+  platform: Platform,
+): SettingsSectionDef[] {
+  const shown = (entry: SettingsEntryDef) => entry.scope === scope;
+  // A description lists what the whole section or group holds, so it goes when
+  // any of that does.
+  const describedWhole = (description: string | undefined, whole: boolean) =>
+    whole && description ? { description } : {};
+  return sections
+    .filter((section) => scope === "all" || section.id === "general" || section.id === platform)
+    .map(({ description, ...section }) => {
+      const rows = section.rows.filter(shown);
+      const groups = section.groups
+        .map(({ description: groupDescription, ...group }) => ({
+          ...group,
+          entries: group.entries.filter(shown),
+          ...describedWhole(groupDescription, group.entries.every(shown)),
+        }))
+        .filter((group) => group.entries.length > 0);
+      const whole =
+        rows.length === section.rows.length
+        && section.groups.every(({ entries }) => entries.every(shown));
+      return { ...section, rows, groups, ...describedWhole(description, whole) };
+    })
+    .filter((section) => section.rows.length + section.groups.length > 0);
 }

@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "“$1”과(와) 일치하는 설정이 없습니다."
   },
+  "settingsScopeAll": {
+    "message": "모든 계정"
+  },
+  "settingsScopeLabel": {
+    "message": "설정 대상"
+  },
+  "settingsScopeAccountHint": {
+    "message": "$2의 $1 계정에만 적용됩니다."
+  },
+  "settingsScopePlatformHint": {
+    "message": "내 $1 계정에만 적용됩니다."
+  },
+  "settingsScopeAllHint": {
+    "message": "모든 계정에 적용됩니다."
+  },
   "settingsSectionAdvancedActions": {
     "message": "고급 작업"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "초기화 다시 시도"
+  },
+  "settingsResetTitle": {
+    "message": "설정 초기화"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1의 모든 설정을 기본값으로 되돌립니다. 시청 목록, 게임 목록, 고정하거나 제외한 캠페인도 모두 포함됩니다. 파밍 켜짐/꺼짐 상태는 그대로 유지됩니다."
+  },
+  "settingsResetAllConfirm": {
+    "message": "모든 계정에 공통인 설정을 알림 채널을 포함해 기본값으로 되돌립니다. 각 계정의 고유 설정은 그대로 유지됩니다."
+  },
+  "settingsResetFailed": {
+    "message": "설정을 초기화하지 못했습니다. 다시 시도하세요."
   },
   "diagnosticLoggingTitle": {
     "message": "진단 로그 포함"

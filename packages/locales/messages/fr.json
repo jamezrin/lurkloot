@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Aucun paramètre ne correspond à « $1 »."
   },
+  "settingsScopeAll": {
+    "message": "Tous les comptes"
+  },
+  "settingsScopeLabel": {
+    "message": "Paramètres pour"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Uniquement pour $1 sur $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Uniquement pour votre compte $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Pour tous les comptes."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Actions avancées"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "Réessayer"
+  },
+  "settingsResetTitle": {
+    "message": "Réinitialiser les paramètres"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Remet tous les paramètres de $1 à leurs valeurs par défaut, y compris sa liste de visionnage, ses listes de jeux, ainsi que ses campagnes épinglées et exclues. Le farm reste activé ou désactivé tel quel."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Remet à leurs valeurs par défaut les paramètres communs à tous les comptes, y compris les canaux de notification. Les paramètres propres à chaque compte sont conservés."
+  },
+  "settingsResetFailed": {
+    "message": "Les paramètres n'ont pas pu être réinitialisés. Réessayez."
   },
   "diagnosticLoggingTitle": {
     "message": "Inclure les journaux de diagnostic"

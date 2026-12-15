@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Nenhuma configuração corresponde a “$1”."
   },
+  "settingsScopeAll": {
+    "message": "Todas as contas"
+  },
+  "settingsScopeLabel": {
+    "message": "Configurações de"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Só para $1, em $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Só para a sua conta de $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Para todas as contas."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Ações avançadas"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "Tentar novamente"
+  },
+  "settingsResetTitle": {
+    "message": "Redefinir configurações"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Volta todas as configurações de $1 ao padrão, incluindo a lista de visualização, as listas de jogos e as campanhas fixadas e excluídas. O farm continua ligado ou desligado como está."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Volta ao padrão as configurações compartilhadas por todas as contas, incluindo os canais de notificação. As configurações de cada conta continuam como estão."
+  },
+  "settingsResetFailed": {
+    "message": "Não foi possível redefinir as configurações. Tente novamente."
   },
   "diagnosticLoggingTitle": {
     "message": "Incluir registros de diagnóstico"

@@ -651,8 +651,11 @@ export function TwitchExtensionSettings({
   onTakeoversChange,
   onAutoOpenPacksChange,
   query = "",
+  badge,
 }: {
   settings: ExtensionSettings;
+  // Beside the title, such as whose settings these are.
+  badge?: React.ReactNode;
   query?: string;
   onChange(provider: TwitchExtensionProviderId, enabled: boolean): Promise<boolean>;
   onAutoOpenPacksChange(enabled: boolean): Promise<void>;
@@ -707,6 +710,7 @@ export function TwitchExtensionSettings({
       id="twitch.extensions"
       title={t("extensionSettingsTitle")}
       description={t("extensionSettingsHint")}
+      badge={badge}
       forceExpanded={Boolean(normalizedQuery)}
     >
       <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">

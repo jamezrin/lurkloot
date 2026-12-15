@@ -87,6 +87,12 @@ export function NotificationChannelSettings<C>({
   // object is rebuilt on every snapshot.
   useEffect(() => {
     const next = JSON.parse(savedKey) as Values;
+    // A setup changed from elsewhere, as by a reset: the last test's answer is
+    // about the old one. A commit here has already dropped it.
+    if (Object.keys(next).some((key) => next[key] !== committed.current[key])) {
+      testRun.current += 1;
+      setTest({ kind: "idle" });
+    }
     committed.current = next;
     // With a save pending, the host may be showing a value not stored yet.
     if (pendingSaves.current === 0) acknowledged.current = next;

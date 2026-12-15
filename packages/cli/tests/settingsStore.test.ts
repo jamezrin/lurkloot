@@ -37,6 +37,9 @@ import {
 } from "../src/settingsDocument";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { createLogger } from "../src/logger";
+import { splitSettingsPatch } from "@lurkloot/shared/settingScopes";
+// The app builds this patch; the store has to take it.
+import { resetPatch } from "../../ui/src/accountSettings";
 import type { FarmingController } from "../src/runtime/accountEngine";
 import { runLoop } from "../src/runtime/run";
 import { accountsOn, controllerOf, idleTransport, loopStorage } from "./helpers/fakeFarming";
@@ -708,6 +711,47 @@ describe.each([
       expect(getPath(next, path), path).toEqual(value);
       await store.save(account, next);
     }
+  });
+
+  // Every key is changed first, so one that the app's reset forgets fails here.
+  it.each([
+    [TWITCH, KICK],
+    [KICK, TWITCH],
+  ])("takes the app's reset of $id, and of all accounts", async (account, other) => {
+    const store = createAccountsConfigStore(configPath);
+    for (const each of [TWITCH, KICK]) {
+      await change(store, each, (settings) => {
+        for (const [path, value] of mutationsOf(each))
+          setPath(settings as unknown as Record<string, unknown>, path, value);
+      });
+    }
+    const reset = async (scope: "account" | "all") =>
+      store.save(
+        account,
+        store.applyPatch(account, await store.load(account), resetPatch(scope, account.platform)),
+      );
+    // Off as it was set, which is not the default.
+    const own = { ...defaultAccountSettings(account.platform), enabled: false };
+    const before = { one: await store.load(account), other: await store.load(other) };
+
+    await reset("account");
+    const { document } = loadConfig(configPath);
+    expect(document.accounts[account.id]).toEqual(own);
+    expect(await store.load(other)).toEqual(before.other);
+    const afterAccount = await store.load(account);
+    expect(splitSettingsPatch(afterAccount).all).toEqual(splitSettingsPatch(before.one).all);
+
+    await reset("all");
+    const afterAll = loadConfig(configPath).document;
+    expect(afterAll.accounts).toEqual(document.accounts);
+    expect(afterAll.shared).toEqual(
+      Object.fromEntries(
+        Object.keys(afterAll.shared).map((key) => [
+          key,
+          DEFAULT_CLI_SETTINGS[key as keyof typeof DEFAULT_CLI_SETTINGS],
+        ]),
+      ),
+    );
   });
 
   it("writes nothing when nothing changes", async () => {

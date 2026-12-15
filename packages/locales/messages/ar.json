@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "لا توجد إعدادات تطابق «$1»."
   },
+  "settingsScopeAll": {
+    "message": "كل الحسابات"
+  },
+  "settingsScopeLabel": {
+    "message": "الإعدادات الخاصة بـ"
+  },
+  "settingsScopeAccountHint": {
+    "message": "تنطبق هذه الإعدادات على $1 فقط، في $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "تنطبق فقط على حسابك في $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "تنطبق على كل الحسابات."
+  },
   "settingsSectionAdvancedActions": {
     "message": "إجراءات متقدمة"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "حاول إعادة الضبط مجددًا"
+  },
+  "settingsResetTitle": {
+    "message": "إعادة ضبط الإعدادات"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "يعيد كل إعدادات $1 إلى قيمها الافتراضية، بما في ذلك قائمة المشاهدة وقوائم الألعاب والحملات المثبتة والمستبعدة. يبقى الفارم مفعّلًا أو متوقفًا كما هو."
+  },
+  "settingsResetAllConfirm": {
+    "message": "يعيد الإعدادات المشتركة لجميع الحسابات إلى قيمها الافتراضية، بما في ذلك قنوات الإشعارات. تبقى إعدادات كل حساب الخاصة به كما هي."
+  },
+  "settingsResetFailed": {
+    "message": "تعذّر إعادة ضبط الإعدادات. حاول مرة أخرى."
   },
   "diagnosticLoggingTitle": {
     "message": "تضمين سجلات التشخيص"

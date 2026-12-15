@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "未找到与“$1”匹配的设置。"
   },
+  "settingsScopeAll": {
+    "message": "所有账号"
+  },
+  "settingsScopeLabel": {
+    "message": "设置对象"
+  },
+  "settingsScopeAccountHint": {
+    "message": "仅对 $2 上的 $1 生效。"
+  },
+  "settingsScopePlatformHint": {
+    "message": "仅对你的 $1 账号生效。"
+  },
+  "settingsScopeAllHint": {
+    "message": "对所有账号生效。"
+  },
   "settingsSectionAdvancedActions": {
     "message": "高级操作"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "重新尝试重置"
+  },
+  "settingsResetTitle": {
+    "message": "重置设置"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "将 $1 的所有设置恢复为默认值，包括它的观看列表、游戏列表，以及置顶和排除的活动。挂机保持开启或关闭状态不变。"
+  },
+  "settingsResetAllConfirm": {
+    "message": "将所有账号的共享设置恢复为默认值，包括通知渠道。每个账号自己的设置保持不变。"
+  },
+  "settingsResetFailed": {
+    "message": "无法重置设置，请重试。"
   },
   "diagnosticLoggingTitle": {
     "message": "包含诊断日志"

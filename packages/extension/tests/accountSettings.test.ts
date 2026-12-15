@@ -1,8 +1,13 @@
 import type { Platform } from "@lurkloot/shared/models";
 import { applySettingsPatch, DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { accountOwnSettings } from "@lurkloot/shared/settingScopes";
+import { accountOwnSettings, SETTING_SCOPES } from "@lurkloot/shared/settingScopes";
+import {
+  NOTIFICATION_CHANNEL_IDS,
+  NOTIFICATION_CHANNELS,
+} from "@lurkloot/shared/notificationChannels";
 import { describe, expect, it } from "vitest";
 import {
+  resetPatch,
   settingsOf,
   storedSettings,
   type StoredSettings,
@@ -124,5 +129,52 @@ describe("an edit to the stored settings", () => {
     expect(Object.keys(storedSettings({ ...value, accountSettings: undefined }))).toEqual([
       "settings",
     ]);
+  });
+});
+
+describe("the patch that resets settings", () => {
+  const keysOf = (scope: string) =>
+    Object.entries(SETTING_SCOPES)
+      .filter(([, value]) => value === scope)
+      .map(([key]) => key)
+      .sort();
+
+  it.each(["twitch", "kick"] as const)("has every setting of a %s account at its default", (p) => {
+    const patch = resetPatch("account", p);
+    // Twitch Extensions are the one setting of Twitch accounts alone.
+    const expected = keysOf("account").filter(
+      (key) => p === "twitch" || key !== "twitchExtensions",
+    );
+    expect(Object.keys(patch).sort()).toEqual(expected);
+    for (const [key, value] of Object.entries(patch))
+      if (key !== "platform")
+        expect(value, key).toEqual(DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS]);
+    // Farming stays on or off, and the other platform is not in it.
+    const { enabled: _enabled, ...block } = DEFAULT_SETTINGS.platform[p];
+    expect(patch.platform).toEqual({ [p]: block });
+    expect(Object.keys(patch.platform![p]!)).not.toContain("enabled");
+  });
+
+  it("has every shared setting at its default, and no account's own", () => {
+    const patch = resetPatch("all", "twitch");
+    expect(resetPatch("all", "kick")).toEqual(patch);
+    expect(Object.keys(patch).sort()).toEqual(keysOf("all"));
+    for (const [key, value] of Object.entries(patch))
+      expect(value, key).toEqual(DEFAULT_SETTINGS[key as keyof typeof DEFAULT_SETTINGS]);
+  });
+
+  it("leaves the notification fields the host sets itself alone", () => {
+    for (const id of NOTIFICATION_CHANNEL_IDS) {
+      const keys = NOTIFICATION_CHANNELS[id].fields.map(({ key }) => key);
+      const patch = resetPatch("all", "twitch", { [id]: keys });
+      expect(Object.keys(patch).sort()).toEqual(keysOf("all"));
+      for (const key of keys) expect(patch.notifications?.[id] ?? {}).not.toHaveProperty(key);
+    }
+  });
+
+  it("shares no value with the defaults", () => {
+    const patch = resetPatch("account", "twitch");
+    patch.platform!.twitch!.watchlistChannels!.push("shroud");
+    expect(DEFAULT_SETTINGS.platform.twitch.watchlistChannels).toEqual([]);
   });
 });

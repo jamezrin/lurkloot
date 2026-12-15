@@ -30,13 +30,17 @@ export interface SegmentedOption<T extends string> {
   label: React.ReactNode;
   // Extra content after the label, drawn dimmer (a count).
   count?: React.ReactNode;
+  // Cut short first where the row is too narrow, such as a username. Without
+  // one such option the whole group keeps its width.
+  shrink?: boolean;
 }
 
 /** A single-choice row of pressed buttons — the queue facets, the Games mode,
  * the Completed tabs — on Base UI's ToggleGroup, which adds arrow-key movement
- * between the options. One option is always pressed: pressing the current one
- * again is ignored rather than leaving the group empty. `itemAttribute` names a
- * data- attribute each option carries with its value. */
+ * between the options. Pressing the current one again is ignored rather than
+ * leaving the group empty. Without a value no option is pressed, and pressing
+ * any of them is a pick. `itemAttribute` names a data- attribute each option
+ * carries with its value. */
 export function Segmented<T extends string>({
   label,
   value,
@@ -46,30 +50,42 @@ export function Segmented<T extends string>({
   attributes,
 }: {
   label: string;
-  value: T;
+  value: T | undefined;
   options: Array<SegmentedOption<T>>;
   onChange(value: T): void;
   itemAttribute?: string;
   // Extra attributes for the group itself, such as a data- hook.
   attributes?: Record<string, string>;
 }): React.ReactElement {
+  const shrinks = options.some((option) => option.shrink);
   return (
     <ToggleGroup
       {...attributes}
       aria-label={label}
-      value={[value]}
+      value={value === undefined ? [] : [value]}
       onValueChange={(next) => {
         const picked = next[0] as T | undefined;
         if (picked && picked !== value) onChange(picked);
       }}
-      className={cn("inline-flex w-fit items-center gap-0.5", SEGMENT_TRACK_CLASS)}
+      className={cn(
+        "inline-flex w-fit items-center gap-0.5",
+        shrinks && "min-w-0 max-w-full",
+        SEGMENT_TRACK_CLASS,
+      )}
     >
       {options.map((option) => (
         <BaseToggle
           key={option.value}
           value={option.value}
           {...(itemAttribute ? { [itemAttribute]: option.value } : {})}
-          className={cn("px-2.5 py-0.5 text-meta", SEGMENT_OPTION_CLASS)}
+          className={cn(
+            "px-2.5 py-0.5 text-meta",
+            // The huge factor leaves the others whole until this one is at its
+            // minimum: a smaller one takes a fraction of a pixel, and an ellipsis.
+            shrinks && (option.shrink ? "min-w-12 shrink-[99999]" : "min-w-23"),
+            shrinks && "truncate",
+            SEGMENT_OPTION_CLASS,
+          )}
         >
           {option.label}
           {option.count !== undefined ? (

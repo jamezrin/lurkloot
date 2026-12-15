@@ -36,6 +36,7 @@ import {
   noCredentials,
 } from "./helpers/fakeFarming";
 import { settingsDocument } from "./helpers/settings";
+import { resetPatch } from "../../ui/src/accountSettings";
 
 // A throwaway shape only: no such webhook exists.
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/AbC_def-1234567890123456";
@@ -242,6 +243,17 @@ describe("settings store with the environment's webhook", () => {
       autoClaim: false,
       ...discord(WEBHOOK),
     });
+  });
+
+  it("takes the app's reset of all accounts, and keeps the environment's URL", async () => {
+    const { store, savedWebhook } = configStore(OTHER);
+    const values = environment(WEBHOOK);
+    const overridden = withNotificationEnvOverride(store, values);
+    const reset = resetPatch("all", "twitch", environmentManagedFields(values));
+    const next = overridden.applyPatch!(TWITCH, await overridden.load(TWITCH), reset);
+    expect(webhookOf(next)).toBe(WEBHOOK);
+    await overridden.save(TWITCH, next);
+    expect(savedWebhook()).toBe(OTHER);
   });
 
   it("validates a patch from the app strictly, without echoing it", async () => {

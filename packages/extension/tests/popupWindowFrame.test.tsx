@@ -25,6 +25,7 @@ const CLI_CAPABILITIES: PopupHostCapabilities = {
   language: true,
   activityHistory: false,
   notificationChannels: false,
+  accountSettings: false,
 };
 
 let root: Root | undefined;

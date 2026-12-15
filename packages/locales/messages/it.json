@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Nessuna impostazione corrisponde a «$1»."
   },
+  "settingsScopeAll": {
+    "message": "Tutti gli account"
+  },
+  "settingsScopeLabel": {
+    "message": "Impostazioni per"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Solo per $1 su $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Solo per il tuo account $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Per ogni account."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Azioni avanzate"
   },
@@ -1537,6 +1552,18 @@
   },
   "factoryResetRetry": {
     "message": "Riprova"
+  },
+  "settingsResetTitle": {
+    "message": "Reimposta impostazioni"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Riporta tutte le impostazioni di $1 ai valori predefiniti, incluse la sua lista di visione, le sue liste di giochi e le sue campagne fissate ed escluse. Il farming resta attivo o disattivo com'è."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Riporta ai valori predefiniti le impostazioni condivise di tutti gli account, inclusi i canali di notifica. Le impostazioni proprie di ogni account restano invariate."
+  },
+  "settingsResetFailed": {
+    "message": "Impossibile reimpostare le impostazioni. Riprova."
   },
   "diagnosticLoggingTitle": {
     "message": "Includi registri diagnostici"
