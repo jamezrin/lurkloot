@@ -19,6 +19,18 @@ import {
 import { TWITCH_WEB_CLIENT_ID } from "../src/twitch";
 import { deferred } from "./helpers/deferred";
 
+const beforeLock = vi.hoisted(() => vi.fn<() => void>());
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...fs,
+    renameSync(from: string, to: string) {
+      if (String(to).endsWith("credentials.json.lock")) beforeLock();
+      fs.renameSync(from, to);
+    },
+  };
+});
+
 const impersonated = vi.hoisted(() => ({ request: vi.fn(), close: vi.fn(), create: vi.fn() }));
 vi.mock("../src/transport/impersonation", () => ({
   createImpersonatingClient: impersonated.create,
@@ -314,6 +326,14 @@ describe("a sign-in that names no account", () => {
     await refuses(() => save(account("twitch"), OWL, { env }), { reason: "other_user" });
   });
 
+  it("rechecks the user under the lock after a competing write passes preflight", async () => {
+    has("twitch");
+    beforeLock.mockImplementationOnce(() => has("twitch", FOX));
+    expect(await save(MATCH, OWL)).toMatchObject({ accountId: "twitch-2" });
+    expect(tokens()).toEqual({ twitch: "twitch-old", "twitch-2": "new" });
+    expect(readAccounts(dir, {}).accounts[0]?.userId).toBe(FOX.userId);
+  });
+
   it("is decided again when the accounts change before it is saved", async () => {
     has("twitch");
     const lock = join(dir, "credentials.json.lock");
@@ -470,6 +490,23 @@ describe("createIdentifyUser", () => {
       reason: "rejected",
     });
     expect(impersonated.close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a refusal even when disposal crosses the identification deadline", async () => {
+    vi.useFakeTimers();
+    kickAnswers(401, { message: "Unauthenticated." });
+    const closing = deferred<void>();
+    impersonated.close.mockReturnValueOnce(closing.promise);
+    const saving = save(ADD, createIdentifyUser("cycletls"), {
+      platform: "kick",
+      credentials: kick,
+    });
+    const answer = saving.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(15_001);
+    expect(impersonated.close).toHaveBeenCalledOnce();
+    closing.resolve();
+    expect(await answer).toMatchObject({ reason: "rejected" });
+    expect(text()).toBeUndefined();
   });
 
   it("has no user when the platform did not say", async () => {

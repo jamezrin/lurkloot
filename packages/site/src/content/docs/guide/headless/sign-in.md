@@ -68,7 +68,7 @@ When a sign-in has expired, sign in again with the same command. To make sure it
 lurkloot auth twitch browser-login --account twitch-2
 ```
 
-If someone else signed in, nothing is saved and the command tells you who it was. `--account` works with every sign-in command. With `auth import`, it imports only the platform of that account.
+If Lurkloot knows the account’s user and someone else signs in, nothing is saved and the command tells you who it was. For an older account whose user is still unknown, the new sign-in replaces the stored one. `--account` works with every sign-in command. With `auth import`, it imports only the platform of that account.
 
 ## Checking and signing out
 

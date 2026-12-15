@@ -211,6 +211,19 @@ describe.each(["json", "sqlite"] as const)("pausing every account, with %s stora
     expect((await switches())["twitch-2"]).toBe(false);
   });
 
+  it("consumes an exhausted selection once, even across a restart", async () => {
+    await writeConfig({ twitch: true, "twitch-2": false, kick: false });
+    const first = await farm(backend);
+    await first.pauseAll.pause();
+    await byHand(first, "twitch", true);
+    await byHand(first, "twitch", false);
+    await first.stop();
+    const second = await farm(backend);
+    expect(await second.pauseAll.resume()).toEqual({ changed: [], failed: [] });
+    expect((await switches()).twitch).toBe(false);
+    expect((await second.pauseAll.resume()).changed).toContain("twitch");
+  });
+
   it("adds to what it remembers when everything is paused again", async () => {
     await writeConfig({ twitch: true, "twitch-2": true, kick: false });
     const running = await farm(backend);
