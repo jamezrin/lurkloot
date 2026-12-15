@@ -8,6 +8,7 @@ import {
   type AccountsReading,
   byPlatformAndNumber,
   platformOf,
+  isOfSignIn,
   repeatedAccounts,
   unknownAccountMessage,
   withoutSuppliedUsers,
@@ -108,9 +109,14 @@ export async function exportAccountDiagnostics(options: {
   ]);
 
   // An account whose sign-in was last refused has let the next one farm.
-  const refused = accounts.filter(
-    ({ id, platform }) => data.get(id)!.state.authHealth[platform].status === "invalid_credentials",
-  );
+  const refused = accounts.filter((account) => {
+    const health = data.get(account.id)!.state.authHealth[account.platform];
+    return (
+      health.status === "invalid_credentials"
+      && health.checkedAt !== undefined
+      && isOfSignIn(account, { checkedAt: health.checkedAt })
+    );
+  });
   const repeated = repeatedAccounts(
     withoutSuppliedUsers(reading.accounts),
     new Set(refused.map(({ id }) => id)),

@@ -1429,12 +1429,12 @@ describe("auth commands", () => {
     ]);
   });
 
-  it("discover --account covers that account only", () => {
+  it("discover --account fails when the selected account is disabled", () => {
     turnOff("twitch", "twitch-2", "kick");
     for (const id of ["twitch", "twitch-2"]) has(id);
     const discover = (id: string) => runCli(configPath, ["discover", "--account", id]);
     const result = discover("twitch-2");
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toBe(1);
     expect(result.stderr.match(/\[[a-z0-9-]+\] disabled/g)).toEqual(["[twitch-2] disabled"]);
     // Nobody signed in to `kick`.
     expect(refused(discover("kick"), credentials())).toBe(

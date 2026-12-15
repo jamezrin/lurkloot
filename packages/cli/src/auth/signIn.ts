@@ -33,6 +33,7 @@ export type IdentifyUser = (
   platform: Platform,
   credentials: PlatformCredentials,
   signal?: AbortSignal,
+  answered?: () => void,
 ) => Promise<SignInUser | undefined>;
 
 export type SignInTarget =
@@ -100,7 +101,7 @@ const SIGN_IN_TRANSPORT: Record<Platform, (transport: Transport) => Transport> =
 
 // Asks through the health check the engines use, on a transport of its own.
 export function createIdentifyUser(transport: Transport): IdentifyUser {
-  return async (platform, credentials, signal) => {
+  return async (platform, credentials, signal, answered) => {
     const handle = await createTransport(
       SIGN_IN_TRANSPORT[platform](transport),
       credentials,
@@ -126,7 +127,8 @@ export function createIdentifyUser(transport: Transport): IdentifyUser {
       if (health.status !== "healthy" || !health.accountId) return undefined;
       return { userId: health.accountId, ...(health.login ? { login: health.login } : {}) };
     } finally {
-      // Its answer counts all the same.
+      // Disposal may wait for a child process. The health check has already settled.
+      answered?.();
       await handle.dispose().catch(() => undefined);
     }
   };
@@ -223,7 +225,10 @@ async function askWhoSignedIn({
   const timer = setTimeout(() => giveUp.abort(), IDENTIFY_TIMEOUT_MS);
   const either = signal ? AbortSignal.any([signal, giveUp.signal]) : giveUp.signal;
   try {
-    return await withAbortSignal(identify(platform, credentials, either), either);
+    return await withAbortSignal(
+      identify(platform, credentials, either, () => clearTimeout(timer)),
+      either,
+    );
   } catch (error) {
     signal?.throwIfAborted();
     if (giveUp.signal.aborted) return undefined;

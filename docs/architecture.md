@@ -957,7 +957,7 @@ to start, before any file is created, when the registry cannot be read. `run` an
 refuse when the transport's library cannot be loaded (`assertTransportLoads`), because an engine
 that fails is only tried again, which would make a broken install look like a running one. `run
 --once` ticks every account once, and exits 1 when one of them could not. `discover` runs one pass
-per account (`packages/cli/src/runtime/discover.ts`).
+per account (`packages/cli/src/runtime/discover.ts`). A named pass exits 1 if that account is disabled, missing or a repeat.
 
 The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guards:
 
@@ -969,7 +969,8 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
   list and from what each account's own checks found. A check that finds another user, or that
   changes whether the sign-in works, asks for a pass. The user found stays known while later checks
   get no answer. The user the file has for an account an `SA_*` variable supplies never counts, and
-  neither does one an earlier run found.
+  neither does one an earlier run found. When an account is removed, a replacement for the same
+  platform user waits for its engine to stop. A failed stop blocks takeover. Other users continue.
 - **Only a lost sign-in lets the next account take over.** An account loses it when it is signed out or
   refused (`invalid_credentials`), and has it again at the next healthy check. A pause, an outage, a
   block and an engine that fails change nothing.
@@ -984,7 +985,7 @@ The supervisor's invariants, which `packages/cli/tests/supervisor.test.ts` guard
 - **Accounts do not wait for each other.** Reading the list and matching the engines to it is one
   step without a break, so two passes never overlap. Creating, starting and stopping run per
   account. Documents that cannot be read fail their own account only. Engines of one platform start
-  five seconds apart, for load only.
+  five seconds apart, for load only. A sign-in tick during startup shares that first scheduled tick.
 - **A list that cannot be read changes nothing.** Running engines go on, with the credentials they
   last read, and one warning is logged. Only `open` rejects, naming the file, before it has touched
   any document.
@@ -1030,7 +1031,9 @@ guards its rules:
   tried again with the next report and before the storage closes.
 - Pause all also pauses an account that an earlier Resume all may still switch on, and Resume all
   resumes one that an earlier Pause all may still pause.
-- The memory is empty when it names no account that still exists. Only then does Resume all resume
+- Manually resuming the last remembered account persists its id as `exhaustedBy`. The next Resume all
+  consumes that selection without undoing a later manual pause, even across a restart. Removing that
+  account or starting a new Pause all clears the selection. With no remaining selection, Resume all resumes
   every signed-in account. If it names only accounts that repeat another, it resumes nothing.
 - Whether an account was switched is read from the settings when its message failed, because the save
   may have come first.
