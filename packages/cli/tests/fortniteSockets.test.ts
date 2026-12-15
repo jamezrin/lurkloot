@@ -10,6 +10,7 @@ import type { EventEmitter } from "node:events";
 import { FORTNITE_SOCKET_URL } from "@lurkloot/core/extensions/fortnite/socket";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createFortniteSockets } from "../src/runtime/fortniteSockets";
+import { settingsDocument } from "./helpers/settings";
 
 // This drives the Fortnite socket through a running loop, so Fortnite is
 // un-retired here; the extension's twitchExtensionRetirement.test.ts covers
@@ -153,7 +154,7 @@ it("cancels a Fortnite upgrade on loop shutdown and waits for the socket before 
   const dir = await mkdtemp(join(tmpdir(), "lurkloot-fortnite-shutdown-"));
   const done = runLoop({
     statePath: join(dir, "state.json"),
-    settings,
+    settings: settingsDocument(settings),
     ...accountsOn(transport),
     stopSignal: stop.signal,
     storage: loopStorage(),

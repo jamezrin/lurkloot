@@ -14,7 +14,12 @@ import {
   type RuntimeStorage,
   type StorageBackend,
 } from "../runtimeStorage";
-import { toEngineSettings, type CliSettings } from "../settings";
+import { toEngineSettings } from "../settings";
+import {
+  composeAccountSettings,
+  type AccountsSettingsStore,
+  type CliSettingsDocument,
+} from "../settingsDocument";
 import type { TransportHandle } from "../transport";
 import { type AccountEngine, createAccountEngine } from "./accountEngine";
 import { createSettingsHub, type SettingsHub } from "./settingsHub";
@@ -30,11 +35,8 @@ export interface FarmingHost {
   ready?(): void;
 }
 
-// Where the controller reads and writes the engine settings. The default reads
-// the config file's settings once, drops every save and applies no patch, so
-// settings messages fail: what `run` has always done. `serve` passes the
-// config-file store (settingsStore.ts, #1000), which validates a patch against
-// the CLI schema, keeps the headless invariants and saves to config.json.
+// Where one account's controller reads and writes its engine settings: its view
+// in the settings hub (settingsHub.ts).
 export interface SettingsStore {
   load(): Promise<EngineSettings>;
   save(settings: EngineSettings): Promise<void>;
@@ -42,7 +44,8 @@ export interface SettingsStore {
 }
 
 export interface RunOptions {
-  settings: CliSettings;
+  // The settings of every account, as the config file had them at the start.
+  settings: CliSettingsDocument;
   statePath: string;
   storage?: StorageBackend | RuntimeStorage;
   // The JSON adapter keeps UI preferences beside the editable config.
@@ -64,7 +67,12 @@ export interface RunOptions {
   // transiently unavailable one. Stays independent of any browser cookie
   // observation — it reads only the CLI's file/env credential store.
   checkCredentialAvailability?: (account: Account) => Promise<CredentialAvailability>;
-  settingsStore?: SettingsStore;
+  // Where the settings of every account are read and written. The default is
+  // `settings`: it drops every save and applies no patch, so settings messages
+  // fail, which is what `run` has always done. `serve` passes the config-file
+  // store (settingsStore.ts, #1000), which validates a patch against the CLI
+  // schema, keeps the headless invariants and saves to config.json.
+  settingsStore?: AccountsSettingsStore;
   // Started once every account has an engine or failed to get one, before
   // startup reconciliation and the first ticks. `run` passes none, so it starts
   // no server. Ignored with `once`.
@@ -173,11 +181,10 @@ async function runOnce(supervisor: Supervisor): Promise<void> {
 
 async function runWithStorage(options: RunOptions, storage: RuntimeStorage): Promise<void> {
   const { settings, logger } = options;
-  // The shared engine works on the EngineSettings contract; expand the CLI's
-  // schema once, pinning the headless invariants (always running, always tabless).
-  const engineSettings = toEngineSettings(settings);
-  const configStore: SettingsStore = options.settingsStore ?? {
-    load: async () => engineSettings,
+  const configStore: AccountsSettingsStore = options.settingsStore ?? {
+    // The engine works on the EngineSettings contract, with the headless
+    // invariants pinned (always running, always tabless).
+    load: async (account) => toEngineSettings(composeAccountSettings(settings, account)),
     // Settings come from the config file; the run loop never mutates them.
     save: async () => {},
   };

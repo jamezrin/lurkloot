@@ -29,6 +29,7 @@ import { accountRoutes } from "../src/runtime/accountRoutes";
 import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
+import { type CliSettingsDocument, parseSettingsDocument } from "../src/settingsDocument";
 import {
   accountFile,
   accountsOn,
@@ -37,6 +38,7 @@ import {
   loopStorage,
   noCredentials,
 } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 let dir: string;
 let statePath: string;
@@ -126,7 +128,7 @@ describe("CLI diagnostics", () => {
   it("exports engine diagnostics from run even at error log level", async () => {
     await runLoop({
       statePath,
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       ...accountsOn(idleTransport()),
       logger,
       once: true,
@@ -161,7 +163,7 @@ describe("CLI diagnostics", () => {
       describeCredentials: noCredentials,
       appRoot: null,
       exitWithInput: input,
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath,
       storage: loopStorage({ diagnostics: historyStore() }, "kick"),
       checkCredentialAvailability: async () => ({ status: "available" }),
@@ -354,7 +356,8 @@ describe("withoutUsernames", () => {
 describe("diagnostics export per account", () => {
   const owl = account("twitch", "nightowl", "4711");
   const slug = account("kick", "kickslug", "99099");
-  const settings = toEngineSettings(DEFAULT_CLI_SETTINGS);
+  const settings = settingsDocument(DEFAULT_CLI_SETTINGS);
+  const shown = toEngineSettings(DEFAULT_CLI_SETTINGS);
   const row = (message: string, platform?: "twitch" | "kick") => ({
     id: message,
     at,
@@ -368,7 +371,11 @@ describe("diagnostics export per account", () => {
   async function exportWith(
     backend: StorageBackend,
     accounts: Account[],
-    options: { account?: string; removedAt?: Record<string, string> } = {},
+    options: {
+      account?: string;
+      removedAt?: Record<string, string>;
+      settings?: CliSettingsDocument;
+    } = {},
   ) {
     const storage = await openRuntimeReader(backend, statePath, join(dir, "config.json"));
     try {
@@ -376,7 +383,7 @@ describe("diagnostics export per account", () => {
         reading: reading(...accounts),
         storage,
         removedAt: (id) => options.removedAt?.[id],
-        settings,
+        settings: options.settings ?? settings,
         secrets: [],
         accountId: options.account,
       });
@@ -410,6 +417,16 @@ describe("diagnostics export per account", () => {
     expect(kickPart).toContain("kick said kick");
     for (const name of ["nightowl", "kickslug", "4711", "99099"])
       expect(text.toLowerCase()).not.toContain(name);
+  });
+
+  it("reports each account's own settings", async () => {
+    const accounts = [owl, account("twitch-2", "owl2", "4712")];
+    const { text } = await exportWith("json", accounts, {
+      settings: parseSettingsDocument({ accounts: { "twitch-2": { enabled: false } } }).document,
+    });
+    const [first, second] = text.split("Account: twitch-2");
+    expect(first).toContain("platform enabled: true");
+    expect(second).toContain("platform enabled: false");
   });
 
   it("covers one account with --account and lists the ids for an unknown one", async () => {
@@ -619,7 +636,7 @@ describe("diagnostics export per account", () => {
   it("takes the registry's name of an account whose engine is not running", async () => {
     const kickState = mergeSchedulerState(undefined);
     const supervisor = fakeSupervisor(
-      async () => ({ state: kickState, settings }),
+      async () => ({ state: kickState, settings: shown }),
       [{ id: "twitch", failed: true }, { id: "kick" }],
     );
     supervisor.accounts()[1]!.engine!.recentDiagnostics = () => [
@@ -628,7 +645,7 @@ describe("diagnostics export per account", () => {
     const routes = (registryAccounts: () => readonly Account[]) =>
       accountRoutes({
         supervisor,
-        loadSettings: async () => settings,
+        loadSettings: async () => shown,
         describeCredentials: () => ({}) as never,
         deviceLogin: () => null,
         settingsWritable: false,
@@ -657,8 +674,8 @@ describe("diagnostics export per account", () => {
     const supervisor = fakeSupervisor(
       async () => ({ state: owlState, settings }),
       [
-        { id: "twitch", handleMessage: async () => ({ state: owlState, settings }) },
-        { id: "kick", handleMessage: async () => ({ state: kickState, settings }) },
+        { id: "twitch", handleMessage: async () => ({ state: owlState, settings: shown }) },
+        { id: "kick", handleMessage: async () => ({ state: kickState, settings: shown }) },
       ],
     );
     supervisor.accounts()[0]!.engine!.recentDiagnostics = () => [
@@ -666,7 +683,7 @@ describe("diagnostics export per account", () => {
     ];
     const [, messages] = accountRoutes({
       supervisor,
-      loadSettings: async () => settings,
+      loadSettings: async () => shown,
       describeCredentials: () => ({}) as never,
       deviceLogin: () => null,
       settingsWritable: false,

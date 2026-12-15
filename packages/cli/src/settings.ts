@@ -270,7 +270,7 @@ const EXTENSION_ONLY_KEYS = new Set<string>([
 ]);
 
 // One value the CLI settings rules reject, by dotted settings path.
-interface CliSettingsOffender {
+export interface CliSettingsOffender {
   path: string;
   message: string;
 }
@@ -280,7 +280,7 @@ interface CliSettingsOffender {
 export class CliSettingsValidationError extends Error {
   readonly paths: string[];
 
-  constructor(offenders: readonly CliSettingsOffender[]) {
+  constructor(readonly offenders: readonly CliSettingsOffender[]) {
     super(
       `Invalid CLI settings:\n  - ${offenders.map((offender) => offender.message).join("\n  - ")}`,
     );

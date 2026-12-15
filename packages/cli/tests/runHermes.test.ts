@@ -44,6 +44,7 @@ import {
   TWITCH_SMARTBOX_CLIENT_ID,
   TWITCH_WEB_CLIENT_ID,
 } from "../src/twitch";
+import { settingsDocument } from "./helpers/settings";
 
 const HEALTHY: PlatformAuthHealth = {
   status: "healthy",
@@ -342,7 +343,7 @@ describe("runLoop and the Twitch Hermes socket", () => {
       return socket;
     });
     await runLoop({
-      settings: SETTINGS,
+      settings: settingsDocument(SETTINGS),
       statePath: join(dir, "state.json"),
       ...accountsOn(transport),
       logger: createLogger("error"),
@@ -368,7 +369,7 @@ describe("runLoop and the Twitch Hermes socket", () => {
     });
     const stop = new AbortController();
     const running = runLoop({
-      settings: SETTINGS,
+      settings: settingsDocument(SETTINGS),
       statePath: join(dir, "state.json"),
       ...accountsOn(transport),
       logger: createLogger("error"),

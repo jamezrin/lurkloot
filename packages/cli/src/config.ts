@@ -7,10 +7,15 @@ import type { CompatibilityWarning } from "@lurkloot/shared/compatibility";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
 import {
   DEFAULT_CLI_SETTINGS,
-  parseCliSettingsWithDiagnostics,
+  parseCliSettings,
   type CliSettings,
   type CliSettingsDiagnostic,
 } from "./settings";
+import {
+  composeAccountSettings,
+  parseSettingsDocument,
+  type CliSettingsDocument,
+} from "./settingsDocument";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 // "impersonate" is an alias for the default impersonating library (impit);
@@ -24,6 +29,9 @@ export interface CliConfig {
   uiPreferences?: "browser" | "server";
   // Absolute, resolved relative to the config file's directory.
   authDir: string;
+  document: CliSettingsDocument;
+  // Both platforms in one, for the code that does not read `document` yet. For
+  // a file with `accounts`, a setting with room for one value has `twitch`'s.
   settings: CliSettings;
   configPath: string;
   warnings: string[];
@@ -36,6 +44,7 @@ const CONFIG_KEYS = new Set<string>([
   "transport",
   "authDir",
   "settings",
+  "accounts",
   "storage",
   "uiPreferences",
 ]);
@@ -264,11 +273,12 @@ export function defaultConfigJsonc(): string {
 }
 
 // Builds a validated config from already-parsed JSON. `transport` and `authDir`
-// are CLI-specific; `settings` is the CLI's own settings schema (see settings.ts)
-// — decoupled from the extension's ExtensionSettings and strict about unknown or
-// extension-only keys. Twitch and Kick credentials never live here (see
-// accountRegistry); the only secrets it may hold are the optional notification
-// channels' (settings.notifications).
+// are CLI-specific; `settings` and `accounts` follow the CLI's own settings
+// schema (see settings.ts and settingsDocument.ts) — decoupled from the
+// extension's ExtensionSettings and strict about unknown or extension-only keys.
+// Twitch and Kick credentials never live here (see accountRegistry); the only
+// secrets it may hold are the optional notification channels'
+// (settings.notifications).
 export function parseConfig(raw: unknown, configPath: string): CliConfig {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("Config must be a JSON object");
@@ -299,9 +309,10 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
     && Object.hasOwn(rawSettings, "enabledLogLevels")
       ? [ENABLED_LOG_LEVELS_WARNING]
       : [];
-  const parsed = parseCliSettingsWithDiagnostics(data.settings);
-  const settings = parsed.settings;
-  warnings.push(...parsed.diagnostics.map(formatMigrationWarning));
+  const { document, diagnostics } = parseSettingsDocument(data);
+  const settings =
+    document.layout === "old" ? parseCliSettings(data.settings) : combinedSettings(document);
+  warnings.push(...diagnostics.map(formatMigrationWarning));
   const webWarnings = resolveCompatibility(settings.compatibility, {
     host: "cli",
     twitchIdentity: "web",
@@ -329,30 +340,26 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
     ...(data.uiPreferences !== undefined ? { uiPreferences: data.uiPreferences } : {}),
     ...(data.storage !== undefined ? { storage: parseStorageBackend(data.storage) } : {}),
     authDir,
+    document,
     settings,
     configPath,
     warnings,
   };
 }
 
+function combinedSettings(document: CliSettingsDocument): CliSettings {
+  const twitch = composeAccountSettings(document, { id: "twitch", platform: "twitch" });
+  const kick = composeAccountSettings(document, { id: "kick", platform: "kick" });
+  return { ...twitch, platform: { ...twitch.platform, kick: kick.platform.kick } };
+}
+
 // Warnings name the complete deprecated path and its replacement so the user
 // can find and fix the exact line. `run` never rewrites the CLI config file, so
 // these repeat on every startup until the file is edited (or until a settings
-// save through `serve` rewrites the block in its current form). A
-// diagnostic without a single replacement path — a value moved onto both
-// platforms, or one that changed what it switches — says what happened in its
-// message, so print that rather than calling the value ignored: most of them
-// are still applied.
-function formatMigrationWarning(diagnostic: CliSettingsDiagnostic): string {
-  if (diagnostic.code === "limit_exceeded")
-    return `settings.${diagnostic.path}: ${diagnostic.message}`;
-  if (!diagnostic.replacement) {
-    return diagnostic.message.startsWith(diagnostic.path)
-      ? `settings.${diagnostic.message}`
-      : `settings.${diagnostic.path}: ${diagnostic.message}`;
-  }
-  const verb = diagnostic.code === "moved_property" ? "moved to" : "is deprecated; use";
-  return `settings.${diagnostic.path} ${verb} settings.${diagnostic.replacement}`;
+// save through `serve` rewrites the block in its current form). Most messages
+// start with the path and say what happened to the value; the rest need it.
+function formatMigrationWarning({ path, message }: CliSettingsDiagnostic): string {
+  return message.startsWith(path) ? message : `${path}: ${message}`;
 }
 
 function formatCompatibilityWarning(warning: CompatibilityWarning): string {

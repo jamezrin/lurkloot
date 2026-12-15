@@ -15,10 +15,12 @@ import type { FarmingController } from "../src/runtime/accountEngine";
 import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
+import { composeAccountSettings } from "../src/settingsDocument";
 import { createCredentialRefreshingTransport, createTransport } from "../src/transport";
 import type { CycleTlsClient } from "../src/transport/cycle";
 import { fakeCycleTls } from "./helpers/fakeCycleTls";
 import { createImpersonateTransport } from "../src/transport/impersonate";
+import { settingsDocument } from "./helpers/settings";
 
 const createSocket = vi.hoisted(() => vi.fn());
 vi.mock("ws", () => ({
@@ -67,14 +69,14 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function runOptions() {
+function runOptions({ chat = true } = {}) {
   const settings = structuredClone(DEFAULT_CLI_SETTINGS);
   settings.platform.twitch.enabled = false;
   settings.platform.kick.enabled = true;
-  settings.platform.kick.alwaysEnterChat = true;
+  settings.platform.kick.alwaysEnterChat = chat;
   let state = structuredClone(DEFAULT_STATE);
   return {
-    settings,
+    settings: settingsDocument(settings),
     statePath: join(dir, "state.json"),
     storage: loopStorage(
       {
@@ -173,7 +175,9 @@ it("does not send the Kick Origin to an unrecognized realtime endpoint", async (
   const { adapter } = transport.createAdapter(
     "kick",
     () => {},
-    toEngineSettings(runOptions().settings),
+    toEngineSettings(
+      composeAccountSettings(runOptions().settings, { id: "kick", platform: "kick" }),
+    ),
   );
   const presence = adapter.createChatPresenceClient!();
   try {
@@ -192,7 +196,9 @@ it("disposes the Kick chat socket even when the presence owner has not stopped",
   const { adapter } = transport.createAdapter(
     "kick",
     () => {},
-    toEngineSettings(runOptions().settings),
+    toEngineSettings(
+      composeAccountSettings(runOptions().settings, { id: "kick", platform: "kick" }),
+    ),
   );
   const presence = adapter.createChatPresenceClient!();
 
@@ -218,8 +224,7 @@ it.each([
   async ({ shutdown, chat }) => {
     const { client, close, subscribed, requests, exit } = mockRealtime();
     const transport = await refreshingImpersonate(client);
-    const options = runOptions();
-    options.settings.platform.kick.alwaysEnterChat = chat;
+    const options = runOptions({ chat });
 
     expect(transport.adapters.kick.createChatPresenceClient).toBeDefined();
     const createAdapter = transport.createAdapter;

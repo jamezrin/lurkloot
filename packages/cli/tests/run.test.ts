@@ -32,6 +32,7 @@ import { deferred } from "./helpers/deferred";
 import { runCliBaselineCell } from "./helpers/tickBaseline";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { saveState } from "../src/storage";
+import { settingsDocument } from "./helpers/settings";
 
 function reportBaseline(result: unknown): void {
   if (process.env.LURKLOOT_TICK_BASELINE === "1") {
@@ -122,7 +123,7 @@ async function runOnce(
 ): Promise<string> {
   const statePath = join(dir, "state.json");
   await runLoop({
-    settings: DEFAULT_CLI_SETTINGS,
+    settings: settingsDocument(DEFAULT_CLI_SETTINGS),
     statePath,
     ...accountsOn(await fakeTransport(health), PLATFORMS),
     logger: createLogger("error"),
@@ -180,7 +181,7 @@ describe("CLI subscription wait reporting", () => {
     const logger = createLogger("error");
     logger.info = vi.fn();
     await runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: join(dir, "state.json"),
       ...accountsOn(
         await fakeTransport({
@@ -512,7 +513,7 @@ describe("runLoop disabled platform cleanup", () => {
     };
 
     await runLoop({
-      settings,
+      settings: settingsDocument(settings),
       statePath,
       ...accountsOn(await fakeTransport({ twitch: HEALTHY, kick: HEALTHY }), PLATFORMS),
       logger: createLogger("error"),
@@ -542,13 +543,13 @@ describe("runLoop interval baseline", () => {
     };
     const transport = await fakeTransport({ twitch: HEALTHY, kick: HEALTHY });
     const running = runLoop({
-      settings: {
+      settings: settingsDocument({
         ...DEFAULT_CLI_SETTINGS,
         platform: {
           twitch: { ...DEFAULT_CLI_SETTINGS.platform.twitch, enabled: false },
           kick: { ...DEFAULT_CLI_SETTINGS.platform.kick, enabled: false },
         },
-      },
+      }),
       statePath: join(dir, "disabled-state.json"),
       ...accountsOn(transport),
       logger: createLogger("error"),
@@ -612,7 +613,7 @@ describe("runLoop interval baseline", () => {
     };
 
     const running = runLoop({
-      settings,
+      settings: settingsDocument(settings),
       statePath: join(dir, "interval-state.json"),
       storage: loopStorage({
         state: {
@@ -805,7 +806,7 @@ async function startHeartbeatDriver(options: HeartbeatDriverHarnessOptions = {})
     },
   };
   const running = runLoop({
-    settings,
+    settings: settingsDocument(settings),
     statePath,
     storage: loopStorage({
       state: {

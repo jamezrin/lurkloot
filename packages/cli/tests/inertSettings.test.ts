@@ -22,6 +22,7 @@ import { createImpersonateTransport } from "../src/transport/impersonate";
 import { fakeCycleTls } from "./helpers/fakeCycleTls";
 import { runLoop } from "../src/runtime/run";
 import type { Logger } from "../src/logger";
+import { settingsDocument } from "./helpers/settings";
 
 // Guards the CLI settings schema (#1090): every key the CLI accepts either does
 // something on the CLI, or is a known gap the runtime warns about and that
@@ -384,7 +385,7 @@ describe("CLI run with inert settings on http (#1090)", () => {
       },
     };
     await runLoop({
-      settings,
+      settings: settingsDocument(settings),
       statePath: "/nonexistent/state.json",
       ...accountsOn(transport, ["twitch", "kick"]),
       logger,

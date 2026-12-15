@@ -1,14 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
 import { withAbortSignal, withTimeout } from "@lurkloot/core/abort";
-import { type EngineSettings, type Platform, PLATFORMS } from "@lurkloot/shared/models";
+import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import { splitSettingsPatch } from "@lurkloot/shared/settingScopes";
 import { overlaySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
+import { platformOf } from "../accountRegistry";
 import type { Logger } from "../logger";
+import type { AccountRef, AccountsSettingsStore } from "../settingsDocument";
 import { CliSettingsStoreError, NESTED_KEYS } from "../settingsStore";
 import type { SettingsStore } from "./run";
 
-// One settings document shared by several engines, one per account.
-// `platform.<p>` belongs to the engines of that platform; every other key is
-// shared by all of them.
+// One settings document for several engines, one per account. Each account has
+// its own value of some keys; the rest are shared by all of them. The table in
+// @lurkloot/shared/settingScopes says which.
 //
 // Two queues keep it consistent. `write` runs one message at a time, with the
 // adoptions that follow it. The document queue covers a single read or
@@ -21,8 +24,8 @@ import type { SettingsStore } from "./run";
 // Anything laid over the store, such as withNotificationEnvOverride, goes
 // under the hub, not over a view: its own loads would move the view's baseline.
 export interface SettingsHub {
-  // The store one engine's controller is built on. It shows every other
-  // platform switched off, and a save writes only what the engine changed.
+  // The store one engine's controller is built on. It shows the settings of that
+  // account, and a save writes only what the engine changed.
   view(id: string, platform: Platform): SettingsStore;
   // Runs a message that may write settings, one at a time across engines, then
   // gives changed shared keys to every other registered engine. Also does so
@@ -84,17 +87,10 @@ function settingsChanges(from: EngineSettings, to: EngineSettings): SettingsPatc
   return patch as SettingsPatch;
 }
 
+// The same for the shared keys alone. Their stored values do not depend on the
+// account, so `from` and `to` may come from any of them.
 function sharedChanges(from: EngineSettings, to: EngineSettings): SettingsPatch {
-  const { platform: _, ...shared } = settingsChanges(from, to);
-  return shared;
-}
-
-function withOnlyPlatform(settings: EngineSettings, platform: Platform): EngineSettings {
-  const shown = structuredClone(settings);
-  for (const other of PLATFORMS) {
-    if (other !== platform) shown.platform[other].enabled = false;
-  }
-  return shown;
+  return splitSettingsPatch(settingsChanges(from, to)).all;
 }
 
 // What went wrong without the error's message, which may quote a value.
@@ -112,7 +108,7 @@ function createQueue(): <T>(operation: () => Promise<T>) => Promise<T> {
   };
 }
 
-export function createSettingsHub(store: SettingsStore, logger: Logger): SettingsHub {
+export function createSettingsHub(store: AccountsSettingsStore, logger: Logger): SettingsHub {
   const inWriteOrder = createQueue();
   const withDocument = createQueue();
   const adopters = new Map<string, Adopter>();
@@ -154,7 +150,7 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
     if (!tick && !held.has(id)) return;
     let keys = "";
     try {
-      const stored = await withDocument(() => store.load());
+      const stored = await withDocument(() => store.load({ id, platform: platformOf(id) }));
       const patch = structuredClone(sharedChanges(shownTo(id, stored), stored));
       keys = Object.keys(patch).join(", ");
       if (!tick && !keys) return;
@@ -176,7 +172,7 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
   }
 
   function view(id: string, platform: Platform): SettingsStore {
-    const others = PLATFORMS.filter((other) => other !== platform);
+    const account: AccountRef = { id, platform };
     // What the engine started from, to tell its changes from values that
     // moved since: the settings it patched, or else those it last loaded.
     const patchedFrom = new WeakMap<EngineSettings, EngineSettings>();
@@ -186,20 +182,20 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
     return {
       load: () =>
         withDocument(async () => {
-          lastSeen = withOnlyPlatform(shownTo(id, await store.load()), platform);
+          lastSeen = shownTo(id, await store.load(account));
           return structuredClone(lastSeen);
         }),
       save: (settings) => {
         const base = patchedFrom.get(settings) ?? lastSeen;
         const sent = structuredClone(settings);
         return withDocument(async () => {
-          const previous = await store.load();
+          const previous = await store.load(account);
           const changes = settingsChanges(base ?? shownTo(id, previous), sent);
-          if (changes.platform) for (const other of others) delete changes.platform[other];
+          if (changes.platform) changes.platform = { [platform]: changes.platform[platform] };
           const next = overlaySettingsPatch(previous, changes);
           const adopted = adoptions.has(settings);
           // An adoption alone has nothing to write.
-          if (!adopted || !isDeepStrictEqual(next, previous)) await store.save(next);
+          if (!adopted || !isDeepStrictEqual(next, previous)) await store.save(account, next);
           lastSeen = sent;
           // The engine knows what it just saved or adopted. Values held for it
           // that this save did not touch stay held.
@@ -214,16 +210,7 @@ export function createSettingsHub(store: SettingsStore, logger: Logger): Setting
         ? {
             applyPatch: (current: EngineSettings, patch: SettingsPatch) => {
               if (expired.has(patch)) throw new Error("This settings change came too late");
-              const refused = others.filter((other) => patch.platform?.[other] !== undefined);
-              if (refused.length > 0) {
-                const paths = refused.map((other) => `platform.${other}`);
-                throw new CliSettingsStoreError(
-                  "unrepresentable",
-                  `${paths.join(", ")} cannot be changed through account ${id}`,
-                  paths,
-                );
-              }
-              const result = withOnlyPlatform(applyPatch.call(store, current, patch), platform);
+              const result = applyPatch.call(store, account, current, patch);
               if (adoptions.has(patch)) adoptions.add(result);
               // What the engine adopts is no change of its own.
               patchedFrom.set(result, structuredClone(adoptions.has(patch) ? result : current));

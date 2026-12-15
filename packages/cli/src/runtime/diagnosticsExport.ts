@@ -1,6 +1,6 @@
 import { mergeSchedulerState } from "@lurkloot/core/defaults";
 import type { DiagnosticRecord, DiagnosticSecrets } from "@lurkloot/shared/diagnostics";
-import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import type { Platform, SchedulerState } from "@lurkloot/shared/models";
 import { PLATFORMS } from "@lurkloot/shared/models";
 import { documentOwner, readMarker } from "../accountSeed";
 import {
@@ -12,6 +12,8 @@ import {
 } from "../accountRegistry";
 import { readOldState } from "../oldState";
 import type { RuntimeReader } from "../runtimeStorage";
+import { toEngineSettings } from "../settings";
+import { type CliSettingsDocument, composeAccountSettings } from "../settingsDocument";
 import { exportCliDiagnostics, knownNames, loadDiagnostics, parseDiagnostics } from "./diagnostics";
 
 // `lurkloot diagnostics export`: one report per account, read from what is
@@ -46,7 +48,7 @@ export async function exportAccountDiagnostics(options: {
   storage: RuntimeReader;
   // Throws when it cannot tell.
   removedAt(id: string): string | undefined;
-  settings: EngineSettings;
+  settings: CliSettingsDocument;
   secrets: DiagnosticSecrets;
   // Covers this account only.
   accountId?: string;
@@ -113,7 +115,7 @@ export async function exportAccountDiagnostics(options: {
     .map((account) => {
       const { state, events, savedAt } = data.get(account.id)!;
       const { report } = exportCliDiagnostics({
-        snapshot: { state, settings },
+        snapshot: { state, settings: toEngineSettings(composeAccountSettings(settings, account)) },
         events,
         platform: account.platform,
         secrets,

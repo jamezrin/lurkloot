@@ -48,12 +48,29 @@ function cliEnv(overrides?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   };
 }
 
+// Ends the CLI with its own exit code when a test lets it reach the network,
+// instead of leaving a request to Twitch or Kick unnoticed. It covers Node's own
+// networking, which the "http" transport uses, not impit.
+const NO_NETWORK = `data:text/javascript,${encodeURIComponent(`
+  import net from "node:net";
+  const refuse = () => {
+    process.stderr.write("A test reached the network\\n");
+    process.exit(97);
+  };
+  globalThis.fetch = refuse;
+  net.Socket.prototype.connect = refuse;
+`)}`;
+
 function runCli(configPath: string, args: string[], overrides?: NodeJS.ProcessEnv) {
-  return spawnSync(process.execPath, [CLI_PATH, ...args, "--config", configPath], {
-    cwd: CLI_PACKAGE_DIR,
-    encoding: "utf8",
-    env: cliEnv(overrides),
-  });
+  return spawnSync(
+    process.execPath,
+    ["--import", NO_NETWORK, CLI_PATH, ...args, "--config", configPath],
+    {
+      cwd: CLI_PACKAGE_DIR,
+      encoding: "utf8",
+      env: cliEnv(overrides),
+    },
+  );
 }
 
 function writeLegacyConfig(dir: string): string {
@@ -92,6 +109,53 @@ describe("parseConfig", () => {
     // A field left out of the config still gets its default.
     expect(typeof config.settings.autoClaim).toBe("boolean");
     expect(config.settings.platform.twitch).toBeDefined();
+  });
+
+  it("keeps the settings document beside the combined settings", () => {
+    const config = parseConfig(
+      {
+        settings: { schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION, pollIntervalMinutes: 7 },
+        accounts: {
+          twitch: { autoClaim: false, watchlistChannels: ["a"] },
+          "twitch-2": { watchlistChannels: ["b"] },
+          kick: { enabled: false },
+        },
+      },
+      CONFIG_PATH,
+    );
+    expect(config.document.layout).toBe("accounts");
+    expect(Object.keys(config.document.accounts)).toEqual(["twitch", "twitch-2", "kick"]);
+    expect(config.settings).toMatchObject({
+      pollIntervalMinutes: 7,
+      autoClaim: false,
+      platform: { twitch: { enabled: true, watchlistChannels: ["a"] }, kick: { enabled: false } },
+    });
+    expect(parseConfig({ settings: {} }, CONFIG_PATH).document.layout).toBe("old");
+    expect(parseConfig({ accounts: {} }, CONFIG_PATH).settings).toEqual(DEFAULT_CLI_SETTINGS);
+  });
+
+  it("warns about an account's entry by its path in the file", () => {
+    const config = parseConfig(
+      {
+        settings: { schemaVersion: 6, enabledLogLevels: ["error"] },
+        accounts: {
+          "twitch-2": {
+            idleWatchlistChannels: ["a"],
+            categoryMode: "exclude",
+            farmingEligibility: { farmSubscriptionCampaigns: false },
+            priorityMode: "priority_list_only",
+          },
+        },
+      },
+      CONFIG_PATH,
+    );
+    expect(config.warnings).toEqual([
+      LEGACY_WARNING,
+      "accounts.twitch-2.priorityMode is from an older version; its value now belongs in accounts.twitch-2.rewardFilter.favouriteKinds and accounts.twitch-2.rewardFilter.kinds",
+      'accounts.twitch-2.categoryMode "exclude" is now "all", with its categories moved to accounts.twitch-2.blockedCategories',
+      "accounts.twitch-2.farmingEligibility.farmSubscriptionCampaigns is now accounts.twitch-2.rewardFilter.subscriptions",
+      "accounts.twitch-2.idleWatchlistChannels is deprecated; use accounts.twitch-2.watchlistChannels",
+    ]);
   });
 
   it("warns once when enabledLogLevels is present", () => {
@@ -542,6 +606,16 @@ describe("auth commands", () => {
   let dir: string;
   let configPath: string;
   let authDir: string;
+  // The old layout turns off `twitch` and `kick` only. A test that runs the CLI
+  // with another account needs this, so that nothing reaches the network.
+  const turnOff = (...ids: string[]) =>
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        transport: "http",
+        accounts: Object.fromEntries(ids.map((id) => [id, { enabled: false }])),
+      }),
+    );
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "lurkloot-command-"));
     configPath = writeLegacyConfig(dir);
@@ -698,6 +772,7 @@ describe("auth commands", () => {
     ])("deletes the sign-in and the stored data at %s", (_name, stateArgs) => {
       const args = stateArgs.map((arg) => (arg === "custom.json" ? join(dir, arg) : arg));
       const statePath = args[1] ?? join(dir, "state.json");
+      turnOff("twitch", "kick", "twitch-2");
       signIn(authDir, { twitch: { authToken: "a" }, kick: { sessionToken: "b" } });
       // The previous version's history, which `twitch` takes over.
       const old = JSON.stringify({
@@ -833,6 +908,7 @@ describe("auth commands", () => {
   });
 
   it("discover covers every account", () => {
+    turnOff("twitch-2", "kick");
     signInAccount(authDir, "twitch-2", "twitch", { twitch: { authToken: "b" } });
     signInAccount(authDir, "kick", "kick", { kick: { sessionToken: "a" } });
     const result = runCli(configPath, ["discover"]);

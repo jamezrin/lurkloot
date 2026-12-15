@@ -26,6 +26,7 @@ import {
   TWITCH_SMARTBOX_CLIENT_ID,
   TWITCH_WEB_CLIENT_ID,
 } from "../src/twitch";
+import { settingsDocument } from "./helpers/settings";
 
 // #1105: the CLI subscribes the watching Twitch Extension
 // provider's Hermes broadcast topic with the provider session's JWT, and a
@@ -318,7 +319,7 @@ describe("runLoop and the Twitch Extension broadcast topic", () => {
       let controller: FarmingController | undefined;
       const done = runLoop({
         statePath: join(dir, "state.json"),
-        settings: settings(),
+        settings: settingsDocument(settings()),
         ...accountsOn(transport),
         logger,
         stopSignal: stop.signal,

@@ -14,6 +14,7 @@ import {
   type NotificationChannelId,
 } from "@lurkloot/shared/notificationChannels";
 import type { Account, LocalCredentialHealth } from "../accountRegistry";
+import type { AccountRef } from "../settingsDocument";
 import { CLI_VERSION } from "../version";
 import {
   type ControlPlaneMessage,
@@ -37,8 +38,7 @@ type NotificationEnvironmentFields = Partial<Record<NotificationChannelId, reado
 
 export interface AccountRoutesOptions {
   supervisor: Pick<Supervisor, "accounts" | "send">;
-  // The settings every account shares.
-  loadSettings(): Promise<EngineSettings>;
+  loadSettings(account: AccountRef): Promise<EngineSettings>;
   // The network-free credential reading `auth status` reports.
   describeCredentials(account: Account): LocalCredentialHealth;
   deviceLogin(platform: Platform): DeviceLoginView | null;
@@ -183,10 +183,10 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
       method: "GET",
       path: "/v1/accounts",
       handle: async () => {
-        const settings = await options.loadSettings();
         const accounts = await Promise.all(
           supervisor.accounts().map(async (entry): Promise<AccountView> => {
             const { id, platform, login } = entry.account;
+            const settings = await options.loadSettings({ id, platform });
             return {
               id,
               platform,

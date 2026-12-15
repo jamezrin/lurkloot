@@ -22,6 +22,7 @@ import {
   memoryStateStore,
   noCredentials,
 } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 // `serve --ready-json` and `serve --exit-with-stdin`, the options a launcher
 // such as the desktop app runs `serve` with (#1023).
@@ -70,7 +71,7 @@ function startServe(overrides: Partial<ServeOptions>) {
   const createTransport = vi.fn(accounts.createTransport);
   const running = serveLoop({
     binding: { host: "127.0.0.1", port: 0 },
-    settings: DEFAULT_CLI_SETTINGS,
+    settings: settingsDocument(DEFAULT_CLI_SETTINGS),
     statePath: "/nonexistent-lurkloot-state.json",
     storage: loopStorage({ state: { load: stateStore.load, save } }),
     ...accounts,
