@@ -209,6 +209,8 @@ export interface PlatformAdapter {
     session?: WatchSession,
     options?: AdapterOperationOptions,
   ): Promise<DropCampaign[]>;
+  // Independent directory reads allowed at once in a discovery pass. Defaults to one.
+  readonly candidateLookupConcurrency?: 1 | 2 | 3;
   listCandidateChannels(
     campaign: DropCampaign,
     options?: AdapterOperationOptions,

@@ -102,6 +102,7 @@ export async function collectDiscoverySnapshot(
     PlatformAdapter,
     | "platform"
     | "refreshCampaigns"
+    | "candidateLookupConcurrency"
     | "listCandidateChannels"
     | "checkChannel"
     | "checkChannels"
@@ -203,23 +204,18 @@ export async function collectDiscoverySnapshot(
     settings && !adapter.checkChannels && campaigns.length > 1 ? onRankedPrefix : undefined;
   const ordered =
     offer && settings ? rankCampaigns(campaigns, settings, eligibilityTime) : campaigns;
-  for (const campaign of ordered) {
+  const lookup = async (campaign: DropCampaign) => {
     signal.throwIfAborted();
     if (
       settings
       && !evaluateCampaignFarming(campaign, settings, { now: eligibilityTime }).farmable
     ) {
-      observations.push({ campaign, candidates: [] });
       skippedBeforeChannelWork += 1;
-      continue;
+      return { campaign, retained: [] };
     }
-    const retainedCandidates = retainedCampaignCandidates?.(campaign, campaigns);
-    if (retainedCandidates) {
-      observations.push({ campaign, candidates: retainedCandidates });
-      continue;
-    }
-    // A campaign that spans several categories is looked up and checked in the
-    // allowed ones only (#904).
+    const retained = retainedCampaignCandidates?.(campaign, campaigns);
+    if (retained) return { campaign, retained };
+    // Only search the allowed categories of a multi-category campaign (#904).
     const watchCampaign = settings
       ? campaignForWatching(campaign, settings.platform[campaign.platform])
       : campaign;
@@ -227,6 +223,28 @@ export async function collectDiscoverySnapshot(
       signal,
       requireComplete: true,
     });
+    return { campaign, watchCampaign, listedCandidates };
+  };
+  // Do not put lower-ranked reads on the critical path to the first watch.
+  // Drain a group before selection or propagation of any failure so directory
+  // requests never multiply the adapter's own stream-check concurrency.
+  const width = adapter.candidateLookupConcurrency ?? 1;
+  async function* channelLists() {
+    for (let i = 0; i < ordered.length; ) {
+      const group = ordered.slice(i, i + (offer ? 1 : width));
+      i += group.length;
+      const results = await Promise.allSettled(group.map(lookup));
+      signal.throwIfAborted();
+      for (const result of results) if (result.status === "rejected") throw result.reason;
+      for (const result of results) if (result.status === "fulfilled") yield result.value;
+    }
+  }
+  for await (const { campaign, retained, watchCampaign, listedCandidates } of channelLists()) {
+    signal.throwIfAborted();
+    if (retained) {
+      observations.push({ campaign, candidates: retained });
+      continue;
+    }
     const includeKnown = !campaign.allowedChannels?.length && knownChannels.size > 0;
     const listed = new Map<string, ChannelCandidate>();
     const current = session?.campaignId === campaign.id ? session.channel : undefined;
