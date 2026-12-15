@@ -47,6 +47,7 @@ import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/sha
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
+import { isRemovedFromCompleted } from "@lurkloot/shared/campaignFilters";
 import {
   settingsOf,
   showsSameAccounts,
@@ -1656,6 +1657,12 @@ export function PopupFrame({
     settings,
     rankedAt,
   );
+  // Removed from Completed while the Rewards to farm choices finish them, so
+  // still stored; left out while Completed would list them.
+  const removedFromCompleted = snapshot.state.removedCampaigns?.[platform];
+  const shownCampaigns = rawCampaigns.filter(
+    (campaign) => !isRemovedFromCompleted(campaign, removedFromCompleted, settings),
+  );
   const session = snapshot.state.sessions[platform];
   const sessionChannel = channelViewFromSession(session);
   const criticalFailure = snapshot.state.criticalHealth?.[platform];
@@ -1694,6 +1701,7 @@ export function PopupFrame({
     session,
     platform,
     t,
+    removedFromCompleted,
   ] as const;
   const inputsChanged =
     !derived.current.inputs
@@ -1701,7 +1709,7 @@ export function PopupFrame({
   const campaigns = inputsChanged
     ? reuseUnchangedViews(
         derived.current.campaigns,
-        rawCampaigns.map((campaign) =>
+        shownCampaigns.map((campaign) =>
           campaignViewFromCampaign(campaign, session, excludedIds.has(campaign.id), {
             skipUnfinishableRewards: settings.skipUnfinishableRewards,
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,

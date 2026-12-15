@@ -398,8 +398,12 @@ and never take the commit lock or call `saveState` themselves.
   State stored before the record existed is moved into it from the rewards' own times. The
   Completed list's Finished tab orders by
   `campaignCompletedAt`, the latest time among the rewards that finish a campaign. For a campaign finished only
-  by the reward filter, only rewards in farming scope count. Permanent removal still uses
-  `isCampaignOver` in the UI and engine so an active campaign stays available if choices change.
+  by the reward filter, only rewards in farming scope count. Removal is offered for a
+  campaign that is over and for one the reward filter finishes while it runs
+  (`canRemoveFromCompleted`, which `removeCampaigns` checks against the settings too). The engine
+  deletes only one that is over; the other stays stored and is farmed like any other, and the popup
+  leaves it out only while Completed would list it (`isRemovedFromCompleted`), so a change of
+  choices that leaves it a reward to farm brings it back to the Queue.
   Expired orders by end time
   (`completedTabOrder` in `viewModels.ts`). Both are newest first.
 - **Things that already happened (#599):** a claim or a tab change is recorded even after its

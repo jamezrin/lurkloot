@@ -514,10 +514,12 @@ describe("the Completed panel", () => {
       row.getAttribute("data-campaign-id"),
     );
     expect(rendered).toEqual(["last-done", "filtered", "first-done"]);
+    // One the reward filter finishes can be removed while it runs, so every
+    // row can, and so can the whole tab.
     expect(
       container.querySelector('[data-campaign-id="filtered"] [data-completed-remove]'),
-    ).toBeNull();
-    expect(container.querySelectorAll("[data-completed-remove]")).toHaveLength(2);
-    expect(container.querySelector("[data-completed-remove-all]")).toBeNull();
+    ).not.toBeNull();
+    expect(container.querySelectorAll("[data-completed-remove]")).toHaveLength(3);
+    expect(container.querySelector("[data-completed-remove-all]")).not.toBeNull();
   });
 });
