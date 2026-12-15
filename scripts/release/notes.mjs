@@ -11,6 +11,8 @@ export function releaseNotes(changelog, version, { pending = false } = {}) {
   if (!entry && pending) return `_No changelog entry for ${version} yet._`;
   if (!entry) throw new Error(`no changelog entry for ${version}`);
   const sections = [];
+  const description = entry.description?.trim();
+  if (description) sections.push(description);
   for (const [kind, heading] of headings) {
     const lines = entry.changes
       .filter((change) => change.kind === kind)
