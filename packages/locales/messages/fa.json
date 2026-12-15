@@ -2472,7 +2472,7 @@
     "message": "تداوم Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "رشته‌های تماشا"
+    "message": "ردیاب رشته‌های تماشا"
   },
   "watchStreakHistoryWindow": {
     "message": "۱۲ هفتهٔ اخیر"
@@ -2488,6 +2488,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "کانال‌ها · $1 روز"
+  },
+  "watchStreakHistorySort": {
+    "message": "مرتب‌سازی کانال‌ها"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "بیشترین تداوم"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 تأییدشده"
