@@ -52,7 +52,9 @@ export function describeAuthError(error: unknown, t: Translate, platform?: Platf
     case "invalid_request":
       return t("appErrorInvalidRedirect");
     case "login_rejected":
-      return t("appErrorLoginRejected");
+      return platform === "kick"
+        ? `${PLATFORM_LABEL[platform]}: ${t("authSignInRejected")}`
+        : t("appErrorLoginRejected");
     case "login_cancelled":
       return t("appDeviceLoginCancelled");
     case "invalid_credentials_file":
