@@ -76,6 +76,8 @@ export type StreamerItem = {
   live: boolean;
   subtitle?: string;
   viewers?: number;
+  // The channel's profile picture; the row shows its initials without one.
+  imageUrl?: string;
 };
 export type FarmingChannelView = {
   name: string;

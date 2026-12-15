@@ -8,6 +8,7 @@ import type {
   WatchlistStatusPoll,
 } from "@lurkloot/shared/models";
 import { freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
+import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import {
   NO_CATEGORY_ID,
   categoryListIndex,
@@ -528,32 +529,36 @@ export function streamerItemFromFallback(
   now = Date.now(),
 ): StreamerItem {
   const channel = session.channel;
-  // The channel being watched has the freshest numbers: the session's own.
-  if (
+  const entry = watchlistStatus?.channels[username.trim().toLowerCase()];
+  const watched =
     channel != null
     && channel.username.toLowerCase() === username.toLowerCase()
-    && session.status === "watching"
-  ) {
+    && session.status === "watching";
+  // A picture does not go stale the way a live badge does, so the row keeps the
+  // last one read whatever the age of the answer it came with.
+  const imageUrl = safeHttpsUrl(entry?.imageUrl ?? (watched ? channel.profileImageUrl : undefined));
+  const picture = imageUrl ? { imageUrl } : {};
+  // The channel being watched has the freshest numbers: the session's own.
+  if (watched) {
     return {
       id: username,
       name: channel.displayName ?? username,
       live: true,
       subtitle: channel.categoryName,
       viewers: channel.viewerCount,
+      ...picture,
     };
   }
   // An answer is shown only while fresh: reads stop when the platform is turned
   // off, and the last answer must not stay up as if it were current.
-  const status = freshWatchlistStatus(
-    watchlistStatus?.channels[username.trim().toLowerCase()],
-    now,
-  );
+  const status = freshWatchlistStatus(entry, now);
   if (!status?.live) {
     return {
       id: username,
       name: status?.displayName ?? username,
       live: false,
       subtitle: t("watchlistChannel"),
+      ...picture,
     };
   }
   return {
@@ -562,6 +567,7 @@ export function streamerItemFromFallback(
     live: true,
     subtitle: status.categoryName,
     viewers: status.viewerCount,
+    ...picture,
   };
 }
 
