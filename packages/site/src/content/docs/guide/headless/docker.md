@@ -63,7 +63,7 @@ Without Compose, use `docker logs -f lurkloot`.
 docker compose pull && docker compose up -d
 ```
 
-Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept. The first start of a new version copies your progress and history into a folder for each account and leaves the old files as they were. If you later go back to an older version, it still finds them, but you sign in again.
+Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept. The first start of a new version copies your progress and history into a folder for each account and leaves the old files as they were. If you later go back to an older version, it still finds them, but you sign in again, and you may need to [put your old `config.json` back](/guide/headless/config#an-older-file).
 
 ## Choosing a version
 

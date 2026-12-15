@@ -43,20 +43,19 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "preferKnownChannels": true,
-    "platform": {
-      "twitch": {
-        "excludedChannels": ["somechannel"],
-        "strictCampaignAvailability": false,
-        "alwaysEnterChat": false
-      },
-      "kick": {
-        "excludedChannels": ["otherchannel"]
-      }
+  "accounts": {
+    "twitch": {
+      "preferKnownChannels": true,
+      "excludedChannels": ["somechannel"],
+      "strictCampaignAvailability": false,
+      "alwaysEnterChat": false
+    },
+    "kick": {
+      "preferKnownChannels": true,
+      "excludedChannels": ["otherchannel"]
     }
   }
 }
 ```
 
-`preferKnownChannels` applies to both platforms. The others are set per platform. Channel names are written without `@`.
+Each account has its own values. `strictCampaignAvailability` is only for Twitch. Channel names are written without `@`.

@@ -773,6 +773,43 @@ describe.each([
     expect(backupsIn(dir)).toEqual([]);
   });
 
+  it("keeps the comments of a file from an older version when a shared setting changes", async () => {
+    const old = `{
+  // Above settings.
+  "settings": {
+    // The version.
+    "schemaVersion": 12,
+    // The interval.
+    "pollIntervalMinutes": 5, // beside the interval
+    "platform": {
+      // Twitch.
+      "twitch": {
+        // Renamed since, so its comment goes with it.
+        "watchlistStreakChannels": ["alpha"],
+        // The channels.
+        "watchlistChannels": ["alpha", "beta"]
+      }
+    }
+  }
+}
+`;
+    writeFileSync(configPath, old);
+    const store = createAccountsConfigStore(configPath);
+    const before = await store.load(TWITCH);
+    await change(store, KICK, (settings) => {
+      settings.pollIntervalMinutes = 20;
+    });
+    for (const comment of old.match(/\/\/.*/g)!) {
+      if (!comment.includes("Renamed")) expect(readText()).toContain(comment);
+    }
+    expect(readText()).toContain('"pollIntervalMinutes": 20, // beside the interval');
+    expect(readRaw().settings).toMatchObject({
+      schemaVersion: CURRENT_SETTINGS_SCHEMA_VERSION,
+      platform: { twitch: { watchStreakChannels: ["alpha"] } },
+    });
+    expect(await store.load(TWITCH)).toEqual({ ...before, pollIntervalMinutes: 20 });
+  });
+
   it("keeps comments, transport, authDir and key order when an account's setting changes", async () => {
     await change(createAccountsConfigStore(configPath), TWITCH, (settings) => {
       settings.autoClaim = false;

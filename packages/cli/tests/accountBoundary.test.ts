@@ -49,3 +49,87 @@ describe("CLI account boundary", () => {
     expect(filesMatching(coreSrc, /AccountEngine|accountRegistry/)).toEqual([]);
   });
 });
+
+// The config file is the user's own, so one module writes it: the settings store, which keeps its
+// comments and checks the result before it replaces the file. config.ts only creates a missing one.
+const FS_IMPORT = /import\s+([^;"']+?)\s+from\s*["'](?:node:)?fs(?:\/promises)?["']/g;
+const FS_DYNAMIC =
+  /(?:\bimport|\brequire|getBuiltinModule)\s*\(\s*["'](?:node:)?fs(?:\/promises)?["']/;
+const CAN_WRITE =
+  /^(?:open|writeFile|appendFile|copyFile|cp|rename|truncate|link|symlink)(?:Sync)?$|^createWriteStream$/;
+
+// What a source file could write files with. A whole module has no names to tell.
+function fileWriters(source: string): string[] {
+  const names = [...source.matchAll(FS_IMPORT)].flatMap(([, clause]) => {
+    if (clause.startsWith("type ")) return [];
+    const named = /^\{([\s\S]*)\}$/.exec(clause)?.[1];
+    if (named === undefined) return ["fs"];
+    return named
+      .split(",")
+      .map((name) => name.trim().split(/\s+as\s+/)[0])
+      .filter((name) => CAN_WRITE.test(name) || name === "promises" || name === "default");
+  });
+  return FS_DYNAMIC.test(source) ? [...names, "fs"] : names;
+}
+
+function sourceOf(file: string): string {
+  return readFileSync(join(cliSrc, file), "utf8");
+}
+
+describe("CLI config file boundary", () => {
+  it("writes files only from modules known not to write the config, and from the store", () => {
+    const writers = Object.fromEntries(
+      tsFiles(cliSrc)
+        .map((file) => [relative(cliSrc, file), fileWriters(readFileSync(file, "utf8")).sort()])
+        .filter(([, names]) => names.length > 0),
+    );
+    expect(writers).toEqual({
+      // The credentials and their lock.
+      "accountRegistry.ts": ["openSync", "renameSync", "writeFileSync"],
+      // Creates a missing config; checked below.
+      "config.ts": ["writeFileSync"],
+      // The --out files; checked below.
+      "index.ts": ["writeFile", "writeFileSync"],
+      // Syncs the documents it has already written.
+      "jsonStorage.ts": ["open"],
+      "settingsStore.ts": ["open", "rename"],
+      // Creates the database file.
+      "sqliteStorage.ts": ["openSync"],
+      // Documents; checked below.
+      "storage.ts": ["open", "rename"],
+    });
+  });
+
+  it("creates a config only where there is none", () => {
+    const writes = sourceOf("config.ts").match(/\bwriteFileSync\([^;]*;/g);
+    expect(writes).toHaveLength(1);
+    expect(writes?.[0]).toContain('flag: "wx"');
+  });
+
+  it("writes from a command only to the path given with --out", () => {
+    expect(sourceOf("index.ts").match(/\bwriteFile(?:Sync)?\([^;]*;/g)).toEqual([
+      'writeFileSync(outputPath, text, "utf8");',
+      'writeFile(resolve(argv.out), report, { flag: "wx", mode: 0o600 });',
+    ]);
+    expect(sourceOf("index.ts")).toMatch(
+      /assertExportOutputPath\(outputPath, config\);\s*writeFileSync\(outputPath,/,
+    );
+  });
+
+  it("gives the document writer no path of the config itself", () => {
+    expect(filesMatching(cliSrc, /\bwriteJsonAtomically\b/)).toEqual([
+      "jsonStorage.ts",
+      // The app's own sign-in, in its file in the auth directory.
+      "runtime/webLogin.ts",
+      "storage.ts",
+    ]);
+    expect(sourceOf("runtime/webLogin.ts")).not.toMatch(/\bconfigPath\b/);
+    // The preferences sit beside the config, in a file of their own.
+    const uses = sourceOf("jsonStorage.ts").match(/\bconfigPath\b[^;,)]*/g);
+    expect(uses).toEqual(["configPath: string", "configPath}.preferences.json`"]);
+  });
+
+  it("edits the config's text only in the settings store", () => {
+    expect(filesMatching(cliSrc, /["'][^"']*\/jsoncEdit["']/)).toEqual(["settingsStore.ts"]);
+  });
+});

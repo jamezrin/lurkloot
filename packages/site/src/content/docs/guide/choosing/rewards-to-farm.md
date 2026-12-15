@@ -65,18 +65,16 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "platform": {
-      "twitch": {
-        "rewardFilter": {
-          "pinnedKinds": ["item", "badge", "emote"],
-          "favouriteKinds": ["item", "badge"],
-          "kinds": ["item", "badge"],
-          "subscriptions": "include",
-          "kindOrder": ["badge", "emote", "item"]
-        },
-        "unlinkedCampaigns": "last"
-      }
+  "accounts": {
+    "twitch": {
+      "rewardFilter": {
+        "pinnedKinds": ["item", "badge", "emote"],
+        "favouriteKinds": ["item", "badge"],
+        "kinds": ["item", "badge"],
+        "subscriptions": "include",
+        "kindOrder": ["badge", "emote", "item"]
+      },
+      "unlinkedCampaigns": "last"
     }
   }
 }
@@ -88,8 +86,9 @@ To list campaigns under **Completed** once you have every reward you chose:
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "completedByRewardFilter": true
+  "accounts": {
+    "twitch": { "completedByRewardFilter": true },
+    "kick": { "completedByRewardFilter": true }
   }
 }
 ```

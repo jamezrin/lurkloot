@@ -22,7 +22,7 @@ The first time, the page asks how you want to sign in. The choice is for every b
 - **Create a password for sign-in.** Paste the access token once and choose a password (8 to 256 characters). From then on the page asks for the password only, and a browser stays signed in until you sign out. There is no time limit and nothing to renew.
 - **Use the access token for sign-in.** The page asks for the access token, as it did before passwords existed. It keeps the token for that browser tab only, so each new tab asks again.
 
-To change your choice later, open **Settings** and find **Sign-in for this page**, after **Appearance**:
+To change your choice later, open **Settings**, choose **All accounts** and find **Sign-in for this page**, after **Appearance**:
 
 - **Sign-in method** switches between **Password** and **Access token**. Switching to a password asks for the new one. Switching to the access token removes the password and signs out every browser.
 - **Change password** sets a new one, and signs out every other browser. Signed in with the access token? Leave the current password empty.
@@ -38,6 +38,17 @@ On a [trusted network](#skipping-the-token-on-your-own-network), the page lets y
 The choice, and the password as a scrypt hash (never the password itself), are kept in `web-login.json`, in the folder that holds the CLI's sign-ins (`./data/auth` with Docker). Delete that file to start over: the page then asks how you want to sign in again.
 
 The access token still works as before for scripts, which send it as `Authorization: Bearer`, and the desktop app uses it without asking. Without a token there is nothing to sign in to, and the page does not ask.
+
+## Settings for one account or all
+
+Your Twitch account and your Kick account each have their own settings. At the top of Settings, choose whose you are changing:
+
+- **Your username,** or Twitch or Kick if Lurkloot does not know it yet: the account you are viewing. These are the settings for choosing and claiming drops, its Watchlist and game lists, and Twitch extensions. To see the other account's, switch to it in the sidebar.
+- **All accounts:** what every account shares, such as notifications and the daily pause.
+
+Searching looks in both, and each result says whose setting it is.
+
+**Reset settings**, at the bottom of the page, puts back the defaults of what you chose at the top: one account, or what all accounts share. Resetting an account clears its Watchlist, game lists, and pinned and excluded campaigns, but leaves its farming on or off. Resetting **All accounts** clears your Discord webhook too, but leaves each account's own settings, the language and the theme alone.
 
 ## What is different from the popup
 

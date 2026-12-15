@@ -13,7 +13,11 @@ Settings has a search box at the top: type part of a setting's name to find it. 
 
 "CLI" says whether the CLI has the setting, and the [desktop app](/guide/getting-started/ways-to-run) with it. The CLI keeps its settings in `config.json`, and its app saves changes there. See [CLI settings](/guide/headless/config).
 
+In the desktop app and the CLI's app, your Twitch account and your Kick account have their own settings, and some settings are shared by all accounts. Each group below says which. In the extension, the groups that are not under a platform apply to both. See [Settings for one account or all](/guide/headless/app#settings-for-one-account-or-all).
+
 ## Appearance and behavior
+
+Shared by all accounts.
 
 See [Themes](/guide/settings/themes) for the looks you can choose from.
 
@@ -32,6 +36,8 @@ See [Themes](/guide/settings/themes) for the looks you can choose from.
 
 ## Sign-in for this page
 
+Shared by all accounts.
+
 Only in the [CLI web app](/guide/headless/app) with an access token set. See [Signing in](/guide/headless/app#signing-in).
 
 | Setting | Default | What it does | CLI |
@@ -42,6 +48,8 @@ Only in the [CLI web app](/guide/headless/app) with an access token set. See [Si
 
 ## Notifications
 
+Shared by all accounts.
+
 | Setting | Default | What it does | CLI |
 | --- | --- | --- | --- |
 | **Reward earned** | On | Notify when a drop reward is ready or claimed. | Logged |
@@ -50,6 +58,8 @@ Only in the [CLI web app](/guide/headless/app) with an access token set. See [Si
 
 ## Drops
 
+Each account has its own.
+
 | Setting | Default | What it does | CLI |
 | --- | --- | --- | --- |
 | **Campaign priority** | Ending soonest | How campaigns that are not pinned or favourites are ordered. See [Campaign order](/guide/choosing/campaign-order). | Yes |
@@ -57,7 +67,7 @@ Only in the [CLI web app](/guide/headless/app) with an access token set. See [Si
 | **Skip rewards that cannot be completed** | On | Skip rewards that need more watch time than is left before they end. | Yes |
 | **Prefer followed and Watchlist channels** | On | Pick a channel you know over an unfamiliar one. See [Channels and chat](/guide/choosing/channels). | Yes |
 | **Finish campaigns by Rewards to farm** | Off | List a campaign under **Completed** once you have every reward you chose to farm from it. See [Rewards to farm](/guide/choosing/rewards-to-farm#campaigns-you-are-done-with). | Yes |
-| **Forget excluded campaigns** | A button | Put back every campaign you excluded. | Edit `config.json` |
+| **Forget excluded campaigns** | A button | Put back every campaign you excluded. | Yes |
 
 ## Farming tabs
 
@@ -65,7 +75,7 @@ See [Background watching and tabs](/guide/settings/background-watching). None of
 
 ## Platform settings
 
-Each platform has its own section with:
+Each account has its own. Each platform has its own section with:
 
 | Setting | Platform | Page | CLI |
 | --- | --- | --- | --- |
@@ -80,7 +90,7 @@ Each platform has its own section with:
 | **Always enter channel chat** | Both | [Channels and chat](/guide/choosing/channels) | Yes |
 | **Twitch extensions** | Twitch | [NoPixel](/guide/farming/nopixel), [Alienware Arena](/guide/farming/alienware-arena) ([Fortnite](/guide/farming/fortnite) is paused) | Yes |
 
-Under each platform's **Advanced & compatibility**:
+Under each platform's **Advanced & compatibility**, where each account has its own, except that **Compatibility** is shared by all accounts:
 
 | Setting | Platform | Default | What it does | CLI |
 | --- | --- | --- | --- | --- |
@@ -90,7 +100,7 @@ Under each platform's **Advanced & compatibility**:
 
 ## Advanced
 
-Only change these if you have a reason to.
+Shared by all accounts, except that each account has its own **Deadline safety margin**. Only change these if you have a reason to.
 
 | Setting | Default | Range | What it does | CLI |
 | --- | --- | --- | --- | --- |

@@ -72,13 +72,13 @@ Sign out of Twitch (use `kick` instead of `twitch` for Kick):
 lurkloot auth twitch logout
 ```
 
-To drop an account together with the progress and history stored for it, use its id from `auth status`:
+To drop an account together with its settings and the progress and history stored for it, use its id from `auth status`:
 
 ```bash
 lurkloot auth remove twitch
 ```
 
-Your settings are kept. It refuses an account that an environment variable below signs in.
+It refuses an account that an environment variable below signs in.
 
 If you used an older version of the CLI, the files it left in the data folder are not deleted. They can still hold this account's history and user id. The command names the ones it finds, and you can delete them yourself.
 

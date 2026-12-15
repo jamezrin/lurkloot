@@ -9,6 +9,8 @@ The desktop app has the views you know from the extension's popup, in the [large
 
 The sidebar starts expanded. Choose **Collapse sidebar** at the bottom to show just the icons. When you quit and reopen the app, it remembers how you left the sidebar, along with your [theme](/guide/settings/themes), language, selected platform and **Show the Twitch and Kick switch**.
 
+In Settings, choose at the top whether you are changing the account you are viewing or **All accounts**. See [Settings for one account or all](/guide/headless/app#settings-for-one-account-or-all).
+
 You can [choose JSON files or a SQLite database](/guide/headless/config#runtime-storage) for these preferences, your farming progress and history.
 
 ## Sign in

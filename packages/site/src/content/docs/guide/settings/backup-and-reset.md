@@ -31,13 +31,26 @@ lurkloot config export --out lurkloot-settings.json
 lurkloot config import lurkloot-settings.json
 ```
 
-A copy of `config.json` includes your Discord webhook if you set one there, so keep it private. The exported file leaves out your [Discord webhook](/guide/settings/discord-notifications), and an import keeps the one already set. An import replaces the other settings in `config.json` and removes the comments in it. Stop the CLI first. Extension-only settings are refused, so a file exported from the extension may not load as it is.
+A copy of `config.json` includes your Discord webhook if you set one there, so keep it private. The exported file leaves out your [Discord webhook](/guide/settings/discord-notifications), and an import keeps the one already set. An import replaces the other settings in `config.json` and keeps your comments, except in [an older file](/guide/headless/config#an-older-file). Stop the CLI first. Extension-only settings are refused, so a file exported from the extension may not load as it is.
+
+To save or load the settings of one account only, add `--account` with its id, which is `twitch` or `kick`:
+
+```bash
+lurkloot config export --account twitch --out twitch-settings.json
+lurkloot config import twitch-settings.json
+```
+
+The other account and the settings for all accounts stay as they are. The extension cannot load this file.
+
+A file with everything has room for one value of **Campaign priority**, **Auto-claim drops**, **Skip rewards that cannot be completed**, **Prefer followed and Watchlist channels** and **Deadline safety margin**. If your two accounts differ in one of them, the export asks you to name an account. Export each one, or copy `config.json`.
 
 ## Reset Lurkloot
 
 **Reset Lurkloot** erases all of Lurkloot's settings, farming progress and activity history, as if you had just installed it. It stops farming and closes the tabs Lurkloot opened. Your Twitch and Kick accounts stay signed in. Campaigns you removed from **Completed** stay removed.
 
 This cannot be undone. Export your settings first if you might want them back.
+
+The desktop app and the CLI's app have **Reset settings** instead. It puts settings back to their defaults and keeps your progress and history. See [Settings for one account or all](/guide/headless/app#settings-for-one-account-or-all).
 
 ## Export credentials
 

@@ -41,12 +41,10 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "platform": {
-      "twitch": {
-        "rewardFilter": {
-          "subscriptions": "skip"
-        }
+  "accounts": {
+    "twitch": {
+      "rewardFilter": {
+        "subscriptions": "skip"
       }
     }
   }

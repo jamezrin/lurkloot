@@ -41,10 +41,12 @@ The CLI's app (`lurkloot serve`) has the same switch. To set it in [`config.json
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "twitchExtensions": {
-      "alienware": {
-        "enabled": true
+  "accounts": {
+    "twitch": {
+      "twitchExtensions": {
+        "alienware": {
+          "enabled": true
+        }
       }
     }
   }

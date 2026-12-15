@@ -9,10 +9,72 @@ The CLI keeps its settings in `config.json`, in its data folder (`/data` in Dock
 
 ## Changing settings
 
-- **From the web app:** with `lurkloot serve`, change them in Settings, as in the extension. They are saved to `config.json` at once, and comments and layout in the file are kept.
+- **From the web app:** with `lurkloot serve`, change them in Settings, as in the extension. They are saved to `config.json` at once, and your comments in the file are kept, except in [an older file](#an-older-file).
 - **By editing the file:** stop the CLI, edit `config.json`, and start it again. Comments (`//`) and trailing commas are allowed.
 
-Check a hand-edited file with `lurkloot validate-config`. It prints the settings the CLI will use, or names the setting it does not accept.
+Check a hand-edited file with `lurkloot validate-config`. It prints the settings the CLI will use, names a setting it does not accept, and says where one in the wrong place belongs.
+
+## Settings for each account
+
+Your Twitch account and your Kick account each have their own settings, under `accounts`. What applies to every account goes under `settings`. This is a complete `config.json`: it checks campaigns every 5 minutes, keeps one channel on the Twitch Watchlist and does not farm Kick.
+
+```jsonc title="config.json"
+{
+  // For every account
+  "settings": {
+    "pollIntervalMinutes": 5
+  },
+  // For one account each
+  "accounts": {
+    "twitch": {
+      "watchlistChannels": ["somechannel"]
+    },
+    "kick": {
+      "enabled": false
+    }
+  }
+}
+```
+
+`twitch` and `kick` are the accounts' ids, which `lurkloot auth status` lists. Anything you leave out uses its default.
+
+These go under `settings`. Everything else belongs to an account:
+
+- `pollIntervalMinutes` and `offlineRetryLimit`
+- `postClaimHandoff`, `postClaimHandoffIntervalSeconds` and `postClaimHandoffMaxSeconds`
+- `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications` and `criticalFailurePromptEnabled`
+- `watchPauseSchedule`
+- `compatibility`
+
+[All settings](/guide/settings/reference) says what each one does.
+
+## An older file
+
+If your `config.json` is from an older version, you do not need to change it. It has no `accounts`: each platform's settings are under `platform` instead, and the rest apply to both accounts.
+
+```jsonc title="config.json"
+{
+  "settings": {
+    "autoClaim": true,
+    "platform": {
+      "twitch": {
+        "watchlistChannels": ["somechannel"]
+      },
+      "kick": {
+        "enabled": false
+      }
+    }
+  }
+}
+```
+
+The examples in this guide are for a file with `accounts`. To use one in an older file, put what it has in `twitch` or `kick` into the one of the same name under `platform`. Seven settings go straight under `settings` instead: `autoClaim`, `priorityMode`, `preferKnownChannels`, `completedByRewardFilter`, `skipUnfinishableRewards`, `deadlineSafetyMarginMinutes` and `twitchExtensions`.
+
+Lurkloot moves the settings to `accounts` for you the first time you change something of one account in the app, even just starting or stopping its farming. `lurkloot config import` and `lurkloot auth remove` can do it too. Your old file is first copied to `config.json.bak`, or to `config.json.bak-2` if you already have one. The log says where.
+
+If you wrote comments of your own in an older file, they stay, except those next to a setting that moves or has a new name.
+
+An older version of the CLI cannot read a file with `accounts`. To go back to one, stop the CLI and put that copy back as `config.json`. It does not have the changes you made since. If there is no such copy, move `config.json` away, and the older version creates a new one.
 
 ## Runtime storage
 
@@ -40,32 +102,10 @@ Run only one desktop app or CLI at a time against the same data folder. Two runn
 
 ## Differences from the extension
 
-- **Both platforms start switched on.** Turn one off with `"enabled": false` under `platform.twitch` or `platform.kick`.
+- **Both platforms start switched on.** Turn one off with `"enabled": false` in its account.
 - **Extension-only settings are refused,** with an error naming them. These are the tab settings, pause while watching, auto-start, language and diagnostic logs. So you cannot simply paste the extension's settings into `config.json`.
 - **Your sign-in is never in `config.json`.** It is kept separately in the `auth` folder. The one secret the file can hold is an optional [Discord webhook](/guide/settings/discord-notifications), which you can set as the `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable instead.
 - **How much the log shows:** set it with `--log debug|info|warn|error` on the command line, not in the file.
-
-## A minimal example
-
-This is a complete `config.json`: it farms Twitch only and keeps one channel on the Watchlist. Anything you leave out uses its default.
-
-```json title="config.json"
-{
-  "settings": {
-    "platform": {
-      "twitch": {
-        "enabled": true,
-        "watchlistChannels": ["somechannel"]
-      },
-      "kick": {
-        "enabled": false
-      }
-    }
-  }
-}
-```
-
-The setting names match the extension's: see [All settings](/guide/settings/reference) for what each one does.
 
 ## Connection setting
 
