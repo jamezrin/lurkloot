@@ -1015,7 +1015,9 @@ guards its rules:
   tried again with the next report and before the storage closes.
 - Pause all also pauses an account that an earlier Resume all may still switch on, and Resume all
   resumes one that an earlier Pause all may still pause.
-- The memory is empty when it names no account that still exists. Only then does Resume all resume
+- Manually resuming the last remembered account persists its id as `exhaustedBy`. The next Resume all
+  consumes that selection without undoing a later manual pause, even across a restart. Removing that
+  account or starting a new Pause all clears the selection. With no remaining selection, Resume all resumes
   every signed-in account. If it names only accounts that repeat another, it resumes nothing.
 - Whether an account was switched is read from the settings when its message failed, because the save
   may have come first.
