@@ -1,7 +1,7 @@
 package com.jamezrin.lurkloot;
 
 import android.app.Activity;
-import android.app.NotificationManager;
+import android.app.AlertDialog;
 import android.provider.Settings;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -15,8 +15,8 @@ import java.io.*;
 public final class MainActivity extends Activity {
     private WebView web;
     private TextView status;
-    private Button stop;
-    private boolean running;
+    private Button retry;
+    private LinearLayout loading;
     private final ResultReceiver receiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
         @Override protected void onReceiveResult(int code, Bundle endpoint) {
             if (isFinishing() || isDestroyed()) return;
@@ -35,32 +35,26 @@ public final class MainActivity extends Activity {
                 insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
+        loading = new LinearLayout(this);
+        loading.setOrientation(LinearLayout.VERTICAL);
+        loading.setGravity(Gravity.CENTER);
+        int padding = (int) (24 * getResources().getDisplayMetrics().density);
+        loading.setPadding(padding, padding, padding, padding);
         status = new TextView(this);
-        status.setPadding((int) (16 * getResources().getDisplayMetrics().density), 0, 0, 0);
         status.setText("Starting LurkLoot…");
-        status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
-        bar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        stop = new Button(this);
-        stop.setAllCaps(false);
-        stop.setText("Stop");
-        stop.setOnClickListener(v -> {
-            if (!running) {
-                connect();
-                return;
-            }
-            startService(new Intent(this, EngineService.class).setAction("stop"));
-            finish();
-        });
-        bar.addView(stop);
-        layout.addView(bar);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, 0, 0, padding);
+        loading.addView(status);
+        retry = new Button(this);
+        retry.setText("Retry");
+        retry.setVisibility(View.GONE);
+        retry.setOnClickListener(v -> connect());
+        loading.addView(retry);
+        layout.addView(loading, new LinearLayout.LayoutParams(-1, -1));
         web = new WebView(this);
+        web.setVisibility(View.GONE);
         web.setBackgroundColor(0xff0c0c0f);
-        bar.setBackgroundColor(0xff16161a);
-        stop.setBackgroundColor(0xff27272a);
-        stop.setTextColor(0xffeeeeff);
+        layout.setBackgroundColor(0xff0c0c0f);
         layout.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(layout);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
@@ -73,7 +67,7 @@ public final class MainActivity extends Activity {
 
     private void connect() {
         if (isFinishing() || isDestroyed()) return;
-        stop.setEnabled(false);
+        retry.setVisibility(View.GONE);
         status.setText("Starting LurkLoot…");
         try {
             startForegroundService(new Intent(this, EngineService.class).putExtra("client", receiver));
@@ -83,39 +77,29 @@ public final class MainActivity extends Activity {
     }
 
     private void failed(boolean limited) {
-        running = false;
-        status.setOnClickListener(null);
+        loading.setVisibility(View.VISIBLE);
         web.setVisibility(View.GONE);
         web.loadUrl("about:blank");
         status.setText(limited
             ? "Android limited background farming. Retry with LurkLoot open."
             : "Could not connect to the farming engine.");
-        stop.setText("Retry");
-        stop.setEnabled(true);
+        retry.setVisibility(View.VISIBLE);
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        if (running) updateStatus();
-    }
-
-    private void updateStatus() {
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        boolean enabled = manager.areNotificationsEnabled()
-            && manager.getNotificationChannel("engine") != null
-            && manager.getNotificationChannel("engine").getImportance() != NotificationManager.IMPORTANCE_NONE;
-        status.setText(enabled ? "LurkLoot  ·  Service running" : "Enable farming notifications");
-        status.setOnClickListener(enabled ? null : v -> startActivity(
-            new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())));
-        status.setClickable(!enabled);
+    private void confirmStop() {
+        new AlertDialog.Builder(this)
+            .setTitle("Stop LurkLoot?")
+            .setMessage("Farming will stop for all accounts until you reopen the app.")
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton("Stop", (dialog, which) -> {
+                startService(new Intent(this, EngineService.class).setAction("stop"));
+                finish();
+            }).show();
     }
 
     private void showApp(String url, String token) {
-        running = true;
+        loading.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
-        stop.setText("Stop");
-        stop.setEnabled(true);
-        updateStatus();
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -124,7 +108,17 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri target = request.getUrl();
-                if (target.toString().startsWith(url)) return false;
+                // Only an explicit tap in our page may open native controls.
+                String address = target.toString();
+                if (address.equals(url + "android/stop") || address.equals(url + "android/notifications")) {
+                    if (request.isForMainFrame() && request.hasGesture() && url.equals(view.getUrl())) {
+                        if (address.endsWith("/stop")) confirmStop();
+                        else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    }
+                    return true;
+                }
+                if (address.startsWith(url)) return false;
                 if (request.isForMainFrame() && "https".equals(target.getScheme())) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, target));
@@ -139,7 +133,8 @@ public final class MainActivity extends Activity {
         // and no credential in browser history or the server's request logs.
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(getAssets().open("app/index.html")))) {
             String html = String.join("\n", reader.lines().toArray(String[]::new));
-            String init = "<script>sessionStorage.setItem('lurkloot.app.serveToken','" + token
+            String init = "<meta name=\"lurkloot-android\" content=\"Stop LurkLoot\">"
+                + "<script>sessionStorage.setItem('lurkloot.app.serveToken','" + token
                 + "');document.currentScript.remove()</script>"
                 + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; "
                 + "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; "

@@ -13,8 +13,60 @@ body,
   margin: 0;
 }
 
-/* A narrow viewport cannot fit the expanded navigation beside the queue.
-   Keep the icon rail's space and open labels over the content instead. */
+[data-android-controls] a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 0.5rem;
+  min-height: 44px;
+  color: inherit;
+  font-size: 0.875rem;
+}
+
+[data-sidebar="collapsed"] [data-android-controls] a {
+  justify-content: center;
+}
+
+[data-sidebar="collapsed"] [data-android-controls] span {
+  display: none;
+}
+
+[data-phone-nav] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 52px;
+  flex: none;
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 1px solid var(--surface-edge);
+}
+
+[data-phone-nav] button {
+  display: flex;
+  min-width: 0;
+  min-height: 62px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+[data-phone-nav] button[aria-current] {
+  color: var(--accent);
+  font-weight: 700;
+  opacity: 1;
+  box-shadow: inset 0 2px var(--accent);
+}
+
+[data-phone-nav] span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 600px) {
   [data-sidebar-backdrop] {
     position: absolute;
@@ -28,11 +80,7 @@ body,
     inset-block: 0;
     inset-inline-start: 0;
     z-index: 20;
-    max-width: 85%;
-  }
-
-  #window-sidebar[data-sidebar="expanded"] + div {
-    margin-inline-start: 60px;
+    width: min(290px, 85%);
   }
 
   #window-sidebar button {

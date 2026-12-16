@@ -8,7 +8,7 @@ import { useCombinedDropsViewport } from "./combinedDrops";
 import { FrameContent, type FrameProps, FrameRoot } from "./frame";
 import { cn } from "./primitives";
 import type { PopupHostSettingsGroup } from "./hostSettings";
-import { type PopupHostView, WorkspaceRail } from "./shell";
+import { PhoneNavigation, type PopupHostView, WorkspaceRail } from "./shell";
 import { StatusStrip } from "./statusStrip";
 import { useSidebarCollapsed, WindowHeader } from "./windowShell";
 
@@ -32,6 +32,7 @@ export interface PopupWindowFrame {
   combineDropViews?: boolean;
   // The host styles a temporary drawer instead of saving the sidebar width.
   drawer?: boolean;
+  sidebarFooter?: React.ReactNode;
   // Without a saved choice or host default, follow the viewport.
   initialSidebar?: "expanded" | "collapsed";
   // The host's accounts. With them the top of the sidebar has the account
@@ -157,7 +158,7 @@ export function WindowFrame({
   const { accounts } = windowFrame;
   const contentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
   return (
-    <FrameRoot {...root} kind="window" className={WINDOW_FRAME_CLASS}>
+    <FrameRoot {...root} kind="window" className={cn(WINDOW_FRAME_CLASS, drawer && "flex-col")}>
       {drawer && open ? (
         <button
           type="button"
@@ -166,48 +167,55 @@ export function WindowFrame({
           onClick={close}
         />
       ) : null}
-      <WorkspaceRail
-        {...rail}
-        onViewChange={(view) => {
-          close();
-          rail.onViewChange(view);
-        }}
-        sidebar={{ collapsed, onToggleCollapsed: drawer ? () => setOpen(!open) : toggleSaved }}
-        // The account switcher opens the accounts' view, so it needs no entry of
-        // its own.
-        hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
-        hostView={hostView}
-        onHostViewChange={(id) => {
-          close();
-          onHostViewChange(id);
-        }}
-        combineDropViews={combineDropViews}
-        platformSwitch={platformSwitch}
-        account={
-          accounts ? (
-            <AccountSwitcher
-              entries={accounts.entries}
-              selected={accounts.selected}
-              collapsed={collapsed}
-              pageOpen={hostView === accounts.view}
-              onSelect={(id) => {
-                close();
-                if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
-              }}
-              onAdd={() => {
-                close();
-                onHostViewChange(accounts.view);
-                accounts.onAdd();
-              }}
-              onManage={() => {
-                close();
-                onHostViewChange(accounts.view);
-              }}
-            />
-          ) : undefined
-        }
-      />
+      {!drawer || open ? (
+        <WorkspaceRail
+          {...rail}
+          onViewChange={(view) => {
+            close();
+            rail.onViewChange(view);
+          }}
+          sidebar={{
+            collapsed,
+            footer: windowFrame.sidebarFooter,
+            onToggleCollapsed: drawer ? () => setOpen(!open) : toggleSaved,
+          }}
+          // The account switcher opens the accounts' view, so it needs no entry of
+          // its own.
+          hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
+          hostView={hostView}
+          onHostViewChange={(id) => {
+            close();
+            onHostViewChange(id);
+          }}
+          combineDropViews={combineDropViews}
+          platformSwitch={platformSwitch}
+          account={
+            accounts ? (
+              <AccountSwitcher
+                entries={accounts.entries}
+                selected={accounts.selected}
+                collapsed={collapsed}
+                pageOpen={hostView === accounts.view}
+                onSelect={(id) => {
+                  close();
+                  if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
+                }}
+                onAdd={() => {
+                  close();
+                  onHostViewChange(accounts.view);
+                  accounts.onAdd();
+                }}
+                onManage={() => {
+                  close();
+                  onHostViewChange(accounts.view);
+                }}
+              />
+            ) : undefined
+          }
+        />
+      ) : null}
       <FrameContent
+        inert={drawer && open}
         header={
           <WindowHeader>
             <StatusStrip {...status} inHeader />
@@ -227,6 +235,14 @@ export function WindowFrame({
       >
         {children}
       </FrameContent>
+      {drawer ? (
+        <PhoneNavigation
+          current={hostView ? undefined : rail.view}
+          onViewChange={rail.onViewChange}
+          open={open}
+          openMenu={() => setOpen(true)}
+        />
+      ) : null}
     </FrameRoot>
   );
 }

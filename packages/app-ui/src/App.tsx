@@ -1,6 +1,6 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { UserRound, X } from "lucide-react";
+import { Bell, Power, UserRound, X } from "lucide-react";
 import {
   accountEntry,
   openHttpsLink,
@@ -289,6 +289,9 @@ export function App({
     return () => query.removeEventListener?.("change", update);
   }, []);
 
+  const androidStop = document.querySelector<HTMLMetaElement>(
+    'meta[name="lurkloot-android"]',
+  )?.content;
   const windowFrame = useMemo<PopupWindowFrame>(
     () => ({
       hostViews: [
@@ -339,6 +342,18 @@ export function App({
       },
       combineDropViews: true,
       drawer,
+      sidebarFooter: androidStop ? (
+        <div data-android-controls>
+          <a href="/android/notifications" aria-label={t("settingsGroupNotifications")}>
+            <Bell size={18} />
+            <span>{t("settingsGroupNotifications")}</span>
+          </a>
+          <a href="/android/stop" aria-label={androidStop}>
+            <Power size={18} />
+            <span>{androidStop}</span>
+          </a>
+        </div>
+      ) : undefined,
       initialSidebar,
       ...(signIn?.available
         ? {
@@ -361,6 +376,8 @@ export function App({
       asked,
       client,
       drawer,
+      androidStop,
+      t,
       initialSidebar,
       onAskedShown,
       onReload,

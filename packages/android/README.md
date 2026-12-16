@@ -59,8 +59,8 @@ upgrades. This is a test key with a public password. Use these builds only for t
 
 ## Background controls
 
-Open LurkLoot and allow notifications. If notifications are disabled, tap
-**Enable farming notifications** in the top bar to open Android settings.
+Open LurkLoot and allow notifications. To change permission later, open the
+bottom menu and tap **Notifications**.
 Expand the farming notification for controls. Tap the notification to return
 to the app. Leaving the app keeps the service running.
 
@@ -69,11 +69,12 @@ to the app. Leaving the app keeps the service running.
   Status refreshes every 15 seconds while Android lets the process run.
 - **Pause all** uses the CLI's account switches. **Resume all** restores
   the accounts paused together, or starts signed-in accounts when no selection
-  is saved. Pausing keeps the service running and uses background time.
-- **Stop** ends the service. Reopen the app to start it again. Android may
-  let you swipe the notification away, which leaves the service running.
+  is saved. Pausing keeps the service running.
+- **Stop** in the notification ends the service. You can also choose
+  **Stop LurkLoot** in the menu and confirm. Reopen the app to start it
+  again. Swiping the notification away leaves the service running.
 - If Android stops background work, open LurkLoot and tap **Retry** when
-  available. Android's time limit still applies.
+  available.
 
 ## Screen-off test
 
@@ -91,16 +92,21 @@ to the app. Leaving the app keeps the service running.
 5. Use **Stop** in the notification or app to end the session. Reopen to start
    again. Settings persist. Uninstalling clears the local CLI store.
 
-The foreground service uses [dataSync](https://developer.android.com/develop/background-work/services/fgs/timeout).
-On Android 15+ its background allowance is six hours per 24 hours, reset when
-the app returns to the foreground. Android can also suspend networking in
+For a longer test, leave the phone unplugged and locked for more than six
+hours. Check the Activity timeline and Twitch inventory after unlocking.
+
+The sideloaded Alpha declares a [specialUse foreground service](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use)
+for continuous, user-started watch sessions. The [six-hour data sync limit](https://developer.android.com/develop/background-work/services/fgs/timeout)
+does not apply to this type. Google Play would review the declared use case
+before distribution. Android can still suspend network access during
 [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby).
-There is no wake lock, boot receiver or automatic restart. This experiment
-cannot establish uninterrupted 24/7 operation.
+There is no wake lock, boot receiver or automatic restart. Uninterrupted
+operation is not guaranteed.
 
 ## Phone layout
 
-On narrow screens the sidebar opens over the page. Select a destination or
+On narrow screens the bottom bar opens Queue, Games, Watchlist and Settings.
+The menu opens accounts, Completed, Activity and service controls. Pick a page or
 tap outside the menu to close it. Your desktop sidebar preference stays intact.
 
 <img src="screenshots/drawer.png" width="300" alt="Navigation drawer over the queue" />

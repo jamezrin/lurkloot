@@ -1445,7 +1445,8 @@ each library, checks that `serve` on one library starts with the other's folder 
 [packages/android](../packages/android/README.md) embeds the CLI in a dedicated
 Android foreground service process. A JNI thread runs Node once per process.
 The activity owns the WebView, so leaving the UI does not end the farming loop.
-Stop and the Android dataSync timeout request the CLI's SIGTERM shutdown.
+The service declares specialUse for continuous, user-started watch sessions.
+The manifest describes that use. Stop requests the CLI's SIGTERM shutdown.
 Only the engine process exits. There is no automatic restart.
 
 The service copies the bundled CLI and app UI to private storage. The CLI owns
@@ -1454,7 +1455,11 @@ all accounts, configuration, platform access and farming state. It serves only
 adds the token to the ready message in a private file, removed as soon as the
 service reads it. A ResultReceiver hands the endpoint to the activity. The
 packaged index initializes sessionStorage before the UI starts. External HTTPS
-navigation goes to the system browser. The smoke test checks the built UI,
+navigation goes to the system browser. The Android shell marks its packaged
+index so the menu can offer notification settings and a stop confirmation.
+The WebView intercepts only the two exact local control links after a main-frame
+user gesture on the local page. No JavaScript bridge is exposed.
+The smoke test checks the built UI,
 access guard and graceful shutdown without using real accounts.
 
 The signed Alpha has a separate application ID from local debug builds.
@@ -1471,7 +1476,7 @@ stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
-On phone-sized screens the app UI opts into a temporary navigation drawer.
+On phone-sized screens the app UI uses bottom tabs and a temporary navigation drawer.
 It leaves the desktop sidebar preference untouched. The extension does not
 opt in.
 

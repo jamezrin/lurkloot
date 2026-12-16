@@ -213,16 +213,42 @@ describe("app over the control plane", () => {
       removeEventListener: vi.fn(),
     }));
     const { container } = await mountApp(fixtureClient());
-    const toggle = () => container.querySelector("[data-sidebar-toggle]");
+    const toggle = () => container.querySelector("[data-phone-menu]");
+    expect(container.querySelector("#window-sidebar")).toBeNull();
+    expect(container.querySelectorAll("[data-phone-nav] button")).toHaveLength(5);
+    expect(container.querySelector("[data-android-controls]")).toBeNull();
+    await click(container.querySelector('[data-phone-nav] [data-view="games"]'));
+    expect(
+      container.querySelector('[data-phone-nav] [data-view="games"]')?.getAttribute("aria-current"),
+    ).toBe("page");
     const backdrop = () => container.querySelector("[data-sidebar-backdrop]");
     await click(toggle());
     expect(backdrop()).not.toBeNull();
     await click(backdrop());
     expect(backdrop()).toBeNull();
     await click(toggle());
-    await click(container.querySelector('button[data-view="settings"]'));
+    await click(container.querySelector('#window-sidebar button[data-view="settings"]'));
+    expect(container.querySelector("#window-sidebar")).toBeNull();
     expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
     expect(backdrop()).toBeNull();
+  });
+
+  it("offers native service controls only in the Android shell", async () => {
+    const marker = document.createElement("meta");
+    marker.name = "lurkloot-android";
+    marker.content = "Stop LurkLoot";
+    document.head.append(marker);
+    try {
+      const { container } = await mountApp(fixtureClient());
+      expect(
+        container.querySelector('[data-android-controls] a[href="/android/stop"]')?.textContent,
+      ).toBe("Stop LurkLoot");
+      expect(
+        container.querySelector('[data-android-controls] a[href="/android/notifications"]'),
+      ).not.toBeNull();
+    } finally {
+      marker.remove();
+    }
   });
 
   it("starts expanded on desktop and restores the chosen theme and sidebar after relaunch", async () => {

@@ -12,6 +12,7 @@ import {
   Heart,
   ListChecks,
   Maximize2,
+  Menu,
   Package,
   Settings as SettingsIcon,
   Sparkles,
@@ -123,12 +124,57 @@ const PLATFORM_COLUMNS: Record<RailMode, string> = {
 export interface RailSidebar {
   collapsed: boolean;
   onToggleCollapsed(): void;
+  footer?: React.ReactNode;
 }
 
 const FOOTER_ITEMS: NavItem[] = [
   { view: "activity", labelKey: "navActivity", icon: Clock3 },
   { view: "settings", labelKey: "navSettings", icon: SettingsIcon },
 ];
+
+const PHONE_ITEMS = [...DROPS_ITEMS, ...OTHER_ITEMS, ...FOOTER_ITEMS].filter(
+  ({ view }) => view === "queue" || view === "games" || view === "watchlist" || view === "settings",
+);
+
+export function PhoneNavigation({
+  current,
+  onViewChange,
+  openMenu,
+  open,
+}: {
+  current?: PopupView;
+  onViewChange(view: PopupView): void;
+  openMenu(): void;
+  open: boolean;
+}) {
+  const t = useT();
+  return (
+    <nav data-phone-nav data-tour="rail" aria-label={t("navWorkspace")} inert={open}>
+      {PHONE_ITEMS.map(({ view, labelKey, icon: Icon }) => (
+        <button
+          key={view}
+          type="button"
+          data-view={view}
+          aria-current={current === view ? "page" : undefined}
+          onClick={() => onViewChange(view)}
+        >
+          <Icon size={21} />
+          <span>{t(labelKey)}</span>
+        </button>
+      ))}
+      <button
+        type="button"
+        data-phone-menu
+        aria-expanded={open}
+        aria-label={t("navSidebarExpand")}
+        aria-controls={open ? "window-sidebar" : undefined}
+        onClick={openMenu}
+      >
+        <Menu size={23} />
+      </button>
+    </nav>
+  );
+}
 
 /** A destination a host adds to the rail, after Activity and Settings: the
  * CLI app's Accounts, for one. The host renders it inside the frame, so it can
@@ -442,6 +488,7 @@ export function WorkspaceRail({
             data-sidebar-foot
             className="-mx-2 shrink-0 border-t border-[var(--rail-edge)] px-2 py-2"
           >
+            {sidebar.footer}
             <SidebarToggle sidebar={sidebar} />
           </div>
         ) : null}
