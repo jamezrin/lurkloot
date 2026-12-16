@@ -395,7 +395,7 @@ export function createTickRun<S extends EngineSettings>(
           snapshot,
           previous: currentState.sessions[first],
           previousBackoff: currentState.campaignSearchBackoffs?.[first],
-          previousCampaigns: rememberedClaims(currentState, first),
+          previousCampaigns: rememberedClaims(currentState, first, settings),
           settings,
           signal,
         });

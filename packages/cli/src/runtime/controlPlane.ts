@@ -497,10 +497,18 @@ function messageFieldError(
         ? undefined
         : "updateIdleWatchlist needs a string channel and action add or remove";
     case "removeCompletedCampaigns":
-      return Array.isArray(value.campaignIds)
-        && value.campaignIds.every((id) => typeof id === "string")
+      if (
+        !Array.isArray(value.campaignIds)
+        || !value.campaignIds.every((id) => typeof id === "string")
+      )
+        return "removeCompletedCampaigns needs campaignIds, a list of strings";
+      return value.owners === undefined
+        || (typeof value.owners === "object"
+          && value.owners !== null
+          && !Array.isArray(value.owners)
+          && Object.values(value.owners).every((owner) => typeof owner === "string"))
         ? undefined
-        : "removeCompletedCampaigns needs campaignIds, a list of strings";
+        : "removeCompletedCampaigns owners must map campaign ids to account ids";
     case "getActivity": {
       if (value.category !== "activity" && value.category !== "diagnostic")
         return "getActivity needs category activity or diagnostic";

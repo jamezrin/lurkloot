@@ -41,10 +41,15 @@ function hasHistory(campaign: DropCampaign): boolean {
   return isCampaignFinished(campaign) || campaign.rewards.some(isRewardObtained);
 }
 
-// The campaigns of `previous` that `next` no longer stores and that are worth
-// keeping, by platform. A commit works them out once, for the settings read and
-// the history both. A platform whose list is the same array has none, which
-// skips most commits: they leave the lists alone.
+// The campaigns of `previous` that `next` no longer stores for the same account
+// and that are worth keeping, by platform. A commit works them out once, for
+// the settings read and the history both. A platform whose list is the same
+// array has none, which skips most commits: they leave the lists alone.
+//
+// When the list changes hands (another account's refresh replaces it), every
+// campaign worth keeping leaves, even one the new list has too: the new list
+// holds the new account's rewards for it, not the old one's. A refresh of the
+// same account's list lets go only of the campaigns it no longer has.
 export type CampaignsLeaving = Partial<Record<Platform, DropCampaign[]>>;
 
 export function campaignsLeaving(previous: SchedulerState, next: SchedulerState): CampaignsLeaving {
@@ -53,8 +58,13 @@ export function campaignsLeaving(previous: SchedulerState, next: SchedulerState)
     const before = previous.campaigns[platform];
     const after = next.campaigns[platform];
     if (before === after || !Array.isArray(after) || !before?.length) continue;
+    const from = previousOwner(previous, platform);
+    const to = listOwner(previous, next, platform);
+    const handedOver = from !== undefined && to !== undefined && from !== to;
     const present = new Set(after.map(({ id }) => id));
-    const left = before.filter((campaign) => !present.has(campaign.id) && hasHistory(campaign));
+    const left = before.filter(
+      (campaign) => (handedOver || !present.has(campaign.id)) && hasHistory(campaign),
+    );
     if (left.length > 0) leaving[platform] = left;
   }
   return leaving;
@@ -102,23 +112,37 @@ function sameCampaigns(left: readonly DropCampaign[], right: readonly DropCampai
   return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
 
-// `state` with campaignAccounts naming whose campaigns each platform stores.
-// The owner changes only with the list: a check that finds another account
-// signed in leaves the list, and its owner, as they are until a refresh
-// replaces it. With none recorded yet, it is the account auth health carries,
-// now or before this commit.
+// Whose the replaced list was: what campaigns leaving it are kept under.
+function previousOwner(previous: SchedulerState, platform: Platform): string | undefined {
+  return previous.campaignAccounts?.[platform] ?? previous.authHealth[platform]?.accountId;
+}
+
+// Whose campaigns `state` stores once committed. The owner changes only with
+// the list: a check that finds another account signed in leaves the list, and
+// its owner, as they are until a refresh replaces it. With none recorded yet,
+// it is the account auth health carries, now or before this commit.
+function listOwner(
+  previous: SchedulerState,
+  state: SchedulerState,
+  platform: Platform,
+): string | undefined {
+  const recorded = state.campaignAccounts?.[platform];
+  const current = state.authHealth[platform]?.accountId;
+  if (!recorded) return current ?? previous.authHealth[platform]?.accountId;
+  return current
+    && current !== recorded
+    && !sameCampaigns(previous.campaigns[platform] ?? [], state.campaigns[platform] ?? [])
+    ? current
+    : recorded;
+}
+
+// `state` with campaignAccounts naming whose campaigns each platform stores
+// (listOwner).
 function withCampaignAccounts(previous: SchedulerState, state: SchedulerState): SchedulerState {
   let accounts = state.campaignAccounts;
   for (const platform of PLATFORMS) {
     const recorded = accounts?.[platform];
-    const current = state.authHealth[platform]?.accountId;
-    const accountId = !recorded
-      ? (current ?? previous.authHealth[platform]?.accountId)
-      : current
-          && current !== recorded
-          && !sameCampaigns(previous.campaigns[platform] ?? [], state.campaigns[platform] ?? [])
-        ? current
-        : recorded;
+    const accountId = listOwner(previous, state, platform);
     if (accountId && recorded !== accountId) accounts = { ...accounts, [platform]: accountId };
   }
   return accounts === state.campaignAccounts ? state : { ...state, campaignAccounts: accounts };
@@ -155,10 +179,9 @@ export function recordCampaignHistory(
       (entry) => !(present.has(entry.campaign.id) && isHistoryOf(entry, owner)),
     );
     if (left.length === 0 && kept.length === stored.length) continue;
-    // Whose the replaced list was: kept under that account, before the new
-    // list's owner is recorded.
-    const accountId =
-      previous.campaignAccounts?.[platform] ?? previous.authHealth[platform]?.accountId;
+    // Kept under the replaced list's account, before the new list's owner is
+    // recorded.
+    const accountId = previousOwner(previous, platform);
     const leftIds = new Set(left.map(({ id }) => id));
     let entries = [
       ...kept.filter((entry) => !(leftIds.has(entry.campaign.id) && isHistoryOf(entry, accountId))),

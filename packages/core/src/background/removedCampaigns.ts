@@ -19,6 +19,7 @@ export function createRemovedCampaigns<S extends EngineSettings>(
   async function removeCompletedCampaigns({
     platform,
     campaignIds,
+    owners,
   }: Extract<CoreRuntimeMessage, { type: "removeCompletedCampaigns" }>): Promise<
     RuntimeSnapshot<S>
   > {
@@ -26,9 +27,10 @@ export function createRemovedCampaigns<S extends EngineSettings>(
     const [settings] = await readSettingsAndState();
     const result = await commitState([platform], undefined, (latest) =>
       removeCampaigns(
-        removeCampaignsFinishedByChoices(latest, platform, campaignIds, settings),
+        removeCampaignsFinishedByChoices(latest, platform, campaignIds, settings, owners),
         platform,
         campaignIds,
+        owners,
       ),
     );
     if (result.status === "accepted") {

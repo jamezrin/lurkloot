@@ -163,7 +163,7 @@ export function createDiscovery<S extends EngineSettings>(
               (campaigns) =>
                 reconcileRefreshedCampaigns(
                   campaigns,
-                  rememberedClaims(state, platform),
+                  rememberedClaims(state, platform, settings),
                   settings.platform[platform].subscribedRewardMarks ?? [],
                 ),
               tickAdapter?.onRankedPrefix
@@ -341,7 +341,7 @@ export function createDiscovery<S extends EngineSettings>(
     const result = await select({
       snapshot: input.snapshot,
       previous: input.state.sessions[input.platform],
-      previousCampaigns: rememberedClaims(input.state, input.platform),
+      previousCampaigns: rememberedClaims(input.state, input.platform, input.settings),
       settings: input.settings,
       signal: input.signal,
       previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],

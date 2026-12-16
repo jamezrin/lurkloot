@@ -12,9 +12,8 @@ import type {
   CompatibilityResolution,
   ResolvedCompatibility,
 } from "@lurkloot/shared/compatibility";
-import { removalsOf } from "@lurkloot/shared/campaignFilters";
+import { removalsOf, shownAccountId } from "@lurkloot/shared/campaignFilters";
 import { isCodeReward, isWatchReward } from "@lurkloot/shared/rewards";
-import { shownAccountId } from "../core/removedCampaigns";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { withActivityDiagnostics } from "../core/activityDiagnostics";
 import {

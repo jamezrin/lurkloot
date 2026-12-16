@@ -10,7 +10,9 @@ import type {
   DropCampaign,
   DropReward,
   EngineSettings,
+  Platform,
   PlatformSettings,
+  SchedulerState,
 } from "./models";
 import {
   campaignHasSubscriptionRewards,
@@ -71,14 +73,75 @@ export function appliesToAccount(
   return owner === undefined || accountId === undefined || owner === accountId;
 }
 
+// A removal record made on one account keeps the account in its id, as
+// "<account>\n<campaign>". An older build keys records by id alone, so it keeps
+// such a record as one it cannot match, rather than merging it with the
+// campaign's other records into one for every account: going back to it and
+// forward again loses neither the account nor the claims. A record without an
+// account has the campaign id alone. Neither id has a line break.
+const RECORD_ACCOUNT_SEPARATOR = "\n";
+
+export function removalRecordId(campaignId: string, accountId: string | undefined): string {
+  return accountId ? `${accountId}${RECORD_ACCOUNT_SEPARATOR}${campaignId}` : campaignId;
+}
+
+// The campaign a removal record keeps out.
+export function removedCampaignId({ id }: { id: string }): string {
+  const at = id.indexOf(RECORD_ACCOUNT_SEPARATOR);
+  return at === -1 ? id : id.slice(at + RECORD_ACCOUNT_SEPARATOR.length);
+}
+
+// The account a removal record was made on; none for one that applies to every
+// account.
+export function removedAccountId({ id }: { id: string }): string | undefined {
+  const at = id.indexOf(RECORD_ACCOUNT_SEPARATOR);
+  return at > 0 ? id.slice(0, at) : undefined;
+}
+
 // The removal records that apply to an account (appliesToAccount).
-export function removalsOf<T extends { accountId?: string }>(
+export function removalsOf<T extends { id: string }>(
   records: readonly T[] | undefined,
   accountId: string | undefined,
 ): readonly T[] | undefined {
   if (!records?.length) return records;
-  const applying = records.filter((record) => appliesToAccount(record.accountId, accountId));
+  const applying = records.filter((record) =>
+    appliesToAccount(removedAccountId(record), accountId),
+  );
   return applying.length === records.length ? records : applying;
+}
+
+// The signed-in account, else (a lost sign-in, a sign-out) the one whose
+// campaigns were stored last: the account the popup shows kept campaigns for.
+export function shownAccountId(
+  state: Pick<SchedulerState, "authHealth" | "campaignAccounts">,
+  platform: Platform,
+): string | undefined {
+  return state.authHealth[platform]?.accountId ?? state.campaignAccounts?.[platform];
+}
+
+// The account whose list is stored. It differs from the signed-in one only
+// while a check has found another account signed in and no refresh has
+// replaced the list yet.
+export function storedAccountId(
+  state: Pick<SchedulerState, "authHealth" | "campaignAccounts">,
+  platform: Platform,
+): string | undefined {
+  return state.campaignAccounts?.[platform] ?? state.authHealth[platform]?.accountId;
+}
+
+// The account a campaign listed in Completed belongs to, which a removal is
+// recorded for: the stored list's owner for a stored campaign, else the shown
+// account, whose kept campaigns Completed adds (campaignsWithHistory). The
+// popup sends it with a removal, and the engine records one only while it
+// still holds, so both agree on whose campaign goes.
+export function completedCampaignOwner(
+  state: Pick<SchedulerState, "authHealth" | "campaignAccounts" | "campaigns">,
+  platform: Platform,
+  campaignId: string,
+): string | undefined {
+  return state.campaigns[platform].some(({ id }) => id === campaignId)
+    ? storedAccountId(state, platform)
+    : shownAccountId(state, platform);
 }
 
 // A stored campaign the user removed from Completed that the popup leaves out:
@@ -90,7 +153,7 @@ export function isRemovedFromCompleted(
   removed: readonly { id: string }[] | undefined,
   settings: EngineSettings,
 ): boolean {
-  if (!removed?.some(({ id }) => id === campaign.id)) return false;
+  if (!removed?.some((record) => removedCampaignId(record) === campaign.id)) return false;
   const section = campaignSection(campaign, settings);
   return section === "completed" || section === "expired";
 }

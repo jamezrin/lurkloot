@@ -606,7 +606,7 @@ export function createClaimService<S extends EngineSettings>(
           operation.signal.throwIfAborted();
           const campaigns = (claimCampaigns = reconcileRefreshedCampaigns(
             refreshed,
-            rememberedClaims(state, platform),
+            rememberedClaims(state, platform, settings),
             settings.platform[platform].subscribedRewardMarks ?? [],
           ));
           const claimResult = await claimReadyRewards(

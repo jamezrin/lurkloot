@@ -42,6 +42,7 @@ import {
   campaignPassesFarmingEligibility,
   hasCampaignEnded,
   removalsOf,
+  shownAccountId,
 } from "@lurkloot/shared/campaignFilters";
 import { isCampaignUnlinked } from "@lurkloot/shared/unlinkedCampaigns";
 import {
@@ -73,12 +74,7 @@ import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "./fetchError";
 import { UnusableWatchTabError } from "./watchTabError";
 import { applyPlatformAuthHealth } from "./authHealth";
-import {
-  rememberedClaims,
-  shownAccountId,
-  withoutRemovedCampaigns,
-  type ClaimHistory,
-} from "./removedCampaigns";
+import { rememberedClaims, withoutRemovedCampaigns, type ClaimHistory } from "./removedCampaigns";
 import type { CriticalHealthObservation } from "./criticalHealth";
 import {
   holdManagedTabBreaker,
@@ -1920,7 +1916,7 @@ export async function* decidePlatformTick(
       committedDiscovery.discarded === true && !committedDiscovery.complete;
     let campaigns = reconcileRefreshedCampaigns(
       committedDiscovery.campaigns,
-      rememberedClaims(state, platform),
+      rememberedClaims(state, platform, settings),
       settings.platform[platform].subscribedRewardMarks ?? [],
     );
     const discoveryFailed = !committedDiscovery.complete;

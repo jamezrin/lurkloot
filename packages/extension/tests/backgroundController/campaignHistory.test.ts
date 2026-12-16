@@ -185,11 +185,7 @@ describe("campaign history", () => {
 
     expect(env.state.campaignHistory).toBeUndefined();
     expect(env.state.removedCampaigns?.twitch).toEqual([
-      {
-        id: "done",
-        accountId: "account-1",
-        claimed: [{ id: "done-reward", claimKey: "user#done" }],
-      },
+      { id: "account-1\ndone", claimed: [{ id: "done-reward", claimKey: "user#done" }] },
     ]);
     expect(allDiagnostics(env).map(({ message }) => message)).toContain(
       "Removed 1 campaign from Completed",
@@ -222,7 +218,7 @@ describe("campaign history", () => {
     });
     expect(ids(env)).toEqual([]);
     expect(env.state.removedCampaigns?.twitch).toEqual([
-      expect.objectContaining({ id: "x", accountId: "account-2" }),
+      expect.objectContaining({ id: "account-2\nx" }),
     ]);
     // Account 1's kept copy stays.
     expect(env.state.campaignHistory?.twitch).toEqual([
@@ -434,10 +430,22 @@ describe("campaign history records", () => {
       true,
     );
 
+    // Account 2's list replaces account 1's: account 1's earned campaigns are
+    // kept, "other" too, though account 2's list has it with its own rewards.
     expect(refreshed.campaignHistory?.twitch).toEqual([
       { campaign: expect.objectContaining({ id: "done" }), accountId: "account-1" },
+      { campaign: expect.objectContaining({ id: "other" }), accountId: "account-1" },
     ]);
     expect(refreshed.campaignAccounts).toEqual({ twitch: "account-2" });
+
+    // A refresh of account 2's own list that still has "other" keeps nothing
+    // more, and leaves account 1's copy.
+    const again = recordCampaignHistory(
+      refreshed,
+      { ...refreshed, campaigns: { twitch: [finished("other")], kick: [] } },
+      true,
+    );
+    expect(again.campaignHistory).toEqual(refreshed.campaignHistory);
   });
 
   it("keeps nothing, and deletes what was kept, when keeping is off", () => {

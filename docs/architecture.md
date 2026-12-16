@@ -381,18 +381,27 @@ and never take the commit lock or call `saveState` themselves.
   id of each campaign the user deleted with `removeCompletedCampaigns`. The platform may report
   such a campaign again, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
   every state it commits: no writer can store one again while it is finished or expired, in the
-  stored campaigns or in the campaign history. A record names the account it was made on (the
-  signed-in one, else the stored list's owner) and drops only that account's campaigns: the stored
+  stored campaigns or in the campaign history. A record is for the account the campaign belonged to
+  where Completed listed it (`completedCampaignOwner` in `campaignFilters.ts`): the stored list's
+  owner for a stored campaign, else the shown account for a kept one. The popup sends that owner
+  with each id (`owners`), and the engine records a removal only while it still holds, so a list
+  that changed hands since is left alone. A record drops only that account's campaigns: the stored
   ones while the list is that account's (`state.campaignAccounts`), and the kept ones kept under it.
   One without an account (made before records were per account, or while none was known) applies to
   every account, and while no account is known every record applies (`appliesToAccount` and
-  `removalsOf` in `campaignFilters.ts`). The popup hides, and the scheduler's inventory diagnostic and
-  the no-drops-left notification count, only the shown account's records.
+  `removalsOf`). The popup hides each listed campaign, and the scheduler's inventory diagnostic and
+  the no-drops-left notification count, by its own account's records. The account is part of the
+  record's id, `"<account>\n<campaign>"` (`removalRecordId`): a build before per-account records keys
+  records by id alone, so it keeps such a record as one it cannot match rather than merging it into
+  one record for every account. A downgrade then shows those campaigns again, and going forward
+  again restores each account's records and claims.
   A removal accepts the id of a campaign kept for that account as well as a stored one. One that has
   a reward to earn again is stored, shown in the Queue and farmed, and is dropped once it is over. A
-  record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`
-  with those of the kept campaigns, both only the signed-in account's, because Twitch can stop reporting a claim and the campaign would
-  then read as unfinished. The key
+  record keeps the claims of every campaign it drops, chosen by the same test that drops them and
+  told apart by claim key, so a record without an account keeps each account's claim. With those of
+  the kept campaigns, `rememberedClaims` hands them to `reconcileRefreshedCampaigns`, only the
+  signed-in account's and the kept ones only while `keepFinishedCampaigns` is on, because Twitch can
+  stop reporting a claim and the campaign would then read as unfinished. The key
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
@@ -407,7 +416,9 @@ and never take the commit lock or call `saveState` themselves.
   signed in before a refresh replaces the list. Entries are matched by account and campaign id, so
   another account listing the same campaign, or later dropping it, leaves the first account's entry
   alone; one stored again under the same account (or one kept without an account) is taken out, so
-  an account never has a campaign in both. Which campaigns leave is worked out once per commit
+  an account never has a campaign in both. When another account's refresh replaces the list, every
+  campaign worth keeping leaves it, even one the new list has too: that copy holds the new account's
+  rewards, not the old one's. Which campaigns leave is worked out once per commit
   (`campaignsLeaving`) and reused by the settings check and the recording, and a platform whose list
   is the same array skips it. Past 100 per platform the ones last earned from
   longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
