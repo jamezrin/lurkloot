@@ -441,7 +441,13 @@ and never take the commit lock or call `saveState` themselves.
   first await and so cannot wait for a hook. The Twitch Extensions lane (#594) moves onto hooks
   next; #594 replaces the extension host's `storage.onChanged` diffing, and
   its Twitch-cookie `forgetCompletion` wrapper, with a hook on its settings and Twitch state
-  changes.
+  changes. Playback clock updates and fresh manual-watch renewals leave the provider
+  host alone when authority and target are unchanged. Renewals after expiry, ticks
+  and heartbeat results still reconcile (`twitchExtensionCommitHook.test.ts`).
+- **Playback control reads** use the optional `StoragePort.loadPlaybackSession` to
+  read only status and tab id under the extension storage lock. A cold read still
+  migrates state. A warm read never exposes a cache reference or clones the campaigns
+  (`storageCache.test.ts`). Other hosts fall back to `loadState`.
 - **Manual watch (#596)** is a pure query, `recentManualWatch` / `hasRecentManualWatch` /
   `pausedForManualWatch` in `core/manualWatch.ts`, that the scheduler, the claim jobs, channel
   points and the Twitch Extensions host read; only the manual-watch service writes the records.

@@ -1005,6 +1005,24 @@ describe("background controller", () => {
     );
   });
 
+  it("checks playback ownership without loading full state when the host projects sessions", async () => {
+    const env = harness(farming(DEFAULT_SETTINGS));
+    const ports = hostPortsFromMocks(env.deps);
+    ports.storage.loadPlaybackSession = vi.fn(async () => ({
+      status: "watching" as const,
+      tabId: 42,
+    }));
+    const controller = createBackgroundController(ports);
+    env.deps.loadState.mockClear();
+    for (const id of [42, 43]) {
+      await expect(
+        controller.handleMessage({ type: "getPlaybackControl", platform: "kick" }, { tab: { id } }),
+      ).resolves.toMatchObject({ managed: id === 42 });
+    }
+    expect(ports.storage.loadPlaybackSession).toHaveBeenCalledWith("kick");
+    expect(env.deps.loadState).not.toHaveBeenCalled();
+  });
+
   it("allows playback control only for the current watch tab", async () => {
     const env = harness(farming(DEFAULT_SETTINGS));
     await env.controller.handleMessage({

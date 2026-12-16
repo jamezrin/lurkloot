@@ -71,6 +71,54 @@ describe("Twitch Extensions commit effects", () => {
     ).toEqual({ reconcile: false });
   });
 
+  it("skips playback refreshes but still reconciles a simultaneous target or heartbeat change", () => {
+    const report = (state: SchedulerState) => {
+      state.sessions.twitch.playback = {
+        platform: "twitch",
+        checkedAt: new Date().toISOString(),
+        videoCount: 1,
+        playingVideoCount: 1,
+        mutedVideoCount: 1,
+        unmutedVideoCount: 0,
+        blockedPlaybackCount: 0,
+        documentHidden: true,
+      };
+    };
+    expect(twitchExtensionCommitEffect(stateChange(report))).toEqual({ reconcile: false });
+    expect(
+      twitchExtensionCommitEffect(
+        stateChange((state) => {
+          report(state);
+          state.sessions.twitch.channel!.username = "renamed";
+        }),
+      ).reconcile,
+    ).toBe(true);
+    expect(
+      twitchExtensionCommitEffect(
+        stateChange((state) => {
+          report(state);
+          state.sessions.twitch.lastHeartbeatAt = new Date().toISOString();
+        }),
+      ).reconcile,
+    ).toBe(true);
+  });
+
+  it("skips a fresh manual renewal but reconciles a pause renewed after expiry", () => {
+    const previous = watchingState();
+    const renew = (state: SchedulerState) => {
+      state.manualWatch = {
+        twitch: { platform: "twitch", active: true, tabId: 9, checkedAt: new Date().toISOString() },
+      };
+    };
+    renew(previous);
+    for (const age of [5000, 30000]) {
+      previous.manualWatch!.twitch!.checkedAt = new Date(Date.now() - age).toISOString();
+      expect(twitchExtensionCommitEffect(stateChange(renew, ["twitch"], previous)).reconcile).toBe(
+        age === 30000,
+      );
+    }
+  });
+
   it("reconciles without invalidating after an unrelated settings save", () => {
     expect(
       twitchExtensionCommitEffect(
