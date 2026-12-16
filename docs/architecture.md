@@ -1440,6 +1440,23 @@ rename `impit/` and `cycletls/` without changing the supplied build. It makes a 
 each library, checks that `serve` on one library starts with the other's folder gone, and that
 `cycletls/` holds only the binary, its `LICENSE` and `NOTICE`.
 
+### Android proof of concept
+
+[packages/android](../packages/android/README.md) embeds the CLI in a dedicated
+Android foreground service process. A JNI thread runs Node once per process.
+The activity owns the WebView, so leaving the UI does not end the farming loop.
+Stop and the Android dataSync timeout request the CLI's SIGTERM shutdown.
+Only the engine process exits. There is no automatic restart.
+
+The service copies the bundled CLI and app UI to private storage. The CLI owns
+all accounts, configuration, platform access and farming state. It serves only
+127.0.0.1 on an ephemeral port with a random per-run bearer token. The launcher
+adds the token to the ready message in a private file, removed as soon as the
+service reads it. A ResultReceiver hands the endpoint to the activity. The
+packaged index initializes sessionStorage before the UI starts. External HTTPS
+navigation goes to the system browser. The smoke test checks the built UI,
+access guard and graceful shutdown without using real accounts.
+
 ### Desktop app (#1024)
 
 `packages/desktop` is a Tauri 2 shell around the standalone executable above. It is packaging

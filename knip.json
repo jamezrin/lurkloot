@@ -4,6 +4,10 @@
     ".": {
       "entry": ["scripts/**/*.mjs"]
     },
+    "packages/android": {
+      "entry": ["*.mjs", "src/start.cjs"],
+      "ignoreUnresolved": ["./cli.cjs"]
+    },
     "packages/cli": {
       "entry": [
         "scripts/*.mjs",
