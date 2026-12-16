@@ -195,6 +195,7 @@ export function CampaignCard({
     : undefined;
   const emphasized = !finished && (isFarming || (!anyFarming && index === 0 && !farmingRejection));
   const showsWatchProgress = stats.kind === "watch" || stats.kind === "mixed";
+  const rewardKinds = campaign.rewardKinds ?? [];
   const endsAt = Date.parse(campaign.ends);
   const endsSoon =
     !finished && !upcoming && !Number.isNaN(endsAt) && endsAt - Date.now() < 12 * 3_600_000;
@@ -225,6 +226,13 @@ export function CampaignCard({
   const watchLeft =
     !finished && timeline && timeline.remainingMinutes > 0 ? timeline.remainingMinutes : undefined;
   const startsAt = Date.parse(campaign.starts);
+  // The top row's facts: start, end, watch time and reward types, as shown.
+  const timeFactCount = [
+    !Number.isNaN(startsAt),
+    !Number.isNaN(endsAt),
+    !finished && showsWatchProgress,
+    rewardKinds.length > 0,
+  ].filter(Boolean).length;
   const windowStart =
     upcoming && !Number.isNaN(startsAt) ? Math.max(Date.now(), startsAt) : Date.now();
   const minutesToEnd = Number.isNaN(endsAt)
@@ -693,10 +701,14 @@ export function CampaignCard({
                   }
                 />
               </div>
-              {/* When the campaign runs and how much watching it still takes,
-                  side by side: each boundary as a date with its distance from
-                  now under it, so no countdown can be read as the other. */}
-              <div data-campaign-times className="grid grid-cols-3 gap-x-4">
+              {/* When the campaign runs, how much watching it still takes and
+                  what kinds of rewards it has, side by side: each boundary as a
+                  date with its distance from now under it, so no countdown can
+                  be read as the other. */}
+              <div
+                data-campaign-times
+                className={cn("grid gap-x-4", timeFactCount > 3 ? "grid-cols-4" : "grid-cols-3")}
+              >
                 {Number.isNaN(startsAt) ? null : (
                   <Fact
                     label={t(startsAt > Date.now() ? "campaignFactStarts" : "campaignFactStarted")}
@@ -718,6 +730,21 @@ export function CampaignCard({
                     value={watchTimeValue}
                     detail={watchTimeDetail}
                     tone={outOfTime ? "warning" : undefined}
+                  />
+                ) : null}
+                {rewardKinds.length > 0 ? (
+                  <Fact
+                    label={t(
+                      rewardKinds.length === 1
+                        ? "campaignFactRewardType"
+                        : "campaignFactRewardTypes",
+                    )}
+                    value={formatList(
+                      rewardKinds.map((kind) => t(REWARD_KIND_KEYS[kind])),
+                      locale,
+                      // "Badges, Emotes, In-game items": a list, not a sentence.
+                      { type: "unit", style: "short" },
+                    )}
                   />
                 ) : null}
               </div>
@@ -758,21 +785,6 @@ export function CampaignCard({
                   />
                 ) : null}
                 {rankReason ? <Fact label={t("campaignFactWhyRank")} value={rankReason} /> : null}
-                {campaign.rewardKinds?.length ? (
-                  <Fact
-                    label={t(
-                      campaign.rewardKinds.length === 1
-                        ? "campaignFactRewardType"
-                        : "campaignFactRewardTypes",
-                    )}
-                    value={formatList(
-                      campaign.rewardKinds.map((kind) => t(REWARD_KIND_KEYS[kind])),
-                      locale,
-                      // "Badges, Emotes, In-game items": a list, not a sentence.
-                      { type: "unit", style: "short" },
-                    )}
-                  />
-                ) : null}
               </div>
               {campaign.laneChoices && !finished ? (
                 <LanePicker campaignId={campaign.id} choices={campaign.laneChoices} />

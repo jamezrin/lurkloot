@@ -655,7 +655,7 @@ describe("queue view", () => {
     expect(strategy?.dataset.value).toBe("lowest_availability");
   });
 
-  it("lists a campaign's reward types after why it ranks, in the reward type order", () => {
+  it("lists a campaign's reward types after its watch time, in the reward type order", () => {
     const settings = mergeSettings({
       platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
     } as never);
@@ -686,14 +686,16 @@ describe("queue view", () => {
     const { container } = queue(views([campaign("loot"), badge], settings), settings);
 
     expect(rows(container, "strategy")).toEqual(["badge", "loot"]);
-    const text = openCard(container, "badge").textContent ?? "";
+    const card = openCard(container, "badge");
     // The order placed it, but the reason names only the strategy: the types
     // have their own fact, the one that placed it first.
-    expect(text).toContain("campaignFactWhyRankrankReasonEnding");
-    expect(text).toContain("campaignFactRewardTypesrewardKindBadge, rewardKindItem");
-    expect(text.indexOf("campaignFactRewardTypes")).toBeGreaterThan(
-      text.indexOf("campaignFactWhyRank"),
+    expect(card.textContent).toContain("campaignFactWhyRankrankReasonEnding");
+    // The last of the top row, after the watch time.
+    const top = [...card.querySelectorAll("[data-campaign-times] > div")].map(
+      (column) => column.textContent,
     );
+    expect(top.at(-2)).toMatch(/^campaignFactWatchTime/);
+    expect(top.at(-1)).toBe("campaignFactRewardTypesrewardKindBadge, rewardKindItem");
   });
 
   it("names a single reward type in the singular", () => {
@@ -1249,7 +1251,7 @@ describe("campaign boundaries", () => {
     expect(row.querySelector("[data-campaign-watch-left]")?.textContent).toBe("watchToGo:20m");
 
     openCard(container, "running");
-    const [started, ends, watch] = times(row);
+    const [started, ends, watch, kinds] = times(row);
     expect(started?.[0]).toBe("campaignFactStarted");
     expect(started?.[2]).toBe("relativeAgo:3h");
     expect(ends?.[2]).toBe("relativeIn:2d");
@@ -1258,6 +1260,9 @@ describe("campaign boundaries", () => {
       "watchTimeLeftValue:20m",
       "watchTimeOfTotal:30m",
     ]);
+    // The reward types close the row, which then has four columns.
+    expect(kinds).toEqual(["campaignFactRewardType", "rewardKindItem"]);
+    expect(row.querySelector("[data-campaign-times]")?.className).toContain("grid-cols-4");
   });
 
   describe("estimated completion", () => {
