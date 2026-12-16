@@ -1,3 +1,4 @@
+import { accountCampaignKey, storedAccountId } from "@lurkloot/shared/campaignFilters";
 import { isRecord } from "@lurkloot/shared/records";
 import { isRewardObtained } from "@lurkloot/shared/rewards";
 import {
@@ -21,7 +22,7 @@ import {
 // - one stored and no longer obtained (the next grant of a repeating reward, a
 //   subscription mark taken back) loses it.
 // A campaign missing from the stored list keeps its times, so it is in order
-// again when it comes back. Rewards are matched by campaign and reward id.
+// again when it comes back. Rewards are matched by account, campaign and reward id.
 
 // How many campaigns not in the stored list keep their times, per platform.
 // The newest are kept.
@@ -41,14 +42,28 @@ export function stampObtainedRewards(
     if (!Array.isArray(campaigns)) continue;
     const stored = next.obtainedRewardTimes?.[platform] ?? {};
     const earlier = previous.obtainedRewardTimes?.[platform] ?? {};
+    const previousOwner = storedAccountId(previous, platform);
+    const owner = storedAccountId(next, platform);
     const replaced = timesOnCampaigns(previous, platform);
     // IDs are opaque, including names inherited by ordinary objects.
     const times: PlatformTimes = Object.assign(Object.create(null), earlier, stored);
     let recordChanged = Object.keys(times).length !== Object.keys(stored).length;
+    // Older builds stored bare campaign IDs. Bind them to the previous
+    // list's owner before a new account can read or clear those timestamps.
+    if (previousOwner) {
+      for (const id of Object.keys(times)) {
+        if (id.includes("\n")) continue;
+        const key = accountCampaignKey(id, previousOwner);
+        times[key] ??= times[id]!;
+        delete times[id];
+        recordChanged = true;
+      }
+    }
     // State stored before the record existed carries its times only on the
     // rewards. Record them all now, the campaigns this commit drops too: the
     // first commit after an update may be one that empties the list.
-    for (const [campaignId, rewardTimes] of replaced) {
+    for (const [id, rewardTimes] of replaced) {
+      const campaignId = accountCampaignKey(id, previousOwner);
       for (const [rewardId, time] of rewardTimes) {
         if (Object.hasOwn(times[campaignId] ?? {}, rewardId)) continue;
         times[campaignId] = { ...times[campaignId], [rewardId]: time };
@@ -56,17 +71,18 @@ export function stampObtainedRewards(
       }
     }
     let campaignsChanged = false;
+    const present = new Set<string>();
     const stamped = campaigns.map((campaign) => {
-      let campaignTimes = times[campaign.id];
+      const key = accountCampaignKey(campaign.id, owner);
+      present.add(key);
+      let campaignTimes = times[key];
       let rewardsChanged = false;
       const rewards = campaign.rewards.map((reward): DropReward => {
         const recorded =
           campaignTimes && Object.hasOwn(campaignTimes, reward.id)
             ? campaignTimes[reward.id]
             : undefined;
-        const time = isRewardObtained(reward)
-          ? (recorded ?? reward.obtainedAt ?? replaced.get(campaign.id)?.get(reward.id) ?? now)
-          : undefined;
+        const time = isRewardObtained(reward) ? (recorded ?? reward.obtainedAt ?? now) : undefined;
         if (time !== recorded) {
           const updated: CampaignTimes = Object.assign(Object.create(null), campaignTimes);
           if (time === undefined) delete updated[reward.id];
@@ -80,16 +96,15 @@ export function stampObtainedRewards(
         const { obtainedAt: _cleared, ...rest } = reward;
         return rest;
       });
-      if (campaignTimes !== times[campaign.id]) {
-        if (campaignTimes && Object.keys(campaignTimes).length > 0)
-          times[campaign.id] = campaignTimes;
-        else delete times[campaign.id];
+      if (campaignTimes !== times[key]) {
+        if (campaignTimes && Object.keys(campaignTimes).length > 0) times[key] = campaignTimes;
+        else delete times[key];
       }
       if (!rewardsChanged) return campaign;
       campaignsChanged = true;
       return { ...campaign, rewards };
     });
-    if (pruneAbsentCampaigns(times, new Set(campaigns.map(({ id }) => id)))) recordChanged = true;
+    if (pruneAbsentCampaigns(times, present)) recordChanged = true;
     if (campaignsChanged)
       result = { ...result, campaigns: { ...result.campaigns, [platform]: stamped } };
     if (recordChanged) {

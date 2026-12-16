@@ -1,3 +1,4 @@
+import { storedAccountId } from "@lurkloot/shared/campaignFilters";
 import type { ActivityEvent } from "@lurkloot/shared/events";
 import type { Platform, SchedulerState, WatchSession } from "@lurkloot/shared/models";
 import { rebaseCriticalHealth } from "../core/criticalHealth";
@@ -75,6 +76,11 @@ export function rebaseTickState(
   latest: SchedulerState,
   platform: Platform,
 ): TickRebase {
+  // Ownership and inventory must move together, even when two accounts
+  // have identical campaigns. A newer owner's list supersedes this tick.
+  const ownerChanged = storedAccountId(draft, platform) !== storedAccountId(latest, platform);
+  if (ownerChanged && storedAccountId(latest, platform) !== storedAccountId(before, platform))
+    return { status: "conflict", reason: "the campaign account changed" };
   const result: Record<string, unknown> = { ...draft };
   let event: ActivityEvent | undefined;
   for (const [key, kind] of Object.entries(SCHEDULER_STATE_MERGE) as [
@@ -82,6 +88,7 @@ export function rebaseTickState(
     string,
   ][]) {
     if (kind !== "platform" && kind !== "optionalPlatform") continue;
+    if (key === "campaigns" && ownerChanged) continue;
     const field = key as "sessions";
     const draftValue = (draft[field] as Partial<Record<Platform, unknown>> | undefined)?.[platform];
     const beforeValue = (before[field] as Partial<Record<Platform, unknown>> | undefined)?.[
@@ -145,7 +152,10 @@ export function tickEffectFacts(
     ...latest,
     campaigns: {
       ...latest.campaigns,
-      [platform]: preserveClaimedRewards(latest.campaigns[platform], draft.campaigns[platform]),
+      [platform]:
+        storedAccountId(draft, platform) === storedAccountId(latest, platform)
+          ? preserveClaimedRewards(latest.campaigns[platform], draft.campaigns[platform])
+          : latest.campaigns[platform],
     },
   };
   // A challenge poll the tick made happened whether or not its decision

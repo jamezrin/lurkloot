@@ -364,6 +364,10 @@ and never take the commit lock or call `saveState` themselves.
 - **Lock order:** settings → Twitch → Kick → heartbeat lane → commit. Acquire in this order only.
   Only a storage load and save run under the commit lock; no lock may be held across provider, tab or
   timer I/O, with no exceptions (#591).
+- **Whole-state commits:** `commitWholeState` takes `removedCampaigns`, `obtainedRewardTimes`,
+  `campaignHistory` and `campaignAccounts` from the latest stored state, not the caller's copy. The
+  commits keep them, and a removal from Completed commits without the platform locks, so a copy built
+  before it would otherwise bring the campaign back and drop its record.
 - **Commit:** `commit(platforms, guard, mutate)` loads the stored state, checks the guard, applies
   the synchronous `mutate`, and returns `accepted`, `unchanged` (nothing to write, or an equivalent
   state) or `stale`. The guard is the operation's expected generation, as an `AbortSignal` or a
@@ -374,20 +378,92 @@ and never take the commit lock or call `saveState` themselves.
   `SchedulerState` key as `platform`, `optionalPlatform`, `newestTimestamp` or `global`, and
   `mergePlatformState` is derived from it. A new key does not compile until it is classified.
 - **Campaigns removed from Completed (#1238):** `state.removedCampaigns` records, per platform, the
-  id of each campaign the user deleted with `removeCompletedCampaigns`. The platform keeps reporting
-  such a campaign, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
-  every state it commits: no writer can store one again while it is finished or expired. One that has
+  id of each campaign the user deleted with `removeCompletedCampaigns`. The platform may report
+  such a campaign again, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
+  every state it commits: no writer can store one again while it is finished or expired, in the
+  stored campaigns or in the campaign history. A record is for the account the campaign belonged to
+  where Completed listed it (`completedCampaignOwner` in `campaignFilters.ts`). The whole view
+  uses the same owner. The bulk confirmation resets whenever the platform, owner, tab or
+  ordered campaign IDs change. The popup sends that owner with each id (`owners`), and the engine records a removal only while it still holds, so a list
+  that changed hands since is left alone. A record drops only that account's campaigns: the stored
+  ones while the list is that account's (`state.campaignAccounts`), and the kept ones kept under it.
+  One without an account (made before records were per account, or while none was known) applies to
+  every account, and while no account is known every record applies (`appliesToAccount` and
+  `removalsOf`). The popup hides each listed campaign, and the scheduler's inventory diagnostic and
+  the no-drops-left notification count, by its own account's records. The account is part of the
+  record's id, `"<account>\n<campaign>"` (`accountCampaignKey`): a build before per-account records keys
+  records by id alone, so it keeps such a record as one it cannot match rather than merging it into
+  one record for every account. A downgrade then shows those campaigns again, and going forward
+  again restores each account's records and claims.
+  A removal accepts the id of a campaign kept for that account as well as a stored one. One that has
   a reward to earn again is stored, shown in the Queue and farmed, and is dropped once it is over. A
-  record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`,
-  because Twitch can stop reporting a claim and the campaign would then read as unfinished. The key
+  record keeps the claims of every campaign it drops, chosen by the same test that drops them and
+  told apart by claim key, so a record without an account keeps each account's claim. With those of
+  the kept campaigns, `rememberedClaims` hands them to `reconcileRefreshedCampaigns`, only the
+  signed-in account's and the kept ones only while `keepFinishedCampaigns` is on, because Twitch can
+  stop reporting a claim and the campaign would then read as unfinished. The key
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
+- **Campaigns the platform stops reporting:** Twitch reports a campaign only while it runs or while
+  the account is part way through it, so one that is finished and over leaves every refresh, and the
+  stored list with it. `state.campaignHistory` keeps it: both commit paths run
+  `recordCampaignHistory` (`core/campaignHistory.ts`) against the state they replace, before
+  `dropRemovedCampaigns`. A campaign that leaves the stored list with a reward obtained, or finished,
+  is kept without its channel list, under the account whose list it was (`state.campaignAccounts`,
+  else the identity its platform's auth health carried). `campaignAccountId` prefers the platform
+  ID. A login-only probe uses `login:<lowercase login>` for campaign records, separate from API
+  IDs. A later numeric ID and a login alone are distinct owners because a login can change hands.
+  Only claims from the list's owner carry forward, including during tick rebases and stale ticks.
+  Discovery snapshots and manual-watch
+  claim refreshes carry the account that fetched the list. The platform merge commits that owner
+  with the campaigns, even for identical lists. Auth checks, local edits and removals preserve
+  ownership. Reusing an earlier snapshot after a failed refresh preserves its original owner.
+  Entries are matched by account and campaign id, so another account listing the same campaign
+  or later dropping it leaves the first account's entry alone. One stored again under the same
+  account (or one kept without an account) is taken out, so
+  an account never has a campaign in both. When another account's refresh replaces the list, every
+  campaign worth keeping leaves it, even one the new list has too: that copy holds the new account's
+  rewards, not the old one's. Which campaigns leave is worked out once per commit
+  (`campaignsLeaving`) and reused by the settings check and the recording, and a platform whose list
+  is the same array skips it. Both commit paths apply `limitCampaignHistory` after
+  `dropRemovedCampaigns` so a deleted campaign cannot evict another entry. Past 100 per
+  platform the ones last earned from longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
+  it is signed out or paused keeps its running campaigns too; they show only once over, or while the
+  Rewards to farm choices finish them, and such a running one can be removed like a stored one
+  (`removeCampaignsFinishedByChoices`, which judges it with the subscription marks applied, as the
+  popup does, and records the claims known then, taken from the displayed account's entries,
+  since the history may lose the campaign first). The popup adds the kept campaigns that are
+  finished or expired, and not of another account, after the stored ones (`campaignsWithHistory` in
+  `campaignFilters.ts`). While the stored list has campaigns, its owner determines which
+  history appears. With an empty list, the signed-in account takes precedence over the last
+  stored owner. With neither known, only entries kept without an account show. An account's own
+  entry wins over one without an account for the same campaign. They are judged with the subscription marks applied as the
+  stored ones are, so only Completed lists them. Which kept campaigns show can change with the time
+  alone, so the ids listed are one of the popup's derivation inputs, and `useCampaignHistoryClock`
+  re-renders the popup as a kept campaign ends: an unchanged snapshot keeps its identity, so nothing
+  else would. The game map holds the kept campaigns' games too, so Completed names a game no running
+  campaign has. The Games view, pins
+  and farming read the stored list alone. The key is `global`, since a tick's copy may predate either
+  writer, and `platform` in `@lurkloot/shared/platformState`, so a host that farms each account in
+  its own engine keeps each account's history in that account's state. A reset clears it.
+  `keepFinishedCampaigns` (on by default, one value per account) turns it off. A commit reads
+  the settings only when it drops a campaign worth keeping (`hasCampaignsToKeep`) or brings a
+  history the stored state does not hold (a whole-state commit built before a deletion), so the tick
+  baselines' settings loads are unchanged, and keeps nothing while it is off.
+  `forgetFinishedCampaigns` deletes the history in its own commit after every settings save while
+  the setting is off, so a failed deletion is retried, and at every startup (a hand-edited config).
+  The settings transitions run it after the save, and report its failure as a diagnostic: the save
+  itself has succeeded by then. The
+  read takes no settings lock: a commit racing the switch may keep one more, which `campaignsWithHistory` hides, as it hides every kept campaign while the setting is
+  off.
 - **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
   as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
   refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
   campaigns while its sign-in is unavailable (a restart checks it again) or it is paused, so the
-  times live in their own record, `state.obtainedRewardTimes` (platform, campaign id, reward id).
+  times live in their own record, `state.obtainedRewardTimes` (platform, account and campaign
+  key, reward id). The previous list's owner receives legacy entries keyed by campaign alone.
+  Each refresh reads and clears times only for the owner that supplied the incoming list.
   Campaign and reward IDs are opaque keys, including names inherited from Object.prototype.
   Both commit paths run `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they
   replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it

@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "当你获得“要挂机的奖励”中所选的全部奖励后，即使活动还包含你不挂机的其他奖励，也会将其列入“已完成”。不影响挂机。"
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "保留已结束的活动"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "分别针对 Twitch 和 Kick，对于对应平台不再列出的活动，即使你只获得了部分奖励，也会将最近 100 个活动保留在“已完成”中。关闭此选项会删除保存在本设备上的副本。"
+  },
   "farmingTabsDescription": {
     "message": "视频标签页挂机相关设置。启用无标签页低资源模式时，标签页专用设置将不可用。"
   },

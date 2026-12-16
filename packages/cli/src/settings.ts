@@ -74,6 +74,8 @@ export interface CliSettings {
   // See EngineSettings.completedByRewardFilter. Display only: the app UI's
   // Completed list reads it; nothing headless does.
   completedByRewardFilter: boolean;
+  // See EngineSettings.keepFinishedCampaigns. The state commits read it.
+  keepFinishedCampaigns: boolean;
   offlineRetryLimit: number;
   pollIntervalMinutes: number;
   // Bounded post-claim refresh. Twitch-only in practice: the Kick adapter does
@@ -111,6 +113,7 @@ export const DEFAULT_CLI_SETTINGS: CliSettings = {
   idleWatchlistFallbackOnly: DEFAULT_SETTINGS.idleWatchlistFallbackOnly,
   preferKnownChannels: DEFAULT_SETTINGS.preferKnownChannels,
   completedByRewardFilter: DEFAULT_SETTINGS.completedByRewardFilter,
+  keepFinishedCampaigns: DEFAULT_SETTINGS.keepFinishedCampaigns,
   offlineRetryLimit: DEFAULT_SETTINGS.offlineRetryLimit,
   pollIntervalMinutes: DEFAULT_SETTINGS.pollIntervalMinutes,
   postClaimHandoff: DEFAULT_SETTINGS.postClaimHandoff,
@@ -144,6 +147,7 @@ const CLI_SETTING_KEYS = new Set<string>([
   "idleWatchlistFallbackOnly",
   "preferKnownChannels",
   "completedByRewardFilter",
+  "keepFinishedCampaigns",
   "offlineRetryLimit",
   "pollIntervalMinutes",
   "postClaimHandoff",
@@ -621,6 +625,10 @@ function parseMigratedCliSettings(
     completedByRewardFilter: booleanOr(
       v.completedByRewardFilter,
       DEFAULT_CLI_SETTINGS.completedByRewardFilter,
+    ),
+    keepFinishedCampaigns: booleanOr(
+      v.keepFinishedCampaigns,
+      DEFAULT_CLI_SETTINGS.keepFinishedCampaigns,
     ),
     offlineRetryLimit: clampInteger(
       v.offlineRetryLimit,

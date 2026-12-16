@@ -457,4 +457,68 @@ describe("state transaction", () => {
       });
     });
   });
+
+  describe("kept campaigns", () => {
+    const kept = {
+      twitch: [
+        {
+          campaign: {
+            id: "done",
+            platform: "twitch" as const,
+            name: "done",
+            status: "completed" as const,
+            rewards: [],
+          },
+        },
+      ],
+    };
+
+    it("does not let a whole-state commit bring back a deleted history", async () => {
+      const { transaction, state } = store({ ...DEFAULT_SETTINGS, keepFinishedCampaigns: false });
+
+      await transaction.commitWholeState({ ...state(), campaignHistory: kept });
+
+      expect(state().campaignHistory).toBeUndefined();
+    });
+
+    it("reads the settings only for a history the stored state does not hold", async () => {
+      const { transaction, ports, state } = store();
+
+      await transaction.commit(["twitch"], undefined, (latest) => ({
+        ...latest,
+        campaignHistory: kept,
+      }));
+      expect(state().campaignHistory).toEqual(kept);
+      expect(ports.loadSettings).toHaveBeenCalledTimes(1);
+
+      await transaction.commit(["twitch"], undefined, (latest) => ({
+        ...structuredClone(latest),
+        lastTickAt: "2026-12-15T00:00:00.000Z",
+      }));
+      expect(ports.loadSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a removal that a whole-state commit built before it would undo", async () => {
+      const { transaction, state } = store();
+      const done = kept.twitch[0]!.campaign;
+      await transaction.commit(["twitch"], undefined, (latest) => ({
+        ...latest,
+        campaigns: { ...latest.campaigns, twitch: [done] },
+      }));
+      const stale = state();
+
+      await transaction.commit(["twitch"], undefined, (latest) => ({
+        ...latest,
+        removedCampaigns: { twitch: [{ id: "done", claimed: [] }] },
+      }));
+      expect(state().campaigns.twitch).toEqual([]);
+
+      await transaction.commitWholeState(watching(stale, "starting"));
+
+      expect(state().campaigns.twitch).toEqual([]);
+      expect(state().campaignHistory).toBeUndefined();
+      expect(state().removedCampaigns).toEqual({ twitch: [{ id: "done", claimed: [] }] });
+      expect(state().sessions.twitch.message).toBe("starting");
+    });
+  });
 });

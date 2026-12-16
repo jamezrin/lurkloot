@@ -9,7 +9,7 @@ import {
   stampObtainedRewards,
 } from "@lurkloot/core/obtainedRewards";
 import { createTabRegistry } from "@lurkloot/core/tabRegistry";
-import { campaignCompletedAt } from "@lurkloot/shared/campaignFilters";
+import { campaignCompletedAt, campaignsWithHistory } from "@lurkloot/shared/campaignFilters";
 import type {
   DropCampaign,
   DropReward,
@@ -98,6 +98,20 @@ const rewardsOf = (state: SchedulerState, id: string) =>
 describe("stampObtainedRewards", () => {
   const T1 = "2026-12-10T10:00:00.000Z";
   const T2 = "2026-12-11T10:00:00.000Z";
+
+  it("keeps legacy times with the original owner across switches, reloads and unearned rewards", () => {
+    const list = (owner: string, claimed = true) => ({
+      ...stateWith([campaign("x", [badge({ status: claimed ? "claimed" : "locked" })])]),
+      campaignAccounts: { twitch: owner },
+    });
+    const legacy = { ...list("A"), obtainedRewardTimes: { twitch: { x: { badge: T1 } } } };
+    const b = stampObtainedRewards(legacy, list("B"), T2);
+    expect(rewardsOf(b, "x")[0]?.obtainedAt).toBe(T2);
+    const reloaded = mergeSchedulerState(JSON.parse(JSON.stringify(b)));
+    const locked = stampObtainedRewards(reloaded, list("B", false), T2);
+    const back = stampObtainedRewards(locked, list("A"), T2);
+    expect(rewardsOf(back, "x")[0]?.obtainedAt).toBe(T1);
+  });
 
   it("stamps a reward obtained for the first time, and nothing else", () => {
     const next = stateWith([campaign("a", [badge(), subscriberItem()])]);
@@ -412,6 +426,77 @@ function view(source: DropCampaign, on = false): CampaignView {
     settings: current,
   });
 }
+
+describe("campaignsWithHistory", () => {
+  const options = settings(false);
+  const live = [campaign("live", [badge()])];
+  const done = campaign("done", [badge({ obtainedAt: "2026-12-10T10:00:00.000Z" })]);
+  const ended = campaign("ended", [badge(), subscriberItem()], "2026-12-01T00:00:00Z");
+  const running = campaign("running", [badge(), subscriberItem()], "2099-01-01T00:00:00Z");
+
+  it("adds the kept campaigns that are finished or over, after the stored ones", () => {
+    const shown = campaignsWithHistory(
+      live,
+      [{ campaign: done }, { campaign: ended }, { campaign: running }],
+      undefined,
+      options,
+    );
+    expect(shown.map(({ id }) => id)).toEqual(["live", "done", "ended"]);
+  });
+
+  it("leaves out one the platform reports again, and one earned on another account", () => {
+    const shown = campaignsWithHistory(
+      [...live, { ...done, name: "Reported again" }],
+      [
+        { campaign: done, accountId: "account-1" },
+        { campaign: ended, accountId: "account-2" },
+      ],
+      "account-1",
+      options,
+    );
+    expect(shown.map(({ name }) => name)).toEqual(["Campaign live", "Reported again"]);
+  });
+
+  it("shows only one account's kept campaigns, and none of an account while none is known", () => {
+    const history = [
+      { campaign: done, accountId: "account-1" },
+      { campaign: ended, accountId: "account-2" },
+    ];
+    expect(campaignsWithHistory(live, history, undefined, options)).toBe(live);
+    expect(campaignsWithHistory(live, history, "account-2", options).map(({ id }) => id)).toEqual([
+      "live",
+      "ended",
+    ]);
+    // One per campaign: the account's own copy over one kept with no account.
+    const both = campaignsWithHistory(
+      live,
+      [{ campaign: { ...done, name: "Anyone's" } }, { campaign: done, accountId: "account-1" }],
+      "account-1",
+      options,
+    );
+    expect(both.map(({ name }) => name)).toEqual(["Campaign live", done.name]);
+  });
+
+  it("is the stored list itself when no kept campaign shows", () => {
+    expect(campaignsWithHistory(live, undefined, undefined, options)).toBe(live);
+    expect(campaignsWithHistory(live, [{ campaign: running }], undefined, options)).toBe(live);
+  });
+
+  it("judges a kept campaign as prepared, as with subscription marks applied", () => {
+    const claimed = (kept: DropCampaign): DropCampaign => ({
+      ...kept,
+      rewards: kept.rewards.map((reward) => ({ ...reward, status: "claimed" as const })),
+    });
+    const shown = campaignsWithHistory(live, [{ campaign: running }], undefined, options, claimed);
+    expect(shown.map(({ id }) => id)).toEqual(["live", "running"]);
+    expect(shown[1]?.rewards.every(({ status }) => status === "claimed")).toBe(true);
+  });
+
+  it("shows none with Keep finished campaigns off", () => {
+    const off = { ...options, keepFinishedCampaigns: false };
+    expect(campaignsWithHistory(live, [{ campaign: done }], undefined, off)).toBe(live);
+  });
+});
 
 describe("completedTabOrder", () => {
   const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`;

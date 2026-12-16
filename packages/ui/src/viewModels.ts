@@ -44,6 +44,7 @@ import {
 export {
   campaignFilterCategories,
   campaignSection,
+  campaignsWithHistory,
 } from "@lurkloot/shared/campaignFilters";
 import { CAMPAIGN_TINTS, GAME_ACCENTS, NO_CATEGORY_ACCENT, REWARD_TINTS } from "./constants";
 import { initials } from "./format";
