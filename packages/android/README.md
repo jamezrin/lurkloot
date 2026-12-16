@@ -5,6 +5,13 @@ or desktop connection is needed. It targets Twitch through the CLI's HTTP
 transport. Kick remains visible in the shared UI, but its device login requires
 impit, which this APK does not ship. File import and downloads are untested.
 
+## Download a test build
+
+Sign in to GitHub and open the **Android test APK** check on the pull request.
+Open the workflow run summary and download **lurkloot.apk**. The download
+expires after 14 days. Each run creates a fresh signing key. To switch builds,
+uninstall the previous APK first, which clears accounts and settings.
+
 ## Build and install
 
 Use Linux x86-64, JDK 21, Node 24, pnpm, curl, zip and unzip. Install Android
@@ -25,7 +32,7 @@ The build downloads the pinned [AtFlun Node mobile runtime](https://github.com/A
 and verifies its SHA-256. This third-party native binary has not been audited.
 The build runs smoke.mjs against a temporary copy of the bundled CLI with
 empty accounts and verifies the APK signature. Keep build/debug.p12 for local
-upgrades. This is a test key with a public password. Do not publish this APK.
+upgrades. This is a test key with a public password. Use these builds only for testing.
 
 ## Screen-off test
 

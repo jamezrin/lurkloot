@@ -1,0 +1,55 @@
+name: Android test APK
+
+on:
+  pull_request:
+    paths:
+      - packages/android/**
+      - .github/workflows/build-android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Select JDK 21 and install Android build tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lurkloot/android build:apk
+      - uses: actions/upload-artifact@v7
+        id: apk
+        with:
+          path: packages/android/build/lurkloot.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link test download
+        env:
+          APK_URL: ${{ steps.apk.outputs.artifact-url }}
+        run: |
+          {
+            echo "### [Download lurkloot.apk]($APK_URL)"
+            echo "Twitch test build for Android 10+ (ARM64 and x86-64)."
+            echo "Each run uses a fresh test key. Uninstalling an earlier build clears its local data."
+            echo
+            sha256sum packages/android/build/lurkloot.apk | awk '{print "SHA-256 " $1}'
+          } >> "$GITHUB_STEP_SUMMARY"
