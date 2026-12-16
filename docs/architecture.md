@@ -381,11 +381,12 @@ and never take the commit lock or call `saveState` themselves.
   id of each campaign the user deleted with `removeCompletedCampaigns`. The platform may report
   such a campaign again, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
   every state it commits: no writer can store one again while it is finished or expired, in the
-  stored campaigns or in the campaign history.
+  stored campaigns or in the campaign history. A record is per platform, not per account, so it
+  drops every account's kept entry for that campaign once it is over.
   A removal accepts the id of a kept campaign as well as a stored one. One that has
   a reward to earn again is stored, shown in the Queue and farmed, and is dropped once it is over. A
   record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`
-  with those of the kept campaigns, because Twitch can stop reporting a claim and the campaign would
+  with those of the signed-in account's kept campaigns, because Twitch can stop reporting a claim and the campaign would
   then read as unfinished. The key
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
@@ -398,15 +399,22 @@ and never take the commit lock or call `saveState` themselves.
   is kept without its channel list, under the account whose list it was (`state.campaignAccounts`,
   else the account id its platform's auth health carried). That record changes only when the stored
   list does: auth health carries an id only while healthy, and a check can find another account
-  signed in before a refresh replaces the list. One stored again is taken out, so a campaign is never
-  in both. Past 100 per platform the ones last earned from
+  signed in before a refresh replaces the list. Entries are matched by account and campaign id, so
+  another account listing the same campaign, or later dropping it, leaves the first account's entry
+  alone; one stored again under the same account (or one kept without an account) is taken out, so
+  an account never has a campaign in both. Which campaigns leave is worked out once per commit
+  (`campaignsLeaving`) and reused by the settings check and the recording, and a platform whose list
+  is the same array skips it. Past 100 per platform the ones last earned from
   longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
   it is signed out or paused keeps its running campaigns too; they show only once over, or while the
   Rewards to farm choices finish them, and such a running one can be removed like a stored one
   (`removeCampaignsFinishedByChoices`, which judges it with the subscription marks applied, as the
-  popup does, and records the claims known then, since the history may lose the campaign first). The popup adds
-  the kept campaigns that are finished or expired, and not of another account, after the stored ones
-  (`campaignsWithHistory` in `campaignFilters.ts`), judged with the subscription marks applied as the
+  popup does, and records the claims known then, taken only from the signed-in account's entries,
+  since the history may lose the campaign first). The popup adds the kept campaigns that are
+  finished or expired, and not of another account, after the stored ones (`campaignsWithHistory` in
+  `campaignFilters.ts`). The account is the one auth health names, else the stored list's owner; with
+  neither known, only entries kept without an account show, and an account's own entry wins over one
+  without an account for the same campaign. They are judged with the subscription marks applied as the
   stored ones are, so only Completed lists them. Which kept campaigns show can change with the time
   alone, so the ids listed are one of the popup's derivation inputs, and `useCampaignHistoryClock`
   re-renders the popup as a kept campaign ends: an unchanged snapshot keeps its identity, so nothing

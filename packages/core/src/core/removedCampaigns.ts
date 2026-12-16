@@ -1,5 +1,6 @@
 import { isCampaignFinishedForDisplay, isCampaignOver } from "@lurkloot/shared/campaignFilters";
 import { applySubscriptionMarks } from "@lurkloot/shared/rewards";
+import { isHistoryOf } from "./campaignHistory";
 import {
   PLATFORMS,
   type ClaimedRewardRecord,
@@ -57,8 +58,10 @@ export function dropRemovedCampaigns(state: SchedulerState): SchedulerState {
     );
     if (!records || (kept === campaigns && keptHistory.length === history.length)) continue;
     const keptIds = new Set([...kept, ...keptHistory].map(({ id }) => id));
+    // A stored campaign wins over a kept copy of it, which may be another
+    // account's.
     const dropped = new Map(
-      [...campaigns, ...history.map(({ campaign }) => campaign)]
+      [...history.map(({ campaign }) => campaign), ...campaigns]
         .filter(({ id }) => !keptIds.has(id))
         .map((campaign) => [campaign.id, campaign]),
     );
@@ -103,18 +106,22 @@ export function removeCampaigns(
   const requested = new Set(ids);
   const records = state.removedCampaigns?.[platform] ?? [];
   const recorded = new Set(records.map(({ id }) => id));
-  const over = [
-    ...state.campaigns[platform],
-    ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
-  ].filter((campaign) => requested.has(campaign.id) && isCampaignOver(campaign));
-  if (over.length === 0) return state;
+  const over = new Set(
+    [
+      ...state.campaigns[platform],
+      ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
+    ]
+      .filter((campaign) => requested.has(campaign.id) && isCampaignOver(campaign))
+      .map(({ id }) => id),
+  );
+  if (over.size === 0) return state;
   return dropRemovedCampaigns({
     ...state,
     removedCampaigns: {
       ...state.removedCampaigns,
       [platform]: [
         ...records,
-        ...over.filter(({ id }) => !recorded.has(id)).map(({ id }) => ({ id, claimed: [] })),
+        ...[...over].filter((id) => !recorded.has(id)).map((id) => ({ id, claimed: [] })),
       ],
     },
   });
@@ -124,13 +131,17 @@ export function removeCampaigns(
 // the stored campaigns, of the kept ones and of the removed ones. Twitch can
 // stop reporting a claim, and without the removed ones' a finished campaign
 // would then read as unfinished and come back. A stored campaign's own claims
-// win, then a kept one's.
+// win, then a kept one's. Only the signed-in account's kept campaigns count:
+// another account's claims are not this one's.
 export function rememberedClaims(state: SchedulerState, platform: Platform): ClaimHistory[] {
+  const accountId = state.authHealth[platform]?.accountId ?? state.campaignAccounts?.[platform];
   return [
     ...(state.removedCampaigns?.[platform] ?? []).map(({ claimed }) => ({
       rewards: claimed.map((reward) => ({ ...reward, status: "claimed" as const })),
     })),
-    ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
+    ...(state.campaignHistory?.[platform] ?? [])
+      .filter((entry) => isHistoryOf(entry, accountId))
+      .map(({ campaign }) => campaign),
     ...state.campaigns[platform],
   ];
 }
@@ -178,10 +189,14 @@ export function removeCampaignsFinishedByChoices(
   // Judged with the subscription marks applied, as the popup lists it: a kept
   // campaign never has them stored, and a stored one only after the next check.
   const marks = settings.platform[platform].subscribedRewardMarks ?? [];
-  const finished = [
+  // One per id, a stored campaign before a kept copy of it.
+  const candidates = new Map<string, DropCampaign>();
+  for (const campaign of [
     ...state.campaigns[platform],
     ...(state.campaignHistory?.[platform] ?? []).map(({ campaign }) => campaign),
-  ].filter(
+  ])
+    if (!candidates.has(campaign.id)) candidates.set(campaign.id, campaign);
+  const finished = [...candidates.values()].filter(
     (campaign) =>
       requested.has(campaign.id)
       && !recorded.has(campaign.id)

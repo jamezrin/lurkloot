@@ -230,9 +230,11 @@ export function campaignSection(campaign: DropCampaign, settings: EngineSettings
 }
 
 // The stored campaigns, then the kept ones (SchedulerState.campaignHistory) that
-// Completed lists: finished or over, not stored again, and earned on the
-// account signed in now. One kept while no account id was known shows for any
-// account, as all do while none is known. None while keepFinishedCampaigns is
+// Completed lists: finished or over, not stored again, and earned on
+// `accountId`, the account signed in or else the last one known. One kept while
+// no account id was known shows for any account; while none is known, only such
+// a one shows, so two accounts' campaigns are never listed together. One per
+// campaign, the account's own copy first. None while keepFinishedCampaigns is
 // off: saving it off deletes them, and this covers the moment between. The
 // stored list itself when no kept one shows.
 export function campaignsWithHistory(
@@ -244,12 +246,14 @@ export function campaignsWithHistory(
 ): DropCampaign[] {
   if (!history?.length || !settings.keepFinishedCampaigns) return campaigns;
   const stored = new Set(campaigns.map(({ id }) => id));
-  const kept = history
-    .filter(
-      (entry) =>
-        !stored.has(entry.campaign.id)
-        && (!accountId || !entry.accountId || entry.accountId === accountId),
-    )
+  const byId = new Map<string, CampaignHistoryEntry>();
+  for (const entry of history) {
+    const { id } = entry.campaign;
+    if (stored.has(id)) continue;
+    if (entry.accountId !== undefined && entry.accountId !== accountId) continue;
+    if (!byId.has(id) || entry.accountId !== undefined) byId.set(id, entry);
+  }
+  const kept = [...byId.values()]
     .map(({ campaign }) => prepare(campaign))
     .filter((campaign) => {
       const section = campaignSection(campaign, settings);

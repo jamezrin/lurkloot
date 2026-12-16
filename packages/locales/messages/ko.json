@@ -819,7 +819,7 @@
     "message": "완료된 캠페인 유지"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Twitch와 Kick 각각에서, 보상을 받은 최근 캠페인 100개를 해당 플랫폼이 목록에서 제거한 뒤에도 완료됨에 유지합니다. 끄면 이 기기에 보관된 복사본이 삭제됩니다."
+    "message": "Twitch와 Kick 각각에서, 보상을 일부만 받았더라도 해당 플랫폼이 목록에서 제거한 뒤 최근 캠페인 100개를 완료됨에 유지합니다. 끄면 이 기기에 보관된 복사본이 삭제됩니다."
   },
   "farmingTabsDescription": {
     "message": "동영상 탭 파밍 제어. 탭 없는 저자원 모드가 켜져 있으면 탭 관련 제어는 비활성화됩니다."

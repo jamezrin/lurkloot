@@ -1656,7 +1656,10 @@ export function PopupFrame({
   // One instant for the order and the views, so both judge the same rewards.
   const rankedAt = Date.now();
   const campaignHistory = snapshot.state.campaignHistory?.[platform];
-  const historyAccountId = snapshot.state.authHealth[platform].accountId;
+  // The account signed in, or while auth health has no id (a check, a failed
+  // sign-in, a sign-out) the one whose campaigns were stored last.
+  const historyAccountId =
+    snapshot.state.authHealth[platform].accountId ?? snapshot.state.campaignAccounts?.[platform];
   // A kept campaign is judged with the marks too, so a mark can list it.
   const withMarks = (campaign: DropCampaign) => applySubscriptionMarks(campaign, subscriptionMarks);
   const storedCampaigns = snapshot.state.campaigns[platform].map(withMarks);

@@ -443,6 +443,26 @@ describe("campaignsWithHistory", () => {
     expect(shown.map(({ name }) => name)).toEqual(["Campaign live", "Reported again"]);
   });
 
+  it("shows only one account's kept campaigns, and none of an account while none is known", () => {
+    const history = [
+      { campaign: done, accountId: "account-1" },
+      { campaign: ended, accountId: "account-2" },
+    ];
+    expect(campaignsWithHistory(live, history, undefined, options)).toBe(live);
+    expect(campaignsWithHistory(live, history, "account-2", options).map(({ id }) => id)).toEqual([
+      "live",
+      "ended",
+    ]);
+    // One per campaign: the account's own copy over one kept with no account.
+    const both = campaignsWithHistory(
+      live,
+      [{ campaign: { ...done, name: "Anyone's" } }, { campaign: done, accountId: "account-1" }],
+      "account-1",
+      options,
+    );
+    expect(both.map(({ name }) => name)).toEqual(["Campaign live", done.name]);
+  });
+
   it("is the stored list itself when no kept campaign shows", () => {
     expect(campaignsWithHistory(live, undefined, undefined, options)).toBe(live);
     expect(campaignsWithHistory(live, [{ campaign: running }], undefined, options)).toBe(live);

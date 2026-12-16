@@ -819,7 +819,7 @@
     "message": "Abgeschlossene Kampagnen behalten"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Behält je Twitch und Kick die letzten 100 Kampagnen, für die du Belohnungen erhalten hast, unter Abgeschlossen, nachdem die jeweilige Plattform sie nicht mehr auflistet. Wenn du das ausschaltest, werden die auf diesem Gerät gespeicherten Kopien gelöscht."
+    "message": "Behält je Twitch und Kick die letzten 100 Kampagnen unter Abgeschlossen, nachdem die jeweilige Plattform sie nicht mehr auflistet, auch wenn du nur einen Teil der Belohnungen erhalten hast. Wenn du das ausschaltest, werden die auf diesem Gerät gespeicherten Kopien gelöscht."
   },
   "farmingTabsDescription": {
     "message": "Steuerung für Video-Tab-Farming. Tab-spezifische Optionen sind im tablosen Energiesparmodus deaktiviert."

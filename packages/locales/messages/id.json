@@ -819,7 +819,7 @@
     "message": "Simpan kampanye yang selesai"
   },
   "keepFinishedCampaignsDescription": {
-    "message": "Untuk Twitch dan Kick masing-masing, menyimpan 100 kampanye terakhir yang memberi Anda hadiah di Selesai setelah platform tersebut berhenti mencantumkannya. Mematikan opsi ini menghapus salinan yang disimpan di perangkat ini."
+    "message": "Untuk Twitch dan Kick masing-masing, menyimpan 100 kampanye terakhir di Selesai setelah platform tersebut berhenti mencantumkannya, meskipun Anda hanya mendapatkan sebagian hadiahnya. Mematikan opsi ini menghapus salinan yang disimpan di perangkat ini."
   },
   "farmingTabsDescription": {
     "message": "Kontrol farming lewat tab video. Kontrol per tab dinonaktifkan saat mode hemat tanpa tab aktif."

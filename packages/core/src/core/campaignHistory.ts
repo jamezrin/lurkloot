@@ -5,6 +5,7 @@ import {
   PLATFORMS,
   type CampaignHistoryEntry,
   type DropCampaign,
+  type Platform,
   type SchedulerState,
 } from "@lurkloot/shared/models";
 
@@ -13,9 +14,12 @@ import {
 // through it, so one that is finished and over leaves every refresh, and with
 // it the Completed list. The state transaction runs this on each commit,
 // against the state it replaces: a campaign that leaves the stored list with a
-// reward obtained, or finished, is kept here, and one that is stored again is
-// taken out, so a campaign is never in both. The popup lists the kept ones in
-// Completed (campaignsWithHistory); farming never reads them.
+// reward obtained, or finished, is kept here, under the account whose list it
+// was, and one that account's list stores again is taken out, so an account's
+// campaign is never in both. Another account seeing the same campaign leaves
+// the entry alone: campaigns are the same for everyone, rewards are not. The
+// popup lists the signed-in account's kept ones in Completed
+// (campaignsWithHistory); farming never reads them.
 //
 // With keepFinishedCampaigns off nothing is kept, and what was kept is deleted.
 // The transaction reads that setting only when a commit has a campaign to keep
@@ -38,24 +42,34 @@ function hasHistory(campaign: DropCampaign): boolean {
 }
 
 // The campaigns of `previous` that `next` no longer stores and that are worth
-// keeping, by platform.
-function leavingCampaigns(
-  previous: SchedulerState,
-  next: SchedulerState,
-  platform: (typeof PLATFORMS)[number],
-): DropCampaign[] {
-  const campaigns = next.campaigns[platform];
-  if (!Array.isArray(campaigns)) return [];
-  const present = new Set(campaigns.map(({ id }) => id));
-  return (previous.campaigns[platform] ?? []).filter(
-    (campaign) => !present.has(campaign.id) && hasHistory(campaign),
-  );
+// keeping, by platform. A commit works them out once, for the settings read and
+// the history both. A platform whose list is the same array has none, which
+// skips most commits: they leave the lists alone.
+export type CampaignsLeaving = Partial<Record<Platform, DropCampaign[]>>;
+
+export function campaignsLeaving(previous: SchedulerState, next: SchedulerState): CampaignsLeaving {
+  const leaving: CampaignsLeaving = {};
+  for (const platform of PLATFORMS) {
+    const before = previous.campaigns[platform];
+    const after = next.campaigns[platform];
+    if (before === after || !Array.isArray(after) || !before?.length) continue;
+    const present = new Set(after.map(({ id }) => id));
+    const left = before.filter((campaign) => !present.has(campaign.id) && hasHistory(campaign));
+    if (left.length > 0) leaving[platform] = left;
+  }
+  return leaving;
 }
 
-// Whether committing `next` over `previous` would keep a campaign, so whether
-// the commit needs to know if keeping is on.
-export function hasCampaignsToKeep(previous: SchedulerState, next: SchedulerState): boolean {
-  return PLATFORMS.some((platform) => leavingCampaigns(previous, next, platform).length > 0);
+// Whether a commit keeps a campaign, so whether it needs to know if keeping is
+// on.
+export function hasCampaignsToKeep(leaving: CampaignsLeaving): boolean {
+  return PLATFORMS.some((platform) => (leaving[platform]?.length ?? 0) > 0);
+}
+
+// Whether `entry` is `accountId`'s. One kept while no account id was known is
+// anyone's; with no account id known, only such an entry is.
+export function isHistoryOf(entry: CampaignHistoryEntry, accountId: string | undefined): boolean {
+  return entry.accountId === undefined || entry.accountId === accountId;
 }
 
 // The campaign without what only farming reads. The channel list is most of a
@@ -114,6 +128,7 @@ export function recordCampaignHistory(
   previous: SchedulerState,
   next: SchedulerState,
   keep: boolean,
+  leaving: CampaignsLeaving = campaignsLeaving(previous, next),
 ): SchedulerState {
   const owned = withCampaignAccounts(previous, next);
   if (!keep) return owned.campaignHistory ? { ...owned, campaignHistory: undefined } : owned;
@@ -122,9 +137,23 @@ export function recordCampaignHistory(
     const stored = next.campaignHistory?.[platform] ?? [];
     const campaigns = next.campaigns[platform];
     if (!Array.isArray(campaigns)) continue;
+    const left = leaving[platform] ?? [];
+    // Nothing left, and neither the list nor the history changed: no kept
+    // campaign can have come back.
+    if (
+      left.length === 0
+      && (stored.length === 0
+        || (campaigns === previous.campaigns[platform]
+          && stored === previous.campaignHistory?.[platform]))
+    )
+      continue;
+    // A campaign the new list's account has again leaves the history. Another
+    // account's copy stays.
+    const owner = result.campaignAccounts?.[platform];
     const present = new Set(campaigns.map(({ id }) => id));
-    const left = leavingCampaigns(previous, next, platform);
-    const kept = stored.filter(({ campaign }) => !present.has(campaign.id));
+    const kept = stored.filter(
+      (entry) => !(present.has(entry.campaign.id) && isHistoryOf(entry, owner)),
+    );
     if (left.length === 0 && kept.length === stored.length) continue;
     // Whose the replaced list was: kept under that account, before the new
     // list's owner is recorded.
@@ -132,7 +161,7 @@ export function recordCampaignHistory(
       previous.campaignAccounts?.[platform] ?? previous.authHealth[platform]?.accountId;
     const leftIds = new Set(left.map(({ id }) => id));
     let entries = [
-      ...kept.filter(({ campaign }) => !leftIds.has(campaign.id)),
+      ...kept.filter((entry) => !(leftIds.has(entry.campaign.id) && isHistoryOf(entry, accountId))),
       ...left.map((campaign) => ({
         campaign: trimmed(campaign),
         ...(accountId ? { accountId } : {}),
@@ -182,7 +211,8 @@ export function normalizeCampaignHistory(value: unknown): SchedulerState["campai
   for (const platform of PLATFORMS) {
     const entries = value[platform];
     if (!Array.isArray(entries)) continue;
-    const byId = new Map<string, CampaignHistoryEntry>();
+    // One entry per account and campaign.
+    const byKey = new Map<string, CampaignHistoryEntry>();
     for (const entry of entries as unknown[]) {
       if (!isRecord(entry) || !isRecord(entry.campaign)) continue;
       const campaign = entry.campaign as Partial<DropCampaign>;
@@ -195,14 +225,14 @@ export function normalizeCampaignHistory(value: unknown): SchedulerState["campai
         || campaign.platform !== platform
       )
         continue;
-      byId.set(campaign.id, {
+      const accountId =
+        typeof entry.accountId === "string" && entry.accountId ? entry.accountId : undefined;
+      byKey.set(`${accountId ?? ""}\n${campaign.id}`, {
         campaign: campaign as DropCampaign,
-        ...(typeof entry.accountId === "string" && entry.accountId
-          ? { accountId: entry.accountId }
-          : {}),
+        ...(accountId ? { accountId } : {}),
       });
     }
-    const kept = [...byId.values()];
+    const kept = [...byKey.values()];
     if (kept.length > MAX_CAMPAIGN_HISTORY)
       normalized[platform] = newestFirst(kept).slice(0, MAX_CAMPAIGN_HISTORY);
     else if (kept.length > 0) normalized[platform] = kept;

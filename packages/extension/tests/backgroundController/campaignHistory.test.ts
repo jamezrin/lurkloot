@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DropCampaign, DropReward, SchedulerState } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
+import { campaignsWithHistory } from "@lurkloot/shared/campaignFilters";
 import {
   MAX_CAMPAIGN_HISTORY,
   normalizeCampaignAccounts,
@@ -84,6 +85,53 @@ describe("campaign history", () => {
     });
     // The channel list is left out.
     expect(entry?.campaign.allowedChannels).toBeUndefined();
+  });
+
+  it("keeps an account's earned campaign while another account farms it", async () => {
+    // Account 1 finishes X, which leaves the list as it signs out.
+    const env = reporting([finished("x")]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    expect(env.state.campaignHistory?.twitch).toEqual([
+      expect.objectContaining({ accountId: "account-1" }),
+    ]);
+
+    // Account 2 signs in and gets X, with nothing earned.
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({
+      status: "healthy",
+      accountId: "account-2",
+    });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([drops("x", "locked")]);
+    await env.controller.tick(["twitch"]);
+    expect(env.state.authHealth.twitch.accountId).toBe("account-2");
+    expect(ids(env)).toEqual(["x"]);
+    // Account 1's claim is not account 2's.
+    expect(env.state.campaigns.twitch[0]?.rewards[0]?.status).toBe("locked");
+    expect(historyIds(env.state)).toEqual(["x"]);
+
+    // Stored and loaded again; X has ended and account 1 signs back in.
+    const reloaded = mergeSchedulerState(JSON.parse(JSON.stringify(env.state)));
+    const back = harness(twitchOnly(), { initialState: reloaded });
+    vi.mocked(back.twitch.refreshCampaigns).mockResolvedValue([]);
+    vi.mocked(back.twitch.checkAuthHealth).mockResolvedValue({
+      status: "healthy",
+      accountId: "account-1",
+    });
+    await back.controller.tick(["twitch"]);
+
+    const shown = campaignsWithHistory(
+      back.state.campaigns.twitch,
+      back.state.campaignHistory?.twitch,
+      back.state.authHealth.twitch.accountId,
+      DEFAULT_SETTINGS,
+    );
+    expect(shown).toEqual([
+      expect.objectContaining({
+        id: "x",
+        rewards: [expect.objectContaining({ status: "claimed" })],
+      }),
+    ]);
   });
 
   it("does not keep a campaign nothing was earned from", async () => {
@@ -341,9 +389,17 @@ describe("campaign history records", () => {
           { campaign: finished("done"), accountId: "account-1" },
           { campaign: { ...finished("kick-one"), platform: "kick" } },
           { campaign: finished("done"), accountId: 5 },
+          { campaign: finished("done"), accountId: "account-1" },
+          { campaign: finished("done") },
         ],
       }),
-    ).toEqual({ twitch: [{ campaign: finished("done") }] });
+      // One entry per account and campaign: an unreadable account id counts as no account.
+    ).toEqual({
+      twitch: [
+        { campaign: finished("done"), accountId: "account-1" },
+        { campaign: finished("done") },
+      ],
+    });
     expect(
       mergeSchedulerState({ campaignHistory: { twitch: [{ campaign: finished("done") }] } })
         .campaignHistory,

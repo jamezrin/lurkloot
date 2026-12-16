@@ -13,7 +13,12 @@ import {
   currentManagedPageContextTabsRevision,
   type TabRegistry,
 } from "../core/tabRegistry";
-import { hasCampaignsToKeep, recordCampaignHistory } from "../core/campaignHistory";
+import {
+  type CampaignsLeaving,
+  campaignsLeaving,
+  hasCampaignsToKeep,
+  recordCampaignHistory,
+} from "../core/campaignHistory";
 import { dropRemovedCampaigns } from "../core/removedCampaigns";
 import { stampObtainedRewards } from "../core/obtainedRewards";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "../core/heartbeatCadence";
@@ -234,10 +239,11 @@ function prepareCampaigns(
   latest: SchedulerState,
   next: SchedulerState,
   keepFinishedCampaigns: boolean,
+  leaving: CampaignsLeaving,
 ): SchedulerState {
   return stampObtainedRewards(
     latest,
-    dropRemovedCampaigns(recordCampaignHistory(latest, next, keepFinishedCampaigns)),
+    dropRemovedCampaigns(recordCampaignHistory(latest, next, keepFinishedCampaigns, leaving)),
   );
 }
 
@@ -417,12 +423,13 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
   async function keepsFinishedCampaigns(
     latest: SchedulerState,
     next: SchedulerState,
+    leaving: CampaignsLeaving,
   ): Promise<boolean> {
     const bringsHistory =
       next.campaignHistory !== undefined
       && next.campaignHistory !== latest.campaignHistory
       && !jsonEquivalent(next.campaignHistory, latest.campaignHistory);
-    if (!bringsHistory && !hasCampaignsToKeep(latest, next)) return true;
+    if (!bringsHistory && !hasCampaignsToKeep(leaving)) return true;
     return (await ports.loadSettings()).keepFinishedCampaigns;
   }
 
@@ -464,10 +471,11 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
       const latest = await ports.loadState();
       if (isStale(guard)) return { status: "stale" };
       const changed = mutate(latest);
-      const keep = changed ? await keepsFinishedCampaigns(latest, changed) : true;
+      const leaving = changed ? campaignsLeaving(latest, changed) : {};
+      const keep = changed ? await keepsFinishedCampaigns(latest, changed, leaving) : true;
       if (isStale(guard)) return { status: "stale" };
       // Both commit paths also carry forward when each reward was obtained.
-      const next = changed && prepareCampaigns(latest, changed, keep);
+      const next = changed && prepareCampaigns(latest, changed, keep, leaving);
       if (
         next === undefined
         || (!options.writeEquivalent && schedulerStateEquivalent(latest, next))
@@ -558,7 +566,8 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
             }
           : stateForMerge;
         const mergedPlatform = mergePlatformState(latest, mergeSource, platform);
-        const keep = await keepsFinishedCampaigns(latest, mergedPlatform);
+        const leaving = campaignsLeaving(latest, mergedPlatform);
+        const keep = await keepsFinishedCampaigns(latest, mergedPlatform, leaving);
         if (isStale(guard)) {
           // An earlier pass may already have written; its hooks still run, but
           // the superseded operation publishes nothing.
@@ -576,7 +585,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
           }
           return { status: "stale" };
         }
-        const merged = prepareCampaigns(latest, mergedPlatform, keep);
+        const merged = prepareCampaigns(latest, mergedPlatform, keep, leaving);
         // A tick that decided nothing still restamps lastTickAt, so an
         // unguarded write churns storage every poll interval forever. The
         // disabled platform is the clearest case: its tick reaches the
