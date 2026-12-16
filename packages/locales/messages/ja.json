@@ -2267,6 +2267,12 @@
   "campaignFactWhyRank": {
     "message": "この順位の理由"
   },
+  "campaignFactRewardType": {
+    "message": "報酬の種類"
+  },
+  "campaignFactRewardTypes": {
+    "message": "報酬の種類"
+  },
   "campaignMoreChannels": {
     "message": "他 $1 件"
   },
@@ -2323,9 +2329,6 @@
   },
   "rankReasonAvailability": {
     "message": "下より配信チャンネルが少ない"
-  },
-  "rankReasonRewardOrder": {
-    "message": "報酬の種類: $1"
   },
   "queueEditFavourites": {
     "message": "編集"

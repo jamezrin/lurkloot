@@ -655,12 +655,22 @@ describe("queue view", () => {
     expect(strategy?.dataset.value).toBe("lowest_availability");
   });
 
-  it("names the reward type that placed a row, before the strategy", () => {
+  it("lists a campaign's reward types after why it ranks, in the reward type order", () => {
     const settings = mergeSettings({
       platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
     } as never);
     const badge = campaign("badge", {
       rewards: [
+        {
+          id: "loot-reward",
+          name: "loot reward",
+          benefits: [{ id: "loot", name: "loot", type: "item" }],
+          requiredMinutes: 30,
+          requirement: "watch",
+          isWatchBased: true,
+          watchedMinutes: 0,
+          status: "locked",
+        },
         {
           id: "badge-reward",
           name: "badge reward",
@@ -676,16 +686,23 @@ describe("queue view", () => {
     const { container } = queue(views([campaign("loot"), badge], settings), settings);
 
     expect(rows(container, "strategy")).toEqual(["badge", "loot"]);
-    expect(openCard(container, "badge").textContent).toContain(
-      "rankReasonRewardOrder:rewardKindBadge · rankReasonEnding",
+    const text = openCard(container, "badge").textContent ?? "";
+    // The order placed it, but the reason names only the strategy: the types
+    // have their own fact, the one that placed it first.
+    expect(text).toContain("campaignFactWhyRankrankReasonEnding");
+    expect(text).toContain("campaignFactRewardTypesrewardKindBadge, rewardKindItem");
+    expect(text.indexOf("campaignFactRewardTypes")).toBeGreaterThan(
+      text.indexOf("campaignFactWhyRank"),
     );
   });
 
-  it("gives no reward type reason while no order is set", () => {
+  it("names a single reward type in the singular", () => {
     const settings = mergeSettings(undefined);
     const { container } = queue(views([campaign("one")], settings), settings);
 
-    expect(openCard(container, "one").textContent).not.toContain("rankReasonRewardOrder");
+    const text = openCard(container, "one").textContent ?? "";
+    expect(text).toContain("campaignFactRewardTyperewardKindItem");
+    expect(text).not.toContain("campaignFactRewardTypes");
   });
 
   it("lists unlinked campaigns in their own group after the strategy when farmed last", () => {

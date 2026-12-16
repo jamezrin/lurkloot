@@ -758,6 +758,21 @@ export function CampaignCard({
                   />
                 ) : null}
                 {rankReason ? <Fact label={t("campaignFactWhyRank")} value={rankReason} /> : null}
+                {campaign.rewardKinds?.length ? (
+                  <Fact
+                    label={t(
+                      campaign.rewardKinds.length === 1
+                        ? "campaignFactRewardType"
+                        : "campaignFactRewardTypes",
+                    )}
+                    value={formatList(
+                      campaign.rewardKinds.map((kind) => t(REWARD_KIND_KEYS[kind])),
+                      locale,
+                      // "Badges, Emotes, In-game items": a list, not a sentence.
+                      { type: "unit", style: "short" },
+                    )}
+                  />
+                ) : null}
               </div>
               {campaign.laneChoices && !finished ? (
                 <LanePicker campaignId={campaign.id} choices={campaign.laneChoices} />
@@ -1508,7 +1523,8 @@ const REJECTION_KEYS: Record<Rejection["code"], string> = {
   no_farmable_reward: "campaignRejectionNoFarmableReward",
 };
 
-const REJECTION_KIND_KEYS: Record<RewardKind, string> = {
+// The Rewards to farm grid's row names.
+const REWARD_KIND_KEYS: Record<RewardKind, string> = {
   item: "rewardKindItem",
   badge: "rewardKindBadge",
   emote: "rewardKindEmote",
@@ -1533,15 +1549,15 @@ export function campaignRejectionMessage(
     }
     // A group set to farm nothing (#932) has no kinds to name.
     if (filter.kinds.length === 0) return t("campaignRejectionGroupOff");
-    const labels = filter.kinds.map((kind) => t(REJECTION_KIND_KEYS[kind]));
-    return t("campaignRejectionRewardKind", formatDisjunction(labels, locale));
+    const labels = filter.kinds.map((kind) => t(REWARD_KIND_KEYS[kind]));
+    return t("campaignRejectionRewardKind", formatList(labels, locale, { type: "disjunction" }));
   }
   return t(REJECTION_KEYS[rejection.code], rejection.rewardName);
 }
 
-function formatDisjunction(items: string[], locale: string): string {
+function formatList(items: string[], locale: string, options: Intl.ListFormatOptions): string {
   try {
-    return listFormat(locale, { type: "disjunction" }).format(items);
+    return listFormat(locale, options).format(items);
   } catch {
     return items.join(", ");
   }

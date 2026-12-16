@@ -2267,6 +2267,12 @@
   "campaignFactWhyRank": {
     "message": "سبب هذا الترتيب"
   },
+  "campaignFactRewardType": {
+    "message": "نوع المكافأة"
+  },
+  "campaignFactRewardTypes": {
+    "message": "أنواع المكافآت"
+  },
   "campaignMoreChannels": {
     "message": "+$1 أخرى"
   },
@@ -2323,9 +2329,6 @@
   },
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
-  },
-  "rankReasonRewardOrder": {
-    "message": "نوع المكافأة: $1"
   },
   "queueEditFavourites": {
     "message": "تعديل"

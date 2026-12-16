@@ -2267,6 +2267,12 @@
   "campaignFactWhyRank": {
     "message": "이 순위인 이유"
   },
+  "campaignFactRewardType": {
+    "message": "보상 유형"
+  },
+  "campaignFactRewardTypes": {
+    "message": "보상 유형"
+  },
   "campaignMoreChannels": {
     "message": "+$1 더"
   },
@@ -2323,9 +2329,6 @@
   },
   "rankReasonAvailability": {
     "message": "아래 항목보다 채널 적음"
-  },
-  "rankReasonRewardOrder": {
-    "message": "보상 유형: $1"
   },
   "queueEditFavourites": {
     "message": "편집"

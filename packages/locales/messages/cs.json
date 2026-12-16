@@ -2267,6 +2267,12 @@
   "campaignFactWhyRank": {
     "message": "Proč toto pořadí"
   },
+  "campaignFactRewardType": {
+    "message": "Typ odměny"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Typy odměn"
+  },
   "campaignMoreChannels": {
     "message": "+$1 dalších"
   },
@@ -2323,9 +2329,6 @@
   },
   "rankReasonAvailability": {
     "message": "Méně kanálů než ty pod ní"
-  },
-  "rankReasonRewardOrder": {
-    "message": "Typ odměny: $1"
   },
   "queueEditFavourites": {
     "message": "Upravit"

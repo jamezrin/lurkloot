@@ -190,9 +190,9 @@ export type CampaignView = {
   categoryBlocked?: boolean;
   favourited?: boolean;
   rankTier: CampaignRankTier;
-  // The kind that placed it in the platform's reward type order (#1189);
-  // absent when no order is set or it has nothing to earn now.
-  rewardOrderKind?: RewardKind;
+  // Every kind among its rewards, in the platform's reward type order when
+  // one is set (campaignRewardKinds): the card's Reward types fact.
+  rewardKinds?: RewardKind[];
   section: CampaignSection;
   // When Lurkloot saw it finished, for the Completed list's order
   // (campaignCompletedAt). Absent when it is not finished, or finished since

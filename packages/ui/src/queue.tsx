@@ -8,7 +8,6 @@ import type {
   Platform,
   PriorityMode,
   RewardFilter,
-  RewardKind,
   UnlinkedCampaignMode,
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter, isRewardFilterNarrowed } from "@lurkloot/shared/rewardFilter";
@@ -37,13 +36,6 @@ import { TEXT_ACTION_CLASS } from "./controls";
 import { Dropdown } from "./dropdown";
 import { budgetTaker, useMountBudget } from "./mountBudget";
 import { RewardFilterMenu } from "./rewardFilterMenu";
-
-// The Rewards to farm grid's row names, for the reward type order's reason.
-const KIND_LABEL_KEYS: Record<RewardKind, string> = {
-  badge: "rewardKindBadge",
-  emote: "rewardKindEmote",
-  item: "rewardKindItem",
-};
 
 // Each strategy's reason line on a campaign card ranked by it.
 const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
@@ -336,12 +328,10 @@ export function QueuePanel({
         String(campaign.favouriteIndex + 1),
       ]);
     }
-    // Reward type order (#1189) comes before the strategy, so it leads.
+    // The reward type order (#1189) shows in the card's own Reward types
+    // fact, its first kind the one that placed the campaign.
     const reasons = [
       campaign.rankTier === "unlinked" ? t("rankReasonUnlinked") : undefined,
-      campaign.rewardOrderKind
-        ? t("rankReasonRewardOrder", t(KIND_LABEL_KEYS[campaign.rewardOrderKind]))
-        : undefined,
       t(STRATEGY_RANK_REASON[strategy]),
     ];
     return reasons.filter(Boolean).join(" · ");

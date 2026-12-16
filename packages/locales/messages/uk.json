@@ -2267,6 +2267,12 @@
   "campaignFactWhyRank": {
     "message": "Чому такий ранг"
   },
+  "campaignFactRewardType": {
+    "message": "Тип нагороди"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Типи нагород"
+  },
   "campaignMoreChannels": {
     "message": "+$1 ще"
   },
@@ -2323,9 +2329,6 @@
   },
   "rankReasonAvailability": {
     "message": "Менше каналів, ніж у тих, що нижче"
-  },
-  "rankReasonRewardOrder": {
-    "message": "Тип нагороди: $1"
   },
   "queueEditFavourites": {
     "message": "Редагувати"
