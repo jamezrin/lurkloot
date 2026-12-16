@@ -1863,7 +1863,10 @@ for an extension that keeps working. Throwing instead left every settings read f
 and the factory reset, which saves settings on its way, unable to run. A
 malformed version was never written by any build, so it is migrated from version
 0 and written back. The in-page panel's content script reads two keys raw,
-because the migrations would double its bundle; see the comment there.
+because the migrations would double its bundle. After startup it derives panel
+visibility from storage change values and retains only the setting and tab ownership
+flags. A connected nav button relies on resize and detachment notifications instead
+of reading layout on unrelated DOM updates. See `inPagePanel.test.ts`.
 
 Reading the CLI's JSONC file never rewrites it, so its diagnostics surface as startup
 warnings that repeat until the user edits the file, or `serve` or `config import` saves
