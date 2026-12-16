@@ -5,9 +5,25 @@ or desktop connection is needed. It targets Twitch through the CLI's HTTP
 transport. Kick remains visible in the shared UI, but its device login requires
 impit, which this APK does not ship. File import and downloads are untested.
 
+## Before a production release
+
+- Review the origin and build process of the bundled Node runtime. Verify every
+  native library and the packaged APK on both 4 KB and 16 KB page devices.
+- Test live Twitch sign-in, reward progress and battery use on physical ARM64
+  phones using the screen-off test below. Include an overnight run and recovery
+  after network loss or Android stopping the service.
+- Hide unsupported Kick controls or ship and verify a compatible transport.
+  Check file import and downloads on the phone.
+- Review local sign-in protection and notification privacy. Decide whether to
+  add Keystore encryption before asking people to use their main accounts.
+- Set up protected production signing, a stable download and an upgrade test
+  between releases. Document the transition from Alpha and replace the guide's
+  temporary PR link. Review the foreground service declaration if targeting Play.
+
 ## Download a test build
 
-Sign in to GitHub and open the **Android test APK** workflow run. Download
+Sign in to GitHub and open the latest successful **Android test APK** run in the
+[PR checks](https://github.com/jamezrin/lurkloot/pull/1378/checks). Download
 **lurkloot.apk** from the **sign** job summary within 14 days. The unsigned
 intermediate artifact is for CI only.
 

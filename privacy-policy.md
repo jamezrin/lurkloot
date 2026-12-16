@@ -1,8 +1,8 @@
 # Lurkloot Privacy Policy
 
-Last updated: December 15, 2026
+Last updated: December 16, 2026
 
-Lurkloot does not send user data to the developer or analytics services, and does not sell user data. It contacts platforms and opt-in reward providers only to perform the requested farming actions. The desktop app also checks GitHub for updates, and the command-line version and the desktop app can post to a Discord webhook the user adds.
+Lurkloot does not send user data to the developer or analytics services, and does not sell user data. It contacts platforms and opt-in reward providers only to perform the requested farming actions. The desktop app also checks GitHub for updates, and the CLI, desktop app and Android alpha can post to a Discord webhook the user adds.
 
 ## Local Storage
 
@@ -11,6 +11,8 @@ The extension stores its settings, scheduler state, campaign progress, managed-t
 The diagnostic event log records the extension's own activity — campaign and reward names and ids, channel names, managed-tab identifiers, reason codes and timings — so a problem can be diagnosed after the fact. It is bounded and pruned automatically, it never contains passwords, cookies or session tokens, and it can be turned off or cleared at any time in the extension. The extension never uploads it. The activity view offers a "Copy log" button that places its contents on the user's clipboard; where the user then pastes it is entirely the user's choice.
 
 The desktop app and CLI store Twitch and Kick sign-ins on the device running Lurkloot. Each account has its own settings, progress, activity and diagnostics. When a user imports a sign-in through the web app, the browser sends the contents of the entire credentials file to the CLI instance serving that page. It imports only the selected platform’s sign-in. Removing an account deletes its local sign-in first. Lurkloot then tries to delete its settings and stored data. If either step fails, Lurkloot warns the user and some data may remain in the current store. Files left by older versions and user-made backups can still contain account data.
+
+The Android alpha runs the CLI on the phone. It keeps sign-ins and account data in private app files with Android backup disabled. It does not separately encrypt sign-ins with Android Keystore. The farming notification can show the current channel and progress on the lock screen, depending on the phone's notification settings.
 
 ## Platform Access
 

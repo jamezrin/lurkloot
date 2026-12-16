@@ -5,8 +5,8 @@
 <h1 align="center">Lurkloot</h1>
 
 <p align="center">
-  Farm Twitch and Kick rewards automatically.<br>
-  It finds a live target, stays on it, switches when that target stops counting, and claims what you earn.
+  The Swiss Army knife for Twitch and Kick drops.<br>
+  Pick your games. Lurkloot finds live channels, switches when progress stalls and claims your rewards.
 </p>
 
 <p align="center">
@@ -30,11 +30,12 @@
   </picture>
 </p>
 
-It is free and fully open source. There are three ways to run it:
+Free and open source. Run it in your browser, on your desktop, on a server or on your phone.
 
 - **[Browser extension](#install-the-extension)** for Chrome, Edge, Brave, Opera, Vivaldi and Firefox. The easiest place to start.
 - **[Desktop app](#the-desktop-app)** for Windows, macOS and Linux, in beta. It farms from the tray, with no browser open.
 - **[CLI and web app](#run-it-without-a-browser)**, in beta, with Docker or as a standalone program, for a server or a NAS.
+- **[Android app](packages/android/README.md)**, in alpha. Farm Twitch drops on your phone without Termux or a separate computer. [Get a signed test build](https://github.com/jamezrin/lurkloot/pull/1378/checks).
 
 The desktop app and CLI can [farm several accounts at once](https://lurkloot.jamezrin.com/guide/accounts/multiple-accounts). Choose a username at the top of the sidebar to see that account’s queue and activity. Switching views leaves the others running. Each account has its own Watchlist and game preferences. Notifications and the daily pause apply to all accounts. The extension uses one Twitch and one Kick sign-in per browser profile.
 

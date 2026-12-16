@@ -1,0 +1,37 @@
+---
+title: Try Lurkloot on Android
+description: Install the signed test APK, sign in to Twitch and control farming from your phone.
+sidebar:
+  order: 1
+---
+
+The Android alpha farms Twitch drops on the phone itself. You can turn off your computer. You don't need Termux, Docker or a separate server.
+
+Use a test account. The app keeps your sign-in in private files on your phone with backups disabled, without extra encryption through Android Keystore. Kick appears in the app, but Kick sign-in is unavailable in this build.
+
+## Check your phone
+
+You'll need Android 10 or later, a 64-bit ARM or x86 device and an up-to-date Android System WebView. The alpha supports 4 KB memory pages. It won't run on phones using 16 KB pages.
+
+## Install the signed APK
+
+1. Sign in to GitHub and open the [Android alpha checks](https://github.com/jamezrin/lurkloot/pull/1378/checks).
+2. Open the latest successful *Android test APK* run. In the run summary, follow *Download LurkLoot Alpha* to get `lurkloot.apk`. Skip the unsigned build. Test downloads expire after 14 days.
+3. Open the APK on your phone and follow the installation prompts. If Android asks, allow the app you used to open the APK to install it. You can turn that permission back off afterwards.
+4. Open *LurkLoot Alpha* and allow notifications. The notification means the app is running, even before you sign in.
+
+## Start farming
+
+Stop any other copy of Lurkloot farming the same account. Choose **Sign in to Twitch** and follow the browser prompts. Paste the full redirect address only into Lurkloot, then clear your clipboard. That address contains your sign-in.
+
+Use **Queue** to see what's farming and **Games** to choose priorities. The bottom menu opens your accounts and **Activity**.
+
+## Leave the phone locked
+
+Expand the notification to see the active channel and progress. Use *Pause all* and *Resume all* for a break. Swiping the notification away leaves the app running. To end the session, tap *Stop* in the notification or *Stop LurkLoot* in the menu. Reopen the app to start again.
+
+Android can interrupt farming to save battery. Before relying on it overnight, compare your [Twitch inventory](https://www.twitch.tv/drops/inventory) before and after half an hour with the phone locked and unplugged. If progress stalls, reopen the app, tap *Retry* if offered and check **Activity**. After restarting your phone, open the app again.
+
+## Update without signing in again
+
+Open a newer signed Alpha APK and choose **Update**. This keeps your accounts and settings. Uninstalling clears them. If you have the original proof of concept, stop it first and sign in once in *LurkLoot Alpha*. The two apps store their data separately.
