@@ -103,10 +103,13 @@ function describeFarming(
   { state, settings }: RuntimeSnapshot<EngineSettings>,
   platform: Platform,
 ): AccountFarmingView {
-  const { status, reasonCode, channel, campaignId, supplementalWatch } = state.sessions[platform];
-  const title =
-    supplementalWatch?.id
-    ?? state.campaigns[platform].find((campaign) => campaign.id === campaignId)?.name;
+  const { status, reasonCode, channel, campaignId, rewardId, supplementalWatch } =
+    state.sessions[platform];
+  const campaign = supplementalWatch
+    ? undefined
+    : state.campaigns[platform].find((item) => item.id === campaignId);
+  const title = supplementalWatch?.id ?? campaign?.name;
+  const reward = campaign?.rewards.find((item) => item.id === rewardId);
   return {
     session: { status, ...(reasonCode ? { reasonCode } : {}) },
     ...(state.manualClosePause?.[platform] ? { manualClosePaused: true } : {}),
@@ -121,6 +124,15 @@ function describeFarming(
           watching: {
             channel: channel.displayName ?? channel.username,
             ...(title ? { title } : {}),
+            ...(reward && reward.requiredMinutes > 0
+              ? {
+                  reward: {
+                    name: reward.name,
+                    watchedMinutes: reward.watchedMinutes,
+                    requiredMinutes: reward.requiredMinutes,
+                  },
+                }
+              : {}),
           },
         }
       : {}),

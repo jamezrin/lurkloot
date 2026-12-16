@@ -118,7 +118,11 @@ export interface AccountFarmingView {
   failing?: true;
   // `title` is the campaign's, or the id of the Twitch Extension it is for. A
   // channel of the watchlist has none.
-  watching?: { channel: string; title?: string };
+  watching?: {
+    channel: string;
+    title?: string;
+    reward?: { name: string; watchedMinutes: number; requiredMinutes: number };
+  };
 }
 
 export interface AccountView {
