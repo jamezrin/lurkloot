@@ -226,13 +226,6 @@ export function CampaignCard({
   const watchLeft =
     !finished && timeline && timeline.remainingMinutes > 0 ? timeline.remainingMinutes : undefined;
   const startsAt = Date.parse(campaign.starts);
-  // The top row's facts: start, end, watch time and reward types, as shown.
-  const timeFactCount = [
-    !Number.isNaN(startsAt),
-    !Number.isNaN(endsAt),
-    !finished && showsWatchProgress,
-    rewardKinds.length > 0,
-  ].filter(Boolean).length;
   const windowStart =
     upcoming && !Number.isNaN(startsAt) ? Math.max(Date.now(), startsAt) : Date.now();
   const minutesToEnd = Number.isNaN(endsAt)
@@ -704,11 +697,9 @@ export function CampaignCard({
               {/* When the campaign runs, how much watching it still takes and
                   what kinds of rewards it has, side by side: each boundary as a
                   date with its distance from now under it, so no countdown can
-                  be read as the other. */}
-              <div
-                data-campaign-times
-                className={cn("grid gap-x-4", timeFactCount > 3 ? "grid-cols-4" : "grid-cols-3")}
-              >
+                  be read as the other. Each fact is as wide as its text, with
+                  the same gap as the row below, so none sits further out. */}
+              <div data-campaign-times className="flex flex-wrap gap-x-4 gap-y-1.5">
                 {Number.isNaN(startsAt) ? null : (
                   <Fact
                     label={t(startsAt > Date.now() ? "campaignFactStarts" : "campaignFactStarted")}

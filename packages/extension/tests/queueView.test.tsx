@@ -1260,9 +1260,8 @@ describe("campaign boundaries", () => {
       "watchTimeLeftValue:20m",
       "watchTimeOfTotal:30m",
     ]);
-    // The reward types close the row, which then has four columns.
+    // The reward types close the row.
     expect(kinds).toEqual(["campaignFactRewardType", "rewardKindItem"]);
-    expect(row.querySelector("[data-campaign-times]")?.className).toContain("grid-cols-4");
   });
 
   describe("estimated completion", () => {
