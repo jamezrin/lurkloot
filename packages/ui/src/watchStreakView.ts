@@ -18,15 +18,18 @@ function readView(value: unknown): WatchStreakView {
 
 // The choices made on this page, per host, outlive the tab that made them. A
 // host answers with the old value until a save lands, so a tab mounted again
-// meanwhile (the narrow popup's tab switch) would otherwise read the stale one
+// meanwhile (leaving the Watchlist and coming back) would otherwise read the stale one
 // and keep it.
 const changedThisVisit = new WeakMap<object, WatchStreakView>();
 
 /** How the Streaks tab filters and orders its rows, kept with the host's UI
  * preferences. A change shows at once and for the rest of the visit; a failed
  * save only loses it on reload. Outside a popup runtime (a preview, or the
- * panel on its own) it is kept by the mounted tab only. */
-export function useWatchStreakView(): [WatchStreakView, (change: WatchStreakView) => void] {
+ * panel on its own) it is kept by the mounted tab only. Not `enabled` (no
+ * streaks on this platform), nothing is read. */
+export function useWatchStreakView(
+  enabled = true,
+): [WatchStreakView, (change: WatchStreakView) => void] {
   const runtime = useContext(PopupRuntimeContext);
   const adapter = runtime?.adapter;
   const preview = !adapter || runtime.preview;
@@ -36,7 +39,7 @@ export function useWatchStreakView(): [WatchStreakView, (change: WatchStreakView
   );
 
   useEffect(() => {
-    if (!adapter || preview) return;
+    if (!adapter || preview || !enabled) return;
     let mounted = true;
     void adapter.getStorage(WATCH_STREAK_VIEW_KEY).then(
       (values) => {
@@ -47,7 +50,7 @@ export function useWatchStreakView(): [WatchStreakView, (change: WatchStreakView
     return () => {
       mounted = false;
     };
-  }, [adapter, preview]);
+  }, [adapter, preview, enabled]);
 
   const view = useMemo(() => ({ ...stored, ...changed }), [stored, changed]);
   const update = useMemo(

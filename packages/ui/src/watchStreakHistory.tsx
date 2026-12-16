@@ -26,7 +26,6 @@ import {
 } from "@lurkloot/shared/watchStreaks";
 import { I18nContext, useT } from "./context";
 import { Segmented, TextCheckbox } from "./controls";
-import { useWatchStreakView } from "./watchStreakView";
 import { cn, CompactRow, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
 import { PageCard } from "./pageCard";
@@ -101,15 +100,25 @@ export function WatchStreakDefaultField({
 
 export function WatchStreaksTab({
   streaks,
+  view,
+  onViewChange,
   setting = true,
+  controls = true,
   onShowChannels,
   fill = false,
   withHistory = true,
   now = Date.now(),
 }: {
   streaks: IdleWatchlistStreaks;
+  // How the rows are filtered and ordered (useWatchStreakView), read once by
+  // the caller so the controls and the rows agree wherever each is drawn.
+  view: WatchStreakView;
+  onViewChange(change: WatchStreakView): void;
   // Whether the setting is drawn here rather than by the caller.
   setting?: boolean;
+  // Whether the filter and order controls are drawn here rather than by the
+  // caller (WatchStreakListControls).
+  controls?: boolean;
   onShowChannels(): void;
   // Without rows, the prompt to add a channel takes the whole card.
   fill?: boolean;
@@ -120,7 +129,6 @@ export function WatchStreaksTab({
 }): React.ReactElement {
   const t = useT();
   const { rows, history, onToggle } = streaks;
-  const [view, setView] = useWatchStreakView();
   const empty = rows?.length === 0;
   const shown = rows ? viewWatchStreakRows(rows, view) : [];
   const prompt = (
@@ -153,7 +161,7 @@ export function WatchStreaksTab({
         prompt
       ) : (
         <>
-          <StreakListControls view={view} onChange={setView} />
+          {controls ? <StreakListControls view={view} onChange={onViewChange} /> : null}
           {shown.length > 0 ? (
             <ul
               data-watch-streak-rows
@@ -192,6 +200,20 @@ export function WatchStreaksTab({
       ) : null}
     </div>
   );
+}
+
+/** The filter and order controls on their own, for a caller that keeps them in
+ * view above the scrolling rows. Drawn only when there are rows to filter. */
+export function WatchStreakListControls({
+  streaks: { rows },
+  view,
+  onChange,
+}: {
+  streaks: IdleWatchlistStreaks;
+  view: WatchStreakView;
+  onChange(change: WatchStreakView): void;
+}): React.ReactElement | null {
+  return rows?.length ? <StreakListControls view={view} onChange={onChange} /> : null;
 }
 
 // Above the rows: only followed channels, and the order. Both are a view of the
