@@ -12,6 +12,7 @@ import type {
   EngineSettings,
   Platform,
   PlatformSettings,
+  PlatformAuthHealth,
   SchedulerState,
 } from "./models";
 import {
@@ -110,13 +111,20 @@ export function removalsOf<T extends { id: string }>(
   return applying.length === records.length ? records : applying;
 }
 
+// A healthy probe can identify the account by login alone. The colon is
+// outside the platform ID alphabet, so even numeric logins stay distinct.
+// This key is local to campaigns and never substitutes for an API account ID.
+export function campaignAccountId(health: PlatformAuthHealth | undefined): string | undefined {
+  return health?.accountId ?? (health?.login ? `login:${health.login.toLowerCase()}` : undefined);
+}
+
 // The signed-in account, else (a lost sign-in, a sign-out) the one whose
 // campaigns were stored last.
 export function shownAccountId(
   state: Pick<SchedulerState, "authHealth" | "campaignAccounts">,
   platform: Platform,
 ): string | undefined {
-  return state.authHealth[platform]?.accountId ?? state.campaignAccounts?.[platform];
+  return campaignAccountId(state.authHealth[platform]) ?? state.campaignAccounts?.[platform];
 }
 
 // The account whose list is stored. It differs from the signed-in one only
@@ -126,7 +134,7 @@ export function storedAccountId(
   state: Pick<SchedulerState, "authHealth" | "campaignAccounts">,
   platform: Platform,
 ): string | undefined {
-  return state.campaignAccounts?.[platform] ?? state.authHealth[platform]?.accountId;
+  return state.campaignAccounts?.[platform] ?? campaignAccountId(state.authHealth[platform]);
 }
 
 // Keep the entire Completed view and its removal actions on one account

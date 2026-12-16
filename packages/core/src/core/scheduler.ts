@@ -1917,7 +1917,7 @@ export async function* decidePlatformTick(
       committedDiscovery.discarded === true && !committedDiscovery.complete;
     let campaigns = reconcileRefreshedCampaigns(
       committedDiscovery.campaigns,
-      rememberedClaims(state, platform, settings),
+      rememberedClaims(state, platform, settings, committedDiscovery.accountId),
       settings.platform[platform].subscribedRewardMarks ?? [],
     );
     const discoveryFailed = !committedDiscovery.complete;
@@ -1968,7 +1968,10 @@ export async function* decidePlatformTick(
         campaignDiagnosticFingerprint(
           withoutRemovedCampaigns(
             campaigns,
-            removalsOf(state.removedCampaigns?.[platform], shownAccountId(state, platform)),
+            removalsOf(
+              state.removedCampaigns?.[platform],
+              committedDiscovery.accountId ?? shownAccountId(state, platform),
+            ),
           ),
         ) !== campaignDiagnosticFingerprint(state.campaigns[platform])
       ) {

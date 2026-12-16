@@ -1,5 +1,6 @@
 import {
   accountCampaignKey,
+  campaignAccountId,
   isCampaignFinished,
   storedAccountId,
 } from "@lurkloot/shared/campaignFilters";
@@ -123,7 +124,7 @@ function listOwner(
   return (
     state.campaignAccounts?.[platform]
     ?? storedAccountId(previous, platform)
-    ?? state.authHealth[platform]?.accountId
+    ?? campaignAccountId(state.authHealth[platform])
   );
 }
 

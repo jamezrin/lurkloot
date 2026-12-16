@@ -411,7 +411,11 @@ and never take the commit lock or call `saveState` themselves.
   `recordCampaignHistory` (`core/campaignHistory.ts`) against the state they replace, before
   `dropRemovedCampaigns`. A campaign that leaves the stored list with a reward obtained, or finished,
   is kept without its channel list, under the account whose list it was (`state.campaignAccounts`,
-  else the account id its platform's auth health carried). Discovery snapshots and manual-watch
+  else the identity its platform's auth health carried). `campaignAccountId` prefers the platform
+  ID. A login-only probe uses `login:<lowercase login>` for campaign records, separate from API
+  IDs. A later numeric ID and a login alone are distinct owners because a login can change hands.
+  Only claims from the list's owner carry forward, including during tick rebases and stale ticks.
+  Discovery snapshots and manual-watch
   claim refreshes carry the account that fetched the list. The platform merge commits that owner
   with the campaigns, even for identical lists. Auth checks, local edits and removals preserve
   ownership. Reusing an earlier snapshot after a failed refresh preserves its original owner.

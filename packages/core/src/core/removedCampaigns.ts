@@ -207,6 +207,16 @@ export function removeCampaigns(
   });
 }
 
+// A new sign-in can precede replacement of the stored campaigns. Only
+// carry claims forward from a list belonging to the refresh's account.
+export function campaignsForAccount(
+  state: SchedulerState,
+  platform: Platform,
+  accountId: string | undefined,
+): DropCampaign[] {
+  return storedAccountId(state, platform) === accountId ? state.campaigns[platform] : [];
+}
+
 // The claims an earlier check recorded, for preserveClaimedRewards: those of
 // the stored campaigns, of the kept ones and of the removed ones. Twitch can
 // stop reporting a claim, and without the removed ones' a finished campaign
@@ -219,8 +229,8 @@ export function rememberedClaims(
   state: SchedulerState,
   platform: Platform,
   settings: Pick<EngineSettings, "keepFinishedCampaigns">,
+  accountId = shownAccountId(state, platform),
 ): ClaimHistory[] {
-  const accountId = shownAccountId(state, platform);
   return [
     ...(removalsOf(state.removedCampaigns?.[platform], accountId) ?? []).map(({ claimed }) => ({
       rewards: claimed.map((reward) => ({ ...reward, status: "claimed" as const })),
@@ -228,7 +238,7 @@ export function rememberedClaims(
     ...(settings.keepFinishedCampaigns ? (state.campaignHistory?.[platform] ?? []) : [])
       .filter((entry) => isHistoryOf(entry, accountId))
       .map(({ campaign }) => campaign),
-    ...state.campaigns[platform],
+    ...campaignsForAccount(state, platform, accountId),
   ];
 }
 

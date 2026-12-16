@@ -817,7 +817,7 @@ export interface RemovedCampaign {
 }
 
 // A campaign kept after the platform stopped reporting it (campaignHistory),
-// without its channel list, and the account that was signed in when it left.
+// without its channel list, and the campaign owner key (ID or login fallback).
 export interface CampaignHistoryEntry {
   campaign: DropCampaign;
   accountId?: string;

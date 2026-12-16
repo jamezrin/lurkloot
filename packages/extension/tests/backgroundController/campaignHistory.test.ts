@@ -88,6 +88,66 @@ describe("campaign history", () => {
     expect(entry?.campaign.allowedChannels).toBeUndefined();
   });
 
+  it.each(["tick", "manual watch"])(
+    "isolates a login-only Kick refresh during %s",
+    async (path) => {
+      const alice = { ...finished("x"), platform: "kick" as const };
+      const live = { ...finished("y"), platform: "kick" as const };
+      const env = harness(farming(DEFAULT_SETTINGS), {
+        initialState: {
+          ...stored([]),
+          campaigns: { twitch: [], kick: [live] },
+          campaignAccounts: { kick: "1" },
+          campaignHistory: { kick: [{ accountId: "1", campaign: alice }] },
+        },
+      });
+      const health = { status: "healthy" as const, login: "BoB" };
+      vi.mocked(env.kick.checkAuthHealth).mockResolvedValue(health);
+      vi.mocked(env.kick.refreshCampaigns).mockResolvedValue([
+        drops("x", "locked", { platform: "kick" }),
+        drops("y", "locked", { platform: "kick" }),
+      ]);
+      if (path === "manual watch") {
+        env.state.authHealth.kick = health;
+        env.state.sessions = {
+          ...env.state.sessions,
+          kick: {
+            platform: "kick",
+            status: "paused",
+            offlineChecks: 0,
+            reasonCode: "manual_watch",
+          },
+        };
+        env.state.manualWatch = {
+          kick: { platform: "kick", tabId: 91, checkedAt: new Date().toISOString(), active: true },
+        };
+        await env.controller.runDropClaims("kick");
+      } else {
+        await env.controller.tick(["kick"]);
+      }
+
+      expect(env.kick.refreshCampaigns).toHaveBeenCalled();
+      const saved = mergeSchedulerState(JSON.parse(JSON.stringify(env.state)));
+      expect(saved.authHealth.kick.accountId).toBeUndefined();
+      expect(saved.campaignAccounts?.kick).toBe("login:bob");
+      expect(saved.campaigns.kick.map((c) => c.rewards[0]?.status)).toEqual(["locked", "locked"]);
+      expect(saved.campaignHistory?.kick?.map((e) => [e.accountId, e.campaign.id])).toEqual([
+        ["1", "x"],
+        ["1", "y"],
+      ]);
+      expect(completedCampaignOwner(saved, "kick")).toBe("login:bob");
+    },
+  );
+
+  it("uses the current login for an empty list and prefers a stable account ID when supplied", () => {
+    const state = stored([], "1");
+    state.campaignAccounts = { kick: "1" };
+    state.authHealth.kick = { status: "healthy", login: "BoB" };
+    expect(completedCampaignOwner(state, "kick")).toBe("login:bob");
+    state.authHealth.kick.accountId = "2";
+    expect(completedCampaignOwner(state, "kick")).toBe("2");
+  });
+
   it("keeps an account's earned campaign while another account farms it", async () => {
     // Account 1 finishes X, which leaves the list as it signs out.
     const env = reporting([finished("x")]);
