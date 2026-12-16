@@ -12,7 +12,9 @@ import type {
   CompatibilityResolution,
   ResolvedCompatibility,
 } from "@lurkloot/shared/compatibility";
+import { removalsOf } from "@lurkloot/shared/campaignFilters";
 import { isCodeReward, isWatchReward } from "@lurkloot/shared/rewards";
+import { shownAccountId } from "../core/removedCampaigns";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { withActivityDiagnostics } from "../core/activityDiagnostics";
 import {
@@ -606,7 +608,9 @@ export function createReporting<S extends EngineSettings>(
         // Removing every campaign from Completed leaves none stored; that is
         // still a platform whose drops ran out, not one that was never read.
         && (state.campaigns[platform].length > 0
-          || Boolean(state.removedCampaigns?.[platform]?.length))
+          || Boolean(
+            removalsOf(state.removedCampaigns?.[platform], shownAccountId(state, platform))?.length,
+          ))
         && state.campaigns[platform].every((campaign) => !hasEarnableReward(campaign));
 
       for (const platform of PLATFORMS) {

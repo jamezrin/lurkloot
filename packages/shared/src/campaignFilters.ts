@@ -61,6 +61,26 @@ export function canRemoveFromCompleted(campaign: DropCampaign, settings: EngineS
   return isCampaignOver(campaign) || isCampaignFinishedForDisplay(campaign, settings);
 }
 
+// Whether something kept for `owner` applies to `accountId`: a removal record
+// or a kept campaign without an account applies to every account, and while no
+// account is known every one applies.
+export function appliesToAccount(
+  owner: string | undefined,
+  accountId: string | undefined,
+): boolean {
+  return owner === undefined || accountId === undefined || owner === accountId;
+}
+
+// The removal records that apply to an account (appliesToAccount).
+export function removalsOf<T extends { accountId?: string }>(
+  records: readonly T[] | undefined,
+  accountId: string | undefined,
+): readonly T[] | undefined {
+  if (!records?.length) return records;
+  const applying = records.filter((record) => appliesToAccount(record.accountId, accountId));
+  return applying.length === records.length ? records : applying;
+}
+
 // A stored campaign the user removed from Completed that the popup leaves out:
 // one Completed would list. A removed campaign that is over is not stored at
 // all; one finished only by the Rewards to farm choices is, and shows again in

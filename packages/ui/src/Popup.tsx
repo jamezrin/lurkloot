@@ -49,7 +49,7 @@ import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/sha
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
-import { isRemovedFromCompleted } from "@lurkloot/shared/campaignFilters";
+import { isRemovedFromCompleted, removalsOf } from "@lurkloot/shared/campaignFilters";
 import {
   settingsOf,
   showsSameAccounts,
@@ -1673,7 +1673,11 @@ export function PopupFrame({
   const rawCampaigns = rankCampaigns(listedCampaigns, settings, rankedAt);
   // Removed from Completed while the Rewards to farm choices finish them, so
   // still stored; left out while Completed would list them.
-  const removedFromCompleted = snapshot.state.removedCampaigns?.[platform];
+  // Only the shown account's records: another account's removal leaves its copy.
+  const removedFromCompleted = removalsOf(
+    snapshot.state.removedCampaigns?.[platform],
+    historyAccountId,
+  );
   const shownCampaigns = rawCampaigns.filter(
     (campaign) => !isRemovedFromCompleted(campaign, removedFromCompleted, settings),
   );

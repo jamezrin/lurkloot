@@ -381,12 +381,17 @@ and never take the commit lock or call `saveState` themselves.
   id of each campaign the user deleted with `removeCompletedCampaigns`. The platform may report
   such a campaign again, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
   every state it commits: no writer can store one again while it is finished or expired, in the
-  stored campaigns or in the campaign history. A record is per platform, not per account, so it
-  drops every account's kept entry for that campaign once it is over.
-  A removal accepts the id of a kept campaign as well as a stored one. One that has
+  stored campaigns or in the campaign history. A record names the account it was made on (the
+  signed-in one, else the stored list's owner) and drops only that account's campaigns: the stored
+  ones while the list is that account's (`state.campaignAccounts`), and the kept ones kept under it.
+  One without an account (made before records were per account, or while none was known) applies to
+  every account, and while no account is known every record applies (`appliesToAccount` and
+  `removalsOf` in `campaignFilters.ts`). The popup hides, and the scheduler's inventory diagnostic and
+  the no-drops-left notification count, only the shown account's records.
+  A removal accepts the id of a campaign kept for that account as well as a stored one. One that has
   a reward to earn again is stored, shown in the Queue and farmed, and is dropped once it is over. A
   record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`
-  with those of the signed-in account's kept campaigns, because Twitch can stop reporting a claim and the campaign would
+  with those of the kept campaigns, both only the signed-in account's, because Twitch can stop reporting a claim and the campaign would
   then read as unfinished. The key
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the

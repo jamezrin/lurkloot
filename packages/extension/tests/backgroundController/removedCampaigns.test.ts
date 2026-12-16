@@ -8,7 +8,11 @@ import {
   removeCampaigns,
   removeCampaignsFinishedByChoices,
 } from "@lurkloot/core/removedCampaigns";
-import { canRemoveFromCompleted, isRemovedFromCompleted } from "@lurkloot/shared/campaignFilters";
+import {
+  canRemoveFromCompleted,
+  isRemovedFromCompleted,
+  removalsOf,
+} from "@lurkloot/shared/campaignFilters";
 import { DEFAULT_STATE } from "../../src/core/storage";
 import { allDiagnostics, deferred, farming, harness } from "../helpers/backgroundController";
 
@@ -267,6 +271,11 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
     expect(canRemoveFromCompleted(partly(), byRewardFilter())).toBe(true);
     expect(isRemovedFromCompleted(partly(), removed, byRewardFilter())).toBe(true);
     expect(isRemovedFromCompleted(partly(), undefined, byRewardFilter())).toBe(false);
+    // Another account's removal leaves this account's copy.
+    const elsewhere = [{ id: "partly", claimed: [], accountId: "account-2" }];
+    expect(
+      isRemovedFromCompleted(partly(), removalsOf(elsewhere, "account-1"), byRewardFilter()),
+    ).toBe(false);
     // With the option off it is Skipped, which a removal never hides.
     const off = { ...byRewardFilter(), completedByRewardFilter: false };
     expect(canRemoveFromCompleted(partly(), off)).toBe(false);
@@ -383,5 +392,35 @@ describe("removed campaign records", () => {
         { id: "b", claimed: [] },
       ],
     });
+  });
+
+  it("keeps one record per account and campaign on load", () => {
+    expect(
+      normalizeRemovedCampaigns({
+        twitch: [
+          { id: "done", claimed: [], accountId: "account-1" },
+          { id: "done", claimed: [], accountId: "account-2" },
+          { id: "done", claimed: [], accountId: 5 },
+          { id: "done", claimed: [{ id: "r" }], accountId: "account-1" },
+        ],
+      }),
+    ).toEqual({
+      twitch: [
+        { id: "done", claimed: [{ id: "r" }], accountId: "account-1" },
+        { id: "done", claimed: [], accountId: "account-2" },
+        { id: "done", claimed: [] },
+      ],
+    });
+  });
+
+  it("applies an account's records, and those without an account, to it", () => {
+    const records = [
+      { id: "a", claimed: [], accountId: "account-1" },
+      { id: "b", claimed: [], accountId: "account-2" },
+      { id: "c", claimed: [] },
+    ];
+    expect(removalsOf(records, "account-1")?.map(({ id }) => id)).toEqual(["a", "c"]);
+    // While no account is known, every record applies.
+    expect(removalsOf(records, undefined)).toBe(records);
   });
 });

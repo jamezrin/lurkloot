@@ -805,11 +805,14 @@ export interface ExtensionSettings extends EngineSettings {
 // A reward claim Lurkloot keeps after it deleted the campaign.
 export type ClaimedRewardRecord = Pick<DropReward, "id" | "claimKey" | "claimId">;
 
-// A campaign the user removed from Completed (#1238): its id, and the claims
-// that tell it is finished should the platform stop reporting them.
+// A campaign the user removed from Completed (#1238): its id, the claims that
+// tell it is finished should the platform stop reporting them, and the account
+// it was removed on. A record without an account (one made before records were
+// kept per account, or while no account was known) applies to every account.
 export interface RemovedCampaign {
   id: string;
   claimed: ClaimedRewardRecord[];
+  accountId?: string;
 }
 
 // A campaign kept after the platform stopped reporting it (campaignHistory),

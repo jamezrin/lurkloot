@@ -185,13 +185,87 @@ describe("campaign history", () => {
 
     expect(env.state.campaignHistory).toBeUndefined();
     expect(env.state.removedCampaigns?.twitch).toEqual([
-      { id: "done", claimed: [{ id: "done-reward", claimKey: "user#done" }] },
+      {
+        id: "done",
+        accountId: "account-1",
+        claimed: [{ id: "done-reward", claimKey: "user#done" }],
+      },
     ]);
     expect(allDiagnostics(env).map(({ message }) => message)).toContain(
       "Removed 1 campaign from Completed",
     );
 
     vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("done")]);
+    await env.controller.tick(["twitch"]);
+    expect(ids(env)).toEqual([]);
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+
+  it("removes a campaign from one account's Completed only", async () => {
+    // Account 1 finishes X, which leaves the list as it signs out.
+    const env = reporting([finished("x")]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+
+    // Account 2 finishes X too, and removes it from Completed.
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({
+      status: "healthy",
+      accountId: "account-2",
+    });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("x")]);
+    await env.controller.tick(["twitch"]);
+    await env.controller.handleMessage({
+      type: "removeCompletedCampaigns",
+      platform: "twitch",
+      campaignIds: ["x"],
+    });
+    expect(ids(env)).toEqual([]);
+    expect(env.state.removedCampaigns?.twitch).toEqual([
+      expect.objectContaining({ id: "x", accountId: "account-2" }),
+    ]);
+    // Account 1's kept copy stays.
+    expect(env.state.campaignHistory?.twitch).toEqual([
+      expect.objectContaining({ accountId: "account-1" }),
+    ]);
+    await env.controller.tick(["twitch"]);
+    expect(ids(env)).toEqual([]);
+
+    // Account 1 signs back in: X is still in its Completed, and a refresh that
+    // reports it again stores it.
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({
+      status: "healthy",
+      accountId: "account-1",
+    });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    expect(
+      campaignsWithHistory(
+        env.state.campaigns.twitch,
+        env.state.campaignHistory?.twitch,
+        "account-1",
+        DEFAULT_SETTINGS,
+      ).map(({ id }) => id),
+    ).toEqual(["x"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("x")]);
+    await env.controller.tick(["twitch"]);
+    expect(ids(env)).toEqual(["x"]);
+  });
+
+  it("applies a record without an account to every account", async () => {
+    // Records made before they were kept per account have none.
+    const env = harness(twitchOnly(), {
+      initialState: {
+        ...stored([], "account-2"),
+        removedCampaigns: { twitch: [{ id: "x", claimed: [] }] },
+        campaignHistory: { twitch: [{ campaign: finished("x"), accountId: "account-1" }] },
+      },
+    });
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({
+      status: "healthy",
+      accountId: "account-2",
+    });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([finished("x")]);
     await env.controller.tick(["twitch"]);
     expect(ids(env)).toEqual([]);
     expect(env.state.campaignHistory).toBeUndefined();

@@ -41,6 +41,7 @@ import {
   campaignFarmable,
   campaignPassesFarmingEligibility,
   hasCampaignEnded,
+  removalsOf,
 } from "@lurkloot/shared/campaignFilters";
 import { isCampaignUnlinked } from "@lurkloot/shared/unlinkedCampaigns";
 import {
@@ -72,7 +73,12 @@ import type { LogLevel } from "@lurkloot/shared/logging";
 import { authHealthFromError, isSafeFetchError, SafeFetchError } from "./fetchError";
 import { UnusableWatchTabError } from "./watchTabError";
 import { applyPlatformAuthHealth } from "./authHealth";
-import { rememberedClaims, withoutRemovedCampaigns, type ClaimHistory } from "./removedCampaigns";
+import {
+  rememberedClaims,
+  shownAccountId,
+  withoutRemovedCampaigns,
+  type ClaimHistory,
+} from "./removedCampaigns";
 import type { CriticalHealthObservation } from "./criticalHealth";
 import {
   holdManagedTabBreaker,
@@ -1957,7 +1963,10 @@ export async function* decidePlatformTick(
       // on every tick.
       if (
         campaignDiagnosticFingerprint(
-          withoutRemovedCampaigns(campaigns, state.removedCampaigns?.[platform]),
+          withoutRemovedCampaigns(
+            campaigns,
+            removalsOf(state.removedCampaigns?.[platform], shownAccountId(state, platform)),
+          ),
         ) !== campaignDiagnosticFingerprint(state.campaigns[platform])
       ) {
         emitDiagnostic(
