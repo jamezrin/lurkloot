@@ -3,7 +3,7 @@ import {
   completedCampaignOwner,
   isCampaignFinishedForDisplay,
   isCampaignOver,
-  removalRecordId,
+  accountCampaignKey,
   removalsOf,
   removedAccountId,
   removedCampaignId,
@@ -30,7 +30,7 @@ import {
 //
 // Records are per account: removing a campaign on one account leaves another
 // account's copy of it, stored or kept, alone. The record's id carries the
-// account (removalRecordId), so an older build that reads it cannot merge it
+// account (accountCampaignKey), so an older build that reads it cannot merge it
 // into a record for every account.
 //
 // A record only ever keeps out a campaign that is finished or expired. One that
@@ -69,7 +69,7 @@ function recordFor(
   accountId: string | undefined,
   claimed: ClaimedRewardRecord[],
 ): RemovedCampaign {
-  return { id: removalRecordId(campaignId, accountId), claimed };
+  return { id: accountCampaignKey(campaignId, accountId), claimed };
 }
 
 // Whether `records` already keep the campaign out for the account: its own
@@ -233,7 +233,7 @@ export function rememberedClaims(
 }
 
 // The stored records, with anything unreadable left out. A record written with
-// its account in a field of its own, as a build before removalRecordId did, has
+// its account in a field of its own, as a build before accountCampaignKey did, has
 // it moved into its id.
 export function normalizeRemovedCampaigns(value: unknown): SchedulerState["removedCampaigns"] {
   if (!value || typeof value !== "object") return undefined;

@@ -141,7 +141,7 @@ export interface DropReward {
   lane?: RewardLaneRef;
 }
 
-// Platform -> campaign id -> reward id -> ISO time the reward was obtained.
+// Platform -> accountCampaignKey -> reward id -> ISO time the reward was obtained.
 export type ObtainedRewardTimes = Partial<Record<Platform, Record<string, Record<string, string>>>>;
 
 export interface RewardRepeat {
@@ -807,7 +807,7 @@ export type ClaimedRewardRecord = Pick<DropReward, "id" | "claimKey" | "claimId"
 
 // A campaign the user removed from Completed (#1238), and the claims that tell
 // it is finished should the platform stop reporting them. The id names the
-// campaign and the account it was removed on (removalRecordId in
+// campaign and the account it was removed on (accountCampaignKey in
 // campaignFilters.ts). A record without an account (one made before records
 // were kept per account, or while no account was known) applies to every
 // account.
@@ -863,7 +863,7 @@ export interface SchedulerState {
   // or expired it is never stored in `campaigns` again. Kept through a reset of
   // Lurkloot, and never pruned: a pruned one would come back.
   removedCampaigns?: Partial<Record<Platform, RemovedCampaign[]>>;
-  // When each reward was first stored as obtained, by platform, campaign id and
+  // When each reward was first stored as obtained, by platform, account, campaign id and
   // reward id: the record DropReward.obtainedAt is filled from. Kept apart from
   // `campaigns`, which every refresh replaces and the scheduler empties while a
   // platform is signed out or paused. Written only by stampObtainedRewards.

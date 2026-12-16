@@ -1929,6 +1929,8 @@ export function PopupFrame({
   );
   const completedPanel = (
     <CompletedPanel
+      platform={platform}
+      accountId={historyAccountId}
       campaigns={campaigns}
       gameMap={gameMap}
       focus={campaignFocus}

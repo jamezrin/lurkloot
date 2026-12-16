@@ -11,7 +11,7 @@ import {
 import {
   canRemoveFromCompleted,
   isRemovedFromCompleted,
-  removalRecordId,
+  accountCampaignKey,
   removalsOf,
   removedAccountId,
   removedCampaignId,
@@ -275,7 +275,7 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
     expect(isRemovedFromCompleted(partly(), removed, byRewardFilter())).toBe(true);
     expect(isRemovedFromCompleted(partly(), undefined, byRewardFilter())).toBe(false);
     // Another account's removal leaves this account's copy.
-    const elsewhere = [{ id: removalRecordId("partly", "account-2"), claimed: [] }];
+    const elsewhere = [{ id: accountCampaignKey("partly", "account-2"), claimed: [] }];
     expect(
       isRemovedFromCompleted(partly(), removalsOf(elsewhere, "account-1"), byRewardFilter()),
     ).toBe(false);
@@ -433,9 +433,9 @@ describe("removed campaign records", () => {
 
   it("applies an account's records, and those without an account, to it", () => {
     const records = [
-      { id: removalRecordId("a", "account-1"), claimed: [] },
-      { id: removalRecordId("b", "account-2"), claimed: [] },
-      { id: removalRecordId("c", undefined), claimed: [] },
+      { id: accountCampaignKey("a", "account-1"), claimed: [] },
+      { id: accountCampaignKey("b", "account-2"), claimed: [] },
+      { id: accountCampaignKey("c", undefined), claimed: [] },
     ];
     expect(removalsOf(records, "account-1")?.map(removedCampaignId)).toEqual(["a", "c"]);
     expect(records.map(removedAccountId)).toEqual(["account-1", "account-2", undefined]);

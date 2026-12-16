@@ -17,6 +17,7 @@ import {
   type CampaignsLeaving,
   campaignsLeaving,
   hasCampaignsToKeep,
+  limitCampaignHistory,
   recordCampaignHistory,
 } from "../core/campaignHistory";
 import { dropRemovedCampaigns } from "../core/removedCampaigns";
@@ -241,10 +242,9 @@ function prepareCampaigns(
   keepFinishedCampaigns: boolean,
   leaving: CampaignsLeaving,
 ): SchedulerState {
-  return stampObtainedRewards(
-    latest,
-    dropRemovedCampaigns(recordCampaignHistory(latest, next, keepFinishedCampaigns, leaving)),
-  );
+  const recorded = recordCampaignHistory(latest, next, keepFinishedCampaigns, leaving);
+  const remaining = dropRemovedCampaigns(recorded);
+  return stampObtainedRewards(latest, limitCampaignHistory(remaining));
 }
 
 export function createStateTransaction<S extends EngineSettings>(ports: StateTransactionPorts<S>) {

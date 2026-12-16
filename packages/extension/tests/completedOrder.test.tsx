@@ -99,6 +99,20 @@ describe("stampObtainedRewards", () => {
   const T1 = "2026-12-10T10:00:00.000Z";
   const T2 = "2026-12-11T10:00:00.000Z";
 
+  it("keeps legacy times with the original owner across switches, reloads and unearned rewards", () => {
+    const list = (owner: string, claimed = true) => ({
+      ...stateWith([campaign("x", [badge({ status: claimed ? "claimed" : "locked" })])]),
+      campaignAccounts: { twitch: owner },
+    });
+    const legacy = { ...list("A"), obtainedRewardTimes: { twitch: { x: { badge: T1 } } } };
+    const b = stampObtainedRewards(legacy, list("B"), T2);
+    expect(rewardsOf(b, "x")[0]?.obtainedAt).toBe(T2);
+    const reloaded = mergeSchedulerState(JSON.parse(JSON.stringify(b)));
+    const locked = stampObtainedRewards(reloaded, list("B", false), T2);
+    const back = stampObtainedRewards(locked, list("A"), T2);
+    expect(rewardsOf(back, "x")[0]?.obtainedAt).toBe(T1);
+  });
+
   it("stamps a reward obtained for the first time, and nothing else", () => {
     const next = stateWith([campaign("a", [badge(), subscriberItem()])]);
     const stamped = stampObtainedRewards(stateWith([]), next, T1);

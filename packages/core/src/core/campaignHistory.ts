@@ -1,4 +1,8 @@
-import { isCampaignFinished, storedAccountId } from "@lurkloot/shared/campaignFilters";
+import {
+  accountCampaignKey,
+  isCampaignFinished,
+  storedAccountId,
+} from "@lurkloot/shared/campaignFilters";
 import { isRecord } from "@lurkloot/shared/records";
 import { isRewardObtained } from "@lurkloot/shared/rewards";
 import {
@@ -170,21 +174,37 @@ export function recordCampaignHistory(
     // recorded.
     const accountId = storedAccountId(previous, platform);
     const leftIds = new Set(left.map(({ id }) => id));
-    let entries = [
+    const entries = [
       ...kept.filter((entry) => !(leftIds.has(entry.campaign.id) && isHistoryOf(entry, accountId))),
       ...left.map((campaign) => ({
         campaign: trimmed(campaign),
         ...(accountId ? { accountId } : {}),
       })),
     ];
-    if (entries.length > MAX_CAMPAIGN_HISTORY)
-      entries = newestFirst(entries).slice(0, MAX_CAMPAIGN_HISTORY);
     const history = { ...result.campaignHistory };
     if (entries.length > 0) history[platform] = entries;
     else delete history[platform];
     result = {
       ...result,
       campaignHistory: Object.keys(history).length > 0 ? history : undefined,
+    };
+  }
+  return result;
+}
+
+// A removed campaign may briefly enter history so its claims can move to
+// the removal record. Only campaigns that survive removal count toward the cap.
+export function limitCampaignHistory(state: SchedulerState): SchedulerState {
+  let result = state;
+  for (const platform of PLATFORMS) {
+    const entries = state.campaignHistory?.[platform];
+    if (!entries || entries.length <= MAX_CAMPAIGN_HISTORY) continue;
+    result = {
+      ...result,
+      campaignHistory: {
+        ...result.campaignHistory,
+        [platform]: newestFirst(entries).slice(0, MAX_CAMPAIGN_HISTORY),
+      },
     };
   }
   return result;
@@ -237,7 +257,7 @@ export function normalizeCampaignHistory(value: unknown): SchedulerState["campai
         continue;
       const accountId =
         typeof entry.accountId === "string" && entry.accountId ? entry.accountId : undefined;
-      byKey.set(`${accountId ?? ""}\n${campaign.id}`, {
+      byKey.set(accountCampaignKey(campaign.id, accountId), {
         campaign: campaign as DropCampaign,
         ...(accountId ? { accountId } : {}),
       });

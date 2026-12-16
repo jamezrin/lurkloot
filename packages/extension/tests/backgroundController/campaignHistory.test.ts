@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { campaignsWithHistory, completedCampaignOwner } from "@lurkloot/shared/campaignFilters";
 import {
   MAX_CAMPAIGN_HISTORY,
+  limitCampaignHistory,
   normalizeCampaignAccounts,
   normalizeCampaignHistory,
   recordCampaignHistory,
@@ -424,6 +425,55 @@ describe("campaign history records", () => {
     };
   };
 
+  it("does not evict another account's history when removing live campaigns at capacity", async () => {
+    const kept = Array.from({ length: MAX_CAMPAIGN_HISTORY }, (_, index) => ({
+      accountId: "B",
+      campaign: obtainedOn(`old-${index}`, 1),
+    }));
+    const env = harness(twitchOnly(), {
+      initialState: {
+        ...stored([obtainedOn("x", 27), obtainedOn("y", 28)], "A"),
+        campaignAccounts: { twitch: "A" },
+        campaignHistory: { twitch: kept },
+      },
+    });
+    await env.controller.handleMessage({
+      type: "removeCompletedCampaigns",
+      platform: "twitch",
+      campaignIds: ["x", "y"],
+      owners: { x: "A", y: "A" },
+    });
+    expect(ids(env)).toEqual([]);
+    expect(env.state.campaignHistory?.twitch).toEqual(kept);
+    expect(env.state.removedCampaigns?.twitch).toHaveLength(2);
+  });
+
+  it("keeps the newer account's completion when both earned the same reward at capacity", async () => {
+    const kept = Array.from({ length: MAX_CAMPAIGN_HISTORY - 1 }, (_, index) => ({
+      accountId: "A",
+      campaign: obtainedOn(`old-${index}`, 2),
+    }));
+    const env = harness(twitchOnly(), {
+      initialState: {
+        ...stored([obtainedOn("x", 1)], "A"),
+        campaignAccounts: { twitch: "A" },
+        campaignHistory: { twitch: kept },
+      },
+    });
+    const recent = obtainedOn("x", 3);
+    recent.rewards[0]!.claimKey = "B#x";
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({ status: "healthy", accountId: "B" });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([recent]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    expect(
+      env.state.campaignHistory?.twitch
+        ?.filter((e) => e.campaign.id === "x")
+        .map((e) => e.accountId),
+    ).toEqual(["B"]);
+  });
+
   it("keeps the most recently finished campaigns past the cap", () => {
     const kept = Array.from({ length: MAX_CAMPAIGN_HISTORY }, (_, index) => ({
       campaign: obtainedOn(`old-${index}`, 2 + (index % 20)),
@@ -439,7 +489,7 @@ describe("campaign history records", () => {
       true,
     );
 
-    const keptIds = historyIds(next) ?? [];
+    const keptIds = historyIds(limitCampaignHistory(next)) ?? [];
     expect(keptIds).toHaveLength(MAX_CAMPAIGN_HISTORY);
     expect(keptIds).toContain("newest");
     expect(keptIds).not.toContain("oldest");

@@ -383,15 +383,15 @@ and never take the commit lock or call `saveState` themselves.
   every state it commits: no writer can store one again while it is finished or expired, in the
   stored campaigns or in the campaign history. A record is for the account the campaign belonged to
   where Completed listed it (`completedCampaignOwner` in `campaignFilters.ts`). The whole view
-  uses the same owner. The popup sends that owner
-  with each id (`owners`), and the engine records a removal only while it still holds, so a list
+  uses the same owner. The bulk confirmation resets whenever the platform, owner, tab or
+  ordered campaign IDs change. The popup sends that owner with each id (`owners`), and the engine records a removal only while it still holds, so a list
   that changed hands since is left alone. A record drops only that account's campaigns: the stored
   ones while the list is that account's (`state.campaignAccounts`), and the kept ones kept under it.
   One without an account (made before records were per account, or while none was known) applies to
   every account, and while no account is known every record applies (`appliesToAccount` and
   `removalsOf`). The popup hides each listed campaign, and the scheduler's inventory diagnostic and
   the no-drops-left notification count, by its own account's records. The account is part of the
-  record's id, `"<account>\n<campaign>"` (`removalRecordId`): a build before per-account records keys
+  record's id, `"<account>\n<campaign>"` (`accountCampaignKey`): a build before per-account records keys
   records by id alone, so it keeps such a record as one it cannot match rather than merging it into
   one record for every account. A downgrade then shows those campaigns again, and going forward
   again restores each account's records and claims.
@@ -422,8 +422,9 @@ and never take the commit lock or call `saveState` themselves.
   campaign worth keeping leaves it, even one the new list has too: that copy holds the new account's
   rewards, not the old one's. Which campaigns leave is worked out once per commit
   (`campaignsLeaving`) and reused by the settings check and the recording, and a platform whose list
-  is the same array skips it. Past 100 per platform the ones last earned from
-  longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
+  is the same array skips it. Both commit paths apply `limitCampaignHistory` after
+  `dropRemovedCampaigns` so a deleted campaign cannot evict another entry. Past 100 per
+  platform the ones last earned from longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
   it is signed out or paused keeps its running campaigns too; they show only once over, or while the
   Rewards to farm choices finish them, and such a running one can be removed like a stored one
   (`removeCampaignsFinishedByChoices`, which judges it with the subscription marks applied, as the
@@ -456,7 +457,9 @@ and never take the commit lock or call `saveState` themselves.
   as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
   refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
   campaigns while its sign-in is unavailable (a restart checks it again) or it is paused, so the
-  times live in their own record, `state.obtainedRewardTimes` (platform, campaign id, reward id).
+  times live in their own record, `state.obtainedRewardTimes` (platform, account and campaign
+  key, reward id). The previous list's owner receives legacy entries keyed by campaign alone.
+  Each refresh reads and clears times only for the owner that supplied the incoming list.
   Campaign and reward IDs are opaque keys, including names inherited from Object.prototype.
   Both commit paths run `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they
   replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it

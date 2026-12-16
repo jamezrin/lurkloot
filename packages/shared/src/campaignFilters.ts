@@ -73,7 +73,7 @@ export function appliesToAccount(
   return owner === undefined || accountId === undefined || owner === accountId;
 }
 
-// A removal record made on one account keeps the account in its id, as
+// Removal records and reward timestamps share a key for each account and campaign,
 // "<account>\n<campaign>". An older build keys records by id alone, so it keeps
 // such a record as one it cannot match, rather than merging it with the
 // campaign's other records into one for every account: going back to it and
@@ -81,7 +81,7 @@ export function appliesToAccount(
 // account has the campaign id alone. Neither id has a line break.
 const RECORD_ACCOUNT_SEPARATOR = "\n";
 
-export function removalRecordId(campaignId: string, accountId: string | undefined): string {
+export function accountCampaignKey(campaignId: string, accountId: string | undefined): string {
   return accountId ? `${accountId}${RECORD_ACCOUNT_SEPARATOR}${campaignId}` : campaignId;
 }
 
