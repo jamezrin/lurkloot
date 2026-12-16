@@ -332,7 +332,10 @@ export function SelectSettingRow<T extends string>({
 }) {
   return (
     <Tip label={disabled ? disabledReason : undefined}>
-      <div className={cn("flex items-center gap-4 py-2.5", disabled && "opacity-60")}>
+      <div
+        data-setting-input-row
+        className={cn("flex items-center gap-4 py-2.5", disabled && "opacity-60")}
+      >
         <div className="min-w-0 flex-1">
           <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">{title}</div>
           <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">
@@ -386,7 +389,10 @@ export function NumberSettingRow({
     "grid h-5 w-5 shrink-0 place-items-center rounded-md text-zinc-400 outline-none transition-colors hover:bg-zinc-100 hover:text-zinc-800 focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] data-[disabled]:pointer-events-none data-[disabled]:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-100";
   return (
     <Tip label={disabled ? disabledReason : undefined}>
-      <div className={cn("flex items-center gap-3 py-2.5", disabled && "opacity-60")}>
+      <div
+        data-setting-input-row
+        className={cn("flex items-center gap-3 py-2.5", disabled && "opacity-60")}
+      >
         <div className="min-w-0 flex-1">
           <div className="text-label font-semibold text-zinc-800 dark:text-zinc-100">{title}</div>
           <div className="mt-0.5 text-body leading-snug text-zinc-500 dark:text-zinc-400">

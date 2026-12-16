@@ -277,6 +277,18 @@ export function App({
     ],
   );
 
+  // Opening the phone drawer is temporary. Do not overwrite the sidebar
+  // preference shared with larger screens on the same server.
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const query = matchMedia("(max-width: 600px)");
+    const update = () => setDrawer(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+
   const windowFrame = useMemo<PopupWindowFrame>(
     () => ({
       hostViews: [
@@ -326,6 +338,7 @@ export function App({
         onAdd: () => setAsked("add"),
       },
       combineDropViews: true,
+      drawer,
       initialSidebar,
       ...(signIn?.available
         ? {
@@ -347,6 +360,7 @@ export function App({
       api,
       asked,
       client,
+      drawer,
       initialSidebar,
       onAskedShown,
       onReload,

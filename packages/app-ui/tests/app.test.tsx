@@ -206,6 +206,25 @@ async function openAllAccountsSettings(container: Element) {
 }
 
 describe("app over the control plane", () => {
+  it("uses a temporary phone drawer that closes on navigation or backdrop tap", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 600px)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const { container } = await mountApp(fixtureClient());
+    const toggle = () => container.querySelector("[data-sidebar-toggle]");
+    const backdrop = () => container.querySelector("[data-sidebar-backdrop]");
+    await click(toggle());
+    expect(backdrop()).not.toBeNull();
+    await click(backdrop());
+    expect(backdrop()).toBeNull();
+    await click(toggle());
+    await click(container.querySelector('button[data-view="settings"]'));
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+    expect(backdrop()).toBeNull();
+  });
+
   it("starts expanded on desktop and restores the chosen theme and sidebar after relaunch", async () => {
     vi.stubGlobal("lurklootDesktop", {});
     const disk: Record<string, unknown> = {};

@@ -1,7 +1,8 @@
 import type React from "react";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import type { Platform } from "@lurkloot/shared/models";
 import type { AccountEntry } from "./accountStatus";
+import { useT } from "./context";
 import { AccountSwitcher } from "./accountSwitcher";
 import { useCombinedDropsViewport } from "./combinedDrops";
 import { FrameContent, type FrameProps, FrameRoot } from "./frame";
@@ -29,6 +30,8 @@ export interface PopupWindowFrame {
   // their own rail entries. Asking for either view then opens the Queue at
   // that section. A narrower window keeps the popup's three views.
   combineDropViews?: boolean;
+  // The host styles a temporary drawer instead of saving the sidebar width.
+  drawer?: boolean;
   // Without a saved choice or host default, follow the viewport.
   initialSidebar?: "expanded" | "collapsed";
   // The host's accounts. With them the top of the sidebar has the account
@@ -135,21 +138,49 @@ export function WindowFrame({
   // Show the platform switch beside the account switcher too.
   platformSwitch?: boolean;
 }): React.ReactElement {
-  const [collapsed, toggleCollapsed] = useSidebarCollapsed(
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const drawer = windowFrame.drawer;
+  const [savedCollapsed, toggleSaved] = useSidebarCollapsed(
     windowFrame.initialSidebar ? windowFrame.initialSidebar === "expanded" : wide,
   );
+  const collapsed = drawer ? !open : savedCollapsed;
+  const close = () => setOpen(false);
+  useEffect(() => {
+    if (!drawer || !open) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [drawer, open]);
   const { accounts } = windowFrame;
   const contentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
   return (
     <FrameRoot {...root} kind="window" className={WINDOW_FRAME_CLASS}>
+      {drawer && open ? (
+        <button
+          type="button"
+          data-sidebar-backdrop
+          aria-label={t("navSidebarCollapse")}
+          onClick={close}
+        />
+      ) : null}
       <WorkspaceRail
         {...rail}
-        sidebar={{ collapsed, onToggleCollapsed: toggleCollapsed }}
+        onViewChange={(view) => {
+          close();
+          rail.onViewChange(view);
+        }}
+        sidebar={{ collapsed, onToggleCollapsed: drawer ? () => setOpen(!open) : toggleSaved }}
         // The account switcher opens the accounts' view, so it needs no entry of
         // its own.
         hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
         hostView={hostView}
-        onHostViewChange={onHostViewChange}
+        onHostViewChange={(id) => {
+          close();
+          onHostViewChange(id);
+        }}
         combineDropViews={combineDropViews}
         platformSwitch={platformSwitch}
         account={
@@ -160,13 +191,18 @@ export function WindowFrame({
               collapsed={collapsed}
               pageOpen={hostView === accounts.view}
               onSelect={(id) => {
+                close();
                 if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
               }}
               onAdd={() => {
+                close();
                 onHostViewChange(accounts.view);
                 accounts.onAdd();
               }}
-              onManage={() => onHostViewChange(accounts.view)}
+              onManage={() => {
+                close();
+                onHostViewChange(accounts.view);
+              }}
             />
           ) : undefined
         }

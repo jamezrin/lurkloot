@@ -7,6 +7,8 @@ sidebar:
 
 `lurkloot serve` farms like `lurkloot run`, and also serves a web page with the views you know from the extension popup: Queue, Completed, Games, Watchlist, Extensions, Activity and Settings. It adds an **Accounts** page to sign in to Twitch and Kick: click **Add an account** at the top of the sidebar, or the account there and then **Manage accounts** once you have one. The same menu lists your accounts with what each is doing, and shows the one you pick. Looking at another account never stops or starts farming. An amber dot means that an account you are not looking at needs you, for example to sign in again. To keep a switch between Twitch and Kick in the sidebar as well, turn on **Show the Twitch and Kick switch** in Settings.
 
+On a phone, tap the arrow at the bottom of the sidebar to see the page names. Pick a page or tap outside the sidebar to close it. This leaves your desktop sidebar preference unchanged.
+
 Changes you make there are saved to the CLI's `config.json` straight away, and apply without a restart.
 
 ## Opening it

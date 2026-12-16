@@ -12,3 +12,58 @@ body,
   height: 100%;
   margin: 0;
 }
+
+/* A narrow viewport cannot fit the expanded navigation beside the queue.
+   Keep the icon rail's space and open labels over the content instead. */
+@media (max-width: 600px) {
+  [data-sidebar-backdrop] {
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    background: rgb(0 0 0 / 40%);
+  }
+
+  #window-sidebar[data-sidebar="expanded"] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 20;
+    max-width: 85%;
+  }
+
+  #window-sidebar[data-sidebar="expanded"] + div {
+    margin-inline-start: 60px;
+  }
+
+  #window-sidebar button {
+    min-height: 40px;
+  }
+
+  [data-setting-input-row] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  [data-setting-input-row] button {
+    min-height: 36px;
+    min-width: 36px;
+  }
+
+  [data-window-header] {
+    padding-inline: 10px;
+  }
+
+  [data-view-toolbar]:has([data-settings-search]) {
+    flex-basis: 100%;
+  }
+
+  [data-view-toolbar] > div:has([data-settings-search]) {
+    flex-wrap: wrap;
+  }
+
+  [data-view-toolbar] [data-settings-search] {
+    flex: 1 1 8rem;
+    max-width: none;
+  }
+}
