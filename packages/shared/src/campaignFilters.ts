@@ -111,7 +111,7 @@ export function removalsOf<T extends { id: string }>(
 }
 
 // The signed-in account, else (a lost sign-in, a sign-out) the one whose
-// campaigns were stored last: the account the popup shows kept campaigns for.
+// campaigns were stored last.
 export function shownAccountId(
   state: Pick<SchedulerState, "authHealth" | "campaignAccounts">,
   platform: Platform,
@@ -129,17 +129,13 @@ export function storedAccountId(
   return state.campaignAccounts?.[platform] ?? state.authHealth[platform]?.accountId;
 }
 
-// The account a campaign listed in Completed belongs to, which a removal is
-// recorded for: the stored list's owner for a stored campaign, else the shown
-// account, whose kept campaigns Completed adds (campaignsWithHistory). The
-// popup sends it with a removal, and the engine records one only while it
-// still holds, so both agree on whose campaign goes.
+// Keep the entire Completed view and its removal actions on one account
+// while a new sign-in is waiting for its first refresh.
 export function completedCampaignOwner(
   state: Pick<SchedulerState, "authHealth" | "campaignAccounts" | "campaigns">,
   platform: Platform,
-  campaignId: string,
 ): string | undefined {
-  return state.campaigns[platform].some(({ id }) => id === campaignId)
+  return state.campaigns[platform].length > 0
     ? storedAccountId(state, platform)
     : shownAccountId(state, platform);
 }

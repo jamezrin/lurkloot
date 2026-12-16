@@ -1,4 +1,4 @@
-import { isCampaignFinished } from "@lurkloot/shared/campaignFilters";
+import { isCampaignFinished, storedAccountId } from "@lurkloot/shared/campaignFilters";
 import { isRecord } from "@lurkloot/shared/records";
 import { isRewardObtained } from "@lurkloot/shared/rewards";
 import {
@@ -58,7 +58,7 @@ export function campaignsLeaving(previous: SchedulerState, next: SchedulerState)
     const before = previous.campaigns[platform];
     const after = next.campaigns[platform];
     if (before === after || !Array.isArray(after) || !before?.length) continue;
-    const from = previousOwner(previous, platform);
+    const from = storedAccountId(previous, platform);
     const to = listOwner(previous, next, platform);
     const handedOver = from !== undefined && to !== undefined && from !== to;
     const present = new Set(after.map(({ id }) => id));
@@ -108,32 +108,19 @@ function newestFirst(entries: CampaignHistoryEntry[]): CampaignHistoryEntry[] {
     .map(({ entry }) => entry);
 }
 
-function sameCampaigns(left: readonly DropCampaign[], right: readonly DropCampaign[]): boolean {
-  return left === right || JSON.stringify(left) === JSON.stringify(right);
-}
-
-// Whose the replaced list was: what campaigns leaving it are kept under.
-function previousOwner(previous: SchedulerState, platform: Platform): string | undefined {
-  return previous.campaignAccounts?.[platform] ?? previous.authHealth[platform]?.accountId;
-}
-
-// Whose campaigns `state` stores once committed. The owner changes only with
-// the list: a check that finds another account signed in leaves the list, and
-// its owner, as they are until a refresh replaces it. With none recorded yet,
-// it is the account auth health carries, now or before this commit.
+// A refresh supplies its own owner. Local changes retain the stored owner.
+// For state saved before ownership was recorded, prefer the previous identity
+// so an auth-only commit cannot hand an existing list to the new sign-in.
 function listOwner(
   previous: SchedulerState,
   state: SchedulerState,
   platform: Platform,
 ): string | undefined {
-  const recorded = state.campaignAccounts?.[platform];
-  const current = state.authHealth[platform]?.accountId;
-  if (!recorded) return current ?? previous.authHealth[platform]?.accountId;
-  return current
-    && current !== recorded
-    && !sameCampaigns(previous.campaigns[platform] ?? [], state.campaigns[platform] ?? [])
-    ? current
-    : recorded;
+  return (
+    state.campaignAccounts?.[platform]
+    ?? storedAccountId(previous, platform)
+    ?? state.authHealth[platform]?.accountId
+  );
 }
 
 // `state` with campaignAccounts naming whose campaigns each platform stores
@@ -181,7 +168,7 @@ export function recordCampaignHistory(
     if (left.length === 0 && kept.length === stored.length) continue;
     // Kept under the replaced list's account, before the new list's owner is
     // recorded.
-    const accountId = previousOwner(previous, platform);
+    const accountId = storedAccountId(previous, platform);
     const leftIds = new Set(left.map(({ id }) => id));
     let entries = [
       ...kept.filter((entry) => !(leftIds.has(entry.campaign.id) && isHistoryOf(entry, accountId))),

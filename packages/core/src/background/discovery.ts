@@ -126,7 +126,9 @@ export function createDiscovery<S extends EngineSettings>(
             tickAdapter?.adapter(settings, emit, true)
             ?? createAdapter(platform, settings, emit, true);
           try {
-            return await collectDiscoverySnapshot(
+            // A failed refresh can leave this snapshot in use after auth changes.
+            const accountId = state.authHealth[platform].accountId;
+            const result = await collectDiscoverySnapshot(
               adapter,
               state.sessions[platform],
               signal,
@@ -167,9 +169,10 @@ export function createDiscovery<S extends EngineSettings>(
                   settings.platform[platform].subscribedRewardMarks ?? [],
                 ),
               tickAdapter?.onRankedPrefix
-                ? (snapshot) => tickAdapter.onRankedPrefix!(snapshot, signal)
+                ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
                 : undefined,
             );
+            return { ...result, accountId };
           } finally {
             tickAdapter?.drain(emit);
             if (!tickAdapter) adapter.flushRouteDiagnostics?.(emit);

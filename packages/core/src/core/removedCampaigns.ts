@@ -99,8 +99,8 @@ function removalTargets(
   owners: Readonly<Record<string, string>> | undefined,
 ): { campaign: DropCampaign; accountId: string | undefined }[] {
   const targets: { campaign: DropCampaign; accountId: string | undefined }[] = [];
+  const accountId = completedCampaignOwner(state, platform);
   for (const id of new Set(ids)) {
-    const accountId = completedCampaignOwner(state, platform, id);
     if (owners && owners[id] !== accountId) continue;
     const campaign =
       state.campaigns[platform].find((stored) => stored.id === id)

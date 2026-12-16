@@ -70,8 +70,8 @@ export const SCHEDULER_STATE_MERGE = {
   // Written only by recordCampaignHistory, which every commit runs on the merged
   // state, and by removals. A tick's copy may predate either.
   campaignHistory: "global",
-  // Written only by recordCampaignHistory, from the merged state's auth health.
-  campaignAccounts: "global",
+  // A refreshed campaign list and its owner travel together.
+  campaignAccounts: "optionalPlatform",
 } as const satisfies Record<
   keyof SchedulerState,
   "platform" | "optionalPlatform" | "newestTimestamp" | "global"

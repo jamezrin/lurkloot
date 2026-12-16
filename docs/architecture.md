@@ -382,8 +382,8 @@ and never take the commit lock or call `saveState` themselves.
   such a campaign again, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
   every state it commits: no writer can store one again while it is finished or expired, in the
   stored campaigns or in the campaign history. A record is for the account the campaign belonged to
-  where Completed listed it (`completedCampaignOwner` in `campaignFilters.ts`): the stored list's
-  owner for a stored campaign, else the shown account for a kept one. The popup sends that owner
+  where Completed listed it (`completedCampaignOwner` in `campaignFilters.ts`). The whole view
+  uses the same owner. The popup sends that owner
   with each id (`owners`), and the engine records a removal only while it still holds, so a list
   that changed hands since is left alone. A record drops only that account's campaigns: the stored
   ones while the list is that account's (`state.campaignAccounts`), and the kept ones kept under it.
@@ -411,11 +411,13 @@ and never take the commit lock or call `saveState` themselves.
   `recordCampaignHistory` (`core/campaignHistory.ts`) against the state they replace, before
   `dropRemovedCampaigns`. A campaign that leaves the stored list with a reward obtained, or finished,
   is kept without its channel list, under the account whose list it was (`state.campaignAccounts`,
-  else the account id its platform's auth health carried). That record changes only when the stored
-  list does: auth health carries an id only while healthy, and a check can find another account
-  signed in before a refresh replaces the list. Entries are matched by account and campaign id, so
-  another account listing the same campaign, or later dropping it, leaves the first account's entry
-  alone; one stored again under the same account (or one kept without an account) is taken out, so
+  else the account id its platform's auth health carried). Discovery snapshots and manual-watch
+  claim refreshes carry the account that fetched the list. The platform merge commits that owner
+  with the campaigns, even for identical lists. Auth checks, local edits and removals preserve
+  ownership. Reusing an earlier snapshot after a failed refresh preserves its original owner.
+  Entries are matched by account and campaign id, so another account listing the same campaign
+  or later dropping it leaves the first account's entry alone. One stored again under the same
+  account (or one kept without an account) is taken out, so
   an account never has a campaign in both. When another account's refresh replaces the list, every
   campaign worth keeping leaves it, even one the new list has too: that copy holds the new account's
   rewards, not the old one's. Which campaigns leave is worked out once per commit
@@ -425,12 +427,13 @@ and never take the commit lock or call `saveState` themselves.
   it is signed out or paused keeps its running campaigns too; they show only once over, or while the
   Rewards to farm choices finish them, and such a running one can be removed like a stored one
   (`removeCampaignsFinishedByChoices`, which judges it with the subscription marks applied, as the
-  popup does, and records the claims known then, taken only from the signed-in account's entries,
+  popup does, and records the claims known then, taken from the displayed account's entries,
   since the history may lose the campaign first). The popup adds the kept campaigns that are
   finished or expired, and not of another account, after the stored ones (`campaignsWithHistory` in
-  `campaignFilters.ts`). The account is the one auth health names, else the stored list's owner; with
-  neither known, only entries kept without an account show, and an account's own entry wins over one
-  without an account for the same campaign. They are judged with the subscription marks applied as the
+  `campaignFilters.ts`). While the stored list has campaigns, its owner determines which
+  history appears. With an empty list, the signed-in account takes precedence over the last
+  stored owner. With neither known, only entries kept without an account show. An account's own
+  entry wins over one without an account for the same campaign. They are judged with the subscription marks applied as the
   stored ones are, so only Completed lists them. Which kept campaigns show can change with the time
   alone, so the ids listed are one of the popup's derivation inputs, and `useCampaignHistoryClock`
   re-renders the popup as a kept campaign ends: an unchanged snapshot keeps its identity, so nothing

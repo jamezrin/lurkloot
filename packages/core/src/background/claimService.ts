@@ -641,8 +641,12 @@ export function createClaimService<S extends EngineSettings>(
           adapter.flushRouteDiagnostics?.(emit);
           const committed = await withStateLock(async () => {
             const latest = await ports.storage.loadState();
+            const accountId = state.authHealth[platform].accountId;
             const next: SchedulerState = {
               ...latest,
+              campaignAccounts: accountId
+                ? { ...latest.campaignAccounts, [platform]: accountId }
+                : latest.campaignAccounts,
               campaigns: {
                 ...latest.campaigns,
                 [platform]: preserveClaimedRewards(

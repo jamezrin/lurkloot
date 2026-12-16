@@ -1477,6 +1477,7 @@ export interface PlatformTickCapabilities {
 }
 
 export interface SchedulerTickDiscovery {
+  accountId?: string;
   campaigns: DropCampaign[];
   complete: boolean;
   // The refresh was thrown away (settings changed mid-flight), not failed:
@@ -1922,6 +1923,12 @@ export async function* decidePlatformTick(
     const discoveryFailed = !committedDiscovery.complete;
     if (!discoveryFailed) {
       tick.state.campaigns[platform] = campaigns;
+      if (committedDiscovery.accountId) {
+        tick.state.campaignAccounts = {
+          ...tick.state.campaignAccounts,
+          [platform]: committedDiscovery.accountId,
+        };
+      }
       emitCampaignEvaluationDiagnostics(
         emit,
         platform,

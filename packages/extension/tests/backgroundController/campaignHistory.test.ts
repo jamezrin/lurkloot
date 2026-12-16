@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DropCampaign, DropReward, SchedulerState } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { campaignsWithHistory } from "@lurkloot/shared/campaignFilters";
+import { campaignsWithHistory, completedCampaignOwner } from "@lurkloot/shared/campaignFilters";
 import {
   MAX_CAMPAIGN_HISTORY,
   normalizeCampaignAccounts,
@@ -132,6 +132,75 @@ describe("campaign history", () => {
         rewards: [expect.objectContaining({ status: "claimed" })],
       }),
     ]);
+  });
+
+  it("keeps local removals under the stored owner until the new account refreshes", async () => {
+    const initialState = {
+      ...stored([finished("x"), finished("y")], "B"),
+      campaignAccounts: { twitch: "A" },
+    };
+    const env = harness(twitchOnly(), { initialState });
+    await env.controller.handleMessage({
+      type: "removeCompletedCampaigns",
+      platform: "twitch",
+      campaignIds: ["x"],
+      owners: { x: "A" },
+    });
+    expect(ids(env)).toEqual(["y"]);
+    expect.soft(env.state.campaignAccounts?.twitch).toBe("A");
+    expect.soft(env.state.campaignHistory).toBeUndefined();
+
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({ status: "healthy", accountId: "B" });
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    expect(env.state.campaignAccounts?.twitch).toBe("B");
+    expect(env.state.campaignHistory?.twitch).toEqual([
+      { accountId: "A", campaign: expect.objectContaining({ id: "y" }) },
+    ]);
+  });
+
+  it("shows and removes history under the same owner as the pending list", () => {
+    const state = {
+      ...stored([finished("live")], "B"),
+      campaignAccounts: { twitch: "A" },
+      campaignHistory: {
+        twitch: [
+          { accountId: "A", campaign: finished("old-a") },
+          { accountId: "B", campaign: finished("old-b") },
+        ],
+      },
+    };
+    const owner = completedCampaignOwner(state, "twitch");
+    expect(
+      campaignsWithHistory(
+        state.campaigns.twitch,
+        state.campaignHistory.twitch,
+        owner,
+        DEFAULT_SETTINGS,
+      ).map(({ id }) => id),
+    ).toEqual(["live", "old-a"]);
+  });
+
+  it("keeps a cached snapshot under its original owner when the next refresh fails", async () => {
+    const env = reporting([finished("x")]);
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({ status: "healthy", accountId: "B" });
+    vi.mocked(env.twitch.refreshCampaigns).mockRejectedValue(new Error("offline"));
+    await env.controller.tick(["twitch"]);
+    expect(env.state.authHealth.twitch.accountId).toBe("B");
+    expect(ids(env)).toEqual(["x"]);
+    expect(env.state.campaignAccounts?.twitch).toBe("account-1");
+    expect(env.state.campaignHistory).toBeUndefined();
+  });
+
+  it("transfers ownership on refresh even when the campaigns are identical", async () => {
+    const env = reporting([drops("x", "locked")]);
+    await env.controller.tick(["twitch"]);
+    const campaigns = structuredClone(env.state.campaigns.twitch);
+    vi.mocked(env.twitch.checkAuthHealth).mockResolvedValue({ status: "healthy", accountId: "B" });
+    await env.controller.tick(["twitch"]);
+    expect(env.state.campaigns.twitch).toEqual(campaigns);
+    expect(env.state.campaignAccounts?.twitch).toBe("B");
   });
 
   it("does not keep a campaign nothing was earned from", async () => {
@@ -426,7 +495,11 @@ describe("campaign history records", () => {
 
     const refreshed = recordCampaignHistory(
       checked,
-      { ...checked, campaigns: { twitch: [finished("other")], kick: [] } },
+      {
+        ...checked,
+        campaignAccounts: { twitch: "account-2" },
+        campaigns: { twitch: [finished("other")], kick: [] },
+      },
       true,
     );
 

@@ -48,6 +48,7 @@ export interface DiscoveryRefreshMetrics {
 }
 
 export interface DiscoverySnapshot {
+  accountId?: string;
   platform: Platform;
   revision: number;
   observedAt: number;
@@ -79,6 +80,7 @@ export interface DiscoverySnapshotState {
 }
 
 export interface DiscoveryRefreshResult {
+  accountId?: string;
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
@@ -673,6 +675,7 @@ export class DiscoverySnapshotLane<TRequest = undefined> {
           snapshot: {
             platform: this.platform,
             revision: ++this.revision,
+            accountId: result.accountId,
             observedAt: finishedAt,
             campaigns: result.campaigns,
             idleCandidates: result.idleCandidates,

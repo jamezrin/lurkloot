@@ -875,10 +875,8 @@ export interface SchedulerState {
   // reads it.
   campaignHistory?: Partial<Record<Platform, CampaignHistoryEntry[]>>;
   // The account the stored campaigns of each platform belong to, so a campaign
-  // that leaves for campaignHistory is kept under it. It changes only when the
-  // stored list does: auth health carries an account id only while the sign-in
-  // is healthy, and a check can find another account signed in before a refresh
-  // replaces the list. Written only by recordCampaignHistory.
+  // that leaves for campaignHistory is kept under it. Refreshes supply the owner alongside the
+  // list. Local edits and auth checks preserve it until the next refresh.
   campaignAccounts?: Partial<Record<Platform, string>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak attempts and their day history (#1272), read and written only

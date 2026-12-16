@@ -53,8 +53,6 @@ import {
   completedCampaignOwner,
   isRemovedFromCompleted,
   removalsOf,
-  shownAccountId,
-  storedAccountId,
 } from "@lurkloot/shared/campaignFilters";
 import {
   settingsOf,
@@ -1455,10 +1453,8 @@ export function PopupFrame({
     // account, and not for one that took the list over since.
     const owners: Record<string, string> = {};
     if (snapshot) {
-      for (const id of campaignIds) {
-        const owner = completedCampaignOwner(snapshot.state, platform, id);
-        if (owner) owners[id] = owner;
-      }
+      const owner = completedCampaignOwner(snapshot.state, platform);
+      if (owner) for (const id of campaignIds) owners[id] = owner;
     }
     try {
       const next = await sendChange<RuntimeSnapshot>({
@@ -1672,9 +1668,7 @@ export function PopupFrame({
   // One instant for the order and the views, so both judge the same rewards.
   const rankedAt = Date.now();
   const campaignHistory = snapshot.state.campaignHistory?.[platform];
-  // The account signed in, or while auth health has no id (a check, a failed
-  // sign-in, a sign-out) the one whose campaigns were stored last.
-  const historyAccountId = shownAccountId(snapshot.state, platform);
+  const historyAccountId = completedCampaignOwner(snapshot.state, platform);
   // A kept campaign is judged with the marks too, so a mark can list it.
   const withMarks = (campaign: DropCampaign) => applySubscriptionMarks(campaign, subscriptionMarks);
   const storedCampaigns = snapshot.state.campaigns[platform].map(withMarks);
@@ -1686,21 +1680,12 @@ export function PopupFrame({
     withMarks,
   );
   const rawCampaigns = rankCampaigns(listedCampaigns, settings, rankedAt);
-  // Removed from Completed while the Rewards to farm choices finish them, so
-  // still stored; left out while Completed would list them. Each by its own
-  // account's records (completedCampaignOwner): another account's removal
-  // leaves its copy.
-  const removedFromCompleted = snapshot.state.removedCampaigns?.[platform];
+  const removedFromCompleted = removalsOf(
+    snapshot.state.removedCampaigns?.[platform],
+    historyAccountId,
+  );
   const shownCampaigns = rawCampaigns.filter(
-    (campaign) =>
-      !isRemovedFromCompleted(
-        campaign,
-        removalsOf(
-          removedFromCompleted,
-          completedCampaignOwner(snapshot.state, platform, campaign.id),
-        ),
-        settings,
-      ),
+    (campaign) => !isRemovedFromCompleted(campaign, removedFromCompleted, settings),
   );
   const session = snapshot.state.sessions[platform];
   const sessionChannel = channelViewFromSession(session);
@@ -1737,7 +1722,6 @@ export function PopupFrame({
     snapshot.state.campaigns[platform],
     campaignHistory,
     historyAccountId,
-    storedAccountId(snapshot.state, platform),
     snapshot.settings,
     snapshot.accountSettings,
     session,
