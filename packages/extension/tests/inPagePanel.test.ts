@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("wxt/browser", () => ({
   browser: {
-    runtime: { sendMessage: vi.fn(), getURL: vi.fn() },
-    storage: { local: { get: vi.fn(), set: vi.fn() }, onChanged: { addListener: vi.fn() } },
+    runtime: { sendMessage: vi.fn(async () => 42), getURL: vi.fn() },
+    storage: {
+      local: { get: vi.fn(async () => ({ settings: { showInPagePanel: false } })), set: vi.fn() },
+      onChanged: { addListener: vi.fn() },
+    },
   },
 }));
 
@@ -150,4 +153,73 @@ describe("in-page panel anchor", () => {
       expect(menu?.lastElementChild?.lastElementChild?.id).toBe("avatar");
     }
   });
+});
+
+it("avoids storage rereads and layout checks but follows tab ownership and nav replacements", async () => {
+  const { browser } = await import("wxt/browser");
+  const { mountInPagePanel } = await import("../src/core/inPagePanel");
+  const { document, window } = parseHTML(
+    '<html><body><nav><div class="top-nav__prime"></div></nav></body></html>',
+  );
+  const rects = vi.fn(() => [{}]);
+  Object.assign(window.Element.prototype, { getClientRects: rects });
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("window", window);
+    vi.stubGlobal("Element", window.Element);
+    vi.stubGlobal("MutationObserver", window.MutationObserver);
+    let resize!: (entries: { contentRect: { width: number; height: number } }[]) => void;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: typeof resize) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const get = vi.mocked(browser.storage.local.get);
+    mountInPagePanel("twitch");
+    await vi.advanceTimersByTimeAsync(0);
+    const change = vi.mocked(browser.storage.onChanged.addListener).mock.calls[0][0];
+    const state = (newValue: unknown) => change({ schedulerState: { newValue } }, "local");
+    state({});
+    expect(get).toHaveBeenCalledTimes(1);
+    change({ settings: { newValue: { showInPagePanel: true } } }, "local");
+    await vi.advanceTimersByTimeAsync(300);
+    const button = () => document.querySelector("#lurkloot-nav-button");
+    expect(button()).toBeTruthy();
+    get.mockClear();
+    rects.mockClear();
+    for (let i = 0; i < 12; i++) {
+      state({ lastTickAt: i });
+      document.body.append(document.createElement("div"));
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(rects).not.toHaveBeenCalled();
+    document.querySelector("nav")!.remove();
+    const nav = document.createElement("nav");
+    nav.innerHTML = '<div class="top-nav__prime"></div>';
+    rects.mockReturnValue([]);
+    document.body.append(nav);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(button()).toBeNull();
+    rects.mockReturnValue([{}]);
+    resize([{ contentRect: { width: 120, height: 40 } }]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(button()?.parentElement).toBe(nav);
+    state({ managedWatchTabs: { twitch: { tabId: 42 } } });
+    expect(button()).toBeNull();
+    state({});
+    expect(button()).toBeTruthy();
+    state({ managedPageContextTabs: { kick: { tabId: 42 } } });
+    expect(button()).toBeNull();
+  } finally {
+    Reflect.deleteProperty(window.Element.prototype, "getClientRects");
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

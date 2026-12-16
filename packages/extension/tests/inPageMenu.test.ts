@@ -34,6 +34,11 @@ function setUpPage(href: string): void {
   globalThis.Element = window.Element as unknown as typeof Element;
   globalThis.Node = window.Node as unknown as typeof Node;
   globalThis.location = { href } as Location;
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    disconnect(): void {}
+    unobserve(): void {}
+  };
   globalThis.MutationObserver = class {
     observe(): void {}
     disconnect(): void {}
