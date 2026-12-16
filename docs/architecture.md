@@ -1457,6 +1457,11 @@ packaged index initializes sessionStorage before the UI starts. External HTTPS
 navigation goes to the system browser. The smoke test checks the built UI,
 access guard and graceful shutdown without using real accounts.
 
+The signed Alpha has a separate application ID from local debug builds.
+CI builds without a key, then a separate runner signs the aligned APK with
+the android-alpha environment key. The workflow checks the version code
+and signing certificate before uploading the installable artifact.
+
 The ongoing notification reads the CLI's authenticated account list every
 15 seconds on a single worker. Only changed status is posted. Timed progress
 comes from the active campaign and reward in the existing snapshot. No extra

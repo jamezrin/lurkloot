@@ -35,10 +35,59 @@ jobs:
             "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @lurkloot/android build:apk
-      - uses: actions/upload-artifact@v7
+        env:
+          ANDROID_ALPHA_VERSION_CODE: ${{ github.run_number }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-unsigned
+          path: packages/android/build/aligned.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  # No checkout or project scripts on the signing runner. Only first-party
+  # builds may update an installed alpha. Forks still build and run the tests.
+  sign:
+    needs: apk
+    if: >-
+      github.repository == 'jamezrin/lurkloot' &&
+      github.actor != 'dependabot[bot]' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')))
+    runs-on: ubuntu-latest
+    environment: android-alpha
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-unsigned
+          path: unsigned
+      - name: Check alpha package and build number
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging unsigned/aligned.apk > badging.txt
+          grep -F "package: name='com.jamezrin.lurkloot.alpha' versionCode='$GITHUB_RUN_NUMBER'" badging.txt
+      - name: Sign and verify the alpha certificate
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/alpha.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          unset KEYSTORE
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-pass env:KEY_PASSWORD --ks-key-alias alpha \
+            --out lurkloot.apk unsigned/aligned.apk
+          unset KEY_PASSWORD
+          "$signer" verify --print-certs lurkloot.apk > certificate.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453' certificate.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         id: apk
         with:
-          path: packages/android/build/lurkloot.apk
+          path: lurkloot.apk
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -47,9 +96,9 @@ jobs:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |
           {
-            echo "### [Download lurkloot.apk]($APK_URL)"
-            echo "Twitch test build for Android 10+ (ARM64 and x86-64)."
-            echo "Each run uses a fresh test key. Uninstalling an earlier build clears its local data."
+            echo "### [Download LurkLoot Alpha #$GITHUB_RUN_NUMBER]($APK_URL)"
+            echo "Install over an earlier signed Alpha to keep your accounts and settings."
+            echo "The original test app stays separate. Stop it before running Alpha."
             echo
-            sha256sum packages/android/build/lurkloot.apk | awk '{print "SHA-256 " $1}'
+            sha256sum lurkloot.apk | awk '{print "SHA-256 " $1}'
           } >> "$GITHUB_STEP_SUMMARY"

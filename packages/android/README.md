@@ -7,10 +7,33 @@ impit, which this APK does not ship. File import and downloads are untested.
 
 ## Download a test build
 
-Sign in to GitHub and open the **Android test APK** check on the pull request.
-Open the workflow run summary and download **lurkloot.apk**. The download
-expires after 14 days. Each run creates a fresh signing key. To switch builds,
-uninstall the previous APK first, which clears accounts and settings.
+Sign in to GitHub and open the **Android test APK** workflow run. Download
+**lurkloot.apk** from the **sign** job summary within 14 days. The unsigned
+intermediate artifact is for CI only.
+
+**First switch from the old test app** — Stop the original LurkLoot service,
+install **LurkLoot Alpha** alongside it and sign in once. The apps have separate
+private storage. The original can stay installed until you are happy with the
+new one. Avoid running both for the same account.
+
+**Subsequent updates** — Download the newer signed Alpha and open it. Choose
+**Update** to keep your accounts and settings. If Android refuses an update,
+check that you downloaded a newer Alpha from this repository. Uninstalling
+would delete its local data.
+
+## Signing for maintainers
+
+The Alpha package is `com.jamezrin.lurkloot.alpha`. The Android workflow run
+number supplies its version code. Preserve the counter if replacing the workflow.
+The **android-alpha** GitHub environment holds `ANDROID_ALPHA_KEYSTORE`
+(base64 PKCS#12, alias `alpha`) and `ANDROID_ALPHA_PASSWORD`. Keep a secure
+backup of both outside GitHub. Losing this key breaks the update path.
+
+The signing job runs for same-repository pull requests and manual runs on
+develop or main. It has no checkout and verifies the package, version and
+certificate. Forks build and test without the signing key. The certificate
+SHA-256 is `34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453`.
+The Alpha key is only for testing. Keep production signing separate.
 
 ## Build and install
 
@@ -54,7 +77,7 @@ to the app. Leaving the app keeps the service running.
 
 ## Screen-off test
 
-1. Open LurkLoot and allow notifications. Opening the app starts the
+1. Open LurkLoot Alpha and allow notifications. Opening the app starts the
    service. The notification indicates the service is running, even if signed out.
 2. Use **Sign in to Twitch** and follow the browser flow. Paste the redirect
    address only in LurkLoot and clear your clipboard afterward. Use a test

@@ -44,15 +44,34 @@ for abi in arm64-v8a x86_64; do
   "$llvm/bin/${triple}29-clang++" -std=c++20 -shared -fPIC -O2 -Wl,-z,max-page-size=16384 \
     -Ibuild/libnode/include/node src/bridge.cpp -L"$dir" -lnode -o "$dir/libengine.so"
 done
+# CI hands the aligned alpha to a separate signing job. The local debug
+# package stays independently installable and never needs the alpha key.
+link_args=()
+label=LurkLoot
+if [[ -n "${ANDROID_ALPHA_VERSION_CODE:-}" ]]; then
+  [[ "$ANDROID_ALPHA_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]] || exit 1
+  label="LurkLoot Alpha"
+  link_args=(--rename-manifest-package com.jamezrin.lurkloot.alpha
+    --replace-version --version-code "$ANDROID_ALPHA_VERSION_CODE"
+    --version-name "0.2-alpha.$ANDROID_ALPHA_VERSION_CODE")
+fi
 cp -r res build/generated/res
+mkdir -p build/generated/res/values
+printf '<resources><string name="app_name">%s</string></resources>\n' "$label" > build/generated/res/values/app.xml
 cp build/assets/app/icon-128.png build/generated/res/drawable/icon.png
 "$tools/aapt2" compile --dir build/generated/res -o build/res.zip
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml --java build/generated \
-  -A build/assets -o build/base.apk build/res.zip
+  "${link_args[@]}" -A build/assets -o build/base.apk build/res.zip
 javac --release 17 -classpath "$platform" -d build/classes src/*.java build/generated/com/jamezrin/lurkloot/R.java
 "$tools/d8" --min-api 29 --lib "$platform" --output build build/classes/com/jamezrin/lurkloot/*.class
 (cd build && zip -qr base.apk classes.dex lib)
 "$tools/zipalign" -f 4 build/base.apk build/aligned.apk
+if [[ -n "${ANDROID_ALPHA_VERSION_CODE:-}" ]]; then
+  "$tools/aapt2" dump badging build/aligned.apk > build/badging.txt
+  grep -F "package: name='com.jamezrin.lurkloot.alpha' versionCode='$ANDROID_ALPHA_VERSION_CODE'" build/badging.txt
+  grep -F "launchable-activity: name='com.jamezrin.lurkloot.MainActivity'" build/badging.txt
+  exit 0
+fi
 if [[ ! -f build/debug.p12 ]]; then
   keytool -genkeypair -keystore build/debug.p12 -storepass android -alias debug -keyalg RSA \
     -validity 3650 -dname "CN=LurkLoot Local Test"
