@@ -12,6 +12,7 @@ import {
 import type { EventEmitter } from "@lurkloot/shared/events";
 import { isPlaybackTelemetryHealthy } from "../core/scheduler";
 import { MANUAL_WATCH_TTL_MS } from "../core/manualWatch";
+import { jsonEquivalent } from "./platformState";
 import { isTimestampStale } from "../core/timestamps";
 import { channelFromUrl } from "../platforms/channelUrl";
 import { lateBound, type ControllerSlices } from "./context";
@@ -29,6 +30,14 @@ import { emitHostCallbackError } from "./helpers";
 import type { BackgroundHostPorts, WatchTabPort } from "./hostPorts";
 import type { TickEffectExecutor } from "./tickEffects";
 import type { ControllerCalls } from "./types";
+
+// Refresh well before playback expires, even when only the live clock moves.
+const PLAYBACK_REFRESH_MS = 30_000;
+
+function refreshDue(checkedAt: string, interval: number): boolean {
+  // isTimestampStale treats the maximum age as inclusive. Refresh at the boundary.
+  return isTimestampStale(checkedAt, interval - 1, Date.now());
+}
 
 // Enough to remember recent closes while their late reports drain.
 const MAX_REMOVED_TABS = 64;
@@ -305,18 +314,42 @@ export function createManualWatch<S extends EngineSettings>(
             if (senderTabId != null) {
               manualWatchReported = true;
               noteOwnViewing(state, message, senderTabId, senderTabUrl);
-              await persistPlatformAndReport(
-                message.platform,
-                recordManualWatchTelemetry(state, settings, message, senderTabId, senderTabUrl),
-                events,
+              const next = recordManualWatchTelemetry(
+                state,
+                settings,
+                message,
+                senderTabId,
+                senderTabUrl,
               );
+              if (next !== state) await persistPlatformAndReport(message.platform, next, events);
             }
             return;
           }
 
           const previous = session.playback;
           const telemetry = message.telemetry;
-          let nextState: SchedulerState = {
+          const playbackChecks = isPlaybackTelemetryHealthy(telemetry) ? 0 : session.playbackChecks;
+          if (
+            previous
+            && playbackChecks === session.playbackChecks
+            && !refreshDue(previous.checkedAt, PLAYBACK_REFRESH_MS)
+          ) {
+            // Live duration can advance with currentTime. Neither drives playback health.
+            const {
+              checkedAt: _stamp,
+              platform: _platform,
+              currentTime: _time,
+              duration: _duration,
+              ...before
+            } = previous;
+            const { currentTime: _newTime, duration: _newDuration, ...after } = telemetry;
+            if (jsonEquivalent(before, after)) {
+              // Focus still follows the committed tab on every report.
+              adFocus = { tabId: senderTabId, adActive: Boolean(previous.adActive) };
+              return;
+            }
+          }
+          const nextState: SchedulerState = {
             ...state,
             sessions: {
               ...state.sessions,
@@ -330,7 +363,7 @@ export function createManualWatch<S extends EngineSettings>(
                 // Telemetry arrives between scheduler ticks. Clearing the counter the
                 // moment playback is confirmed means a tab that dipped unhealthy and
                 // recovered is never condemned by a stale count (#250).
-                playbackChecks: isPlaybackTelemetryHealthy(telemetry) ? 0 : session.playbackChecks,
+                playbackChecks,
               },
             },
           };
@@ -415,6 +448,22 @@ export function createManualWatch<S extends EngineSettings>(
       && settings.pauseOnManualWatch
       && message.telemetry.playingVideoCount > 0
       && !message.telemetry.documentHidden;
+    const tabs = state.manualWatchTabs?.[message.platform];
+    const selected = state.manualWatch?.[message.platform];
+    const prior = tabs?.[senderTabId] ?? (selected?.tabId === senderTabId ? selected : undefined);
+    // Compare each tab against its own last commit. Heartbeats from two visible
+    // windows must not continually replace the selected tab or hide stale peers.
+    if (
+      settings.pauseOnManualWatch
+      && prior
+      && prior.active === active
+      && jsonEquivalent(prior.channel, channel)
+      && !refreshDue(prior.checkedAt, MANUAL_WATCH_TTL_MS / 2)
+      && !Object.values(tabs ?? {}).some((entry) =>
+        isTimestampStale(entry.checkedAt, MANUAL_WATCH_TTL_MS, Date.now()),
+      )
+    )
+      return state;
     return updateManualWatchTab(
       state,
       message.platform,
