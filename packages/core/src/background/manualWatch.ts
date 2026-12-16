@@ -451,6 +451,21 @@ export function createManualWatch<S extends EngineSettings>(
     const tabs = state.manualWatchTabs?.[message.platform];
     const selected = state.manualWatch?.[message.platform];
     const prior = tabs?.[senderTabId] ?? (selected?.tabId === senderTabId ? selected : undefined);
+    // A stopped tab has no lease to renew. Preserve the active-to-inactive
+    // transition and stale-peer cleanup, but never rotate idle tab ids.
+    const now = Date.now();
+    const stale =
+      Object.values(tabs ?? {}).some((entry) =>
+        isTimestampStale(entry.checkedAt, MANUAL_WATCH_TTL_MS, now),
+      )
+      || (selected?.active && isTimestampStale(selected.checkedAt, MANUAL_WATCH_TTL_MS, now));
+    if (
+      !active
+      && !prior?.active
+      && !stale
+      && (settings.pauseOnManualWatch || (!selected && !tabs))
+    )
+      return state;
     // Compare each tab against its own last commit. Heartbeats from two visible
     // windows must not continually replace the selected tab or hide stale peers.
     if (
@@ -459,9 +474,7 @@ export function createManualWatch<S extends EngineSettings>(
       && prior.active === active
       && jsonEquivalent(prior.channel, channel)
       && !refreshDue(prior.checkedAt, MANUAL_WATCH_TTL_MS / 2)
-      && !Object.values(tabs ?? {}).some((entry) =>
-        isTimestampStale(entry.checkedAt, MANUAL_WATCH_TTL_MS, Date.now()),
-      )
+      && !stale
     )
       return state;
     return updateManualWatchTab(
