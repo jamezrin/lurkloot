@@ -1,4 +1,4 @@
-# LurkLoot for Android (local proof of concept)
+# LurkLoot for Android (alpha)
 
 The APK runs the CLI and its app UI on the phone. No Termux, separate server,
 or desktop connection is needed. It targets Twitch through the CLI's HTTP
@@ -34,9 +34,27 @@ The build runs smoke.mjs against a temporary copy of the bundled CLI with
 empty accounts and verifies the APK signature. Keep build/debug.p12 for local
 upgrades. This is a test key with a public password. Use these builds only for testing.
 
+## Background controls
+
+Open LurkLoot and allow notifications. If notifications are disabled, tap
+**Enable farming notifications** in the top bar to open Android settings.
+Expand the farming notification for controls. Tap the notification to return
+to the app. Leaving the app keeps the service running.
+
+- The notification reports the first active channel and the number of other
+  watches. For timed rewards it shows reported minutes and a progress bar.
+  Status refreshes every 15 seconds while Android lets the process run.
+- **Pause all** uses the CLI's account switches. **Resume all** restores
+  the accounts paused together, or starts signed-in accounts when no selection
+  is saved. Pausing keeps the service running and uses background time.
+- **Stop** ends the service. Reopen the app to start it again. Android may
+  let you swipe the notification away, which leaves the service running.
+- If Android stops background work, open LurkLoot and tap **Retry** when
+  available. Android's time limit still applies.
+
 ## Screen-off test
 
-1. Open LurkLoot PoC and allow notifications. Opening the app starts the
+1. Open LurkLoot and allow notifications. Opening the app starts the
    service. The notification indicates the service is running, even if signed out.
 2. Use **Sign in to Twitch** and follow the browser flow. Paste the redirect
    address only in LurkLoot and clear your clipboard afterward. Use a test
@@ -56,3 +74,11 @@ the app returns to the foreground. Android can also suspend networking in
 [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby).
 There is no wake lock, boot receiver or automatic restart. This experiment
 cannot establish uninterrupted 24/7 operation.
+
+## Phone layout
+
+On narrow screens the sidebar opens over the page. Select a destination or
+tap outside the menu to close it. Your desktop sidebar preference stays intact.
+
+<img src="screenshots/drawer.png" width="300" alt="Navigation drawer over the queue" />
+<img src="screenshots/settings.png" width="300" alt="Phone settings with campaign priority below its description" />

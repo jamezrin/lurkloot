@@ -5,6 +5,7 @@
       "entry": ["scripts/**/*.mjs"]
     },
     "packages/android": {
+      "ignoreBinaries": ["java"],
       "entry": ["*.mjs", "src/start.cjs"],
       "ignoreUnresolved": ["./cli.cjs"]
     },

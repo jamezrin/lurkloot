@@ -1440,7 +1440,7 @@ rename `impit/` and `cycletls/` without changing the supplied build. It makes a 
 each library, checks that `serve` on one library starts with the other's folder gone, and that
 `cycletls/` holds only the binary, its `LICENSE` and `NOTICE`.
 
-### Android proof of concept
+### Android alpha
 
 [packages/android](../packages/android/README.md) embeds the CLI in a dedicated
 Android foreground service process. A JNI thread runs Node once per process.
@@ -1456,6 +1456,19 @@ service reads it. A ResultReceiver hands the endpoint to the activity. The
 packaged index initializes sessionStorage before the UI starts. External HTTPS
 navigation goes to the system browser. The smoke test checks the built UI,
 access guard and graceful shutdown without using real accounts.
+
+The ongoing notification reads the CLI's authenticated account list every
+15 seconds on a single worker. Only changed status is posted. Timed progress
+comes from the active campaign and reward in the existing snapshot. No extra
+platform calls are made. Pause and resume use the same account-wide routes as
+the web app. A newer action invalidates pending status results. The service
+stops on an Android timeout and reports a refused start to the activity for
+manual retry. JVM tests cover status selection and exercise the native HTTP
+client against the packaged CLI.
+
+On phone-sized screens the app UI opts into a temporary navigation drawer.
+It leaves the desktop sidebar preference untouched. The extension does not
+opt in.
 
 ### Desktop app (#1024)
 

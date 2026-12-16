@@ -1,7 +1,7 @@
 // Exercise the packaged CLI and UI in isolation, without real accounts or
 // network access to either platform. Never write test data into APK assets.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -46,6 +46,13 @@ try {
     const response = await fetch(accounts, { headers: { authorization: `Bearer ${token}` } });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).serverPreferences, true);
+    execFileSync(
+      "java",
+      ["-ea", "-cp", "build/tests:build/json.jar", "com.jamezrin.lurkloot.ControlPlaneTest"],
+      {
+        env: { ...process.env, TEST_URL: url, TEST_TOKEN: token },
+      },
+    );
     child.kill("SIGTERM");
     const limit = setTimeout(() => child.kill("SIGKILL"), 10000);
     const [code] = await exited;

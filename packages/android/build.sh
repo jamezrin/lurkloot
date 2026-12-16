@@ -16,6 +16,11 @@ fetch() {
 }
 fetch build/node.zip https://github.com/AtFlun/nodejs-mobile/releases/download/v24.19.0/android-libnode.zip 79bb668d2063c3587751fc53ac6f8a9c413b6c0a456885ac3700e02396cd391b
 fetch build/node-license https://raw.githubusercontent.com/AtFlun/nodejs-mobile/v24.19.0/LICENSE 148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5
+# Host-side JVM tests only. Android provides org.json on the device.
+fetch build/json.jar https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar 3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796
+mkdir -p build/tests
+javac --release 17 -cp build/json.jar -d build/tests src/FarmingStatus.java src/ControlPlane.java tests/*.java
+java -ea -cp build/tests:build/json.jar com.jamezrin.lurkloot.FarmingStatusTest
 unzip -qo build/node.zip -d build
 rm -rf build/{assets,classes,lib,generated}
 mkdir -p build/{assets,classes,generated}
