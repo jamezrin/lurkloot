@@ -57,8 +57,8 @@ public final class EngineService extends Service {
                 startForeground(NOTIFICATION, notification(FarmingStatus.message(
                     "Starting LurkLoot", "Connecting to the farming engine")));
             } catch (IllegalStateException refused) {
-                // Android 15 can refuse dataSync even during a cold launch
-                // immediately after exhausting its background allowance.
+                // A background start can still be refused if the activity
+                // lost visibility before the service was promoted.
                 shutdown(LIMITED);
                 return START_NOT_STICKY;
             }

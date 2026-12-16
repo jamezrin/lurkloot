@@ -53,7 +53,7 @@ if [[ -n "${ANDROID_ALPHA_VERSION_CODE:-}" ]]; then
   label="LurkLoot Alpha"
   link_args=(--rename-manifest-package com.jamezrin.lurkloot.alpha
     --replace-version --version-code "$ANDROID_ALPHA_VERSION_CODE"
-    --version-name "0.2-alpha.$ANDROID_ALPHA_VERSION_CODE")
+    --version-name "0.3-alpha.$ANDROID_ALPHA_VERSION_CODE")
 fi
 cp -r res build/generated/res
 mkdir -p build/generated/res/values
@@ -66,6 +66,11 @@ javac --release 17 -classpath "$platform" -d build/classes src/*.java build/gene
 "$tools/d8" --min-api 29 --lib "$platform" --output build build/classes/com/jamezrin/lurkloot/*.class
 (cd build && zip -qr base.apk classes.dex lib)
 "$tools/zipalign" -f 4 build/base.apk build/aligned.apk
+# Check the compiled manifest. Adding dataSync back would restore the time cap.
+"$tools/aapt2" dump xmltree build/aligned.apk --file AndroidManifest.xml > build/manifest.txt
+grep -Fq 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE' build/manifest.txt
+grep -Fq 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE' build/manifest.txt
+grep -Eq 'android:foregroundServiceType.*=0x40000000$' build/manifest.txt
 if [[ -n "${ANDROID_ALPHA_VERSION_CODE:-}" ]]; then
   "$tools/aapt2" dump badging build/aligned.apk > build/badging.txt
   grep -F "package: name='com.jamezrin.lurkloot.alpha' versionCode='$ANDROID_ALPHA_VERSION_CODE'" build/badging.txt
