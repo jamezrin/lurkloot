@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "इनाम के प्रकार को प्राथमिकता दी गई"
   },
+  "rankReasonRepeatWindow": {
+    "message": "आज का इनाम अभी भी मिल सकता है"
+  },
   "queueEditFavourites": {
     "message": "बदलें"
   },

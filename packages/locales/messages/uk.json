@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "Тип нагороди пріоритетний"
   },
+  "rankReasonRepeatWindow": {
+    "message": "Нагороду за сьогодні ще можна отримати"
+  },
   "queueEditFavourites": {
     "message": "Редагувати"
   },

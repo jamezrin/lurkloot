@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "奖励类型优先"
   },
+  "rankReasonRepeatWindow": {
+    "message": "今天的奖励仍可获得"
+  },
   "queueEditFavourites": {
     "message": "编辑"
   },

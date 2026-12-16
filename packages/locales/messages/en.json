@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "Reward type prioritised"
   },
+  "rankReasonRepeatWindow": {
+    "message": "Today's reward can still be earned"
+  },
   "queueEditFavourites": {
     "message": "Edit"
   },

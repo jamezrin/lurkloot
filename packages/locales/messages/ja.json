@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "報酬の種類を優先"
   },
+  "rankReasonRepeatWindow": {
+    "message": "今日の報酬はまだ獲得できます"
+  },
   "queueEditFavourites": {
     "message": "編集"
   },

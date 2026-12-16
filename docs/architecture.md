@@ -1917,10 +1917,11 @@ acts on. Four tiers, in order:
    it. An opened card lists every kind among the campaign's rewards in that
    order (`campaignRewardKinds`, which can start with a kind it has no reward
    left to earn of) and marks `rewardOrderKind` there. Its "why this rank" line
-   says "Reward type prioritised" instead of the strategy's reason when a
-   campaign below it in the same tier has another
-   `rewardOrderKind` or none, so the kind is what put it above; within one kind
-   the strategy decides, and the line names it.
+   follows the comparator's order against the campaigns below it in the same
+   tier: "Today's reward can still be earned" when its once-a-day window is open
+   (`hasOpenRepeatWindow`, the view's `repeatWindowOpen`) and one below has
+   none; else "Reward type prioritised" when one below with the same window
+   state has another `rewardOrderKind` or none; else the strategy's reason.
 4. With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
    (`isCampaignUnlinked`) that tiers 1 and 2 did not place, by the same
    strategy. The tier is assigned after the pin and favourite checks, so a pin

@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   DropCampaign,
+  DropReward,
   ExtensionSettings,
   RewardFilter,
   WatchSession,
@@ -720,6 +721,46 @@ describe("queue view", () => {
     expect(
       [...(value?.querySelectorAll(":scope > span > span") ?? [])].map((line) => line.textContent),
     ).toEqual(["rewardKindBadgeOne", "rewardKindItem"]);
+  });
+
+  // A reward earned once a day (#1118) goes ahead of the reward type order and
+  // the strategy while today's can be earned, so that is the reason it shows.
+  it("names today's reward as the reason when a once-a-day reward put it first", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    } as never);
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const reward = (id: string, type: "badge" | "item", patch: Partial<DropReward> = {}) =>
+      ({
+        id: `${id}-reward`,
+        name: `${id} reward`,
+        benefits: [{ id, name: id, type }],
+        requiredMinutes: 15,
+        requirement: "watch",
+        isWatchBased: true,
+        watchedMinutes: 0,
+        status: "locked",
+        ...patch,
+      }) as DropReward;
+    const daily = campaign("daily", {
+      endsAt: inHours(15 * 24),
+      rewards: [reward("daily", "badge", { repeat: { grantCount: 0, times: 3 } })],
+    });
+    const soon = campaign("soon", { endsAt: inHours(2), rewards: [reward("soon", "badge")] });
+    const loot = campaign("loot", { endsAt: inHours(1), rewards: [reward("loot", "item")] });
+    const { container } = queue(views([loot, soon, daily], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["daily", "soon", "loot"]);
+    expect(openCard(container, "daily").textContent).toContain(
+      "campaignFactWhyRankrankReasonRepeatWindow",
+    );
+    // Below the daily one, the badge still goes ahead of the item that ends sooner.
+    expect(openCard(container, "soon").textContent).toContain(
+      "campaignFactWhyRankrankReasonRewardType",
+    );
+    expect(openCard(container, "loot").textContent).toContain(
+      "campaignFactWhyRankrankReasonEnding",
+    );
   });
 
   it("keeps the strategy's reason when the campaigns below share its reward type", () => {

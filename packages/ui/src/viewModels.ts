@@ -80,7 +80,7 @@ export {
   replacePlatformPins,
   type CampaignRankTier,
 } from "@lurkloot/shared/ranking";
-import { campaignRankTier, rewardOrderKind } from "@lurkloot/shared/ranking";
+import { campaignRankTier, hasOpenRepeatWindow, rewardOrderKind } from "@lurkloot/shared/ranking";
 import { campaignRewardKinds } from "@lurkloot/shared/rewardFilter";
 import { campaignCompletedAt, campaignSection } from "@lurkloot/shared/campaignFilters";
 
@@ -360,6 +360,7 @@ export function campaignViewFromCampaign(
     rankTier: settings ? campaignRankTier(campaign, settings) : "strategy",
     rewardKinds: campaignRewardKinds(campaign, settings),
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
+    repeatWindowOpen: settings ? hasOpenRepeatWindow(campaign, settings, now) : undefined,
     section: settings ? campaignSection(campaign, settings) : "queue",
     completedAt: settings ? campaignCompletedAt(campaign, settings) : undefined,
     canRemove: settings ? canRemoveFromCompleted(campaign, settings) : isCampaignOver(campaign),

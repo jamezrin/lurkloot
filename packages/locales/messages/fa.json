@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "نوع جایزه اولویت دارد"
   },
+  "rankReasonRepeatWindow": {
+    "message": "جایزه امروز هنوز قابل دریافت است"
+  },
   "queueEditFavourites": {
     "message": "ویرایش"
   },

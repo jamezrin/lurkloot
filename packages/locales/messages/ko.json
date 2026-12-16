@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "보상 유형 우선 적용"
   },
+  "rankReasonRepeatWindow": {
+    "message": "오늘의 보상은 아직 받을 수 있음"
+  },
   "queueEditFavourites": {
     "message": "편집"
   },

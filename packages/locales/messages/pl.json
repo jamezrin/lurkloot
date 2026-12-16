@@ -2342,6 +2342,9 @@
   "rankReasonRewardType": {
     "message": "Typ nagrody priorytetowy"
   },
+  "rankReasonRepeatWindow": {
+    "message": "Dzisiejszą nagrodę wciąż można zdobyć"
+  },
   "queueEditFavourites": {
     "message": "Edytuj"
   },
