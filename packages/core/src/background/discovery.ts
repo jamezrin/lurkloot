@@ -1,3 +1,4 @@
+import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
 import {
   PLATFORMS,
   type EngineSettings,
@@ -126,7 +127,9 @@ export function createDiscovery<S extends EngineSettings>(
             tickAdapter?.adapter(settings, emit, true)
             ?? createAdapter(platform, settings, emit, true);
           try {
-            return await collectDiscoverySnapshot(
+            // A failed refresh can leave this snapshot in use after auth changes.
+            const accountId = campaignAccountId(state.authHealth[platform]);
+            const result = await collectDiscoverySnapshot(
               adapter,
               state.sessions[platform],
               signal,
@@ -163,13 +166,14 @@ export function createDiscovery<S extends EngineSettings>(
               (campaigns) =>
                 reconcileRefreshedCampaigns(
                   campaigns,
-                  rememberedClaims(state, platform),
+                  rememberedClaims(state, platform, settings),
                   settings.platform[platform].subscribedRewardMarks ?? [],
                 ),
               tickAdapter?.onRankedPrefix
-                ? (snapshot) => tickAdapter.onRankedPrefix!(snapshot, signal)
+                ? (snapshot) => tickAdapter.onRankedPrefix!({ ...snapshot, accountId }, signal)
                 : undefined,
             );
+            return { ...result, accountId };
           } finally {
             tickAdapter?.drain(emit);
             if (!tickAdapter) adapter.flushRouteDiagnostics?.(emit);
@@ -263,7 +267,7 @@ export function createDiscovery<S extends EngineSettings>(
       },
       persistedCampaigns: state.campaigns[platform],
       campaignSearchBackoff: state.campaignSearchBackoffs?.[platform],
-      accountId: state.authHealth[platform].accountId,
+      accountId: campaignAccountId(state.authHealth[platform]),
       settings,
       target: {
         status: session.status,
@@ -341,7 +345,12 @@ export function createDiscovery<S extends EngineSettings>(
     const result = await select({
       snapshot: input.snapshot,
       previous: input.state.sessions[input.platform],
-      previousCampaigns: rememberedClaims(input.state, input.platform),
+      previousCampaigns: rememberedClaims(
+        input.state,
+        input.platform,
+        input.settings,
+        input.snapshot.accountId,
+      ),
       settings: input.settings,
       signal: input.signal,
       previousBackoff: input.state.campaignSearchBackoffs?.[input.platform],

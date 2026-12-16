@@ -13,10 +13,17 @@ import {
   currentManagedPageContextTabsRevision,
   type TabRegistry,
 } from "../core/tabRegistry";
+import {
+  type CampaignsLeaving,
+  campaignsLeaving,
+  hasCampaignsToKeep,
+  limitCampaignHistory,
+  recordCampaignHistory,
+} from "../core/campaignHistory";
 import { dropRemovedCampaigns } from "../core/removedCampaigns";
 import { stampObtainedRewards } from "../core/obtainedRewards";
 import { heartbeatContextKey, validTablessHeartbeatCadence } from "../core/heartbeatCadence";
-import { mergePlatformState, schedulerStateEquivalent } from "./platformState";
+import { jsonEquivalent, mergePlatformState, schedulerStateEquivalent } from "./platformState";
 
 // The state transaction (#585): the locks that serialize settings and
 // scheduler-state writes, the commits made under them, and the hooks that
@@ -228,8 +235,16 @@ export interface StateTransactionPorts<S extends EngineSettings> {
 }
 
 // Count absent timestamps against the campaigns that will actually be stored.
-function prepareCampaigns(latest: SchedulerState, next: SchedulerState): SchedulerState {
-  return stampObtainedRewards(latest, dropRemovedCampaigns(next));
+// The history keeps what leaves the list first, so a removal drops it from both.
+function prepareCampaigns(
+  latest: SchedulerState,
+  next: SchedulerState,
+  keepFinishedCampaigns: boolean,
+  leaving: CampaignsLeaving,
+): SchedulerState {
+  const recorded = recordCampaignHistory(latest, next, keepFinishedCampaigns, leaving);
+  const remaining = dropRemovedCampaigns(recorded);
+  return stampObtainedRewards(latest, limitCampaignHistory(remaining));
 }
 
 export function createStateTransaction<S extends EngineSettings>(ports: StateTransactionPorts<S>) {
@@ -399,6 +414,36 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     await ports.saveState(operationalState);
   }
 
+  // Whether to keep the campaigns `next` drops (keepFinishedCampaigns). The
+  // settings are read only when it drops one worth keeping, or brings a history
+  // the stored state does not hold (a whole-state commit built before the
+  // history was deleted), which few commits do. Read without the settings lock:
+  // a commit racing the setting being turned off may keep one campaign more,
+  // which the popup does not show.
+  async function keepsFinishedCampaigns(
+    latest: SchedulerState,
+    next: SchedulerState,
+    leaving: CampaignsLeaving,
+  ): Promise<boolean> {
+    const bringsHistory =
+      next.campaignHistory !== undefined
+      && next.campaignHistory !== latest.campaignHistory
+      && !jsonEquivalent(next.campaignHistory, latest.campaignHistory);
+    if (!bringsHistory && !hasCampaignsToKeep(leaving)) return true;
+    return (await ports.loadSettings()).keepFinishedCampaigns;
+  }
+
+  // Deletes the kept campaigns while keepFinishedCampaigns is off. It writes
+  // nothing when there are none, so it is safe to run again, as a retry of a
+  // deletion that failed. The settings transitions run it after each settings
+  // save and at startup.
+  async function forgetFinishedCampaigns(settings: S): Promise<void> {
+    if (settings.keepFinishedCampaigns) return;
+    await commit([], undefined, (latest) =>
+      latest.campaignHistory ? { ...latest, campaignHistory: undefined } : undefined,
+    );
+  }
+
   // Reads the stored scheduler state between commits.
   function readState(): Promise<SchedulerState> {
     return withLock("commit", () => ports.loadState());
@@ -426,8 +471,11 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
       const latest = await ports.loadState();
       if (isStale(guard)) return { status: "stale" };
       const changed = mutate(latest);
+      const leaving = changed ? campaignsLeaving(latest, changed) : {};
+      const keep = changed ? await keepsFinishedCampaigns(latest, changed, leaving) : true;
+      if (isStale(guard)) return { status: "stale" };
       // Both commit paths also carry forward when each reward was obtained.
-      const next = changed && prepareCampaigns(latest, changed);
+      const next = changed && prepareCampaigns(latest, changed, keep, leaving);
       if (
         next === undefined
         || (!options.writeEquivalent && schedulerStateEquivalent(latest, next))
@@ -445,9 +493,23 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
   }
 
   // Commits a whole state the caller built from an earlier load. Every platform
-  // is written, so the caller must hold every platform's lock.
+  // is written, so the caller must hold every platform's lock. The records the
+  // commits themselves keep are taken from the latest state: a removal from
+  // Completed commits without the platform locks, so the caller's copy may
+  // predate it, and would otherwise bring the campaign back and drop its record.
   function commitWholeState(state: SchedulerState): Promise<CommitResult> {
-    return commit(PLATFORMS, undefined, () => state, { writeEquivalent: true });
+    return commit(
+      PLATFORMS,
+      undefined,
+      (latest) => ({
+        ...state,
+        removedCampaigns: latest.removedCampaigns,
+        obtainedRewardTimes: latest.obtainedRewardTimes,
+        campaignHistory: latest.campaignHistory,
+        campaignAccounts: latest.campaignAccounts,
+      }),
+      { writeEquivalent: true },
+    );
   }
 
   // Commits one platform's part of `snapshot`, merged into the latest stored
@@ -503,6 +565,9 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
               },
             }
           : stateForMerge;
+        const mergedPlatform = mergePlatformState(latest, mergeSource, platform);
+        const leaving = campaignsLeaving(latest, mergedPlatform);
+        const keep = await keepsFinishedCampaigns(latest, mergedPlatform, leaving);
         if (isStale(guard)) {
           // An earlier pass may already have written; its hooks still run, but
           // the superseded operation publishes nothing.
@@ -520,7 +585,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
           }
           return { status: "stale" };
         }
-        const merged = prepareCampaigns(latest, mergePlatformState(latest, mergeSource, platform));
+        const merged = prepareCampaigns(latest, mergedPlatform, keep, leaving);
         // A tick that decided nothing still restamps lastTickAt, so an
         // unguarded write churns storage every poll interval forever. The
         // disabled platform is the clearest case: its tick reaches the
@@ -628,6 +693,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     commitPlatformSnapshot,
     prepareSettingsCommit,
     saveSettingsCommit,
+    forgetFinishedCampaigns,
     onCommit,
     concludeTick,
     onTickConcluded,

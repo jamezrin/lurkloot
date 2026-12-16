@@ -444,6 +444,22 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
               />
             ),
           },
+          // Display and storage only: turning it off deletes the kept
+          // campaigns as the setting is saved, with no tick.
+          {
+            id: "general.drops.keepFinishedCampaigns",
+            scope: scopeOf("keepFinishedCampaigns"),
+            titleKey: "keepFinishedCampaignsTitle",
+            descriptionKey: "keepFinishedCampaignsDescription",
+            render: () => (
+              <SettingRow
+                title={t("keepFinishedCampaignsTitle")}
+                description={t("keepFinishedCampaignsDescription")}
+                checked={settings.keepFinishedCampaigns}
+                onChange={setFlag("keepFinishedCampaigns")}
+              />
+            ),
+          },
           {
             id: "general.drops.forgetExcluded",
             scope: scopeOf("platform"),

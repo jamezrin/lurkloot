@@ -61,6 +61,7 @@ const MUTATIONS: Record<string, unknown> = {
   idleWatchlistFallbackOnly: false,
   preferKnownChannels: false,
   completedByRewardFilter: true,
+  keepFinishedCampaigns: false,
   offlineRetryLimit: 7,
   pollIntervalMinutes: 15,
   postClaimHandoff: false,

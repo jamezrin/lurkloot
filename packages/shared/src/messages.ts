@@ -33,7 +33,15 @@ export type CoreRuntimeMessage =
   | { type: "updateIdleWatchlist"; platform: Platform; channel: string; action: "add" | "remove" }
   | { type: "claimReward"; platform: Platform; campaignId: string; rewardId: string }
   // Deletes finished or expired campaigns from the stored campaigns for good (#1238).
-  | { type: "removeCompletedCampaigns"; platform: Platform; campaignIds: string[] }
+  | {
+      type: "removeCompletedCampaigns";
+      platform: Platform;
+      campaignIds: string[];
+      // The account each campaign belonged to as the popup listed it
+      // (completedCampaignOwner). A campaign whose owner has changed since is
+      // left alone. Without it, each is removed for its current owner.
+      owners?: Record<string, string>;
+    }
   // Equips one lane of a reward campaign's track (#904), as Twitch's own picker does.
   | {
       type: "selectRewardLane";

@@ -510,6 +510,16 @@ describe("control plane message allow-list", () => {
         400,
         "invalid_message",
       ],
+      [
+        '{"type":"removeCompletedCampaigns","platform":"kick","campaignIds":["c"],"owners":{"c":7}}',
+        400,
+        "invalid_message",
+      ],
+      [
+        '{"type":"removeCompletedCampaigns","platform":"kick","campaignIds":["c"],"owners":["a"]}',
+        400,
+        "invalid_message",
+      ],
       // A notification channel the CLI does not know, or none.
       ['{"type":"testNotificationChannel"}', 400, "invalid_message"],
       ['{"type":"testNotificationChannel","channel":"slack"}', 400, "invalid_message"],

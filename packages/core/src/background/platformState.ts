@@ -67,6 +67,11 @@ export const SCHEDULER_STATE_MERGE = {
   // Written only by stampObtainedRewards, which every commit runs on the merged
   // state. A tick's copy may predate a reward another commit stamped.
   obtainedRewardTimes: "global",
+  // Written only by recordCampaignHistory, which every commit runs on the merged
+  // state, and by removals. A tick's copy may predate either.
+  campaignHistory: "global",
+  // A refreshed campaign list and its owner travel together.
+  campaignAccounts: "optionalPlatform",
 } as const satisfies Record<
   keyof SchedulerState,
   "platform" | "optionalPlatform" | "newestTimestamp" | "global"

@@ -1,3 +1,4 @@
+import { campaignAccountId } from "@lurkloot/shared/campaignFilters";
 import type { CoreRuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import {
   PLATFORMS,
@@ -21,7 +22,7 @@ import {
   createRewardClaimGuard,
   type RewardClaimGuard,
 } from "../core/rewardClaims";
-import { rememberedClaims } from "../core/removedCampaigns";
+import { campaignsForAccount, rememberedClaims } from "../core/removedCampaigns";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { KICK_DROP_CLAIMS_ALARM_NAME, TWITCH_DROP_CLAIMS_ALARM_NAME } from "./constants";
 import { type ControllerSlices, lateBound } from "./context";
@@ -606,7 +607,7 @@ export function createClaimService<S extends EngineSettings>(
           operation.signal.throwIfAborted();
           const campaigns = (claimCampaigns = reconcileRefreshedCampaigns(
             refreshed,
-            rememberedClaims(state, platform),
+            rememberedClaims(state, platform, settings),
             settings.platform[platform].subscribedRewardMarks ?? [],
           ));
           const claimResult = await claimReadyRewards(
@@ -641,13 +642,17 @@ export function createClaimService<S extends EngineSettings>(
           adapter.flushRouteDiagnostics?.(emit);
           const committed = await withStateLock(async () => {
             const latest = await ports.storage.loadState();
+            const accountId = campaignAccountId(state.authHealth[platform]);
             const next: SchedulerState = {
               ...latest,
+              campaignAccounts: accountId
+                ? { ...latest.campaignAccounts, [platform]: accountId }
+                : latest.campaignAccounts,
               campaigns: {
                 ...latest.campaigns,
                 [platform]: preserveClaimedRewards(
                   claimResult.campaigns,
-                  latest.campaigns[platform],
+                  campaignsForAccount(latest, platform, accountId),
                 ),
               },
             };

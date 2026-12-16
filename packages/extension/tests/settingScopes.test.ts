@@ -26,6 +26,7 @@ describe("setting scopes", () => {
         "platform",
         "preferKnownChannels",
         "completedByRewardFilter",
+        "keepFinishedCampaigns",
         "priorityMode",
         "skipUnfinishableRewards",
         "twitchExtensions",

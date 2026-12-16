@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Kampaň se zařadí do Dokončené, jakmile máte všechny odměny, které zahrnují vaše volby Odměn k farmení, i když obsahuje další odměny, které nefarmíte. Farmení se nemění."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Ponechat dokončené kampaně"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "U každé z platforem Twitch a Kick zvlášť ponechá posledních 100 kampaní v Dokončené poté, co je přestane vypisovat, i když jste z nich získali jen některé odměny. Vypnutím se smažou kopie uložené v tomto zařízení."
+  },
   "farmingTabsDescription": {
     "message": "Ovládání farmení ve videozáložce. Možnosti záložky jsou vypnuté, když je zapnutý úsporný režim bez záložek."
   },

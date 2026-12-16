@@ -144,6 +144,8 @@ const ENTRIES: Record<
   }),
   campaignSearchBackoffs: shape({ campaignId: text, retryAt: text, fingerprint: text }),
   removedCampaigns: Array.isArray,
+  campaignHistory: Array.isArray,
+  campaignAccounts: text,
   deadlineInfeasibleRewardIds: listOf(text),
   obtainedRewardTimes: isRecord,
   watchStreaks: isRecord,

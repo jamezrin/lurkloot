@@ -63,12 +63,13 @@ function mount(onRemove?: (ids: string[]) => void) {
   act(() => {
     root = createRoot(container);
   });
-  const render = (campaigns: CampaignView[]) =>
+  const render = (campaigns: CampaignView[], accountId?: string) =>
     act(() =>
       root!.render(
         <I18nContext.Provider value={{ t: (key) => key, dir: "ltr", locale: "en" }}>
           <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
             <CompletedPanel
+              accountId={accountId}
               campaigns={campaigns}
               gameMap={{}}
               refreshing={false}
@@ -118,6 +119,20 @@ describe("removing campaigns in Completed", () => {
     click(removeAll(container));
     expect(onRemove).toHaveBeenCalledExactlyOnceWith(["done", "other"]);
     expect(removeAll(container)?.textContent).toBe("completedRemoveAll");
+  });
+
+  it("disarms Remove all when the account changes with identical rows", () => {
+    const onRemove = vi.fn();
+    const { container, render } = mount(onRemove);
+    render([done, other], "A");
+    click(removeAll(container));
+    render([done, other], "B");
+    expect(removeAll(container)?.textContent).toBe("completedRemoveAll");
+    render([done, other], "A");
+    click(removeAll(container));
+    expect(onRemove).not.toHaveBeenCalled();
+    click(removeAll(container));
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(["done", "other"]);
   });
 
   it("asks again when the rows changed since the first click", () => {

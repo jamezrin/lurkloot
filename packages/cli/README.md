@@ -189,9 +189,10 @@ account:
   `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`,
   `watchPauseSchedule` and `compatibility`.
 - In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
-  `completedByRewardFilter`, `skipUnfinishableRewards`, `deadlineSafetyMarginMinutes`, `watchSourcePriority`,
-  `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`, `campaignPins`,
-  `excludedCampaignIds`, `unlinkedCampaigns`, `categories`, `favouriteCategories`,
+  `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
+  `deadlineSafetyMarginMinutes`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`,
+  `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
+  `categories`, `favouriteCategories`,
   `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
   `autoClaimChannelPoints`, `channelPointsPushClaim`, `strictCampaignAvailability`,
   `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has

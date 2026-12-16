@@ -395,7 +395,7 @@ export function createTickRun<S extends EngineSettings>(
           snapshot,
           previous: currentState.sessions[first],
           previousBackoff: currentState.campaignSearchBackoffs?.[first],
-          previousCampaigns: rememberedClaims(currentState, first),
+          previousCampaigns: rememberedClaims(currentState, first, settings, snapshot.accountId),
           settings,
           signal,
         });
@@ -659,6 +659,7 @@ export function createTickRun<S extends EngineSettings>(
                       campaigns:
                         discoveryState.snapshot?.campaigns.map(({ campaign }) => campaign)
                         ?? state.campaigns[discoveryPlatform],
+                      accountId: discoveryState.snapshot?.accountId,
                       complete: discoveryState.snapshot !== undefined,
                       // A settings save threw this tick's refresh away; the save's own
                       // follow-up tick refreshes again and decides.

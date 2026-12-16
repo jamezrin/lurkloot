@@ -1,3 +1,4 @@
+import type { Platform } from "@lurkloot/shared/models";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "./context";
@@ -23,6 +24,8 @@ type CompletedTab = "finished" | "expired";
  * Rows can be removed for good (#1238), one at a time or a whole tab at once.
  * There is no way back, so removing a tab asks for a second click. */
 export function CompletedPanel({
+  accountId,
+  platform,
   campaigns,
   gameMap,
   focus,
@@ -30,6 +33,8 @@ export function CompletedPanel({
   onRefreshCampaign,
   onRemove,
 }: {
+  accountId?: string;
+  platform?: Platform;
   campaigns: CampaignView[];
   gameMap: Record<string, GameItem>;
   focus?: { id: string; seq: number } | null;
@@ -58,13 +63,7 @@ export function CompletedPanel({
     [campaigns],
   );
   const rows = tab === "finished" ? finished : expired;
-  // The rows the first click asked to remove. Any other set of rows (another
-  // tab or platform, a campaign that just ended) asks again, so the second
-  // click only ever removes what the first one showed.
-  const [armedRows, setArmedRows] = useState<string>();
   const rowIds = rows.map((campaign) => campaign.id);
-  const rowsKey = JSON.stringify(rowIds);
-  const removeAllArmed = armedRows === rowsKey;
 
   // A focus request can name a campaign in either list (the status strip links
   // to a campaign that may have finished since), so follow it to its tab.
@@ -95,21 +94,10 @@ export function CompletedPanel({
           onChange={(value: CompletedTab) => setTab(value)}
         />
         {onRemove && rows.length > 0 && rows.every((row) => row.canRemove !== false) ? (
-          <button
-            type="button"
-            data-completed-remove-all
-            onClick={() => {
-              if (!removeAllArmed) {
-                setArmedRows(rowsKey);
-                return;
-              }
-              setArmedRows(undefined);
-              void onRemove(rowIds);
-            }}
-            className={cn(TEXT_ACTION_CLASS, removeAllArmed && "text-red-600! dark:text-red-300!")}
-          >
-            {t(removeAllArmed ? "completedRemoveAllConfirm" : "completedRemoveAll")}
-          </button>
+          <RemoveAllButton
+            key={JSON.stringify([platform, accountId, tab, rowIds])}
+            onConfirm={() => void onRemove(rowIds)}
+          />
         ) : null}
       </ViewToolbar>
 
@@ -147,5 +135,25 @@ export function CompletedPanel({
         </div>
       )}
     </section>
+  );
+}
+
+// Remount on any change to the list or its owner. Returning to the original
+// list must not revive an earlier confirmation.
+function RemoveAllButton({ onConfirm }: { onConfirm(): void }) {
+  const t = useT();
+  const [armed, setArmed] = useState(false);
+  return (
+    <button
+      type="button"
+      data-completed-remove-all
+      onClick={() => {
+        setArmed(!armed);
+        if (armed) onConfirm();
+      }}
+      className={cn(TEXT_ACTION_CLASS, armed && "text-red-600! dark:text-red-300!")}
+    >
+      {t(armed ? "completedRemoveAllConfirm" : "completedRemoveAll")}
+    </button>
   );
 }

@@ -7,6 +7,8 @@ sidebar:
 
 The desktop app has the views you know from the extension's popup, in the [larger window](/guide/popup/larger-window): **Queue**, **Games**, **Watchlist**, **Extensions**, **Activity** and **Settings** all work the same.
 
+Click a channel name in **Watchlist** to open its Twitch or Kick page in your default browser. Lurkloot stays on the same view.
+
 The sidebar starts expanded. Choose **Collapse sidebar** at the bottom to show just the icons. When you quit and reopen the app, it remembers how you left the sidebar, along with your [theme](/guide/settings/themes), language, the account you viewed last and **Show the Twitch and Kick switch**.
 
 In Settings, choose at the top whether you are changing the account you are viewing or **All accounts**. See [Settings for one account or all](/guide/headless/app#settings-for-one-account-or-all).

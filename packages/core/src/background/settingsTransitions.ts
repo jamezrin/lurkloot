@@ -1,5 +1,6 @@
 import type { CoreRuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import { errorMessage } from "@lurkloot/shared/errors";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { IDLE_WATCHLIST_LIMIT, isFarmingActive } from "@lurkloot/shared/settings";
 import { PLATFORM_NAMES } from "./constants";
@@ -112,11 +113,17 @@ export function createSettingsTransitions<S extends EngineSettings>(
                 }
               : settings,
         );
-        if (!farming) return commit.previous;
+        if (!farming) {
+          // A config file edited by hand may have turned keepFinishedCampaigns
+          // off while nothing ran.
+          await forgetFinishedCampaigns(commit.previous);
+          return commit.previous;
+        }
         const nextSettings = commit.settings;
         // Startup is the lifecycle's: no service reacts to this save.
         await transaction.saveSettingsCommit(commit, { startup: true });
         saved = true;
+        await forgetFinishedCampaigns(nextSettings);
         return nextSettings;
       });
     } finally {
@@ -124,6 +131,20 @@ export function createSettingsTransitions<S extends EngineSettings>(
       // any a platform switched off while the extension was not running.
       if (saved) await rescheduleSettingsJobs();
       else await reconcileFarmingSessions();
+    }
+  }
+
+  // Deletes the kept campaigns while keepFinishedCampaigns is off. The settings
+  // are saved by then, so a failure is reported rather than thrown, and the
+  // next save or startup tries again.
+  async function forgetFinishedCampaigns(settings: S): Promise<void> {
+    try {
+      await transaction.forgetFinishedCampaigns(settings);
+    } catch (error) {
+      diagnosticEvent(
+        "warn",
+        `Could not delete the kept finished campaigns: ${errorMessage(error)}`,
+      );
     }
   }
 
@@ -162,6 +183,9 @@ export function createSettingsTransitions<S extends EngineSettings>(
         for (const turn of turns) turn.prepared(commit);
         await transaction.saveSettingsCommit(commit);
         saved = true;
+        // Turning keepFinishedCampaigns off deletes what was kept, at once. Any
+        // save while it is off does too, so a deletion that failed is retried.
+        await forgetFinishedCampaigns(commit.settings);
         // Before the lock is released, so it never discards a trigger requested
         // after the save, such as the platform switch's own follow-up tick.
         for (const platform of invalidatedPlatforms) {
