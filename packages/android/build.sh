@@ -14,24 +14,26 @@ fetch() {
   fi
   echo "$3  $1" | sha256sum -c
 }
-fetch build/node.zip https://github.com/AtFlun/nodejs-mobile/releases/download/v24.19.0/android-libnode.zip 79bb668d2063c3587751fc53ac6f8a9c413b6c0a456885ac3700e02396cd391b
-fetch build/node-license https://raw.githubusercontent.com/AtFlun/nodejs-mobile/v24.19.0/LICENSE 148eacf7863ef4329224a29398623077200a27194aa075569faf4a0a85566ca5
+fetch build/node-24.20.0-0.zip https://github.com/digidem/nodejs-mobile/releases/download/v24.20.0-0/nodejs-mobile-android-24.20.0-0.zip f5ffbaf4f2679fa9180b0758c637c2f8fc8828300f95129badf213a028fb37bb
+fetch build/node-24.20.0-0-license https://raw.githubusercontent.com/digidem/nodejs-mobile/v24.20.0-0/LICENSE c373dabed995013e091b1908996a69a1647ef19d400e6c1fd4b7fb06d8bc0f66
 # Host-side JVM tests only. Android provides org.json on the device.
 fetch build/json.jar https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar 3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796
 mkdir -p build/tests
 javac --release 17 -cp build/json.jar -d build/tests src/FarmingStatus.java src/ControlPlane.java tests/*.java
 java -ea -cp build/tests:build/json.jar com.jamezrin.lurkloot.FarmingStatusTest
-unzip -qo build/node.zip -d build
+rm -rf build/libnode
+unzip -qo build/node-24.20.0-0.zip -d build/libnode
 rm -rf build/{assets,classes,lib,generated}
 mkdir -p build/{assets,classes,generated}
 pnpm --filter @lurkloot/app-ui build
 cp -r ../app-ui/dist build/assets/app
 cp src/start.cjs build/assets/
-cp ../../LICENSE ../../LICENSES/Apache-2.0.txt build/node-license build/assets/
+cp ../../LICENSE ../../LICENSES/Apache-2.0.txt build/assets/
+cp build/node-24.20.0-0-license build/assets/node-license
 cp "$llvm/NOTICE" build/assets/ndk-notice
 (cd ../cli && pnpm exec esbuild src/index.ts --bundle --platform=node --format=cjs --target=node24 \
-  --main-fields=module,main --external:impit --external:bufferutil --external:utf-8-validate \
-  --define:import.meta.url=__lurklootModuleUrl --banner:js='const __lurklootModuleUrl = require("node:url").pathToFileURL(__filename).href;' \
+  --main-fields=module,main --alias:string-width=../android/src/terminal-width.mjs --external:impit --external:bufferutil --external:utf-8-validate \
+  --define:__LURKLOOT_ANDROID__=true --define:import.meta.url=__lurklootModuleUrl --banner:js='const __lurklootModuleUrl = require("node:url").pathToFileURL(__filename).href;' \
   --metafile="$out/meta.json" --outfile="$out/assets/cli.cjs")
 node notices.mjs
 node smoke.mjs
@@ -65,7 +67,8 @@ cp build/assets/app/icon-128.png build/generated/res/drawable/icon.png
 javac --release 17 -classpath "$platform" -d build/classes src/*.java build/generated/com/jamezrin/lurkloot/R.java
 "$tools/d8" --min-api 29 --lib "$platform" --output build build/classes/com/jamezrin/lurkloot/*.class
 (cd build && zip -qr base.apk classes.dex lib)
-"$tools/zipalign" -f 4 build/base.apk build/aligned.apk
+"$tools/zipalign" -P 16 -f 4 build/base.apk build/aligned.apk
+bash check-pages.sh build/aligned.apk
 # Check the compiled manifest. Adding dataSync back would restore the time cap.
 "$tools/aapt2" dump xmltree build/aligned.apk --file AndroidManifest.xml > build/manifest.txt
 grep -Fq 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE' build/manifest.txt

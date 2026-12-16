@@ -106,7 +106,7 @@ export const homeFaqItems: FaqItem[] = [
   },
   {
     q: "Can I farm drops on my phone with my computer off?",
-    a: "Yes. The Android alpha farms Twitch drops directly on your phone. You can check progress and pause or stop farming from a notification. Android can interrupt background activity, so check your Twitch inventory after locking the screen. For Kick, use the extension, desktop app or CLI.",
+    a: "Yes. The Android alpha farms Twitch drops directly on your phone. You can check progress and pause or stop farming from a notification. Android can interrupt background activity, so check your Twitch inventory after locking the screen. Kick support on Android is experimental.",
     guide: "/guide/android/install",
   },
   {

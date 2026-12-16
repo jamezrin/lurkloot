@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-This page installs the browser extension, which is the right choice for most people. Lurkloot also comes as a [desktop app](/guide/desktop/install) for Windows, macOS and Linux, a [CLI with a web app](/guide/headless/overview) for a server or a NAS, and an [Android alpha](/guide/android/install) for Twitch. [Ways to run Lurkloot](/guide/getting-started/ways-to-run) compares them.
+This page installs the browser extension, which is the right choice for most people. Lurkloot also comes as a [desktop app](/guide/desktop/install) for Windows, macOS and Linux, a [CLI with a web app](/guide/headless/overview) for a server or a NAS, and an [Android alpha](/guide/android/install) with experimental Kick support. [Ways to run Lurkloot](/guide/getting-started/ways-to-run) compares them.
 
 The extension works in the browser you already use, with the Twitch and Kick accounts you are already signed in to. There is nothing else to download and no Lurkloot account to create.
 
@@ -40,7 +40,7 @@ The desktop app and CLI are in beta. Both have their own Twitch and Kick sign-in
 - [The desktop app](/guide/desktop/install) for Windows, macOS and Linux farms from the tray.
 - [The CLI](/guide/headless/overview) runs on a server, a NAS or an always-on PC, with Docker or as a standalone program. You manage it from a web page.
 
-To test Twitch farming on a phone, [install the Android alpha](/guide/android/install).
+To test farming on a phone, [install the Android alpha](/guide/android/install).
 
 ## Next step
 

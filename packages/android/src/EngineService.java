@@ -23,7 +23,8 @@ public final class EngineService extends Service {
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
-    static final int READY = 0, STOPPED = 1, FAILED = 2, LIMITED = 3;
+    static final int READY = 0, STOPPED = 1, FAILED = 2, LIMITED = 3, CONNECTING = 4;
+    private final Binder lifetime = new Binder();
     private static final int NOTIFICATION = 1;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private ControlPlane plane;
@@ -47,6 +48,9 @@ public final class EngineService extends Service {
             return START_NOT_STICKY;
         }
         client = intent.getParcelableExtra("client");
+        Bundle connection = new Bundle();
+        connection.putBinder("lifetime", lifetime);
+        client.send(CONNECTING, connection);
         if (stopping) client.send(result, null);
         else if (endpoint != null) client.send(READY, endpoint);
         else if (!started) {

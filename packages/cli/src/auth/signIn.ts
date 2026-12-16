@@ -92,8 +92,7 @@ interface SignInOptions {
 }
 
 // How to ask each platform who signed in. Twitch takes plain requests, so it
-// needs no native library that may be missing. Kick blocks them, so even under
-// the http transport it is asked as its own TV-link sign-in is sent.
+// needs no native library that may be missing. Kick uses the same transport as its TV link.
 const SIGN_IN_TRANSPORT: Record<Platform, (transport: Transport) => Transport> = {
   twitch: () => "http",
   kick: signInBackendOf,

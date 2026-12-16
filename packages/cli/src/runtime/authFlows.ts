@@ -33,8 +33,7 @@ import {
   platformImport,
   TwitchExportIncompleteError,
 } from "../auth/importCredentials";
-import { startKickDeviceLogin } from "../auth/kickDeviceFlow";
-import type { ImpersonationBackend } from "../transport/impersonation";
+import { startKickDeviceLogin, type KickSignInBackend } from "../auth/kickDeviceFlow";
 import {
   completeTwitchBrowserLogin,
   SignInNotSavedError,
@@ -84,9 +83,8 @@ export interface AuthFlowsOptions {
   identify: IdentifyUser;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
-  // The impersonating library the Kick TV-link sign-in sends through, picked
-  // from the running transport (default impit).
-  kickSignInBackend?: ImpersonationBackend;
+  // Matches the account probe transport, including native HTTP in the APK.
+  kickSignInBackend?: KickSignInBackend;
   startDeviceLogin?: Partial<Record<Platform, (signal: AbortSignal) => Promise<DeviceLoginFlow>>>;
   sleep?: Sleep;
   now?: () => number;

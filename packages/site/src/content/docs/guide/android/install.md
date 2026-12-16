@@ -7,11 +7,11 @@ sidebar:
 
 The Android alpha farms Twitch drops on the phone itself. You can turn off your computer. You don't need Termux, Docker or a separate server.
 
-Use a test account. The app keeps your sign-in in private files on your phone with backups disabled, without extra encryption through Android Keystore. Kick appears in the app, but Kick sign-in is unavailable in this build.
+Use a test account. The app keeps your sign-in in private files on your phone with backups disabled, without extra encryption through Android Keystore. Kick support is experimental. Live approval and drop progress still need testing.
 
 ## Check your phone
 
-You'll need Android 10 or later, a 64-bit ARM or x86 device and an up-to-date Android System WebView. The alpha supports 4 KB memory pages. It won't run on phones using 16 KB pages.
+You'll need Android 10 or later, a 64-bit ARM or x86 device and an up-to-date Android System WebView. The APK is built for both 4 KB and 16 KB memory pages.
 
 ## Install the signed APK
 
@@ -25,6 +25,13 @@ You'll need Android 10 or later, a 64-bit ARM or x86 device and an up-to-date An
 Stop any other copy of Lurkloot farming the same account. Choose **Sign in to Twitch** and follow the browser prompts. Paste the full redirect address only into Lurkloot, then clear your clipboard. That address contains your sign-in.
 
 Use **Queue** to see what's farming and **Games** to choose priorities. The bottom menu opens your accounts and **Activity**.
+
+### Try Kick
+
+1. Sign in to the official Kick app on your phone.
+2. In Lurkloot, open the bottom menu and choose **Add an account** → **Kick** → **Sign in to Kick**.
+3. Under **Link with a TV code**, tap **Get a code**, then **Open link**. Confirm the matching code in Kick. You can also scan the QR code with another phone signed in to Kick. Keep the link and code private.
+4. Return to Lurkloot and check **Queue**. If Kick rejects the connection, cancel the sign-in and check **Activity**. Use the browser extension if you need a more established option.
 
 ## Leave the phone locked
 

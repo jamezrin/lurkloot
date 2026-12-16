@@ -17,14 +17,43 @@ public final class MainActivity extends Activity {
     private TextView status;
     private Button retry;
     private LinearLayout loading;
-    private final ResultReceiver receiver = new ResultReceiver(new Handler(Looper.getMainLooper())) {
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private IBinder engine;
+    private IBinder.DeathRecipient death;
+    private final ResultReceiver receiver = new ResultReceiver(main) {
         @Override protected void onReceiveResult(int code, Bundle endpoint) {
             if (isFinishing() || isDestroyed()) return;
-            if (code == EngineService.READY) showApp(endpoint.getString("url"), endpoint.getString("token"));
+            if (code == EngineService.CONNECTING) monitor(endpoint.getBinder("lifetime"));
+            else if (code == EngineService.READY) {
+                if (engine != null) showApp(endpoint.getString("url"), endpoint.getString("token"));
+            }
             else if (code == EngineService.STOPPED) finish();
             else failed(code == EngineService.LIMITED);
         }
     };
+
+    // Android can reclaim the separate Node process without a final result.
+    // Observe its lifetime without binding the service or restarting it.
+    private void monitor(IBinder lifetime) {
+        disconnect();
+        engine = lifetime;
+        death = () -> main.post(() -> {
+            if (engine == lifetime && !isFinishing() && !isDestroyed()) failed(false);
+        });
+        try {
+            lifetime.linkToDeath(death, 0);
+        } catch (RemoteException gone) {
+            engine = null;
+            death = null;
+            failed(false);
+        }
+    }
+
+    private void disconnect() {
+        if (engine != null) engine.unlinkToDeath(death, 0);
+        engine = null;
+        death = null;
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -77,6 +106,7 @@ public final class MainActivity extends Activity {
     }
 
     private void failed(boolean limited) {
+        disconnect();
         loading.setVisibility(View.VISIBLE);
         web.setVisibility(View.GONE);
         web.loadUrl("about:blank");
@@ -146,6 +176,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        disconnect();
         web.destroy();
         super.onDestroy();
     }

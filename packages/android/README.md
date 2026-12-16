@@ -1,9 +1,12 @@
 # LurkLoot for Android (alpha)
 
 The APK runs the CLI and its app UI on the phone. No Termux, separate server,
-or desktop connection is needed. It targets Twitch through the CLI's HTTP
-transport. Kick remains visible in the shared UI, but its device login requires
-impit, which this APK does not ship. File import and downloads are untested.
+or desktop connection is needed. It uses the CLI's HTTP transport for Twitch
+and experimental Kick support. For Kick, sign in to the official Kick app,
+choose **Add an account** → **Kick** → **Sign in to Kick** → **Get a code**
+and tap **Open link**. Confirm the matching code in Kick and return to LurkLoot.
+Never share the QR code or link. Kick may reject requests. Live approval and
+reward credit still need testing. File import and downloads are untested.
 
 ## Before a production release
 
@@ -12,7 +15,7 @@ impit, which this APK does not ship. File import and downloads are untested.
 - Test live Twitch sign-in, reward progress and battery use on physical ARM64
   phones using the screen-off test below. Include an overnight run and recovery
   after network loss or Android stopping the service.
-- Hide unsupported Kick controls or ship and verify a compatible transport.
+- Verify Kick TV approval, reconnects, progress and claims with a test account.
   Check file import and downloads on the phone.
 - Review local sign-in protection and notification privacy. Decide whether to
   add Keystore encryption before asking people to use their main accounts.
@@ -64,13 +67,15 @@ adb install -r packages/android/build/lurkloot.apk
 ```
 
 You can also transfer the APK to your phone and open it there. It supports
-Android 10+ on ARM64 and x86-64 with a recent System WebView. Use a 4 KB
-page-size device for the experiment. The bundled libnode has 4 KB alignment.
+Android 10+ on ARM64 and x86-64 with a recent System WebView. The build
+checks the packaged libraries for 16 KB ELF and ZIP alignment. To repeat
+the check on a downloaded build, run `bash packages/android/check-pages.sh path/to/lurkloot.apk`
+from the repository root.
 
-The build downloads the pinned [AtFlun Node mobile runtime](https://github.com/AtFlun/nodejs-mobile/releases/tag/v24.19.0)
+The build downloads the pinned [digidem Node mobile runtime](https://github.com/digidem/nodejs-mobile/releases/tag/v24.20.0-0)
 and verifies its SHA-256. This third-party native binary has not been audited.
 The build runs smoke.mjs against a temporary copy of the bundled CLI with
-empty accounts and verifies the APK signature. Keep build/debug.p12 for local
+a simulated Kick TV approval and account check. It verifies the local APK signature. Keep build/debug.p12 for local
 upgrades. This is a test key with a public password. Use these builds only for testing.
 
 ## Background controls

@@ -6,7 +6,7 @@
     },
     "packages/android": {
       "ignoreBinaries": ["java"],
-      "entry": ["*.mjs", "src/start.cjs"],
+      "entry": ["*.mjs", "src/start.cjs", "src/terminal-width.mjs", "tests/kick-fixture.cjs"],
       "ignoreUnresolved": ["./cli.cjs"]
     },
     "packages/cli": {

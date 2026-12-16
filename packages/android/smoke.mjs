@@ -5,17 +5,22 @@ import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const dir = await mkdtemp(join(tmpdir(), "lurkloot-android-"));
 try {
   await cp("build/assets", dir, { recursive: true });
-  const child = spawn(process.execPath, ["start.cjs"], {
-    cwd: dir,
-    env: { HOME: dir },
-    stdio: "ignore",
-  });
+  assert.doesNotMatch(await readFile(join(dir, "cli.cjs"), "utf8"), /new Intl\.Segmenter\(/);
+  const child = spawn(
+    process.execPath,
+    ["--require", resolve("tests/kick-fixture.cjs"), "start.cjs"],
+    {
+      cwd: dir,
+      env: { HOME: dir },
+      stdio: "ignore",
+    },
+  );
   const exited = once(child, "exit");
   try {
     let ready;
@@ -53,12 +58,27 @@ try {
         env: { ...process.env, TEST_URL: url, TEST_TOKEN: token },
       },
     );
+    // Exercise the real packaged transport selection, TV polling and account
+    // identification. A missing native add-on fails on the first poll.
+    const login = new URL("v1/accounts/sign-in/kick/device-login", url);
+    const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+    const start = await fetch(login, { method: "POST", headers, body: "{}" });
+    assert.equal(start.status, 200);
+    let { deviceLogin } = await start.json();
+    assert.equal(deviceLogin.status, "pending");
+    for (let attempt = 0; attempt < 75 && deviceLogin.status === "pending"; attempt++) {
+      await delay(200);
+      ({ deviceLogin } = await (await fetch(login, { headers })).json());
+    }
+    assert.equal(deviceLogin.status, "approved", "Kick fixture login failed");
     child.kill("SIGTERM");
     const limit = setTimeout(() => child.kill("SIGKILL"), 10000);
     const [code] = await exited;
     clearTimeout(limit);
     assert.equal(code, 0);
-    console.log("Android bundle passed startup, UI, authentication and shutdown checks.");
+    console.log(
+      "Android bundle passed startup, UI, authentication, Kick TV login and shutdown checks.",
+    );
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     await exited;

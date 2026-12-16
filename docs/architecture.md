@@ -1459,8 +1459,18 @@ navigation goes to the system browser. The Android shell marks its packaged
 index so the menu can offer notification settings and a stop confirmation.
 The WebView intercepts only the two exact local control links after a main-frame
 user gesture on the local page. No JavaScript bridge is exposed.
-The smoke test checks the built UI,
-access guard and graceful shutdown without using real accounts.
+The service sends a Binder lifetime token before startup. The activity watches
+for process death and offers Retry without automatically restarting the service.
+The Android build checks ZIP alignment and all packaged ELF LOAD segments for
+16 KB compatibility. Only CLI terminal layout uses a simple width function
+because the embedded runtime crashes in the ICU segmenter used by yargs.
+
+The APK build selects ordinary HTTP for Kick TV approval and account identity.
+It reuses the CLI viewer and realtime sockets, without loading a desktop native
+add-on. A rejected HTTP login stops unless Kick returns the known pending
+response. The regular CLI keeps its existing transport choices. The smoke test
+checks the built UI, access guard, simulated Kick TV approval and identity, and
+graceful shutdown without using real accounts.
 
 The signed Alpha has a separate application ID from local debug builds.
 CI builds without a key, then a separate runner signs the aligned APK with
