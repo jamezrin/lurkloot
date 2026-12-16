@@ -8,6 +8,7 @@ import type {
   WatchlistStatusPoll,
 } from "@lurkloot/shared/models";
 import { freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
+import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import {
   NO_CATEGORY_ID,
@@ -570,6 +571,22 @@ export function streamerItemFromFallback(
     viewers: status.viewerCount,
     ...picture,
   };
+}
+
+// A Watchlist channel without a streak is not in the platform's streak list,
+// so its row comes without a picture. The Watchlist status read keeps one for
+// every Watchlist channel, the one the Channels tab shows: use it there. A
+// picture the streak list sent stays.
+export function withWatchlistPictures(
+  rows: WatchStreakRow[] | undefined,
+  watchlistStatus?: WatchlistStatusPoll,
+): WatchStreakRow[] | undefined {
+  if (!watchlistStatus) return rows;
+  return rows?.map((row) => {
+    if (row.imageUrl) return row;
+    const imageUrl = safeHttpsUrl(watchlistStatus.channels[row.login.toLowerCase()]?.imageUrl);
+    return imageUrl ? { ...row, imageUrl } : row;
+  });
 }
 
 /** Structural equality for plain view data: objects, arrays and primitives. */

@@ -2584,7 +2584,9 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   `useWatchlistStatusNow` (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
   live answer expires (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
   the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
-  checks it is https again. Duplicate Watchlist entries are found by login (the row id), never by display name.
+  checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
+  Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).
+  Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
 
