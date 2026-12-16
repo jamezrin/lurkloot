@@ -1,3 +1,4 @@
+import { hasRecentManualWatch } from "../../core/manualWatch";
 import type { CommittedChange } from "../../background/stateTransaction";
 import type { EngineSettings, SchedulerState } from "@lurkloot/shared/models";
 
@@ -43,6 +44,27 @@ function stateChangeInvalidates(previous: SchedulerState, next: SchedulerState):
   );
 }
 
+// A playback report can update the clock or renew a manual watch without
+// changing the provider target. Keep ticks and heartbeat results as retry
+// opportunities, and judge a renewed manual pause at the commit boundary.
+function redundantPlaybackUpdate(
+  previous: SchedulerState,
+  next: SchedulerState,
+  now: number,
+): boolean {
+  const before = previous.sessions.twitch;
+  const after = next.sessions.twitch;
+  return (
+    (before.playback?.checkedAt !== after.playback?.checkedAt
+      || previous.manualWatch?.twitch?.checkedAt !== next.manualWatch?.twitch?.checkedAt)
+    && previous.lastTickAt === next.lastTickAt
+    && before.lastHeartbeatAt === after.lastHeartbeatAt
+    && before.channel?.username === after.channel?.username
+    && before.supplementalWatch?.id === after.supplementalWatch?.id
+    && hasRecentManualWatch(previous, "twitch", now) === hasRecentManualWatch(next, "twitch", now)
+  );
+}
+
 function failedSupplementalHeartbeat(
   previous: SchedulerState,
   next: SchedulerState,
@@ -75,7 +97,9 @@ export function twitchExtensionCommitEffect(
   if (!change.platforms.includes("twitch")) return NONE;
   const heartbeatFailure = failedSupplementalHeartbeat(change.previous, change.state);
   if (!stateChangeInvalidates(change.previous, change.state)) {
-    return heartbeatFailure ? { reconcile: true, heartbeatFailure } : { reconcile: true };
+    if (heartbeatFailure) return { reconcile: true, heartbeatFailure };
+    if (redundantPlaybackUpdate(change.previous, change.state, change.committedAt)) return NONE;
+    return { reconcile: true };
   }
   // Completion belongs to the account: it survives only while auth stays healthy.
   const preserveCompleted =

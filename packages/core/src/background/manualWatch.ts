@@ -607,11 +607,11 @@ export function createManualWatch<S extends EngineSettings>(
     message: Extract<CoreRuntimeMessage, { type: "getPlaybackControl" }>,
     senderTabId?: number,
   ): Promise<PlaybackControl> {
-    const [policy, state] = await Promise.all([
+    const [policy, session] = await Promise.all([
       ports.tabs?.watch.loadPlaybackPolicy(),
-      ports.storage.loadState(),
+      ports.storage.loadPlaybackSession?.(message.platform)
+        ?? ports.storage.loadState().then((state) => state.sessions[message.platform]),
     ]);
-    const session = state.sessions[message.platform];
     return {
       managed:
         senderTabId != null && session.status === "watching" && session.tabId === senderTabId,
