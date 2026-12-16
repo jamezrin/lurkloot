@@ -691,11 +691,14 @@ describe("queue view", () => {
     // have their own fact, the one that placed it first.
     expect(card.textContent).toContain("campaignFactWhyRankrankReasonEnding");
     // The last of the top row, after the watch time.
-    const top = [...card.querySelectorAll("[data-campaign-times] > div")].map(
-      (column) => column.textContent,
-    );
-    expect(top.at(-2)).toMatch(/^campaignFactWatchTime/);
-    expect(top.at(-1)).toBe("campaignFactRewardTypesrewardKindBadge, rewardKindItem");
+    const columns = [...card.querySelectorAll("[data-campaign-times] > div")];
+    expect(columns.at(-2)?.textContent).toMatch(/^campaignFactWatchTime/);
+    // One type per line, in the reward type order.
+    const [label, value] = [...(columns.at(-1)?.children ?? [])];
+    expect(label?.textContent).toBe("campaignFactRewardTypes");
+    expect(
+      [...(value?.querySelectorAll(":scope > span > span") ?? [])].map((line) => line.textContent),
+    ).toEqual(["rewardKindBadge", "rewardKindItem"]);
   });
 
   it("names a single reward type in the singular", () => {

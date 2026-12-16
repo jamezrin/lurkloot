@@ -699,7 +699,7 @@ export function CampaignCard({
                   date with its distance from now under it, so no countdown can
                   be read as the other. Each fact is as wide as its text, with
                   the same gap as the row below, so none sits further out. */}
-              <div data-campaign-times className="flex flex-wrap gap-x-4 gap-y-1.5">
+              <div data-campaign-times className="flex flex-wrap gap-x-8 gap-y-1.5">
                 {Number.isNaN(startsAt) ? null : (
                   <Fact
                     label={t(startsAt > Date.now() ? "campaignFactStarts" : "campaignFactStarted")}
@@ -730,16 +730,18 @@ export function CampaignCard({
                         ? "campaignFactRewardType"
                         : "campaignFactRewardTypes",
                     )}
-                    value={formatList(
-                      rewardKinds.map((kind) => t(REWARD_KIND_KEYS[kind])),
-                      locale,
-                      // "Badges, Emotes, In-game items": a list, not a sentence.
-                      { type: "unit", style: "short" },
-                    )}
-                  />
+                  >
+                    {/* One kind per line, in the reward type order: no numbers,
+                        since the order is not a ranking. */}
+                    <span className="flex flex-col">
+                      {rewardKinds.map((kind) => (
+                        <span key={kind}>{t(REWARD_KIND_KEYS[kind])}</span>
+                      ))}
+                    </span>
+                  </Fact>
                 ) : null}
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              <div className="flex flex-wrap gap-x-8 gap-y-1.5">
                 {!finished && farmingNow && campaign.farmingChannel ? (
                   <Fact label={t("campaignFactWatching")}>
                     {campaign.farmingChannel.url ? (
