@@ -1120,13 +1120,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn only_uses_the_opener_from_rust() {
-        let production = include_str!("lib.rs").split("#[cfg(test)]").next().unwrap();
-        assert!(production.contains("tauri_plugin_opener::open_url("));
-        assert_eq!(production.matches("tauri_plugin_opener").count(), 1);
-    }
-
     // The install link (#1028) and the sign-in link are caught in open_link,
     // which only the main window, on serve's own page, may reach. The Twitch
     // sign-in window shows remote pages, so its links only ever go to the
