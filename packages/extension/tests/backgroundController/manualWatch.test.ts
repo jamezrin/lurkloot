@@ -148,6 +148,35 @@ describe("background controller", () => {
       await env.controller.settleBackgroundWork();
     }
 
+    it.each(PLATFORMS)("ignores a minute of idle %s reports from ten tabs", async (platform) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const env = harness(farming({ ...DEFAULT_SETTINGS, pauseOnManualWatch: true }));
+      const host = platform === "twitch" ? "https://www.twitch.tv" : "https://kick.com";
+      const stream = host + "/creator";
+      const idleMinute = async () => {
+        env.deps.saveState.mockClear();
+        for (let i = 0; i < 12; i++) {
+          vi.setSystemTime(Date.now() + 5000);
+          for (let id = 100; id < 110; id++) {
+            await report(
+              env,
+              platform,
+              id,
+              stream,
+              id % 2 ? { documentHidden: true } : { playingVideoCount: 0 },
+            );
+          }
+        }
+        expect(env.deps.saveState).not.toHaveBeenCalled();
+      };
+      await idleMinute();
+      await report(env, platform, 100, stream);
+      expect(env.state.manualWatch?.[platform]?.active).toBe(true);
+      await report(env, platform, 100, stream, { playingVideoCount: 0 });
+      expect(env.state.manualWatch?.[platform]?.active).toBe(false);
+      await idleMinute();
+    });
+
     it("refreshes each manual tab at ten seconds without switching on every heartbeat", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const env = harness(farming({ ...DEFAULT_SETTINGS, pauseOnManualWatch: true }));
