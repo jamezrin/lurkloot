@@ -2965,8 +2965,11 @@ body under its header (Streaks `min-h-48`, the history `min-h-32`); a window too
 scrolls the column instead, so the history is never cut off. The rows drop the height cap
 that keeps the history close under them in the tab, so the Streaks card's body is their one
 scroll. The add field and the watch order sit in the Channels
-card's `lead`, above its scroll panel, so only the list scrolls. An empty list centers its prompt in
-that panel. Kick keeps no streaks, so it has the same Channels card,
+card's `lead`, above its scroll panel, so only the list scrolls. The Streaks card's `lead` holds
+"Keep streaks on" and, once there are rows, the filter and order controls
+(`WatchStreakListControls`), so they stay in view while the rows scroll; the panel reads the view
+once (`useWatchStreakView`) and hands it to both, and reads nothing without streak support. An empty
+list centers its prompt in that panel. Kick keeps no streaks, so it has the same Channels card,
 in the same place and at the same width, with nothing beside it: a page's layout must not depend on
 the platform shown. Both combined pages draw their cards with `PageCard` (`pageCard.tsx`) and share
 the 120rem cap.
