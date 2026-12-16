@@ -14,7 +14,6 @@ import type {
   DropCampaign,
   Platform,
   RewardFilter,
-  RewardKind,
   RewardRequirementType,
   RewardStatus,
   SupportedLocale,
@@ -25,6 +24,7 @@ import type { SettingsExportPayload } from "@lurkloot/shared/settingsExport";
 import type { CampaignFarmingEvaluation } from "@lurkloot/shared/campaignFarming";
 import type { CampaignSection } from "@lurkloot/shared/campaignFilters";
 import type { CampaignRankTier } from "@lurkloot/shared/ranking";
+import type { CampaignRewardKind } from "@lurkloot/shared/rewardFilter";
 import type { PopupView } from "./shell";
 import type { PopupHostCapabilities } from "./hostCapabilities";
 
@@ -190,9 +190,10 @@ export type CampaignView = {
   categoryBlocked?: boolean;
   favourited?: boolean;
   rankTier: CampaignRankTier;
-  // Every kind among its rewards, in the platform's reward type order when
-  // one is set (campaignRewardKinds): the card's Reward types fact.
-  rewardKinds?: RewardKind[];
+  // Every kind among its rewards, with how many rewards are of it, in the
+  // platform's reward type order when one is set (campaignRewardKinds): the
+  // card's Reward types fact.
+  rewardKinds?: CampaignRewardKind[];
   section: CampaignSection;
   // When Lurkloot saw it finished, for the Completed list's order
   // (campaignCompletedAt). Absent when it is not finished, or finished since

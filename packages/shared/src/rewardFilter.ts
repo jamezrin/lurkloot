@@ -243,23 +243,33 @@ export function rewardKinds(reward: Pick<DropReward, "benefits">): RewardKind[] 
   return [...kinds];
 }
 
+export interface CampaignRewardKind {
+  kind: RewardKind;
+  // How many of the campaign's rewards are of this kind. A reward of two kinds
+  // counts once for each.
+  count: number;
+}
+
 // Every kind among the campaign's rewards, for the card's Reward types fact:
 // in the platform's grid row order (its reward type order when one is set),
 // so the kind that orders the campaign comes first.
 export function campaignRewardKinds(
   campaign: Pick<DropCampaign, "platform" | "rewards">,
   settings?: EngineSettings,
-): RewardKind[] {
-  const present = new Set(campaign.rewards.flatMap(rewardKinds));
+): CampaignRewardKind[] {
+  const counts = new Map<RewardKind, number>();
+  for (const reward of campaign.rewards)
+    for (const kind of rewardKinds(reward)) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const rows = settings
     ? rewardKindRows(
         normalizeRewardFilter(settings.platform[campaign.platform].rewardFilter, campaign.platform),
         campaign.platform,
       )
     : REWARD_KIND_PRIORITY;
-  return [...rows, ...REWARD_KINDS.filter((kind) => !rows.includes(kind))].filter((kind) =>
-    present.has(kind),
-  );
+  return [...rows, ...REWARD_KINDS.filter((kind) => !rows.includes(kind))].flatMap((kind) => {
+    const count = counts.get(kind);
+    return count ? [{ kind, count }] : [];
+  });
 }
 
 export function rewardMatchesFilter(reward: DropReward, filter: RewardFilter): boolean {

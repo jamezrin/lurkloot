@@ -344,15 +344,22 @@ describe("a campaign's reward types", () => {
   ]);
 
   it("lists each kind once, in the default order without settings", () => {
-    expect(campaignRewardKinds(twitch)).toEqual(["emote", "item"]);
+    // A reward of two kinds counts once for each.
+    expect(campaignRewardKinds(twitch)).toEqual([
+      { kind: "emote", count: 1 },
+      { kind: "item", count: 2 },
+    ]);
     // A reward with no benefits is an in-game item, as the filter reads it.
-    expect(campaignRewardKinds(campaign("kick", [reward()]))).toEqual(["item"]);
+    expect(campaignRewardKinds(campaign("kick", [reward()]))).toEqual([{ kind: "item", count: 1 }]);
   });
 
   it("follows the platform's reward type order when one is set", () => {
     const settings = mergeEngineSettings({
       platform: { twitch: { rewardFilter: { kindOrder: ["item", "emote", "badge"] } } },
     } as never);
-    expect(campaignRewardKinds(twitch, settings)).toEqual(["item", "emote"]);
+    expect(campaignRewardKinds(twitch, settings).map(({ kind }) => kind)).toEqual([
+      "item",
+      "emote",
+    ]);
   });
 });

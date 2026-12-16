@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotikony"
   },
+  "rewardKindItemOne": {
+    "message": "Předmět ve hře"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Odznak"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emotikon"
+  },
   "rewardKindOrderTitle": {
     "message": "Řadit podle typu odměny"
   },

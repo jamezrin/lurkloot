@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Émotes"
   },
+  "rewardKindItemOne": {
+    "message": "Objet en jeu"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Badge"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Émote"
+  },
   "rewardKindOrderTitle": {
     "message": "Trier par type de récompense"
   },

@@ -734,8 +734,10 @@ export function CampaignCard({
                     {/* One kind per line, in the reward type order: no numbers,
                         since the order is not a ranking. */}
                     <span className="flex flex-col">
-                      {rewardKinds.map((kind) => (
-                        <span key={kind}>{t(REWARD_KIND_KEYS[kind])}</span>
+                      {rewardKinds.map(({ kind, count }) => (
+                        <span key={kind}>
+                          {t(count === 1 ? REWARD_KIND_ONE_KEYS[kind] : REWARD_KIND_KEYS[kind])}
+                        </span>
                       ))}
                     </span>
                   </Fact>
@@ -1533,6 +1535,13 @@ const REWARD_KIND_KEYS: Record<RewardKind, string> = {
   item: "rewardKindItem",
   badge: "rewardKindBadge",
   emote: "rewardKindEmote",
+};
+
+// One reward of a kind on a campaign card: "Badge" rather than "Badges".
+const REWARD_KIND_ONE_KEYS: Record<RewardKind, string> = {
+  item: "rewardKindItemOne",
+  badge: "rewardKindBadgeOne",
+  emote: "rewardKindEmoteOne",
 };
 
 /** Why a campaign is skipped, in words. A reward-filter miss names the half of

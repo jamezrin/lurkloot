@@ -662,6 +662,16 @@ describe("queue view", () => {
     const badge = campaign("badge", {
       rewards: [
         {
+          id: "loot-reward-2",
+          name: "loot reward 2",
+          benefits: [{ id: "loot-2", name: "loot 2", type: "item" }],
+          requiredMinutes: 60,
+          requirement: "watch",
+          isWatchBased: true,
+          watchedMinutes: 0,
+          status: "locked",
+        },
+        {
           id: "loot-reward",
           name: "loot reward",
           benefits: [{ id: "loot", name: "loot", type: "item" }],
@@ -693,20 +703,21 @@ describe("queue view", () => {
     // The last of the top row, after the watch time.
     const columns = [...card.querySelectorAll("[data-campaign-times] > div")];
     expect(columns.at(-2)?.textContent).toMatch(/^campaignFactWatchTime/);
-    // One type per line, in the reward type order.
+    // One type per line, in the reward type order: one badge reward is a
+    // "Badge", two item rewards are "In-game items".
     const [label, value] = [...(columns.at(-1)?.children ?? [])];
     expect(label?.textContent).toBe("campaignFactRewardTypes");
     expect(
       [...(value?.querySelectorAll(":scope > span > span") ?? [])].map((line) => line.textContent),
-    ).toEqual(["rewardKindBadge", "rewardKindItem"]);
+    ).toEqual(["rewardKindBadgeOne", "rewardKindItem"]);
   });
 
-  it("names a single reward type in the singular", () => {
+  it("names a single reward type, and a single reward of it, in the singular", () => {
     const settings = mergeSettings(undefined);
     const { container } = queue(views([campaign("one")], settings), settings);
 
     const text = openCard(container, "one").textContent ?? "";
-    expect(text).toContain("campaignFactRewardTyperewardKindItem");
+    expect(text).toContain("campaignFactRewardTyperewardKindItemOne");
     expect(text).not.toContain("campaignFactRewardTypes");
   });
 
@@ -1264,7 +1275,7 @@ describe("campaign boundaries", () => {
       "watchTimeOfTotal:30m",
     ]);
     // The reward types close the row.
-    expect(kinds).toEqual(["campaignFactRewardType", "rewardKindItem"]);
+    expect(kinds).toEqual(["campaignFactRewardType", "rewardKindItemOne"]);
   });
 
   describe("estimated completion", () => {

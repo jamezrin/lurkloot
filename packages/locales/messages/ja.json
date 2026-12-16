@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "エモート"
   },
+  "rewardKindItemOne": {
+    "message": "ゲーム内アイテム"
+  },
+  "rewardKindBadgeOne": {
+    "message": "バッジ"
+  },
+  "rewardKindEmoteOne": {
+    "message": "エモート"
+  },
   "rewardKindOrderTitle": {
     "message": "報酬の種類順に並べる"
   },

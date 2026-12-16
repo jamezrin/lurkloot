@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "इमोट"
   },
+  "rewardKindItemOne": {
+    "message": "इन-गेम आइटम"
+  },
+  "rewardKindBadgeOne": {
+    "message": "बैज"
+  },
+  "rewardKindEmoteOne": {
+    "message": "इमोट"
+  },
   "rewardKindOrderTitle": {
     "message": "पुरस्कार प्रकार के अनुसार क्रम"
   },

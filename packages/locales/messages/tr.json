@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emote'ler"
   },
+  "rewardKindItemOne": {
+    "message": "Oyun içi eşya"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Rozet"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Ödül türüne göre sırala"
   },

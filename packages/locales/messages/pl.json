@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotki"
   },
+  "rewardKindItemOne": {
+    "message": "Przedmiot w grze"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Odznaka"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emotka"
+  },
   "rewardKindOrderTitle": {
     "message": "Sortuj według typu nagrody"
   },

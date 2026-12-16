@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Эмоуты"
   },
+  "rewardKindItemOne": {
+    "message": "Внутриигровой предмет"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Значок"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Эмоут"
+  },
   "rewardKindOrderTitle": {
     "message": "Сортировать по типу награды"
   },

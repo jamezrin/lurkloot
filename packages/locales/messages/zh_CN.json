@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "表情"
   },
+  "rewardKindItemOne": {
+    "message": "游戏内物品"
+  },
+  "rewardKindBadgeOne": {
+    "message": "徽章"
+  },
+  "rewardKindEmoteOne": {
+    "message": "表情"
+  },
   "rewardKindOrderTitle": {
     "message": "按奖励类型排序"
   },

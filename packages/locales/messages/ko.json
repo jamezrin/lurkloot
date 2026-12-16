@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "이모트"
   },
+  "rewardKindItemOne": {
+    "message": "게임 내 아이템"
+  },
+  "rewardKindBadgeOne": {
+    "message": "배지"
+  },
+  "rewardKindEmoteOne": {
+    "message": "이모트"
+  },
   "rewardKindOrderTitle": {
     "message": "보상 유형별로 정렬"
   },

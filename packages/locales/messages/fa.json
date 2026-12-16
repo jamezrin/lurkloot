@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "شکلک‌ها"
   },
+  "rewardKindItemOne": {
+    "message": "آیتم درون‌بازی"
+  },
+  "rewardKindBadgeOne": {
+    "message": "نشان"
+  },
+  "rewardKindEmoteOne": {
+    "message": "شکلک"
+  },
   "rewardKindOrderTitle": {
     "message": "مرتب‌سازی بر اساس نوع پاداش"
   },
