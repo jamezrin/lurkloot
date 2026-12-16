@@ -43,7 +43,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      # sign_in_redirect.rs and blank_links.rs in tests/ open real web views, so Linux needs a display.
+      # tests/sign_in_redirect.rs opens real web views, so Linux needs a display.
       - name: cargo test
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a cargo test --locked; else cargo test --locked; fi
