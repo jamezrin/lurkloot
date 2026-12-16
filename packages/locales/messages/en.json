@@ -2339,6 +2339,9 @@
   "rankReasonAvailability": {
     "message": "Fewer channels than those below"
   },
+  "rankReasonRewardType": {
+    "message": "Reward type prioritised"
+  },
   "queueEditFavourites": {
     "message": "Edit"
   },

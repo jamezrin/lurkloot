@@ -1914,7 +1914,13 @@ acts on. Four tiers, in order:
    filter farms that the engine would work toward now (`isRewardAvailableToEarn`
    and not `insufficient_time`). In tier 2 it only breaks ties within one
    favourite game, and campaigns of different platforms are never compared by
-   it. The popup's "why this rank" line names that kind.
+   it. An opened card lists every kind among the campaign's rewards in that
+   order (`campaignRewardKinds`, which can start with a kind it has no reward
+   left to earn of) and marks `rewardOrderKind` there. Its "why this rank" line
+   says "Reward type prioritised" instead of the strategy's reason when a
+   campaign below it in the same tier has another
+   `rewardOrderKind` or none, so the kind is what put it above; within one kind
+   the strategy decides, and the line names it.
 4. With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
    (`isCampaignUnlinked`) that tiers 1 and 2 did not place, by the same
    strategy. The tier is assigned after the pin and favourite checks, so a pin

@@ -317,6 +317,23 @@ export function QueuePanel({
   const strategyTier: CampaignRankTier = queued.some((campaign) => campaign.rankTier === "strategy")
     ? "strategy"
     : "unlinked";
+  // The queued campaigns its reward type put above another (#1189): one with a
+  // reward type order kind that a campaign below it in the same tier (the
+  // queue lists one platform) does not share. The order sorts by kind first, so any
+  // other kind below it is a lower one. Within one kind the strategy decides.
+  const rewardTypePrioritized = useMemo(() => {
+    const prioritized = new Set<string>();
+    const kindsBelow = new Map<CampaignRankTier, Set<string | undefined>>();
+    for (const campaign of [...queued].reverse()) {
+      const below = kindsBelow.get(campaign.rankTier) ?? new Set<string | undefined>();
+      const kind = campaign.rewardOrderKind;
+      if (kind && [...below].some((other) => other !== kind)) prioritized.add(campaign.id);
+      below.add(kind);
+      kindsBelow.set(campaign.rankTier, below);
+    }
+    return prioritized;
+  }, [queued]);
+
   // The layer of the ranking that placed a queued campaign, in words: the
   // card shows it among its facts so the order never has to be guessed.
   function rankReason(campaign: CampaignView): string {
@@ -328,11 +345,15 @@ export function QueuePanel({
         String(campaign.favouriteIndex + 1),
       ]);
     }
-    // The reward type order (#1189) shows in the card's own Reward types
-    // fact, its first kind the one that placed the campaign.
+    // Which kind it is shows in the card's own Reward types fact, marked
+    // there, so the reason line stays short.
     const reasons = [
       campaign.rankTier === "unlinked" ? t("rankReasonUnlinked") : undefined,
-      t(STRATEGY_RANK_REASON[strategy]),
+      t(
+        rewardTypePrioritized.has(campaign.id)
+          ? "rankReasonRewardType"
+          : STRATEGY_RANK_REASON[strategy],
+      ),
     ];
     return reasons.filter(Boolean).join(" · ");
   }

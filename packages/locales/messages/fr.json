@@ -2339,6 +2339,9 @@
   "rankReasonAvailability": {
     "message": "Moins de chaînes que celles du dessous"
   },
+  "rankReasonRewardType": {
+    "message": "Type de récompense prioritaire"
+  },
   "queueEditFavourites": {
     "message": "Modifier"
   },

@@ -2339,6 +2339,9 @@
   "rankReasonAvailability": {
     "message": "Меньше каналов, чем у нижних"
   },
+  "rankReasonRewardType": {
+    "message": "Тип награды в приоритете"
+  },
   "queueEditFavourites": {
     "message": "Изменить"
   },

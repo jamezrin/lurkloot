@@ -2339,6 +2339,9 @@
   "rankReasonAvailability": {
     "message": "Méně kanálů než ty pod ní"
   },
+  "rankReasonRewardType": {
+    "message": "Typ odměny upřednostněn"
+  },
   "queueEditFavourites": {
     "message": "Upravit"
   },

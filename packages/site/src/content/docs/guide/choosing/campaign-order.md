@@ -33,7 +33,7 @@ One exception: if [campaigns without a linked account](/guide/choosing/linked-ac
 
 ## Reward type order
 
-To farm some reward types before others, turn on **Order by reward type** under [Rewards to farm](/guide/choosing/rewards-to-farm#reward-type-order) and put the types in the order you want. Campaigns then go first by the best type they offer, and the Then by rule orders campaigns with the same type.
+To farm some reward types before others, turn on **Order by reward type** under [Rewards to farm](/guide/choosing/rewards-to-farm#reward-type-order) and put the types in the order you want. Campaigns then go first by the best type they offer, and the Then by rule orders campaigns with the same type. When a campaign's type is what put it above the ones below it, its **Why this rank** says *Reward type prioritised*, and an arrow marks that type under **Reward types**.
 
 Say you put badges first. A badge drop in a new event category you never starred is farmed before in-game loot that ends sooner. Once its badge is claimed, that campaign goes back to its usual place.
 

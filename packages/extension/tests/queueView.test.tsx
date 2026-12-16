@@ -655,7 +655,7 @@ describe("queue view", () => {
     expect(strategy?.dataset.value).toBe("lowest_availability");
   });
 
-  it("lists a campaign's reward types after its watch time, in the reward type order", () => {
+  it("lists a campaign's reward types after its watch time, marking the one the order ranked it by", () => {
     const settings = mergeSettings({
       platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
     } as never);
@@ -697,9 +697,19 @@ describe("queue view", () => {
 
     expect(rows(container, "strategy")).toEqual(["badge", "loot"]);
     const card = openCard(container, "badge");
-    // The order placed it, but the reason names only the strategy: the types
-    // have their own fact, the one that placed it first.
-    expect(card.textContent).toContain("campaignFactWhyRankrankReasonEnding");
+    // Its badge put it above the item-only campaign: the reason says so, and
+    // the Reward types fact marks which type it was.
+    expect(card.textContent).toContain("campaignFactWhyRankrankReasonRewardType");
+    expect(card.textContent).not.toContain("rankReasonEnding");
+    expect(
+      [...card.querySelectorAll("[data-campaign-reward-kind-prioritized]")].map((mark) =>
+        mark.closest("[data-campaign-reward-kind]")?.getAttribute("data-campaign-reward-kind"),
+      ),
+    ).toEqual(["badge"]);
+    // Nothing below it of another type: the strategy placed it.
+    expect(openCard(container, "loot").textContent).toContain(
+      "campaignFactWhyRankrankReasonEnding",
+    );
     // The last of the top row, after the watch time.
     const columns = [...card.querySelectorAll("[data-campaign-times] > div")];
     expect(columns.at(-2)?.textContent).toMatch(/^campaignFactWatchTime/);
@@ -710,6 +720,43 @@ describe("queue view", () => {
     expect(
       [...(value?.querySelectorAll(":scope > span > span") ?? [])].map((line) => line.textContent),
     ).toEqual(["rewardKindBadgeOne", "rewardKindItem"]);
+  });
+
+  it("keeps the strategy's reason when the campaigns below share its reward type", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    } as never);
+    const { container } = queue(views([campaign("first"), campaign("second")], settings), settings);
+    const card = openCard(container, rows(container, "strategy")[0]!);
+    expect(card.textContent).toContain("campaignFactWhyRankrankReasonEnding");
+    // Still marks the type the order ranks it by.
+    expect(
+      card.querySelector(
+        '[data-campaign-reward-kind="item"] [data-campaign-reward-kind-prioritized]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it("marks no type without a reward type order, or on a pinned campaign", () => {
+    const ordered = mergeSettings({
+      platform: {
+        twitch: {
+          rewardFilter: { kindOrder: ["badge", "emote", "item"] },
+          campaignPins: ["pinned"],
+        },
+      },
+    } as never);
+    const pinned = queue(views([campaign("pinned"), campaign("free")], ordered), ordered);
+    expect(
+      openCard(pinned.container, "pinned").querySelector("[data-campaign-reward-kind-prioritized]"),
+    ).toBeNull();
+    act(() => root?.unmount());
+
+    const settings = mergeSettings(undefined);
+    const { container } = queue(views([campaign("one")], settings), settings);
+    expect(
+      openCard(container, "one").querySelector("[data-campaign-reward-kind-prioritized]"),
+    ).toBeNull();
   });
 
   it("names a single reward type, and a single reward of it, in the singular", () => {

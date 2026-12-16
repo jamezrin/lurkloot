@@ -251,8 +251,10 @@ export interface CampaignRewardKind {
 }
 
 // Every kind among the campaign's rewards, for the card's Reward types fact:
-// in the platform's grid row order (its reward type order when one is set),
-// so the kind that orders the campaign comes first.
+// in the platform's grid row order (its reward type order when one is set).
+// Every reward counts, earned or not, so the first kind is not always the one
+// that ranked the campaign (rewardOrderKind, which reads only rewards still to
+// earn).
 export function campaignRewardKinds(
   campaign: Pick<DropCampaign, "platform" | "rewards">,
   settings?: EngineSettings,

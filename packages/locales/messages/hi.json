@@ -2339,6 +2339,9 @@
   "rankReasonAvailability": {
     "message": "नीचे वालों से कम चैनल"
   },
+  "rankReasonRewardType": {
+    "message": "इनाम के प्रकार को प्राथमिकता दी गई"
+  },
   "queueEditFavourites": {
     "message": "बदलें"
   },

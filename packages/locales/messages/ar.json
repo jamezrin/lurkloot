@@ -2339,6 +2339,9 @@
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
   },
+  "rankReasonRewardType": {
+    "message": "نوع المكافأة له أولوية"
+  },
   "queueEditFavourites": {
     "message": "تعديل"
   },

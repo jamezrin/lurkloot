@@ -2339,6 +2339,9 @@
   "rankReasonAvailability": {
     "message": "아래 항목보다 채널 적음"
   },
+  "rankReasonRewardType": {
+    "message": "보상 유형 우선 적용"
+  },
   "queueEditFavourites": {
     "message": "편집"
   },

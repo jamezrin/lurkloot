@@ -3,6 +3,7 @@ import { useSortable } from "@dnd-kit/react/sortable";
 import { AnimatePresence } from "motion/react";
 import {
   AlertTriangle,
+  ArrowUp,
   Award,
   Ban,
   Check,
@@ -196,6 +197,13 @@ export function CampaignCard({
   const emphasized = !finished && (isFarming || (!anyFarming && index === 0 && !farmingRejection));
   const showsWatchProgress = stats.kind === "watch" || stats.kind === "mixed";
   const rewardKinds = campaign.rewardKinds ?? [];
+  // The kind the reward type order ranked it by, where that order ranks it: a
+  // queued campaign below the pins and favourites.
+  const rankedKind =
+    campaign.section === "queue"
+    && (campaign.rankTier === "strategy" || campaign.rankTier === "unlinked")
+      ? campaign.rewardOrderKind
+      : undefined;
   const endsAt = Date.parse(campaign.ends);
   const endsSoon =
     !finished && !upcoming && !Number.isNaN(endsAt) && endsAt - Date.now() < 12 * 3_600_000;
@@ -731,12 +739,30 @@ export function CampaignCard({
                         : "campaignFactRewardTypes",
                     )}
                   >
-                    {/* One kind per line, in the reward type order: no numbers,
-                        since the order is not a ranking. */}
+                    {/* One kind per line, in the reward type order. The kind
+                        the order ranked the campaign by is marked, so "Reward
+                        type prioritized" under Why this rank points here. */}
                     <span className="flex flex-col">
                       {rewardKinds.map(({ kind, count }) => (
-                        <span key={kind}>
+                        <span
+                          key={kind}
+                          data-campaign-reward-kind={kind}
+                          className="inline-flex items-center gap-1"
+                        >
                           {t(count === 1 ? REWARD_KIND_ONE_KEYS[kind] : REWARD_KIND_KEYS[kind])}
+                          {kind === rankedKind ? (
+                            <Tip label={t("rankReasonRewardType")}>
+                              <span
+                                data-campaign-reward-kind-prioritized
+                                role="img"
+                                aria-label={t("rankReasonRewardType")}
+                                className="inline-flex"
+                                style={{ color: "var(--accent-text)" }}
+                              >
+                                <ArrowUp size={12} strokeWidth={2.5} aria-hidden />
+                              </span>
+                            </Tip>
+                          ) : null}
                         </span>
                       ))}
                     </span>
@@ -1564,14 +1590,14 @@ export function campaignRejectionMessage(
     // A group set to farm nothing (#932) has no kinds to name.
     if (filter.kinds.length === 0) return t("campaignRejectionGroupOff");
     const labels = filter.kinds.map((kind) => t(REWARD_KIND_KEYS[kind]));
-    return t("campaignRejectionRewardKind", formatList(labels, locale, { type: "disjunction" }));
+    return t("campaignRejectionRewardKind", formatDisjunction(labels, locale));
   }
   return t(REJECTION_KEYS[rejection.code], rejection.rewardName);
 }
 
-function formatList(items: string[], locale: string, options: Intl.ListFormatOptions): string {
+function formatDisjunction(items: string[], locale: string): string {
   try {
-    return listFormat(locale, options).format(items);
+    return listFormat(locale, { type: "disjunction" }).format(items);
   } catch {
     return items.join(", ");
   }
