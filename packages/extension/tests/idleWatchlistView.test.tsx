@@ -9,7 +9,7 @@ import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { WATCH_STREAK_VIEW_KEY } from "@lurkloot/shared/preferences";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../ui/src/idleWatchlist";
 import type { PopupAdapter, StreamerItem, TFunction } from "../../ui/src/types";
-import { streamerItemFromFallback } from "../../ui/src/viewModels";
+import { streamerItemFromFallback, withWatchlistPictures } from "../../ui/src/viewModels";
 import { useWatchlistStatusNow } from "../../ui/src/watchlistStatusClock";
 
 const t: TFunction = (key, substitutions) => {
@@ -741,6 +741,41 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       const images = [...container.querySelectorAll("img")].map((image) => image.src);
       expect(images).toEqual([picture]);
       expect(container.textContent).toContain("QU");
+    });
+
+    it("gives a Streaks row without a picture the Watchlist channel's own", () => {
+      const row = (login: string, imageUrl?: string): WatchStreakRow => ({
+        login,
+        count: 0,
+        kept: false,
+        blocked: false,
+        status: "offline",
+        ...(imageUrl ? { imageUrl } : {}),
+      });
+      const rows = withWatchlistPictures(
+        [
+          row("dano"),
+          row("Dano"),
+          row("quiet", "https://files.example/streak.webp"),
+          row("plain"),
+          row("never-read"),
+        ],
+        {
+          ...pictured,
+          channels: { ...pictured.channels, quiet: { ...poll.channels.quiet!, imageUrl: picture } },
+        },
+      );
+      expect(rows?.map(({ imageUrl }) => imageUrl)).toEqual([
+        picture,
+        picture,
+        // The streak list's own picture stays.
+        "https://files.example/streak.webp",
+        // Not https, and never read: the initials.
+        undefined,
+        undefined,
+      ]);
+      expect(withWatchlistPictures([row("dano")], undefined)).toEqual([row("dano")]);
+      expect(withWatchlistPictures(undefined, pictured)).toBeUndefined();
     });
   });
   // An unchanged snapshot keeps its identity, so nothing else re-renders the

@@ -111,6 +111,7 @@ import {
   replacePlatformPins,
   unpinCampaign,
   streamerItemFromFallback,
+  withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
 import { ActivityLog } from "./activity";
@@ -2291,14 +2292,17 @@ export function PopupFrame({
             streaks={
               streakChoice && {
                 choice: streakChoice,
-                rows: watchStreakRows(
-                  signedInStreakList(
-                    snapshot.state.watchStreakLists?.[platform],
-                    snapshot.state.authHealth[platform],
+                rows: withWatchlistPictures(
+                  watchStreakRows(
+                    signedInStreakList(
+                      snapshot.state.watchStreakLists?.[platform],
+                      snapshot.state.authHealth[platform],
+                    ),
+                    snapshot.state.watchStreaks?.[platform]?.attempts ?? [],
+                    streakChoice,
+                    Date.now(),
                   ),
-                  snapshot.state.watchStreaks?.[platform]?.attempts ?? [],
-                  streakChoice,
-                  Date.now(),
+                  snapshot.state.watchlistStatus?.[platform],
                 ),
                 history: snapshot.state.watchStreaks?.[platform]?.history,
                 // The engine reads these on its own job, so nothing has to run.
