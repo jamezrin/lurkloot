@@ -31,6 +31,13 @@ body,
   display: none;
 }
 
+/* The drawer covers only the content row. The thumb stays on the same
+   button to open and dismiss it, even when the bottom bar grows with text. */
+main.phone-frame {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
 [data-phone-nav] {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) 52px;
@@ -53,7 +60,8 @@ body,
   opacity: 0.72;
 }
 
-[data-phone-nav] button[aria-current] {
+[data-phone-nav] button[aria-current],
+[data-phone-menu][aria-expanded="true"] {
   color: var(--accent);
   font-weight: 700;
   opacity: 1;
@@ -68,19 +76,40 @@ body,
 }
 
 @media (max-width: 600px) {
-  [data-sidebar-backdrop] {
+  [data-sidebar-backdrop],
+  #window-sidebar[data-sidebar="expanded"] {
     position: absolute;
+    grid-area: 1 / 1 / 2 / 2;
+  }
+
+  [data-sidebar-backdrop] {
     inset: 0;
     z-index: 19;
     background: rgb(0 0 0 / 40%);
   }
 
   #window-sidebar[data-sidebar="expanded"] {
-    position: absolute;
     inset-block: 0;
-    inset-inline-start: 0;
+    inset-inline-end: 0;
+    border-inline-width: 1px 0;
     z-index: 20;
     width: min(290px, 85%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #window-sidebar[data-sidebar="expanded"] {
+      animation: phone-menu-in 160ms ease-out;
+    }
+
+    [dir="rtl"] #window-sidebar {
+      --menu-offset: -100%;
+    }
+  }
+
+  @keyframes phone-menu-in {
+    from {
+      transform: translateX(var(--menu-offset, 100%));
+    }
   }
 
   #window-sidebar button {

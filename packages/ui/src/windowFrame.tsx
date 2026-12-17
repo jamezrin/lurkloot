@@ -158,14 +158,9 @@ export function WindowFrame({
   const { accounts } = windowFrame;
   const contentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
   return (
-    <FrameRoot {...root} kind="window" className={cn(WINDOW_FRAME_CLASS, drawer && "flex-col")}>
+    <FrameRoot {...root} kind="window" className={cn(WINDOW_FRAME_CLASS, drawer && "phone-frame")}>
       {drawer && open ? (
-        <button
-          type="button"
-          data-sidebar-backdrop
-          aria-label={t("navSidebarCollapse")}
-          onClick={close}
-        />
+        <button type="button" data-sidebar-backdrop aria-label={t("appDismiss")} onClick={close} />
       ) : null}
       {!drawer || open ? (
         <WorkspaceRail
@@ -175,6 +170,7 @@ export function WindowFrame({
             rail.onViewChange(view);
           }}
           sidebar={{
+            drawer,
             collapsed,
             footer: windowFrame.sidebarFooter,
             onToggleCollapsed: drawer ? () => setOpen(!open) : toggleSaved,
@@ -238,9 +234,12 @@ export function WindowFrame({
       {drawer ? (
         <PhoneNavigation
           current={hostView ? undefined : rail.view}
-          onViewChange={rail.onViewChange}
+          onViewChange={(view) => {
+            close();
+            rail.onViewChange(view);
+          }}
           open={open}
-          openMenu={() => setOpen(true)}
+          toggleMenu={() => setOpen((value) => !value)}
         />
       ) : null}
     </FrameRoot>

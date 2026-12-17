@@ -224,6 +224,19 @@ describe("app over the control plane", () => {
     const backdrop = () => container.querySelector("[data-sidebar-backdrop]");
     await click(toggle());
     expect(backdrop()).not.toBeNull();
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle()?.getAttribute("aria-label")).toBe(text("appDismiss"));
+    expect(toggle()?.closest("[inert]")).toBeNull();
+    expect(container.querySelector("[data-sidebar-toggle]")).toBeNull();
+    await click(toggle());
+    expect(backdrop()).toBeNull();
+    await click(toggle());
+    await click(container.querySelector('[data-phone-nav] [data-view="queue"]'));
+    expect(backdrop()).toBeNull();
+    expect(
+      container.querySelector("[data-phone-nav] [aria-current]")?.getAttribute("data-view"),
+    ).toBe("queue");
+    await click(toggle());
     await click(backdrop());
     expect(backdrop()).toBeNull();
     await click(toggle());

@@ -24,7 +24,7 @@ You'll need Android 10 or later, a 64-bit ARM or x86 device and an up-to-date An
 
 Stop any other copy of Lurkloot farming the same account. Choose **Sign in to Twitch** and follow the browser prompts. Paste the full redirect address only into Lurkloot, then clear your clipboard. That address contains your sign-in.
 
-Use **Queue** to see what's farming and **Games** to choose priorities. The bottom menu opens your accounts and **Activity**.
+Use **Queue** to see what's farming and **Games** to choose priorities. The last button in the bottom bar opens your accounts and **Activity**. Tap the same button again to close the menu, or switch tabs directly.
 
 ### Try Kick
 

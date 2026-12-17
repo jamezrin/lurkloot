@@ -1493,7 +1493,9 @@ stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
-On phone-sized screens the app UI uses bottom tabs and a temporary navigation drawer.
+On phone-sized screens the app UI keeps the bottom tabs active while the
+temporary drawer covers the content row. It opens at the inline end, above
+the menu button that also dismisses it, including in right-to-left layouts.
 It leaves the desktop sidebar preference untouched. The extension does not
 opt in.
 

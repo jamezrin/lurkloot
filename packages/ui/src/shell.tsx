@@ -17,6 +17,7 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   Trophy,
+  X,
 } from "lucide-react";
 import type { Platform, TwitchExtensionsSettings, WatchSourceId } from "@lurkloot/shared/models";
 import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
@@ -122,6 +123,7 @@ const PLATFORM_COLUMNS: Record<RailMode, string> = {
 /** A window frame's sidebar state: collapsed to icons or showing labels, and
  * the toggle between them. Without it the rail is the popup's. */
 export interface RailSidebar {
+  drawer?: boolean;
   collapsed: boolean;
   onToggleCollapsed(): void;
   footer?: React.ReactNode;
@@ -139,17 +141,17 @@ const PHONE_ITEMS = [...DROPS_ITEMS, ...OTHER_ITEMS, ...FOOTER_ITEMS].filter(
 export function PhoneNavigation({
   current,
   onViewChange,
-  openMenu,
+  toggleMenu,
   open,
 }: {
   current?: PopupView;
   onViewChange(view: PopupView): void;
-  openMenu(): void;
+  toggleMenu(): void;
   open: boolean;
 }) {
   const t = useT();
   return (
-    <nav data-phone-nav data-tour="rail" aria-label={t("navWorkspace")} inert={open}>
+    <nav data-phone-nav data-tour="rail" aria-label={t("navWorkspace")}>
       {PHONE_ITEMS.map(({ view, labelKey, icon: Icon }) => (
         <button
           key={view}
@@ -166,11 +168,11 @@ export function PhoneNavigation({
         type="button"
         data-phone-menu
         aria-expanded={open}
-        aria-label={t("navSidebarExpand")}
+        aria-label={t(open ? "appDismiss" : "navSidebarExpand")}
         aria-controls={open ? "window-sidebar" : undefined}
-        onClick={openMenu}
+        onClick={toggleMenu}
       >
-        <Menu size={23} />
+        {open ? <X size={23} /> : <Menu size={23} />}
       </button>
     </nav>
   );
@@ -480,7 +482,7 @@ export function WorkspaceRail({
             </div>
           )}
         </div>
-        {sidebar ? (
+        {sidebar && (!sidebar.drawer || sidebar.footer) ? (
           // Stays in view while the entries above scroll in a short window.
           // The divider sits on this row: on a button itself, the button's
           // rounded corners bent its ends.
@@ -489,7 +491,7 @@ export function WorkspaceRail({
             className="-mx-2 shrink-0 border-t border-[var(--rail-edge)] px-2 py-2"
           >
             {sidebar.footer}
-            <SidebarToggle sidebar={sidebar} />
+            {sidebar.drawer ? null : <SidebarToggle sidebar={sidebar} />}
           </div>
         ) : null}
       </nav>
