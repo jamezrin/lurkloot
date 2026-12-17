@@ -352,6 +352,29 @@ describe("watchlist watch-streak controls (#897)", () => {
       );
     });
 
+    it("keeps the filters above the scrolling rows when side by side", () => {
+      const container = mountStreaks(listed(), "twitch", undefined, { cards: true });
+      const card = container.querySelector('[data-watchlist-section="streaks"]')!;
+      // Once, in the card's header with the setting, not in the scrolling body.
+      expect(card.querySelectorAll("[data-watch-streaks-controls]")).toHaveLength(1);
+      expect(card.querySelector("[data-card-lead] [data-watch-streaks-controls]")).not.toBeNull();
+      expect(card.querySelector("[data-scroll-panel] [data-watch-streaks-controls]")).toBeNull();
+
+      // They still filter and order the rows below them.
+      act(() => followedOnly(card).click());
+      expect(shown(card)).toEqual(["alpha", "gamma"]);
+      sortBy(card, "count");
+      expect(shown(card)).toEqual(["gamma", "alpha"]);
+    });
+
+    it("keeps the filters out of the header until there are rows to filter", () => {
+      const card = mountStreaks(streaks({ rows: [] }), "twitch", undefined, {
+        cards: true,
+      }).querySelector('[data-watchlist-section="streaks"]')!;
+      expect(card.querySelector("[data-watch-streak-default]")).not.toBeNull();
+      expect(card.querySelector("[data-watch-streaks-controls]")).toBeNull();
+    });
+
     it("keeps the choice with the host's UI preferences", async () => {
       const getStorage = vi.fn(async () => ({
         [WATCH_STREAK_VIEW_KEY]: { followedOnly: true, sort: "count", future: 1 },
@@ -495,6 +518,29 @@ describe("watchlist watch-streak controls (#897)", () => {
     const container = mountStreaks(undefined, "kick");
     expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
     expect(container.querySelector("[data-watchlist-streak-toggle]")).toBeNull();
+  });
+
+  it("reads no streak view preference without streak support", async () => {
+    const getStorage = vi.fn(async () => ({}));
+    const adapter = { getStorage, patchStorage: vi.fn() } as unknown as PopupAdapter;
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    act(() => {
+      root = createRoot(document.getElementById("app")!);
+      root.render(
+        <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+          <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+            <IdleWatchlistPanel
+              platform="kick"
+              streamers={[streamer("alpha")]}
+              onChange={vi.fn()}
+            />
+          </I18nContext.Provider>
+        </PopupRuntimeContext.Provider>,
+      );
+    });
+    await act(async () => {});
+    expect(getStorage).not.toHaveBeenCalledWith(WATCH_STREAK_VIEW_KEY);
   });
 
   it("shows the channels and the streaks together, with no tabs, side by side", () => {
