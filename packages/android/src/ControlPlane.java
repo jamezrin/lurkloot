@@ -14,7 +14,7 @@ import org.json.JSONObject;
 final class ControlPlane {
     private final String url, token;
     private final Set<String> failed = new HashSet<>();
-    private String retry = "";
+    private String lastAction = "";
     private int accountCount;
 
     ControlPlane(String url, String token) {
@@ -28,7 +28,7 @@ final class ControlPlane {
     }
 
     void record(String action, JSONArray failures) throws JSONException {
-        retry = action;
+        lastAction = action;
         // Retrying can return success before an older switch has settled.
         // Reconcile previous failures against the account list below.
         for (int i = 0; i < failures.length(); i++) failed.add(failures.getString(i));
@@ -39,7 +39,7 @@ final class ControlPlane {
         // Keep the original direction after partial success. An account can
         // finish late, be fixed in the UI or disappear between polls.
         if (!failed.isEmpty()) {
-            boolean resume = retry.equals("resume-all");
+            boolean resume = lastAction.equals("resume-all");
             Set<String> remaining = new HashSet<>();
             for (int i = 0; i < accountCount; i++) {
                 JSONObject account = accounts.getJSONObject(i);
@@ -50,7 +50,10 @@ final class ControlPlane {
             failed.retainAll(remaining);
             if (!failed.isEmpty()) return new FarmingStatus(
                 resume ? "Resume incomplete" : "Pause incomplete",
-                "Accounts still pending: " + failed.size() + ". Retry or check Accounts.", retry, -1);
+                "Still pending: " + failed.size() + ". " + (resume
+                    ? "Resume all uses the current selection and may resume other accounts."
+                    : "Pause all also pauses newly enabled accounts.") + " Open Accounts for individual changes.",
+                lastAction, -1);
         }
         return FarmingStatus.from(accounts);
     }

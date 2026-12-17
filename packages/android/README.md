@@ -109,7 +109,8 @@ to the app. Leaving the app keeps the service running.
 - **Pause all** uses the CLI's account switches. **Resume all** restores
   the accounts paused together, or starts signed-in accounts when no selection
   is saved. Pausing keeps the service running. A partial result keeps the
-  same action available for retry and shows the remaining account count.
+  remaining count visible. Tapping the action again runs a new command on
+  the current selection. Use **Accounts** for individual changes.
 - **Stop** in the notification ends the service. You can also choose
   **Stop LurkLoot** in the menu and confirm. Reopen the app to start it
   again. Swiping the notification away leaves the service running.

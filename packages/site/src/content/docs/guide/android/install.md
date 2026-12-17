@@ -37,7 +37,7 @@ Use **Queue** to see what's farming and **Games** to choose priorities. The last
 
 ## Leave the phone locked
 
-Expand the notification to see the active channel and progress. Use *Pause all* and *Resume all* for a break. If only some accounts change, the notification shows how many are still pending. Tap the same action to retry or check individual accounts in the app.
+Expand the notification to see the active channel and progress. Use *Pause all* and *Resume all* for a break. If only some accounts change, the notification shows how many are still pending. Tapping *Pause all* or *Resume all* again uses the current selection and may affect other accounts, including ones you just enabled. Open **Accounts** to change one account at a time.
 
 Swiping the notification away leaves the app running. To end the session, tap *Stop* in the notification or *Stop LurkLoot* in the menu. Reopen the app to start again.
 

@@ -14,6 +14,7 @@ public final class FarmingStatusTest {
         for (int poll = 0; poll < 480; poll++) {
             FarmingStatus partial = plane.status(mixed);
             assert partial.action.equals("resume-all");
+            assert partial.detail.contains("Resume all uses the current selection");
             assert !partial.detail.contains("private-id");
         }
         assert plane.actionTimeout() > 60000;
@@ -21,6 +22,7 @@ public final class FarmingStatusTest {
         assert plane.status(mixed).action.equals("pause-all");
         plane.record("pause-all", new JSONArray().put("fast"));
         assert plane.status(mixed).title.equals("Pause incomplete");
+        assert plane.status(mixed).detail.contains("Pause all also pauses newly enabled accounts");
         assert !plane.status(new JSONArray().put(slow)).title.contains("incomplete");
 
         JSONArray single = new JSONArray().put(slow);

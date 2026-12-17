@@ -1498,7 +1498,9 @@ platform calls are made. Pause and resume use the same account-wide routes as
 the web app. The command timeout scales with the last account count because
 the CLI switches accounts sequentially. The notification worker keeps failed
 IDs in memory and offers the same action until those accounts reach the target
-state without a pending switch or leave the list. Only the count is displayed. A newer action invalidates
+state without a pending switch or leave the list. The count describes the
+previous command. The notification explains that each tap applies a fresh
+account-wide command to the current selection. A newer action invalidates
 pending status results. The service
 stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
