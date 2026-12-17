@@ -19,6 +19,10 @@ reward credit still need testing. File import and downloads are untested.
   Check file import and downloads on the phone.
 - Review local sign-in protection and notification privacy. Decide whether to
   add Keystore encryption before asking people to use their main accounts.
+- Test Alpha upgrades on a disposable emulator with test accounts. Snapshot
+  it before installing a candidate over stable. If the candidate is abandoned,
+  restore the snapshot or install a corrected Alpha with the same or higher
+  version code. The older stable APK may be a downgrade. Uninstalling clears data.
 - Verify an upgrade between published APKs. Keep any future production package
   and key separate from the Alpha. Review the service declaration if targeting Play.
 

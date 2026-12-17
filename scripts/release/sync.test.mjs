@@ -200,3 +200,28 @@ test("candidate lookup does not persist the GitHub token in Docker credentials",
   assert.match(resolveJob, /https:\/\/ghcr\.io\/token/);
   assert.match(resolveJob, /Docker-Content-Digest/i);
 });
+
+test("the publisher reads candidate data only and checks the attested bytes before upload", async () => {
+  const yaml = await readFile(
+    new URL("../../.github/workflows/build-release-candidate.yml", import.meta.url),
+    "utf8",
+  );
+  const publisher = yaml.split("\n  publish:\n")[1].split("\n  site:\n")[0];
+  assert.doesNotMatch(
+    publisher,
+    /path: candidate|ref: \$\{\{ inputs\.ref \}\}|import\(['"]\.\/candidate/,
+  );
+  assert.match(publisher, /MANIFEST: \$\{\{ needs\.attest\.outputs\.manifest \}\}/);
+  assert.match(publisher, /cmp - SHA256SUMS[\s\S]*sha256sum -c -[\s\S]*publish-candidate/);
+  assert.match(yaml, /TARGET_URL="\$TARGET_URL#reviewed=\$MANIFEST,/);
+});
+
+test("stable publication takes the reviewed head from the merge and verifies the manifest", async () => {
+  const yaml = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(yaml, /reviewed-candidate --sha "\$\(git rev-parse HEAD\^2\)"/);
+  assert.match(yaml, /\$REVIEWED_MANIFEST  release-assets\/SHA256SUMS[\s\S]*cmp - SHA256SUMS/);
+  assert.match(yaml, /--sha "\$\(git rev-parse HEAD\^2\)" --manifest "\$REVIEWED_MANIFEST"/);
+});

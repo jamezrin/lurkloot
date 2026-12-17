@@ -39,6 +39,7 @@ concurrency:
 jobs:
   pending:
     outputs:
+      names: ${{ steps.assets.outputs.names }}
       include_android: ${{ steps.assets.outputs.include_android }}
     runs-on: ubuntu-latest
     permissions:
@@ -71,7 +72,9 @@ jobs:
           node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
           import { expectedReleaseAssets } from "./scripts/release/pipeline.mjs";
           const version = process.env.VERSION;
-          const include = expectedReleaseAssets(version).includes(`lurkloot-android-${version}.apk`);
+          const names = expectedReleaseAssets(version);
+          console.log(`names=${JSON.stringify(names)}`);
+          const include = names.includes(`lurkloot-android-${version}.apk`);
           console.log(`include_android=${include}`);
           JS
 
@@ -90,6 +93,17 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # Run the candidate's assertion only here, without publish credentials.
+      - name: Require the release branch to accept the trusted asset set
+        if: inputs.release_branch
+        env:
+          NAMES: ${{ needs.pending.outputs.names }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          node --input-type=module <<'JS'
+          import { assertReleaseAssets } from "./scripts/release/pipeline.mjs";
+          assertReleaseAssets({ names: JSON.parse(process.env.NAMES), version: process.env.VERSION });
+          JS
       - run: pnpm install --frozen-lockfile
       # The store screenshot dashboard tests drive a real Chromium against local
       # HTML fixtures, and the runner ships no Playwright browsers. Do not add
@@ -165,7 +179,9 @@ jobs:
   # workflow's permission ceiling is validated in the caller even when the job is skipped, which
   # would force `id-token: write` onto pull-request validation.
   attest:
-    needs: [extension, docker, cli, desktop, android]
+    needs: [pending, extension, docker, cli, desktop, android]
+    outputs:
+      manifest: ${{ steps.manifest.outputs.digest }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -225,6 +241,25 @@ jobs:
           subject-digest: ${{ needs.docker.outputs.image_digest }}
           push-to-registry: true
 
+      # Derive the canonical manifest from the exact files attested on this
+      # runner. Older trusted checkouts may publish only a subset.
+      - id: manifest
+        env:
+          NAMES: ${{ needs.pending.outputs.names }}
+          LC_ALL: C
+        run: |
+          set -euo pipefail
+          jq -er '.[] | select(. != "SHA256SUMS")' <<< "$NAMES" | sort | while read -r name; do
+            case "$name" in
+              lurkloot-cli-*) dir=cli-assets ;;
+              lurkloot-desktop-*) dir=desktop-assets ;;
+              lurkloot-android-*) dir=android-assets ;;
+              *) dir=release-assets ;;
+            esac
+            (cd "$dir" && sha256sum -- "$name")
+          done > manifest
+          echo "digest=$(sha256sum manifest | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
   publish:
     # Hold the same lock from candidate ownership check through asset upload
     # and from stable download/verification through promotion.
@@ -244,11 +279,6 @@ jobs:
         with:
           ref: ${{ inputs.trusted_ref }}
           path: trusted
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
-          path: candidate
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -303,57 +333,55 @@ jobs:
             wanted=$(grep -c "^lurkloot-$kind-" <<< "$expected" || true)
             test "$copied" -eq "$wanted"
           done
-          (cd release-assets && sha256sum lurkloot-* > SHA256SUMS)
-      - name: Require the release branch's own asset list
-        if: inputs.release_branch
+          (cd release-assets && export LC_ALL=C && sha256sum lurkloot-* > SHA256SUMS)
+      - name: Render candidate release notes from data only
         env:
           VERSION: ${{ inputs.version }}
+          SHA: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          node --input-type=module -e "
-            const { readdirSync } = await import('node:fs');
-            const { assertReleaseAssets } = await import('./candidate/scripts/release/pipeline.mjs');
-            assertReleaseAssets({ names: readdirSync('release-assets'), version: process.env.VERSION });
-          "
-      - name: Render candidate release notes
-        working-directory: candidate
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          node ../trusted/scripts/release/cli.mjs notes --version "$VERSION" --out ../notes.md --pending true
+          mkdir -p packages/site/src
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/packages/site/src/changelog.json?ref=$SHA" > packages/site/src/changelog.json
+          node trusted/scripts/release/cli.mjs notes --version "$VERSION" --out notes.md --pending true
           {
             echo
             echo "## Install the Chrome zip"
             echo
             echo "To load this pre-release in Chrome from the zip, see [Installing a pre-release build]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/docs/install-prerelease.md)."
-            if compgen -G '../release-assets/lurkloot-cli-*' > /dev/null; then
+            if compgen -G 'release-assets/lurkloot-cli-*' > /dev/null; then
               echo
               echo "## Run the CLI without Node"
               echo
               echo "The \`lurkloot-cli-*\` archives hold the standalone CLI for each OS. See [Run the CLI as a program]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/headless/executable.md)."
             fi
-            if compgen -G '../release-assets/lurkloot-desktop-*' > /dev/null; then
+            if compgen -G 'release-assets/lurkloot-desktop-*' > /dev/null; then
               echo
               echo "## Install the desktop app"
               echo
               echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. The macOS app is an untested beta. See [Install the desktop app]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/desktop/install.md)."
             fi
-            if test -f "../release-assets/lurkloot-android-$VERSION.apk"; then
+            if test -f "release-assets/lurkloot-android-$VERSION.apk"; then
               echo
               echo "## Android Alpha"
               echo
               echo "Open \`lurkloot-android-$VERSION.apk\` on Android 10+ to install or update LurkLoot Alpha. [Setup guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/android/install.md)."
             fi
-          } >> ../notes.md
+          } >> notes.md
       - name: Create or refresh the owned GitHub prerelease
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr_number }}
           VERSION: ${{ inputs.version }}
           SHA: ${{ inputs.ref }}
-        run: >-
-          node trusted/scripts/release/cli.mjs publish-candidate
-          --pr "$PR" --version "$VERSION" --sha "$SHA"
-          --assets release-assets --notes notes.md
+          MANIFEST: ${{ needs.attest.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          (cd release-assets && export LC_ALL=C && sha256sum lurkloot-* | cmp - SHA256SUMS)
+          echo "$MANIFEST  release-assets/SHA256SUMS" | sha256sum -c -
+          node trusted/scripts/release/cli.mjs publish-candidate \
+            --pr "$PR" --version "$VERSION" --sha "$SHA" \
+            --assets release-assets --notes notes.md
 
   site:
     needs: verify
@@ -412,6 +440,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.ref }}
           TARGET_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RELEASE_BRANCH: ${{ inputs.release_branch }}
+          MANIFEST: ${{ needs.attest.outputs.manifest }}
+          IMAGE: ${{ needs.docker.outputs.image_digest }}
           VERIFY: ${{ needs.verify.result }}
           EXTENSION: ${{ needs.extension.result }}
           DOCKER: ${{ needs.docker.result }}
@@ -427,6 +458,11 @@ jobs:
           for result in "$VERIFY" "$EXTENSION" "$DOCKER" "$CLI" "$DESKTOP" "$ANDROID" "$ATTEST" "$PUBLISH" "$SITE" "$STATUS"; do
             test "$result" = success || state=failure
           done
+          # Bind the successful status on the release head to this run's bytes.
+          if [[ "$state" == success && "$RELEASE_BRANCH" == true ]]; then
+            [[ "$MANIFEST" =~ ^[0-9a-f]{64}$ && "$IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]] || state=failure
+            TARGET_URL="$TARGET_URL#reviewed=$MANIFEST,${IMAGE#sha256:}"
+          fi
           node scripts/release/cli.mjs candidate-checks \
             --sha "$SHA" --state "$state" --target-url "$TARGET_URL"
           test "$state" = success

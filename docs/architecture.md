@@ -1485,8 +1485,12 @@ changing a PR workflow cannot grant its merge ref the Alpha signing key.
 Release selection checks the same version code limits as the signer and
 AndroidRelease. Candidate publication waits for the attestation job, which
 includes the signed APK when the trusted asset list requires it. SHA256SUMS
-covers the same candidate assets.
-Release promotes those bytes. The Alpha activity checks the public GitHub
+covers the same candidate assets. The read-only verification job runs the
+candidate's asset assertion. The publisher uses trusted code and compares
+the staged manifest with the attestation runner's digest. The generated PR's
+ready status records that digest and the OCI digest on its head. Release
+uses the merge's second parent to verify the tag, PR ownership, downloaded
+manifest and remote asset digests before promoting those bytes. The Alpha activity checks the public GitHub
 latest release on foreground entry at most daily and on demand. Only an
 uploaded APK matching the canonical repository, stable tag and filename with a
 higher version code is offered. A user tap opens the browser and Android owns

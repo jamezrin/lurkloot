@@ -24,6 +24,7 @@ import {
   setCommitStatus,
   upsertComment,
 } from "./github.mjs";
+import { reviewedDigests } from "./reviewed.mjs";
 import { createRepositoryToken } from "./github-app.mjs";
 import { syncBranches } from "./sync.mjs";
 import { stripUpdaterAssets, writeUpdaterAssets } from "./updater.mjs";
@@ -203,8 +204,13 @@ const commands = {
     const tags = await prereleaseTags({ client: githubClient() });
     process.stdout.write(`${tags.join(" ")}\n`);
   },
+  async "reviewed-candidate"(values) {
+    await emit(await reviewedDigests(githubClient(), values.sha));
+  },
   async "promote-release"(values) {
     const { tag, promoted } = await promotePrerelease({
+      sha: values.sha,
+      manifest: values.manifest,
       client: githubClient(),
       pr: Number(values.pr),
       version: values.version,

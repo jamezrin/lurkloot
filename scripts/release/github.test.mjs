@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -9,7 +10,8 @@ import {
   setCommitStatus,
   upsertComment,
 } from "./github.mjs";
-import { candidateMarker } from "./pipeline.mjs";
+import { reviewedDigests, assertReviewedCandidate } from "./reviewed.mjs";
+import { candidateMarker, expectedReleaseAssets } from "./pipeline.mjs";
 
 function response(status, body) {
   return {
@@ -292,13 +294,86 @@ test("updates one sticky release status comment", async () => {
   assert.equal(routes.calls.at(-1).method, "PATCH");
 });
 
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+const files = expectedReleaseAssets("1.6.0")
+  .filter((name) => name !== "SHA256SUMS")
+  .sort();
+const reviewed = {
+  sha: "a".repeat(40),
+  manifest: hash(files.map((name) => `${hash(name)}  ${name}\n`).join("")),
+};
+const reviewedAssets = [
+  ...files.map((name) => ({ name, digest: `sha256:${hash(name)}` })),
+  { name: "SHA256SUMS", digest: `sha256:${reviewed.manifest}` },
+];
+
+test("the latest ready status on the merged head must bind both digests", async () => {
+  const image = hash("image");
+  const ready = {
+    context: "release candidate / ready",
+    state: "success",
+    creator: { login: "github-actions[bot]" },
+    target_url: `https://github.com/jamezrin/lurkloot/actions/runs/42#reviewed=${reviewed.manifest},${image}`,
+  };
+  const statuses = [ready];
+  const routes = recordingFetch({
+    [`GET /repos/jamezrin/lurkloot/commits/${reviewed.sha}/statuses`]: response(200, statuses),
+  });
+  const client = new GitHubClient({
+    repository: "jamezrin/lurkloot",
+    token: "t",
+    fetchImpl: routes.fetchImpl,
+  });
+  assert.deepEqual(await reviewedDigests(client, reviewed.sha), {
+    manifest: reviewed.manifest,
+    digest: `sha256:${image}`,
+  });
+  for (const change of [
+    { state: "pending" },
+    { target_url: "https://github.com/" },
+    { creator: { login: "other" } },
+  ]) {
+    statuses.unshift({ ...ready, ...change });
+    await assert.rejects(reviewedDigests(client, reviewed.sha), /no successful reviewed candidate/);
+    statuses.shift();
+  }
+});
+
+test("rejects a moved tag or substituted APK and manifest before promotion", () => {
+  const pr = 132;
+  const version = "1.6.0";
+  const release = {
+    prerelease: true,
+    body: candidateMarker({ pr, version, head: "release/1.6.0" }),
+    assets: reviewedAssets,
+  };
+  const args = { ...reviewed, pr, version, release, ref: { object: { sha: reviewed.sha } } };
+  assert.throws(
+    () => assertReviewedCandidate({ ...args, ref: { object: { sha: "b".repeat(40) } } }),
+    /candidate tag/,
+  );
+  for (const name of ["lurkloot-android-1.6.0.apk", "SHA256SUMS"]) {
+    const assets = reviewedAssets.map((asset) =>
+      asset.name === name ? { name, digest: `sha256:${hash("replacement")}` } : asset,
+    );
+    assert.throws(
+      () => assertReviewedCandidate({ ...args, release: { ...release, assets } }),
+      /manifest changed|differ from reviewed/,
+    );
+  }
+});
+
 test("promotes the owned candidate in place without touching its tag", async () => {
   const marker = candidateMarker({ pr: 132, version: "1.6.0", head: "release/1.6.0" });
   const routes = recordingFetch({
+    "GET /repos/jamezrin/lurkloot/git/ref/tags/v1.6.0": response(200, {
+      object: { sha: reviewed.sha },
+    }),
     "GET /repos/jamezrin/lurkloot/releases/tags/v1.6.0": response(200, {
       id: 12,
       prerelease: true,
       body: marker,
+      assets: reviewedAssets,
     }),
     "PATCH /repos/jamezrin/lurkloot/releases/12": response(200, { id: 12, prerelease: false }),
   });
@@ -307,7 +382,13 @@ test("promotes the owned candidate in place without touching its tag", async () 
     token: "token",
     fetchImpl: routes.fetchImpl,
   });
-  const result = await promotePrerelease({ client, pr: 132, version: "1.6.0", notes: "notes" });
+  const result = await promotePrerelease({
+    ...reviewed,
+    client,
+    pr: 132,
+    version: "1.6.0",
+    notes: "notes",
+  });
   assert.equal(result.promoted, true);
   const patch = JSON.parse(routes.calls.find(({ method }) => method === "PATCH").init.body);
   assert.equal(patch.prerelease, false);
@@ -462,10 +543,14 @@ test("the candidate and the promoted release carry the same title", async () => 
   const created = JSON.parse(create.calls.find(({ method }) => method === "POST").init.body);
 
   const promote = recordingFetch({
+    "GET /repos/jamezrin/lurkloot/git/ref/tags/v1.6.0": response(200, {
+      object: { sha: reviewed.sha },
+    }),
     "GET /repos/jamezrin/lurkloot/releases/tags/v1.6.0": response(200, {
       id: 12,
       prerelease: true,
       body: marker,
+      assets: reviewedAssets,
     }),
     "PATCH /repos/jamezrin/lurkloot/releases/12": response(200, { id: 12 }),
   });
@@ -474,7 +559,7 @@ test("the candidate and the promoted release carry the same title", async () => 
     token: "t",
     fetchImpl: promote.fetchImpl,
   });
-  await promotePrerelease({ client: client2, pr: 132, version: "1.6.0", notes: "n" });
+  await promotePrerelease({ ...reviewed, client: client2, pr: 132, version: "1.6.0", notes: "n" });
   const promoted = JSON.parse(promote.calls.find(({ method }) => method === "PATCH").init.body);
 
   assert.equal(created.name, "v1.6.0");
@@ -516,13 +601,17 @@ test("the generated release pull request may take over its source pull request's
   assert.ok(routes.calls.some(({ method }) => method === "PATCH"));
 });
 
-test("the generated release pull request may promote its source pull request's candidate", async () => {
+test("the generated release pull request cannot promote its source pull request's candidate", async () => {
   const marker = candidateMarker({ pr: 156, version: "1.6.0", head: "release/1.6.0" });
   const routes = recordingFetch({
+    "GET /repos/jamezrin/lurkloot/git/ref/tags/v1.6.0": response(200, {
+      object: { sha: reviewed.sha },
+    }),
     "GET /repos/jamezrin/lurkloot/releases/tags/v1.6.0": response(200, {
       id: 12,
       prerelease: true,
       body: marker,
+      assets: reviewedAssets,
     }),
     "PATCH /repos/jamezrin/lurkloot/releases/12": response(200, { id: 12 }),
   });
@@ -531,10 +620,11 @@ test("the generated release pull request may promote its source pull request's c
     token: "t",
     fetchImpl: routes.fetchImpl,
   });
-  assert.equal(
-    (await promotePrerelease({ client, pr: 157, version: "1.6.0", notes: "n" })).promoted,
-    true,
+  await assert.rejects(
+    promotePrerelease({ ...reviewed, client, pr: 157, version: "1.6.0", notes: "n" }),
+    /merged release PR/,
   );
+  assert.ok(routes.calls.every(({ method }) => method === "GET"));
 });
 
 test("a candidate for another version is still refused", async () => {
