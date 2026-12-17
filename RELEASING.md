@@ -245,12 +245,13 @@ Candidate publication and stable promotion use the same per-version concurrency
 group from download or ownership check through the last asset change. Keep the
 two group names in sync. Test APKs from pull requests stay separate.
 
-For a hotfix checkout without `packages/android`, the reusable workflow reports
-`has_android=false`. Only that explicit result skips the artifact downloads
-and APK attestation. The trusted asset list and the release branch's own list
-still have to accept the resulting set. A present package must build and sign.
-During the first promotion, trusted asset tooling from the previous `main`
-may omit Android from the source PR preview. Before merging the generated
+The pending job reads the trusted checkout’s expected asset list before
+requesting Alpha signing. When that list excludes Android (a pre-Android
+hotfix or the first source preview against an older `main`), the workflow
+skips APK production, approval, downloads and attestation even if the source
+already has the package. When the list requires Android, a missing package
+or failed signature blocks publication. The release branch’s own asset list
+must also accept the final set. Before merging the generated
 release PR, confirm its prerelease includes the signed APK and matching checksum.
 
 The app checks stable releases only. Test a new candidate manually over an

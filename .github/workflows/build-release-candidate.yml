@@ -38,6 +38,8 @@ concurrency:
 
 jobs:
   pending:
+    outputs:
+      include_android: ${{ steps.assets.outputs.include_android }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -58,6 +60,20 @@ jobs:
         run: >-
           node scripts/release/cli.mjs candidate-checks
           --sha "$SHA" --state pending --target-url "$TARGET_URL"
+
+      # Use the same trusted asset list as publication, before requesting
+      # signing approval. A source preview can predate Android on main.
+      - name: Determine whether this candidate publishes Android
+        id: assets
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { expectedReleaseAssets } from "./scripts/release/pipeline.mjs";
+          const version = process.env.VERSION;
+          const include = expectedReleaseAssets(version).includes(`lurkloot-android-${version}.apk`);
+          console.log(`include_android=${include}`);
+          JS
 
   verify:
     needs: pending
@@ -123,11 +139,12 @@ jobs:
       artifact_prefix: candidate-cli-${{ inputs.version }}
 
   android:
-    needs: verify
+    needs: [pending, verify]
     permissions:
       contents: read
     uses: ./.github/workflows/build-android.yml
     with:
+      omit_apk: ${{ needs.pending.outputs.include_android == 'false' }}
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
 
