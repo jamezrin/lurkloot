@@ -31,8 +31,8 @@ have no APK. Until the first release, use the test build below.
 The signed Alpha checks the latest stable release when brought to the foreground
 at most once a day. Choose **Check for updates** in the menu to check now.
 Choose **Download APK** to open the file in your browser. Open the download and
-choose **Update**. The app never installs packages itself. Local debug builds
-have a different package ID and omit the checker.
+choose **Update**. The app never installs packages itself. Test and local debug builds
+have different package IDs and omit the checker.
 
 ## Download a test build
 
@@ -41,31 +41,32 @@ Sign in to GitHub and open the latest successful **Android test APK** run in the
 **lurkloot.apk** from the **sign** job summary within 14 days. The unsigned
 intermediate artifact is for CI only.
 
-**First switch from the old test app** — Stop the original LurkLoot service,
-install **LurkLoot Alpha** alongside it and sign in once. The apps have separate
-private storage. The original can stay installed until you are happy with the
-new one. Avoid running both for the same account.
-
-**Subsequent updates** — Download the newer signed Alpha and open it. Choose
-**Update** to keep your accounts and settings. If Android refuses an update,
-check that you downloaded a newer Alpha from this repository. Uninstalling
-would delete its local data.
+**LurkLoot Test** installs alongside **LurkLoot Alpha**. Keep Alpha installed
+to preserve its accounts and settings, including earlier PR installs labelled
+Alpha. Stop Alpha before farming the same account in Test. Sign in once in
+Test, then choose **Update** for later Test builds. Use a test account and
+install only builds whose changes you trust. PR authors can change Test builds.
 
 ## Signing for maintainers
 
-Released and test APKs share `com.jamezrin.lurkloot.alpha`. Android's version
-code is `major * 1000000 + minor * 1000 + patch`. Test builds add
-`-test.<run number>` to the version name. Builds of the same version share a
-code and can be installed over each other manually.
-The **android-alpha** GitHub environment holds `ANDROID_ALPHA_KEYSTORE`
-(base64 PKCS#12, alias `alpha`) and `ANDROID_ALPHA_PASSWORD`. Keep a secure
-backup of both outside GitHub. Losing this key breaks the update path.
+| Build | Application ID | Environment | Key alias |
+| --- | --- | --- | --- |
+| Release candidate and stable | `com.jamezrin.lurkloot.alpha` | `android-alpha` | `alpha` |
+| Same-repository PR and manual | `com.jamezrin.lurkloot.test` | `android-test` | `test` |
 
-The signing job runs for release candidates, same-repository pull requests and manual runs on
-develop or main. It has no checkout and verifies the package, version and
-certificate. Forks build and test without the signing key. The certificate
-SHA-256 is `34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453`.
-The Alpha key signs only this Alpha package, including its GitHub releases.
+Keep the Alpha environment restricted to the `main` branch with required
+maintainer review. Inspect the candidate commit and workflow before approving.
+Never allow PR merge refs or `develop` into that environment. Keep the keys in
+their respective environment secrets only. See [release setup](../../RELEASING.md#android-alpha).
+Back up both PKCS#12 keys and passwords securely. Losing a key breaks updates
+for that channel. Forks build without signing.
+
+The signing job has no checkout and verifies the ID, version and certificate.
+Version codes use `major * 1000000 + minor * 1000 + patch`. Test version names
+end in `-test.<run number>`. Certificate SHA-256 fingerprints are
+
+- Alpha — `34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453`
+- Test — `d03fff8acc98dfb1fd52ba3376cc6a11a12bcf3b2be67337bb283fc8c7e11229`
 
 ## Build and install
 

@@ -80,7 +80,7 @@ jobs:
       - run: pnpm --filter @lurkloot/android build:apk
         if: steps.package.outputs.present == 'true'
         env:
-          ANDROID_ALPHA: "true"
+          ANDROID_CI: "true"
           ANDROID_TEST_RUN: ${{ inputs.version == '' && github.run_number || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: steps.package.outputs.present == 'true'
@@ -91,27 +91,28 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # No checkout or project scripts on the signing runner. Only first-party
-  # builds may update an installed alpha. Forks still build and run the tests.
+  # GitHub restricts android-alpha to main with maintainer approval. PRs
+  # and manual builds have a different app ID, environment and certificate.
+  # No checkout or project scripts run on either signing runner.
   sign:
     needs: apk
     if: >-
       needs.apk.outputs.has_android == 'true' &&
       github.repository == 'jamezrin/lurkloot' &&
       github.actor != 'dependabot[bot]' &&
-      ((github.event_name == 'pull_request_target' && inputs.version != '' &&
+      ((github.event_name == 'pull_request_target' && inputs.version != '' && github.ref == 'refs/heads/main' &&
         github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) ||
-       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
-       (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')))
+       (github.event_name == 'pull_request' && inputs.version == '' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && inputs.version == '' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')))
     runs-on: ubuntu-latest
-    environment: android-alpha
+    environment: ${{ inputs.version != '' && 'android-alpha' || 'android-test' }}
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: android-unsigned
           path: unsigned
-      - name: Check Alpha identity and version before signing
+      - name: Check app identity and version before signing
         env:
           VERSION: ${{ inputs.version || needs.apk.outputs.version }}
           RELEASE: ${{ inputs.version != '' }}
@@ -121,31 +122,37 @@ jobs:
           code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
           (( code > 0 && code <= 2100000000 ))
           if [[ "$RELEASE" == true ]]; then
+            channel=alpha
+            digest=34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453
             echo "APK=lurkloot-android-$VERSION.apk" >> "$GITHUB_ENV"
           else
+            channel=test
+            digest=d03fff8acc98dfb1fd52ba3376cc6a11a12bcf3b2be67337bb283fc8c7e11229
             VERSION="$VERSION-test.$GITHUB_RUN_NUMBER"
             echo "APK=lurkloot.apk" >> "$GITHUB_ENV"
           fi
+          echo "CHANNEL=$channel" >> "$GITHUB_ENV"
+          echo "CERTIFICATE=$digest" >> "$GITHUB_ENV"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging unsigned/aligned.apk > badging.txt
-          grep -F "package: name='com.jamezrin.lurkloot.alpha' versionCode='$code' versionName='$VERSION'" badging.txt
-      - name: Sign and verify the alpha certificate
+          grep -F "package: name='com.jamezrin.lurkloot.$channel' versionCode='$code' versionName='$VERSION'" badging.txt
+      - name: Sign and verify the channel certificate
         env:
-          KEYSTORE: ${{ secrets.ANDROID_ALPHA_KEYSTORE }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_ALPHA_PASSWORD }}
+          KEYSTORE: ${{ secrets[inputs.version != '' && 'ANDROID_ALPHA_KEYSTORE' || 'ANDROID_TEST_KEYSTORE'] }}
+          KEY_PASSWORD: ${{ secrets[inputs.version != '' && 'ANDROID_ALPHA_PASSWORD' || 'ANDROID_TEST_PASSWORD'] }}
         run: |
           set -euo pipefail
           umask 077
-          key="$RUNNER_TEMP/alpha.p12"
+          key="$RUNNER_TEMP/$CHANNEL.p12"
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE" | base64 --decode > "$key"
           unset KEYSTORE
           signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$signer" sign --ks "$key" --ks-pass env:KEY_PASSWORD --ks-key-alias alpha \
+          "$signer" sign --ks "$key" --ks-pass env:KEY_PASSWORD --ks-key-alias "$CHANNEL" \
             --out "$APK" unsigned/aligned.apk
           unset KEY_PASSWORD
           "$signer" verify --print-certs "$APK" > certificate.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453' certificate.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $CERTIFICATE" certificate.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: inputs.version != ''
         with:
@@ -167,9 +174,9 @@ jobs:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |
           {
-            echo "### [Download LurkLoot Alpha #$GITHUB_RUN_NUMBER]($APK_URL)"
-            echo "Install over an earlier signed Alpha to keep your accounts and settings."
-            echo "The original test app stays separate. Stop it before running Alpha."
+            echo "### [Download LurkLoot Test #$GITHUB_RUN_NUMBER]($APK_URL)"
+            echo "Install over an earlier Test build to keep Test accounts and settings."
+            echo "Alpha stays separate. Stop it before using the same account in Test."
             echo
             sha256sum lurkloot.apk | awk '{print "SHA-256 " $1}'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -47,19 +47,22 @@ for abi in arm64-v8a x86_64; do
   "$llvm/bin/${triple}29-clang++" -std=c++20 -shared -fPIC -O2 -Wl,-z,max-page-size=16384 \
     -Ibuild/libnode/include/node src/bridge.cpp -L"$dir" -lnode -o "$dir/libengine.so"
 done
-# CI hands the aligned alpha to a separate signing job. The local debug
+# CI hands the aligned APK to a separate signing job. The local debug
 # package stays independently installable and never needs the alpha key.
 link_args=()
 label=LurkLoot
-if [[ "${ANDROID_ALPHA:-}" == true ]]; then
+if [[ "${ANDROID_CI:-}" == true ]]; then
   version=$(node -p "require('../../package.json').version")
   code=$(java -cp build/tests:build/json.jar com.jamezrin.lurkloot.VersionCode "$version")
+  package=com.jamezrin.lurkloot.alpha
+  label="LurkLoot Alpha"
   if [[ -n "${ANDROID_TEST_RUN:-}" ]]; then
+    package=com.jamezrin.lurkloot.test
+    label="LurkLoot Test"
     [[ "$ANDROID_TEST_RUN" =~ ^[1-9][0-9]*$ ]] || exit 1
     version="$version-test.$ANDROID_TEST_RUN"
   fi
-  label="LurkLoot Alpha"
-  link_args=(--rename-manifest-package com.jamezrin.lurkloot.alpha
+  link_args=(--rename-manifest-package "$package"
     --replace-version --version-code "$code" --version-name "$version")
 fi
 cp -r res build/generated/res
@@ -79,9 +82,9 @@ bash check-pages.sh build/aligned.apk
 grep -Fq 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE' build/manifest.txt
 grep -Fq 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE' build/manifest.txt
 grep -Eq 'android:foregroundServiceType.*=0x40000000$' build/manifest.txt
-if [[ "${ANDROID_ALPHA:-}" == true ]]; then
+if [[ "${ANDROID_CI:-}" == true ]]; then
   "$tools/aapt2" dump badging build/aligned.apk > build/badging.txt
-  grep -F "package: name='com.jamezrin.lurkloot.alpha' versionCode='$code' versionName='$version'" build/badging.txt
+  grep -F "package: name='$package' versionCode='$code' versionName='$version'" build/badging.txt
   grep -F "launchable-activity: name='com.jamezrin.lurkloot.MainActivity'" build/badging.txt
   exit 0
 fi

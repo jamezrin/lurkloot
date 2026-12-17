@@ -31,7 +31,9 @@ empty entry. That intentionally permits build-only releases, but produces an emp
    `main` promotion pull request.
 2. Apply exactly one of `release/patch`, `release/minor`, or `release/major`. The label validates the
    version and builds a candidate. It does not modify the pull request it is applied to.
-3. Candidate automation verifies the labelled head, publishes the signed extension artifacts and the
+3. Review the exact candidate SHA and signing workflow before approving the
+   `android-alpha` job for each candidate that includes Android, including the
+   generated release branch. Candidate automation verifies the labelled head, publishes the signed extension artifacts and the
    standalone CLI archives, signed Android Alpha APK and unsigned desktop installers as the mutable `vX.Y.Z` GitHub **prerelease**, pushes GHCR `vX.Y.Z-rc` and `latest-rc`, and deploys the site to
    `next.lurkloot.pages.dev`.
 4. Review and merge that pull request normally, with a **merge commit**.
@@ -220,9 +222,16 @@ asset list or the workflow itself, so a change that breaks one target shows up b
 
 The candidate calls `build-android.yml` at the candidate SHA with the release
 version. A separate signing job without a checkout checks the package ID,
-version name and code, signs the aligned APK and pins the certificate. Keep
-the `android-alpha` environment available to `main` for the release controllers,
-`develop` for manual testing and `refs/pull/*/merge` for first-party test builds.
+version name and code, signs the aligned APK and pins the certificate. Restrict
+`android-alpha` to the `main` branch with `jamezrin` as required reviewer.
+Release controllers run on that base via `pull_request_target`. Approve only
+after reviewing the candidate source and workflow. This approval is separate
+from stable publication.
+
+Only `android-test` allows `refs/pull/*/merge`, `develop` and `main` for PR
+and manual builds. It has its own key and package ID. Treat its key as
+accessible to first-party PR authors. Never put Alpha credentials there or
+in repository secrets. Each environment stores a base64 PKCS#12 and password.
 See [Android signing](packages/android/README.md#signing-for-maintainers) for
 the certificate and backup requirements. The key must stay the same for
 in-place updates from signed Alpha builds.
@@ -380,7 +389,8 @@ The release workflows use these environments.
 
 | Environment | Approval | Credentials and purpose |
 | --- | --- | --- |
-| `android-alpha` | none | `ANDROID_ALPHA_KEYSTORE` and `ANDROID_ALPHA_PASSWORD` for the signed Android Alpha |
+| `android-test` | none | `ANDROID_TEST_KEYSTORE` and `ANDROID_TEST_PASSWORD` for Test only |
+| `android-alpha` | `jamezrin` | `ANDROID_ALPHA_KEYSTORE` and `ANDROID_ALPHA_PASSWORD` for the signed Android Alpha |
 | `preview` | none | `CRX_PRIVATE_KEY`; candidate signing, candidate GHCR, preview site |
 | `production` | `jamezrin` | CWS, AMO and sync App credentials; stable publication and the `develop` synchronization, approved separately |
 

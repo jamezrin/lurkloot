@@ -1475,10 +1475,11 @@ response. The regular CLI keeps its existing transport choices. The smoke test
 checks the built UI, access guard, simulated Kick TV approval and identity, and
 graceful shutdown without using real accounts.
 
-The signed Alpha has a separate application ID from local debug builds.
-CI builds without a key, then a separate runner signs the aligned APK with
-the android-alpha environment key. The workflow checks the version code
-and signing certificate before uploading the installable artifact.
+Local debug, Test and Alpha builds use distinct application IDs. A separate
+runner checks the APK identity and version, signs it and verifies the pinned
+certificate for that channel. PRs and manual builds use only android-test.
+GitHub restricts android-alpha to main with required maintainer review, so
+changing a PR workflow cannot grant its merge ref the Alpha signing key.
 The candidate includes the versioned signed APK in provenance and SHA256SUMS.
 Release promotes those bytes. The Alpha activity checks the public GitHub
 latest release on foreground entry at most daily and on demand. Only an

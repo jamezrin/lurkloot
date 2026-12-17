@@ -43,6 +43,10 @@ Swiping the notification away leaves the app running. To end the session, tap *S
 
 Android can interrupt farming to save battery. Before relying on it overnight, compare your [Twitch inventory](https://www.twitch.tv/drops/inventory) before and after half an hour with the phone locked and unplugged. If progress stalls, reopen the app, tap *Retry* if offered and check **Activity**. After restarting your phone, open the app again.
 
+## Test builds
+
+*LurkLoot Test* from a pull request installs alongside *LurkLoot Alpha*. Keep Alpha installed to preserve your accounts. Stop it before trying the same account in Test. Sign in once in Test and install later Test builds over it. If an earlier test download was labelled *LurkLoot Alpha*, use the release APK to update that installation.
+
 ## Update without signing in again
 
 When you open the signed Alpha, it checks GitHub for a newer release up to once a day. To check now, open the bottom menu and tap *Check for updates*. Test builds and GitHub prereleases do not trigger an update prompt.
