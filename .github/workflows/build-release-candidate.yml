@@ -182,10 +182,12 @@ jobs:
           path: desktop-assets
           merge-multiple: true
       - uses: actions/download-artifact@v8
+        if: needs.android.outputs.has_android != 'false'
         with:
           name: candidate-android-${{ inputs.version }}
           path: android-assets
       - name: Attest the signed Android APK
+        if: needs.android.outputs.has_android != 'false'
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: android-assets/lurkloot-android-*.apk
@@ -207,6 +209,11 @@ jobs:
           push-to-registry: true
 
   publish:
+    # Hold the same lock from candidate ownership check through asset upload
+    # and from stable download/verification through promotion.
+    concurrency:
+      group: release-assets-${{ inputs.version }}
+      cancel-in-progress: false
     needs: [verify, extension, docker, cli, desktop, android]
     runs-on: ubuntu-latest
     environment: preview
@@ -244,6 +251,7 @@ jobs:
           path: desktop-assets
           merge-multiple: true
       - uses: actions/download-artifact@v8
+        if: needs.android.outputs.has_android != 'false'
         with:
           name: candidate-android-${{ inputs.version }}
           path: android-assets

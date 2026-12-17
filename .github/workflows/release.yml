@@ -163,6 +163,11 @@ jobs:
           retention-days: 1
 
   publish:
+    # Hold the same lock from candidate ownership check through asset upload
+    # and from stable download/verification through promotion.
+    concurrency:
+      group: release-assets-${{ needs.resolve.outputs.version }}
+      cancel-in-progress: false
     needs: [resolve, docker, site-build]
     # `docker` is skipped whenever a candidate image exists, and a skipped dependency would
     # otherwise skip this job with it.

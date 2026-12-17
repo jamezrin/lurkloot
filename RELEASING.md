@@ -229,7 +229,14 @@ in-place updates from signed Alpha builds.
 
 The reviewed asset is `lurkloot-android-X.Y.Z.apk`. Both release stages require
 it and the stable job verifies its checksum before promoting it unchanged.
-Test APKs from pull requests stay separate from the reviewed artifacts.
+Candidate publication and stable promotion use the same per-version concurrency
+group from download or ownership check through the last asset change. Keep the
+two group names in sync. Test APKs from pull requests stay separate.
+
+For a hotfix checkout without `packages/android`, the reusable workflow reports
+`has_android=false`. Only that explicit result skips the artifact downloads
+and APK attestation. The trusted asset list and the release branch's own list
+still have to accept the resulting set. A present package must build and sign.
 The first promotion introducing this workflow may run the previous controller
 on the base branch. Before merging the generated release PR, confirm its
 prerelease includes the signed APK and matching checksum. If it does not,
