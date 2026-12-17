@@ -231,7 +231,9 @@ jobs:
     concurrency:
       group: release-assets-${{ inputs.version }}
       cancel-in-progress: false
-    needs: [verify, extension, docker, cli, desktop, android]
+    # Do not expose candidate bytes until their build provenance exists.
+    # The attest job already omits Android for legacy asset lists.
+    needs: [verify, extension, docker, cli, desktop, android, attest]
     runs-on: ubuntu-latest
     environment: preview
     permissions:

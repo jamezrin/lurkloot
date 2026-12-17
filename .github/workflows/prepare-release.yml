@@ -60,7 +60,7 @@ jobs:
           tags=$(git -C trusted tag --list 'v*' | tr '\n' ' ')
           prereleases=$(node trusted/scripts/release/cli.mjs prerelease-tags)
           if ! node trusted/scripts/release/cli.mjs policy --labels "$labels" --head "$HEAD_REF" --tags "$tags" --exclude "$prereleases"; then
-            gh pr comment "$PR" --body "Release preparation is blocked: only one of \`release/patch\`, \`release/minor\`, or \`release/major\` may be applied."
+            gh pr comment "$PR" --body "Release preparation is blocked. Check the policy step for version limits and apply only one of \`release/patch\`, \`release/minor\`, or \`release/major\`."
             exit 1
           fi
       - name: Report a removed release label

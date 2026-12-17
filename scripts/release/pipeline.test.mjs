@@ -64,6 +64,18 @@ test("derives preparation and orphan actions from live labels", () => {
   );
 });
 
+test("release selection catches Android version overflow before starting a candidate", () => {
+  const select = (stable, bump) =>
+    releasePolicy({ labels: [`release/${bump}`], head: "develop", tags: [`v${stable}`] }).version;
+  assert.equal(select("1.2.998", "patch"), "1.2.999");
+  assert.throws(() => select("1.2.999", "patch"), /Choose release\/minor/);
+  assert.equal(select("1.2.999", "minor"), "1.3.0");
+  assert.throws(() => select("1.999.999", "patch"), /Choose release\/major/);
+  assert.throws(() => select("1.999.0", "minor"), /Choose release\/major/);
+  assert.equal(select("2099.999.999", "major"), "2100.0.0");
+  assert.throws(() => select("2100.0.0", "patch"), /Android version code range/);
+});
+
 test("candidate ownership markers round trip", () => {
   const context = { pr: 132, version: "1.6.0", head: "release/1.6.0" };
   const marker = candidateMarker(context);

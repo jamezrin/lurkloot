@@ -1482,7 +1482,10 @@ The release PR targets main, while its pull_request_target workflow runs on
 the default branch (develop). Only that branch can use android-alpha, with
 required maintainer review, so
 changing a PR workflow cannot grant its merge ref the Alpha signing key.
-The candidate includes the versioned signed APK in provenance and SHA256SUMS.
+Release selection checks the same version code limits as the signer and
+AndroidRelease. Candidate publication waits for the attestation job, which
+includes the signed APK when the trusted asset list requires it. SHA256SUMS
+covers the same candidate assets.
 Release promotes those bytes. The Alpha activity checks the public GitHub
 latest release on foreground entry at most daily and on demand. Only an
 uploaded APK matching the canonical repository, stable tag and filename with a

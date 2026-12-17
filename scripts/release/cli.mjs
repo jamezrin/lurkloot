@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import process from "node:process";
 import { changelogPath, checkWorkspace, prepareWorkspace } from "../release.mjs";
 import { isMainModule } from "./main-module.mjs";
-import { latestVersion, nextVersion, parseManifestVersion } from "./version.mjs";
+import { latestVersion, nextVersion, releaseVersion } from "./version.mjs";
 import { releaseNotes } from "./notes.mjs";
 import {
   ChromeWebStoreClient,
@@ -42,8 +42,7 @@ export function resolveVersion({ tags, bump, version }) {
   if (version) {
     // An operator-typed override becomes a manifest version, so reject a tag-style v prefix here
     // rather than letting it fail later once the release branch already exists.
-    parseManifestVersion(version);
-    return version;
+    return releaseVersion(version);
   }
   return nextVersion(latestVersion(tags), bump);
 }

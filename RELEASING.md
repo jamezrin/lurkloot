@@ -157,8 +157,9 @@ Stable publication operates on the exact merged commit and is idempotent:
 - If that candidate image no longer exists, the approved job falls back to rebuilding checksummed
   OCI archives from the merged commit. A rebuild is not bit-identical, so when `vX.Y.Z` is already
   published the published digest stays authoritative and only the moving aliases are re-pointed.
-- Build provenance is attested during candidacy, for the signed extension assets, the CLI archives,
-  the Android APK, desktop installers and CLI image digest, and stable publication ships those same bytes. Verify a downloaded asset with
+- Candidate publication waits for successful build attestations for the signed extension assets,
+  CLI image digest and each included CLI archive, Android APK and desktop installer.
+  Stable publication ships those same bytes. Verify a downloaded asset with
   `gh attestation verify <file> --repo jamezrin/lurkloot`, and the image with
   `gh attestation verify oci://ghcr.io/jamezrin/lurkloot-cli:vX.Y.Z --repo jamezrin/lurkloot`.
 - Chrome Web Store receives the Chrome ZIP with `DEFAULT_PUBLISH`; Google publishes it automatically
@@ -256,8 +257,13 @@ release PR, confirm its prerelease includes the signed APK and matching checksum
 
 The app checks stable releases only. Test a new candidate manually over an
 older signed Alpha and confirm the account list and settings survive. The
-automatic checker offers only higher version codes. The minor and patch
-components must each fit in three decimal digits.
+automatic checker offers only higher version codes.
+
+Release selection checks the Android version code before starting the build.
+Minor and patch components must each fit in three digits. After `1.2.999`,
+choose `release/minor` for `1.3.0`. After `1.999.999`, choose `release/major`
+for `2.0.0`. The policy never changes a requested bump automatically. The
+highest supported version is `2100.0.0` (code 2,100,000,000).
 
 ### Desktop installers
 
