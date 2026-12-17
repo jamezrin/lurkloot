@@ -23,6 +23,18 @@ public final class FarmingStatusTest {
         assert plane.status(mixed).title.equals("Pause incomplete");
         assert !plane.status(new JSONArray().put(slow)).title.contains("incomplete");
 
+        JSONArray single = new JSONArray().put(slow);
+        plane.record("pause-all", new JSONArray().put("private-id"));
+        slow.put("enabled", false).put("switchPending", true);
+        assert plane.status(single).title.equals("Pause incomplete");
+        plane.record("pause-all", new JSONArray());
+        assert plane.status(single).action.equals("pause-all");
+        slow.remove("switchPending");
+        slow.put("enabled", true); // The earlier resume saved late.
+        assert plane.status(single).title.equals("Pause incomplete");
+        slow.put("enabled", false);
+        assert plane.status(single).title.equals("Farming paused");
+
         JSONArray accounts = new JSONArray("[{\"placeholder\":true},{\"repeats\":\"twitch\"}]");
         assert FarmingStatus.from(accounts).action.isEmpty();
         JSONObject account = new JSONObject().put("enabled", false);

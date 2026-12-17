@@ -132,6 +132,8 @@ export interface AccountView {
   // The username, once known. It is never the platform's user id.
   login?: string;
   enabled: boolean;
+  // A Pause all or Resume all write could still change the saved flag.
+  switchPending?: true;
   // False while its engine could not start, or is not there yet.
   running: boolean;
   auth: PlatformAuthHealthView;

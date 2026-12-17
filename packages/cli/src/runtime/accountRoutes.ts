@@ -47,7 +47,7 @@ type NotificationEnvironmentFields = Partial<Record<NotificationChannelId, reado
 export interface AccountRoutesOptions {
   supervisor: Pick<Supervisor, "accounts" | "send">;
   // Answers the pause-all routes. Without it there are none.
-  pauseAll?: Pick<PauseAll, "pause" | "resume">;
+  pauseAll?: Pick<PauseAll, "pause" | "resume" | "switchPending">;
   loadSettings(account: AccountRef): Promise<EngineSettings>;
   // The network-free credential reading `auth status` reports.
   describeCredentials(account: Account): LocalCredentialHealth;
@@ -290,12 +290,16 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
         const accounts = await Promise.all(
           supervisor.accounts().map(async (entry): Promise<AccountView> => {
             const { id, platform, login, placeholder } = entry.account;
+            // Sample before reading settings. A switch that finishes during
+            // the read may have saved after the value we are about to return.
+            const switchPending = pauseAll?.switchPending(id);
             const settings = await options.loadSettings({ id, platform });
             return {
               id,
               platform,
               ...(login ? { login } : {}),
               enabled: settings.platform[platform].enabled,
+              ...(switchPending ? { switchPending: true } : {}),
               running: entry.engine !== undefined,
               ...(await describeAccount(entry)),
               ...(placeholder ? { placeholder } : {}),

@@ -29,7 +29,8 @@ final class ControlPlane {
 
     void record(String action, JSONArray failures) throws JSONException {
         retry = action;
-        failed.clear();
+        // Retrying can return success before an older switch has settled.
+        // Reconcile previous failures against the account list below.
         for (int i = 0; i < failures.length(); i++) failed.add(failures.getString(i));
     }
 
@@ -43,7 +44,8 @@ final class ControlPlane {
             for (int i = 0; i < accountCount; i++) {
                 JSONObject account = accounts.getJSONObject(i);
                 String id = account.getString("id");
-                if (failed.contains(id) && account.getBoolean("enabled") != resume) remaining.add(id);
+                if (failed.contains(id) && (account.optBoolean("switchPending")
+                        || account.getBoolean("enabled") != resume)) remaining.add(id);
             }
             failed.retainAll(remaining);
             if (!failed.isEmpty()) return new FarmingStatus(

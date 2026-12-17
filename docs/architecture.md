@@ -1043,7 +1043,8 @@ guards its rules:
   account or starting a new Pause all clears the selection. With no remaining selection, Resume all resumes
   every signed-in account. If it names only accounts that repeat another, it resumes nothing.
 - Whether an account was switched is read from the settings when its message failed, because the save
-  may have come first.
+  may have come first. The account list samples `switchPending` before loading settings so a
+  late save during the read cannot make an earlier value look settled.
 
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
@@ -1494,7 +1495,7 @@ platform calls are made. Pause and resume use the same account-wide routes as
 the web app. The command timeout scales with the last account count because
 the CLI switches accounts sequentially. The notification worker keeps failed
 IDs in memory and offers the same action until those accounts reach the target
-state or leave the list. Only the count is displayed. A newer action invalidates
+state without a pending switch or leave the list. Only the count is displayed. A newer action invalidates
 pending status results. The service
 stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
