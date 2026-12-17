@@ -1496,8 +1496,9 @@ client against the packaged CLI.
 On phone-sized screens the app UI keeps the bottom tabs active while the
 temporary drawer covers the content row. It opens at the inline end, above
 the menu button that also dismisses it, including in right-to-left layouts.
-It leaves the desktop sidebar preference untouched. The extension does not
-opt in.
+It leaves the desktop sidebar preference untouched. App UI styles also stack
+the Queue reward filters on narrow screens, using the same reward grid and
+handlers as Settings. The extension does not opt in.
 
 ### Desktop app (#1024)
 

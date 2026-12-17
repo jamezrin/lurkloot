@@ -76,6 +76,72 @@ main.phone-frame {
 }
 
 @media (max-width: 600px) {
+  /* The Queue popover is portalled outside the phone frame. Give the
+     matrix the full width and let the existing popup scroll vertically. */
+  [data-reward-filter-fields] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+  }
+
+  [data-reward-filter-options] {
+    padding-inline-start: 0;
+    border-inline-start-width: 0;
+    border-top-width: 1px;
+    padding-top: 1rem;
+  }
+
+  [data-reward-filter-options] [role="radio"] {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-reward-filter-reset] {
+    min-height: 40px;
+  }
+
+  [data-reward-kinds-grid] th[data-reward-group] {
+    width: 23%;
+    padding-inline: 0;
+  }
+
+  [data-reward-group-toggle] {
+    padding-inline: 0;
+  }
+
+  [data-reward-group-toggle] .line-clamp-2,
+  [data-reward-kind-toggle] {
+    display: block;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+  }
+
+  [data-reward-kinds-grid] [data-reward-kind] {
+    width: 100%;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  [data-reward-order-column] {
+    width: 0;
+  }
+
+  [data-reward-kinds-grid]:has([data-reward-kind-move]) [data-reward-order-column] {
+    width: 40px;
+  }
+
+  [data-reward-kind-order] {
+    height: auto;
+  }
+
+  [data-reward-kind-move] {
+    width: 40px;
+    height: 40px;
+  }
+
   [data-sidebar-backdrop],
   #window-sidebar[data-sidebar="expanded"] {
     position: absolute;

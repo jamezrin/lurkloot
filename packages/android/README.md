@@ -146,3 +146,4 @@ tap outside to close the drawer. Your desktop sidebar preference stays intact.
 
 <img src="screenshots/drawer.png" width="300" alt="Navigation drawer over the queue" />
 <img src="screenshots/settings.png" width="300" alt="Phone settings with campaign priority below its description" />
+<img src="screenshots/rewards.png" width="300" alt="Rewards to farm with the options below the full-width grid" />
