@@ -44,7 +44,10 @@ intermediate artifact is for CI only.
 **LurkLoot Test** installs alongside **LurkLoot Alpha**. Keep Alpha installed
 to preserve its accounts and settings, including earlier PR installs labelled
 Alpha. Stop Alpha before farming the same account in Test. Sign in once in
-Test, then choose **Update** for later Test builds. Use a test account and
+Test, then choose **Update** for a build with the same or a higher base version.
+For example, Android cannot replace 1.26.0-test.10 with 1.25.0-test.20. The
+run number only changes the display name. Keep Test installed and wait for a
+compatible build to preserve its data. Uninstalling clears it. Use a test account and
 install only builds whose changes you trust. PR authors can change Test builds.
 
 ## Signing for maintainers
@@ -54,9 +57,10 @@ install only builds whose changes you trust. PR authors can change Test builds.
 | Release candidate and stable | `com.jamezrin.lurkloot.alpha` | `android-alpha` | `alpha` |
 | Same-repository PR and manual | `com.jamezrin.lurkloot.test` | `android-test` | `test` |
 
-Keep the Alpha environment restricted to the `main` branch with required
-maintainer review. Inspect the candidate commit and workflow before approving.
-Never allow PR merge refs or `develop` into that environment. Keep the keys in
+Restrict the Alpha environment to the default branch (`develop`) with required
+maintainer review. GitHub runs `pull_request_target` there even when the release
+PR targets `main`. Inspect the candidate commit and workflow before approving.
+Never allow PR merge refs into that environment. Keep the keys in
 their respective environment secrets only. See [release setup](../../RELEASING.md#android-alpha).
 Back up both PKCS#12 keys and passwords securely. Losing a key breaks updates
 for that channel. Forks build without signing.

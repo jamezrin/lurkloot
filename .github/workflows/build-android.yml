@@ -91,7 +91,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # GitHub restricts android-alpha to main with maintainer approval. PRs
+  # pull_request_target runs on the default branch even for a main base. PRs
   # and manual builds have a different app ID, environment and certificate.
   # No checkout or project scripts run on either signing runner.
   sign:
@@ -100,7 +100,8 @@ jobs:
       needs.apk.outputs.has_android == 'true' &&
       github.repository == 'jamezrin/lurkloot' &&
       github.actor != 'dependabot[bot]' &&
-      ((github.event_name == 'pull_request_target' && inputs.version != '' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'pull_request_target' && inputs.version != '' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
         github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name == 'pull_request' && inputs.version == '' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name == 'workflow_dispatch' && inputs.version == '' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')))
@@ -172,10 +173,12 @@ jobs:
         if: inputs.version == ''
         env:
           APK_URL: ${{ steps.apk.outputs.artifact-url }}
+          VERSION: ${{ needs.apk.outputs.version }}
         run: |
           {
             echo "### [Download LurkLoot Test #$GITHUB_RUN_NUMBER]($APK_URL)"
-            echo "Install over an earlier Test build to keep Test accounts and settings."
+            echo "Test version $VERSION. To keep your data, update only if this base version is at least as high as the installed one."
+            echo "A higher run number cannot downgrade the base version. Keep Test installed and wait for a compatible build."
             echo "Alpha stays separate. Stop it before using the same account in Test."
             echo
             sha256sum lurkloot.apk | awk '{print "SHA-256 " $1}'

@@ -223,12 +223,15 @@ asset list or the workflow itself, so a change that breaks one target shows up b
 The candidate calls `build-android.yml` at the candidate SHA with the release
 version. A separate signing job without a checkout checks the package ID,
 version name and code, signs the aligned APK and pins the certificate. Restrict
-`android-alpha` to the `main` branch with `jamezrin` as required reviewer.
-Release controllers run on that base via `pull_request_target`. Approve only
+`android-alpha` to the default branch (`develop`) with `jamezrin` as required
+reviewer. The release PR must target `main` in the same repository.
+[GitHub evaluates the workflow ref and environment policy](https://blog.github.com/changelog/2025-11-07-actions-pull_request_target-and-environment-branch-protections-changes/)
+against the default branch for `pull_request_target`. Update the environment
+rule if the default branch changes. Never allow PR merge refs. Approve only
 after reviewing the candidate source and workflow. This approval is separate
 from stable publication.
 
-Only `android-test` allows `refs/pull/*/merge`, `develop` and `main` for PR
+The `android-test` environment allows `refs/pull/*/merge`, `develop` and `main` for PR
 and manual builds. It has its own key and package ID. Treat its key as
 accessible to first-party PR authors. Never put Alpha credentials there or
 in repository secrets. Each environment stores a base64 PKCS#12 and password.
@@ -246,10 +249,9 @@ For a hotfix checkout without `packages/android`, the reusable workflow reports
 `has_android=false`. Only that explicit result skips the artifact downloads
 and APK attestation. The trusted asset list and the release branch's own list
 still have to accept the resulting set. A present package must build and sign.
-The first promotion introducing this workflow may run the previous controller
-on the base branch. Before merging the generated release PR, confirm its
-prerelease includes the signed APK and matching checksum. If it does not,
-refresh the release branch candidate from the updated base by reopening that PR.
+During the first promotion, trusted asset tooling from the previous `main`
+may omit Android from the source PR preview. Before merging the generated
+release PR, confirm its prerelease includes the signed APK and matching checksum.
 
 The app checks stable releases only. Test a new candidate manually over an
 older signed Alpha and confirm the account list and settings survive. The

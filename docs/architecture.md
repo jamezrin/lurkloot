@@ -1478,7 +1478,9 @@ graceful shutdown without using real accounts.
 Local debug, Test and Alpha builds use distinct application IDs. A separate
 runner checks the APK identity and version, signs it and verifies the pinned
 certificate for that channel. PRs and manual builds use only android-test.
-GitHub restricts android-alpha to main with required maintainer review, so
+The release PR targets main, while its pull_request_target workflow runs on
+the default branch (develop). Only that branch can use android-alpha, with
+required maintainer review, so
 changing a PR workflow cannot grant its merge ref the Alpha signing key.
 The candidate includes the versioned signed APK in provenance and SHA256SUMS.
 Release promotes those bytes. The Alpha activity checks the public GitHub

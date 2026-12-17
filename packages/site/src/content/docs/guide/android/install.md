@@ -45,7 +45,9 @@ Android can interrupt farming to save battery. Before relying on it overnight, c
 
 ## Test builds
 
-*LurkLoot Test* from a pull request installs alongside *LurkLoot Alpha*. Keep Alpha installed to preserve your accounts. Stop it before trying the same account in Test. Sign in once in Test and install later Test builds over it. If an earlier test download was labelled *LurkLoot Alpha*, use the release APK to update that installation.
+*LurkLoot Test* from a pull request installs alongside *LurkLoot Alpha*. Keep Alpha installed to preserve your accounts. Stop it before trying the same account in Test. Sign in once in Test. If an earlier test download was labelled *LurkLoot Alpha*, use the release APK to update that installation.
+
+To keep Test accounts and settings, choose a build with the same or a higher version before `-test`. For example, 1.25.0-test.20 cannot replace 1.26.0-test.10, even though its run number is higher. Leave Test installed and wait for a compatible build. Uninstalling deletes its data.
 
 ## Update without signing in again
 
