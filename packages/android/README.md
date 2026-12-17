@@ -103,7 +103,8 @@ to the app. Leaving the app keeps the service running.
   Status refreshes every 15 seconds while Android lets the process run.
 - **Pause all** uses the CLI's account switches. **Resume all** restores
   the accounts paused together, or starts signed-in accounts when no selection
-  is saved. Pausing keeps the service running.
+  is saved. Pausing keeps the service running. A partial result keeps the
+  same action available for retry and shows the remaining account count.
 - **Stop** in the notification ends the service. You can also choose
   **Stop LurkLoot** in the menu and confirm. Reopen the app to start it
   again. Swiping the notification away leaves the service running.

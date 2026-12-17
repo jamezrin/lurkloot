@@ -5,6 +5,24 @@ import org.json.JSONObject;
 
 public final class FarmingStatusTest {
     public static void main(String[] args) throws Exception {
+        ControlPlane plane = new ControlPlane("http://localhost/", "");
+        JSONObject slow = new JSONObject().put("id", "private-id").put("enabled", false);
+        JSONObject fast = new JSONObject().put("id", "fast").put("enabled", true)
+            .put("auth", new JSONObject().put("status", "checking"));
+        JSONArray mixed = new JSONArray().put(slow).put(fast);
+        plane.record("resume-all", new JSONArray().put("private-id"));
+        for (int poll = 0; poll < 480; poll++) {
+            FarmingStatus partial = plane.status(mixed);
+            assert partial.action.equals("resume-all");
+            assert !partial.detail.contains("private-id");
+        }
+        assert plane.actionTimeout() > 60000;
+        slow.put("enabled", true).put("auth", fast.getJSONObject("auth"));
+        assert plane.status(mixed).action.equals("pause-all");
+        plane.record("pause-all", new JSONArray().put("fast"));
+        assert plane.status(mixed).title.equals("Pause incomplete");
+        assert !plane.status(new JSONArray().put(slow)).title.contains("incomplete");
+
         JSONArray accounts = new JSONArray("[{\"placeholder\":true},{\"repeats\":\"twitch\"}]");
         assert FarmingStatus.from(accounts).action.isEmpty();
         JSONObject account = new JSONObject().put("enabled", false);

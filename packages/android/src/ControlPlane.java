@@ -3,6 +3,9 @@ package com.jamezrin.lurkloot;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -10,6 +13,9 @@ import org.json.JSONObject;
 // Never send the per-launch bearer to a system proxy or follow a redirect.
 final class ControlPlane {
     private final String url, token;
+    private final Set<String> failed = new HashSet<>();
+    private String retry = "";
+    private int accountCount;
 
     ControlPlane(String url, String token) {
         this.url = url + "v1/accounts";
@@ -17,9 +23,39 @@ final class ControlPlane {
     }
 
     FarmingStatus read(String action) throws IOException, JSONException {
-        if (!action.isEmpty() && request(action).getJSONArray("failed").length() > 0)
-            return FarmingStatus.message("Some accounts did not change", "Tap to check activity");
-        return FarmingStatus.from(request("").getJSONArray("accounts"));
+        if (!action.isEmpty()) record(action, request(action).getJSONArray("failed"));
+        return status(request("").getJSONArray("accounts"));
+    }
+
+    void record(String action, JSONArray failures) throws JSONException {
+        retry = action;
+        failed.clear();
+        for (int i = 0; i < failures.length(); i++) failed.add(failures.getString(i));
+    }
+
+    FarmingStatus status(JSONArray accounts) throws JSONException {
+        accountCount = accounts.length();
+        // Keep the original direction after partial success. An account can
+        // finish late, be fixed in the UI or disappear between polls.
+        if (!failed.isEmpty()) {
+            boolean resume = retry.equals("resume-all");
+            Set<String> remaining = new HashSet<>();
+            for (int i = 0; i < accountCount; i++) {
+                JSONObject account = accounts.getJSONObject(i);
+                String id = account.getString("id");
+                if (failed.contains(id) && account.getBoolean("enabled") != resume) remaining.add(id);
+            }
+            failed.retainAll(remaining);
+            if (!failed.isEmpty()) return new FarmingStatus(
+                resume ? "Resume incomplete" : "Pause incomplete",
+                "Accounts still pending: " + failed.size() + ". Retry or check Accounts.", retry, -1);
+        }
+        return FarmingStatus.from(accounts);
+    }
+
+    // The local CLI waits up to 30 seconds per account in sequence.
+    int actionTimeout() {
+        return (int) Math.min(Integer.MAX_VALUE, 35000L * (1L + accountCount));
     }
 
     private JSONObject request(String action) throws IOException, JSONException {
@@ -29,7 +65,7 @@ final class ControlPlane {
             connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
             connection.setConnectTimeout(2000);
-            connection.setReadTimeout(action.isEmpty() ? 5000 : 35000);
+            connection.setReadTimeout(action.isEmpty() ? 5000 : actionTimeout());
             connection.setRequestProperty("Authorization", "Bearer " + token);
             if (!action.isEmpty()) {
                 connection.setRequestMethod("POST");
