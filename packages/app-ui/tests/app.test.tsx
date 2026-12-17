@@ -237,12 +237,16 @@ describe("app over the control plane", () => {
     const marker = document.createElement("meta");
     marker.name = "lurkloot-android";
     marker.content = "Stop LurkLoot";
+    marker.dataset.updates = "Check for updates";
     document.head.append(marker);
     try {
       const { container } = await mountApp(fixtureClient());
       expect(
         container.querySelector('[data-android-controls] a[href="/android/stop"]')?.textContent,
       ).toBe("Stop LurkLoot");
+      expect(
+        container.querySelector('[data-android-controls] a[href="/android/updates"]')?.textContent,
+      ).toBe("Check for updates");
       expect(
         container.querySelector('[data-android-controls] a[href="/android/notifications"]'),
       ).not.toBeNull();

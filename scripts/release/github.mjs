@@ -95,7 +95,11 @@ export class GitHubClient {
     const base = uploadUrl.replace(/\{.*$/, "");
     return this.request(`${base}?name=${encodeURIComponent(name)}`, {
       method: "POST",
-      headers: { "content-type": "application/octet-stream" },
+      headers: {
+        "content-type": name.endsWith(".apk")
+          ? "application/vnd.android.package-archive"
+          : "application/octet-stream",
+      },
       body: bytes,
     });
   }

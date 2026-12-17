@@ -1,6 +1,6 @@
 ---
 title: Try Lurkloot on Android
-description: Install the signed test APK, sign in to Twitch and control farming from your phone.
+description: Install and update the signed APK, sign in to Twitch and control farming from your phone.
 sidebar:
   order: 1
 ---
@@ -15,8 +15,8 @@ You'll need Android 10 or later, a 64-bit ARM or x86 device and an up-to-date An
 
 ## Install the signed APK
 
-1. Sign in to GitHub and open the [Android alpha checks](https://github.com/jamezrin/lurkloot/pull/1378/checks).
-2. Open the latest successful *Android test APK* run. In the run summary, follow *Download LurkLoot Alpha* to get `lurkloot.apk`. Skip the unsigned build. Test downloads expire after 14 days.
+1. Open the [latest GitHub release](https://github.com/jamezrin/lurkloot/releases/latest) on your phone.
+2. Under *Assets*, download `lurkloot-android-<version>.apk`. Older releases may have no APK. You don't need a GitHub account for release downloads.
 3. Open the APK on your phone and follow the installation prompts. If Android asks, allow the app you used to open the APK to install it. You can turn that permission back off afterwards.
 4. Open *LurkLoot Alpha* and allow notifications. The notification means the app is running, even before you sign in.
 
@@ -41,4 +41,6 @@ Android can interrupt farming to save battery. Before relying on it overnight, c
 
 ## Update without signing in again
 
-Open a newer signed Alpha APK and choose **Update**. This keeps your accounts and settings. Uninstalling clears them. If you have the original proof of concept, stop it first and sign in once in *LurkLoot Alpha*. The two apps store their data separately.
+When you open the signed Alpha, it checks GitHub for a newer release up to once a day. To check now, open the bottom menu and tap *Check for updates*. Test builds and GitHub prereleases do not trigger an update prompt.
+
+Tap *Download APK* to download the update in your browser, or *Later* to keep farming. Open the downloaded APK and choose **Update**. This keeps your accounts and settings. Uninstalling clears them. If you have the original proof of concept, stop it first and sign in once in *LurkLoot Alpha*. The two apps store their data separately.

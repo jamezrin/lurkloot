@@ -19,9 +19,20 @@ reward credit still need testing. File import and downloads are untested.
   Check file import and downloads on the phone.
 - Review local sign-in protection and notification privacy. Decide whether to
   add Keystore encryption before asking people to use their main accounts.
-- Set up protected production signing, a stable download and an upgrade test
-  between releases. Document the transition from Alpha and replace the guide's
-  temporary PR link. Review the foreground service declaration if targeting Play.
+- Verify an upgrade between published APKs. Keep any future production package
+  and key separate from the Alpha. Review the service declaration if targeting Play.
+
+## Download and update
+
+Open the [latest GitHub release](https://github.com/jamezrin/lurkloot/releases/latest)
+and download `lurkloot-android-<version>.apk`. Releases before Android support
+have no APK. Until the first release, use the test build below.
+
+The signed Alpha checks the latest stable release when brought to the foreground
+at most once a day. Choose **Check for updates** in the menu to check now.
+Choose **Download APK** to open the file in your browser. Open the download and
+choose **Update**. The app never installs packages itself. Local debug builds
+have a different package ID and omit the checker.
 
 ## Download a test build
 
@@ -42,17 +53,19 @@ would delete its local data.
 
 ## Signing for maintainers
 
-The Alpha package is `com.jamezrin.lurkloot.alpha`. The Android workflow run
-number supplies its version code. Preserve the counter if replacing the workflow.
+Released and test APKs share `com.jamezrin.lurkloot.alpha`. Android's version
+code is `major * 1000000 + minor * 1000 + patch`. Test builds add
+`-test.<run number>` to the version name. Builds of the same version share a
+code and can be installed over each other manually.
 The **android-alpha** GitHub environment holds `ANDROID_ALPHA_KEYSTORE`
 (base64 PKCS#12, alias `alpha`) and `ANDROID_ALPHA_PASSWORD`. Keep a secure
 backup of both outside GitHub. Losing this key breaks the update path.
 
-The signing job runs for same-repository pull requests and manual runs on
+The signing job runs for release candidates, same-repository pull requests and manual runs on
 develop or main. It has no checkout and verifies the package, version and
 certificate. Forks build and test without the signing key. The certificate
 SHA-256 is `34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453`.
-The Alpha key is only for testing. Keep production signing separate.
+The Alpha key signs only this Alpha package, including its GitHub releases.
 
 ## Build and install
 

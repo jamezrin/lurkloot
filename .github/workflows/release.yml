@@ -114,7 +114,7 @@ jobs:
 
   # The extension is not rebuilt here. Publication promotes the candidate prerelease in place, so the
   # signed artifacts it already carries are the ones that ship; publish downloads them back. The
-  # CLI executable archives and desktop installers ride along the same way: the candidate
+  # CLI executable archives, Android APK and desktop installers ride along the same way: the candidate
   # published them, SHA256SUMS covers them and assert-assets requires them.
 
   # The CLI image follows the same rule: the approved job retags the verified candidate manifest by
@@ -222,6 +222,10 @@ jobs:
             node scripts/release/cli.mjs strip-updater-assets --assets release-assets --version "$VERSION"
           fi
           (cd release-assets && sha256sum -c SHA256SUMS)
+          # sha256sum -c alone would accept a manifest that omitted the APK.
+          if test -f "release-assets/lurkloot-android-$VERSION.apk"; then
+            (cd release-assets && sha256sum "lurkloot-android-$VERSION.apk" | grep -Fx -f - SHA256SUMS)
+          fi
       - name: Verify the release asset set
         run: node scripts/release/cli.mjs assert-assets --assets release-assets --version "$VERSION"
       # The desktop updater (#1028). Only this approved job holds the signing key, so only the
@@ -278,6 +282,12 @@ jobs:
             echo "## Install the desktop app"
             echo
             echo "The \`lurkloot-desktop-*\` files install the desktop app on Windows, macOS and Linux. They are not signed yet, so the first launch needs one extra step. See [Install the desktop app](https://lurkloot.jamezrin.com/guide/desktop/install)."
+            if test -f "release-assets/lurkloot-android-$VERSION.apk"; then
+              echo
+              echo "## Android Alpha"
+              echo
+              echo "[Download the signed APK](https://github.com/jamezrin/lurkloot/releases/download/v$VERSION/lurkloot-android-$VERSION.apk) for Android 10+. [Installation and updates](https://lurkloot.jamezrin.com/guide/android/install)."
+            fi
           } >> notes.md
           # Promotion strips the candidate marker, so a recovery checkout of the merged
           # SHA cannot satisfy promote-release's ownership check. Skip when already stable.

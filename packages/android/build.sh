@@ -19,8 +19,9 @@ fetch build/node-24.20.0-0-license https://raw.githubusercontent.com/digidem/nod
 # Host-side JVM tests only. Android provides org.json on the device.
 fetch build/json.jar https://repo.maven.apache.org/maven2/org/json/json/20250517/json-20250517.jar 3ea61b2a06e31edf1c91134fe9106b0ebb16628be169f3db75bc7a2b06b45796
 mkdir -p build/tests
-javac --release 17 -cp build/json.jar -d build/tests src/FarmingStatus.java src/ControlPlane.java tests/*.java
+javac --release 17 -cp build/json.jar -d build/tests src/FarmingStatus.java src/ControlPlane.java src/AndroidRelease.java tests/*.java
 java -ea -cp build/tests:build/json.jar com.jamezrin.lurkloot.FarmingStatusTest
+java -ea -cp build/tests:build/json.jar com.jamezrin.lurkloot.AndroidReleaseTest
 rm -rf build/libnode
 unzip -qo build/node-24.20.0-0.zip -d build/libnode
 rm -rf build/{assets,classes,lib,generated}
@@ -50,12 +51,16 @@ done
 # package stays independently installable and never needs the alpha key.
 link_args=()
 label=LurkLoot
-if [[ -n "${ANDROID_ALPHA_VERSION_CODE:-}" ]]; then
-  [[ "$ANDROID_ALPHA_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]] || exit 1
+if [[ "${ANDROID_ALPHA:-}" == true ]]; then
+  version=$(node -p "require('../../package.json').version")
+  code=$(java -cp build/tests:build/json.jar com.jamezrin.lurkloot.VersionCode "$version")
+  if [[ -n "${ANDROID_TEST_RUN:-}" ]]; then
+    [[ "$ANDROID_TEST_RUN" =~ ^[1-9][0-9]*$ ]] || exit 1
+    version="$version-test.$ANDROID_TEST_RUN"
+  fi
   label="LurkLoot Alpha"
   link_args=(--rename-manifest-package com.jamezrin.lurkloot.alpha
-    --replace-version --version-code "$ANDROID_ALPHA_VERSION_CODE"
-    --version-name "0.3-alpha.$ANDROID_ALPHA_VERSION_CODE")
+    --replace-version --version-code "$code" --version-name "$version")
 fi
 cp -r res build/generated/res
 mkdir -p build/generated/res/values
@@ -74,9 +79,9 @@ bash check-pages.sh build/aligned.apk
 grep -Fq 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE' build/manifest.txt
 grep -Fq 'android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE' build/manifest.txt
 grep -Eq 'android:foregroundServiceType.*=0x40000000$' build/manifest.txt
-if [[ -n "${ANDROID_ALPHA_VERSION_CODE:-}" ]]; then
+if [[ "${ANDROID_ALPHA:-}" == true ]]; then
   "$tools/aapt2" dump badging build/aligned.apk > build/badging.txt
-  grep -F "package: name='com.jamezrin.lurkloot.alpha' versionCode='$ANDROID_ALPHA_VERSION_CODE'" build/badging.txt
+  grep -F "package: name='com.jamezrin.lurkloot.alpha' versionCode='$code' versionName='$version'" build/badging.txt
   grep -F "launchable-activity: name='com.jamezrin.lurkloot.MainActivity'" build/badging.txt
   exit 0
 fi

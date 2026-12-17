@@ -71,8 +71,9 @@ test("routes Android testers through the alpha guide instead of an expiring APK"
   const install = await page("guide/android/install/index.html");
   assert.match(install, /Twitch/);
   assert.match(install, /Link with a TV code/);
+  assert.match(install, /Check for updates/);
   assert.ok(
-    anchorsIn(install).some(({ href }) => href === `${EXTERNAL_URLS.github}/pull/1378/checks`),
+    anchorsIn(install).some(({ href }) => href === `${EXTERNAL_URLS.github}/releases/latest`),
   );
   assert.doesNotMatch(install, /\/actions\/runs\/\d+\/artifacts\//);
 });

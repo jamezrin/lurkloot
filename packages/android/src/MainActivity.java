@@ -14,6 +14,7 @@ import java.io.*;
 
 public final class MainActivity extends Activity {
     private WebView web;
+    private UpdateChecker updates;
     private TextView status;
     private Button retry;
     private LinearLayout loading;
@@ -57,6 +58,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // A debug install has a separate package and cannot update in place.
+        if ("com.jamezrin.lurkloot.alpha".equals(getPackageName())) updates = new UpdateChecker(this);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -92,6 +95,16 @@ public final class MainActivity extends Activity {
         // A foreground service can be refused during a cold launch before
         // Android has actually made this activity visible.
         layout.post(this::connect);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (updates != null) updates.onStart();
+    }
+
+    @Override protected void onStop() {
+        if (updates != null) updates.onStop();
+        super.onStop();
     }
 
     private void connect() {
@@ -140,10 +153,13 @@ public final class MainActivity extends Activity {
                 Uri target = request.getUrl();
                 // Only an explicit tap in our page may open native controls.
                 String address = target.toString();
-                if (address.equals(url + "android/stop") || address.equals(url + "android/notifications")) {
+                if (address.equals(url + "android/stop") || address.equals(url + "android/notifications")
+                        || address.equals(url + "android/updates")) {
                     if (request.isForMainFrame() && request.hasGesture() && url.equals(view.getUrl())) {
                         if (address.endsWith("/stop")) confirmStop();
-                        else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        else if (address.endsWith("/updates")) {
+                            if (updates != null) updates.check(true);
+                        } else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
                     }
                     return true;
@@ -163,7 +179,8 @@ public final class MainActivity extends Activity {
         // and no credential in browser history or the server's request logs.
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(getAssets().open("app/index.html")))) {
             String html = String.join("\n", reader.lines().toArray(String[]::new));
-            String init = "<meta name=\"lurkloot-android\" content=\"Stop LurkLoot\">"
+            String init = "<meta name=\"lurkloot-android\" content=\"Stop LurkLoot\""
+                + (updates == null ? "" : " data-updates=\"Check for updates\"") + ">"
                 + "<script>sessionStorage.setItem('lurkloot.app.serveToken','" + token
                 + "');document.currentScript.remove()</script>"
                 + "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; "

@@ -32,7 +32,7 @@ empty entry. That intentionally permits build-only releases, but produces an emp
 2. Apply exactly one of `release/patch`, `release/minor`, or `release/major`. The label validates the
    version and builds a candidate. It does not modify the pull request it is applied to.
 3. Candidate automation verifies the labelled head, publishes the signed extension artifacts and the
-   standalone CLI archives and the unsigned desktop installers as the mutable `vX.Y.Z` GitHub **prerelease**, pushes GHCR `vX.Y.Z-rc` and `latest-rc`, and deploys the site to
+   standalone CLI archives, signed Android Alpha APK and unsigned desktop installers as the mutable `vX.Y.Z` GitHub **prerelease**, pushes GHCR `vX.Y.Z-rc` and `latest-rc`, and deploys the site to
    `next.lurkloot.pages.dev`.
 4. Review and merge that pull request normally, with a **merge commit**.
 5. Prepare release then cuts `release/X.Y.Z` from the resulting merge commit on `main`, commits the
@@ -146,7 +146,7 @@ Stable publication operates on the exact merged commit and is idempotent:
 - `vX.Y.Z` is created once and is never moved.
 - The signed CRX, Chrome ZIP, Firefox ZIP, Firefox source ZIP, the five standalone CLI archives
   (`lurkloot-cli-X.Y.Z-<target>`, see below), the eight desktop installers
-  (`lurkloot-desktop-X.Y.Z-<target>…`, see below), and checksums are uploaded to the stable GitHub
+  (`lurkloot-desktop-X.Y.Z-<target>…`, see below), the signed Android Alpha APK and checksums are uploaded to the stable GitHub
   release.
 - The GHCR `vX.Y.Z-rc` manifest built during candidacy is promoted by digest: the approved
   production job retags that exact manifest as `vX.Y.Z`, `vX.Y`, `vX`, `latest` and `main`, so the published
@@ -156,7 +156,7 @@ Stable publication operates on the exact merged commit and is idempotent:
   OCI archives from the merged commit. A rebuild is not bit-identical, so when `vX.Y.Z` is already
   published the published digest stays authoritative and only the moving aliases are re-pointed.
 - Build provenance is attested during candidacy, for the signed extension assets, the CLI archives,
-  the desktop installers and the CLI image digest, and stable publication ships those same bytes. Verify a downloaded asset with
+  the Android APK, desktop installers and CLI image digest, and stable publication ships those same bytes. Verify a downloaded asset with
   `gh attestation verify <file> --repo jamezrin/lurkloot`, and the image with
   `gh attestation verify oci://ghcr.io/jamezrin/lurkloot-cli:vX.Y.Z --repo jamezrin/lurkloot`.
 - Chrome Web Store receives the Chrome ZIP with `DEFAULT_PUBLISH`; Google publishes it automatically
@@ -215,6 +215,30 @@ CLI archives. If it expects any, missing archives still fail publication.
 The same workflow runs on pull requests that touch `packages/cli`, `packages/core`,
 `packages/shared`, `packages/locales`, `packages/app-ui`, `packages/ui`, the lockfile, the
 asset list or the workflow itself, so a change that breaks one target shows up before release.
+
+### Android Alpha
+
+The candidate calls `build-android.yml` at the candidate SHA with the release
+version. A separate signing job without a checkout checks the package ID,
+version name and code, signs the aligned APK and pins the certificate. Keep
+the `android-alpha` environment available to `main` for the release controllers,
+`develop` for manual testing and `refs/pull/*/merge` for first-party test builds.
+See [Android signing](packages/android/README.md#signing-for-maintainers) for
+the certificate and backup requirements. The key must stay the same for
+in-place updates from signed Alpha builds.
+
+The reviewed asset is `lurkloot-android-X.Y.Z.apk`. Both release stages require
+it and the stable job verifies its checksum before promoting it unchanged.
+Test APKs from pull requests stay separate from the reviewed artifacts.
+The first promotion introducing this workflow may run the previous controller
+on the base branch. Before merging the generated release PR, confirm its
+prerelease includes the signed APK and matching checksum. If it does not,
+refresh the release branch candidate from the updated base by reopening that PR.
+
+The app checks stable releases only. Test a new candidate manually over an
+older signed Alpha and confirm the account list and settings survive. The
+automatic checker offers only higher version codes. The minor and patch
+components must each fit in three decimal digits.
 
 ### Desktop installers
 
@@ -345,10 +369,11 @@ any remote update.
 
 ## Environments and credentials
 
-There are exactly two environments:
+The release workflows use these environments.
 
 | Environment | Approval | Credentials and purpose |
 | --- | --- | --- |
+| `android-alpha` | none | `ANDROID_ALPHA_KEYSTORE` and `ANDROID_ALPHA_PASSWORD` for the signed Android Alpha |
 | `preview` | none | `CRX_PRIVATE_KEY`; candidate signing, candidate GHCR, preview site |
 | `production` | `jamezrin` | CWS, AMO and sync App credentials; stable publication and the `develop` synchronization, approved separately |
 

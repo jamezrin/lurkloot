@@ -1,6 +1,6 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, Power, UserRound, X } from "lucide-react";
+import { Bell, Download, Power, UserRound, X } from "lucide-react";
 import {
   accountEntry,
   openHttpsLink,
@@ -289,9 +289,9 @@ export function App({
     return () => query.removeEventListener?.("change", update);
   }, []);
 
-  const androidStop = document.querySelector<HTMLMetaElement>(
-    'meta[name="lurkloot-android"]',
-  )?.content;
+  const android = document.querySelector<HTMLMetaElement>('meta[name="lurkloot-android"]');
+  const androidStop = android?.content;
+  const androidUpdates = android?.dataset.updates;
   const windowFrame = useMemo<PopupWindowFrame>(
     () => ({
       hostViews: [
@@ -348,6 +348,12 @@ export function App({
             <Bell size={18} />
             <span>{t("settingsGroupNotifications")}</span>
           </a>
+          {androidUpdates ? (
+            <a href="/android/updates" aria-label={androidUpdates}>
+              <Download size={18} />
+              <span>{androidUpdates}</span>
+            </a>
+          ) : null}
           <a href="/android/stop" aria-label={androidStop}>
             <Power size={18} />
             <span>{androidStop}</span>
@@ -377,6 +383,7 @@ export function App({
       client,
       drawer,
       androidStop,
+      androidUpdates,
       t,
       initialSidebar,
       onAskedShown,

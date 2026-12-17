@@ -38,6 +38,30 @@ function recordingFetch(routes) {
   return { calls, fetchImpl };
 }
 
+test("uploads the signed Android bytes with the APK media type", async () => {
+  const routes = recordingFetch({
+    "POST /repos/jamezrin/lurkloot/releases/12/assets": response(201, {}),
+  });
+  const client = new GitHubClient({
+    repository: "jamezrin/lurkloot",
+    token: "token",
+    fetchImpl: routes.fetchImpl,
+  });
+  const bytes = Buffer.from("signed APK");
+  await client.uploadAsset(
+    "https://uploads.github.com/repos/jamezrin/lurkloot/releases/12/assets",
+    {
+      name: "lurkloot-android-1.6.0.apk",
+      bytes,
+    },
+  );
+  assert.equal(
+    routes.calls[0].init.headers["content-type"],
+    "application/vnd.android.package-archive",
+  );
+  assert.equal(routes.calls[0].init.body, bytes);
+});
+
 test("creates a missing owned candidate prerelease", async () => {
   const routes = recordingFetch({
     "GET /repos/jamezrin/lurkloot/git/ref/tags/v1.6.0": response(404, { message: "Not Found" }),

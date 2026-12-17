@@ -1457,7 +1457,7 @@ service reads it. A ResultReceiver hands the endpoint to the activity. The
 packaged index initializes sessionStorage before the UI starts. External HTTPS
 navigation goes to the system browser. The Android shell marks its packaged
 index so the menu can offer notification settings and a stop confirmation.
-The WebView intercepts only the two exact local control links after a main-frame
+The WebView intercepts only the exact stop, notification and update links after a main-frame
 user gesture on the local page. No JavaScript bridge is exposed.
 The service sends a Binder lifetime token before startup. The activity watches
 for process death and offers Retry without automatically restarting the service.
@@ -1476,6 +1476,13 @@ The signed Alpha has a separate application ID from local debug builds.
 CI builds without a key, then a separate runner signs the aligned APK with
 the android-alpha environment key. The workflow checks the version code
 and signing certificate before uploading the installable artifact.
+The candidate includes the versioned signed APK in provenance and SHA256SUMS.
+Release promotes those bytes. The Alpha activity checks the public GitHub
+latest release on foreground entry at most daily and on demand. Only an
+uploaded APK matching the canonical repository, stable tag and filename with a
+higher version code is offered. A user tap opens the browser and Android owns
+installation and signature enforcement. Neither the engine nor the WebView
+receives update metadata. AndroidReleaseTest covers version ordering and asset selection.
 
 The ongoing notification reads the CLI's authenticated account list every
 15 seconds on a single worker. Only changed status is posted. Timed progress
