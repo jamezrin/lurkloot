@@ -13,6 +13,8 @@ import android.widget.*;
 import java.io.*;
 
 public final class MainActivity extends Activity {
+    private static final int IMPORT_JSON = 2;
+    private ValueCallback<Uri[]> pendingImport;
     private WebView web;
     private UpdateChecker updates;
     private TextView status;
@@ -122,6 +124,7 @@ public final class MainActivity extends Activity {
         disconnect();
         loading.setVisibility(View.VISIBLE);
         web.setVisibility(View.GONE);
+        finishImport(null);
         web.loadUrl("about:blank");
         status.setText(limited
             ? "Android limited background farming. Retry with LurkLoot open."
@@ -148,6 +151,22 @@ public final class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (!url.equals(view.getUrl()) || pendingImport != null
+                        || params.getMode() != FileChooserParams.MODE_OPEN) return false;
+                pendingImport = callback;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), IMPORT_JSON);
+                } catch (ActivityNotFoundException unavailable) {
+                    finishImport(null);
+                    Toast.makeText(MainActivity.this, "No document picker available", Toast.LENGTH_LONG).show();
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri target = request.getUrl();
@@ -192,7 +211,21 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void finishImport(Uri uri) {
+        ValueCallback<Uri[]> callback = pendingImport;
+        pendingImport = null;
+        if (callback != null) callback.onReceiveValue(uri == null ? null : new Uri[]{uri});
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != IMPORT_JSON) return;
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        finishImport(uri != null && "content".equals(uri.getScheme()) ? uri : null);
+    }
+
     @Override protected void onDestroy() {
+        finishImport(null);
         disconnect();
         web.destroy();
         super.onDestroy();

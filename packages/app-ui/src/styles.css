@@ -76,6 +76,10 @@ main.phone-frame {
 }
 
 @media (max-width: 600px) {
+  body {
+    min-width: 0;
+  }
+
   /* The Queue popover is portalled outside the phone frame. Give the
      matrix the full width and let the existing popup scroll vertically. */
   [data-reward-filter-fields] {

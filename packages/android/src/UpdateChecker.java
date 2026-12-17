@@ -50,6 +50,8 @@ final class UpdateChecker {
         }
         if (checking) return;
         checking = true;
+        // Reserve today's lookup before rotation or backgrounding can detach the UI.
+        preferences.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
         new Thread(() -> {
             try {
                 AndroidRelease next = AndroidRelease.latest(installed.getLongVersionCode());
@@ -65,7 +67,6 @@ final class UpdateChecker {
         boolean requested = manual;
         manual = false;
         if (!visible || activity.isFinishing() || activity.isDestroyed()) return;
-        preferences.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
         if (failed) {
             if (requested) message("Could not check GitHub for updates. Try again later.");
         } else if (release == null) {

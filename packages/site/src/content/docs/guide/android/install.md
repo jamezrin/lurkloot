@@ -24,6 +24,8 @@ You'll need Android 10 or later, a 64-bit ARM or x86 device and an up-to-date An
 
 Stop any other copy of Lurkloot farming the same account. Choose **Sign in to Twitch** and follow the browser prompts. Paste the full redirect address only into Lurkloot, then clear your clipboard. That address contains your sign-in.
 
+If you already exported your sign-in from the extension, use **Import from the extension** and tap **Choose file**. Select the JSON file in Android’s document picker. Delete the file after importing it.
+
 Use **Queue** to see what's farming and **Games** to choose priorities. The last button in the bottom bar opens your accounts and **Activity**. Tap the same button again to close the menu, or switch tabs directly.
 
 ### Try Kick
@@ -35,7 +37,9 @@ Use **Queue** to see what's farming and **Games** to choose priorities. The last
 
 ## Leave the phone locked
 
-Expand the notification to see the active channel and progress. Use *Pause all* and *Resume all* for a break. Swiping the notification away leaves the app running. To end the session, tap *Stop* in the notification or *Stop LurkLoot* in the menu. Reopen the app to start again.
+Expand the notification to see the active channel and progress. Use *Pause all* and *Resume all* for a break. If only some accounts change, the notification shows how many are still pending. Tap the same action to retry or check individual accounts in the app.
+
+Swiping the notification away leaves the app running. To end the session, tap *Stop* in the notification or *Stop LurkLoot* in the menu. Reopen the app to start again.
 
 Android can interrupt farming to save battery. Before relying on it overnight, compare your [Twitch inventory](https://www.twitch.tv/drops/inventory) before and after half an hour with the phone locked and unplugged. If progress stalls, reopen the app, tap *Retry* if offered and check **Activity**. After restarting your phone, open the app again.
 

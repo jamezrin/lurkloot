@@ -224,6 +224,12 @@ describe("app over the control plane", () => {
     const backdrop = () => container.querySelector("[data-sidebar-backdrop]");
     await click(toggle());
     expect(backdrop()).not.toBeNull();
+    expect(container.querySelector("#window-sidebar")?.contains(document.activeElement)).toBe(true);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(document.activeElement).toBe(toggle());
+    await click(toggle());
     expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
     expect(toggle()?.getAttribute("aria-label")).toBe(text("appDismiss"));
     expect(toggle()?.closest("[inert]")).toBeNull();
@@ -238,11 +244,13 @@ describe("app over the control plane", () => {
     ).toBe("queue");
     await click(toggle());
     await click(backdrop());
+    expect(document.activeElement).toBe(toggle());
     expect(backdrop()).toBeNull();
     await click(toggle());
     await click(container.querySelector('#window-sidebar button[data-view="settings"]'));
     expect(container.querySelector("#window-sidebar")).toBeNull();
     expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle());
     expect(backdrop()).toBeNull();
   });
 

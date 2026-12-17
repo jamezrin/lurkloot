@@ -1458,7 +1458,9 @@ packaged index initializes sessionStorage before the UI starts. External HTTPS
 navigation goes to the system browser. The Android shell marks its packaged
 index so the menu can offer notification settings and a stop confirmation.
 The WebView intercepts only the exact stop, notification and update links after a main-frame
-user gesture on the local page. No JavaScript bridge is exposed.
+user gesture on the local page. The packaged page can request one JSON document
+through the system picker. Only the returned content URI reaches its pending
+file input, without persistent storage permission. No JavaScript bridge is exposed.
 The service sends a Binder lifetime token before startup. The activity watches
 for process death and offers Retry without automatically restarting the service.
 The Android build checks ZIP alignment and all packaged ELF LOAD segments for
@@ -1482,13 +1484,18 @@ latest release on foreground entry at most daily and on demand. Only an
 uploaded APK matching the canonical repository, stable tag and filename with a
 higher version code is offered. A user tap opens the browser and Android owns
 installation and signature enforcement. Neither the engine nor the WebView
-receives update metadata. AndroidReleaseTest covers version ordering and asset selection.
+receives update metadata. The checker records the lookup when it starts,
+so backgrounding the activity cannot reset the daily limit. AndroidReleaseTest covers version ordering and asset selection.
 
 The ongoing notification reads the CLI's authenticated account list every
 15 seconds on a single worker. Only changed status is posted. Timed progress
 comes from the active campaign and reward in the existing snapshot. No extra
 platform calls are made. Pause and resume use the same account-wide routes as
-the web app. A newer action invalidates pending status results. The service
+the web app. The command timeout scales with the last account count because
+the CLI switches accounts sequentially. The notification worker keeps failed
+IDs in memory and offers the same action until those accounts reach the target
+state or leave the list. Only the count is displayed. A newer action invalidates
+pending status results. The service
 stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.

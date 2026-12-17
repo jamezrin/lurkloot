@@ -147,6 +147,21 @@ export function WindowFrame({
   );
   const collapsed = drawer ? !open : savedCollapsed;
   const close = () => setOpen(false);
+  useLayoutEffect(() => {
+    if (!drawer || !open) return;
+    const sidebar = document.getElementById("window-sidebar");
+    const trigger = sidebar?.closest("main")?.querySelector<HTMLElement>("[data-phone-menu]");
+    sidebar?.querySelector<HTMLElement>("button:not([disabled]), a[href]")?.focus();
+    return () => {
+      // A direct tap on another bottom tab already has a focus destination.
+      if (
+        sidebar?.contains(document.activeElement)
+        || document.activeElement === document.body
+        || document.activeElement?.hasAttribute("data-sidebar-backdrop")
+      )
+        trigger?.focus();
+    };
+  }, [drawer, open]);
   useEffect(() => {
     if (!drawer || !open) return;
     const escape = (event: KeyboardEvent) => {
