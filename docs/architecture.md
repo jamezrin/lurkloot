@@ -3534,12 +3534,14 @@ it when the result differs from the uploaded add-on. The rules that keep the reb
 ## Release credential boundaries
 
 Only the trusted checkout selects the package manager and dependencies for the CRX signer.
+The trusted base must pin pnpm in `package.json` before candidate signing is enabled.
 The signing job reads the key from `preview`. Web Store publication reads its service
 account from `production`. Reusable workflows never forward either key.
 
 After publication, `verify-sync` merges the two branch tips locally and runs `pnpm verify`
 without the synchronization App token. A fresh, production-approved runner reconstructs
 the merge using the workflow commit's tooling. It compares both tips and the Git tree ID
-with the verified values before pushing. Merge timestamps may differ. The push runner
+with the verified values before pushing. A no-op sync also checks both branch tips.
+Merge timestamps may differ. The push runner
 never installs dependencies or runs scripts from the merged tree. See
 [release recovery](../RELEASING.md#recovery) if either branch advances.

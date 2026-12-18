@@ -84,12 +84,10 @@ export async function syncBranches({
   );
 
   if (await isAncestor(cwd, main, develop)) {
-    assertSyncIdentity(expectedIdentity, "already-contained");
-    return {
-      mode: "already-contained",
-      identity: "already-contained",
-      sha: (await git(cwd, "rev-parse", develop)).stdout.trim(),
-    };
+    const [mainSha, sha] = (await git(cwd, "rev-parse", main, develop)).stdout.trim().split("\n");
+    const identity = `already-contained:${mainSha}:${sha}`;
+    assertSyncIdentity(expectedIdentity, identity);
+    return { mode: "already-contained", identity, sha };
   }
 
   // Switching branches aborts on modified tracked files, and the publish job that calls this has

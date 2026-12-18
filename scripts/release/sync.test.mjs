@@ -246,7 +246,26 @@ test("candidate lookup does not persist the GitHub token in Docker credentials",
 test("an already-contained sync rejects stale identities and accepts its own", async () => {
   const { seed: cwd } = await fixture();
   const { identity } = await syncBranches({ cwd, verifyOnly: true });
-  assert.equal(identity, "already-contained");
+  const tip = (await git(cwd, "rev-parse", "origin/develop")).stdout.trim();
+  assert.equal(identity, `already-contained:${tip}:${tip}`);
   await assert.rejects(syncBranches({ cwd, expectedIdentity: "stale" }), /sync inputs changed/);
   assert.equal((await syncBranches({ cwd, expectedIdentity: identity })).mode, "already-contained");
+});
+
+test("an already-contained sync detects movement of either branch without a push", async () => {
+  const { seed: cwd } = await fixture();
+  const before = await syncBranches({ cwd, verifyOnly: true });
+  await git(cwd, "commit", "--allow-empty", "-m", "advance develop");
+  await git(cwd, "push", "origin", "develop");
+  await assert.rejects(
+    syncBranches({ cwd, expectedIdentity: before.identity }),
+    /sync inputs changed/,
+  );
+  const after = await syncBranches({ cwd, verifyOnly: true });
+  assert.equal(after.mode, "already-contained");
+  await git(cwd, "push", "origin", "develop:main");
+  await assert.rejects(
+    syncBranches({ cwd, expectedIdentity: after.identity }),
+    /sync inputs changed/,
+  );
 });
