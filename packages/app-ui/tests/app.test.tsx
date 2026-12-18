@@ -206,6 +206,26 @@ async function openAllAccountsSettings(container: Element) {
 }
 
 describe("app over the control plane", () => {
+  it("keeps the drawer closed after leaving and returning to phone width", async () => {
+    const phone = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal("matchMedia", (query: string) =>
+      query === "(max-width: 600px)" ? phone : Object.assign(new EventTarget(), { matches: false }),
+    );
+    const { container } = await mountApp(fixtureClient());
+    await click(container.querySelector("[data-phone-menu]"));
+    expect(container.querySelector("[data-phone-drawer]")).not.toBeNull();
+    for (const matches of [false, true]) {
+      await act(async () => {
+        phone.matches = matches;
+        phone.dispatchEvent(new Event("change"));
+      });
+      expect(container.querySelector("[data-phone-drawer]")).toBeNull();
+    }
+    expect(container.querySelector("[data-phone-menu]")?.getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
   it("uses a temporary phone drawer that closes on navigation or backdrop tap", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 600px)",

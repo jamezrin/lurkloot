@@ -10,6 +10,7 @@ import { FrameContent, type FrameProps, FrameRoot } from "./frame";
 import { cn } from "./primitives";
 import type { PopupHostSettingsGroup } from "./hostSettings";
 import { PhoneNavigation, type PopupHostView, WorkspaceRail } from "./shell";
+import { TooltipScope } from "./tooltip";
 import { StatusStrip } from "./statusStrip";
 import { useSidebarCollapsed, WindowHeader } from "./windowShell";
 
@@ -152,6 +153,7 @@ export function WindowFrame({
   const dialog = useRef<HTMLDialogElement>(null);
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
+    if (!drawer && open) setOpen(false);
     if (drawer && open) {
       dialog.current?.showModal();
       dialog.current?.querySelector<HTMLElement>("[data-phone-close]")?.focus();
@@ -223,7 +225,7 @@ export function WindowFrame({
               aria-label={t("appDismiss")}
               onClick={close}
             />
-            {sidebar}
+            <TooltipScope>{sidebar}</TooltipScope>
           </dialog>
         ) : null
       ) : (
