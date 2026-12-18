@@ -205,12 +205,15 @@ const commands = {
     process.stdout.write(`${tags.join(" ")}\n`);
   },
   async "reviewed-candidate"(values) {
-    await emit(await reviewedDigests(githubClient(), values.sha));
+    await emit(await reviewedDigests(githubClient(), values));
   },
   async "promote-release"(values) {
     const { tag, promoted } = await promotePrerelease({
       sha: values.sha,
       manifest: values.manifest,
+      merge: values.merge,
+      digest: values.digest,
+      backup: values.backup,
       client: githubClient(),
       pr: Number(values.pr),
       version: values.version,

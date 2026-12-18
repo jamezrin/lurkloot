@@ -91,13 +91,15 @@ promotion clears the prerelease flag, and every later candidate build against th
 
 Only a generated release PR can supply the candidate for stable promotion.
 Its successful `release candidate / ready` status links to the build run with
-a `#reviewed=` fragment holding the SHA-256 of the attested file manifest
-and the image digest. The read-only verification job checks the candidate's
+a `#reviewed=` fragment holding the SHA-256 of the attested file manifest,
+the image digest and the ID of the image backup artifact. The read-only verification job checks the candidate's
 asset policy. The publisher reads its changelog as JSON, uses trusted tooling
 and checks the staged files against the attestation job's digest before upload.
 
-Release reads that status from the merge commit's second parent, even on a
-manual recovery. The tag must still point to that head and the prerelease
+Until promotion, Release reads that status from the merge commit's second parent.
+Immediately before promotion it saves both digests and the backup ID in a separate
+`release / verified assets` status on the merge commit. Once stable, a fresh dispatch
+reads only that record, even if a candidate rerun has since failed. The tag must still point to that head and the prerelease
 marker must identify the merged PR. Release verifies the downloaded files and
 checks GitHub's asset digests again before promotion. A different preview or
 a replaced manifest stops promotion. Investigate the mismatch and restore the
@@ -163,8 +165,13 @@ Stable publication operates on the exact merged commit and is idempotent:
   production job retags that exact manifest as `vX.Y.Z`, `vX.Y`, `vX`, `latest` and `main`, so the published
   image is the one the required checks passed against. Nothing is rebuilt on the normal path, and an
   existing `vX.Y.Z` digest is never replaced.
-- Keep the reviewed image digest available through promotion. Only recovery of releases
-  predating the recorded digests can fall back to rebuilding OCI archives.
+- Generated candidates archive all image platforms for 90 days in GitHub Actions.
+  Release checks availability by digest before promoting GitHub. If missing, it
+  restores the recorded artifact with digest preservation under a recovery tag and
+  checks the reviewed digest again before publishing. If both copies are gone, stop.
+  Before promotion, refresh the generated candidate and review it again. After
+  promotion, restore the exact image from an independent backup before retrying.
+  Only releases predating the recorded digests can rebuild OCI archives.
 - Candidate publication waits for successful build attestations for the signed extension assets,
   CLI image digest and each included CLI archive, Android APK and desktop installer.
   Stable publication ships those same bytes. Verify a downloaded asset with

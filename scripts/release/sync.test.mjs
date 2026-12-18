@@ -225,3 +225,25 @@ test("stable publication takes the reviewed head from the merge and verifies the
   assert.match(yaml, /\$REVIEWED_MANIFEST  release-assets\/SHA256SUMS[\s\S]*cmp - SHA256SUMS/);
   assert.match(yaml, /--sha "\$\(git rev-parse HEAD\^2\)" --manifest "\$REVIEWED_MANIFEST"/);
 });
+
+test("the approved publisher can restore the recorded image before making GitHub stable", async () => {
+  const workflow = (name) =>
+    readFile(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), "utf8");
+  const candidate = await workflow("build-release-candidate");
+  assert.match(
+    candidate,
+    /skopeo copy --all --preserve-digests "docker:\/\/\$IMAGE@\$DIGEST" dir:image-backup/,
+  );
+  assert.match(candidate, /backup: \$\{\{ steps.backup.outputs.artifact-id \}\}/);
+  assert.match(candidate, /#reviewed=\$MANIFEST,\$\{IMAGE#sha256:\},\$BACKUP/);
+  const release = await workflow("release");
+  const beforePromotion = release.split("node scripts/release/cli.mjs promote-release")[0];
+  assert.match(
+    beforePromotion,
+    /actions\/artifacts\/\$IMAGE_BACKUP\/zip[\s\S]*image-backup\/manifest.json" \| sha256sum -c -[\s\S]*skopeo copy --all --preserve-digests dir:image-backup[\s\S]*inspect "\$IMAGE@\$CANDIDATE_DIGEST"/,
+  );
+  assert.match(
+    beforePromotion,
+    /--merge "\$\(git rev-parse HEAD\)" --digest "\$CANDIDATE_DIGEST" --backup "\$IMAGE_BACKUP"/,
+  );
+});

@@ -300,6 +300,10 @@ const files = expectedReleaseAssets("1.6.0")
   .sort();
 const reviewed = {
   sha: "a".repeat(40),
+  merge: "b".repeat(40),
+  digest: `sha256:${hash("image")}`,
+  backup: "123",
+  version: "1.6.0",
   manifest: hash(files.map((name) => `${hash(name)}  ${name}\n`).join("")),
 };
 const reviewedAssets = [
@@ -313,10 +317,11 @@ test("the latest ready status on the merged head must bind both digests", async 
     context: "release candidate / ready",
     state: "success",
     creator: { login: "github-actions[bot]" },
-    target_url: `https://github.com/jamezrin/lurkloot/actions/runs/42#reviewed=${reviewed.manifest},${image}`,
+    target_url: `https://github.com/jamezrin/lurkloot/actions/runs/42#reviewed=${reviewed.manifest},${image},123`,
   };
   const statuses = [ready];
   const routes = recordingFetch({
+    "GET /repos/jamezrin/lurkloot/releases/tags/v1.6.0": response(200, { prerelease: true }),
     [`GET /repos/jamezrin/lurkloot/commits/${reviewed.sha}/statuses`]: response(200, statuses),
   });
   const client = new GitHubClient({
@@ -324,17 +329,19 @@ test("the latest ready status on the merged head must bind both digests", async 
     token: "t",
     fetchImpl: routes.fetchImpl,
   });
-  assert.deepEqual(await reviewedDigests(client, reviewed.sha), {
+  assert.deepEqual(await reviewedDigests(client, reviewed), {
     manifest: reviewed.manifest,
     digest: `sha256:${image}`,
+    backup: "123",
   });
   for (const change of [
     { state: "pending" },
     { target_url: "https://github.com/" },
+    { target_url: ready.target_url.replace(/,123$/, ",invalid") },
     { creator: { login: "other" } },
   ]) {
     statuses.unshift({ ...ready, ...change });
-    await assert.rejects(reviewedDigests(client, reviewed.sha), /no successful reviewed candidate/);
+    await assert.rejects(reviewedDigests(client, reviewed), /no successful reviewed candidate/);
     statuses.shift();
   }
 });
@@ -366,6 +373,7 @@ test("rejects a moved tag or substituted APK and manifest before promotion", () 
 test("promotes the owned candidate in place without touching its tag", async () => {
   const marker = candidateMarker({ pr: 132, version: "1.6.0", head: "release/1.6.0" });
   const routes = recordingFetch({
+    [`POST /repos/jamezrin/lurkloot/statuses/${reviewed.merge}`]: response(201, {}),
     "GET /repos/jamezrin/lurkloot/git/ref/tags/v1.6.0": response(200, {
       object: { sha: reviewed.sha },
     }),
@@ -390,6 +398,25 @@ test("promotes the owned candidate in place without touching its tag", async () 
     notes: "notes",
   });
   assert.equal(result.promoted, true);
+  assert.deepEqual(
+    routes.calls.slice(-2).map((call) => call.method),
+    ["POST", "PATCH"],
+  );
+  const saved = JSON.parse(routes.calls.at(-2).init.body);
+  const recovery = recordingFetch({
+    "GET /repos/jamezrin/lurkloot/releases/tags/v1.6.0": response(200, { prerelease: false }),
+    [`GET /repos/jamezrin/lurkloot/commits/${reviewed.merge}/statuses`]: response(200, [
+      { ...saved, creator: { login: "github-actions[bot]" } },
+    ]),
+  });
+  const stable = new GitHubClient({
+    repository: "jamezrin/lurkloot",
+    token: "t",
+    fetchImpl: recovery.fetchImpl,
+  });
+  // No candidate head status is available after its failed rerun.
+  const { manifest, digest, backup } = reviewed;
+  assert.deepEqual(await reviewedDigests(stable, reviewed), { manifest, digest, backup });
   const patch = JSON.parse(routes.calls.find(({ method }) => method === "PATCH").init.body);
   assert.equal(patch.prerelease, false);
   assert.equal(patch.make_latest, "true");
@@ -543,6 +570,7 @@ test("the candidate and the promoted release carry the same title", async () => 
   const created = JSON.parse(create.calls.find(({ method }) => method === "POST").init.body);
 
   const promote = recordingFetch({
+    [`POST /repos/jamezrin/lurkloot/statuses/${reviewed.merge}`]: response(201, {}),
     "GET /repos/jamezrin/lurkloot/git/ref/tags/v1.6.0": response(200, {
       object: { sha: reviewed.sha },
     }),
@@ -604,6 +632,7 @@ test("the generated release pull request may take over its source pull request's
 test("the generated release pull request cannot promote its source pull request's candidate", async () => {
   const marker = candidateMarker({ pr: 156, version: "1.6.0", head: "release/1.6.0" });
   const routes = recordingFetch({
+    [`POST /repos/jamezrin/lurkloot/statuses/${reviewed.merge}`]: response(201, {}),
     "GET /repos/jamezrin/lurkloot/git/ref/tags/v1.6.0": response(200, {
       object: { sha: reviewed.sha },
     }),

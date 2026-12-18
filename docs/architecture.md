@@ -1492,7 +1492,10 @@ includes the signed APK when the trusted asset list requires it. SHA256SUMS
 covers the same candidate assets. The read-only verification job runs the
 candidate's asset assertion. The publisher uses trusted code and compares
 the staged manifest with the attestation runner's digest. The generated PR's
-ready status records that digest and the OCI digest on its head. Release
+ready status records that digest, the OCI digest and a backup artifact ID on its head.
+The approved publisher checks image availability and restores only digest-preserving
+copies. It records the verified identity on the merge commit before promotion. Stable
+recovery reads that record independently of later candidate runs. Release
 uses the merge's second parent to verify the tag, PR ownership, downloaded
 manifest and remote asset digests before promoting those bytes. The Alpha activity checks the public GitHub
 latest release on foreground entry at most daily and on demand. Only an
@@ -1520,7 +1523,8 @@ client against the packaged CLI.
 On phone-sized screens the app UI reserves the bottom bar for four destinations.
 The status header opens a full-height drawer from the left (right in RTL).
 A native modal dialog keeps background controls and app notices inert. The account
-menu portals into the dialog so it remains keyboard accessible.
+menu and the drawer’s tooltip scope portal into the dialog. Leaving phone width
+closes the drawer before returning to the desktop sidebar.
 It leaves the desktop sidebar preference untouched. App UI styles also stack
 the Queue reward filters on narrow screens, using the same reward grid and
 handlers as Settings. The extension does not opt in.

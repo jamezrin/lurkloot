@@ -1,4 +1,4 @@
-import { assertReviewedCandidate } from "./reviewed.mjs";
+import { assertReviewedCandidate, recordPromotion } from "./reviewed.mjs";
 import { candidateMarker, candidateTag, parseCandidateMarker } from "./pipeline.mjs";
 import { candidateStatusContext, requiredMainStatusContexts } from "./checks.mjs";
 
@@ -229,7 +229,17 @@ export async function prereleaseTags({ client }) {
 // Promotion is the terminal transition for a candidate: the same release object and the same tag
 // become the stable release. It is deliberately not creatable from nothing — a version with no
 // candidate has no reviewed artifacts to publish.
-export async function promotePrerelease({ client, pr, version, notes, sha, manifest }) {
+export async function promotePrerelease({
+  client,
+  pr,
+  version,
+  notes,
+  sha,
+  manifest,
+  merge,
+  digest,
+  backup,
+}) {
   const tag = candidateTag(version);
   const release = await client.releaseByTag(tag);
   if (!release) throw new Error(`cannot promote ${tag}: no candidate release exists`);
@@ -245,6 +255,7 @@ export async function promotePrerelease({ client, pr, version, notes, sha, manif
   assertOwnedPrerelease(release, { version });
   const ref = await client.ref(tag);
   assertReviewedCandidate({ release, ref, sha, version, pr, manifest });
+  await recordPromotion(client, { merge, manifest, digest, backup });
   const promoted = await client.updateRelease(release.id, {
     name: `v${version}`,
     body: notes.trim(),
