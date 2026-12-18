@@ -106,9 +106,14 @@ identify the merged PR. Release verifies the downloaded files and checks GitHub'
 asset digests again before promotion. A different preview or a replaced manifest
 stops promotion. Investigate the mismatch. Never move a tag manually.
 
-A rerun can produce different bytes even at the same commit. If the release is
-still a prerelease, restore the original reviewed artifacts or rerun the original
-candidate workflow for the exact release head. Treat a rebuild as a new candidate.
+While the release is still a prerelease, check the latest `release candidate / ready`
+status on the exact release head. Restore the original reviewed artifacts only
+if that status is successful and its digests match those artifacts. Restoring
+files cannot clear a failed status. If the candidate run failed, fix the cause
+and rerun the original candidate workflow for that head until it succeeds.
+
+A rerun can produce different bytes even at the same commit. Treat a rebuild as
+a new candidate.
 Before merging the release PR or dispatching **Release** again, review the rebuilt
 APK and its signing certificate, verify its checksum against `SHA256SUMS`, and
 compare the manifest and image digests with the new successful
@@ -194,7 +199,8 @@ Stable publication operates on the exact merged commit and is idempotent:
   review (`scripts/amo.mjs`). A version that already exists is left in place and only its notes are
   refreshed (a refused refresh is a warning, not a failure), so a rerun is safe; a version number taken by an unlisted upload stops the step.
 - The production site deploys to `https://lurkloot.jamezrin.com`.
-- The owned mutable candidate release and tag are removed after the stable release exists.
+- **Release** promotes the existing GitHub prerelease in place by clearing the prerelease flag
+  and marking it latest. The release and its `vX.Y.Z` tag stay in place.
 - `main` is merged directly into `develop` after local `pnpm verify` succeeds, in the separate
   `sync` job. The release is complete before it runs; nothing it does can unpublish anything.
 
