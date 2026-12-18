@@ -12,7 +12,6 @@ import {
   Heart,
   ListChecks,
   Maximize2,
-  Menu,
   Package,
   Settings as SettingsIcon,
   Sparkles,
@@ -141,17 +140,15 @@ const PHONE_ITEMS = [...DROPS_ITEMS, ...OTHER_ITEMS, ...FOOTER_ITEMS].filter(
 export function PhoneNavigation({
   current,
   onViewChange,
-  toggleMenu,
   open,
 }: {
   current?: PopupView;
   onViewChange(view: PopupView): void;
-  toggleMenu(): void;
   open: boolean;
 }) {
   const t = useT();
   return (
-    <nav data-phone-nav data-tour="rail" aria-label={t("navWorkspace")}>
+    <nav inert={open} data-phone-nav data-tour="rail" aria-label={t("navWorkspace")}>
       {PHONE_ITEMS.map(({ view, labelKey, icon: Icon }) => (
         <button
           key={view}
@@ -164,16 +161,6 @@ export function PhoneNavigation({
           <span>{t(labelKey)}</span>
         </button>
       ))}
-      <button
-        type="button"
-        data-phone-menu
-        aria-expanded={open}
-        aria-label={t(open ? "appDismiss" : "navSidebarExpand")}
-        aria-controls={open ? "window-sidebar" : undefined}
-        onClick={toggleMenu}
-      >
-        {open ? <X size={23} /> : <Menu size={23} />}
-      </button>
     </nav>
   );
 }
@@ -371,6 +358,17 @@ export function WorkspaceRail({
             >
               Lurkloot
             </span>
+            {sidebar?.drawer ? (
+              <button
+                type="button"
+                data-phone-close
+                aria-label={t("appDismiss")}
+                onClick={sidebar.onToggleCollapsed}
+                className="ms-auto flex size-12 items-center justify-center rounded-full text-white"
+              >
+                <X size={22} />
+              </button>
+            ) : null}
             {/* It acts on the whole popup, so it sits with the app's name rather
             than in a view's title row or among the destinations. */}
             {onOpenInTab ? (

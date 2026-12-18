@@ -215,7 +215,9 @@ describe("app over the control plane", () => {
     const { container } = await mountApp(fixtureClient());
     const toggle = () => container.querySelector("[data-phone-menu]");
     expect(container.querySelector("#window-sidebar")).toBeNull();
-    expect(container.querySelectorAll("[data-phone-nav] button")).toHaveLength(5);
+    expect(container.querySelectorAll("[data-phone-nav] button")).toHaveLength(4);
+    expect(toggle()?.closest("[data-window-header]")).not.toBeNull();
+    expect(container.querySelector("[data-phone-nav] [data-phone-menu]")).toBeNull();
     expect(container.querySelector("[data-android-controls]")).toBeNull();
     await click(container.querySelector('[data-phone-nav] [data-view="games"]'));
     expect(
@@ -231,12 +233,14 @@ describe("app over the control plane", () => {
     expect(document.activeElement).toBe(toggle());
     await click(toggle());
     expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
-    expect(toggle()?.getAttribute("aria-label")).toBe(text("appDismiss"));
-    expect(toggle()?.closest("[inert]")).toBeNull();
-    expect(container.querySelector("[data-sidebar-toggle]")).toBeNull();
-    await click(toggle());
+    const dismiss = container.querySelector("#window-sidebar [data-phone-close]");
+    expect(dismiss?.getAttribute("aria-label")).toBe(text("appDismiss"));
+    expect(document.activeElement).toBe(dismiss);
+    expect(toggle()?.closest("[inert]")).not.toBeNull();
+    expect(container.querySelector("[data-phone-nav]")?.hasAttribute("inert")).toBe(true);
+    await click(dismiss);
     expect(backdrop()).toBeNull();
-    await click(toggle());
+    expect(document.activeElement).toBe(toggle());
     await click(container.querySelector('[data-phone-nav] [data-view="queue"]'));
     expect(backdrop()).toBeNull();
     expect(

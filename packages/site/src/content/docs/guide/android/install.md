@@ -26,7 +26,7 @@ Stop any other copy of Lurkloot farming the same account. Choose **Sign in to Tw
 
 If you already exported your sign-in from the extension, use **Import from the extension** and tap **Choose file**. Select the JSON file in Android’s document picker. Delete the file after importing it.
 
-Use **Queue** to see what's farming and **Games** to choose priorities. The last button in the bottom bar opens your accounts and **Activity**. Tap the same button again to close the menu, or switch tabs directly.
+Use **Queue** to see what's farming and **Games** to choose priorities. Tap the menu at the top left to open your accounts and **Activity**. Choose a page, tap the X or tap outside the menu to close it.
 
 ### Try Kick
 

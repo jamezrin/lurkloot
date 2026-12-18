@@ -151,9 +151,8 @@ operation is not guaranteed.
 ## Phone layout
 
 On narrow screens the bottom bar opens Queue, Games, Watchlist and Settings.
-The last button opens a drawer above it with accounts, Completed, Activity and
-service controls. The button changes to an X. Tap it again, choose any tab or
-tap outside to close the drawer. Your desktop sidebar preference stays intact.
+Tap the menu at the top left to open the drawer with accounts, Completed, Activity
+and service controls. Choose a page, tap the X or tap outside to close it. Your desktop sidebar preference stays intact.
 
 <img src="screenshots/drawer.png" width="300" alt="Navigation drawer over the queue" />
 <img src="screenshots/settings.png" width="300" alt="Phone settings with campaign priority below its description" />

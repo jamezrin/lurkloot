@@ -1,5 +1,6 @@
 import type React from "react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Menu } from "lucide-react";
 import type { Platform } from "@lurkloot/shared/models";
 import type { AccountEntry } from "./accountStatus";
 import { useT } from "./context";
@@ -147,20 +148,16 @@ export function WindowFrame({
   );
   const collapsed = drawer ? !open : savedCollapsed;
   const close = () => setOpen(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   useLayoutEffect(() => {
-    if (!drawer || !open) return;
-    const sidebar = document.getElementById("window-sidebar");
-    const trigger = sidebar?.closest("main")?.querySelector<HTMLElement>("[data-phone-menu]");
-    sidebar?.querySelector<HTMLElement>("button:not([disabled]), a[href]")?.focus();
-    return () => {
-      // A direct tap on another bottom tab already has a focus destination.
-      if (
-        sidebar?.contains(document.activeElement)
-        || document.activeElement === document.body
-        || document.activeElement?.hasAttribute("data-sidebar-backdrop")
-      )
-        trigger?.focus();
-    };
+    if (drawer && open) {
+      document.querySelector<HTMLElement>("#window-sidebar [data-phone-close]")?.focus();
+    } else if (wasOpen.current) {
+      // The header can receive focus again once React has removed inert.
+      trigger.current?.focus();
+    }
+    wasOpen.current = Boolean(drawer && open);
   }, [drawer, open]);
   useEffect(() => {
     if (!drawer || !open) return;
@@ -175,7 +172,13 @@ export function WindowFrame({
   return (
     <FrameRoot {...root} kind="window" className={cn(WINDOW_FRAME_CLASS, drawer && "phone-frame")}>
       {drawer && open ? (
-        <button type="button" data-sidebar-backdrop aria-label={t("appDismiss")} onClick={close} />
+        <button
+          type="button"
+          data-sidebar-backdrop
+          tabIndex={-1}
+          aria-label={t("appDismiss")}
+          onClick={close}
+        />
       ) : null}
       {!drawer || open ? (
         <WorkspaceRail
@@ -229,6 +232,20 @@ export function WindowFrame({
         inert={drawer && open}
         header={
           <WindowHeader>
+            {drawer ? (
+              <button
+                ref={trigger}
+                type="button"
+                data-phone-menu
+                aria-label={t("navSidebarExpand")}
+                aria-expanded={open}
+                aria-controls={open ? "window-sidebar" : undefined}
+                onClick={() => setOpen(true)}
+                className="flex size-12 shrink-0 items-center justify-center rounded-full text-[var(--ink)]"
+              >
+                <Menu size={23} />
+              </button>
+            ) : null}
             <StatusStrip {...status} inHeader />
           </WindowHeader>
         }
@@ -254,7 +271,6 @@ export function WindowFrame({
             rail.onViewChange(view);
           }}
           open={open}
-          toggleMenu={() => setOpen((value) => !value)}
         />
       ) : null}
     </FrameRoot>

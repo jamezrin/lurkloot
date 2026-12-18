@@ -1517,9 +1517,9 @@ stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
-On phone-sized screens the app UI keeps the bottom tabs active while the
-temporary drawer covers the content row. It opens at the inline end, above
-the menu button that also dismisses it, including in right-to-left layouts.
+On phone-sized screens the app UI reserves the bottom bar for four destinations.
+The status header opens a full-height drawer from the left (right in RTL).
+The content and bottom tabs are inert until the drawer closes.
 It leaves the desktop sidebar preference untouched. App UI styles also stack
 the Queue reward filters on narrow screens, using the same reward grid and
 handlers as Settings. The extension does not opt in.
