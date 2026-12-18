@@ -99,12 +99,21 @@ and checks the staged files against the attestation job's digest before upload.
 Until promotion, Release reads that status from the merge commit's second parent.
 Immediately before promotion it saves both digests and the backup ID in a separate
 `release / verified assets` status on the merge commit. Once stable, a fresh dispatch
-reads only that record, even if a candidate rerun has since failed. The tag must still point to that head and the prerelease
-marker must identify the merged PR. Release verifies the downloaded files and
-checks GitHub's asset digests again before promotion. A different preview or
-a replaced manifest stops promotion. Investigate the mismatch and restore the
-reviewed candidate by rerunning its original workflow for the exact release
-head before dispatching Release again. Never move a tag manually.
+reads only that record, even if a candidate rerun has since failed.
+
+The tag must still point to the reviewed head and the prerelease marker must
+identify the merged PR. Release verifies the downloaded files and checks GitHub's
+asset digests again before promotion. A different preview or a replaced manifest
+stops promotion. Investigate the mismatch. Never move a tag manually.
+
+A rerun can produce different bytes even at the same commit. If the release is
+still a prerelease, restore the original reviewed artifacts or rerun the original
+candidate workflow for the exact release head. Treat a rebuild as a new candidate.
+Before merging the release PR or dispatching **Release** again, review the rebuilt
+APK and its signing certificate, verify its checksum against `SHA256SUMS`, and
+compare the manifest and image digests with the new successful
+`release candidate / ready` record. Signing approval alone does not cover this
+review. Once stable, use **Release** recovery without rebuilding the candidate.
 
 The candidate pipeline writes all five required contexts directly to the generated release PR head:
 the four build/verification contexts plus `release candidate / ready`. This is necessary because
@@ -265,7 +274,14 @@ The pending job reads the trusted checkout’s expected asset list before
 requesting Alpha signing. When that list excludes Android (a pre-Android
 hotfix or the first source preview against an older `main`), the workflow
 skips APK production, approval, downloads and attestation even if the source
-already has the package. When the list requires Android, a missing package
+already has the package.
+
+The generated release PR opens only after the source PR merges into `main`.
+Its first build uses that merge commit for the trusted asset list. A corrective
+push uses the generated PR's base on `main`, which already includes that merge.
+Both therefore require the APK for the first Android release. If `main` advances,
+check the updated base policy before refreshing. The release head cannot opt
+out of signing. When the list requires Android, a missing package
 or failed signature blocks publication. The release branch’s own asset list
 must also accept the final set. Before merging the generated
 release PR, confirm its prerelease includes the signed APK and matching checksum.
@@ -492,7 +508,8 @@ SHAs; do not replace one with a floating tag.
 ## Recovery
 
 - Preparation failure: fix the cause and remove/reapply the release label.
-- Candidate failure: re-run the failed workflow or push the corrected release branch.
+- Candidate failure: rerun the failed workflow or push the corrected release branch.
+  Review the rebuilt artifacts and digests again before promotion.
 - Stable failure after merge: fix the external/configuration problem and manually dispatch
   **Release**. Matching completed steps are no-ops. When the workflow YAML itself needs a fix,
   dispatch from the branch that carries it; publication still resolves the merged release commit.

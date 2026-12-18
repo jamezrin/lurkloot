@@ -247,3 +247,29 @@ test("the approved publisher can restore the recorded image before making GitHub
     /--merge "\$\(git rev-parse HEAD\)" --digest "\$CANDIDATE_DIGEST" --backup "\$IMAGE_BACKUP"/,
   );
 });
+
+test("the first Android release and its refresh take policy from main after the source merge", async () => {
+  const workflow = (name) =>
+    readFile(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), "utf8");
+  const prepare = await workflow("prepare-release");
+  const refresh = await workflow("release-candidate");
+  const [preview, afterCut] = prepare.split("\n  cut:\n");
+  const [cut, candidate] = afterCut.split("\n  candidate:\n");
+  const base = "trusted_ref: ${{ github.event.pull_request.base.sha }}";
+  const merged = "${{ github.event.pull_request.merge_commit_sha }}";
+  // Only the source preview can see the pre-Android base. The generated PR
+  // cannot exist until the commit supplying its initial policy is on main.
+  assert.match(preview, /branches: \[main\]/);
+  assert.ok(preview.includes(base));
+  assert.match(
+    cut,
+    /github\.event\.action == 'closed' &&\s+github\.event\.pull_request\.merged &&/,
+  );
+  assert.ok(cut.includes(`ref: ${merged}`));
+  assert.match(cut, /gh pr create --base main --head "release\/\$VERSION"/);
+  assert.match(candidate, /needs: cut/);
+  assert.ok(candidate.includes(`trusted_ref: ${merged}`));
+  assert.match(refresh, /branches: \[main\]/);
+  assert.ok(refresh.split("\n  preview:\n")[1].includes(base));
+  for (const caller of [candidate, refresh]) assert.match(caller, /release_branch: true/);
+});
