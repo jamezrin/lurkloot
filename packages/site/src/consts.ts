@@ -3,11 +3,11 @@ import rootPackage from "../../../package.json" with { type: "json" };
 
 export const SITE = {
   name: "Lurkloot",
-  tagline: "Farm Twitch & Kick drops on autopilot.",
+  tagline: "Farm Twitch & Kick drops anywhere.",
   // Used for canonical/OG absolute URLs. Mirrors astro.config `site`.
   url: "https://lurkloot.jamezrin.com",
   description:
-    "Lurkloot is a free, open-source farmer for Twitch and Kick drops that runs through your own logged-in session. Use it as a browser extension, as a desktop app for Windows, macOS and Linux, or on a server with Docker — lightweight tabless mode, auto-claim, smart channel switching, and a private, no-password design. Works with Rust, Valorant, and any drops campaign.",
+    "Farm Twitch and Kick drops automatically in your browser, on your desktop or on a server with Docker. Try the Android alpha. Free and open source.",
   // Released application version. The root package.json is the only manifest
   // that declares it (scripts/release.mjs guards that), and the browser
   // manifests are built from it. Surfaced in the SoftwareApplication structured

@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import process from "node:process";
 import { changelogPath, checkWorkspace, prepareWorkspace } from "../release.mjs";
 import { isMainModule } from "./main-module.mjs";
-import { latestVersion, nextVersion, parseManifestVersion } from "./version.mjs";
+import { latestVersion, nextVersion, releaseVersion } from "./version.mjs";
 import { releaseNotes } from "./notes.mjs";
 import {
   ChromeWebStoreClient,
@@ -24,6 +24,7 @@ import {
   setCommitStatus,
   upsertComment,
 } from "./github.mjs";
+import { reviewedDigests } from "./reviewed.mjs";
 import { createRepositoryToken } from "./github-app.mjs";
 import { syncBranches } from "./sync.mjs";
 import { stripUpdaterAssets, writeUpdaterAssets } from "./updater.mjs";
@@ -42,8 +43,7 @@ export function resolveVersion({ tags, bump, version }) {
   if (version) {
     // An operator-typed override becomes a manifest version, so reject a tag-style v prefix here
     // rather than letting it fail later once the release branch already exists.
-    parseManifestVersion(version);
-    return version;
+    return releaseVersion(version);
   }
   return nextVersion(latestVersion(tags), bump);
 }
@@ -204,8 +204,16 @@ const commands = {
     const tags = await prereleaseTags({ client: githubClient() });
     process.stdout.write(`${tags.join(" ")}\n`);
   },
+  async "reviewed-candidate"(values) {
+    await emit(await reviewedDigests(githubClient(), values));
+  },
   async "promote-release"(values) {
     const { tag, promoted } = await promotePrerelease({
+      sha: values.sha,
+      manifest: values.manifest,
+      merge: values.merge,
+      digest: values.digest,
+      backup: values.backup,
       client: githubClient(),
       pr: Number(values.pr),
       version: values.version,

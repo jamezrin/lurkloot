@@ -59,3 +59,21 @@ test("lists Firefox among the supported browsers in structured data", async () =
   assert.match(software.operatingSystem, /Firefox/);
   assert.match(software.operatingSystem, /Chrome/);
 });
+
+test("routes Android testers through the alpha guide instead of an expiring APK", async () => {
+  const guide = "/guide/android/install";
+  for (const path of ["index.html", "guide/getting-started/ways-to-run/index.html"]) {
+    assert.ok(
+      anchorsIn(await page(path)).some(({ href, text }) => href === guide && /Android/i.test(text)),
+      path,
+    );
+  }
+  const install = await page("guide/android/install/index.html");
+  assert.match(install, /Twitch/);
+  assert.match(install, /Link with a TV code/);
+  assert.match(install, /Check for updates/);
+  assert.ok(
+    anchorsIn(install).some(({ href }) => href === `${EXTERNAL_URLS.github}/releases/latest`),
+  );
+  assert.doesNotMatch(install, /\/actions\/runs\/\d+\/artifacts\//);
+});

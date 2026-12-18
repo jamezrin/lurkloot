@@ -1,6 +1,6 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { UserRound, X } from "lucide-react";
+import { Bell, Download, Power, UserRound, X } from "lucide-react";
 import {
   accountEntry,
   openHttpsLink,
@@ -277,6 +277,21 @@ export function App({
     ],
   );
 
+  // Opening the phone drawer is temporary. Do not overwrite the sidebar
+  // preference shared with larger screens on the same server.
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const query = matchMedia("(max-width: 600px)");
+    const update = () => setDrawer(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+
+  const android = document.querySelector<HTMLMetaElement>('meta[name="lurkloot-android"]');
+  const androidStop = android?.content;
+  const androidUpdates = android?.dataset.updates;
   const windowFrame = useMemo<PopupWindowFrame>(
     () => ({
       hostViews: [
@@ -326,6 +341,25 @@ export function App({
         onAdd: () => setAsked("add"),
       },
       combineDropViews: true,
+      drawer,
+      sidebarFooter: androidStop ? (
+        <div data-android-controls>
+          <a href="/android/notifications" aria-label={t("settingsGroupNotifications")}>
+            <Bell size={18} />
+            <span>{t("settingsGroupNotifications")}</span>
+          </a>
+          {androidUpdates ? (
+            <a href="/android/updates" aria-label={androidUpdates}>
+              <Download size={18} />
+              <span>{androidUpdates}</span>
+            </a>
+          ) : null}
+          <a href="/android/stop" aria-label={androidStop}>
+            <Power size={18} />
+            <span>{androidStop}</span>
+          </a>
+        </div>
+      ) : undefined,
       initialSidebar,
       ...(signIn?.available
         ? {
@@ -347,6 +381,10 @@ export function App({
       api,
       asked,
       client,
+      drawer,
+      androidStop,
+      androidUpdates,
+      t,
       initialSidebar,
       onAskedShown,
       onReload,

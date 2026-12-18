@@ -118,7 +118,11 @@ export interface AccountFarmingView {
   failing?: true;
   // `title` is the campaign's, or the id of the Twitch Extension it is for. A
   // channel of the watchlist has none.
-  watching?: { channel: string; title?: string };
+  watching?: {
+    channel: string;
+    title?: string;
+    reward?: { name: string; watchedMinutes: number; requiredMinutes: number };
+  };
 }
 
 export interface AccountView {
@@ -128,6 +132,8 @@ export interface AccountView {
   // The username, once known. It is never the platform's user id.
   login?: string;
   enabled: boolean;
+  // A Pause all or Resume all write could still change the saved flag.
+  switchPending?: true;
   // False while its engine could not start, or is not there yet.
   running: boolean;
   auth: PlatformAuthHealthView;

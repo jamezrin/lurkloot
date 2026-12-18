@@ -419,6 +419,29 @@ describe("impersonate transport", () => {
 });
 
 describe("createTvLinkAuthenticator", () => {
+  it("stops an HTTP TV link on a policy rejection without leaking the response", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { message: "Request blocked by security policy", token: "secret" },
+          { status: 403 },
+        ),
+      );
+    vi.stubGlobal("fetch", request);
+    await expect(createTvLinkAuthenticator("http")("UUID", "123456")).rejects.toThrow(
+      /^Kick sign-in failed \(HTTP 403\)$/,
+    );
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith("https://kick.com/api/tv/link/authenticate/UUID", {
+      method: "POST",
+      body: JSON.stringify({ key: "123456" }),
+      headers: { "content-type": "application/json", accept: "application/json" },
+      redirect: "error",
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it("POSTs the code without a CSRF warm-up and returns the token", async () => {
     const calls: Captured[] = [];
     const client = fakeClient((url, options, method) => {

@@ -11,6 +11,7 @@ import {
 import type { Logger } from "../logger";
 import { TwitchWebIntegrityManager } from "../auth/twitchWebIntegrity";
 import { TWITCH_WEB_CLIENT_ID } from "../twitch";
+import { androidHttp } from "./kick";
 import { createHttpTransport } from "./http";
 import { createImpersonateTransport } from "./impersonate";
 import type { EnabledPlatforms, TransportHandle } from "./common";
@@ -34,10 +35,9 @@ export function impersonationBackendOf(transport: Transport): ImpersonationBacke
   }
 }
 
-// The library the Kick TV-link sign-in uses under a transport. Its endpoint
-// sits behind Kick's WAF, so the plain http transport still signs in through
-// the default impersonating backend.
-export function signInBackendOf(transport: Transport): ImpersonationBackend {
+// Kick sign-in and the account probe must use the same available transport.
+export function signInBackendOf(transport: Transport): ImpersonationBackend | "http" {
+  if (androidHttp && transport === "http") return "http";
   return impersonationBackendOf(transport) ?? "impit";
 }
 

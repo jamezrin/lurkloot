@@ -1125,7 +1125,8 @@ guards its rules:
   account or starting a new Pause all clears the selection. With no remaining selection, Resume all resumes
   every signed-in account. If it names only accounts that repeat another, it resumes nothing.
 - Whether an account was switched is read from the settings when its message failed, because the save
-  may have come first.
+  may have come first. The account list samples `switchPending` before loading settings so a
+  late save during the read cannot make an earlier value look settled.
 
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
@@ -1490,6 +1491,10 @@ Node and as the desktop app's sidecar (#981). `packages/cli/scripts/buildExecuta
 `src/index.ts` a second time, as CommonJS with every dependency inside but impit (a
 single-executable application's main script can only `require` built-ins), and injects it into a
 copy of the building Node binary with postject. The build refuses a bundle with third-party GPL code in it.
+Both build workflows use Node 24.23.0 on Intel Macs. With 24.24.0 the injected executable's
+`__thread_bss` precedes `__thread_data` and dyld aborts before JavaScript starts. The desktop
+build runs the macOS sidecar with `--help` before bundling. Advance the Intel pin in both
+workflows together after verifying the CLI and installed app on Intel.
 The archive puts CycleTLS's Go binary beside the executable in `cycletls/`
 (`cycletls`/`cycletls.exe`, its `LICENSE` and `NOTICE`), the same folder the Docker image has in
 `dist/cycletls/`, and no cycletls JavaScript. impit's native add-on cannot load from inside
@@ -1521,6 +1526,90 @@ archives and copies directory inputs into scratch space so the missing-folder pr
 rename `impit/` and `cycletls/` without changing the supplied build. It makes a Kick request through
 each library, checks that `serve` on one library starts with the other's folder gone, and that
 `cycletls/` holds only the binary, its `LICENSE` and `NOTICE`.
+
+### Android alpha
+
+[packages/android](../packages/android/README.md) embeds the CLI in a dedicated
+Android foreground service process. A JNI thread runs Node once per process.
+The activity owns the WebView, so leaving the UI does not end the farming loop.
+The service declares specialUse for continuous, user-started watch sessions.
+The manifest describes that use. Stop requests the CLI's SIGTERM shutdown.
+Only the engine process exits. There is no automatic restart.
+
+The service copies the bundled CLI and app UI to private storage. The CLI owns
+all accounts, configuration, platform access and farming state. It serves only
+127.0.0.1 on an ephemeral port with a random per-run bearer token. The launcher
+adds the token to the ready message in a private file, removed as soon as the
+service reads it. A ResultReceiver hands the endpoint to the activity. The
+packaged index initializes sessionStorage before the UI starts. External HTTPS
+navigation goes to the system browser. The Android shell marks its packaged
+index so the menu can offer notification settings and a stop confirmation.
+The WebView intercepts only the exact stop, notification and update links after a main-frame
+user gesture on the local page. The packaged page can request one JSON document
+through the system picker. Only the returned content URI reaches its pending
+file input, without persistent storage permission. No JavaScript bridge is exposed.
+The service sends a Binder lifetime token before startup. The activity watches
+for process death and offers Retry without automatically restarting the service.
+The Android build checks ZIP alignment and all packaged ELF LOAD segments for
+16 KB compatibility. Only CLI terminal layout uses a simple width function
+because the embedded runtime crashes in the ICU segmenter used by yargs.
+
+The APK build selects ordinary HTTP for Kick TV approval and account identity.
+It reuses the CLI viewer and realtime sockets, without loading a desktop native
+add-on. A rejected HTTP login stops unless Kick returns the known pending
+response. The regular CLI keeps its existing transport choices. The smoke test
+checks the built UI, access guard, simulated Kick TV approval and identity, and
+graceful shutdown without using real accounts.
+
+Local debug, Test and Alpha builds use distinct application IDs. A separate
+runner checks the APK identity and version, signs it and verifies the pinned
+certificate for that channel. PRs and manual builds use only android-test.
+The release PR targets main, while its pull_request_target workflow runs on
+the default branch (develop). Only that branch can use android-alpha, with
+required maintainer review, so
+changing a PR workflow cannot grant its merge ref the Alpha signing key.
+Release selection checks the same version code limits as the signer and
+AndroidRelease. Candidate publication waits for the attestation job, which
+includes the signed APK when the trusted asset list requires it. SHA256SUMS
+covers the same candidate assets. The read-only verification job runs the
+candidate's asset assertion. The publisher uses trusted code and compares
+the staged manifest with the attestation runner's digest. The generated PR's
+ready status records that digest, the OCI digest and a backup artifact ID on its head.
+The approved publisher checks image availability and restores only digest-preserving
+copies. It records the verified identity on the merge commit before promotion. Stable
+recovery reads that record independently of later candidate runs. Release
+uses the merge's second parent to verify the tag, PR ownership, downloaded
+manifest and remote asset digests before promoting those bytes. The Alpha activity checks the public GitHub
+latest release on foreground entry at most daily and on demand. Only an
+uploaded APK matching the canonical repository, stable tag and filename with a
+higher version code is offered. A user tap opens the browser and Android owns
+installation and signature enforcement. Neither the engine nor the WebView
+receives update metadata. The checker records the lookup when it starts,
+so backgrounding the activity cannot reset the daily limit. AndroidReleaseTest covers version ordering and asset selection.
+
+The ongoing notification reads the CLI's authenticated account list every
+15 seconds on a single worker. Only changed status is posted. Timed progress
+comes from the active campaign and reward in the existing snapshot. No extra
+platform calls are made. Pause and resume use the same account-wide routes as
+the web app. The command timeout scales with the last account count because
+the CLI switches accounts sequentially. The notification worker keeps failed
+IDs in memory and offers the same action until those accounts reach the target
+state without a pending switch or leave the list. The count describes the
+previous command. The notification explains that each tap applies a fresh
+account-wide command to the current selection. A newer action invalidates
+pending status results. The service
+stops on an Android timeout and reports a refused start to the activity for
+manual retry. JVM tests cover status selection and exercise the native HTTP
+client against the packaged CLI.
+
+On phone-sized screens the app UI reserves the bottom bar for four destinations.
+The status header opens a full-height drawer from the left (right in RTL).
+A native modal dialog keeps background controls and app notices inert. The account
+menu and the drawer’s tooltip scope portal into the dialog. Leaving phone width
+closes the drawer before returning to the desktop sidebar.
+It leaves the desktop sidebar preference untouched. App UI styles also stack
+the Queue reward filters on narrow screens, using the same reward grid and
+handlers as Settings. The extension does not opt in.
 
 ### Desktop app (#1024)
 

@@ -1,0 +1,183 @@
+name: Android test APK
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      omit_apk:
+        description: The trusted candidate asset list excludes Android
+        type: boolean
+        default: false
+    outputs:
+      has_android:
+        description: Whether this run requires an Android artifact
+        value: ${{ jobs.apk.outputs.has_android }}
+  pull_request:
+    paths:
+      - packages/android/**
+      - .github/workflows/build-android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ inputs.version || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      has_android: ${{ steps.assets.outputs.required }}
+    steps:
+      # Keep the reusable workflow successful for legacy previews, so their
+      # other artifacts can still be attested and published.
+      - id: assets
+        run: echo "required=${{ !inputs.omit_apk }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.assets.outputs.required == 'true'
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        if: steps.assets.outputs.required == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.assets.outputs.required == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Select JDK 21 and install Android build tools
+        if: steps.assets.outputs.required == 'true'
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "build-tools;36.0.0" "ndk;27.3.13750724"
+      - name: Set the candidate version before bundling the CLI and UI
+        if: steps.assets.outputs.required == 'true'
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -n "$VERSION" ]]; then
+            node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          fi
+          version=$(node -p "require('./package.json').version")
+          test -z "$VERSION" || test "$version" = "$VERSION"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: pnpm install --frozen-lockfile
+        if: steps.assets.outputs.required == 'true'
+      - run: pnpm --filter @lurkloot/android build:apk
+        if: steps.assets.outputs.required == 'true'
+        env:
+          ANDROID_CI: "true"
+          ANDROID_TEST_RUN: ${{ inputs.version == '' && github.run_number || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.assets.outputs.required == 'true'
+        with:
+          name: android-unsigned
+          path: packages/android/build/aligned.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  # pull_request_target runs on the default branch even for a main base. PRs
+  # and manual builds have a different app ID, environment and certificate.
+  # No checkout or project scripts run on either signing runner.
+  sign:
+    needs: apk
+    if: >-
+      needs.apk.outputs.has_android == 'true' &&
+      github.repository == 'jamezrin/lurkloot' &&
+      github.actor != 'dependabot[bot]' &&
+      ((github.event_name == 'pull_request_target' && inputs.version != '' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+        github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'pull_request' && inputs.version == '' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && inputs.version == '' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')))
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.version != '' && 'android-alpha' || 'android-test' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-unsigned
+          path: unsigned
+      - name: Check app identity and version before signing
+        env:
+          VERSION: ${{ inputs.version || needs.apk.outputs.version }}
+          RELEASE: ${{ inputs.version != '' }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]
+          code=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
+          (( code > 0 && code <= 2100000000 ))
+          if [[ "$RELEASE" == true ]]; then
+            channel=alpha
+            digest=34ffd556a3472d08a1c08e2fbb19e405a42018ebde083e7ac6a83058cae0e453
+            echo "APK=lurkloot-android-$VERSION.apk" >> "$GITHUB_ENV"
+          else
+            channel=test
+            digest=d03fff8acc98dfb1fd52ba3376cc6a11a12bcf3b2be67337bb283fc8c7e11229
+            VERSION="$VERSION-test.$GITHUB_RUN_NUMBER"
+            echo "APK=lurkloot.apk" >> "$GITHUB_ENV"
+          fi
+          echo "CHANNEL=$channel" >> "$GITHUB_ENV"
+          echo "CERTIFICATE=$digest" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging unsigned/aligned.apk > badging.txt
+          grep -F "package: name='com.jamezrin.lurkloot.$channel' versionCode='$code' versionName='$VERSION'" badging.txt
+      - name: Sign and verify the channel certificate
+        env:
+          KEYSTORE: ${{ secrets[inputs.version != '' && 'ANDROID_ALPHA_KEYSTORE' || 'ANDROID_TEST_KEYSTORE'] }}
+          KEY_PASSWORD: ${{ secrets[inputs.version != '' && 'ANDROID_ALPHA_PASSWORD' || 'ANDROID_TEST_PASSWORD'] }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/$CHANNEL.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          unset KEYSTORE
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-pass env:KEY_PASSWORD --ks-key-alias "$CHANNEL" \
+            --out "$APK" unsigned/aligned.apk
+          unset KEY_PASSWORD
+          "$signer" verify --print-certs "$APK" > certificate.txt
+          grep -Fx "Signer #1 certificate SHA-256 digest: $CERTIFICATE" certificate.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.version != ''
+        with:
+          name: candidate-android-${{ inputs.version }}
+          path: ${{ env.APK }}
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: inputs.version == ''
+        id: apk
+        with:
+          path: lurkloot.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link test download
+        if: inputs.version == ''
+        env:
+          APK_URL: ${{ steps.apk.outputs.artifact-url }}
+          VERSION: ${{ needs.apk.outputs.version }}
+        run: |
+          {
+            echo "### [Download LurkLoot Test #$GITHUB_RUN_NUMBER]($APK_URL)"
+            echo "Test version $VERSION. To keep your data, update only if this base version is at least as high as the installed one."
+            echo "A higher run number cannot downgrade the base version. Keep Test installed and wait for a compatible build."
+            echo "Alpha stays separate. Stop it before using the same account in Test."
+            echo
+            sha256sum lurkloot.apk | awk '{print "SHA-256 " $1}'
+          } >> "$GITHUB_STEP_SUMMARY"

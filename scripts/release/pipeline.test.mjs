@@ -64,6 +64,18 @@ test("derives preparation and orphan actions from live labels", () => {
   );
 });
 
+test("release selection catches Android version overflow before starting a candidate", () => {
+  const select = (stable, bump) =>
+    releasePolicy({ labels: [`release/${bump}`], head: "develop", tags: [`v${stable}`] }).version;
+  assert.equal(select("1.2.998", "patch"), "1.2.999");
+  assert.throws(() => select("1.2.999", "patch"), /Choose release\/minor/);
+  assert.equal(select("1.2.999", "minor"), "1.3.0");
+  assert.throws(() => select("1.999.999", "patch"), /Choose release\/major/);
+  assert.throws(() => select("1.999.0", "minor"), /Choose release\/major/);
+  assert.equal(select("2099.999.999", "major"), "2100.0.0");
+  assert.throws(() => select("2100.0.0", "patch"), /Android version code range/);
+});
+
 test("candidate ownership markers round trip", () => {
   const context = { pr: 132, version: "1.6.0", head: "release/1.6.0" };
   const marker = candidateMarker(context);
@@ -99,7 +111,7 @@ test("validates a concurrent minor candidate after a patch release", () => {
   );
 });
 
-test("expected release assets are the extension builds, the CLI archives, the desktop installers and checksums", () => {
+test("expected release assets are the extension builds, the CLI archives, the desktop installers, the Android APK and checksums", () => {
   assert.deepEqual(expectedReleaseAssets("1.6.0"), [
     "SHA256SUMS",
     "lurkloot-1.6.0-chrome.crx",
@@ -122,6 +134,7 @@ test("expected release assets are the extension builds, the CLI archives, the de
     "lurkloot-desktop-1.6.0-windows-x64.msi",
     "lurkloot-desktop-1.6.0-windows-x64-setup.exe",
     "lurkloot-desktop-1.6.0-windows-x64-portable.zip",
+    "lurkloot-android-1.6.0.apk",
   ]);
 });
 
@@ -174,10 +187,19 @@ test("asset assertion accepts the exact expected set in any order", () => {
     "lurkloot-cli-1.6.0-macos-arm64.tar.gz",
     "lurkloot-cli-1.6.0-linux-x64.tar.gz",
     ...desktopInstallerNames("1.6.0").toReversed(),
+    "lurkloot-android-1.6.0.apk",
   ];
   assert.deepEqual(
     assertReleaseAssets({ names, version: "1.6.0" }),
     expectedReleaseAssets("1.6.0"),
+  );
+});
+
+test("promotion requires the versioned Android APK", () => {
+  const names = expectedReleaseAssets("1.6.0").filter((name) => !name.endsWith(".apk"));
+  assert.throws(
+    () => assertReleaseAssets({ names, version: "1.6.0" }),
+    /missing release asset: lurkloot-android-1\.6\.0\.apk/,
   );
 });
 
