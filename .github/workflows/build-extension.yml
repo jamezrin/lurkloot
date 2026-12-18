@@ -20,9 +20,6 @@ on:
       sign_crx:
         type: boolean
         default: false
-    secrets:
-      CRX_PRIVATE_KEY:
-        required: false
 
 permissions:
   contents: read
@@ -36,33 +33,13 @@ jobs:
         env:
           TRUSTED_REF: ${{ inputs.trusted_ref }}
         run: test -n "$TRUSTED_REF"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.trusted_ref }}
           persist-credentials: false
-      # pnpm's version is the root package.json's packageManager field. The trusted ref can
-      # predate that field (a release candidate's base is main before the release that added
-      # it), so fall back to the field in the tree being built, which is also where the
-      # workflow definition itself comes from.
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-          path: .pnpm-version-source
-          sparse-checkout: package.json
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Choose the package.json that names pnpm's version
-        id: pnpm-version
-        run: |
-          if node -e 'process.exit(require("./package.json").packageManager ? 0 : 1)'; then
-            echo "file=package.json" >> "$GITHUB_OUTPUT"
-          else
-            echo "file=.pnpm-version-source/package.json" >> "$GITHUB_OUTPUT"
-          fi
+      # Only the trusted checkout can select the package manager used to prepare the signer.
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-        with:
-          package_json_file: ${{ steps.pnpm-version.outputs.file }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -75,7 +52,7 @@ jobs:
           test "$(node -p "require('$GITHUB_WORKSPACE/signer/node_modules/crx3/package.json').version")" = 2.0.0
           tar -czf signer.tar.gz signer
           sha256sum signer.tar.gz > SIGNER_SHA256
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}-signer
           path: |
@@ -87,12 +64,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -137,7 +114,7 @@ jobs:
       - name: Checksum unsigned build output
         working-directory: release-assets
         run: sha256sum lurkloot-* > UNSIGNED_SHA256SUMS
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}-unsigned
           path: release-assets/*
@@ -151,23 +128,18 @@ jobs:
       needs.build.result == 'success' &&
       (needs.prepare-signer.result == 'success' || needs.prepare-signer.result == 'skipped')
     runs-on: ubuntu-latest
-    # Environments collapse to two: `preview` (no required reviewer) and `production` (required
-    # reviewer). Signing produces an artifact but distributes nothing, so it belongs behind the
-    # `preview` credential boundary that holds CRX_PRIVATE_KEY, not behind a human approval. The
-    # single human approval gate lives on the `publish` job in release.yml, which is what actually
-    # publishes. Validation calls (sign_crx: false) do unsigned verification and must not pause on
-    # any environment.
+    # Only signed builds enter preview. The key is never passed through workflow_call.
     environment: ${{ inputs.sign_crx && 'preview' || '' }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ inputs.artifact_name }}-unsigned
           path: release-assets
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: inputs.sign_crx
         with:
           node-version: 24
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: inputs.sign_crx
         with:
           name: ${{ inputs.artifact_name }}-signer
@@ -207,7 +179,7 @@ jobs:
         run: |
           rm UNSIGNED_SHA256SUMS
           sha256sum lurkloot-* > SHA256SUMS
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}
           path: release-assets/*

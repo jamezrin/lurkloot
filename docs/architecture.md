@@ -1490,6 +1490,10 @@ Node and as the desktop app's sidecar (#981). `packages/cli/scripts/buildExecuta
 `src/index.ts` a second time, as CommonJS with every dependency inside but impit (a
 single-executable application's main script can only `require` built-ins), and injects it into a
 copy of the building Node binary with postject. The build refuses a bundle with third-party GPL code in it.
+Both build workflows use Node 24.23.0 on Intel Macs. With 24.24.0 the injected executable's
+`__thread_bss` precedes `__thread_data` and dyld aborts before JavaScript starts. The desktop
+build runs the macOS sidecar with `--help` before bundling. Advance the Intel pin in both
+workflows together after verifying the CLI and installed app on Intel.
 The archive puts CycleTLS's Go binary beside the executable in `cycletls/`
 (`cycletls`/`cycletls.exe`, its `LICENSE` and `NOTICE`), the same folder the Docker image has in
 `dist/cycletls/`, and no cycletls JavaScript. impit's native add-on cannot load from inside
@@ -3526,3 +3530,18 @@ it when the result differs from the uploaded add-on. The rules that keep the reb
   it after the release zips are normalized.
 - **No markup injection.** Bundled code builds DOM nodes rather than assigning markup strings, which
   review flags. `noMarkupInjection.test.ts` covers every bundled package.
+
+## Release credential boundaries
+
+Only the trusted checkout selects the package manager and dependencies for the CRX signer.
+The trusted base must pin pnpm in `package.json` before candidate signing is enabled.
+The signing job reads the key from `preview`. Web Store publication reads its service
+account from `production`. Reusable workflows never forward either key.
+
+After publication, `verify-sync` merges the two branch tips locally and runs `pnpm verify`
+without the synchronization App token. A fresh, production-approved runner reconstructs
+the merge using the workflow commit's tooling. It compares both tips and the Git tree ID
+with the verified values before pushing. A no-op sync also checks both branch tips.
+Merge timestamps may differ. The push runner
+never installs dependencies or runs scripts from the merged tree. See
+[release recovery](../RELEASING.md#recovery) if either branch advances.

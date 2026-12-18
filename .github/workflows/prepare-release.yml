@@ -40,13 +40,13 @@ jobs:
       version: ${{ steps.policy.outputs.version }}
     steps:
       # pull_request_target supplies a write token, so only trusted base-branch tooling is executed.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           path: trusted
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - id: policy
@@ -89,7 +89,6 @@ jobs:
       version: ${{ needs.validate.outputs.version }}
       pr_number: ${{ github.event.pull_request.number }}
     secrets:
-      CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -113,12 +112,12 @@ jobs:
     steps:
       # The merge commit is already on main, so there is no untrusted tree here and a single
       # checkout serves as both the tooling source and the branch point.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - id: policy
@@ -216,6 +215,5 @@ jobs:
       pr_number: ${{ fromJSON(needs.cut.outputs.release_pr) }}
       release_branch: true
     secrets:
-      CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
