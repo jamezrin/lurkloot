@@ -1,0 +1,8 @@
+{
+  "name": "@lurkloot/android",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build:apk": "bash build.sh"
+  }
+}

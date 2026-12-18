@@ -4,9 +4,18 @@ import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import {
   dropRemovedCampaigns,
   normalizeRemovedCampaigns,
+  rememberedClaims,
   removeCampaigns,
+  removeCampaignsFinishedByChoices,
 } from "@lurkloot/core/removedCampaigns";
-import { canRemoveFromCompleted, isRemovedFromCompleted } from "@lurkloot/shared/campaignFilters";
+import {
+  canRemoveFromCompleted,
+  isRemovedFromCompleted,
+  accountCampaignKey,
+  removalsOf,
+  removedAccountId,
+  removedCampaignId,
+} from "@lurkloot/shared/campaignFilters";
 import { DEFAULT_STATE } from "../../src/core/storage";
 import { allDiagnostics, deferred, farming, harness } from "../helpers/backgroundController";
 
@@ -58,6 +67,10 @@ function reporting(campaigns: DropCampaign[]) {
 }
 
 const ids = (env: ReturnType<typeof harness>) => env.state.campaigns.twitch.map(({ id }) => id);
+const rememberedClaimIds = (state: SchedulerState) =>
+  rememberedClaims(state, "twitch", { keepFinishedCampaigns: true }).flatMap(({ rewards }) =>
+    rewards.filter(({ status }) => status === "claimed").map(({ id }) => id),
+  );
 
 const remove = (env: ReturnType<typeof harness>, campaignIds: string[]) =>
   env.controller.handleMessage({
@@ -261,6 +274,11 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
     expect(canRemoveFromCompleted(partly(), byRewardFilter())).toBe(true);
     expect(isRemovedFromCompleted(partly(), removed, byRewardFilter())).toBe(true);
     expect(isRemovedFromCompleted(partly(), undefined, byRewardFilter())).toBe(false);
+    // Another account's removal leaves this account's copy.
+    const elsewhere = [{ id: accountCampaignKey("partly", "account-2"), claimed: [] }];
+    expect(
+      isRemovedFromCompleted(partly(), removalsOf(elsewhere, "account-1"), byRewardFilter()),
+    ).toBe(false);
     // With the option off it is Skipped, which a removal never hides.
     const off = { ...byRewardFilter(), completedByRewardFilter: false };
     expect(canRemoveFromCompleted(partly(), off)).toBe(false);
@@ -278,6 +296,63 @@ describe("removing a campaign the reward filter finishes while it runs", () => {
       },
     };
     expect(isRemovedFromCompleted(partly(), removed, farmsSubs)).toBe(false);
+  });
+
+  it("records a kept one the platform stopped reporting while it runs", async () => {
+    const env = harness(byRewardFilter(), {
+      initialState: { ...stored([]), campaignHistory: { twitch: [{ campaign: partly() }] } },
+    });
+
+    await remove(env, ["partly"]);
+
+    // With its claim, which the history may lose before the campaign ends.
+    expect(env.state.removedCampaigns?.twitch).toEqual([
+      { id: "partly", claimed: [{ id: "partly-badge", claimKey: "user#partly" }] },
+    ]);
+    expect(env.state.campaignHistory?.twitch?.map(({ campaign }) => campaign.id)).toEqual([
+      "partly",
+    ]);
+    const forgotten = { ...env.state, campaignHistory: undefined };
+    expect(rememberedClaimIds(forgotten)).toContain("partly-badge");
+    // Once it is over, it leaves the history.
+    const over = dropRemovedCampaigns({
+      ...env.state,
+      campaignHistory: { twitch: [{ campaign: partly("expired") }] },
+    });
+    expect(over.campaignHistory).toBeUndefined();
+  });
+
+  it("judges it with the subscription marks applied, as the popup lists it", () => {
+    const settings = byRewardFilter();
+    const farmsSubs = {
+      ...settings,
+      platform: {
+        ...settings.platform,
+        twitch: {
+          ...settings.platform.twitch,
+          rewardFilter: {
+            ...settings.platform.twitch.rewardFilter,
+            subscriptions: "include" as const,
+          },
+        },
+      },
+    };
+    const state = { ...stored([]), campaignHistory: { twitch: [{ campaign: partly() }] } };
+    // Its subscription item is left to farm, until it is marked.
+    expect(removeCampaignsFinishedByChoices(state, "twitch", ["partly"], farmsSubs)).toBe(state);
+
+    const marked = {
+      ...farmsSubs,
+      platform: {
+        ...farmsSubs.platform,
+        twitch: { ...farmsSubs.platform.twitch, subscribedRewardMarks: ["partly:partly-sub"] },
+      },
+    };
+    expect(
+      removeCampaignsFinishedByChoices(state, "twitch", ["partly"], marked).removedCampaigns,
+    ).toEqual({
+      twitch: [{ id: "partly", claimed: [{ id: "partly-badge", claimKey: "user#partly" }] }],
+    });
   });
 
   it("ignores it with Finish campaigns by Rewards to farm off", async () => {
@@ -320,5 +395,117 @@ describe("removed campaign records", () => {
         { id: "b", claimed: [] },
       ],
     });
+  });
+
+  it("keeps one record per account and campaign on load", () => {
+    expect(
+      normalizeRemovedCampaigns({
+        twitch: [
+          { id: "account-1\ndone", claimed: [] },
+          { id: "account-2\ndone", claimed: [] },
+          // The account in a field of its own, as an earlier build wrote it.
+          { id: "done", claimed: [{ id: "r" }], accountId: "account-1" },
+          { id: "done", claimed: [], accountId: 5 },
+        ],
+      }),
+    ).toEqual({
+      twitch: [
+        { id: "account-1\ndone", claimed: [{ id: "r" }] },
+        { id: "account-2\ndone", claimed: [] },
+        { id: "done", claimed: [] },
+      ],
+    });
+  });
+
+  it("keeps each account's record apart through a build that keys records by id alone", () => {
+    const records = [
+      { id: "account-1\ndone", claimed: [{ id: "r", claimKey: "account-1#done#r" }] },
+      { id: "account-2\ndone", claimed: [{ id: "r", claimKey: "account-2#done#r" }] },
+      { id: "legacy", claimed: [] },
+    ];
+    // What an older build keeps of them: one record per id.
+    const older = [...new Map(records.map((record) => [record.id, record])).values()];
+    expect(normalizeRemovedCampaigns({ twitch: older })).toEqual({ twitch: records });
+    // None names a campaign the older build stores, so it keeps none out for
+    // every account.
+    expect(older.map(({ id }) => id)).not.toContain("done");
+  });
+
+  it("applies an account's records, and those without an account, to it", () => {
+    const records = [
+      { id: accountCampaignKey("a", "account-1"), claimed: [] },
+      { id: accountCampaignKey("b", "account-2"), claimed: [] },
+      { id: accountCampaignKey("c", undefined), claimed: [] },
+    ];
+    expect(removalsOf(records, "account-1")?.map(removedCampaignId)).toEqual(["a", "c"]);
+    expect(records.map(removedAccountId)).toEqual(["account-1", "account-2", undefined]);
+    // While no account is known, every record applies.
+    expect(removalsOf(records, undefined)).toBe(records);
+  });
+});
+
+describe("removal records and the account a campaign is removed for", () => {
+  const claimedBy = (id: string, accountId: string): DropCampaign => {
+    const campaign = finished(id);
+    return {
+      ...campaign,
+      rewards: campaign.rewards.map((reward) => ({ ...reward, claimKey: `${accountId}#${id}#r` })),
+    };
+  };
+
+  it("keeps every account's claims when a record without an account drops their copies", () => {
+    const state: SchedulerState = {
+      ...stored([]),
+      removedCampaigns: { twitch: [{ id: "x", claimed: [] }] },
+      campaignHistory: {
+        twitch: [
+          { campaign: claimedBy("x", "account-1"), accountId: "account-1" },
+          { campaign: claimedBy("x", "account-2"), accountId: "account-2" },
+        ],
+      },
+    };
+
+    const next = dropRemovedCampaigns(state);
+
+    expect(next.campaignHistory).toBeUndefined();
+    expect(next.removedCampaigns?.twitch?.[0]?.claimed).toEqual([
+      { id: "x-reward", claimKey: "account-1#x#r" },
+      { id: "x-reward", claimKey: "account-2#x#r" },
+    ]);
+  });
+
+  it("removes a campaign only for the account the popup listed it under", () => {
+    // Account 2 is signed in, but no refresh has replaced account 1's list yet;
+    // account 2 has a kept copy of the same campaign.
+    const state: SchedulerState = {
+      ...stored([finished("x")]),
+      authHealth: {
+        twitch: { status: "healthy", accountId: "account-2" },
+        kick: { status: "healthy" },
+      },
+      campaignAccounts: { twitch: "account-1" },
+      campaignHistory: { twitch: [{ campaign: finished("x"), accountId: "account-2" }] },
+    };
+
+    const removed = removeCampaigns(state, "twitch", ["x"], { x: "account-1" });
+    expect(removed.removedCampaigns?.twitch).toEqual([
+      { id: "account-1\nx", claimed: [{ id: "x-reward", claimKey: "user#x" }] },
+    ]);
+    expect(removed.campaigns.twitch).toEqual([]);
+    expect(removed.campaignHistory).toEqual(state.campaignHistory);
+
+    // Listed under another account than the one it belongs to now, or under
+    // none: left alone.
+    expect(removeCampaigns(state, "twitch", ["x"], { x: "account-2" })).toBe(state);
+    expect(removeCampaigns(state, "twitch", ["x"], {})).toBe(state);
+  });
+
+  it("reads no claims from kept campaigns while keeping them is off", () => {
+    const state: SchedulerState = {
+      ...stored([]),
+      campaignHistory: { twitch: [{ campaign: finished("kept") }] },
+    };
+    expect(rememberedClaims(state, "twitch", { keepFinishedCampaigns: true })).toHaveLength(1);
+    expect(rememberedClaims(state, "twitch", { keepFinishedCampaigns: false })).toEqual([]);
   });
 });

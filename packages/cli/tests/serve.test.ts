@@ -510,6 +510,16 @@ describe("control plane message allow-list", () => {
         400,
         "invalid_message",
       ],
+      [
+        '{"type":"removeCompletedCampaigns","platform":"kick","campaignIds":["c"],"owners":{"c":7}}',
+        400,
+        "invalid_message",
+      ],
+      [
+        '{"type":"removeCompletedCampaigns","platform":"kick","campaignIds":["c"],"owners":["a"]}',
+        400,
+        "invalid_message",
+      ],
       // A notification channel the CLI does not know, or none.
       ['{"type":"testNotificationChannel"}', 400, "invalid_message"],
       ['{"type":"testNotificationChannel","channel":"slack"}', 400, "invalid_message"],
@@ -925,6 +935,29 @@ describe("what each account is doing", () => {
     ],
   ])("says %s", async (_name, change, expected) => {
     expect((await farmingOf(change)).farming).toEqual(expected);
+  });
+
+  it("reports only the current reward’s public progress", async () => {
+    const { farming, text } = await farmingOf((state) => {
+      watch(state, { campaignId: "c1", rewardId: "r2" });
+      state.campaigns.twitch[0] = {
+        ...state.campaigns.twitch[0]!,
+        rewards: ["r1", "r2"].map((id) => ({
+          id,
+          name: "Reward " + id,
+          watchedMinutes: 21,
+          requiredMinutes: 60,
+          status: "in_progress",
+          claimId: ACCOUNT_SECRET,
+        })),
+      };
+    });
+    expect(farming?.watching?.reward).toEqual({
+      name: "Reward r2",
+      watchedMinutes: 21,
+      requiredMinutes: 60,
+    });
+    expect(text).not.toContain(ACCOUNT_SECRET);
   });
 
   it("says nothing else of the state", async () => {

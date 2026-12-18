@@ -41,6 +41,8 @@ import {
   campaignFarmable,
   campaignPassesFarmingEligibility,
   hasCampaignEnded,
+  removalsOf,
+  shownAccountId,
 } from "@lurkloot/shared/campaignFilters";
 import { isCampaignUnlinked } from "@lurkloot/shared/unlinkedCampaigns";
 import {
@@ -1475,6 +1477,7 @@ export interface PlatformTickCapabilities {
 }
 
 export interface SchedulerTickDiscovery {
+  accountId?: string;
   campaigns: DropCampaign[];
   complete: boolean;
   // The refresh was thrown away (settings changed mid-flight), not failed:
@@ -1914,12 +1917,18 @@ export async function* decidePlatformTick(
       committedDiscovery.discarded === true && !committedDiscovery.complete;
     let campaigns = reconcileRefreshedCampaigns(
       committedDiscovery.campaigns,
-      rememberedClaims(state, platform),
+      rememberedClaims(state, platform, settings, committedDiscovery.accountId),
       settings.platform[platform].subscribedRewardMarks ?? [],
     );
     const discoveryFailed = !committedDiscovery.complete;
     if (!discoveryFailed) {
       tick.state.campaigns[platform] = campaigns;
+      if (committedDiscovery.accountId) {
+        tick.state.campaignAccounts = {
+          ...tick.state.campaignAccounts,
+          [platform]: committedDiscovery.accountId,
+        };
+      }
       emitCampaignEvaluationDiagnostics(
         emit,
         platform,
@@ -1957,7 +1966,13 @@ export async function* decidePlatformTick(
       // on every tick.
       if (
         campaignDiagnosticFingerprint(
-          withoutRemovedCampaigns(campaigns, state.removedCampaigns?.[platform]),
+          withoutRemovedCampaigns(
+            campaigns,
+            removalsOf(
+              state.removedCampaigns?.[platform],
+              committedDiscovery.accountId ?? shownAccountId(state, platform),
+            ),
+          ),
         ) !== campaignDiagnosticFingerprint(state.campaigns[platform])
       ) {
         emitDiagnostic(

@@ -31,7 +31,7 @@ Package-qualified paths below are written as `packages/<package>/...` when owner
 - Dependencies between the engine and the platforms go one way (#1235). The engine (`core/`, `background/`, `compatibility/` and `notifications/` in `packages/core/src`) reaches a platform only through `platforms/adapter.ts` and, for reading a channel from a page URL where no adapter exists, `platforms/channelUrl.ts`. It never imports from `platforms/twitch/` or `platforms/kick/`, not even a type: a contract the engine needs, such as `ChannelPointsPushController` (`core/channelPointsPush.ts`) or `ChatPresenceClient`, is declared in `core/` and implemented by the platform. Platforms import contracts and mechanics from `core/`, never from `background/`, and never from each other. Scheduling, state commits and recovery stay with the engine. `extensions/`, the Twitch Extension provider host, is Twitch code and may use `platforms/twitch/`. `tests/platformBoundary.test.ts` guards this.
 - Browser tabs are an extension-only capability (#598). `packages/core/src/core/tabRegistry.ts` (`@lurkloot/core/tabRegistry`) is the engine's side: the tab state and the rules for it (the managed-tab breaker, page-context snapshots and the recovery threshold, integrity captures and waits), with no browser code. `packages/extension/src/core/browserTabs.ts` holds the mechanics (watch tabs, playback priming, ad focus, page-context tabs and in-page fetches, the twitch.tv boot that mints an integrity token) against an injected `BrowserTabApi`, `packages/extension/src/core/tabPorts.ts` (`createExtensionTabPorts`) builds the controller's `tabs` ports from them and the user's tab settings, and `packages/extension/src/core/tabs.ts` binds the rest to the live WXT/browser APIs. `coreBoundary.test.ts` keeps tab mechanics out of core. Tab state (page contexts, the managed-tab breaker, playback priming, ad focus, integrity captures and waiters) lives in a `TabRegistry`, one per controller, never at module level. The extension creates it, binds its tab functions to it with `createBrowserTabs`, and passes it to the controller as `tabRegistry`; a host without tabs gets an empty one from the controller. `tests/tabRegistry.test.ts` checks that two controllers share no tab state (#598). Every tab the engine closes goes through `closeTab` in `browserTabs.ts`, which records a closure origin (`extension-cleanup`, `extension-recovery` or `host-restart`) in the registry before the browser call; `browserTabs.test.ts` fails if any other extension source calls `tabs.remove`. A close can fail while the tab stays open ("Tabs cannot be edited right now"), so code that forgets a managed tab or replaces it goes through `closeOwnedTab`, which tells closed, gone and still-open apart. A still-open tab stays owned, and nothing opens a replacement beside it (#794). New platform behavior reaches these mechanics as an injected function wired per platform in `background.ts`, such as a `PageDocumentInspector`, rather than as a platform or origin branch inside `browserTabs.ts`, `tabPorts.ts` or `tabs.ts`. The Kick bearer in `pageFetchJson` and the twitch.tv integrity boot are older exceptions. `handleTabRemoved` takes that origin, defaulting to `user`, and only a `user` close of the managed watch tab creates a manual-close pause. The tick closes its tab with no lock held, so the removal event can land before it commits. The record outlives the removal event (bounded, since browsers do not reuse tab ids), so a playback report still in flight from a tab the engine closed is dropped as a late result instead of reading as the user watching. The host forwards tab events through `TabEventsPort` (`handleTabRemoved`, `handleTabUpdated`).
 - `packages/core/src/platforms/twitch/transport.ts` and `packages/core/src/platforms/kick/transport.ts` (`@lurkloot/core/twitch/transport`, `@lurkloot/core/kick/transport`) hold the cookie-backed background fetchers for Twitch GQL and Kick's API, with no tab state. Each owns its platform's request rules: the GQL headers and error envelope; the Kick Bearer paths and the WAF and challenge errors. `packages/core/src/core/transport.ts` keeps only the cookie port they share. The Twitch fetcher takes an injected request identity (integrity token and client session id, `core/twitchIntegrity.ts`), so the extension replays the page-captured token and tabless hosts send none. The CLI imports only these modules and no tab code; `packages/cli/tests/tabBoundary.test.ts` guards that (#598).
-- `entrypoints/twitch.content.ts` and `entrypoints/kick.content.ts` start shared playback telemetry/control on platform pages.
+- `entrypoints/twitch.content.ts` and `entrypoints/kick.content.ts` start shared playback telemetry/control on platform pages. Only added or removed subtrees containing a video or ad marker schedule a DOM-driven report (#1377). Media events, explicit requests, visibility and focus events, and the five-second fallback still work independently. Under the platform lock, `manualWatch.ts` compares reports with the last persisted record for that tab. Inactive reports only end an existing watch or clean up stale records. Idle tabs never replace one another in storage. Unchanged active manual watches refresh after 10 seconds (half the expiry window), and managed playback refreshes after 30 seconds when only the live clock or duration advances. Playback and manual-watch transitions commit immediately. Ad focus and own-viewing tracking still receive each applicable report. `playbackTelemetryEvents.test.ts` and `backgroundController/manualWatch.test.ts` cover these bounds.
 - `entrypoints/popup/` adapts WXT/browser APIs to the shared React popup UI in `packages/ui`, which talks only to the background controller through runtime messages. `entrypoints/app/` is the app tab: the same UI in the window frame, in an extension page of its own (see "Window frame and the app UI").
 
 The CLI selects its runtime backend once at startup. `packages/cli/src/runtimeStorage.ts`
@@ -364,6 +364,10 @@ and never take the commit lock or call `saveState` themselves.
 - **Lock order:** settings → Twitch → Kick → heartbeat lane → commit. Acquire in this order only.
   Only a storage load and save run under the commit lock; no lock may be held across provider, tab or
   timer I/O, with no exceptions (#591).
+- **Whole-state commits:** `commitWholeState` takes `removedCampaigns`, `obtainedRewardTimes`,
+  `campaignHistory` and `campaignAccounts` from the latest stored state, not the caller's copy. The
+  commits keep them, and a removal from Completed commits without the platform locks, so a copy built
+  before it would otherwise bring the campaign back and drop its record.
 - **Commit:** `commit(platforms, guard, mutate)` loads the stored state, checks the guard, applies
   the synchronous `mutate`, and returns `accepted`, `unchanged` (nothing to write, or an equivalent
   state) or `stale`. The guard is the operation's expected generation, as an `AbortSignal` or a
@@ -374,20 +378,92 @@ and never take the commit lock or call `saveState` themselves.
   `SchedulerState` key as `platform`, `optionalPlatform`, `newestTimestamp` or `global`, and
   `mergePlatformState` is derived from it. A new key does not compile until it is classified.
 - **Campaigns removed from Completed (#1238):** `state.removedCampaigns` records, per platform, the
-  id of each campaign the user deleted with `removeCompletedCampaigns`. The platform keeps reporting
-  such a campaign, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
-  every state it commits: no writer can store one again while it is finished or expired. One that has
+  id of each campaign the user deleted with `removeCompletedCampaigns`. The platform may report
+  such a campaign again, so the transaction runs `dropRemovedCampaigns` (`core/removedCampaigns.ts`) on
+  every state it commits: no writer can store one again while it is finished or expired, in the
+  stored campaigns or in the campaign history. A record is for the account the campaign belonged to
+  where Completed listed it (`completedCampaignOwner` in `campaignFilters.ts`). The whole view
+  uses the same owner. The bulk confirmation resets whenever the platform, owner, tab or
+  ordered campaign IDs change. The popup sends that owner with each id (`owners`), and the engine records a removal only while it still holds, so a list
+  that changed hands since is left alone. A record drops only that account's campaigns: the stored
+  ones while the list is that account's (`state.campaignAccounts`), and the kept ones kept under it.
+  One without an account (made before records were per account, or while none was known) applies to
+  every account, and while no account is known every record applies (`appliesToAccount` and
+  `removalsOf`). The popup hides each listed campaign, and the scheduler's inventory diagnostic and
+  the no-drops-left notification count, by its own account's records. The account is part of the
+  record's id, `"<account>\n<campaign>"` (`accountCampaignKey`): a build before per-account records keys
+  records by id alone, so it keeps such a record as one it cannot match rather than merging it into
+  one record for every account. A downgrade then shows those campaigns again, and going forward
+  again restores each account's records and claims.
+  A removal accepts the id of a campaign kept for that account as well as a stored one. One that has
   a reward to earn again is stored, shown in the Queue and farmed, and is dropped once it is over. A
-  record keeps the campaign's claims, which `rememberedClaims` hands to `reconcileRefreshedCampaigns`,
-  because Twitch can stop reporting a claim and the campaign would then read as unfinished. The key
+  record keeps the claims of every campaign it drops, chosen by the same test that drops them and
+  told apart by claim key, so a record without an account keeps each account's claim. With those of
+  the kept campaigns, `rememberedClaims` hands them to `reconcileRefreshedCampaigns`, only the
+  signed-in account's and the kept ones only while `keepFinishedCampaigns` is on, because Twitch can
+  stop reporting a claim and the campaign would then read as unfinished. The key
   is `global`, since a tick's copy may predate a removal. It is state rather than a setting so that
   neither a settings import nor a reset brings a campaign back: `resetStorage` carries it over, the
   one thing of the state it keeps. Records are never pruned.
+- **Campaigns the platform stops reporting:** Twitch reports a campaign only while it runs or while
+  the account is part way through it, so one that is finished and over leaves every refresh, and the
+  stored list with it. `state.campaignHistory` keeps it: both commit paths run
+  `recordCampaignHistory` (`core/campaignHistory.ts`) against the state they replace, before
+  `dropRemovedCampaigns`. A campaign that leaves the stored list with a reward obtained, or finished,
+  is kept without its channel list, under the account whose list it was (`state.campaignAccounts`,
+  else the identity its platform's auth health carried). `campaignAccountId` prefers the platform
+  ID. A login-only probe uses `login:<lowercase login>` for campaign records, separate from API
+  IDs. A later numeric ID and a login alone are distinct owners because a login can change hands.
+  Only claims from the list's owner carry forward, including during tick rebases and stale ticks.
+  Discovery snapshots and manual-watch
+  claim refreshes carry the account that fetched the list. The platform merge commits that owner
+  with the campaigns, even for identical lists. Auth checks, local edits and removals preserve
+  ownership. Reusing an earlier snapshot after a failed refresh preserves its original owner.
+  Entries are matched by account and campaign id, so another account listing the same campaign
+  or later dropping it leaves the first account's entry alone. One stored again under the same
+  account (or one kept without an account) is taken out, so
+  an account never has a campaign in both. When another account's refresh replaces the list, every
+  campaign worth keeping leaves it, even one the new list has too: that copy holds the new account's
+  rewards, not the old one's. Which campaigns leave is worked out once per commit
+  (`campaignsLeaving`) and reused by the settings check and the recording, and a platform whose list
+  is the same array skips it. Both commit paths apply `limitCampaignHistory` after
+  `dropRemovedCampaigns` so a deleted campaign cannot evict another entry. Past 100 per
+  platform the ones last earned from longest ago are dropped (the latest `obtainedAt`, or the end time). Emptying a platform's list while
+  it is signed out or paused keeps its running campaigns too; they show only once over, or while the
+  Rewards to farm choices finish them, and such a running one can be removed like a stored one
+  (`removeCampaignsFinishedByChoices`, which judges it with the subscription marks applied, as the
+  popup does, and records the claims known then, taken from the displayed account's entries,
+  since the history may lose the campaign first). The popup adds the kept campaigns that are
+  finished or expired, and not of another account, after the stored ones (`campaignsWithHistory` in
+  `campaignFilters.ts`). While the stored list has campaigns, its owner determines which
+  history appears. With an empty list, the signed-in account takes precedence over the last
+  stored owner. With neither known, only entries kept without an account show. An account's own
+  entry wins over one without an account for the same campaign. They are judged with the subscription marks applied as the
+  stored ones are, so only Completed lists them. Which kept campaigns show can change with the time
+  alone, so the ids listed are one of the popup's derivation inputs, and `useCampaignHistoryClock`
+  re-renders the popup as a kept campaign ends: an unchanged snapshot keeps its identity, so nothing
+  else would. The game map holds the kept campaigns' games too, so Completed names a game no running
+  campaign has. The Games view, pins
+  and farming read the stored list alone. The key is `global`, since a tick's copy may predate either
+  writer, and `platform` in `@lurkloot/shared/platformState`, so a host that farms each account in
+  its own engine keeps each account's history in that account's state. A reset clears it.
+  `keepFinishedCampaigns` (on by default, one value per account) turns it off. A commit reads
+  the settings only when it drops a campaign worth keeping (`hasCampaignsToKeep`) or brings a
+  history the stored state does not hold (a whole-state commit built before a deletion), so the tick
+  baselines' settings loads are unchanged, and keeps nothing while it is off.
+  `forgetFinishedCampaigns` deletes the history in its own commit after every settings save while
+  the setting is off, so a failed deletion is retried, and at every startup (a hand-edited config).
+  The settings transitions run it after the save, and report its failure as a diagnostic: the save
+  itself has succeeded by then. The
+  read takes no settings lock: a commit racing the switch may keep one more, which `campaignsWithHistory` hides, as it hides every kept campaign while the setting is
+  off.
 - **When a reward was obtained:** `DropReward.obtainedAt` is the time Lurkloot first stored a reward
   as obtained (claimed, or a marked subscription reward), never the platform's claim time. Each
   refresh stores freshly parsed campaigns without it, and the scheduler empties a platform's
   campaigns while its sign-in is unavailable (a restart checks it again) or it is paused, so the
-  times live in their own record, `state.obtainedRewardTimes` (platform, campaign id, reward id).
+  times live in their own record, `state.obtainedRewardTimes` (platform, account and campaign
+  key, reward id). The previous list's owner receives legacy entries keyed by campaign alone.
+  Each refresh reads and clears times only for the owner that supplied the incoming list.
   Campaign and reward IDs are opaque keys, including names inherited from Object.prototype.
   Both commit paths run `stampObtainedRewards` (`core/obtainedRewards.ts`) against the state they
   replace, which fills each reward's `obtainedAt` from the record: a reward keeps its time while it
@@ -441,7 +517,13 @@ and never take the commit lock or call `saveState` themselves.
   first await and so cannot wait for a hook. The Twitch Extensions lane (#594) moves onto hooks
   next; #594 replaces the extension host's `storage.onChanged` diffing, and
   its Twitch-cookie `forgetCompletion` wrapper, with a hook on its settings and Twitch state
-  changes.
+  changes. Playback clock updates and fresh manual-watch renewals leave the provider
+  host alone when authority and target are unchanged. Renewals after expiry, ticks
+  and heartbeat results still reconcile (`twitchExtensionCommitHook.test.ts`).
+- **Playback control reads** use the optional `StoragePort.loadPlaybackSession` to
+  read only status and tab id under the extension storage lock. A cold read still
+  migrates state. A warm read never exposes a cache reference or clones the campaigns
+  (`storageCache.test.ts`). Other hosts fall back to `loadState`.
 - **Manual watch (#596)** is a pure query, `recentManualWatch` / `hasRecentManualWatch` /
   `pausedForManualWatch` in `core/manualWatch.ts`, that the scheduler, the claim jobs, channel
   points and the Twitch Extensions host read; only the manual-watch service writes the records.
@@ -1043,7 +1125,8 @@ guards its rules:
   account or starting a new Pause all clears the selection. With no remaining selection, Resume all resumes
   every signed-in account. If it names only accounts that repeat another, it resumes nothing.
 - Whether an account was switched is read from the settings when its message failed, because the save
-  may have come first.
+  may have come first. The account list samples `switchPending` before loading settings so a
+  late save during the read cannot make an earlier value look settled.
 
 The lane saves a provider switch with a `saveSettings` message from inside
 `setTwitchExtensionEnabled`. Engines that share settings pass `SettingsHub.write` as
@@ -1408,6 +1491,10 @@ Node and as the desktop app's sidecar (#981). `packages/cli/scripts/buildExecuta
 `src/index.ts` a second time, as CommonJS with every dependency inside but impit (a
 single-executable application's main script can only `require` built-ins), and injects it into a
 copy of the building Node binary with postject. The build refuses a bundle with third-party GPL code in it.
+Both build workflows use Node 24.23.0 on Intel Macs. With 24.24.0 the injected executable's
+`__thread_bss` precedes `__thread_data` and dyld aborts before JavaScript starts. The desktop
+build runs the macOS sidecar with `--help` before bundling. Advance the Intel pin in both
+workflows together after verifying the CLI and installed app on Intel.
 The archive puts CycleTLS's Go binary beside the executable in `cycletls/`
 (`cycletls`/`cycletls.exe`, its `LICENSE` and `NOTICE`), the same folder the Docker image has in
 `dist/cycletls/`, and no cycletls JavaScript. impit's native add-on cannot load from inside
@@ -1439,6 +1526,90 @@ archives and copies directory inputs into scratch space so the missing-folder pr
 rename `impit/` and `cycletls/` without changing the supplied build. It makes a Kick request through
 each library, checks that `serve` on one library starts with the other's folder gone, and that
 `cycletls/` holds only the binary, its `LICENSE` and `NOTICE`.
+
+### Android alpha
+
+[packages/android](../packages/android/README.md) embeds the CLI in a dedicated
+Android foreground service process. A JNI thread runs Node once per process.
+The activity owns the WebView, so leaving the UI does not end the farming loop.
+The service declares specialUse for continuous, user-started watch sessions.
+The manifest describes that use. Stop requests the CLI's SIGTERM shutdown.
+Only the engine process exits. There is no automatic restart.
+
+The service copies the bundled CLI and app UI to private storage. The CLI owns
+all accounts, configuration, platform access and farming state. It serves only
+127.0.0.1 on an ephemeral port with a random per-run bearer token. The launcher
+adds the token to the ready message in a private file, removed as soon as the
+service reads it. A ResultReceiver hands the endpoint to the activity. The
+packaged index initializes sessionStorage before the UI starts. External HTTPS
+navigation goes to the system browser. The Android shell marks its packaged
+index so the menu can offer notification settings and a stop confirmation.
+The WebView intercepts only the exact stop, notification and update links after a main-frame
+user gesture on the local page. The packaged page can request one JSON document
+through the system picker. Only the returned content URI reaches its pending
+file input, without persistent storage permission. No JavaScript bridge is exposed.
+The service sends a Binder lifetime token before startup. The activity watches
+for process death and offers Retry without automatically restarting the service.
+The Android build checks ZIP alignment and all packaged ELF LOAD segments for
+16 KB compatibility. Only CLI terminal layout uses a simple width function
+because the embedded runtime crashes in the ICU segmenter used by yargs.
+
+The APK build selects ordinary HTTP for Kick TV approval and account identity.
+It reuses the CLI viewer and realtime sockets, without loading a desktop native
+add-on. A rejected HTTP login stops unless Kick returns the known pending
+response. The regular CLI keeps its existing transport choices. The smoke test
+checks the built UI, access guard, simulated Kick TV approval and identity, and
+graceful shutdown without using real accounts.
+
+Local debug, Test and Alpha builds use distinct application IDs. A separate
+runner checks the APK identity and version, signs it and verifies the pinned
+certificate for that channel. PRs and manual builds use only android-test.
+The release PR targets main, while its pull_request_target workflow runs on
+the default branch (develop). Only that branch can use android-alpha, with
+required maintainer review, so
+changing a PR workflow cannot grant its merge ref the Alpha signing key.
+Release selection checks the same version code limits as the signer and
+AndroidRelease. Candidate publication waits for the attestation job, which
+includes the signed APK when the trusted asset list requires it. SHA256SUMS
+covers the same candidate assets. The read-only verification job runs the
+candidate's asset assertion. The publisher uses trusted code and compares
+the staged manifest with the attestation runner's digest. The generated PR's
+ready status records that digest, the OCI digest and a backup artifact ID on its head.
+The approved publisher checks image availability and restores only digest-preserving
+copies. It records the verified identity on the merge commit before promotion. Stable
+recovery reads that record independently of later candidate runs. Release
+uses the merge's second parent to verify the tag, PR ownership, downloaded
+manifest and remote asset digests before promoting those bytes. The Alpha activity checks the public GitHub
+latest release on foreground entry at most daily and on demand. Only an
+uploaded APK matching the canonical repository, stable tag and filename with a
+higher version code is offered. A user tap opens the browser and Android owns
+installation and signature enforcement. Neither the engine nor the WebView
+receives update metadata. The checker records the lookup when it starts,
+so backgrounding the activity cannot reset the daily limit. AndroidReleaseTest covers version ordering and asset selection.
+
+The ongoing notification reads the CLI's authenticated account list every
+15 seconds on a single worker. Only changed status is posted. Timed progress
+comes from the active campaign and reward in the existing snapshot. No extra
+platform calls are made. Pause and resume use the same account-wide routes as
+the web app. The command timeout scales with the last account count because
+the CLI switches accounts sequentially. The notification worker keeps failed
+IDs in memory and offers the same action until those accounts reach the target
+state without a pending switch or leave the list. The count describes the
+previous command. The notification explains that each tap applies a fresh
+account-wide command to the current selection. A newer action invalidates
+pending status results. The service
+stops on an Android timeout and reports a refused start to the activity for
+manual retry. JVM tests cover status selection and exercise the native HTTP
+client against the packaged CLI.
+
+On phone-sized screens the app UI reserves the bottom bar for four destinations.
+The status header opens a full-height drawer from the left (right in RTL).
+A native modal dialog keeps background controls and app notices inert. The account
+menu and the drawer’s tooltip scope portal into the dialog. Leaving phone width
+closes the drawer before returning to the desktop sidebar.
+It leaves the desktop sidebar preference untouched. App UI styles also stack
+the Queue reward filters on narrow screens, using the same reward grid and
+handlers as Settings. The extension does not opt in.
 
 ### Desktop app (#1024)
 
@@ -1497,7 +1668,9 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
 - **Navigation.** The window loads only the running serve's origin and the shell's own status
   page (`shell/`, served from Tauri's own origin, read from the window rather than hard-coded:
   it differs on Windows). `window.open`, `target="_blank"` and navigations to any other http(s)
-  address open in the system browser; anything else is refused (`navigation.rs`). Restarting
+  address open in the system browser; anything else is refused (`navigation.rs`). The shell
+  calls `tauri_plugin_opener::open_url` directly from Rust. Registering the plugin would intercept
+  `target="_blank"` clicks and invoke a command the page cannot use. Restarting
   serve gives it a new port, which becomes the only allowed serve origin. Remote pages get no
   Tauri commands (no capabilities are granted).
 - **Twitch sign-in window (#1026).** In the desktop app Twitch's browser sign-in needs no paste.
@@ -1863,7 +2036,10 @@ for an extension that keeps working. Throwing instead left every settings read f
 and the factory reset, which saves settings on its way, unable to run. A
 malformed version was never written by any build, so it is migrated from version
 0 and written back. The in-page panel's content script reads two keys raw,
-because the migrations would double its bundle; see the comment there.
+because the migrations would double its bundle. After startup it derives panel
+visibility from storage change values and retains only the setting and tab ownership
+flags. A connected nav button relies on resize and detachment notifications instead
+of reading layout on unrelated DOM updates. See `inPagePanel.test.ts`.
 
 Reading the CLI's JSONC file never rewrites it, so its diagnostics surface as startup
 warnings that repeat until the user edits the file, or `serve` or `config import` saves
@@ -2575,7 +2751,9 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   `useWatchlistStatusNow` (`packages/ui/src/watchlistStatusClock.ts`) re-renders it when the earliest
   live answer expires (`nextWatchlistStatusExpiry`). The row's avatar is the entry's picture whatever
   the answer's age, then the watched channel's own `profileImageUrl`, then the initials; the popup
-  checks it is https again. Duplicate Watchlist entries are found by login (the row id), never by display name.
+  checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
+  Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).
+  Duplicate Watchlist entries are found by login (the row id), never by display name.
 
 ## Chat Presence
 
@@ -2956,8 +3134,11 @@ body under its header (Streaks `min-h-48`, the history `min-h-32`); a window too
 scrolls the column instead, so the history is never cut off. The rows drop the height cap
 that keeps the history close under them in the tab, so the Streaks card's body is their one
 scroll. The add field and the watch order sit in the Channels
-card's `lead`, above its scroll panel, so only the list scrolls. An empty list centers its prompt in
-that panel. Kick keeps no streaks, so it has the same Channels card,
+card's `lead`, above its scroll panel, so only the list scrolls. The Streaks card's `lead` holds
+"Keep streaks on" and, once there are rows, the filter and order controls
+(`WatchStreakListControls`), so they stay in view while the rows scroll; the panel reads the view
+once (`useWatchStreakView`) and hands it to both, and reads nothing without streak support. An empty
+list centers its prompt in that panel. Kick keeps no streaks, so it has the same Channels card,
 in the same place and at the same width, with nothing beside it: a page's layout must not depend on
 the platform shown. Both combined pages draw their cards with `PageCard` (`pageCard.tsx`) and share
 the 120rem cap.

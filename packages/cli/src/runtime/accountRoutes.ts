@@ -47,7 +47,7 @@ type NotificationEnvironmentFields = Partial<Record<NotificationChannelId, reado
 export interface AccountRoutesOptions {
   supervisor: Pick<Supervisor, "accounts" | "send">;
   // Answers the pause-all routes. Without it there are none.
-  pauseAll?: Pick<PauseAll, "pause" | "resume">;
+  pauseAll?: Pick<PauseAll, "pause" | "resume" | "switchPending">;
   loadSettings(account: AccountRef): Promise<EngineSettings>;
   // The network-free credential reading `auth status` reports.
   describeCredentials(account: Account): LocalCredentialHealth;
@@ -103,10 +103,13 @@ function describeFarming(
   { state, settings }: RuntimeSnapshot<EngineSettings>,
   platform: Platform,
 ): AccountFarmingView {
-  const { status, reasonCode, channel, campaignId, supplementalWatch } = state.sessions[platform];
-  const title =
-    supplementalWatch?.id
-    ?? state.campaigns[platform].find((campaign) => campaign.id === campaignId)?.name;
+  const { status, reasonCode, channel, campaignId, rewardId, supplementalWatch } =
+    state.sessions[platform];
+  const campaign = supplementalWatch
+    ? undefined
+    : state.campaigns[platform].find((item) => item.id === campaignId);
+  const title = supplementalWatch?.id ?? campaign?.name;
+  const reward = campaign?.rewards.find((item) => item.id === rewardId);
   return {
     session: { status, ...(reasonCode ? { reasonCode } : {}) },
     ...(state.manualClosePause?.[platform] ? { manualClosePaused: true } : {}),
@@ -121,6 +124,15 @@ function describeFarming(
           watching: {
             channel: channel.displayName ?? channel.username,
             ...(title ? { title } : {}),
+            ...(reward && reward.requiredMinutes > 0
+              ? {
+                  reward: {
+                    name: reward.name,
+                    watchedMinutes: reward.watchedMinutes,
+                    requiredMinutes: reward.requiredMinutes,
+                  },
+                }
+              : {}),
           },
         }
       : {}),
@@ -278,12 +290,16 @@ export function accountRoutes(options: AccountRoutesOptions): ControlPlaneRoute[
         const accounts = await Promise.all(
           supervisor.accounts().map(async (entry): Promise<AccountView> => {
             const { id, platform, login, placeholder } = entry.account;
+            // Sample before reading settings. A switch that finishes during
+            // the read may have saved after the value we are about to return.
+            const switchPending = pauseAll?.switchPending(id);
             const settings = await options.loadSettings({ id, platform });
             return {
               id,
               platform,
               ...(login ? { login } : {}),
               enabled: settings.platform[platform].enabled,
+              ...(switchPending ? { switchPending: true } : {}),
               running: entry.engine !== undefined,
               ...(await describeAccount(entry)),
               ...(placeholder ? { placeholder } : {}),

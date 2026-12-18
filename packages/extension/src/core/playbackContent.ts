@@ -41,8 +41,25 @@ export function startPlaybackTelemetry(platform: Platform): void {
   window.addEventListener("pageshow", () => {
     queuePlaybackControl(platform);
   });
-  new MutationObserver(() => {
-    queuePlaybackControl(platform);
+  // Players and ad overlays can be replaced without a media event. Inspect only
+  // changed subtrees so a busy chat never schedules a document-wide scan.
+  const selector = ["video", ...AD_SELECTORS[platform]].join(",");
+  const affectsPlayback = (nodes: NodeList) => {
+    for (const node of nodes) {
+      if (node.nodeType !== 1) continue;
+      const element = node as Element;
+      if (element.matches(selector) || element.querySelector(selector)) return true;
+    }
+    return false;
+  };
+  new MutationObserver((records) => {
+    if (queuedPlaybackControl) return;
+    for (const record of records) {
+      if (affectsPlayback(record.addedNodes) || affectsPlayback(record.removedNodes)) {
+        queuePlaybackControl(platform);
+        return;
+      }
+    }
   }).observe(document.documentElement, { childList: true, subtree: true });
 }
 

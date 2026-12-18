@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Inserisce una campagna in Completate quando hai tutte le ricompense incluse nelle tue scelte Ricompense da farmare, anche se ha altre ricompense che non farmi. Il farming non viene influenzato."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Mantieni le campagne completate"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Per Twitch e Kick separatamente, mantiene le ultime 100 campagne in Completate dopo che la piattaforma smette di elencarle, anche se hai ottenuto solo alcune ricompense. Disattivandola si eliminano le copie conservate su questo dispositivo."
+  },
   "farmingTabsDescription": {
     "message": "Controlli per farming con schede video. I controlli specifici delle schede sono disabilitati in modalità tabless a basso consumo."
   },

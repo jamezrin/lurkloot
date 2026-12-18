@@ -76,19 +76,26 @@ interface Anchor {
   place: "before" | "append" | "prepend";
 }
 
+const TWITCH_PRIME = ".top-nav__prime";
+const TWITCH_MENU = ".top-nav__menu";
+const KICK_NAV = 'nav[class*="navbar-height"]';
+const NAV_SELECTORS: Record<Platform, string> = {
+  twitch: [TWITCH_MENU, TWITCH_PRIME].join(","),
+  kick: KICK_NAV,
+};
+
 const ANCHORS: Record<Platform, Anchor[]> = {
   twitch: [
     // Immediately left of the Prime crown, inside the icon cluster. The crown
     // may itself be hidden — 7TV's "Hide Prime offers" sets it display:none —
     // which is fine: a "before" anchor is judged by the cluster it sits in.
-    { find: () => [...document.querySelectorAll(".top-nav__prime")], place: "before" },
+    { find: () => [...document.querySelectorAll(TWITCH_PRIME)], place: "before" },
     // Without the crown, the start of the right-hand icon cluster. Never append
     // to `.top-nav__menu` itself: 7TV inserts its settings button before the
     // last child of `.top-nav__menu.lastChild`, expecting that to be Twitch's
     // cluster, and ended up inside the Lurkloot button when it was (#1008).
     {
-      find: () =>
-        [...document.querySelectorAll(".top-nav__menu")].map((menu) => menu.lastElementChild),
+      find: () => [...document.querySelectorAll(TWITCH_MENU)].map((menu) => menu.lastElementChild),
       place: "prepend",
     },
   ],
@@ -96,10 +103,7 @@ const ANCHORS: Record<Platform, Anchor[]> = {
     // Kick's nav carries no semantic hooks, so this keys off the layout
     // variable and takes the bar's right-hand cluster.
     {
-      find: () =>
-        [...document.querySelectorAll('nav[class*="navbar-height"]')].map(
-          (nav) => nav.lastElementChild,
-        ),
+      find: () => [...document.querySelectorAll(KICK_NAV)].map((nav) => nav.lastElementChild),
       place: "prepend",
     },
   ],
@@ -179,6 +183,8 @@ let button: HTMLButtonElement | undefined;
 let panel: HTMLDivElement | undefined;
 let frame: HTMLIFrameElement | undefined;
 let anchorObserver: MutationObserver | undefined;
+let anchorSize: ResizeObserver | undefined;
+let placed = false;
 let ownTabId: number | undefined;
 let enabled = false;
 
@@ -195,15 +201,28 @@ async function start(): Promise<void> {
     | number
     | undefined;
 
-  await reconcile();
-
-  // Both inputs live in storage.local, so watching it covers the settings
-  // toggle and the scheduler claiming this tab, with no polling and no second
-  // round-trip.
+  // Subscribe before reading so a change during startup wins over the snapshot.
+  // Keep only the two booleans. Each change already carries the next document.
+  let show: boolean | undefined;
+  let managed: boolean | undefined;
+  const update = () => {
+    if (show !== undefined && managed !== undefined) void reconcile(show && !managed);
+  };
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
-    if (SETTINGS_KEY in changes || STATE_KEY in changes) void reconcile();
+    if (area !== "local" || !(SETTINGS_KEY in changes || STATE_KEY in changes)) return;
+    if (SETTINGS_KEY in changes)
+      show =
+        (changes[SETTINGS_KEY].newValue as Partial<ExtensionSettings> | undefined)?.showInPagePanel
+        === true;
+    if (STATE_KEY in changes)
+      managed = isManagedTab(changes[STATE_KEY].newValue as Partial<SchedulerState> | undefined);
+    update();
   });
+  const stored = await browser.storage.local.get([SETTINGS_KEY, STATE_KEY]);
+  show ??=
+    (stored[SETTINGS_KEY] as Partial<ExtensionSettings> | undefined)?.showInPagePanel === true;
+  managed ??= isManagedTab(stored[STATE_KEY] as Partial<SchedulerState> | undefined);
+  update();
 
   // Twitch and Kick both put the player into the Fullscreen API. A floating
   // panel over fullscreen video is intrusive, and on Twitch it is drawn above
@@ -221,18 +240,15 @@ async function start(): Promise<void> {
   });
 }
 
-async function reconcile(): Promise<void> {
-  const stored = await browser.storage.local.get([SETTINGS_KEY, STATE_KEY]);
-  const settings = stored[SETTINGS_KEY] as Partial<ExtensionSettings> | undefined;
-  const state = stored[STATE_KEY] as Partial<SchedulerState> | undefined;
-
-  enabled = settings?.showInPagePanel === true && !isManagedTab(state);
+async function reconcile(next: boolean): Promise<void> {
+  if (enabled === next) return;
+  enabled = next;
   if (!enabled) {
     teardown();
     return;
   }
-  ensureButton();
   watchAnchor();
+  ensureButton();
   if ((await readUi())?.open) await openPanel();
 }
 
@@ -252,6 +268,9 @@ function teardown(): void {
   closeMenu();
   anchorObserver?.disconnect();
   anchorObserver = undefined;
+  anchorSize?.disconnect();
+  anchorSize = undefined;
+  placed = false;
   button?.remove();
   button = undefined;
   closePanel();
@@ -267,13 +286,21 @@ function ensureButton(): void {
   // nav the button sits in without detaching it, so the parent has to still be
   // laid out for the button to count as placed. Re-placing moves the existing
   // node rather than adding a second one.
-  if (button?.isConnected && isRendered(button.parentElement)) return;
+  if (button?.isConnected && isRendered(button.parentElement)) {
+    placed = true;
+    return;
+  }
   // Nothing to place while the player owns the screen; applyVisibility has
   // already hidden the button, and re-anchoring here would only churn.
   if (document.fullscreenElement) return;
 
+  placed = false;
   button ??= createButton();
-  const target = resolveAnchorFor(platform, isRendered);
+  anchorSize?.disconnect();
+  const target = resolveAnchorFor(platform, (container) => {
+    if (container) anchorSize?.observe(container);
+    return isRendered(container);
+  });
   if (typeof target === "string") {
     // Show nothing either way.
     //
@@ -297,6 +324,7 @@ function ensureButton(): void {
   if (target.place === "before") target.element.parentElement?.insertBefore(button, target.element);
   else if (target.place === "prepend") target.element.prepend(button);
   else target.element.append(button);
+  placed = true;
 }
 
 // Paths each site owns. Anything here is a site page, not a channel, so the
@@ -662,7 +690,30 @@ async function changeWatchlist(action: "add" | "remove", channel: string): Promi
 // button alive across route changes without polling.
 function watchAnchor(): void {
   anchorObserver?.disconnect();
-  anchorObserver = new MutationObserver(queueEnsureButton);
+  // A connected button needs no layout read on unrelated page mutations.
+  // ResizeObserver catches the nav being hidden without detaching the button.
+  // Watch hidden containers too, including a page that started in theatre mode.
+  // Ignore initial zero-size notifications while waiting for a visible anchor.
+  anchorSize = new ResizeObserver((entries) => {
+    if (placed || entries.some(({ contentRect }) => contentRect.width || contentRect.height))
+      queueEnsureButton();
+  });
+  const anchors = NAV_SELECTORS[platform];
+  anchorObserver = new MutationObserver((records) => {
+    if (queuedEnsureButton) return;
+    if (placed) {
+      if (!button?.isConnected) queueEnsureButton();
+      return;
+    }
+    for (const record of records) {
+      if (record.target instanceof Element && record.target.matches(anchors))
+        return queueEnsureButton();
+      for (const node of record.addedNodes) {
+        if (node instanceof Element && (node.matches(anchors) || node.querySelector(anchors)))
+          return queueEnsureButton();
+      }
+    }
+  });
   anchorObserver.observe(document.body, { childList: true, subtree: true });
 }
 
@@ -691,6 +742,7 @@ async function togglePanel(): Promise<void> {
 async function openPanel(): Promise<void> {
   if (panel) return;
   const ui = await readUi();
+  if (!enabled || panel) return;
 
   panel = document.createElement("div");
   panel.id = PANEL_ID;

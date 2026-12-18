@@ -206,6 +206,104 @@ async function openAllAccountsSettings(container: Element) {
 }
 
 describe("app over the control plane", () => {
+  it("keeps the drawer closed after leaving and returning to phone width", async () => {
+    const phone = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal("matchMedia", (query: string) =>
+      query === "(max-width: 600px)" ? phone : Object.assign(new EventTarget(), { matches: false }),
+    );
+    const { container } = await mountApp(fixtureClient());
+    await click(container.querySelector("[data-phone-menu]"));
+    expect(container.querySelector("[data-phone-drawer]")).not.toBeNull();
+    for (const matches of [false, true]) {
+      await act(async () => {
+        phone.matches = matches;
+        phone.dispatchEvent(new Event("change"));
+      });
+      expect(container.querySelector("[data-phone-drawer]")).toBeNull();
+    }
+    expect(container.querySelector("[data-phone-menu]")?.getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("uses a temporary phone drawer that closes on navigation or backdrop tap", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 600px)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const { container } = await mountApp(fixtureClient());
+    const toggle = () => container.querySelector("[data-phone-menu]");
+    expect(container.querySelector("#window-sidebar")).toBeNull();
+    expect(container.querySelectorAll("[data-phone-nav] button")).toHaveLength(4);
+    expect(toggle()?.closest("[data-window-header]")).not.toBeNull();
+    expect(container.querySelector("[data-phone-nav] [data-phone-menu]")).toBeNull();
+    expect(container.querySelector("[data-android-controls]")).toBeNull();
+    await click(container.querySelector('[data-phone-nav] [data-view="games"]'));
+    expect(
+      container.querySelector('[data-phone-nav] [data-view="games"]')?.getAttribute("aria-current"),
+    ).toBe("page");
+    const backdrop = () => container.querySelector("[data-sidebar-backdrop]");
+    await click(toggle());
+    const dialog = container.querySelector<HTMLDialogElement>("dialog[data-phone-drawer]");
+    expect(dialog?.open).toBe(true);
+    await click(container.querySelector("[data-account-switcher]"));
+    expect(dialog?.querySelector("[data-account-menu]")).not.toBeNull();
+    expect(backdrop()).not.toBeNull();
+    expect(dialog?.contains(document.activeElement)).toBe(true);
+    await act(async () => {
+      dialog?.dispatchEvent(new Event("cancel"));
+    });
+    expect(document.activeElement).toBe(toggle());
+    await click(toggle());
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
+    const dismiss = container.querySelector("#window-sidebar [data-phone-close]");
+    expect(dismiss?.getAttribute("aria-label")).toBe(text("appDismiss"));
+    expect(document.activeElement).toBe(dismiss);
+    expect(toggle()?.closest("[inert]")).not.toBeNull();
+    expect(container.querySelector("[data-phone-nav]")?.hasAttribute("inert")).toBe(true);
+    await click(dismiss);
+    expect(backdrop()).toBeNull();
+    expect(document.activeElement).toBe(toggle());
+    await click(container.querySelector('[data-phone-nav] [data-view="queue"]'));
+    expect(backdrop()).toBeNull();
+    expect(
+      container.querySelector("[data-phone-nav] [aria-current]")?.getAttribute("data-view"),
+    ).toBe("queue");
+    await click(toggle());
+    await click(backdrop());
+    expect(document.activeElement).toBe(toggle());
+    expect(backdrop()).toBeNull();
+    await click(toggle());
+    await click(container.querySelector('#window-sidebar button[data-view="settings"]'));
+    expect(container.querySelector("#window-sidebar")).toBeNull();
+    expect(toggle()?.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle());
+    expect(backdrop()).toBeNull();
+  });
+
+  it("offers native service controls only in the Android shell", async () => {
+    const marker = document.createElement("meta");
+    marker.name = "lurkloot-android";
+    marker.content = "Stop LurkLoot";
+    marker.dataset.updates = "Check for updates";
+    document.head.append(marker);
+    try {
+      const { container } = await mountApp(fixtureClient());
+      expect(
+        container.querySelector('[data-android-controls] a[href="/android/stop"]')?.textContent,
+      ).toBe("Stop LurkLoot");
+      expect(
+        container.querySelector('[data-android-controls] a[href="/android/updates"]')?.textContent,
+      ).toBe("Check for updates");
+      expect(
+        container.querySelector('[data-android-controls] a[href="/android/notifications"]'),
+      ).not.toBeNull();
+    } finally {
+      marker.remove();
+    }
+  });
+
   it("starts expanded on desktop and restores the chosen theme and sidebar after relaunch", async () => {
     vi.stubGlobal("lurklootDesktop", {});
     const disk: Record<string, unknown> = {};

@@ -92,6 +92,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   idleWatchlistFallbackOnly: true,
   preferKnownChannels: true,
   completedByRewardFilter: false,
+  keepFinishedCampaigns: true,
   priorityMode: "ending_soonest",
   platform: {
     twitch: {
@@ -229,6 +230,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
     completedByRewardFilter: booleanOr(
       value?.completedByRewardFilter,
       DEFAULT_ENGINE_SETTINGS.completedByRewardFilter,
+    ),
+    keepFinishedCampaigns: booleanOr(
+      value?.keepFinishedCampaigns,
+      DEFAULT_ENGINE_SETTINGS.keepFinishedCampaigns,
     ),
     priorityMode: PRIORITY_MODES.includes(value?.priorityMode as PriorityMode)
       ? (value!.priorityMode as PriorityMode)

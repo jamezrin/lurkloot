@@ -141,7 +141,7 @@ export interface DropReward {
   lane?: RewardLaneRef;
 }
 
-// Platform -> campaign id -> reward id -> ISO time the reward was obtained.
+// Platform -> accountCampaignKey -> reward id -> ISO time the reward was obtained.
 export type ObtainedRewardTimes = Partial<Record<Platform, Record<string, Record<string, string>>>>;
 
 export interface RewardRepeat {
@@ -697,6 +697,11 @@ export interface EngineSettings {
   // that those choices skip. Off lists it there only when every reward is
   // claimed. Nothing that farms or claims reads it (see campaignSection).
   completedByRewardFilter: boolean;
+  // Keep a copy of each campaign earned from once the platform stops reporting
+  // it, so Completed still lists it (SchedulerState.campaignHistory). Off keeps
+  // none, deletes the kept ones as it is saved, and Completed lists only what
+  // the platform reports. Nothing that farms or claims reads it.
+  keepFinishedCampaigns: boolean;
   // Kill switch for the critical-failure detector and its popup prompt. On by
   // default; thresholds themselves are fixed constants in core.
   criticalFailurePromptEnabled: boolean;
@@ -800,11 +805,22 @@ export interface ExtensionSettings extends EngineSettings {
 // A reward claim Lurkloot keeps after it deleted the campaign.
 export type ClaimedRewardRecord = Pick<DropReward, "id" | "claimKey" | "claimId">;
 
-// A campaign the user removed from Completed (#1238): its id, and the claims
-// that tell it is finished should the platform stop reporting them.
+// A campaign the user removed from Completed (#1238), and the claims that tell
+// it is finished should the platform stop reporting them. The id names the
+// campaign and the account it was removed on (accountCampaignKey in
+// campaignFilters.ts). A record without an account (one made before records
+// were kept per account, or while no account was known) applies to every
+// account.
 export interface RemovedCampaign {
   id: string;
   claimed: ClaimedRewardRecord[];
+}
+
+// A campaign kept after the platform stopped reporting it (campaignHistory),
+// without its channel list, and the campaign owner key (ID or login fallback).
+export interface CampaignHistoryEntry {
+  campaign: DropCampaign;
+  accountId?: string;
 }
 
 export interface SchedulerState {
@@ -847,11 +863,21 @@ export interface SchedulerState {
   // or expired it is never stored in `campaigns` again. Kept through a reset of
   // Lurkloot, and never pruned: a pruned one would come back.
   removedCampaigns?: Partial<Record<Platform, RemovedCampaign[]>>;
-  // When each reward was first stored as obtained, by platform, campaign id and
+  // When each reward was first stored as obtained, by platform, account, campaign id and
   // reward id: the record DropReward.obtainedAt is filled from. Kept apart from
   // `campaigns`, which every refresh replaces and the scheduler empties while a
   // platform is signed out or paused. Written only by stampObtainedRewards.
   obtainedRewardTimes?: ObtainedRewardTimes;
+  // Campaigns the platform stopped reporting after the account earned from
+  // them, so Completed still lists them: up to 100 per platform, never one that
+  // `campaigns` holds, and none while keepFinishedCampaigns is off. Written only
+  // by recordCampaignHistory and by removals from Completed; farming never
+  // reads it.
+  campaignHistory?: Partial<Record<Platform, CampaignHistoryEntry[]>>;
+  // The account the stored campaigns of each platform belong to, so a campaign
+  // that leaves for campaignHistory is kept under it. Refreshes supply the owner alongside the
+  // list. Local edits and auth checks preserve it until the next refresh.
+  campaignAccounts?: Partial<Record<Platform, string>>;
   deadlineInfeasibleRewardIds?: Partial<Record<Platform, string[]>>;
   // Watch-streak attempts and their day history (#1272), read and written only
   // by the streak lane. Runtime only: never exported with the settings.

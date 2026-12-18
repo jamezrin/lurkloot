@@ -21,6 +21,12 @@ export function usePortalContainer(): [
   const [container, setContainer] = React.useState<HTMLElement | ShadowRoot | null>(null);
   const ref = React.useCallback((node: Element | null) => {
     if (!node) return;
+    // A modal dialog makes everything outside it inert, including body portals.
+    const drawer = node.closest<HTMLElement>("dialog[data-phone-drawer]");
+    if (drawer) {
+      setContainer(drawer);
+      return;
+    }
     // A shadow root is a document fragment with a host; checked structurally,
     // since not every environment the popup renders in defines ShadowRoot.
     const root = node.getRootNode();

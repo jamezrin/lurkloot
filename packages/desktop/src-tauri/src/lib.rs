@@ -28,7 +28,6 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
-use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 use url::Url;
 
@@ -136,7 +135,6 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app)
         }))
-        .plugin(tauri_plugin_opener::init())
         // Rust only: no capability grants the page its commands (#1028).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Arc::clone(&shell))
@@ -352,12 +350,14 @@ fn open_link(app: &AppHandle, url: &Url) {
     } else if updates::wants_install(url) {
         install_update(app);
     } else {
-        open_externally(app, url);
+        open_externally(url);
     }
 }
 
-fn open_externally(app: &AppHandle, url: &Url) {
-    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+// Use the Rust API directly. Registering the opener plugin would intercept
+// target="_blank" clicks with a command the webview cannot invoke.
+fn open_externally(url: &Url) {
+    let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
 }
 
 // Keep the target until the window is destroyed and its answer has been posted.
@@ -496,7 +496,6 @@ fn sign_in_window(app: &AppHandle, shell: &Arc<Shell>, link: Url) -> tauri::Resu
         .unwrap_or_default();
     let navigate_shell = Arc::clone(shell);
     let navigate_app = app.clone();
-    let popup_app = app.clone();
     WebviewWindowBuilder::new(app, SIGN_IN_WINDOW, WebviewUrl::External(link))
         .title("Sign in to Twitch")
         // Shown by start_twitch_sign_in once it has checked Quit has not started.
@@ -527,9 +526,9 @@ fn sign_in_window(app: &AppHandle, shell: &Arc<Shell>, link: Url) -> tauri::Resu
                 }
             },
         )
-        .on_new_window(move |url, _features| {
+        .on_new_window(|url, _features| {
             if navigation::external(&url) == Navigation::OpenExternally {
-                open_externally(&popup_app, &url);
+                open_externally(&url);
             }
             NewWindowResponse::Deny
         })

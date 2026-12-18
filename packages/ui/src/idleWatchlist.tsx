@@ -28,11 +28,13 @@ import {
 import { Tip } from "./tooltip";
 import { ViewToolbar } from "./viewToolbar";
 import { WatchSourcePlace } from "./watchSourcePriority";
+import { useWatchStreakView } from "./watchStreakView";
 import {
   BlockedChannelPill,
   type IdleWatchlistStreaks,
   WatchStreakDefaultField,
   WatchStreakToggle,
+  WatchStreakListControls,
   WatchStreaksTab,
   WatchStreakHistoryPageCard,
   hasWatchStreakHistory,
@@ -89,6 +91,9 @@ export function IdleWatchlistPanel({
   const [notice, setNotice] = useState<string | undefined>();
   const full = streamers.length >= IDLE_WATCHLIST_LIMIT;
   const [tab, setTab] = useState<WatchlistTab>("channels");
+  // Read here, once, so the filters can sit in the card's header while the rows
+  // they filter scroll below it.
+  const [streakView, setStreakView] = useWatchStreakView(Boolean(streaks));
   const inputRef = useRef<HTMLInputElement>(null);
 
   function endDrag(event: SortableDragEndEvent): void {
@@ -223,8 +228,12 @@ export function IdleWatchlistPanel({
   const streaksContent = streaks ? (
     <WatchStreaksTab
       streaks={streaks}
-      // As a card, the setting stays in view above the rows instead.
+      view={streakView}
+      onViewChange={setStreakView}
+      // As a card, the setting and the filters stay in view above the rows
+      // instead.
       setting={!cards}
+      controls={!cards}
       fill={cards}
       // As cards, the history has a card of its own under this one.
       withHistory={!cards}
@@ -272,7 +281,16 @@ export function IdleWatchlistPanel({
               labelKey="watchlistTabStreaks"
               count={keptCount}
               attributes={{ "data-watchlist-section": "streaks" }}
-              lead={<WatchStreakDefaultField streaks={streaks} />}
+              lead={
+                <div className="space-y-2 pb-0.5">
+                  <WatchStreakDefaultField streaks={streaks} />
+                  <WatchStreakListControls
+                    streaks={streaks}
+                    view={streakView}
+                    onChange={setStreakView}
+                  />
+                </div>
+              }
               className="min-h-48 flex-1"
             >
               {streaksContent}

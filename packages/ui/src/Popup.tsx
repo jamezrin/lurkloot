@@ -12,6 +12,7 @@ import {
 import { AnimatePresence } from "motion/react";
 import { structuralShare, structuralShareById } from "./structuralShare";
 import { useWatchlistStatusNow } from "./watchlistStatusClock";
+import { useCampaignHistoryClock } from "./campaignHistoryClock";
 import { RotateCcw } from "lucide-react";
 import type {
   AccountKeys,
@@ -28,6 +29,7 @@ import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type {
   CategorySelection,
+  DropCampaign,
   LanguageOverride,
   Platform,
   TwitchExtensionProviderId,
@@ -47,7 +49,11 @@ import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/sha
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
-import { isRemovedFromCompleted } from "@lurkloot/shared/campaignFilters";
+import {
+  completedCampaignOwner,
+  isRemovedFromCompleted,
+  removalsOf,
+} from "@lurkloot/shared/campaignFilters";
 import {
   settingsOf,
   showsSameAccounts,
@@ -98,12 +104,14 @@ import {
   channelViewFromSession,
   gameItemsFromCampaigns,
   campaignSection,
+  campaignsWithHistory,
   pinCampaignAt,
   platformPins,
   rankCampaigns,
   replacePlatformPins,
   unpinCampaign,
   streamerItemFromFallback,
+  withWatchlistPictures,
 } from "./viewModels";
 import { IconButton, cn, scrollIntoPanel } from "./primitives";
 import { ActivityLog } from "./activity";
@@ -1442,11 +1450,19 @@ export function PopupFrame({
   // the list before the removal, so its answer is dropped.
   async function removeCompletedCampaigns(campaignIds: string[]): Promise<void> {
     const visits = accountVisitsRef.current;
+    // Whose each campaign is as listed, so the engine removes it only for that
+    // account, and not for one that took the list over since.
+    const owners: Record<string, string> = {};
+    if (snapshot) {
+      const owner = completedCampaignOwner(snapshot.state, platform);
+      if (owner) for (const id of campaignIds) owners[id] = owner;
+    }
     try {
       const next = await sendChange<RuntimeSnapshot>({
         type: "removeCompletedCampaigns",
         platform,
         campaignIds,
+        ...(snapshot ? { owners } : {}),
       });
       if (!isForShownAccount(next, visits)) return;
       snapshotRequestGenerationRef.current += 1;
@@ -1554,6 +1570,7 @@ export function PopupFrame({
     return { select: selectRewardLane, pending, failed: failedRewardLanes };
   }, [selectRewardLane, pendingRewardLanes, failedRewardLanes, platform]);
   const watchlistStatusNow = useWatchlistStatusNow(snapshot?.state.watchlistStatus?.[platform]);
+  useCampaignHistoryClock(snapshot?.state.campaignHistory?.[platform]);
 
   if (!snapshot) {
     return (
@@ -1643,23 +1660,31 @@ export function PopupFrame({
   // Every campaign the platform reported, in scheduler order. Each view picks
   // the sections it owns (campaignSection), so a campaign is never missing from
   // the popup entirely — it is in the Queue, under Skipped or Upcoming, or in
-  // Completed.
+  // Completed. The kept ones the platform no longer reports follow, for
+  // Completed alone (campaignsWithHistory).
   // With the user's subscription marks applied first, as the engine applies
   // them on its next check, so a mark reorders the list at once and the cards'
   // reasons describe the order shown.
   const subscriptionMarks = settings.platform[platform].subscribedRewardMarks ?? [];
   // One instant for the order and the views, so both judge the same rewards.
   const rankedAt = Date.now();
-  const rawCampaigns = rankCampaigns(
-    snapshot.state.campaigns[platform].map((campaign) =>
-      applySubscriptionMarks(campaign, subscriptionMarks),
-    ),
+  const campaignHistory = snapshot.state.campaignHistory?.[platform];
+  const historyAccountId = completedCampaignOwner(snapshot.state, platform);
+  // A kept campaign is judged with the marks too, so a mark can list it.
+  const withMarks = (campaign: DropCampaign) => applySubscriptionMarks(campaign, subscriptionMarks);
+  const storedCampaigns = snapshot.state.campaigns[platform].map(withMarks);
+  const listedCampaigns = campaignsWithHistory(
+    storedCampaigns,
+    campaignHistory,
+    historyAccountId,
     settings,
-    rankedAt,
+    withMarks,
   );
-  // Removed from Completed while the Rewards to farm choices finish them, so
-  // still stored; left out while Completed would list them.
-  const removedFromCompleted = snapshot.state.removedCampaigns?.[platform];
+  const rawCampaigns = rankCampaigns(listedCampaigns, settings, rankedAt);
+  const removedFromCompleted = removalsOf(
+    snapshot.state.removedCampaigns?.[platform],
+    historyAccountId,
+  );
   const shownCampaigns = rawCampaigns.filter(
     (campaign) => !isRemovedFromCompleted(campaign, removedFromCompleted, settings),
   );
@@ -1696,12 +1721,18 @@ export function PopupFrame({
     );
   const derivationInputs = [
     snapshot.state.campaigns[platform],
+    campaignHistory,
+    historyAccountId,
     snapshot.settings,
     snapshot.accountSettings,
     session,
     platform,
     t,
     removedFromCompleted,
+    // Which campaigns are listed can change with the time alone, as a kept
+    // campaign ends, while the snapshot stays the same (useCampaignHistoryClock
+    // re-renders then).
+    shownCampaigns.map(({ id }) => id).join("\n"),
   ] as const;
   const inputsChanged =
     !derived.current.inputs
@@ -1732,9 +1763,12 @@ export function PopupFrame({
     twitch: gameItemsFromCampaigns(snapshot.state.campaigns.twitch, t),
     kick: gameItemsFromCampaigns(snapshot.state.campaigns.kick, t),
   };
+  // The kept campaigns' games too, so Completed names a game no running
+  // campaign has. The stored campaigns' win, and only they feed Games.
+  const keptGames = gameItemsFromCampaigns(listedCampaigns.slice(storedCampaigns.length), t);
   const gameMap = reuseIfUnchanged(
     derived.current.gameMap,
-    Object.fromEntries(games.map((game) => [game.id, game])),
+    Object.fromEntries([...keptGames, ...games].map((game) => [game.id, game])),
   );
   // Per platform, whether the reward filter asks about subscription rewards.
   // Kept by value: Settings rebuilds its registry whenever this changes identity.
@@ -1896,6 +1930,8 @@ export function PopupFrame({
   );
   const completedPanel = (
     <CompletedPanel
+      platform={platform}
+      accountId={historyAccountId}
       campaigns={campaigns}
       gameMap={gameMap}
       focus={campaignFocus}
@@ -2256,14 +2292,17 @@ export function PopupFrame({
             streaks={
               streakChoice && {
                 choice: streakChoice,
-                rows: watchStreakRows(
-                  signedInStreakList(
-                    snapshot.state.watchStreakLists?.[platform],
-                    snapshot.state.authHealth[platform],
+                rows: withWatchlistPictures(
+                  watchStreakRows(
+                    signedInStreakList(
+                      snapshot.state.watchStreakLists?.[platform],
+                      snapshot.state.authHealth[platform],
+                    ),
+                    snapshot.state.watchStreaks?.[platform]?.attempts ?? [],
+                    streakChoice,
+                    Date.now(),
                   ),
-                  snapshot.state.watchStreaks?.[platform]?.attempts ?? [],
-                  streakChoice,
-                  Date.now(),
+                  snapshot.state.watchlistStatus?.[platform],
                 ),
                 history: snapshot.state.watchStreaks?.[platform]?.history,
                 // The engine reads these on its own job, so nothing has to run.

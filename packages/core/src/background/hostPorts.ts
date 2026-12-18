@@ -78,6 +78,10 @@ export interface StoragePort<S extends EngineSettings> {
   // nothing (the CLI's SettingsStore seam).
   saveSettings(settings: S): Promise<void>;
   loadState(): Promise<SchedulerState>;
+  // Hosts with a state cache can answer control queries without cloning campaigns.
+  loadPlaybackSession?(
+    platform: Platform,
+  ): Promise<Pick<SchedulerState["sessions"][Platform], "status" | "tabId">>;
   saveState(state: SchedulerState): Promise<void>;
   // Applies a settings patch (from the popup, or the CLI control plane) to the
   // host's full settings. A host that leaves it out cannot change settings.

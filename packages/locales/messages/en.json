@@ -815,6 +815,12 @@
   "completedByRewardFilterDescription": {
     "message": "Lists a campaign under Completed once you have every reward your Rewards to farm choices include, even if it has other rewards you don't farm. Farming is not affected."
   },
+  "keepFinishedCampaignsTitle": {
+    "message": "Keep finished campaigns"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Keeps up to 100 campaigns per platform in Completed after Twitch or Kick stops listing them, even if you earned only some of the rewards. Turning it off deletes the copies kept on this device."
+  },
   "farmingTabsDescription": {
     "message": "Controls for video-tab farming. Tab-specific controls are disabled while tabless low-resource mode is enabled."
   },

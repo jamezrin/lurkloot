@@ -1,13 +1,16 @@
 import type React from "react";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Menu } from "lucide-react";
 import type { Platform } from "@lurkloot/shared/models";
 import type { AccountEntry } from "./accountStatus";
+import { useT } from "./context";
 import { AccountSwitcher } from "./accountSwitcher";
 import { useCombinedDropsViewport } from "./combinedDrops";
 import { FrameContent, type FrameProps, FrameRoot } from "./frame";
 import { cn } from "./primitives";
 import type { PopupHostSettingsGroup } from "./hostSettings";
-import { type PopupHostView, WorkspaceRail } from "./shell";
+import { PhoneNavigation, type PopupHostView, WorkspaceRail } from "./shell";
+import { TooltipScope } from "./tooltip";
 import { StatusStrip } from "./statusStrip";
 import { useSidebarCollapsed, WindowHeader } from "./windowShell";
 
@@ -29,6 +32,9 @@ export interface PopupWindowFrame {
   // their own rail entries. Asking for either view then opens the Queue at
   // that section. A narrower window keeps the popup's three views.
   combineDropViews?: boolean;
+  // The host styles a temporary drawer instead of saving the sidebar width.
+  drawer?: boolean;
+  sidebarFooter?: React.ReactNode;
   // Without a saved choice or host default, follow the viewport.
   initialSidebar?: "expanded" | "collapsed";
   // The host's accounts. With them the top of the sidebar has the account
@@ -135,45 +141,114 @@ export function WindowFrame({
   // Show the platform switch beside the account switcher too.
   platformSwitch?: boolean;
 }): React.ReactElement {
-  const [collapsed, toggleCollapsed] = useSidebarCollapsed(
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const drawer = windowFrame.drawer;
+  const [savedCollapsed, toggleSaved] = useSidebarCollapsed(
     windowFrame.initialSidebar ? windowFrame.initialSidebar === "expanded" : wide,
   );
+  const collapsed = drawer ? !open : savedCollapsed;
+  const close = () => setOpen(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (!drawer && open) setOpen(false);
+    if (drawer && open) {
+      dialog.current?.showModal();
+      dialog.current?.querySelector<HTMLElement>("[data-phone-close]")?.focus();
+    } else if (wasOpen.current) {
+      // The header can receive focus again once React has removed inert.
+      trigger.current?.focus();
+    }
+    wasOpen.current = Boolean(drawer && open);
+  }, [drawer, open]);
   const { accounts } = windowFrame;
   const contentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
+  const sidebar = (
+    <WorkspaceRail
+      {...rail}
+      onViewChange={(view) => {
+        close();
+        rail.onViewChange(view);
+      }}
+      sidebar={{
+        drawer,
+        collapsed,
+        footer: windowFrame.sidebarFooter,
+        onToggleCollapsed: drawer ? () => setOpen(!open) : toggleSaved,
+      }}
+      // The account switcher opens the accounts' view, so it needs no entry of
+      // its own.
+      hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
+      hostView={hostView}
+      onHostViewChange={(id) => {
+        close();
+        onHostViewChange(id);
+      }}
+      combineDropViews={combineDropViews}
+      platformSwitch={platformSwitch}
+      account={
+        accounts ? (
+          <AccountSwitcher
+            entries={accounts.entries}
+            selected={accounts.selected}
+            collapsed={collapsed}
+            pageOpen={hostView === accounts.view}
+            onSelect={(id) => {
+              close();
+              if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
+            }}
+            onAdd={() => {
+              close();
+              onHostViewChange(accounts.view);
+              accounts.onAdd();
+            }}
+            onManage={() => {
+              close();
+              onHostViewChange(accounts.view);
+            }}
+          />
+        ) : undefined
+      }
+    />
+  );
   return (
-    <FrameRoot {...root} kind="window" className={WINDOW_FRAME_CLASS}>
-      <WorkspaceRail
-        {...rail}
-        sidebar={{ collapsed, onToggleCollapsed: toggleCollapsed }}
-        // The account switcher opens the accounts' view, so it needs no entry of
-        // its own.
-        hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
-        hostView={hostView}
-        onHostViewChange={onHostViewChange}
-        combineDropViews={combineDropViews}
-        platformSwitch={platformSwitch}
-        account={
-          accounts ? (
-            <AccountSwitcher
-              entries={accounts.entries}
-              selected={accounts.selected}
-              collapsed={collapsed}
-              pageOpen={hostView === accounts.view}
-              onSelect={(id) => {
-                if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
-              }}
-              onAdd={() => {
-                onHostViewChange(accounts.view);
-                accounts.onAdd();
-              }}
-              onManage={() => onHostViewChange(accounts.view)}
+    <FrameRoot {...root} kind="window" className={cn(WINDOW_FRAME_CLASS, drawer && "phone-frame")}>
+      {drawer ? (
+        open ? (
+          <dialog ref={dialog} data-phone-drawer aria-label={t("navWorkspace")} onCancel={close}>
+            <button
+              type="button"
+              data-sidebar-backdrop
+              tabIndex={-1}
+              aria-label={t("appDismiss")}
+              onClick={close}
             />
-          ) : undefined
-        }
-      />
+            <TooltipScope>{sidebar}</TooltipScope>
+          </dialog>
+        ) : null
+      ) : (
+        sidebar
+      )}
       <FrameContent
+        inert={drawer && open}
         header={
           <WindowHeader>
+            {drawer ? (
+              <button
+                ref={trigger}
+                type="button"
+                data-phone-menu
+                aria-label={t("navSidebarExpand")}
+                aria-expanded={open}
+                aria-controls={open ? "window-sidebar" : undefined}
+                onClick={() => setOpen(true)}
+                className="flex size-12 shrink-0 items-center justify-center rounded-full text-[var(--ink)]"
+              >
+                <Menu size={23} />
+              </button>
+            ) : null}
             <StatusStrip {...status} inHeader />
           </WindowHeader>
         }
@@ -191,6 +266,16 @@ export function WindowFrame({
       >
         {children}
       </FrameContent>
+      {drawer ? (
+        <PhoneNavigation
+          current={hostView ? undefined : rail.view}
+          onViewChange={(view) => {
+            close();
+            rail.onViewChange(view);
+          }}
+          open={open}
+        />
+      ) : null}
     </FrameRoot>
   );
 }

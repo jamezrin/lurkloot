@@ -31,8 +31,10 @@ empty entry. That intentionally permits build-only releases, but produces an emp
    `main` promotion pull request.
 2. Apply exactly one of `release/patch`, `release/minor`, or `release/major`. The label validates the
    version and builds a candidate. It does not modify the pull request it is applied to.
-3. Candidate automation verifies the labelled head, publishes the signed extension artifacts and the
-   standalone CLI archives and the unsigned desktop installers as the mutable `vX.Y.Z` GitHub **prerelease**, pushes GHCR `vX.Y.Z-rc` and `latest-rc`, and deploys the site to
+3. Review the exact candidate SHA and signing workflow before approving the
+   `android-alpha` job for each candidate that includes Android, including the
+   generated release branch. Candidate automation verifies the labelled head, publishes the signed extension artifacts and the
+   standalone CLI archives, signed Android Alpha APK and unsigned desktop installers as the mutable `vX.Y.Z` GitHub **prerelease**, pushes GHCR `vX.Y.Z-rc` and `latest-rc`, and deploys the site to
    `next.lurkloot.pages.dev`.
 4. Review and merge that pull request normally, with a **merge commit**.
 5. Prepare release then cuts `release/X.Y.Z` from the resulting merge commit on `main`, commits the
@@ -87,11 +89,36 @@ with no release object is recovered only when it points at the exact commit bein
 other commit it is rejected. Automation never modifies a stable release through the candidate path:
 promotion clears the prerelease flag, and every later candidate build against that tag fails.
 
-The candidate and the stable release are the same object. `vX.Y.Z` is created during candidacy at the
-release branch head and is never moved; merging the release pull request flips it from prerelease to
-latest and publishes the artifacts it already carries. Because `vX.Y.Z` exists while the release is
-still under review, it is a moving tag until promotion — it stays out of `releases/latest` while it
-is a prerelease, but anyone pinning the raw tag during that window gets a pre-release commit.
+Only a generated release PR can supply the candidate for stable promotion.
+Its successful `release candidate / ready` status links to the build run with
+a `#reviewed=` fragment holding the SHA-256 of the attested file manifest,
+the image digest and the ID of the image backup artifact. The read-only verification job checks the candidate's
+asset policy. The publisher reads its changelog as JSON, uses trusted tooling
+and checks the staged files against the attestation job's digest before upload.
+
+Until promotion, Release reads that status from the merge commit's second parent.
+Immediately before promotion it saves both digests and the backup ID in a separate
+`release / verified assets` status on the merge commit. Once stable, a fresh dispatch
+reads only that record, even if a candidate rerun has since failed.
+
+The tag must still point to the reviewed head and the prerelease marker must
+identify the merged PR. Release verifies the downloaded files and checks GitHub's
+asset digests again before promotion. A different preview or a replaced manifest
+stops promotion. Investigate the mismatch. Never move a tag manually.
+
+While the release is still a prerelease, check the latest `release candidate / ready`
+status on the exact release head. Restore the original reviewed artifacts only
+if that status is successful and its digests match those artifacts. Restoring
+files cannot clear a failed status. If the candidate run failed, fix the cause
+and rerun the original candidate workflow for that head until it succeeds.
+
+A rerun can produce different bytes even at the same commit. Treat a rebuild as
+a new candidate.
+Before merging the release PR or dispatching **Release** again, review the rebuilt
+APK and its signing certificate, verify its checksum against `SHA256SUMS`, and
+compare the manifest and image digests with the new successful
+`release candidate / ready` record. Signing approval alone does not cover this
+review. Once stable, use **Release** recovery without rebuilding the candidate.
 
 The candidate pipeline writes all five required contexts directly to the generated release PR head:
 the four build/verification contexts plus `release candidate / ready`. This is necessary because
@@ -146,17 +173,22 @@ Stable publication operates on the exact merged commit and is idempotent:
 - `vX.Y.Z` is created once and is never moved.
 - The signed CRX, Chrome ZIP, Firefox ZIP, Firefox source ZIP, the five standalone CLI archives
   (`lurkloot-cli-X.Y.Z-<target>`, see below), the eight desktop installers
-  (`lurkloot-desktop-X.Y.Z-<target>…`, see below), and checksums are uploaded to the stable GitHub
+  (`lurkloot-desktop-X.Y.Z-<target>…`, see below), the signed Android Alpha APK and checksums are uploaded to the stable GitHub
   release.
 - The GHCR `vX.Y.Z-rc` manifest built during candidacy is promoted by digest: the approved
   production job retags that exact manifest as `vX.Y.Z`, `vX.Y`, `vX`, `latest` and `main`, so the published
   image is the one the required checks passed against. Nothing is rebuilt on the normal path, and an
   existing `vX.Y.Z` digest is never replaced.
-- If that candidate image no longer exists, the approved job falls back to rebuilding checksummed
-  OCI archives from the merged commit. A rebuild is not bit-identical, so when `vX.Y.Z` is already
-  published the published digest stays authoritative and only the moving aliases are re-pointed.
-- Build provenance is attested during candidacy, for the signed extension assets, the CLI archives,
-  the desktop installers and the CLI image digest, and stable publication ships those same bytes. Verify a downloaded asset with
+- Generated candidates archive all image platforms for 90 days in GitHub Actions.
+  Release checks availability by digest before promoting GitHub. If missing, it
+  restores the recorded artifact with digest preservation under a recovery tag and
+  checks the reviewed digest again before publishing. If both copies are gone, stop.
+  Before promotion, refresh the generated candidate and review it again. After
+  promotion, restore the exact image from an independent backup before retrying.
+  Only releases predating the recorded digests can rebuild OCI archives.
+- Candidate publication waits for successful build attestations for the signed extension assets,
+  CLI image digest and each included CLI archive, Android APK and desktop installer.
+  Stable publication ships those same bytes. Verify a downloaded asset with
   `gh attestation verify <file> --repo jamezrin/lurkloot`, and the image with
   `gh attestation verify oci://ghcr.io/jamezrin/lurkloot-cli:vX.Y.Z --repo jamezrin/lurkloot`.
 - Chrome Web Store receives the Chrome ZIP with `DEFAULT_PUBLISH`; Google publishes it automatically
@@ -167,7 +199,8 @@ Stable publication operates on the exact merged commit and is idempotent:
   review (`scripts/amo.mjs`). A version that already exists is left in place and only its notes are
   refreshed (a refused refresh is a warning, not a failure), so a rerun is safe; a version number taken by an unlisted upload stops the step.
 - The production site deploys to `https://lurkloot.jamezrin.com`.
-- The owned mutable candidate release and tag are removed after the stable release exists.
+- **Release** promotes the existing GitHub prerelease in place by clearing the prerelease flag
+  and marking it latest. The release and its `vX.Y.Z` tag stay in place.
 - `main` is merged directly into `develop` after local `pnpm verify` succeeds, in the separate
   `sync` job. The release is complete before it runs; nothing it does can unpublish anything.
 
@@ -215,6 +248,63 @@ CLI archives. If it expects any, missing archives still fail publication.
 The same workflow runs on pull requests that touch `packages/cli`, `packages/core`,
 `packages/shared`, `packages/locales`, `packages/app-ui`, `packages/ui`, the lockfile, the
 asset list or the workflow itself, so a change that breaks one target shows up before release.
+
+### Android Alpha
+
+The candidate calls `build-android.yml` at the candidate SHA with the release
+version. A separate signing job without a checkout checks the package ID,
+version name and code, signs the aligned APK and pins the certificate. Restrict
+`android-alpha` to the default branch (`develop`) with `jamezrin` as required
+reviewer. The release PR must target `main` in the same repository.
+[GitHub evaluates the workflow ref and environment policy](https://blog.github.com/changelog/2025-11-07-actions-pull_request_target-and-environment-branch-protections-changes/)
+against the default branch for `pull_request_target`. Update the environment
+rule if the default branch changes. Never allow PR merge refs. Approve only
+after reviewing the candidate source and workflow. This approval is separate
+from stable publication.
+
+The `android-test` environment allows `refs/pull/*/merge`, `develop` and `main` for PR
+and manual builds. It has its own key and package ID. Treat its key as
+accessible to first-party PR authors. Never put Alpha credentials there or
+in repository secrets. Each environment stores a base64 PKCS#12 and password.
+See [Android signing](packages/android/README.md#signing-for-maintainers) for
+the certificate and backup requirements. The key must stay the same for
+in-place updates from signed Alpha builds.
+
+The reviewed asset is `lurkloot-android-X.Y.Z.apk`. Both release stages require
+it and the stable job verifies its checksum before promoting it unchanged.
+Candidate publication and stable promotion use the same per-version concurrency
+group from download or ownership check through the last asset change. Keep the
+two group names in sync. Test APKs from pull requests stay separate.
+
+The pending job reads the trusted checkout’s expected asset list before
+requesting Alpha signing. When that list excludes Android (a pre-Android
+hotfix or the first source preview against an older `main`), the workflow
+skips APK production, approval, downloads and attestation even if the source
+already has the package.
+
+The generated release PR opens only after the source PR merges into `main`.
+Its first build uses that merge commit for the trusted asset list. A corrective
+push uses the generated PR's base on `main`, which already includes that merge.
+Both therefore require the APK for the first Android release. If `main` advances,
+check the updated base policy before refreshing. The release head cannot opt
+out of signing. When the list requires Android, a missing package
+or failed signature blocks publication. The release branch’s own asset list
+must also accept the final set. Before merging the generated
+release PR, confirm its prerelease includes the signed APK and matching checksum.
+
+Test upgrades on a disposable emulator or spare device with test accounts.
+Install an older signed Alpha, set a preference and take a snapshot before
+installing the candidate. Verify that both the accounts and preference survive.
+A candidate shares Alpha’s private data. If it never ships, Android can refuse
+a downgrade and the checker offers only newer stable releases. Restore the
+snapshot or install a corrected Alpha with the same or higher version code.
+Uninstalling deletes local accounts and settings.
+
+Release selection checks the Android version code before starting the build.
+Minor and patch components must each fit in three digits. After `1.2.999`,
+choose `release/minor` for `1.3.0`. After `1.999.999`, choose `release/major`
+for `2.0.0`. The policy never changes a requested bump automatically. The
+highest supported version is `2100.0.0` (code 2,100,000,000).
 
 ### Desktop installers
 
@@ -345,10 +435,12 @@ any remote update.
 
 ## Environments and credentials
 
-There are exactly two environments:
+The release workflows use these environments.
 
 | Environment | Approval | Credentials and purpose |
 | --- | --- | --- |
+| `android-test` | none | `ANDROID_TEST_KEYSTORE` and `ANDROID_TEST_PASSWORD` for Test only |
+| `android-alpha` | `jamezrin` | `ANDROID_ALPHA_KEYSTORE` and `ANDROID_ALPHA_PASSWORD` for the signed Android Alpha |
 | `preview` | none | `CRX_PRIVATE_KEY`; candidate signing, candidate GHCR, preview site |
 | `production` | `jamezrin` | CWS, AMO and sync App credentials; stable publication and the `develop` synchronization, approved separately |
 
@@ -422,7 +514,8 @@ SHAs; do not replace one with a floating tag.
 ## Recovery
 
 - Preparation failure: fix the cause and remove/reapply the release label.
-- Candidate failure: re-run the failed workflow or push the corrected release branch.
+- Candidate failure: rerun the failed workflow or push the corrected release branch.
+  Review the rebuilt artifacts and digests again before promotion.
 - Stable failure after merge: fix the external/configuration problem and manually dispatch
   **Release**. Matching completed steps are no-ops. When the workflow YAML itself needs a fix,
   dispatch from the branch that carries it; publication still resolves the merged release commit.

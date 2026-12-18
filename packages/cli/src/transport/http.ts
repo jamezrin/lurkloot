@@ -1,3 +1,7 @@
+import type { PageFetcher } from "@lurkloot/core/adapter";
+import type { KickRealtimeConnection } from "@lurkloot/core/kick/realtime";
+import { androidHttp, createNodeKickWebSocketFactory } from "./kick";
+import { createNodeKickRealtime } from "./kickRealtime";
 import { fetchKickInBackgroundWith } from "@lurkloot/core/kick/transport";
 import { fetchTwitchInBackgroundWith } from "@lurkloot/core/twitch/transport";
 import type { PlatformCredentials } from "../accountRegistry";
@@ -12,7 +16,7 @@ import {
 } from "./common";
 
 // Plain Node fetch transport. Twitch GQL works (no WAF). Kick's Cloudflare WAF
-// fingerprints the TLS/HTTP-2 stack, so pure-Node requests get HTTP 403 — that
+// fingerprints the TLS/HTTP-2 stack, so plain requests can get HTTP 403 — that
 // surfaces as the engine's KickWafBlockedError, which `discover`/`run` report
 // cleanly (reach Kick without a browser via the impersonate transport instead).
 export function createHttpTransport(
@@ -21,6 +25,10 @@ export function createHttpTransport(
   twitchIntegrity?: CliTwitchIntegrity,
 ): TransportHandle {
   const kickApi = kickCookieApi(creds);
+  const kickFetcher: PageFetcher = {
+    fetchJson: (url, init) => fetchKickInBackgroundWith(kickApi, url, init),
+  };
+  let realtime: KickRealtimeConnection | undefined;
   const adapters = createCliAdapters(creds, {
     twitchIntegrity,
     twitchFetcher: (credentials) => ({
@@ -64,14 +72,19 @@ export function createHttpTransport(
         }
       },
     }),
-    kickFetcher: () => ({
-      fetchJson: (url, init) => fetchKickInBackgroundWith(kickApi, url, init),
-    }),
+    kickFetcher: () => kickFetcher,
+    ...(androidHttp
+      ? {
+          kickWebSocketFactory: () => createNodeKickWebSocketFactory(creds),
+          createKickChatPresenceConnection: () =>
+            (realtime ??= createNodeKickRealtime(kickFetcher)),
+        }
+      : {}),
   });
   return {
     ...adapters,
     async dispose() {
-      // The http transport holds no long-lived resources.
+      await realtime?.stop();
     },
   };
 }

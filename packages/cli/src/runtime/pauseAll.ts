@@ -30,6 +30,8 @@ export interface PauseAll {
   // pause sent to it can still be saved. For the settings hub, each time it sees
   // the account on.
   accountResumed(id: string): void;
+  // A timed-out switch may still save after its caller received a failure.
+  switchPending(id: string): boolean;
   // Resolves once nothing is running or being written. The storage may close
   // then, if no request can come any more.
   settled(): Promise<void>;
@@ -244,6 +246,7 @@ export async function createPauseAll(options: PauseAllOptions): Promise<PauseAll
   return {
     pause: () => inTurn(pause),
     resume: () => inTurn(resume),
+    switchPending: (id) => mayStill(true, id) || mayStill(false, id),
     accountResumed(id) {
       if (pausing.has(id) || mayStill(false, id)) return;
       const removed = remembered.delete(id);

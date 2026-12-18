@@ -200,3 +200,76 @@ test("candidate lookup does not persist the GitHub token in Docker credentials",
   assert.match(resolveJob, /https:\/\/ghcr\.io\/token/);
   assert.match(resolveJob, /Docker-Content-Digest/i);
 });
+
+test("the publisher reads candidate data only and checks the attested bytes before upload", async () => {
+  const yaml = await readFile(
+    new URL("../../.github/workflows/build-release-candidate.yml", import.meta.url),
+    "utf8",
+  );
+  const publisher = yaml.split("\n  publish:\n")[1].split("\n  site:\n")[0];
+  assert.doesNotMatch(
+    publisher,
+    /path: candidate|ref: \$\{\{ inputs\.ref \}\}|import\(['"]\.\/candidate/,
+  );
+  assert.match(publisher, /MANIFEST: \$\{\{ needs\.attest\.outputs\.manifest \}\}/);
+  assert.match(publisher, /cmp - SHA256SUMS[\s\S]*sha256sum -c -[\s\S]*publish-candidate/);
+  assert.match(yaml, /TARGET_URL="\$TARGET_URL#reviewed=\$MANIFEST,/);
+});
+
+test("stable publication takes the reviewed head from the merge and verifies the manifest", async () => {
+  const yaml = await readFile(
+    new URL("../../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(yaml, /reviewed-candidate --sha "\$\(git rev-parse HEAD\^2\)"/);
+  assert.match(yaml, /\$REVIEWED_MANIFEST  release-assets\/SHA256SUMS[\s\S]*cmp - SHA256SUMS/);
+  assert.match(yaml, /--sha "\$\(git rev-parse HEAD\^2\)" --manifest "\$REVIEWED_MANIFEST"/);
+});
+
+test("the approved publisher can restore the recorded image before making GitHub stable", async () => {
+  const workflow = (name) =>
+    readFile(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), "utf8");
+  const candidate = await workflow("build-release-candidate");
+  assert.match(
+    candidate,
+    /skopeo copy --all --preserve-digests "docker:\/\/\$IMAGE@\$DIGEST" dir:image-backup/,
+  );
+  assert.match(candidate, /backup: \$\{\{ steps.backup.outputs.artifact-id \}\}/);
+  assert.match(candidate, /#reviewed=\$MANIFEST,\$\{IMAGE#sha256:\},\$BACKUP/);
+  const release = await workflow("release");
+  const beforePromotion = release.split("node scripts/release/cli.mjs promote-release")[0];
+  assert.match(
+    beforePromotion,
+    /actions\/artifacts\/\$IMAGE_BACKUP\/zip[\s\S]*image-backup\/manifest.json" \| sha256sum -c -[\s\S]*skopeo copy --all --preserve-digests dir:image-backup[\s\S]*inspect "\$IMAGE@\$CANDIDATE_DIGEST"/,
+  );
+  assert.match(
+    beforePromotion,
+    /--merge "\$\(git rev-parse HEAD\)" --digest "\$CANDIDATE_DIGEST" --backup "\$IMAGE_BACKUP"/,
+  );
+});
+
+test("the first Android release and its refresh take policy from main after the source merge", async () => {
+  const workflow = (name) =>
+    readFile(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), "utf8");
+  const prepare = await workflow("prepare-release");
+  const refresh = await workflow("release-candidate");
+  const [preview, afterCut] = prepare.split("\n  cut:\n");
+  const [cut, candidate] = afterCut.split("\n  candidate:\n");
+  const base = "trusted_ref: ${{ github.event.pull_request.base.sha }}";
+  const merged = "${{ github.event.pull_request.merge_commit_sha }}";
+  // Only the source preview can see the pre-Android base. The generated PR
+  // cannot exist until the commit supplying its initial policy is on main.
+  assert.match(preview, /branches: \[main\]/);
+  assert.ok(preview.includes(base));
+  assert.match(
+    cut,
+    /github\.event\.action == 'closed' &&\s+github\.event\.pull_request\.merged &&/,
+  );
+  assert.ok(cut.includes(`ref: ${merged}`));
+  assert.match(cut, /gh pr create --base main --head "release\/\$VERSION"/);
+  assert.match(candidate, /needs: cut/);
+  assert.ok(candidate.includes(`trusted_ref: ${merged}`));
+  assert.match(refresh, /branches: \[main\]/);
+  assert.ok(refresh.split("\n  preview:\n")[1].includes(base));
+  for (const caller of [candidate, refresh]) assert.match(caller, /release_branch: true/);
+});
