@@ -47,3 +47,17 @@ test("every build that overlays a version checks that it was written", async () 
     );
   }
 });
+
+test("the Intel Mac CLI and desktop sidecar ship the same tested Node runtime", async () => {
+  for (const name of ["build-cli-executables.yml", "build-desktop-installers.yml"]) {
+    const yaml = await readFile(
+      new URL(`../../.github/workflows/${name}`, import.meta.url),
+      "utf8",
+    );
+    assert.equal(
+      yaml.match(/node-version: (.+)/)?.[1],
+      "${{ matrix.target == 'macos-x64' && '24.23.0' || '24' }}",
+      name,
+    );
+  }
+});
