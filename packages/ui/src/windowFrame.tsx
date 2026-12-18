@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import type { Platform } from "@lurkloot/shared/models";
 import type { AccountEntry } from "./accountStatus";
@@ -149,85 +149,86 @@ export function WindowFrame({
   const collapsed = drawer ? !open : savedCollapsed;
   const close = () => setOpen(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
     if (drawer && open) {
-      document.querySelector<HTMLElement>("#window-sidebar [data-phone-close]")?.focus();
+      dialog.current?.showModal();
+      dialog.current?.querySelector<HTMLElement>("[data-phone-close]")?.focus();
     } else if (wasOpen.current) {
       // The header can receive focus again once React has removed inert.
       trigger.current?.focus();
     }
     wasOpen.current = Boolean(drawer && open);
   }, [drawer, open]);
-  useEffect(() => {
-    if (!drawer || !open) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
-  }, [drawer, open]);
   const { accounts } = windowFrame;
   const contentClass = combinedPage ? WINDOW_COMBINED_CONTENT_CLASS : WINDOW_CONTENT_CLASS;
+  const sidebar = (
+    <WorkspaceRail
+      {...rail}
+      onViewChange={(view) => {
+        close();
+        rail.onViewChange(view);
+      }}
+      sidebar={{
+        drawer,
+        collapsed,
+        footer: windowFrame.sidebarFooter,
+        onToggleCollapsed: drawer ? () => setOpen(!open) : toggleSaved,
+      }}
+      // The account switcher opens the accounts' view, so it needs no entry of
+      // its own.
+      hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
+      hostView={hostView}
+      onHostViewChange={(id) => {
+        close();
+        onHostViewChange(id);
+      }}
+      combineDropViews={combineDropViews}
+      platformSwitch={platformSwitch}
+      account={
+        accounts ? (
+          <AccountSwitcher
+            entries={accounts.entries}
+            selected={accounts.selected}
+            collapsed={collapsed}
+            pageOpen={hostView === accounts.view}
+            onSelect={(id) => {
+              close();
+              if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
+            }}
+            onAdd={() => {
+              close();
+              onHostViewChange(accounts.view);
+              accounts.onAdd();
+            }}
+            onManage={() => {
+              close();
+              onHostViewChange(accounts.view);
+            }}
+          />
+        ) : undefined
+      }
+    />
+  );
   return (
     <FrameRoot {...root} kind="window" className={cn(WINDOW_FRAME_CLASS, drawer && "phone-frame")}>
-      {drawer && open ? (
-        <button
-          type="button"
-          data-sidebar-backdrop
-          tabIndex={-1}
-          aria-label={t("appDismiss")}
-          onClick={close}
-        />
-      ) : null}
-      {!drawer || open ? (
-        <WorkspaceRail
-          {...rail}
-          onViewChange={(view) => {
-            close();
-            rail.onViewChange(view);
-          }}
-          sidebar={{
-            drawer,
-            collapsed,
-            footer: windowFrame.sidebarFooter,
-            onToggleCollapsed: drawer ? () => setOpen(!open) : toggleSaved,
-          }}
-          // The account switcher opens the accounts' view, so it needs no entry of
-          // its own.
-          hostViews={windowFrame.hostViews?.filter((entry) => entry.id !== accounts?.view)}
-          hostView={hostView}
-          onHostViewChange={(id) => {
-            close();
-            onHostViewChange(id);
-          }}
-          combineDropViews={combineDropViews}
-          platformSwitch={platformSwitch}
-          account={
-            accounts ? (
-              <AccountSwitcher
-                entries={accounts.entries}
-                selected={accounts.selected}
-                collapsed={collapsed}
-                pageOpen={hostView === accounts.view}
-                onSelect={(id) => {
-                  close();
-                  if (!accounts.onSelect(id)) onHostViewChange(accounts.view);
-                }}
-                onAdd={() => {
-                  close();
-                  onHostViewChange(accounts.view);
-                  accounts.onAdd();
-                }}
-                onManage={() => {
-                  close();
-                  onHostViewChange(accounts.view);
-                }}
-              />
-            ) : undefined
-          }
-        />
-      ) : null}
+      {drawer ? (
+        open ? (
+          <dialog ref={dialog} data-phone-drawer aria-label={t("navWorkspace")} onCancel={close}>
+            <button
+              type="button"
+              data-sidebar-backdrop
+              tabIndex={-1}
+              aria-label={t("appDismiss")}
+              onClick={close}
+            />
+            {sidebar}
+          </dialog>
+        ) : null
+      ) : (
+        sidebar
+      )}
       <FrameContent
         inert={drawer && open}
         header={

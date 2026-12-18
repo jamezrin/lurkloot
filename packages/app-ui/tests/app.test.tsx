@@ -225,10 +225,14 @@ describe("app over the control plane", () => {
     ).toBe("page");
     const backdrop = () => container.querySelector("[data-sidebar-backdrop]");
     await click(toggle());
+    const dialog = container.querySelector<HTMLDialogElement>("dialog[data-phone-drawer]");
+    expect(dialog?.open).toBe(true);
+    await click(container.querySelector("[data-account-switcher]"));
+    expect(dialog?.querySelector("[data-account-menu]")).not.toBeNull();
     expect(backdrop()).not.toBeNull();
-    expect(container.querySelector("#window-sidebar")?.contains(document.activeElement)).toBe(true);
+    expect(dialog?.contains(document.activeElement)).toBe(true);
     await act(async () => {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      dialog?.dispatchEvent(new Event("cancel"));
     });
     expect(document.activeElement).toBe(toggle());
     await click(toggle());

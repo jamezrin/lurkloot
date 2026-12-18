@@ -103,7 +103,7 @@ upgrades. This is a test key with a public password. Use these builds only for t
 ## Background controls
 
 Open LurkLoot and allow notifications. To change permission later, open the
-bottom menu and tap **Notifications**.
+menu at the top left and tap **Notifications**.
 Expand the farming notification for controls. Tap the notification to return
 to the app. Leaving the app keeps the service running.
 

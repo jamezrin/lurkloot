@@ -1519,7 +1519,8 @@ client against the packaged CLI.
 
 On phone-sized screens the app UI reserves the bottom bar for four destinations.
 The status header opens a full-height drawer from the left (right in RTL).
-The content and bottom tabs are inert until the drawer closes.
+A native modal dialog keeps background controls and app notices inert. The account
+menu portals into the dialog so it remains keyboard accessible.
 It leaves the desktop sidebar preference untouched. App UI styles also stack
 the Queue reward filters on narrow screens, using the same reward grid and
 handlers as Settings. The extension does not opt in.

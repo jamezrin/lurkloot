@@ -31,7 +31,7 @@ Use **Queue** to see what's farming and **Games** to choose priorities. Tap the 
 ### Try Kick
 
 1. Sign in to the official Kick app on your phone.
-2. In Lurkloot, open the bottom menu and choose **Add an account** → **Kick** → **Sign in to Kick**.
+2. In Lurkloot, open the menu at the top left and choose **Add an account** → **Kick** → **Sign in to Kick**.
 3. Under **Link with a TV code**, tap **Get a code**, then **Open link**. Confirm the matching code in Kick. You can also scan the QR code with another phone signed in to Kick. Keep the link and code private.
 4. Return to Lurkloot and check **Queue**. If Kick rejects the connection, cancel the sign-in and check **Activity**. Use the browser extension if you need a more established option.
 
@@ -51,6 +51,6 @@ To keep Test accounts and settings, choose a build with the same or a higher ver
 
 ## Update without signing in again
 
-When you open the signed Alpha, it checks GitHub for a newer release up to once a day. To check now, open the bottom menu and tap *Check for updates*. Test builds and GitHub prereleases do not trigger an update prompt.
+When you open the signed Alpha, it checks GitHub for a newer release up to once a day. To check now, open the menu at the top left and tap *Check for updates*. Test builds and GitHub prereleases do not trigger an update prompt.
 
 Tap *Download APK* to download the update in your browser, or *Later* to keep farming. Open the downloaded APK and choose **Update**. This keeps your accounts and settings. Uninstalling clears them. If you have the original proof of concept, stop it first and sign in once in *LurkLoot Alpha*. The two apps store their data separately.

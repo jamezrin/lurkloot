@@ -143,10 +143,27 @@ main.phone-frame {
     height: 40px;
   }
 
+  dialog[data-phone-drawer] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+
+  dialog[data-phone-drawer]::backdrop {
+    background: transparent;
+  }
+
   [data-sidebar-backdrop],
   #window-sidebar[data-sidebar="expanded"] {
     position: absolute;
-    grid-area: 1 / 1 / -1 / -1;
   }
 
   [data-sidebar-backdrop] {
