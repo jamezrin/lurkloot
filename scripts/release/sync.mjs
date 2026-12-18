@@ -63,6 +63,8 @@ export async function syncBranches({
   cwd = process.cwd(),
   remote = "origin",
   verify = defaultVerify,
+  verifyOnly = false,
+  expectedIdentity,
 }) {
   const main = `refs/remotes/${remote}/main`;
   const develop = `refs/remotes/${remote}/develop`;
@@ -76,7 +78,11 @@ export async function syncBranches({
   );
 
   if (await isAncestor(cwd, main, develop)) {
-    return { mode: "already-contained", sha: (await git(cwd, "rev-parse", develop)).stdout.trim() };
+    return {
+      mode: "already-contained",
+      identity: "already-contained",
+      sha: (await git(cwd, "rev-parse", develop)).stdout.trim(),
+    };
   }
 
   // Switching branches aborts on modified tracked files, and the publish job that calls this has
@@ -103,8 +109,18 @@ export async function syncBranches({
     mode = "merge";
   }
 
-  await verify(cwd);
+  // Two runners can create different merge commits (timestamps). Bind the exact
+  // inputs and tree instead, and capture them before running any project code.
+  const identity = (await git(cwd, "rev-parse", main, develop, "HEAD^{tree}")).stdout
+    .trim()
+    .split("\n")
+    .join(":");
   const sha = (await git(cwd, "rev-parse", "HEAD")).stdout.trim();
-  await git(cwd, "push", remote, "HEAD:refs/heads/develop");
-  return { mode, sha };
+  if (expectedIdentity !== undefined) {
+    if (expectedIdentity !== identity) throw new Error("sync inputs changed; rerun verification");
+  } else {
+    await verify(cwd);
+  }
+  if (!verifyOnly) await git(cwd, "push", remote, `${sha}:refs/heads/develop`);
+  return { mode, sha, identity };
 }

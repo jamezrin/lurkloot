@@ -124,16 +124,21 @@ async function reconcileRuleset(client, existing, desired) {
   return created.id;
 }
 
-// prepare-release runs on pull_request_target, so the deployment ref GitHub evaluates is the head
-// branch name rather than a pull request ref. develop covers the normal flow and hotfix/* the urgent
-// one; prepare-release already restricts these jobs to same-repository heads.
+// GitHub evaluates pull_request_target against the default branch (develop).
+// Manual deployments may also use main. Neither release nor hotfix heads need the key.
 export function previewBranchPolicies() {
-  return ["main", "release/*", "develop", "hotfix/*"];
+  return ["main", "develop"];
 }
 
 export async function reconcilePreviewPolicies(client) {
   const path = "/environments/preview/deployment-branch-policies";
-  const names = (result) => (result?.branch_policies ?? []).map((policy) => policy.name);
+  const names = (result) =>
+    (result?.branch_policies ?? []).map(({ name, type }) => {
+      if (type !== "branch" || !previewBranchPolicies().includes(name)) {
+        throw new Error(`unexpected preview deployment policy: ${type} ${name}`);
+      }
+      return name;
+    });
   const existing = names(await client.request(client.repoPath(path)));
   for (const name of previewBranchPolicies()) {
     if (existing.includes(name)) continue;

@@ -65,7 +65,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
@@ -81,7 +81,7 @@ jobs:
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
         if: steps.support.outputs.available == 'true'
       # The executable is a copy of this Node binary, so this is the Node version that ships.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.support.outputs.available == 'true'
         with:
           node-version: 24
@@ -110,7 +110,7 @@ jobs:
           archive=$(find cli-assets -maxdepth 1 -name 'lurkloot-cli-*' -print -quit)
           test -n "$archive"
           node packages/cli/scripts/smokeExecutable.mjs "$archive"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: steps.support.outputs.available == 'true'
         with:
           name: ${{ inputs.artifact_prefix || 'cli-executable' }}-${{ matrix.target }}
