@@ -59,6 +59,12 @@ function execPnpm(cwd, args) {
   });
 }
 
+function assertSyncIdentity(expected, actual) {
+  if (expected !== undefined && expected !== actual) {
+    throw new Error("sync inputs changed; rerun verification");
+  }
+}
+
 export async function syncBranches({
   cwd = process.cwd(),
   remote = "origin",
@@ -78,6 +84,7 @@ export async function syncBranches({
   );
 
   if (await isAncestor(cwd, main, develop)) {
+    assertSyncIdentity(expectedIdentity, "already-contained");
     return {
       mode: "already-contained",
       identity: "already-contained",
@@ -116,11 +123,8 @@ export async function syncBranches({
     .split("\n")
     .join(":");
   const sha = (await git(cwd, "rev-parse", "HEAD")).stdout.trim();
-  if (expectedIdentity !== undefined) {
-    if (expectedIdentity !== identity) throw new Error("sync inputs changed; rerun verification");
-  } else {
-    await verify(cwd);
-  }
+  assertSyncIdentity(expectedIdentity, identity);
+  if (expectedIdentity === undefined) await verify(cwd);
   if (!verifyOnly) await git(cwd, "push", remote, `${sha}:refs/heads/develop`);
   return { mode, sha, identity };
 }

@@ -242,3 +242,11 @@ test("candidate lookup does not persist the GitHub token in Docker credentials",
   assert.match(resolveJob, /https:\/\/ghcr\.io\/token/);
   assert.match(resolveJob, /Docker-Content-Digest/i);
 });
+
+test("an already-contained sync rejects stale identities and accepts its own", async () => {
+  const { seed: cwd } = await fixture();
+  const { identity } = await syncBranches({ cwd, verifyOnly: true });
+  assert.equal(identity, "already-contained");
+  await assert.rejects(syncBranches({ cwd, expectedIdentity: "stale" }), /sync inputs changed/);
+  assert.equal((await syncBranches({ cwd, expectedIdentity: identity })).mode, "already-contained");
+});

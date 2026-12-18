@@ -405,7 +405,9 @@ authorize App registration; a workflow cannot create this identity for itself.
    node scripts/release/cli.mjs configure-repository --sync-app-id "APP_ID" --apply true
    ```
 
-Apply mode enables merge+squash, disables rebase, creates and reads back both active rulesets, and
+Apply mode checks preview deployment policies first. Remove any legacy `release/*` or
+`hotfix/*` grants before applying. Once the preview allowlist is verified, setup
+enables merge+squash, disables rebase, creates and reads back both active rulesets, and
 only then removes the conflicting classic protections. It refuses to run without a positive App ID.
 
 ## Repository policy after migration

@@ -153,6 +153,7 @@ export async function reconcilePreviewPolicies(client) {
 
 export async function applyRepositoryConfig({ client, syncAppId }) {
   const desired = [mainRuleset(), developRuleset(syncAppId)];
+  await reconcilePreviewPolicies(client);
   await client.request(client.repoPath(""), { method: "PATCH", body: repositoryPatch() });
   const current = await client.request(client.repoPath("/rulesets"));
   const ids = [];
@@ -175,7 +176,6 @@ export async function applyRepositoryConfig({ client, syncAppId }) {
       allowNotFound: true,
     });
   }
-  await reconcilePreviewPolicies(client);
   return {
     repository: repositoryPatch(),
     rulesets: desired,

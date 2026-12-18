@@ -177,3 +177,12 @@ test("preview rejects extra deployment branches even when both trusted branches 
   await assert.rejects(reconcilePreviewPolicies(client), /unexpected preview deployment policy/);
   assert.deepEqual(client.created, []);
 });
+
+test("legacy preview grants stop apply before repository or protection changes", async () => {
+  const client = previewClient(["main", "hotfix/*"]);
+  await assert.rejects(
+    applyRepositoryConfig({ client, syncAppId: 98765 }),
+    /unexpected preview deployment policy/,
+  );
+  assert.deepEqual(client.created, []);
+});
