@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - id: metadata
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -205,7 +205,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - id: sync-token
         name: Validate branch synchronization credentials before publication
         env:
@@ -445,7 +445,7 @@ jobs:
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - id: sync-token
         name: Mint the dedicated synchronization credential
         env:
