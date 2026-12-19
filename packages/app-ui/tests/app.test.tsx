@@ -12,6 +12,7 @@ import {
   DESKTOP_UPDATE_PROPERTY,
   INSTALL_UPDATE_FRAGMENT,
 } from "../src/desktopHost";
+import { PHONE_LAYOUT_QUERY } from "../src/phoneLayout";
 import { createTokenPromptBridge } from "../src/tokenPrompt";
 import type { WebLoginApi } from "../src/webLogin";
 import { replaceFixtureAccount, resetFixture, stopFixtureAccount } from "../fixture/controlPlane";
@@ -209,7 +210,7 @@ describe("app over the control plane", () => {
   it("keeps the drawer closed after leaving and returning to phone width", async () => {
     const phone = Object.assign(new EventTarget(), { matches: true });
     vi.stubGlobal("matchMedia", (query: string) =>
-      query === "(max-width: 600px)" ? phone : Object.assign(new EventTarget(), { matches: false }),
+      query === PHONE_LAYOUT_QUERY ? phone : Object.assign(new EventTarget(), { matches: false }),
     );
     const { container } = await mountApp(fixtureClient());
     await click(container.querySelector("[data-phone-menu]"));
@@ -228,7 +229,7 @@ describe("app over the control plane", () => {
 
   it("uses a temporary phone drawer that closes on navigation or backdrop tap", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(max-width: 600px)",
+      matches: query === PHONE_LAYOUT_QUERY,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }));
