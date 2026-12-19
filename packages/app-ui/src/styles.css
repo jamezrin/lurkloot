@@ -304,3 +304,16 @@ main.phone-frame {
     padding-top: 6px;
   }
 }
+
+/* So short a screen leaves the drawer's entries almost no room above its pinned
+   footer, so the whole drawer scrolls as one list instead. */
+@media (max-height: 500px) {
+  #window-sidebar[data-sidebar="expanded"] {
+    overflow-y: auto;
+  }
+
+  #window-sidebar[data-sidebar="expanded"] [data-sidebar-entries] {
+    flex: none;
+    overflow: visible;
+  }
+}
