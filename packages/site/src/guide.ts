@@ -11,7 +11,9 @@ export const GUIDE_SECTIONS = [
   { id: "choosing", title: "Choosing what gets farmed" },
   { id: "settings", title: "Settings" },
   { id: "accounts", title: "Accounts and privacy" },
-  { id: "headless", title: "Running without a browser" },
+  { id: "android", title: "Android alpha" },
+  { id: "desktop", title: "The desktop app" },
+  { id: "headless", title: "The CLI and web app" },
   { id: "troubleshooting", title: "Troubleshooting" },
 ] as const;
 

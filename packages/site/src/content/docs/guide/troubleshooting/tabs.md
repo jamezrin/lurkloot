@@ -5,6 +5,8 @@ sidebar:
   order: 2
 ---
 
+This page is about the browser extension. The desktop app and the CLI never open tabs.
+
 ## Why Lurkloot opens a tab
 
 Lurkloot watches in the background without a tab. It only opens one when:

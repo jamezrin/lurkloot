@@ -28,6 +28,8 @@ interface NotificationBase<T extends NotificationType> {
   message: string;
   // Identifies the event across ticks, for deduplication.
   key?: string;
+  // Captured by the delivery owner, never part of the deduplication key.
+  accountName?: string;
   platform?: Platform;
 }
 

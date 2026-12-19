@@ -4,11 +4,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform, PlatformAuthHealth } from "@lurkloot/shared/models";
-import { AutomationStatusLine } from "../../popup-ui/src/automation";
-import type { AutomationPresentation } from "../../popup-ui/src/automationStatus";
-import { automationPresentation } from "../../popup-ui/src/automationStatus";
-import { I18nContext, PopupRuntimeContext } from "../../popup-ui/src/context";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { AutomationStatusLine } from "../../ui/src/automation";
+import type { AutomationPresentation } from "../../ui/src/automationStatus";
+import { automationPresentation } from "../../ui/src/automationStatus";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import type { PopupAdapter } from "../../ui/src/types";
 
 const messages: Record<string, string> = {
   automationTitle: "$1 automation",

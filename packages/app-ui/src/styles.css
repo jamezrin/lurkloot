@@ -1,8 +1,8 @@
-@import "@lurkloot/popup-ui/fonts.css";
-@import "@lurkloot/popup-ui/styles.css";
-@import "@lurkloot/popup-ui/window.css";
+@import "@lurkloot/ui/fonts.css";
+@import "@lurkloot/ui/styles.css";
+@import "@lurkloot/ui/window.css";
 
-/* popup-ui's stylesheet scans only popup-ui's own components (source(none)
+/* @lurkloot/ui's stylesheet scans only @lurkloot/ui's own components (source(none)
    plus its own @source), so the app's components are added here. */
 @source "./**/*.{ts,tsx}";
 
@@ -11,4 +11,245 @@ body,
 #root {
   height: 100%;
   margin: 0;
+}
+
+[data-android-controls] a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 0.5rem;
+  min-height: 44px;
+  color: inherit;
+  font-size: 0.875rem;
+}
+
+[data-sidebar="collapsed"] [data-android-controls] a {
+  justify-content: center;
+}
+
+[data-sidebar="collapsed"] [data-android-controls] span {
+  display: none;
+}
+
+main.phone-frame {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
+[data-phone-nav] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: none;
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 1px solid var(--surface-edge);
+}
+
+[data-phone-nav] button {
+  display: flex;
+  min-width: 0;
+  min-height: 62px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+[data-phone-nav] button[aria-current] {
+  color: var(--accent);
+  font-weight: 700;
+  opacity: 1;
+  box-shadow: inset 0 2px var(--accent);
+}
+
+[data-phone-nav] span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 600px) {
+  body {
+    min-width: 0;
+  }
+
+  /* The Queue popover is portalled outside the phone frame. Give the
+     matrix the full width and let the existing popup scroll vertically. */
+  [data-reward-filter-fields] {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+  }
+
+  [data-reward-filter-options] {
+    padding-inline-start: 0;
+    border-inline-start-width: 0;
+    border-top-width: 1px;
+    padding-top: 1rem;
+  }
+
+  [data-reward-filter-options] [role="radio"] {
+    display: grid;
+    place-items: center;
+    min-height: 40px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-reward-filter-reset] {
+    min-height: 40px;
+  }
+
+  [data-reward-kinds-grid] th[data-reward-group] {
+    width: 23%;
+    padding-inline: 0;
+  }
+
+  [data-reward-group-toggle] {
+    padding-inline: 0;
+  }
+
+  [data-reward-group-toggle] .line-clamp-2,
+  [data-reward-kind-toggle] {
+    display: block;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+  }
+
+  [data-reward-kinds-grid] [data-reward-kind] {
+    width: 100%;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  [data-reward-order-column] {
+    width: 0;
+  }
+
+  [data-reward-kinds-grid]:has([data-reward-kind-move]) [data-reward-order-column] {
+    width: 40px;
+  }
+
+  [data-reward-kind-order] {
+    height: auto;
+  }
+
+  [data-reward-kind-move] {
+    width: 40px;
+    height: 40px;
+  }
+
+  dialog[data-phone-drawer] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+
+  dialog[data-phone-drawer]::backdrop {
+    background: transparent;
+  }
+
+  [data-sidebar-backdrop],
+  #window-sidebar[data-sidebar="expanded"] {
+    position: absolute;
+  }
+
+  [data-sidebar-backdrop] {
+    inset: 0;
+    z-index: 19;
+    background: rgb(0 0 0 / 40%);
+  }
+
+  #window-sidebar[data-sidebar="expanded"] {
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-width: 0 1px;
+    z-index: 20;
+    width: min(290px, 85%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #window-sidebar[data-sidebar="expanded"] {
+      animation: phone-menu-in 160ms ease-out;
+    }
+
+    [dir="rtl"] #window-sidebar {
+      --menu-offset: 100%;
+    }
+  }
+
+  @keyframes phone-menu-in {
+    from {
+      transform: translateX(var(--menu-offset, -100%));
+    }
+  }
+
+  #window-sidebar button {
+    min-height: 40px;
+  }
+
+  [data-setting-input-row] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  [data-setting-input-row] button {
+    min-height: 36px;
+    min-width: 36px;
+  }
+
+  /* Reserve the run switch's space even with long campaign and channel names. */
+  [data-window-header] [data-automation-state="running"] {
+    container-type: inline-size;
+  }
+
+  [data-window-header] [data-watching-channel] {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  @container (width < 340px) {
+    [data-watching-reward] {
+      display: none;
+    }
+  }
+
+  @container (width < 190px) {
+    [data-watching-viewers] {
+      display: none;
+    }
+  }
+
+  [data-window-header] {
+    padding-inline: 2px 10px;
+  }
+
+  [data-view-toolbar]:has([data-settings-search]) {
+    flex-basis: 100%;
+  }
+
+  [data-view-toolbar] > div:has([data-settings-search]) {
+    flex-wrap: wrap;
+  }
+
+  [data-view-toolbar] [data-settings-search] {
+    flex: 1 1 8rem;
+    max-width: none;
+  }
 }

@@ -12,13 +12,22 @@ export class ControlPlaneError extends Error {
   readonly status: number;
   readonly code: string;
   readonly paths?: readonly string[];
+  // Who signed in, for "other_user" only.
+  readonly login?: string;
 
-  constructor(status: number, code: string, message: string, paths?: readonly string[]) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    paths?: readonly string[],
+    login?: string,
+  ) {
     super(message);
     this.name = "ControlPlaneError";
     this.status = status;
     this.code = code;
     if (paths) this.paths = paths;
+    if (login) this.login = login;
   }
 }
 
@@ -73,10 +82,11 @@ export function sessionTokenStore(storage: Storage = sessionStorage): TokenStore
   };
 }
 
-// Asks the user for the access token. "required" the first time serve answers
-// 401, "rejected" when the token it was sent was refused. Resolves null when
-// the user gives up.
-export type TokenPrompt = (reason: "required" | "rejected") => Promise<string | null>;
+// Asks the user to sign in. "required" the first time serve answers 401,
+// "rejected" when the token it was sent was refused. Resolves with the token
+// to send, with no token once serve set a session cookie (the password
+// sign-in), or null when the user gives up.
+export type TokenPrompt = (reason: "required" | "rejected") => Promise<{ token?: string } | null>;
 
 export interface ControlPlaneClient {
   request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T>;
@@ -93,12 +103,22 @@ export function createControlPlaneClient(options: {
   const { tokenStore } = options;
   // Every request that meets a 401 while the prompt is open waits on this one
   // prompt, so a poll, a save and a sign-in never stack dialogs.
-  let pendingPrompt: Promise<string | null> | undefined;
+  let signInRevision = 0;
+  let pendingPrompt: Promise<{ token?: string } | null> | undefined;
 
-  const askForToken = (reason: "required" | "rejected"): Promise<string | null> => {
-    pendingPrompt ??= options.promptToken(reason).finally(() => {
-      pendingPrompt = undefined;
-    });
+  const askForToken = (reason: "required" | "rejected"): Promise<{ token?: string } | null> => {
+    pendingPrompt ??= options
+      .promptToken(reason)
+      .then((result) => {
+        if (result) {
+          if (result.token) tokenStore.set(result.token);
+          signInRevision++;
+        }
+        return result;
+      })
+      .finally(() => {
+        pendingPrompt = undefined;
+      });
     return pendingPrompt;
   };
 
@@ -117,7 +137,9 @@ export function createControlPlaneClient(options: {
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         cache: "no-store",
-        credentials: "omit",
+        // The session cookie of the password sign-in. Same origin only, which
+        // is the only origin serve answers.
+        credentials: "same-origin",
       });
     } catch (error) {
       throw new ControlPlaneError(
@@ -131,19 +153,25 @@ export function createControlPlaneClient(options: {
   return {
     async request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown) {
       for (;;) {
+        const revision = signInRevision;
         const token = tokenStore.get();
         const response = await send(method, path, body, token);
-        if (response.status === 401) {
+        // Only "not let in" asks: a wrong password is the caller's to show.
+        const error = response.status === 401 ? await errorFrom(response) : undefined;
+        if (error && error.code === "unauthorized") {
+          // A password sign-in changes only the cookie. Retry a stale 401
+          // even when there is no new bearer token to compare.
+          if (revision !== signInRevision) continue;
           const current = tokenStore.get();
           // Another request already replaced the token this one was sent
           // with: try again with the new one before asking anybody.
           if (current && current !== token) continue;
           if (token) tokenStore.clear();
           const next = await askForToken(token ? "rejected" : "required");
-          if (next === null) throw await errorFrom(response);
-          tokenStore.set(next);
+          if (next === null) throw error;
           continue;
         }
+        if (error) throw error;
         if (!response.ok) throw await errorFrom(response);
         return (await response.json()) as T;
       }
@@ -151,7 +179,7 @@ export function createControlPlaneClient(options: {
   };
 }
 
-async function errorFrom(response: Response): Promise<ControlPlaneError> {
+export async function errorFrom(response: Response): Promise<ControlPlaneError> {
   let parsed: unknown;
   try {
     parsed = await response.json();
@@ -160,7 +188,11 @@ async function errorFrom(response: Response): Promise<ControlPlaneError> {
   }
   const error =
     parsed && typeof parsed === "object" && "error" in parsed
-      ? (parsed as { error?: { code?: unknown; message?: unknown; paths?: unknown } }).error
+      ? (
+          parsed as {
+            error?: { code?: unknown; message?: unknown; paths?: unknown; login?: unknown };
+          }
+        ).error
       : undefined;
   const code = typeof error?.code === "string" ? error.code : `http_${response.status}`;
   const message =
@@ -168,5 +200,6 @@ async function errorFrom(response: Response): Promise<ControlPlaneError> {
   const paths = Array.isArray(error?.paths)
     ? error.paths.filter((path): path is string => typeof path === "string")
     : undefined;
-  return new ControlPlaneError(response.status, code, message, paths);
+  const login = typeof error?.login === "string" ? error.login : undefined;
+  return new ControlPlaneError(response.status, code, message, paths, login);
 }

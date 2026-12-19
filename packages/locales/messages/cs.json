@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Žádné nastavení neodpovídá „$1“."
   },
+  "settingsScopeAll": {
+    "message": "Všechny účty"
+  },
+  "settingsScopeLabel": {
+    "message": "Nastavení pro"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Platí jen pro $1 ($2)."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Platí jen pro váš účet: $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Platí pro všechny účty."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Pokročilé akce"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "Sledování je pozastavené. Přepněte pro obnovení farmení drops."
   },
+  "platformSwitchTitle": {
+    "message": "Zobrazit přepínač Twitch a Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Ponechá přepínač mezi Twitch a Kick i nahoře v bočním panelu, nejen v nabídce účtu."
+  },
   "hideTipsTitle": {
     "message": "Skrýt tipy"
   },
@@ -327,10 +348,10 @@
     "message": "Režim bez záložek spotřebuje méně prostředků a v případě potřeby přejde na ztlumenou záložku."
   },
   "tipCli": {
-    "message": "Raději bez rozšíření? Lurkloot je k dispozici i jako CLI v Dockeru."
+    "message": "Raději bez rozšíření? Lurkloot je k dispozici také jako desktopová aplikace a CLI pro servery."
   },
   "tipCliAction": {
-    "message": "Přečíst průvodce CLI"
+    "message": "Porovnat možnosti"
   },
   "tipFeedback": {
     "message": "Našli jste chybu nebo máte nápad?"
@@ -420,7 +441,7 @@
     "message": "Twitch Extensions"
   },
   "tourExtensionsBody": {
-    "message": "Některé hry rozdávají odměny přes Twitch Extensions, například NoPixel. Zapněte každou z nich, aby se farmily i tyto odměny."
+    "message": "Některé hry rozdávají odměny přes Twitch Extensions, například NoPixel. Poskytovatele zapnete v Nastavení → Rozšíření Twitch. V postranním panelu zůstanou jen ty, které zapnete."
   },
   "tourKickProgressTitle": {
     "message": "Vaše úroveň na Kicku"
@@ -608,6 +629,12 @@
   "watchToGo": {
     "message": "Zbývá sledovat $1"
   },
+  "estimatedCompletion": {
+    "message": "Odhad. dokončení $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Kdy se vyčerpá zbývající čas sledování, pokud se bude sledovat bez přestávky. Aktualizuje se při každé změně zbývajícího času sledování."
+  },
   "left": {
     "message": "Zbývá"
   },
@@ -782,6 +809,18 @@
   "preferKnownChannelsDescription": {
     "message": "Když je drop na více kanálech, vybere ten, který sledujete nebo máte v seznamu sledování, místo neznámého."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Dokončit kampaně podle Odměn k farmení"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Kampaň se zařadí do Dokončené, jakmile máte všechny odměny, které zahrnují vaše volby Odměn k farmení, i když obsahuje další odměny, které nefarmíte. Farmení se nemění."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "Ponechat dokončené kampaně"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "U každé z platforem Twitch a Kick zvlášť ponechá posledních 100 kampaní v Dokončené poté, co je přestane vypisovat, i když jste z nich získali jen některé odměny. Vypnutím se smažou kopie uložené v tomto zařízení."
+  },
   "farmingTabsDescription": {
     "message": "Ovládání farmení ve videozáložce. Možnosti záložky jsou vypnuté, když je zapnutý úsporný režim bez záložek."
   },
@@ -864,10 +903,10 @@
     "message": "Pokročilé a kompatibilita"
   },
   "twitchSectionDescription": {
-    "message": "Priorita zdrojů sledování, channel points, kategorie, vyloučené kanály a kompatibilita Twitch."
+    "message": "Priorita zdrojů sledování, channel points, kategorie, blokované kanály a kompatibilita Twitch."
   },
   "kickSectionDescription": {
-    "message": "Priorita zdrojů sledování, denní výzvy, kategorie, vyloučené kanály a kompatibilita Kick."
+    "message": "Priorita zdrojů sledování, denní výzvy, kategorie, blokované kanály a kompatibilita Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Dostupnost kampaní a transporty heartbeat a inventáře, které Lurkloot používá. Měňte jen když Twitch přestane fungovat."
@@ -1034,27 +1073,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farmit kampaň jen na kanálech, které pro ni Twitch uvádí. Twitch často vynechá farmitelné kampaně, takže drops mohou zůstat nefarmené."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Časový limit série sledování"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Jak dlouho se řádek série sleduje, než LurkLoot pokračuje dál, pokud Twitch sérii nepotvrdí."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Prodleva opakování série sledování"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Jak dlouho řádek série čeká, než se znovu pokusí, když se jeho video nepřehrálo."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Pokusy série sledování"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Kolikrát se řádek série zkusí spustit, když se jeho video nepřehrává, než bude označen jako Nelze sledovat."
-  },
-  "roundsSuffix": {
-    "message": "pokusů"
-  },
   "autoClaimChallengesTitle": {
     "message": "Automaticky vyzvedávat denní výzvy"
   },
@@ -1062,16 +1080,16 @@
     "message": "Vyzvedne odměnu z denní výzvy Kick po splnění cíle doby sledování."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Vyloučené kanály"
+    "message": "Blokované kanály"
   },
   "excludedChannelsTitle": {
-    "message": "Vyloučené kanály pro drops"
+    "message": "Blokované kanály"
   },
   "excludedChannelsDescription": {
-    "message": "Farmení kampaní tyto streamery přeskočí."
+    "message": "Lurkloot tyto kanály nikdy nesleduje, ani kvůli dropům, ani kvůli čemukoli jinému, takže z vašeho sledování nedostávají nic. Stream, který otevřete sami, se přehraje."
   },
   "excludedChannelsEmpty": {
-    "message": "Žádné vyloučené kanály pro drops."
+    "message": "Žádné blokované kanály."
   },
   "settingsGroupCategories": {
     "message": "Kategorie"
@@ -1541,6 +1559,18 @@
   "factoryResetRetry": {
     "message": "Zkusit reset znovu"
   },
+  "settingsResetTitle": {
+    "message": "Resetovat nastavení"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Vrátí všechna nastavení účtu $1 na výchozí hodnoty, včetně jeho seznamu sledování, seznamů her a připnutých i vyloučených kampaní. Farmení zůstane zapnuté nebo vypnuté, jak je."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Vrátí sdílená nastavení všech účtů na výchozí hodnoty, včetně kanálů upozornění. Nastavení, která patří jednotlivým účtům, zůstanou zachována."
+  },
+  "settingsResetFailed": {
+    "message": "Nastavení nelze resetovat. Zkuste to znovu."
+  },
   "diagnosticLoggingTitle": {
     "message": "Zahrnout diagnostické protokoly"
   },
@@ -1734,7 +1764,7 @@
     "message": "kampaň už není způsobilá"
   },
   "activityReasonChannelExcluded": {
-    "message": "kanál je vyloučený"
+    "message": "kanál je blokovaný"
   },
   "activityReasonChannelOffline": {
     "message": "kanál šel offline"
@@ -2141,9 +2171,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Série sledování"
-  },
   "gamesStarHint": {
     "message": "★ zařadí hru nad strategii"
   },
@@ -2369,29 +2396,56 @@
   "watchlistOrderHint": {
     "message": "sleduje se první live kanál"
   },
-  "watchlistStreakHint": {
-    "message": "Řádky sérií se sledují na místě Série sledování v pořadí sledování, každý, dokud Twitch sérii nepotvrdí nebo neuplyne $1 minut."
+  "blockedChannel": {
+    "message": "Blokovaný"
+  },
+  "blockedChannelHint": {
+    "message": "V blokovaných kanálech, takže ho Lurkloot nikdy nesleduje."
   },
   "watchlistStreakToggle": {
-    "message": "Udržovat sérii sledování u $1"
+    "message": "Udržovat sérii sledování na kanálu $1"
   },
-  "watchStreakPending": {
-    "message": "Série čeká"
+  "watchStreakDefaultTitle": {
+    "message": "Udržovat série"
   },
-  "watchStreakWatching": {
-    "message": "Udržuji sérii"
+  "watchStreakDefaultPicked": {
+    "message": "Kanály, které vyberu"
   },
-  "watchStreakCredited": {
-    "message": "Série potvrzena"
+  "watchStreakDefaultWatchlist": {
+    "message": "Kanály ze seznamu sledování"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Všechny kanály"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Které plamínky jsou zapnuté od začátku. Kanál, který přepnete sami, zůstane tak, jak jste nastavili."
+  },
+  "watchStreakKeeping": {
+    "message": "Udržuje se"
+  },
+  "watchStreakDue": {
+    "message": "Čeká"
+  },
+  "watchStreakCounted": {
+    "message": "Započteno"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Zatím bez série"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Seznam sérií Twitch se teď nedá načíst, takže série jsou pozastavené."
+  },
+  "watchStreaksHint": {
+    "message": "Série se drží na pozadí. Drops se dál farmí."
+  },
+  "watchStreaksEmpty": {
+    "message": "Zatím nemáte žádné série. Přidejte kanál a začněte první sérii."
   },
   "watchStreakNotConfirmed": {
     "message": "Nepotvrzeno"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Nelze sledovat"
-  },
-  "watchStreakUnavailable": {
-    "message": "Série nedostupná"
   },
   "watchlistTabChannels": {
     "message": "Kanály"
@@ -2399,20 +2453,32 @@
   "watchlistTabStreaks": {
     "message": "Série"
   },
-  "watchStreaksNone": {
-    "message": "Žádný kanál zatím nemá sérii. Vyberte níže."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Série se udržují u kanálů ze seznamu sledování. Nejprve přidejte kanál."
-  },
   "watchStreaksAddChannels": {
     "message": "Přidat kanály"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Udržovat sérii u"
+  "watchStreaksFollowedOnly": {
+    "message": "Jen sledované kanály"
+  },
+  "watchStreaksSort": {
+    "message": "Řadit série"
+  },
+  "watchStreaksSortDue": {
+    "message": "Nejdřív čekající"
+  },
+  "watchStreaksSortCount": {
+    "message": "Nejvyšší série"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Nesledujete žádný z těchto kanálů."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot neumí zjistit, zda některé z těchto kanálů sledujete, proto jsou skryté. Chcete-li je zobrazit, vypněte možnost Jen sledované kanály."
+  },
+  "watchStreakCount": {
+    "message": "Série Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Série sledování"
+    "message": "Sledovač sérií sledování"
   },
   "watchStreakHistoryWindow": {
     "message": "posledních 12 týdnů"
@@ -2428,6 +2494,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Kanály · $1 dní"
+  },
+  "watchStreakHistorySort": {
+    "message": "Řadit kanály"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Nejvyšší série"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: potvrzeno $2"
@@ -2448,7 +2523,7 @@
     "message": "Poslední série nepotvrzena. Před ní $1 potvrzeno v řadě"
   },
   "watchStreakHistoryNote": {
-    "message": "Co potvrdil Lurkloot, ne vlastní počet sérií Twitche."
+    "message": "Tento kalendář ukazuje, co Lurkloot potvrdil. Počty nahoře jsou Twitchovy vlastní."
   },
   "watchStreakHistoryEmpty": {
     "message": "Zaplní se, jak Lurkloot udržuje vaše série."
@@ -2573,29 +2648,98 @@
   "windowAccountManage": {
     "message": "Spravovat účty"
   },
+  "accountFarming": {
+    "message": "Farmení"
+  },
+  "accountNothingToFarm": {
+    "message": "Nic k farmení"
+  },
+  "accountSignInAgain": {
+    "message": "Přihlaste se znovu"
+  },
+  "accountRepeats": {
+    "message": "Stejný uživatel jako $1"
+  },
+  "accountAddFirst": {
+    "message": "Přidejte účet"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch nebo Kick"
+  },
+  "accountAdd": {
+    "message": "Přidat účet"
+  },
+  "accountAddSettings": {
+    "message": "Nastavení"
+  },
+  "accountAddDefaults": {
+    "message": "Začít s výchozím nastavením"
+  },
+  "accountAddCopy": {
+    "message": "Kopírovat z: $1"
+  },
+  "accountAddWarning": {
+    "message": "Už tu máte účet na $1. $1 může vidět, že vaše účty farmí ze stejného připojení, a může proti nim zakročit. Lurkloot nic nedělá, aby to skryl."
+  },
+  "accountAlreadyHere": {
+    "message": "Účet $1 tu už je."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Chcete-li přidat jiný účet, přihlaste se v okně soukromého prohlížení."
+  },
+  "accountAdded": {
+    "message": "Účet $1 byl přidán."
+  },
+  "accountNeedsYou": {
+    "message": "Jiný účet vyžaduje vaši pozornost"
+  },
+  "accountsPauseAll": {
+    "message": "Pozastavit vše"
+  },
+  "accountsResumeAll": {
+    "message": "Obnovit vše"
+  },
+  "accountsSomeFailed": {
+    "message": "Nepodařilo se změnit: $1. Zkuste to znovu."
+  },
+  "accountViewDrops": {
+    "message": "Zobrazit drops"
+  },
+  "accountSettingsAction": {
+    "message": "Nastavení účtu"
+  },
+  "accountRemove": {
+    "message": "Odebrat"
+  },
+  "accountRemoveConfirm": {
+    "message": "Účet $1 bude odebrán z Lurkloot i s přihlášením, nastavením a historií farmení. Nelze to vrátit zpět."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Účet $1 byl odebrán a odhlášen z Lurkloot, ale některá jeho data se nepodařilo smazat. Záznam v Lurkloot ukazuje, co zůstalo."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 už toto přihlášení nepřijímá, takže tento účet přestal farmit. Jeho nastavení a historie se zachovají."
+  },
+  "accountRepeatsDetail": {
+    "message": "Jde o stejného uživatele jako $1, takže tento účet nefarmí. Můžete ho odebrat."
+  },
+  "accountOtherUser": {
+    "message": "Přihlásili jste se jako $1, což není tento účet. Nic se nezměnilo."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Přihlásili jste se jako někdo jiný, ne jako tento účet. Nic se nezměnilo."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot nemohl ověřit, kdo se přihlásil, takže se nic nezměnilo. Zkuste to znovu."
+  },
   "appAccountsIntro": {
     "message": "Přihlaste Lurkloot k Twitchi a Kicku. Vaše přihlášení se ukládá do soukromého úložiště Lurkloot na počítači, kde běží. Tato stránka nikdy token nezobrazuje ani neukládá."
-  },
-  "appAccountSignedIn": {
-    "message": "Přihlášeno"
-  },
-  "appAccountChecking": {
-    "message": "Kontrola…"
   },
   "appAccountSignedOut": {
     "message": "Nepřihlášeno"
   },
-  "appAccountRejected": {
-    "message": "Přihlášení již není platné"
-  },
   "appAccountUnavailable": {
     "message": "Teď nelze zkontrolovat"
-  },
-  "appAccountSourceStored": {
-    "message": "Uloženo Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Z proměnné prostředí"
   },
   "appAccountEnvironmentNote": {
     "message": "Proměnná prostředí SA_* stále poskytuje toto přihlášení, takže ho Lurkloot bude používat bez ohledu na to, co zde přihlásíte nebo odhlásíte. Chcete-li použít přihlášení z této stránky, odstraňte proměnnou a restartujte Lurkloot."
@@ -2690,6 +2834,18 @@
   "appKickDeviceLoginScan": {
     "message": "Naskenujte to fotoaparátem telefonu. Odkaz se otevře v aplikaci Kick, ne v prohlížeči počítače."
   },
+  "appImportCredentialsTitle": {
+    "message": "Import z rozšíření"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Používá přihlášení v prohlížeči, kde máte rozšíření Lurkloot. Tam otevřete Nastavení, zvolte Exportovat přihlašovací údaje a potom zde vyberte ten soubor."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Vybrat soubor"
+  },
+  "appImportCredentialsDone": {
+    "message": "Importováno. Soubor smažte, až ho nebudete potřebovat: kdokoli, kdo ho má, může používat vaše účty."
+  },
   "appDeviceLoginCode": {
     "message": "Kód"
   },
@@ -2716,6 +2872,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch toto přihlášení odmítl. Začněte znovu na přihlašovací stránce."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Tohle není soubor s přihlašovacími údaji z rozšíření Lurkloot, nebo v něm není žádné přihlášení."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "Soubor neobsahuje přihlášení k $1. Přihlaste se k $1 v tom prohlížeči a exportujte znovu."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Přihlášení k Twitchi v souboru je neúplné. Exportujte znovu a povolte přístup k webu, na který se prohlížeč zeptá."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Nepodařilo se spojit s Twitchem nebo Kickem. Zkuste to za chvíli."
@@ -2788,6 +2953,126 @@
   },
   "appTokenSubmit": {
     "message": "Pokračovat"
+  },
+  "appSignInTitle": {
+    "message": "Přihlášení do Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Zadejte heslo k tomuto Lurkloot. Tento prohlížeč zůstane přihlášen, dokud se neodhlásíte."
+  },
+  "appPasswordLabel": {
+    "message": "Heslo"
+  },
+  "appSignInSubmit": {
+    "message": "Přihlásit"
+  },
+  "appSignInWrongPassword": {
+    "message": "Heslo není správné."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Příliš mnoho špatných hesel. Zkuste to znovu za $1 s."
+  },
+  "appSignInUseToken": {
+    "message": "Použít místo toho přístupový token"
+  },
+  "appSignInUsePassword": {
+    "message": "Přihlásit se heslem"
+  },
+  "appSetupTitle": {
+    "message": "Vytvořte heslo"
+  },
+  "appSetupBody": {
+    "message": "Vložte přístupový token jednou (LURKLOOT_SERVE_TOKEN v .env) a zvolte heslo. Poté tato stránka bude žádat heslo a tento prohlížeč zůstane přihlášen."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nové heslo"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Zopakujte heslo"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Stávající heslo"
+  },
+  "appPasswordLength": {
+    "message": "Použijte $1 až $2 znaků."
+  },
+  "appPasswordMismatch": {
+    "message": "Obě hesla se neshodují."
+  },
+  "appSetupSubmit": {
+    "message": "Vytvořit heslo"
+  },
+  "appWebSignInTitle": {
+    "message": "Přihlášení na tuto stránku"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Změnit heslo"
+  },
+  "appPasswordChanged": {
+    "message": "Heslo bylo změněno. Všechny ostatní prohlížeče byly odhlášeny."
+  },
+  "appPasswordCreated": {
+    "message": "Heslo bylo vytvořeno. Od teď se přihlašujte pomocí něj."
+  },
+  "appWebSignOut": {
+    "message": "Odhlásit"
+  },
+  "appChooseTitle": {
+    "message": "Jak se chcete přihlásit?"
+  },
+  "appChooseBody": {
+    "message": "Zvolte jednou pro tento Lurkloot. Později to můžete změnit v Nastavení."
+  },
+  "appChoosePassword": {
+    "message": "Vytvořte heslo pro přihlášení"
+  },
+  "appChoosePasswordHint": {
+    "message": "Vložte přístupový token jednou a poté se přihlaste heslem. Každý prohlížeč zůstane přihlášen, dokud se neodhlásí."
+  },
+  "appChooseToken": {
+    "message": "Použít přístupový token pro přihlášení"
+  },
+  "appChooseTokenHint": {
+    "message": "Vložte přístupový token do každé nové záložky, jako dříve."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Jak se prohlížeče dostanou na tuto stránku. Přístupový token, tedy LURKLOOT_SERVE_TOKEN v .env, funguje vždy také."
+  },
+  "appSignInMethodTitle": {
+    "message": "Způsob přihlášení"
+  },
+  "appSignInMethodDescription": {
+    "message": "S heslem se každý prohlížeč přihlásí jednou a zůstane přihlášen. S přístupovým tokenem jej každá nová záložka vyžaduje."
+  },
+  "appSignInMethodPassword": {
+    "message": "Heslo"
+  },
+  "appSignInMethodToken": {
+    "message": "Přístupový token"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Zvolte heslo. Tento prohlížeč zůstane přihlášen a ostatní prohlížeče se s ním přihlásí jednou."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Tím se heslo odstraní a odhlásí se všechny prohlížeče. Stránka pak bude žádat přístupový token, tedy LURKLOOT_SERVE_TOKEN v .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Přepnout na přístupový token"
+  },
+  "appSignInCancel": {
+    "message": "Zrušit"
+  },
+  "appChangePasswordTitle": {
+    "message": "Změnit heslo"
+  },
+  "appChangePasswordDescription": {
+    "message": "Změnou se odhlásí všechny ostatní prohlížeče. Přihlášeni přístupovým tokenem? Ponechte stávající heslo prázdné."
+  },
+  "appSignOutTitle": {
+    "message": "Odhlásit tento prohlížeč"
+  },
+  "appSignOutDescription": {
+    "message": "Stránka znovu požádá o heslo nebo přístupový token."
   },
   "watchPauseTitle": {
     "message": "Denní pauza sledování"

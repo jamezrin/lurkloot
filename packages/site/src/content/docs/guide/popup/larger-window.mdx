@@ -1,0 +1,39 @@
+---
+title: Use the larger window
+description: Open Lurkloot in a full browser tab, with the Queue, Games and Completed side by side.
+sidebar:
+  order: 4
+support:
+  extension: "yes"
+  cli: "yes"
+  note: The desktop app and the CLI's app always use the larger window.
+---
+
+import { Image } from "astro:assets";
+import largerWindow from "../../../../assets/guide/larger-window.webp";
+
+The popup is made for a quick look, and its size is fixed. The larger window has the same views and settings with room to work.
+
+<figure class="guide-popup not-content">
+  <Image src={largerWindow} alt="Lurkloot in a wide window: the Queue on the left, with Games and Completed beside it." widths={[720, 1440]} sizes="(max-width: 800px) 100vw, 760px" />
+  <figcaption>The larger window on its Drops page, as the desktop app shows it. Sample data.</figcaption>
+</figure>
+
+## Opening it
+
+In the popup, click **Open in tab**, the icon with two arrows next to the Lurkloot name at the top of the sidebar. Lurkloot opens in a browser tab of its own, which you can size like any other tab. If that tab is already open, Lurkloot switches to it instead of opening another.
+
+You can close the tab whenever you like. Farming carries on in the background, as it does when you close the popup.
+
+## What is different
+
+- **One Drops page.** When the window is wide enough, the Queue, Games and Completed share one **Drops** page. In a narrower window they are separate views, as in the popup.
+- **Watchlist and streaks together.** On Twitch, a wide window shows your **Channels** and your **Streaks** side by side.
+- **The status strip runs across the top,** with the play/pause switch for the platform you are on.
+- **A sidebar that folds.** **Collapse sidebar**, at its foot, shrinks it to icons.
+
+## In the desktop app and the CLI
+
+The [desktop app](/guide/desktop/using) and the [CLI's web app](/guide/headless/app) always look like this. They have an account menu at the top of the sidebar, which lists your accounts, shows the one you pick and opens **Manage accounts**. To keep a switch between **Twitch** and **Kick** there as well, turn on **Show the Twitch and Kick switch** in Settings.
+
+In the extension, the switch between **Twitch** and **Kick** is at the top of the sidebar. There are no accounts to manage, because it uses the ones signed in to your browser.

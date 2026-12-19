@@ -1,3 +1,4 @@
+import { accountsOn, controllerOf, loopStorage, noCredentials } from "./helpers/fakeFarming";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,15 +9,18 @@ import type { WebSocketLike } from "@lurkloot/core/webSocket";
 import type { ChannelCandidate, DropCampaign } from "@lurkloot/shared/models";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ClientOptions } from "ws";
-import { describeCredentialHealth } from "../src/authStore";
+import { refreshAccountCredentials } from "../src/accountRegistry";
 import { createLogger } from "../src/logger";
-import { type FarmingController, runLoop } from "../src/runtime/run";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { serveLoop } from "../src/runtime/serve";
 import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
+import { composeAccountSettings } from "../src/settingsDocument";
 import { createCredentialRefreshingTransport, createTransport } from "../src/transport";
 import type { CycleTlsClient } from "../src/transport/cycle";
 import { fakeCycleTls } from "./helpers/fakeCycleTls";
 import { createImpersonateTransport } from "../src/transport/impersonate";
+import { settingsDocument } from "./helpers/settings";
 
 const createSocket = vi.hoisted(() => vi.fn());
 vi.mock("ws", () => ({
@@ -65,21 +69,26 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function runOptions() {
+function runOptions({ chat = true } = {}) {
   const settings = structuredClone(DEFAULT_CLI_SETTINGS);
   settings.platform.twitch.enabled = false;
   settings.platform.kick.enabled = true;
-  settings.platform.kick.alwaysEnterChat = true;
+  settings.platform.kick.alwaysEnterChat = chat;
   let state = structuredClone(DEFAULT_STATE);
   return {
-    settings,
+    settings: settingsDocument(settings),
     statePath: join(dir, "state.json"),
-    stateStore: {
-      load: async () => state,
-      save: async (next: typeof state) => {
-        state = next;
+    storage: loopStorage(
+      {
+        state: {
+          load: async () => state,
+          save: async (next: typeof state) => {
+            state = next;
+          },
+        },
       },
-    },
+      "kick",
+    ),
     logger: createLogger("error"),
   };
 }
@@ -145,13 +154,13 @@ async function refreshingImpersonate(client: CycleTlsClient) {
   const transport = await createImpersonateTransport(creds, ENABLED, {
     initClient: async () => client,
   });
-  return createCredentialRefreshingTransport(transport, creds, "/unused", {
-    SA_KICK_SESSION_TOKEN: "example-token",
-  });
+  return createCredentialRefreshingTransport(transport, () =>
+    refreshAccountCredentials(creds, "/unused", "kick", { SA_KICK_SESSION_TOKEN: "example-token" }),
+  );
 }
 
 it("does not offer a Kick chat client on HTTP", async () => {
-  const transport = await createTransport("http", {}, "/unused", ENABLED);
+  const transport = await createTransport("http", {}, ENABLED);
   try {
     expect(transport.adapters.kick.createChatPresenceClient).toBeUndefined();
     expect(transport.adapters.twitch.createChatPresenceClient).toBeDefined();
@@ -166,7 +175,9 @@ it("does not send the Kick Origin to an unrecognized realtime endpoint", async (
   const { adapter } = transport.createAdapter(
     "kick",
     () => {},
-    toEngineSettings(runOptions().settings),
+    toEngineSettings(
+      composeAccountSettings(runOptions().settings, { id: "kick", platform: "kick" }),
+    ),
   );
   const presence = adapter.createChatPresenceClient!();
   try {
@@ -185,7 +196,9 @@ it("disposes the Kick chat socket even when the presence owner has not stopped",
   const { adapter } = transport.createAdapter(
     "kick",
     () => {},
-    toEngineSettings(runOptions().settings),
+    toEngineSettings(
+      composeAccountSettings(runOptions().settings, { id: "kick", platform: "kick" }),
+    ),
   );
   const presence = adapter.createChatPresenceClient!();
 
@@ -211,8 +224,7 @@ it.each([
   async ({ shutdown, chat }) => {
     const { client, close, subscribed, requests, exit } = mockRealtime();
     const transport = await refreshingImpersonate(client);
-    const options = runOptions();
-    options.settings.platform.kick.alwaysEnterChat = chat;
+    const options = runOptions({ chat });
 
     expect(transport.adapters.kick.createChatPresenceClient).toBeDefined();
     const createAdapter = transport.createAdapter;
@@ -255,18 +267,18 @@ it.each([
     const running = input
       ? serveLoop({
           ...options,
-          transport,
+          ...accountsOn(transport, ["kick"]),
           binding: { host: "127.0.0.1", port: 0 },
           appRoot: null,
-          describeCredentials: () => describeCredentialHealth("/unused", {}),
+          describeCredentials: noCredentials,
           exitWithInput: input,
         })
       : runLoop({
           ...options,
-          transport,
+          ...accountsOn(transport, ["kick"]),
           once: shutdown === "--once",
           startHost: async (started) => {
-            controller = started;
+            controller = controllerOf(started, "kick");
             return { close: async () => {} };
           },
         });

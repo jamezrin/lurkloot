@@ -22,7 +22,9 @@ describe("control plane contract", () => {
     const names = [...contract.matchAll(/^(?:export )?(?:interface|type) (\w+)/gm)].map(
       ([, name]) => name!,
     );
-    expect(names).toContain("SessionView");
+    expect(names).toContain("AccountsAnswer");
+    // The routes that answered with these are gone.
+    expect(names.filter((name) => name.startsWith("Session"))).toEqual([]);
     const declared = new RegExp(
       `\\b(?:interface|type) (?:${names.join("|")})\\b(?:<[^=]*>)?\\s*[={e]`,
     );
@@ -30,5 +32,16 @@ describe("control plane contract", () => {
       .flatMap((dir) => sources(join(packagesDir, dir)))
       .filter((file) => declared.test(readFileSync(file, "utf8")));
     expect(copies).toEqual([]);
+  });
+
+  // The app joins the accounts' answers itself: serve sees one account at a
+  // time, and the extension has one set of settings.
+  it("keeps the app's account fields out of the extension, the engine and the CLI", () => {
+    const users = ["extension/entrypoints", "extension/src", "core/src", "cli/src"]
+      .flatMap((dir) => sources(join(packagesDir, dir)))
+      .filter((file) =>
+        /\b(accountPlatform|accountSettings|accountKeys)\b/.test(readFileSync(file, "utf8")),
+      );
+    expect(users).toEqual([]);
   });
 });

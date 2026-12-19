@@ -10,7 +10,7 @@ import {
   impitHeaders,
 } from "../src/transport/impit";
 import { createImpersonateTransport } from "../src/transport/impersonate";
-import { impersonationBackendOf, signInBackendOf } from "../src/transport";
+import { assertTransportLoads, impersonationBackendOf, signInBackendOf } from "../src/transport";
 import type {
   ImpersonatedRequest,
   ImpersonatedResponse,
@@ -18,6 +18,13 @@ import type {
 } from "../src/transport/impersonation";
 import { CHROME_UA } from "../src/transport/common";
 import { TRANSPORTS } from "../src/config";
+
+const cycle = vi.hoisted(() => ({ close: vi.fn(async () => {}), init: vi.fn() }));
+cycle.init.mockImplementation(async () => ({ close: cycle.close }));
+vi.mock("../src/transport/cycle", async (load) => ({
+  ...(await load<typeof import("../src/transport/cycle")>()),
+  initCycle: cycle.init,
+}));
 
 const ENABLED = { twitch: true, kick: true };
 const SRC = join(import.meta.dirname, "..", "src");
@@ -34,6 +41,24 @@ describe("transport modes", () => {
 
   it("signs in to Kick through impit unless cycletls is configured", () => {
     expect(TRANSPORTS.map(signInBackendOf)).toEqual(["impit", "impit", "impit", "cycletls"]);
+  });
+});
+
+describe("the check that a transport's library loads", () => {
+  it("closes the cycletls process it started, and starts none for the others", async () => {
+    for (const transport of ["http", "impit", "impersonate"] as const)
+      await assertTransportLoads(transport);
+    expect(cycle.init).not.toHaveBeenCalled();
+    await assertTransportLoads("cycletls");
+    expect(cycle.init).toHaveBeenCalledOnce();
+    expect(cycle.close).toHaveBeenCalledOnce();
+  });
+
+  it("rejects with the library's own error", async () => {
+    cycle.init.mockRejectedValueOnce(new Error("The cycletls binary is missing"));
+    await expect(assertTransportLoads("cycletls")).rejects.toThrow(
+      "The cycletls binary is missing",
+    );
   });
 });
 

@@ -1,6 +1,6 @@
 ---
 title: Watch-source priority
-description: Decide whether drops, watch streaks, Twitch extension rewards or your Watchlist come first.
+description: Decide whether drops, Twitch extension rewards or your Watchlist come first.
 sidebar:
   order: 5
 support:
@@ -14,18 +14,19 @@ Lurkloot can watch for several reasons, called *sources*. **Watch-source priorit
 
 | Source | Platform | Default place |
 | --- | --- | --- |
-| [Watch streaks](/guide/farming/watch-streaks) | Twitch | 1st |
-| Drops | Twitch and Kick | 2nd on Twitch, 1st on Kick |
-| [NoPixelV](/guide/farming/nopixel) | Twitch | 3rd |
-| [Fortnite](/guide/farming/fortnite) (paused) | Twitch | 4th, hidden |
-| [Alienware Arena](/guide/farming/alienware-arena) | Twitch | 5th |
+| Drops | Twitch and Kick | 1st |
+| [NoPixelV](/guide/farming/nopixel) | Twitch | 2nd |
+| [Fortnite](/guide/farming/fortnite) (paused) | Twitch | 3rd, hidden |
+| [Alienware Arena](/guide/farming/alienware-arena) | Twitch | 4th |
 | [Watchlist](/guide/farming/watchlist) | Twitch and Kick | Last |
 
 ## How it decides
 
 The first source in the list that has something to watch right now is watched. A source that is switched off or has nothing live is skipped.
 
-A higher source takes over as soon as it has something, even in the middle of a drop. For example, with the default order, a streak channel going live interrupts a drop for up to the **Watch streak budget** (15 minutes unless you change it, 5–60 in Advanced settings), then the drop carries on.
+A higher source takes over as soon as it has something, even in the middle of a drop. For example, with **Watchlist** first, a Watchlist channel going live interrupts a drop, and the drop carries on when no Watchlist channel is live.
+
+[Watch streaks](/guide/farming/watch-streaks) are not in this list. Lurkloot keeps them in the background, whatever it is watching.
 
 ## Changing the order
 
@@ -34,7 +35,6 @@ Use the up and down buttons next to each source. **Reset priority** puts back th
 Common changes:
 
 - **Watchlist first.** Move **Watchlist** above **Drops** to watch your own channels whenever one is live, and farm drops only when none is.
-- **Drops over streaks.** Move **Watch streaks** below **Drops** so streaks never interrupt a drop. A streak channel is then only watched when no drop is.
 
 ## In the CLI
 
@@ -42,17 +42,15 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "platform": {
-      "twitch": {
-        "watchSourcePriority": ["drops", "watch_streaks", "nopixel", "fortnite", "alienware", "watchlist"]
-      },
-      "kick": {
-        "watchSourcePriority": ["watchlist", "drops"]
-      }
+  "accounts": {
+    "twitch": {
+      "watchSourcePriority": ["drops", "nopixel", "fortnite", "alienware", "watchlist"]
+    },
+    "kick": {
+      "watchSourcePriority": ["watchlist", "drops"]
     }
   }
 }
 ```
 
-The sources are `"watch_streaks"`, `"drops"`, `"nopixel"`, `"fortnite"`, `"alienware"` and `"watchlist"`. Kick only has `"drops"` and `"watchlist"`. List every source the platform has.
+The sources are `"drops"`, `"nopixel"`, `"fortnite"`, `"alienware"` and `"watchlist"`. Kick only has `"drops"` and `"watchlist"`. List every source the platform has.

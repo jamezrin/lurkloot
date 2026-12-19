@@ -8,7 +8,7 @@
 @import "@fontsource-variable/geist-mono";
 
 /* The popup's condensed digits for the Kick level number; the same declaration
-   as packages/popup-ui/src/fonts.css, here for the same shadow-root reason. */
+   as packages/ui/src/fonts.css, here for the same shadow-root reason. */
 @font-face {
   font-family: "Archivo Condensed Digits";
   font-style: normal;

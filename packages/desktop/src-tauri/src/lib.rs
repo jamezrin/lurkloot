@@ -6,6 +6,7 @@
 //! app".
 
 mod autostart;
+mod dock;
 pub mod navigation;
 pub mod ready;
 mod serve_api;
@@ -27,14 +28,13 @@ use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
-use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 use url::Url;
 
 use navigation::{Navigation, Site};
 use shell_settings::{SettingsFile, ShellSettings};
 use sidecar::{SidecarEvents, SidecarSpec, Supervisor};
-use twitch_sign_in::{Redirect, SignInResult};
+use twitch_sign_in::{Redirect, SignInRequest, SignInResult};
 
 const MAIN_WINDOW: &str = "main";
 const SIGN_IN_WINDOW: &str = "twitch-sign-in";
@@ -62,13 +62,15 @@ struct Shell {
     /// This launch's token for serve.
     token: OnceLock<String>,
     /// A Twitch sign-in is starting or its window is open.
-    signing_in: AtomicBool,
+    signing_in: Mutex<WindowRequests>,
     /// What the sign-in window was sent to at the redirect URI, if anything.
     sign_in_outcome: Mutex<Option<Redirect>>,
     /// The shell's own pages (`tauri://localhost` or `http://tauri.localhost`).
     shell_url: OnceLock<Url>,
     supervisor: OnceLock<Supervisor>,
     has_tray: AtomicBool,
+    /// The windows now open, which the macOS Dock icon follows.
+    open_windows: dock::OpenWindows,
     /// The shell's own settings file (`desktop.json`).
     settings_file: OnceLock<SettingsFile>,
     settings: Mutex<ShellSettings>,
@@ -133,7 +135,6 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app)
         }))
-        .plugin(tauri_plugin_opener::init())
         // Rust only: no capability grants the page its commands (#1028).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Arc::clone(&shell))
@@ -143,6 +144,7 @@ pub fn run() {
         })
         .on_window_event(|window, event| match event {
             WindowEvent::Destroyed if window.label() == SIGN_IN_WINDOW => {
+                set_window_open(window.app_handle(), SIGN_IN_WINDOW, false);
                 sign_in_window_closed(window.app_handle());
             }
             WindowEvent::CloseRequested { api, .. } if window.label() == MAIN_WINDOW => {
@@ -157,6 +159,7 @@ pub fn run() {
                     // Farming goes on in the tray.
                     api.prevent_close();
                     let _ = window.hide();
+                    set_window_open(window.app_handle(), MAIN_WINDOW, false);
                 } else if !shell.quitting.load(Ordering::SeqCst) {
                     // No tray: closing the window quits, through the one
                     // shutdown path, even while a sign-in window is open
@@ -169,6 +172,17 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("the desktop app could not start");
+
+    // Before the app finishes launching, so a launch at sign-in never shows a
+    // Dock icon; setup brings it back if the window has to open after all.
+    #[cfg(target_os = "macos")]
+    let app = {
+        let mut app = app;
+        if shell_settings::is_autostart_launch(std::env::args_os()) {
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        }
+        app
+    };
 
     app.run(|app, event| match event {
         RunEvent::ExitRequested { api, .. } => {
@@ -234,6 +248,7 @@ fn setup(app: &AppHandle, shell: &Arc<Shell>) -> Result<(), Box<dyn std::error::
         shell_settings::is_autostart_launch(std::env::args_os()),
         has_tray,
     );
+    set_window_open(app, MAIN_WINDOW, !hidden);
     let window = main_window(app, shell, &token, !hidden)?;
     if let Ok(url) = window.url() {
         shell.learn_shell_url(&url);
@@ -324,39 +339,104 @@ fn main_window(
 /// window goes to the shell's own window (#1026), everything else to the
 /// system browser.
 fn open_link(app: &AppHandle, url: &Url) {
-    if twitch_sign_in::wants_sign_in_window(url) {
-        start_twitch_sign_in(app);
+    if url
+        .fragment()
+        .is_some_and(|f| f.starts_with(twitch_sign_in::SIGN_IN_WINDOW_FRAGMENT))
+    {
+        // A malformed window request must not open in the system browser either.
+        if let Some(request) = SignInRequest::parse(url) {
+            start_twitch_sign_in(app, request);
+        }
     } else if updates::wants_install(url) {
         install_update(app);
     } else {
-        open_externally(app, url);
+        open_externally(url);
     }
 }
 
-fn open_externally(app: &AppHandle, url: &Url) {
-    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+// Use the Rust API directly. Registering the opener plugin would intercept
+// target="_blank" clicks with a command the webview cannot invoke.
+fn open_externally(url: &Url) {
+    let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
 }
 
-/// Opens Twitch's sign-in page in a private window of the shell's own, from
-/// the link serve gives the shell (never the one the page sent). One at a
-/// time: asking again brings the open one forward.
-fn start_twitch_sign_in(app: &AppHandle) {
+// Keep the target until the window is destroyed and its answer has been posted.
+// Only the newest replacement needs a window.
+#[derive(Default)]
+struct WindowRequests {
+    active: Option<SignInRequest>,
+    next: Option<SignInRequest>,
+}
+
+impl WindowRequests {
+    fn queue(&mut self, request: SignInRequest) -> Option<SignInRequest> {
+        if self.next.as_ref() == Some(&request) {
+            return None;
+        }
+        self.next.replace(request)
+    }
+
+    fn advance(&mut self) -> (Option<SignInRequest>, bool) {
+        let finished = self.active.take();
+        self.active = self.next.take();
+        (finished, self.active.is_some())
+    }
+}
+
+fn start_twitch_sign_in(app: &AppHandle, request: SignInRequest) {
+    let shell = app.state::<Arc<Shell>>();
+    if shell.quitting.load(Ordering::SeqCst) {
+        return;
+    }
+    let mut requests = shell.signing_in.lock().unwrap();
+    if requests.active.is_none() {
+        requests.active = Some(request);
+        drop(requests);
+        open_sign_in(app);
+        return;
+    }
+    let same = requests.active.as_ref() == Some(&request);
+    let displaced = if same {
+        requests.next.take()
+    } else {
+        requests.queue(request)
+    };
+    drop(requests);
+    if let Some(old) = displaced {
+        report_sign_in(app, &old, &SignInResult::Cancelled);
+    }
     if let Some(window) = app.get_webview_window(SIGN_IN_WINDOW) {
-        let _ = window.show();
-        let _ = window.set_focus();
-        return;
+        if same {
+            let _ = window.show();
+            let _ = window.set_focus();
+        } else {
+            let _ = window.close();
+        }
     }
+}
+
+fn finish_sign_in(app: &AppHandle, result: &SignInResult) {
+    let shell = app.state::<Arc<Shell>>();
+    let (active, next) = {
+        let mut requests = shell.signing_in.lock().unwrap();
+        requests.advance()
+    };
+    if let Some(request) = active {
+        report_sign_in(app, &request, result);
+    }
+    if next && !shell.quitting.load(Ordering::SeqCst) {
+        open_sign_in(app);
+    }
+}
+
+fn open_sign_in(app: &AppHandle) {
     let shell = Arc::clone(&app.state::<Arc<Shell>>());
-    if shell.quitting.load(Ordering::SeqCst) || shell.signing_in.swap(true, Ordering::SeqCst) {
-        return;
-    }
     *shell.sign_in_outcome.lock().unwrap() = None;
     let app = app.clone();
     std::thread::spawn(move || {
         let serve = shell.serve_url.lock().unwrap().clone();
         let (Some(serve), Some(token)) = (serve, shell.token.get()) else {
-            shell.signing_in.store(false, Ordering::SeqCst);
-            report_sign_in(
+            finish_sign_in(
                 &app,
                 &SignInResult::failed(None, "network_error", "lurkloot serve is not running"),
             );
@@ -367,21 +447,25 @@ fn start_twitch_sign_in(app: &AppHandle) {
             // is posted.
             Ok(link) => twitch_sign_in::with_state(&link, &token::generate_token()),
             Err(result) => {
-                shell.signing_in.store(false, Ordering::SeqCst);
-                report_sign_in(&app, &result);
+                finish_sign_in(&app, &result);
                 return;
             }
         };
         // Quit may have started while the link was fetched.
         if shell.quitting.load(Ordering::SeqCst) {
-            shell.signing_in.store(false, Ordering::SeqCst);
             return;
         }
+        // Before the window exists: it can be gone again as soon as it is
+        // built, and its Destroyed event must be the last word.
+        set_window_open(&app, SIGN_IN_WINDOW, true);
         match sign_in_window(&app, &shell, link) {
             // Built hidden, then checked: a Quit that started before this
             // check is seen here, and one after it finds the window and
             // closes it. Destroying it reports the sign-in as cancelled.
-            Ok(window) if shell.quitting.load(Ordering::SeqCst) => {
+            Ok(window)
+                if shell.quitting.load(Ordering::SeqCst)
+                    || shell.signing_in.lock().unwrap().next.is_some() =>
+            {
                 let _ = window.destroy();
             }
             Ok(window) => {
@@ -389,8 +473,9 @@ fn start_twitch_sign_in(app: &AppHandle) {
                 let _ = window.set_focus();
             }
             Err(error) => {
-                shell.signing_in.store(false, Ordering::SeqCst);
-                report_sign_in(
+                set_window_open(&app, SIGN_IN_WINDOW, false);
+
+                finish_sign_in(
                     &app,
                     &SignInResult::failed(
                         None,
@@ -411,7 +496,6 @@ fn sign_in_window(app: &AppHandle, shell: &Arc<Shell>, link: Url) -> tauri::Resu
         .unwrap_or_default();
     let navigate_shell = Arc::clone(shell);
     let navigate_app = app.clone();
-    let popup_app = app.clone();
     WebviewWindowBuilder::new(app, SIGN_IN_WINDOW, WebviewUrl::External(link))
         .title("Sign in to Twitch")
         // Shown by start_twitch_sign_in once it has checked Quit has not started.
@@ -442,9 +526,9 @@ fn sign_in_window(app: &AppHandle, shell: &Arc<Shell>, link: Url) -> tauri::Resu
                 }
             },
         )
-        .on_new_window(move |url, _features| {
+        .on_new_window(|url, _features| {
             if navigation::external(&url) == Navigation::OpenExternally {
-                open_externally(&popup_app, &url);
+                open_externally(&url);
             }
             NewWindowResponse::Deny
         })
@@ -456,6 +540,9 @@ fn sign_in_window(app: &AppHandle, shell: &Arc<Shell>, link: Url) -> tauri::Resu
 /// window hears the outcome.
 fn sign_in_window_closed(app: &AppHandle) {
     let shell = Arc::clone(&app.state::<Arc<Shell>>());
+    let Some(request) = shell.signing_in.lock().unwrap().active.clone() else {
+        return;
+    };
     let outcome = shell.sign_in_outcome.lock().unwrap().take();
     let app = app.clone();
     std::thread::spawn(move || {
@@ -467,7 +554,7 @@ fn sign_in_window_closed(app: &AppHandle) {
                 let serve = shell.serve_url.lock().unwrap().clone();
                 match (serve, shell.token.get()) {
                     (Some(serve), Some(token)) if !shell.quitting.load(Ordering::SeqCst) => {
-                        serve_api::complete(&serve, token, &address)
+                        serve_api::complete(&serve, token, &address, &request)
                     }
                     _ => {
                         SignInResult::failed(None, "network_error", "lurkloot serve is not running")
@@ -475,15 +562,15 @@ fn sign_in_window_closed(app: &AppHandle) {
                 }
             }
         };
-        shell.signing_in.store(false, Ordering::SeqCst);
-        report_sign_in(&app, &result);
+
+        finish_sign_in(&app, &result);
     });
 }
 
 /// Tells the main window's app UI how a sign-in ended.
-fn report_sign_in(app: &AppHandle, result: &SignInResult) {
+fn report_sign_in(app: &AppHandle, request: &SignInRequest, result: &SignInResult) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-        let _ = window.eval(twitch_sign_in::result_script(result));
+        let _ = window.eval(twitch_sign_in::result_script(result, &request.id));
         if !app.state::<Arc<Shell>>().quitting.load(Ordering::SeqCst) {
             show_main(app);
         }
@@ -519,7 +606,9 @@ fn build_tray(
         .transpose()?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &startup])?;
+    let pause = MenuItem::with_id(app, "pause-all", "Pause all", true, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume-all", "Resume all", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&open, &pause, &resume, &startup])?;
     if let Some(item) = &updates_item {
         menu.append(item)?;
     }
@@ -536,6 +625,19 @@ fn build_tray(
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_main(app),
+            action @ ("pause-all" | "resume-all") => {
+                let action = action.to_owned();
+                let shell = Arc::clone(&app.state::<Arc<Shell>>());
+                std::thread::spawn(move || {
+                    let serve = shell.serve_url.lock().unwrap().clone();
+                    let ok = serve.zip(shell.token.get()).is_some_and(|(url, token)| {
+                        serve_api::switch_all(&url, token, &action).is_ok()
+                    });
+                    if !ok {
+                        eprintln!("Could not complete {action} for all accounts");
+                    }
+                });
+            }
             "launch-at-startup" => toggle_launch_at_startup(app),
             "automatic-updates" => toggle_automatic_updates(app),
             "install-update" => install_update(app),
@@ -607,8 +709,15 @@ fn toggle_launch_at_startup(app: &AppHandle) {
     });
 }
 
+/// Records a window as open or not, and the macOS Dock icon follows.
+fn set_window_open(app: &AppHandle, label: &'static str, open: bool) {
+    app.state::<Arc<Shell>>().open_windows.set(label, open);
+    dock::sync(app, |app| app.state::<Arc<Shell>>().open_windows.any());
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        set_window_open(app, MAIN_WINDOW, true);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -638,6 +747,7 @@ fn begin_shutdown(app: &AppHandle) -> bool {
     }
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.hide();
+        set_window_open(app, MAIN_WINDOW, false);
     }
     if let Some(window) = app.get_webview_window(SIGN_IN_WINDOW) {
         let _ = window.close();
@@ -913,6 +1023,27 @@ impl SidecarEvents for WindowEvents {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replacement_keeps_the_old_target_until_close_and_only_opens_the_latest_once() {
+        let request = |id: &str| SignInRequest {
+            id: id.into(),
+            target: twitch_sign_in::Target::Existing(id.into()),
+        };
+        let mut windows = WindowRequests {
+            active: Some(request("twitch")),
+            next: None,
+        };
+        assert_eq!(windows.queue(request("twitch-2")), None);
+        assert_eq!(windows.queue(request("twitch-2")), None);
+        assert_eq!(
+            windows.queue(request("twitch-3")),
+            Some(request("twitch-2"))
+        );
+        assert_eq!(windows.active, Some(request("twitch")));
+        assert_eq!(windows.advance(), (Some(request("twitch")), true));
+        assert_eq!(windows.advance(), (Some(request("twitch-3")), false));
+    }
 
     #[test]
     fn an_ending_app_waits_for_the_shutdown_already_under_way() {

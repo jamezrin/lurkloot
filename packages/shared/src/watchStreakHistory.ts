@@ -3,8 +3,8 @@ import type { WatchStreakDayOutcome } from "./models";
 // The watch-streak day history (#897): what Lurkloot saw of each maintained
 // channel, one outcome per local day. The engine writes it from finished
 // attempts (packages/core/src/core/watchStreaks.ts); the popup draws it. It is
-// a record of Lurkloot's own attempts and payouts, never the platform's own
-// streak count, which no platform reports.
+// a record of Lurkloot's own attempts, never the platform's streak count, which
+// is in WatchStreakList.
 
 // How long a day stays in the history: twelve weeks, the popup's heatmap.
 export const WATCH_STREAK_HISTORY_DAYS = 84;
@@ -49,23 +49,6 @@ export function strongerDayOutcome(
 ): WatchStreakDayOutcome | undefined {
   if (left === "credited" || right === "credited") return "credited";
   return left ?? right;
-}
-
-export function mergeWatchStreakHistory(
-  left: WatchStreakHistory | undefined,
-  right: WatchStreakHistory | undefined,
-): WatchStreakHistory | undefined {
-  if (!left) return right;
-  if (!right) return left;
-  const merged: WatchStreakHistory = {};
-  for (const channel of new Set([...Object.keys(left), ...Object.keys(right)])) {
-    const days: Record<string, WatchStreakDayOutcome> = { ...left[channel] };
-    for (const [day, outcome] of Object.entries(right[channel] ?? {})) {
-      days[day] = strongerDayOutcome(days[day], outcome)!;
-    }
-    merged[channel] = days;
-  }
-  return merged;
 }
 
 // Drops days older than the window and channels left with none, keeping at
@@ -161,4 +144,13 @@ export function summarizeWatchStreakHistory(
     day = shiftDayKey(day, 1);
   }
   return { credited, missedOnly, totalCredited, currentDayRun, bestDayRun };
+}
+
+/** How the Watch Streak Tracker orders its channel strips: the longest run
+ * first, or by name. Kept with the host's UI preferences. */
+export const WATCH_STREAK_HISTORY_SORTS = ["run", "name"] as const;
+export type WatchStreakHistorySort = (typeof WATCH_STREAK_HISTORY_SORTS)[number];
+
+export function isWatchStreakHistorySort(value: unknown): value is WatchStreakHistorySort {
+  return WATCH_STREAK_HISTORY_SORTS.some((sort) => sort === value);
 }

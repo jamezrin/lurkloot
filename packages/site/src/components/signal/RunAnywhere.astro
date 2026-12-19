@@ -1,9 +1,33 @@
 ---
-// Two ways to run it, as on the production homepage. The terminal follows
-// the user guide's CLI pages (/guide/headless): Kick links with its smart-TV code; Twitch's full
-// campaign list needs the web session exported from the extension.
-import { CLI_GUIDE_PATH, LINKS, DOCKER_IMAGE } from "../../consts";
+// The terminal follows the user guide's Docker page
+// (/guide/headless/docker), where signing in happens in the web app.
+import { Image } from "astro:assets";
+import drawer from "../../../../android/screenshots/drawer.png";
+import settings from "../../../../android/screenshots/settings.png";
+import brave from "../../assets/browsers/brave.svg";
+import chrome from "../../assets/browsers/chrome.svg";
+import edge from "../../assets/browsers/microsoft-edge.svg";
+import firefox from "../../assets/browsers/firefox.svg";
+import opera from "../../assets/browsers/opera.svg";
+import vivaldi from "../../assets/browsers/vivaldi.svg";
+import { CLI_GUIDE_PATH, DESKTOP_GUIDE_PATH, LINKS } from "../../consts";
 
+// The browsers each store's button covers, as the guide's install page lists them.
+const stores = [
+  {
+    label: "Get for Chrome",
+    href: LINKS.chrome,
+    browsers: [
+      { name: "Chrome", icon: chrome },
+      { name: "Edge", icon: edge },
+      { name: "Brave", icon: brave },
+      { name: "Opera", icon: opera },
+      { name: "Vivaldi", icon: vivaldi },
+    ],
+    also: "and other Chromium browsers",
+  },
+  { label: "Get for Firefox", href: LINKS.firefox, browsers: [{ name: "Firefox", icon: firefox }] },
+];
 const languages = Object.keys(import.meta.glob("../../../../locales/messages/*.json")).length;
 // What the extension does, as the popup and its settings expose it.
 const extensionFeatures = [
@@ -11,21 +35,21 @@ const extensionFeatures = [
   "Pin campaigns, star favourite games, pick a strategy for the rest",
   "Background farming with muted-tab fallback",
   "Drops claimed automatically, tier by tier",
+  "Twitch watch streaks kept while your drops farm",
   "Channel points on Twitch, daily challenge cards on Kick",
+  "Optional rewards from NoPixel and Alienware Arena",
   "Watchlist of up to 30 channels per platform",
-  "Excluded channels and blocked games",
-  "Optional rewards from Twitch extensions like NoPixel",
-  "Optional reward notifications",
-  "Completed campaigns and a full activity log",
-  "Settings export and import",
-  `${languages} languages, on Chromium browsers and Firefox`,
+  "Open it in a full browser tab for more room",
+  `${languages} languages`,
 ];
 ---
-<section class="sg-section sg-run" id="cli" aria-labelledby="run-title">
+<section class="sg-section sg-run" id="install" aria-labelledby="run-title">
+  {/* The section's old address, still linked from elsewhere. */}
+  <span id="cli"></span>
   <div class="sg-wrap">
     <header class="sg-head sg-head--split" data-reveal>
-      <h2 id="run-title">At your desk.<br /><span class="sg-dim">Or on your server.</span></h2>
-      <p>Two ways to run Lurkloot.<br />One shared farming engine.</p>
+      <h2 id="run-title">Where do you want<br /><span class="sg-dim">to farm?</span></h2>
+      <p>Start in your browser, leave it running on a server or take it with you on Android.</p>
     </header>
     <div class="sg-run__grid">
       <article class="sg-runtime sg-runtime--ext" data-reveal>
@@ -36,36 +60,84 @@ const extensionFeatures = [
           {extensionFeatures.map((feature) => <li>{feature}</li>)}
         </ul>
         <div class="sg-runtime__actions">
-          <a class="sg-pill" href={LINKS.chrome} data-install-link target="_blank" rel="noopener">Get Lurkloot — free</a>
+          {stores.map((store) => (
+            <a class="sg-pill sg-store" href={store.href} target="_blank" rel="noopener">
+              {store.label}
+              <span class="sg-store__browsers" aria-hidden="true">
+                {store.browsers.map((browser) => (
+                  <img src={browser.icon.src} width="18" height="18" alt="" title={browser.name} />
+                ))}
+              </span>
+              {store.also && <span class="sg-sr"> (works in {store.browsers.map((browser) => browser.name).join(", ")} {store.also})</span>}
+            </a>
+          ))}
         </div>
       </article>
-      <article class="sg-runtime sg-runtime--cli" data-reveal>
-        <span class="sg-runtime__label">For the machine you leave on</span>
-        <h3>Headless + Docker. <span class="sg-badge">Beta</span></h3>
-        <p>Run the same farming engine on a server, NAS, or Raspberry Pi, and manage your setup from the command line.</p>
-        <p class="sg-runtime__beta"><strong>The headless CLI is in beta.</strong> Expect rough edges, and check the setup guide when you update, since commands and configuration can still change between releases.</p>
+      <article class="sg-runtime sg-runtime--desktop" data-reveal>
+        <span class="sg-runtime__label">For farming without a browser open</span>
+        <h3>The desktop app. <span class="sg-badge">Beta</span></h3>
+        <p>The same views in a window of their own. Close it and Lurkloot keeps farming from the tray. On a Linux desktop with no tray, leave the window open.</p>
         <ul>
-          <li>No desktop browser required</li>
-          <li>Prebuilt images for amd64 and arm64</li>
-          <li>Link Kick with a code; bring Twitch over from the extension</li>
+          <li>For Windows, macOS and Linux</li>
+          <li>Sign in to Twitch and Kick inside the app</li>
+          <li>Can start when you sign in to your computer</li>
+          <li>Once installed, tells you when an update is ready and installs it when you choose</li>
+          <li>Reward alerts in your Discord channel, if you add a webhook</li>
+          <li>Portable version for Windows, updated by replacing its folder</li>
         </ul>
+        <p class="sg-runtime__beta"><strong>The desktop app is in beta.</strong> Its installers are not signed yet, so Windows and macOS warn you on the first launch.</p>
+        <div class="sg-runtime__actions">
+          <a class="sg-pill" href={DESKTOP_GUIDE_PATH}>Download the desktop app</a>
+        </div>
+      </article>
+      <article class="sg-runtime sg-runtime--wide" data-reveal>
+        <div class="sg-runtime__intro">
+          <span class="sg-runtime__label">For the machine you leave on</span>
+          <h3>CLI + web app. <span class="sg-badge">Beta</span></h3>
+          <p>Run the same farming engine on a server, NAS, or Raspberry Pi, and manage it from a page in your browser.</p>
+          <ul>
+            <li>Docker images for amd64 and arm64</li>
+            <li>Or a standalone program for Linux, macOS and Windows</li>
+            <li>The extension's views, plus a page to sign in</li>
+          </ul>
+          <p class="sg-runtime__beta"><strong>The CLI is in beta.</strong> Expect rough edges, and check the setup guide when you update, since commands and configuration can still change between releases.</p>
+          <div class="sg-runtime__actions">
+            <a class="sg-pill sg-pill--ghost" href={CLI_GUIDE_PATH}>Read the setup guide</a>
+            <a class="sg-pill sg-pill--ghost" href={LINKS.ghcr} target="_blank" rel="noopener">View on GHCR</a>
+          </div>
+        </div>
         <div class="sg-term" data-tilt data-tilt-max="4" aria-label="Example setup commands" role="group">
           <div class="sg-term__bar"><i></i><i></i><i></i><span>~/lurkloot</span></div>
-          <pre><code><span class="c"># link Kick with a code from any device</span>
-<span class="p">docker</span> run --rm -it -v <span class="s">"$PWD/data:/data"</span> \
-  <span class="i">{DOCKER_IMAGE}</span> auth kick device-login
+          <pre><code><span class="c"># get the compose file</span>
+<span class="p">curl</span> -fsSLO <span class="s">https://raw.githubusercontent.com/jamezrin/lurkloot/main/packages/cli/compose.yaml</span>
 
-<span class="c"># bring Twitch over from the extension's export</span>
-<span class="p">docker</span> run --rm -i -v <span class="s">"$PWD/data:/data"</span> \
-  <span class="i">{DOCKER_IMAGE}</span> auth import - &lt; creds.json
+<span class="c"># choose an access token</span>
+<span class="p">echo</span> <span class="s">"LURKLOOT_SERVE_TOKEN=$(openssl rand -hex 32)"</span> &gt; .env
 
-<span class="c"># then leave the farming loop running</span>
-<span class="p">docker</span> run -d --name lurkloot --restart unless-stopped \
-  -v <span class="s">"$PWD/data:/data"</span> <span class="i">{DOCKER_IMAGE}</span><span class="sg-term__cursor" aria-hidden="true"></span></code></pre>
+<span class="c"># start farming</span>
+<span class="p">docker</span> compose up -d
+
+<span class="c"># then open http://127.0.0.1:8420, enter the token and sign in</span><span class="sg-term__cursor" aria-hidden="true"></span></code></pre>
         </div>
-        <div class="sg-runtime__actions">
-          <a class="sg-pill sg-pill--ghost" href={CLI_GUIDE_PATH}>Read the setup guide</a>
-          <a class="sg-pill sg-pill--ghost" href={LINKS.ghcr} target="_blank" rel="noopener">View on GHCR</a>
+      </article>
+      <article class="sg-runtime sg-runtime--wide" data-reveal>
+        <div class="sg-runtime__intro">
+          <span class="sg-runtime__label">For farming with your PC off</span>
+          <h3>Android. <span class="sg-badge">Alpha</span></h3>
+          <p>Farm Twitch drops right on your phone. The app runs on its own, without Termux or a server.</p>
+          <ul>
+            <li>Check your queue and choose games from the bottom bar</li>
+            <li>See progress, pause, resume or stop from the notification</li>
+            <li>Get update prompts and keep your accounts and settings</li>
+          </ul>
+          <p class="sg-runtime__beta"><strong>For testing on Android 10+.</strong> Kick support is experimental. Android can interrupt farming while the screen is off.</p>
+          <div class="sg-runtime__actions">
+            <a class="sg-pill sg-pill--ghost" href="/guide/android/install">Try the Android alpha</a>
+          </div>
+        </div>
+        <div class="sg-phones">
+          <Image src={drawer} width={480} alt="Android menu with accounts and farming controls" />
+          <Image src={settings} width={480} alt="Game priorities in Settings above the bottom navigation bar" />
         </div>
       </article>
     </div>

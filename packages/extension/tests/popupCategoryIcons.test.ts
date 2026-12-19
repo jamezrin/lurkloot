@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DropCampaign } from "@lurkloot/shared/models";
 import { mergeSettings } from "@lurkloot/shared/settings";
-import { PlatformCategorySettings } from "../../popup-ui/src/settingsPlatform";
-import { gameItemsFromCampaigns } from "../../popup-ui/src/viewModels";
+import { PlatformCategorySettings } from "../../ui/src/settingsPlatform";
+import { gameItemsFromCampaigns } from "../../ui/src/viewModels";
 
 const t = (key: string): string => key;
 

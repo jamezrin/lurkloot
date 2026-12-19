@@ -7,6 +7,7 @@ import type {
   WatchSession,
 } from "@lurkloot/shared/models";
 import { evaluateCampaignFarming } from "@lurkloot/shared/campaignFarming";
+import { rankCampaigns } from "@lurkloot/shared/ranking";
 import { campaignForWatching } from "@lurkloot/shared/categories";
 import {
   channelCandidateForLogin,
@@ -47,13 +48,15 @@ export interface DiscoveryRefreshMetrics {
 }
 
 export interface DiscoverySnapshot {
+  accountId?: string;
   platform: Platform;
   revision: number;
   observedAt: number;
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
-  complete: true;
+  // Only a tick-local startup view can have channel work outstanding.
+  complete: boolean;
   metrics: DiscoveryRefreshMetrics;
 }
 
@@ -77,6 +80,7 @@ export interface DiscoverySnapshotState {
 }
 
 export interface DiscoveryRefreshResult {
+  accountId?: string;
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
@@ -100,6 +104,7 @@ export async function collectDiscoverySnapshot(
     PlatformAdapter,
     | "platform"
     | "refreshCampaigns"
+    | "candidateLookupConcurrency"
     | "listCandidateChannels"
     | "checkChannel"
     | "checkChannels"
@@ -119,6 +124,7 @@ export async function collectDiscoverySnapshot(
   ) => DiscoveryCandidateObservation[] | undefined,
   settings?: EngineSettings,
   reconcileCampaigns: (campaigns: DropCampaign[]) => DropCampaign[] = (campaigns) => campaigns,
+  onRankedPrefix?: (snapshot: DiscoverySnapshot) => Promise<boolean>,
 ): Promise<DiscoveryRefreshResult> {
   // Both operations belong to this refresh's fetch-observation lifecycle. Drain
   // the pair even when inventory fails before a followed-channel fallback ends.
@@ -195,23 +201,23 @@ export async function collectDiscoverySnapshot(
   const passes = (check: ChannelCheck) =>
     check.live && check.categoryMatches && check.campaignMatches !== false;
   const eligibilityTime = now();
-  for (const campaign of campaigns) {
+  // Batched adapters resolve their candidates only after the entire loop.
+  let offer =
+    settings && !adapter.checkChannels && campaigns.length > 1 ? onRankedPrefix : undefined;
+  const ordered =
+    offer && settings ? rankCampaigns(campaigns, settings, eligibilityTime) : campaigns;
+  const lookup = async (campaign: DropCampaign) => {
     signal.throwIfAborted();
     if (
       settings
       && !evaluateCampaignFarming(campaign, settings, { now: eligibilityTime }).farmable
     ) {
-      observations.push({ campaign, candidates: [] });
       skippedBeforeChannelWork += 1;
-      continue;
+      return { campaign, retained: [] };
     }
-    const retainedCandidates = retainedCampaignCandidates?.(campaign, campaigns);
-    if (retainedCandidates) {
-      observations.push({ campaign, candidates: retainedCandidates });
-      continue;
-    }
-    // A campaign that spans several categories is looked up and checked in the
-    // allowed ones only (#904).
+    const retained = retainedCampaignCandidates?.(campaign, campaigns);
+    if (retained) return { campaign, retained };
+    // Only search the allowed categories of a multi-category campaign (#904).
     const watchCampaign = settings
       ? campaignForWatching(campaign, settings.platform[campaign.platform])
       : campaign;
@@ -219,6 +225,28 @@ export async function collectDiscoverySnapshot(
       signal,
       requireComplete: true,
     });
+    return { campaign, watchCampaign, listedCandidates };
+  };
+  // Do not put lower-ranked reads on the critical path to the first watch.
+  // Drain a group before selection or propagation of any failure so directory
+  // requests never multiply the adapter's own stream-check concurrency.
+  const width = adapter.candidateLookupConcurrency ?? 1;
+  async function* channelLists() {
+    for (let i = 0; i < ordered.length; ) {
+      const group = ordered.slice(i, i + (offer ? 1 : width));
+      i += group.length;
+      const results = await Promise.allSettled(group.map(lookup));
+      signal.throwIfAborted();
+      for (const result of results) if (result.status === "rejected") throw result.reason;
+      for (const result of results) if (result.status === "fulfilled") yield result.value;
+    }
+  }
+  for await (const { campaign, retained, watchCampaign, listedCandidates } of channelLists()) {
+    signal.throwIfAborted();
+    if (retained) {
+      observations.push({ campaign, candidates: retained });
+      continue;
+    }
     const includeKnown = !campaign.allowedChannels?.length && knownChannels.size > 0;
     const listed = new Map<string, ChannelCandidate>();
     const current = session?.campaignId === campaign.id ? session.channel : undefined;
@@ -312,6 +340,50 @@ export async function collectDiscoverySnapshot(
       }
     }
     observations.push({ campaign, candidates: observed });
+    if (
+      offer
+      && observations.length < campaigns.length
+      && observed.some(
+        (candidate) => candidate.live && candidate.categoryMatches && candidate.eligible !== false,
+      )
+    ) {
+      signal.throwIfAborted();
+      // Keep the entire inventory for progress and claims. Only the startup
+      // tick may select from this prefix; the lane publishes the full scan.
+      const checked = new Map(observations.map((entry) => [entry.campaign, entry]));
+      // A repeat window can open while a directory request is in flight.
+      // Only offer a prefix if it still covers the highest ranked campaigns.
+      const observedAt = now();
+      if (
+        settings
+        && rankCampaigns(campaigns, settings, observedAt)
+          .slice(0, checked.size)
+          .some((item) => !checked.has(item))
+      )
+        continue;
+      const accepted = await offer({
+        platform: adapter.platform,
+        revision: 0,
+        observedAt,
+        campaigns: campaigns.map((item) => checked.get(item) ?? { campaign: item, candidates: [] }),
+        idleCandidates: [],
+        followedChannels,
+        complete: false,
+        metrics: {
+          campaigns: campaigns.length,
+          candidates: candidatesChecked,
+          cacheHits,
+          cacheMisses,
+          batchRequests,
+          singleFallbacks,
+        },
+      });
+      if (accepted) offer = undefined;
+    }
+  }
+  if (ordered !== campaigns) {
+    const index = new Map(campaigns.map((campaign, i) => [campaign, i]));
+    observations.sort((a, b) => index.get(a.campaign)! - index.get(b.campaign)!);
   }
   const observedIdleCandidates: DiscoveryCandidateObservation[] = [];
   if (adapter.checkChannels) {
@@ -603,6 +675,7 @@ export class DiscoverySnapshotLane<TRequest = undefined> {
           snapshot: {
             platform: this.platform,
             revision: ++this.revision,
+            accountId: result.accountId,
             observedAt: finishedAt,
             campaigns: result.campaigns,
             idleCandidates: result.idleCandidates,

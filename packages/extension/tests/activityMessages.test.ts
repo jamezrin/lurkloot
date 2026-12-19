@@ -1,7 +1,10 @@
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import { describe, expect, it, vi } from "vitest";
 import type { ActivityHistoryRecord, EngineEvent } from "@lurkloot/shared/events";
-import { createActivityEventReporter } from "@lurkloot/shared/activityHistory";
+import {
+  createActivityEventReporter,
+  createActivityMessageHandler as createHistoryMessageHandler,
+} from "@lurkloot/shared/activityHistory";
 import {
   createActivityMessageHandler,
   createRuntimeMessageDispatcher,
@@ -27,6 +30,17 @@ describe("activity message routing", () => {
 
     expect(load).toHaveBeenCalledWith({ category: "activity", platform: "twitch", limit: 80 });
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("never empties both platforms' history for a message that names one", async () => {
+    const clear = vi.fn(async () => undefined);
+    const repository = { load: vi.fn(), loadSessions: vi.fn(), exportDiagnostics: vi.fn(), clear };
+    const message = { type: "clearActivity", platform: "kick" } as const;
+    await expect(createActivityMessageHandler(repository)(message)).rejects.toThrow();
+    expect(clear).not.toHaveBeenCalled();
+    // The shared handler leaves it to the repository, which is told.
+    await createHistoryMessageHandler(repository)(message);
+    expect(clear).toHaveBeenCalledWith("kick");
   });
 
   it("answers the farming sessions of one platform", async () => {

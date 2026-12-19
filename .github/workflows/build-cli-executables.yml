@@ -28,9 +28,12 @@ on:
       - packages/cli/**
       - packages/core/**
       - packages/locales/**
-      - packages/popup-ui/**
+      - packages/ui/**
       - packages/shared/**
       - pnpm-lock.yaml
+      - scripts/release.mjs
+      - scripts/release/cli.mjs
+      - scripts/release/main-module.mjs
       - scripts/release/pipeline.mjs
       - .github/workflows/build-cli-executables.yml
   workflow_dispatch:
@@ -81,13 +84,18 @@ jobs:
       - uses: actions/setup-node@v7
         if: steps.support.outputs.available == 'true'
         with:
-          node-version: 24
+          # postject misplaces __thread_bss in Node 24.24.0 on Intel Macs, so dyld aborts.
+          node-version: ${{ matrix.target == 'macos-x64' && '24.23.0' || '24' }}
           cache: pnpm
+      # Pull requests overlay a made-up version, so a runner where the overlay breaks shows up here
+      # and not while a release candidate is being published.
       - name: Set the release version
-        if: steps.support.outputs.available == 'true' && inputs.version != ''
+        if: steps.support.outputs.available == 'true' && (inputs.version != '' || github.event_name == 'pull_request')
         env:
-          VERSION: ${{ inputs.version }}
-        run: node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          VERSION: ${{ inputs.version || '99.0.0' }}
+        run: |
+          node scripts/release/cli.mjs prepare-workspace --version "$VERSION" --date "$(date -u +%F)"
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
       # Only the CLI's workspace subtree, as the Docker build installs it. app-ui is a dev
       # dependency of the CLI, so its build inputs come along.
       - run: pnpm install --frozen-lockfile --filter @lurkloot/cli...
@@ -95,7 +103,7 @@ jobs:
       - run: pnpm --filter @lurkloot/cli build:executable --archive "$GITHUB_WORKSPACE/cli-assets"
         if: steps.support.outputs.available == 'true'
       # Unpacks the archive into a fresh directory and runs it with no node on PATH: serve must
-      # answer /v1/session and /, and a Kick request through the shipped impit and cycletls is reported
+      # answer /v1/accounts and /, and a Kick request through the shipped impit and cycletls is reported
       # (a warning when Kick's WAF challenges the runner).
       - name: Smoke-test the archive
         if: steps.support.outputs.available == 'true'

@@ -35,6 +35,12 @@ test("an explicit version wins over the bump, otherwise the bump applies", () =>
   );
 });
 
+test("explicit release versions obey the same Android limits as labelled builds", () => {
+  for (const version of ["0.0.0", "1.0.1000", "1.1000.0", "2100.0.1"]) {
+    assert.throws(() => resolveVersion({ version }), /Android/);
+  }
+});
+
 test("resolves release policy from comma-separated workflow inputs", () => {
   assert.deepEqual(
     resolvePolicy({

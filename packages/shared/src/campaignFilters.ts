@@ -1,11 +1,19 @@
 import { campaignPassesCategoryFilter } from "./categories";
-import { evaluateCampaignFarming } from "./campaignFarming";
+import {
+  evaluateCampaignFarming,
+  farmingRewardFilter,
+  rewardsInFarmingScope,
+} from "./campaignFarming";
 import type {
   CampaignFilterKey,
+  CampaignHistoryEntry,
   DropCampaign,
   DropReward,
   EngineSettings,
+  Platform,
   PlatformSettings,
+  PlatformAuthHealth,
+  SchedulerState,
 } from "./models";
 import {
   campaignHasSubscriptionRewards,
@@ -41,6 +49,163 @@ export function isCampaignFinished(campaign: DropCampaign): boolean {
   // non-farmable, so this cannot hide a farmable campaign.
   if (campaign.eligibility === "completed") return true;
   return campaign.rewards.length > 0 && campaign.rewards.every(isRewardObtained);
+}
+
+// Permanent removal depends on the real lifecycle, independent of display settings.
+export function isCampaignOver(campaign: DropCampaign): boolean {
+  return isCampaignFinished(campaign) || isCampaignExpired(campaign);
+}
+
+// Whether Completed offers to remove the campaign: one that is over, or one the
+// Rewards to farm choices finish (completedByRewardFilter) while it still runs.
+// The engine deletes only one that is over (dropRemovedCampaigns). The other
+// stays stored, and is hidden only while those choices finish it.
+export function canRemoveFromCompleted(campaign: DropCampaign, settings: EngineSettings): boolean {
+  return isCampaignOver(campaign) || isCampaignFinishedForDisplay(campaign, settings);
+}
+
+// Whether something kept for `owner` applies to `accountId`: a removal record
+// or a kept campaign without an account applies to every account, and while no
+// account is known every one applies.
+export function appliesToAccount(
+  owner: string | undefined,
+  accountId: string | undefined,
+): boolean {
+  return owner === undefined || accountId === undefined || owner === accountId;
+}
+
+// Removal records and reward timestamps share a key for each account and campaign,
+// "<account>\n<campaign>". An older build keys records by id alone, so it keeps
+// such a record as one it cannot match, rather than merging it with the
+// campaign's other records into one for every account: going back to it and
+// forward again loses neither the account nor the claims. A record without an
+// account has the campaign id alone. Neither id has a line break.
+const RECORD_ACCOUNT_SEPARATOR = "\n";
+
+export function accountCampaignKey(campaignId: string, accountId: string | undefined): string {
+  return accountId ? `${accountId}${RECORD_ACCOUNT_SEPARATOR}${campaignId}` : campaignId;
+}
+
+// The campaign a removal record keeps out.
+export function removedCampaignId({ id }: { id: string }): string {
+  const at = id.indexOf(RECORD_ACCOUNT_SEPARATOR);
+  return at === -1 ? id : id.slice(at + RECORD_ACCOUNT_SEPARATOR.length);
+}
+
+// The account a removal record was made on; none for one that applies to every
+// account.
+export function removedAccountId({ id }: { id: string }): string | undefined {
+  const at = id.indexOf(RECORD_ACCOUNT_SEPARATOR);
+  return at > 0 ? id.slice(0, at) : undefined;
+}
+
+// The removal records that apply to an account (appliesToAccount).
+export function removalsOf<T extends { id: string }>(
+  records: readonly T[] | undefined,
+  accountId: string | undefined,
+): readonly T[] | undefined {
+  if (!records?.length) return records;
+  const applying = records.filter((record) =>
+    appliesToAccount(removedAccountId(record), accountId),
+  );
+  return applying.length === records.length ? records : applying;
+}
+
+// A healthy probe can identify the account by login alone. The colon is
+// outside the platform ID alphabet, so even numeric logins stay distinct.
+// This key is local to campaigns and never substitutes for an API account ID.
+export function campaignAccountId(health: PlatformAuthHealth | undefined): string | undefined {
+  return health?.accountId ?? (health?.login ? `login:${health.login.toLowerCase()}` : undefined);
+}
+
+// The signed-in account, else (a lost sign-in, a sign-out) the one whose
+// campaigns were stored last.
+export function shownAccountId(
+  state: Pick<SchedulerState, "authHealth" | "campaignAccounts">,
+  platform: Platform,
+): string | undefined {
+  return campaignAccountId(state.authHealth[platform]) ?? state.campaignAccounts?.[platform];
+}
+
+// The account whose list is stored. It differs from the signed-in one only
+// while a check has found another account signed in and no refresh has
+// replaced the list yet.
+export function storedAccountId(
+  state: Pick<SchedulerState, "authHealth" | "campaignAccounts">,
+  platform: Platform,
+): string | undefined {
+  return state.campaignAccounts?.[platform] ?? campaignAccountId(state.authHealth[platform]);
+}
+
+// Keep the entire Completed view and its removal actions on one account
+// while a new sign-in is waiting for its first refresh.
+export function completedCampaignOwner(
+  state: Pick<SchedulerState, "authHealth" | "campaignAccounts" | "campaigns">,
+  platform: Platform,
+): string | undefined {
+  return state.campaigns[platform].length > 0
+    ? storedAccountId(state, platform)
+    : shownAccountId(state, platform);
+}
+
+// A stored campaign the user removed from Completed that the popup leaves out:
+// one Completed would list. A removed campaign that is over is not stored at
+// all; one finished only by the Rewards to farm choices is, and shows again in
+// the section it falls in once the choices no longer finish it.
+export function isRemovedFromCompleted(
+  campaign: DropCampaign,
+  removed: readonly { id: string }[] | undefined,
+  settings: EngineSettings,
+): boolean {
+  if (!removed?.some((record) => removedCampaignId(record) === campaign.id)) return false;
+  const section = campaignSection(campaign, settings);
+  return section === "completed" || section === "expired";
+}
+
+// Whether every reward the campaign's Rewards to farm choices cover (its
+// farming scope, preconditions included) is obtained, and there is at least
+// one. A campaign none of whose rewards match the choices has nothing obtained
+// on their account, so it is not done by them.
+function areFarmedRewardsObtained(campaign: DropCampaign, settings: EngineSettings): boolean {
+  const scope = rewardsInFarmingScope(campaign, farmingRewardFilter(campaign, settings));
+  return scope.length > 0 && scope.every(isRewardObtained);
+}
+
+// isCampaignFinished as the popup lists it: with completedByRewardFilter on, a
+// campaign is also finished once the rewards the user farms are all obtained.
+// Display only. It never makes a farmable campaign finished: a campaign with
+// every reward in its farming scope obtained has nothing for the engine to
+// farm (evaluateCampaignFarming rejects it), so campaignSection's queue
+// invariant holds.
+export function isCampaignFinishedForDisplay(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+): boolean {
+  if (isCampaignFinished(campaign)) return true;
+  return settings.completedByRewardFilter && areFarmedRewardsObtained(campaign, settings);
+}
+
+// When Lurkloot saw the campaign finished as the Completed list shows it: the
+// latest obtainedAt among the rewards that finish it. Those are all of its
+// rewards, or with completedByRewardFilter the ones its Rewards to farm choices
+// cover. Undefined when it is not finished that way, or when one of them has no
+// time yet: obtained since the engine last stored the campaigns (a subscription
+// mark the popup shows at once), so it finished just now.
+export function campaignCompletedAt(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+): string | undefined {
+  const rewards = isCampaignFinished(campaign)
+    ? campaign.rewards.filter(isRewardObtained)
+    : settings.completedByRewardFilter && areFarmedRewardsObtained(campaign, settings)
+      ? rewardsInFarmingScope(campaign, farmingRewardFilter(campaign, settings))
+      : [];
+  let latest: string | undefined;
+  for (const { obtainedAt } of rewards) {
+    if (!obtainedAt || Number.isNaN(Date.parse(obtainedAt))) return undefined;
+    if (!latest || Date.parse(obtainedAt) > Date.parse(latest)) latest = obtainedAt;
+  }
+  return latest;
 }
 
 // Whether the campaign is upcoming — not yet started, nothing earnable now. The
@@ -145,8 +310,41 @@ export function campaignFarmable(campaign: DropCampaign, settings: EngineSetting
 export type CampaignSection = "queue" | "skipped" | "upcoming" | "completed" | "expired";
 
 export function campaignSection(campaign: DropCampaign, settings: EngineSettings): CampaignSection {
-  if (isCampaignFinished(campaign)) return "completed";
+  if (isCampaignFinishedForDisplay(campaign, settings)) return "completed";
   if (isCampaignExpired(campaign)) return "expired";
   if (isCampaignUpcoming(campaign)) return "upcoming";
   return evaluateCampaignFarming(campaign, settings).farmable ? "queue" : "skipped";
+}
+
+// The stored campaigns, then the kept ones (SchedulerState.campaignHistory) that
+// Completed lists: finished or over, not stored again, and earned on
+// `accountId`, the account signed in or else the last one known. One kept while
+// no account id was known shows for any account; while none is known, only such
+// a one shows, so two accounts' campaigns are never listed together. One per
+// campaign, the account's own copy first. None while keepFinishedCampaigns is
+// off: saving it off deletes them, and this covers the moment between. The
+// stored list itself when no kept one shows.
+export function campaignsWithHistory(
+  campaigns: DropCampaign[],
+  history: readonly CampaignHistoryEntry[] | undefined,
+  accountId: string | undefined,
+  settings: EngineSettings,
+  prepare: (campaign: DropCampaign) => DropCampaign = (campaign) => campaign,
+): DropCampaign[] {
+  if (!history?.length || !settings.keepFinishedCampaigns) return campaigns;
+  const stored = new Set(campaigns.map(({ id }) => id));
+  const byId = new Map<string, CampaignHistoryEntry>();
+  for (const entry of history) {
+    const { id } = entry.campaign;
+    if (stored.has(id)) continue;
+    if (entry.accountId !== undefined && entry.accountId !== accountId) continue;
+    if (!byId.has(id) || entry.accountId !== undefined) byId.set(id, entry);
+  }
+  const kept = [...byId.values()]
+    .map(({ campaign }) => prepare(campaign))
+    .filter((campaign) => {
+      const section = campaignSection(campaign, settings);
+      return section === "completed" || section === "expired";
+    });
+  return kept.length > 0 ? [...campaigns, ...kept] : campaigns;
 }

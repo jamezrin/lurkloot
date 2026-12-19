@@ -3,7 +3,7 @@
 // a small window. It illustrates a section rather than being a second demo:
 // inert, hidden from assistive tech, and never steals the page's scrolling.
 import { useEffect, useRef, type CSSProperties } from "react";
-import type { PopupView } from "@lurkloot/popup-ui";
+import type { PopupView } from "@lurkloot/ui";
 import { FRAMELESS_CSS, mountPopup } from "./mountPopup";
 
 export default function PopupExcerpt({
@@ -11,12 +11,18 @@ export default function PopupExcerpt({
   width = 520,
   height = 560,
   scroll = "start",
+  theme,
+  press,
 }: {
   view: PopupView;
   width?: number;
   height?: number;
   // "end" scrolls the panel to the bottom once its content has settled.
   scroll?: "start" | "end";
+  // Draw it in this dark theme instead of the system's light or dark look.
+  theme?: string;
+  // Selector of a control to press once the popup has drawn it, such as a tab.
+  press?: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -28,7 +34,13 @@ export default function PopupExcerpt({
     if (!box || !host || mounted.current) return;
     mounted.current = true;
     const frame = `main[data-platform] { width: ${width}px !important; height: ${height}px !important; }`;
-    const { shadow, unmount } = mountPopup(host, { css: `${FRAMELESS_CSS}\n${frame}`, view });
+    // The theme faces only load on a page that draws a theme.
+    if (theme) void import("@lurkloot/ui/themeFonts.css");
+    const { shadow, unmount } = mountPopup(host, {
+      css: `${FRAMELESS_CSS}\n${frame}`,
+      view,
+      darkTheme: theme,
+    });
 
     const resize = new ResizeObserver(([entry]) => {
       box.style.setProperty(
@@ -52,14 +64,26 @@ export default function PopupExcerpt({
       stop = window.setTimeout(() => follow?.disconnect(), 4000);
     }
 
+    let pressing: MutationObserver | undefined;
+    if (press) {
+      pressing = new MutationObserver(() => {
+        const control = shadow.querySelector<HTMLElement>(press);
+        if (!control) return;
+        pressing?.disconnect();
+        control.click();
+      });
+      pressing.observe(shadow, { childList: true, subtree: true });
+    }
+
     return () => {
       mounted.current = false;
       resize.disconnect();
       follow?.disconnect();
+      pressing?.disconnect();
       window.clearTimeout(stop);
       unmount();
     };
-  }, [view, width, height, scroll]);
+  }, [view, width, height, scroll, theme, press]);
 
   return (
     <div

@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "“$1”과(와) 일치하는 설정이 없습니다."
   },
+  "settingsScopeAll": {
+    "message": "모든 계정"
+  },
+  "settingsScopeLabel": {
+    "message": "설정 대상"
+  },
+  "settingsScopeAccountHint": {
+    "message": "$2의 $1 계정에만 적용됩니다."
+  },
+  "settingsScopePlatformHint": {
+    "message": "내 $1 계정에만 적용됩니다."
+  },
+  "settingsScopeAllHint": {
+    "message": "모든 계정에 적용됩니다."
+  },
   "settingsSectionAdvancedActions": {
     "message": "고급 작업"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "시청이 일시 중지되었습니다. 토글하여 드롭 파밍을 재개하세요."
   },
+  "platformSwitchTitle": {
+    "message": "Twitch 및 Kick 전환 표시"
+  },
+  "platformSwitchDescription": {
+    "message": "계정 메뉴와 함께 사이드바 상단에도 Twitch와 Kick 전환을 표시합니다."
+  },
   "hideTipsTitle": {
     "message": "팁 숨기기"
   },
@@ -327,10 +348,10 @@
     "message": "탭 없는 모드는 리소스를 덜 쓰며, 필요할 때 음소거 탭으로 전환합니다."
   },
   "tipCli": {
-    "message": "확장 프로그램 없이 실행하고 싶으신가요? Lurkloot는 Docker 기반 CLI로도 사용할 수 있습니다."
+    "message": "확장 프로그램 없이 실행하고 싶으신가요? Lurkloot는 데스크톱 앱으로도, 서버용 CLI로도 사용할 수 있습니다."
   },
   "tipCliAction": {
-    "message": "CLI 가이드 읽기"
+    "message": "옵션 비교하기"
   },
   "tipFeedback": {
     "message": "버그를 찾으셨거나 아이디어가 있으신가요?"
@@ -420,7 +441,7 @@
     "message": "Twitch 익스텐션"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel처럼 일부 게임은 Twitch 익스텐션을 통해 보상을 줍니다. 각각을 켜면 이런 보상도 파밍할 수 있습니다."
+    "message": "NoPixel처럼 일부 게임은 Twitch 익스텐션을 통해 보상을 줍니다. 설정 → Twitch 확장 프로그램에서 프로바이더를 켜세요. 켜 둔 것만 사이드바에 남습니다."
   },
   "tourKickProgressTitle": {
     "message": "Kick 레벨"
@@ -608,6 +629,12 @@
   "watchToGo": {
     "message": "시청 $1 남음"
   },
+  "estimatedCompletion": {
+    "message": "예상 완료 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "중간에 쉬지 않고 계속 시청할 경우 남은 시청 시간이 다 소진되는 시점입니다. 남은 시청 시간이 바뀔 때마다 업데이트됩니다."
+  },
   "left": {
     "message": "남음"
   },
@@ -782,6 +809,18 @@
   "preferKnownChannelsDescription": {
     "message": "여러 채널에서 드롭이 가능할 때, 모르는 채널보다 팔로우하거나 시청 목록에 있는 채널을 선택합니다."
   },
+  "completedByRewardFilterTitle": {
+    "message": "파밍할 보상 기준으로 캠페인 완료 처리"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "파밍할 보상 선택에 포함된 보상을 모두 얻으면, 파밍하지 않는 다른 보상이 있더라도 캠페인을 완료됨에 표시합니다. 파밍에는 영향이 없습니다."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "완료된 캠페인 유지"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Twitch와 Kick 각각에서, 보상을 일부만 받았더라도 해당 플랫폼이 목록에서 제거한 뒤 최근 캠페인 100개를 완료됨에 유지합니다. 끄면 이 기기에 보관된 복사본이 삭제됩니다."
+  },
   "farmingTabsDescription": {
     "message": "동영상 탭 파밍 제어. 탭 없는 저자원 모드가 켜져 있으면 탭 관련 제어는 비활성화됩니다."
   },
@@ -864,10 +903,10 @@
     "message": "고급 및 호환성"
   },
   "twitchSectionDescription": {
-    "message": "시청 소스 우선순위, 채널 포인트, 카테고리, 제외 채널, Twitch 호환성."
+    "message": "시청 소스 우선순위, 채널 포인트, 카테고리, 차단된 채널, Twitch 호환성."
   },
   "kickSectionDescription": {
-    "message": "시청 소스 우선순위, 일일 챌린지, 카테고리, 제외 채널, Kick 호환성."
+    "message": "시청 소스 우선순위, 일일 챌린지, 카테고리, 차단된 채널, Kick 호환성."
   },
   "twitchAdvancedDescription": {
     "message": "캠페인 가용성과 Lurkloot가 사용하는 heartbeat 및 인벤토리 전송. Twitch가 동작하지 않을 때만 변경하세요."
@@ -1034,27 +1073,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Twitch가 나열한 채널에서만 캠페인을 파밍합니다. Twitch가 파밍 가능한 캠페인을 빠뜨리는 경우가 많아 드롭을 놓칠 수 있습니다."
   },
-  "watchStreakBudgetTitle": {
-    "message": "연속 시청 시간 한도"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitch가 연속 시청을 확인하지 않으면 LurkLoot가 넘어가기 전까지 연속 시청 행을 시청하는 시간입니다."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "연속 시청 재시도 대기"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "영상이 재생되지 않으면 연속 시청 행이 다시 시도하기 전까지 기다리는 시간입니다."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "연속 시청 시도 횟수"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "영상이 재생되지 않을 때 연속 시청 행을 시도하는 횟수입니다. 이후에는 시청 실패로 표시됩니다."
-  },
-  "roundsSuffix": {
-    "message": "회"
-  },
   "autoClaimChallengesTitle": {
     "message": "일일 챌린지 자동 수령"
   },
@@ -1062,16 +1080,16 @@
     "message": "Kick 일일 챌린지의 시청 시간 목표를 달성하면 보상을 수령합니다."
   },
   "settingsGroupExcludedChannels": {
-    "message": "제외 채널"
+    "message": "차단된 채널"
   },
   "excludedChannelsTitle": {
-    "message": "제외된 드롭 채널"
+    "message": "차단된 채널"
   },
   "excludedChannelsDescription": {
-    "message": "캠페인 파밍 시 이 스트리머는 건너뜁니다."
+    "message": "Lurkloot은 드롭이든 다른 용도든 이 채널들을 절대 시청하지 않으므로, 여러분의 시청 기록에 전혀 반영되지 않습니다. 직접 여는 스트림은 그대로 재생됩니다."
   },
   "excludedChannelsEmpty": {
-    "message": "제외된 드롭 채널이 없습니다."
+    "message": "차단된 채널이 없습니다."
   },
   "settingsGroupCategories": {
     "message": "카테고리"
@@ -1541,6 +1559,18 @@
   "factoryResetRetry": {
     "message": "초기화 다시 시도"
   },
+  "settingsResetTitle": {
+    "message": "설정 초기화"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1의 모든 설정을 기본값으로 되돌립니다. 시청 목록, 게임 목록, 고정하거나 제외한 캠페인도 모두 포함됩니다. 파밍 켜짐/꺼짐 상태는 그대로 유지됩니다."
+  },
+  "settingsResetAllConfirm": {
+    "message": "모든 계정에 공통인 설정을 알림 채널을 포함해 기본값으로 되돌립니다. 각 계정의 고유 설정은 그대로 유지됩니다."
+  },
+  "settingsResetFailed": {
+    "message": "설정을 초기화하지 못했습니다. 다시 시도하세요."
+  },
   "diagnosticLoggingTitle": {
     "message": "진단 로그 포함"
   },
@@ -1734,7 +1764,7 @@
     "message": "캠페인 자격 없음"
   },
   "activityReasonChannelExcluded": {
-    "message": "채널이 제외됨"
+    "message": "채널이 차단됨"
   },
   "activityReasonChannelOffline": {
     "message": "채널이 오프라인됨"
@@ -2141,9 +2171,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "연속 시청"
-  },
   "gamesStarHint": {
     "message": "★는 게임을 전략보다 위에 둡니다"
   },
@@ -2369,29 +2396,56 @@
   "watchlistOrderHint": {
     "message": "첫 라이브 채널을 시청"
   },
-  "watchlistStreakHint": {
-    "message": "연속 시청 행은 시청 순서에서 연속 시청 위치에 따라 처리되며, 각 행은 Twitch가 연속 시청을 확인하거나 $1분이 지날 때까지 유지됩니다."
+  "blockedChannel": {
+    "message": "차단됨"
+  },
+  "blockedChannelHint": {
+    "message": "차단된 채널에 포함되어 있어 Lurkloot이 절대 시청하지 않습니다."
   },
   "watchlistStreakToggle": {
-    "message": "$1 연속 시청 유지"
+    "message": "$1 연속 시청 기록 유지"
   },
-  "watchStreakPending": {
-    "message": "연속 시청 대기 중"
+  "watchStreakDefaultTitle": {
+    "message": "연속 시청 유지"
   },
-  "watchStreakWatching": {
-    "message": "연속 시청 유지 중"
+  "watchStreakDefaultPicked": {
+    "message": "직접 고른 채널"
   },
-  "watchStreakCredited": {
-    "message": "연속 시청 확인됨"
+  "watchStreakDefaultWatchlist": {
+    "message": "시청 목록 채널"
+  },
+  "watchStreakDefaultAll": {
+    "message": "모든 채널"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "처음부터 켜 둘 불꽃 버튼입니다. 직접 바꾼 채널은 설정한 대로 유지됩니다."
+  },
+  "watchStreakKeeping": {
+    "message": "유지 중"
+  },
+  "watchStreakDue": {
+    "message": "집계 대기"
+  },
+  "watchStreakCounted": {
+    "message": "집계됨"
+  },
+  "watchStreakOffline": {
+    "message": "오프라인"
+  },
+  "watchStreakNew": {
+    "message": "연속 기록 없음"
+  },
+  "watchStreaksUnavailable": {
+    "message": "지금은 Twitch의 연속 시청 목록을 읽을 수 없어 연속 기록이 일시 중지되었습니다."
+  },
+  "watchStreaksHint": {
+    "message": "연속 기록은 백그라운드에서 유지됩니다. Drops 파밍은 계속됩니다."
+  },
+  "watchStreaksEmpty": {
+    "message": "아직 연속 기록이 없습니다. 채널을 추가하면 시작할 수 있습니다."
   },
   "watchStreakNotConfirmed": {
     "message": "확인되지 않음"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "시청 실패"
-  },
-  "watchStreakUnavailable": {
-    "message": "연속 시청 불가"
   },
   "watchlistTabChannels": {
     "message": "채널"
@@ -2399,20 +2453,32 @@
   "watchlistTabStreaks": {
     "message": "연속 시청"
   },
-  "watchStreaksNone": {
-    "message": "아직 연속 시청을 유지하는 채널이 없습니다. 아래에서 선택하세요."
-  },
-  "watchStreaksNoChannels": {
-    "message": "연속 시청은 시청 목록의 채널에서 유지됩니다. 먼저 채널을 추가하세요."
-  },
   "watchStreaksAddChannels": {
     "message": "채널 추가"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "연속 시청 유지할 채널"
+  "watchStreaksFollowedOnly": {
+    "message": "팔로우한 채널만 보기"
+  },
+  "watchStreaksSort": {
+    "message": "연속 시청 정렬"
+  },
+  "watchStreaksSortDue": {
+    "message": "집계 대기 우선"
+  },
+  "watchStreaksSortCount": {
+    "message": "연속 기록 높은 순"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "이 채널들 중 팔로우한 채널이 없습니다."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot은 이 채널들 중 일부를 팔로우하고 있는지 확인할 수 없어 숨겨져 있습니다. 보려면 \"팔로우한 채널만 보기\" 옵션을 끄세요."
+  },
+  "watchStreakCount": {
+    "message": "Twitch 연속 기록: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "시청 연속 기록"
+    "message": "시청 연속 기록 트래커"
   },
   "watchStreakHistoryWindow": {
     "message": "최근 12주"
@@ -2428,6 +2494,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "채널 · $1일"
+  },
+  "watchStreakHistorySort": {
+    "message": "채널 정렬"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "연속 기록 높은 순"
+  },
+  "watchStreakHistorySortName": {
+    "message": "가나다순"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 확인됨"
@@ -2448,7 +2523,7 @@
     "message": "마지막 연속 기록이 확인되지 않았습니다. 그 전에 $1 연속 확인됨"
   },
   "watchStreakHistoryNote": {
-    "message": "Twitch 자체 연속 기록 수가 아니라 Lurkloot이 확인한 기록입니다."
+    "message": "이 달력은 Lurkloot이 확인한 내용을 보여 줍니다. 위의 숫자는 Twitch 자체 기록입니다."
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot이 연속 기록을 유지하면 채워집니다."
@@ -2573,29 +2648,98 @@
   "windowAccountManage": {
     "message": "계정 관리"
   },
+  "accountFarming": {
+    "message": "파밍 중"
+  },
+  "accountNothingToFarm": {
+    "message": "파밍할 항목 없음"
+  },
+  "accountSignInAgain": {
+    "message": "다시 로그인"
+  },
+  "accountRepeats": {
+    "message": "$1 계정과 같은 사용자"
+  },
+  "accountAddFirst": {
+    "message": "계정 추가"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch 또는 Kick"
+  },
+  "accountAdd": {
+    "message": "계정 추가"
+  },
+  "accountAddSettings": {
+    "message": "설정"
+  },
+  "accountAddDefaults": {
+    "message": "기본 설정으로 시작"
+  },
+  "accountAddCopy": {
+    "message": "$1에서 복사"
+  },
+  "accountAddWarning": {
+    "message": "여기에 이미 $1 계정이 있습니다. 계정들이 같은 연결에서 파밍하고 있다는 것을 $1 측에서 알 수 있으며, 이들에 대해 조치를 취할 수도 있습니다. Lurkloot는 이를 숨기기 위해 아무것도 하지 않습니다."
+  },
+  "accountAlreadyHere": {
+    "message": "$1 계정은 이미 추가되어 있습니다."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "다른 계정을 추가하려면 비공개 브라우저 창에서 로그인하세요."
+  },
+  "accountAdded": {
+    "message": "$1 계정이 추가되었습니다."
+  },
+  "accountNeedsYou": {
+    "message": "다른 계정을 확인해 주세요"
+  },
+  "accountsPauseAll": {
+    "message": "모두 일시 중지"
+  },
+  "accountsResumeAll": {
+    "message": "모두 재개"
+  },
+  "accountsSomeFailed": {
+    "message": "변경하지 못했습니다: $1. 다시 시도하세요."
+  },
+  "accountViewDrops": {
+    "message": "Drops 보기"
+  },
+  "accountSettingsAction": {
+    "message": "계정 설정"
+  },
+  "accountRemove": {
+    "message": "제거"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 계정은 로그인, 설정, 파밍 기록과 함께 Lurkloot에서 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 계정은 삭제되어 Lurkloot에서 로그아웃되었지만, 일부 데이터는 삭제하지 못했습니다. 남은 항목은 Lurkloot 로그에 나와 있습니다."
+  },
+  "accountRejectedDetail": {
+    "message": "$1에서 더 이상 이 로그인을 허용하지 않아 이 계정은 파밍을 멈췄습니다. 설정과 기록은 유지됩니다."
+  },
+  "accountRepeatsDetail": {
+    "message": "$1 계정과 같은 사용자이므로 이 계정은 파밍하지 않습니다. 삭제할 수 있습니다."
+  },
+  "accountOtherUser": {
+    "message": "로그인한 대상: $1. 이 계정이 아닙니다. 아무것도 변경되지 않았습니다."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "다른 사용자로 로그인했습니다. 이 계정이 아닙니다. 아무것도 변경되지 않았습니다."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot가 로그인한 사용자를 확인하지 못해 아무것도 변경되지 않았습니다. 다시 시도하세요."
+  },
   "appAccountsIntro": {
     "message": "Lurkloot이 Twitch와 Kick에 로그인하도록 하세요. 로그인 정보는 Lurkloot이 실행되는 컴퓨터의 Lurkloot 전용 저장소에 저장됩니다. 이 페이지는 토큰을 표시하거나 보관하지 않습니다."
-  },
-  "appAccountSignedIn": {
-    "message": "로그인됨"
-  },
-  "appAccountChecking": {
-    "message": "확인 중…"
   },
   "appAccountSignedOut": {
     "message": "로그인되지 않음"
   },
-  "appAccountRejected": {
-    "message": "로그인이 더 이상 유효하지 않음"
-  },
   "appAccountUnavailable": {
     "message": "지금은 확인할 수 없음"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot에 저장됨"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "환경 변수에서 제공됨"
   },
   "appAccountEnvironmentNote": {
     "message": "SA_* 환경 변수가 아직 이 로그인을 제공하고 있으므로, 여기서 로그인하거나 로그아웃하더라도 Lurkloot은 계속 그 값을 사용합니다. 변수를 제거하고 Lurkloot을 다시 시작하면 이 페이지의 로그인을 사용합니다."
@@ -2690,6 +2834,18 @@
   "appKickDeviceLoginScan": {
     "message": "휴대폰 카메라로 스캔하세요. 링크는 Kick 앱에서 열리며, 컴퓨터 브라우저에서는 열리지 않습니다."
   },
+  "appImportCredentialsTitle": {
+    "message": "확장 프로그램에서 가져오기"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Lurkloot 확장 프로그램이 설치된 브라우저의 로그인 정보를 사용합니다. 그 브라우저에서 설정을 열고 자격 증명 내보내기를 선택한 다음, 여기서 그 파일을 선택하세요."
+  },
+  "appImportCredentialsChoose": {
+    "message": "파일 선택"
+  },
+  "appImportCredentialsDone": {
+    "message": "가져왔습니다. 파일이 더 이상 필요 없으면 삭제하세요. 이 파일을 가진 누구나 계정을 사용할 수 있습니다."
+  },
   "appDeviceLoginCode": {
     "message": "코드"
   },
@@ -2716,6 +2872,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch가 이 로그인을 거부했습니다. 로그인 페이지에서 다시 시작하세요."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Lurkloot 확장 프로그램에서 내보낸 자격 증명 파일이 아니거나, 파일에 로그인 정보가 없습니다."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "파일에 $1 로그인 정보가 없습니다. 그 브라우저에서 $1에 로그인한 다음 다시 내보내세요."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "파일에 있는 Twitch 로그인 정보가 불완전합니다. 다시 내보내고, 브라우저가 묻는 사이트에 대한 접근을 허용하세요."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch 또는 Kick에 연결할 수 없습니다. 잠시 후 다시 시도하세요."
@@ -2788,6 +2953,126 @@
   },
   "appTokenSubmit": {
     "message": "계속"
+  },
+  "appSignInTitle": {
+    "message": "Lurkloot에 로그인"
+  },
+  "appSignInBody": {
+    "message": "이 Lurkloot의 비밀번호를 입력하세요. 로그아웃하기 전까지 이 브라우저는 로그인된 상태로 유지됩니다."
+  },
+  "appPasswordLabel": {
+    "message": "비밀번호"
+  },
+  "appSignInSubmit": {
+    "message": "로그인"
+  },
+  "appSignInWrongPassword": {
+    "message": "비밀번호가 맞지 않습니다."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "잘못된 비밀번호를 너무 많이 입력했습니다. $1초 후에 다시 시도하세요."
+  },
+  "appSignInUseToken": {
+    "message": "대신 액세스 토큰 사용"
+  },
+  "appSignInUsePassword": {
+    "message": "비밀번호로 로그인"
+  },
+  "appSetupTitle": {
+    "message": "비밀번호 만들기"
+  },
+  "appSetupBody": {
+    "message": "액세스 토큰(.env의 LURKLOOT_SERVE_TOKEN)을 한 번 붙여 넣고 비밀번호를 정하세요. 그 뒤로는 이 페이지에서 비밀번호를 묻고, 이 브라우저는 로그인된 상태로 유지됩니다."
+  },
+  "appNewPasswordLabel": {
+    "message": "새 비밀번호"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "비밀번호 다시 입력"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "현재 비밀번호"
+  },
+  "appPasswordLength": {
+    "message": "$1자 이상 $2자 이하로 입력하세요."
+  },
+  "appPasswordMismatch": {
+    "message": "두 비밀번호가 같지 않습니다."
+  },
+  "appSetupSubmit": {
+    "message": "비밀번호 만들기"
+  },
+  "appWebSignInTitle": {
+    "message": "이 페이지 로그인"
+  },
+  "appChangePasswordSubmit": {
+    "message": "비밀번호 변경"
+  },
+  "appPasswordChanged": {
+    "message": "비밀번호가 변경되었습니다. 다른 모든 브라우저는 로그아웃되었습니다."
+  },
+  "appPasswordCreated": {
+    "message": "비밀번호가 만들어졌습니다. 이제부터 이 비밀번호로 로그인하세요."
+  },
+  "appWebSignOut": {
+    "message": "로그아웃"
+  },
+  "appChooseTitle": {
+    "message": "어떤 방식으로 로그인하시겠어요?"
+  },
+  "appChooseBody": {
+    "message": "이 Lurkloot에는 한 번만 선택하세요. 나중에 설정에서 바꿀 수 있습니다."
+  },
+  "appChoosePassword": {
+    "message": "로그인용 비밀번호 만들기"
+  },
+  "appChoosePasswordHint": {
+    "message": "액세스 토큰을 한 번 붙여 넣은 뒤 비밀번호로 로그인하세요. 각 브라우저는 로그아웃하기 전까지 로그인된 상태로 유지됩니다."
+  },
+  "appChooseToken": {
+    "message": "로그인에 액세스 토큰 사용"
+  },
+  "appChooseTokenHint": {
+    "message": "예전처럼 새 탭마다 액세스 토큰을 붙여 넣으세요."
+  },
+  "appSignInSettingsDescription": {
+    "message": "브라우저가 이 페이지에 들어오는 방법입니다. 액세스 토큰(.env의 LURKLOOT_SERVE_TOKEN)은 항상 사용할 수 있습니다."
+  },
+  "appSignInMethodTitle": {
+    "message": "로그인 방법"
+  },
+  "appSignInMethodDescription": {
+    "message": "비밀번호를 사용하면 각 브라우저는 한 번 로그인한 뒤 계속 로그인된 상태로 유지됩니다. 액세스 토큰을 사용하면 새 탭마다 입력을 요구합니다."
+  },
+  "appSignInMethodPassword": {
+    "message": "비밀번호"
+  },
+  "appSignInMethodToken": {
+    "message": "액세스 토큰"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "비밀번호를 선택하세요. 이 브라우저는 로그인된 상태로 유지되고, 다른 브라우저는 이 비밀번호로 한 번 로그인합니다."
+  },
+  "appSwitchToTokenBody": {
+    "message": "비밀번호를 삭제하고 모든 브라우저를 로그아웃합니다. 이후 페이지에서 .env의 LURKLOOT_SERVE_TOKEN인 액세스 토큰을 요청합니다."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "액세스 토큰으로 전환"
+  },
+  "appSignInCancel": {
+    "message": "취소"
+  },
+  "appChangePasswordTitle": {
+    "message": "비밀번호 변경"
+  },
+  "appChangePasswordDescription": {
+    "message": "변경하면 다른 모든 브라우저가 로그아웃됩니다. 액세스 토큰으로 로그인하셨나요? 그렇다면 현재 비밀번호는 비워 두세요."
+  },
+  "appSignOutTitle": {
+    "message": "이 브라우저에서 로그아웃"
+  },
+  "appSignOutDescription": {
+    "message": "페이지가 다시 비밀번호 또는 액세스 토큰을 요청합니다."
   },
   "watchPauseTitle": {
     "message": "일일 시청 일시 중지"

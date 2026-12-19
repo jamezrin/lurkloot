@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "「$1」に一致する設定はありません。"
   },
+  "settingsScopeAll": {
+    "message": "すべてのアカウント"
+  },
+  "settingsScopeLabel": {
+    "message": "設定の対象"
+  },
+  "settingsScopeAccountHint": {
+    "message": "$2 の $1 にのみ適用されます。"
+  },
+  "settingsScopePlatformHint": {
+    "message": "お使いの $1 アカウントにのみ適用されます。"
+  },
+  "settingsScopeAllHint": {
+    "message": "すべてのアカウントに適用されます。"
+  },
   "settingsSectionAdvancedActions": {
     "message": "高度な操作"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "視聴は一時停止中です。トグルでドロップのファームを再開できます。"
   },
+  "platformSwitchTitle": {
+    "message": "Twitch と Kick の切り替えを表示"
+  },
+  "platformSwitchDescription": {
+    "message": "アカウントメニューに加えて、Twitch と Kick の切り替えをサイドバーの上部にも表示します。"
+  },
   "hideTipsTitle": {
     "message": "ヒントを非表示"
   },
@@ -327,10 +348,10 @@
     "message": "タブレスモードはリソースを抑え、必要なときだけミュートタブにフォールバックします。"
   },
   "tipCli": {
-    "message": "拡張機能なしで動かしたいですか？Lurkloot は Docker ベースの CLI でも利用できます。"
+    "message": "拡張機能を使わずに動かしたいですか？Lurkloot はデスクトップアプリとしても、サーバー向けの CLI としても利用できます。"
   },
   "tipCliAction": {
-    "message": "CLI ガイドを読む"
+    "message": "選択肢を比較する"
   },
   "tipFeedback": {
     "message": "バグやアイデアがありますか？"
@@ -420,7 +441,7 @@
     "message": "Twitch エクステンション"
   },
   "tourExtensionsBody": {
-    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。それぞれをオンにすると、それらの報酬もファームできます。"
+    "message": "NoPixel など一部のゲームは、Twitch エクステンションを通じて報酬を配布します。プロバイダーを有効にするには、設定 → Twitch 拡張機能を開いてください。オンにしたエクステンションだけがサイドバーに残ります。"
   },
   "tourKickProgressTitle": {
     "message": "Kick のレベル"
@@ -608,6 +629,12 @@
   "watchToGo": {
     "message": "あと $1 視聴"
   },
+  "estimatedCompletion": {
+    "message": "完了予定 $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "このまま休まず視聴を続けた場合に、残りの視聴時間がなくなる時刻です。残りの視聴時間が変わるたびに更新されます。"
+  },
   "left": {
     "message": "残り"
   },
@@ -782,6 +809,18 @@
   "preferKnownChannelsDescription": {
     "message": "ドロップが複数チャンネルで配信中のとき、フォロー中またはウォッチリストのチャンネルを未知のチャンネルより選びます。"
   },
+  "completedByRewardFilterTitle": {
+    "message": "ファームする報酬でキャンペーンを完了扱いにする"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "「ファームする報酬」で選んだ報酬をすべて獲得すると、ファームしない他の報酬があってもキャンペーンを「完了」に表示します。ファーミングには影響しません。"
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "終了したキャンペーンを保持"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Twitch と Kick それぞれについて、報酬を一部しか獲得していなくても、直近100件のキャンペーンを、そのサービスが一覧から消したあとも「完了」に残します。オフにすると、この端末に保存されたコピーは削除されます。"
+  },
   "farmingTabsDescription": {
     "message": "動画タブでのファームの制御。タブレス低リソースモードが有効な間はタブ固有の設定は無効です。"
   },
@@ -864,10 +903,10 @@
     "message": "詳細と互換性"
   },
   "twitchSectionDescription": {
-    "message": "視聴ソース優先度、チャンネルポイント、カテゴリ、除外チャンネル、Twitch 互換性。"
+    "message": "視聴ソース優先度、チャンネルポイント、カテゴリ、ブロックされたチャンネル、Twitch 互換性。"
   },
   "kickSectionDescription": {
-    "message": "視聴ソース優先度、デイリーチャレンジ、カテゴリ、除外チャンネル、Kick 互換性。"
+    "message": "視聴ソース優先度、デイリーチャレンジ、カテゴリ、ブロックされたチャンネル、Kick 互換性。"
   },
   "twitchAdvancedDescription": {
     "message": "キャンペーンの利用可否と、Lurkloot が使うハートビートおよびインベントリの通信方式。Twitch が動かなくなったときだけ変更してください。"
@@ -1034,27 +1073,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Twitch がそのキャンペーンを掲載しているチャンネルでのみファームします。Twitch はファーム可能なキャンペーンを省略することが多く、ドロップがファームされない場合があります。"
   },
-  "watchStreakBudgetTitle": {
-    "message": "連続視聴の上限時間"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitchが連続視聴を確認しない場合、LurkLoot が次に進むまでに連続視聴の行を視聴する時間。"
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "連続視聴の再試行間隔"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "動画が再生できなかった後、連続視聴の行を再試行するまでの待ち時間。"
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "連続視聴の試行回数"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "動画が再生できない場合に連続視聴の行を試行する回数。それを過ぎると「視聴できず」と表示されます。"
-  },
-  "roundsSuffix": {
-    "message": "回"
-  },
   "autoClaimChallengesTitle": {
     "message": "デイリーチャレンジを自動受け取り"
   },
@@ -1062,16 +1080,16 @@
     "message": "Kick のデイリーチャレンジで視聴時間目標を達成したら報酬を受け取ります。"
   },
   "settingsGroupExcludedChannels": {
-    "message": "除外チャンネル"
+    "message": "ブロックされたチャンネル"
   },
   "excludedChannelsTitle": {
-    "message": "除外ドロップチャンネル"
+    "message": "ブロックされたチャンネル"
   },
   "excludedChannelsDescription": {
-    "message": "キャンペーンのファームからこれらの配信者をスキップします。"
+    "message": "Lurkloot はドロップでもそれ以外でも、これらのチャンネルを視聴しません。あなたの視聴はこれらのチャンネルに一切加算されません。ご自身で開いた配信は再生されます。"
   },
   "excludedChannelsEmpty": {
-    "message": "除外ドロップチャンネルはありません。"
+    "message": "ブロックされたチャンネルはありません。"
   },
   "settingsGroupCategories": {
     "message": "カテゴリ"
@@ -1541,6 +1559,18 @@
   "factoryResetRetry": {
     "message": "リセットを再試行"
   },
+  "settingsResetTitle": {
+    "message": "設定をリセット"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1 のすべての設定を初期値に戻します。ウォッチリスト、ゲームリスト、ピン留めおよび除外したキャンペーンも含まれます。ファームのオン／オフの状態はそのままです。"
+  },
+  "settingsResetAllConfirm": {
+    "message": "すべてのアカウントに共通の設定を、通知チャンネルを含めて初期値に戻します。各アカウント専用の設定はそのまま残ります。"
+  },
+  "settingsResetFailed": {
+    "message": "設定をリセットできませんでした。もう一度お試しください。"
+  },
   "diagnosticLoggingTitle": {
     "message": "診断ログを含める"
   },
@@ -1734,7 +1764,7 @@
     "message": "キャンペーンが対象外になった"
   },
   "activityReasonChannelExcluded": {
-    "message": "チャンネルが除外されている"
+    "message": "チャンネルがブロックされている"
   },
   "activityReasonChannelOffline": {
     "message": "チャンネルがオフラインになった"
@@ -2141,9 +2171,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "連続視聴"
-  },
   "gamesStarHint": {
     "message": "★ でゲームを戦略より上位に並べます"
   },
@@ -2369,29 +2396,56 @@
   "watchlistOrderHint": {
     "message": "最初のライブチャンネルが視聴されます"
   },
-  "watchlistStreakHint": {
-    "message": "連続視聴の行は視聴順序の「連続視聴」の位置で視聴され、各行はTwitchが連続視聴を確認するか$1分経過するまで続きます。"
+  "blockedChannel": {
+    "message": "ブロック済み"
+  },
+  "blockedChannelHint": {
+    "message": "ブロックしたチャンネルに含まれるため、Lurkloot はこれを決して視聴しません。"
   },
   "watchlistStreakToggle": {
-    "message": "$1 の連続視聴を維持"
+    "message": "$1 の視聴ストリークを維持"
   },
-  "watchStreakPending": {
-    "message": "連続視聴待ち"
+  "watchStreakDefaultTitle": {
+    "message": "ストリークを維持"
   },
-  "watchStreakWatching": {
-    "message": "連続視聴中"
+  "watchStreakDefaultPicked": {
+    "message": "自分で選んだチャンネル"
   },
-  "watchStreakCredited": {
-    "message": "連続視聴を確認"
+  "watchStreakDefaultWatchlist": {
+    "message": "ウォッチリストのチャンネル"
+  },
+  "watchStreakDefaultAll": {
+    "message": "すべてのチャンネル"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "最初からオンになっている炎ボタンです。自分で切り替えたチャンネルは、設定したままになります。"
+  },
+  "watchStreakKeeping": {
+    "message": "維持中"
+  },
+  "watchStreakDue": {
+    "message": "未カウント"
+  },
+  "watchStreakCounted": {
+    "message": "カウント済み"
+  },
+  "watchStreakOffline": {
+    "message": "オフライン"
+  },
+  "watchStreakNew": {
+    "message": "ストリークなし"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch のストリーク一覧を今は読み込めないため、ストリークは一時停止中です。"
+  },
+  "watchStreaksHint": {
+    "message": "ストリークはバックグラウンドで維持されます。Drops のファームは続きます。"
+  },
+  "watchStreaksEmpty": {
+    "message": "まだストリークはありません。チャンネルを追加すると開始できます。"
   },
   "watchStreakNotConfirmed": {
     "message": "未確認"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "視聴できず"
-  },
-  "watchStreakUnavailable": {
-    "message": "連続視聴不可"
   },
   "watchlistTabChannels": {
     "message": "チャンネル"
@@ -2399,20 +2453,32 @@
   "watchlistTabStreaks": {
     "message": "連続視聴"
   },
-  "watchStreaksNone": {
-    "message": "連続視聴を維持しているチャンネルはまだありません。下から選んでください。"
-  },
-  "watchStreaksNoChannels": {
-    "message": "連続視聴はウォッチリストのチャンネルで記録されます。先にチャンネルを追加してください。"
-  },
   "watchStreaksAddChannels": {
     "message": "チャンネルを追加"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "連続視聴を維持するチャンネル"
+  "watchStreaksFollowedOnly": {
+    "message": "フォロー中のチャンネルのみ"
+  },
+  "watchStreaksSort": {
+    "message": "連続視聴の並べ替え"
+  },
+  "watchStreaksSortDue": {
+    "message": "未カウントを優先"
+  },
+  "watchStreaksSortCount": {
+    "message": "連続数が多い順"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "これらのチャンネルはどれもフォローしていません。"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot はこれらのチャンネルの一部をフォローしているかどうか判断できないため、非表示になっています。表示するには「フォロー中のチャンネルのみ」をオフにしてください。"
+  },
+  "watchStreakCount": {
+    "message": "Twitch ストリーク: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "視聴ストリーク"
+    "message": "視聴ストリークトラッカー"
   },
   "watchStreakHistoryWindow": {
     "message": "直近12週間"
@@ -2428,6 +2494,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "チャンネル · $1日"
+  },
+  "watchStreakHistorySort": {
+    "message": "チャンネルの並べ替え"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "連続数が多い順"
+  },
+  "watchStreakHistorySortName": {
+    "message": "名前順"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 確定"
@@ -2448,7 +2523,7 @@
     "message": "直近のストリークは未確定です。その前は $1 連続確定"
   },
   "watchStreakHistoryNote": {
-    "message": "Lurkloot が確認したもので、Twitch 独自のストリーク数ではありません。"
+    "message": "このカレンダーには、Lurkloot が確認できた内容が表示されます。上の数字は Twitch 自身のものです。"
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot がストリークを維持すると、ここに表示されます。"
@@ -2573,29 +2648,98 @@
   "windowAccountManage": {
     "message": "アカウントを管理"
   },
+  "accountFarming": {
+    "message": "ファーム中"
+  },
+  "accountNothingToFarm": {
+    "message": "ファームするものなし"
+  },
+  "accountSignInAgain": {
+    "message": "再サインイン"
+  },
+  "accountRepeats": {
+    "message": "$1 と同じユーザー"
+  },
+  "accountAddFirst": {
+    "message": "アカウントを追加"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch または Kick"
+  },
+  "accountAdd": {
+    "message": "アカウントを追加"
+  },
+  "accountAddSettings": {
+    "message": "設定"
+  },
+  "accountAddDefaults": {
+    "message": "初期設定で始める"
+  },
+  "accountAddCopy": {
+    "message": "$1 からコピー"
+  },
+  "accountAddWarning": {
+    "message": "ここには既に $1 のアカウントがあります。$1 は、あなたのアカウントが同じ接続からファームしていることを見ることができ、それらに対して措置を取る可能性があります。Lurkloot はそれを隠すために何もしません。"
+  },
+  "accountAlreadyHere": {
+    "message": "$1 はすでに追加されています。"
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "別のアカウントを追加するには、プライベートブラウジングのウィンドウからサインインしてください。"
+  },
+  "accountAdded": {
+    "message": "$1 を追加しました。"
+  },
+  "accountNeedsYou": {
+    "message": "別のアカウントが対応を待っています"
+  },
+  "accountsPauseAll": {
+    "message": "すべて一時停止"
+  },
+  "accountsResumeAll": {
+    "message": "すべて再開"
+  },
+  "accountsSomeFailed": {
+    "message": "変更できませんでした: $1。もう一度お試しください。"
+  },
+  "accountViewDrops": {
+    "message": "Drops を表示"
+  },
+  "accountSettingsAction": {
+    "message": "アカウントの設定"
+  },
+  "accountRemove": {
+    "message": "削除"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 のアカウントを、サインイン、設定、ファームの履歴とともに Lurkloot から削除します。この操作は元に戻せません。"
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 は削除され、Lurkloot からサインアウトしましたが、一部のデータは削除できませんでした。残っているものは Lurkloot のログに表示されます。"
+  },
+  "accountRejectedDetail": {
+    "message": "$1 がこのサインインをもう受け付けないため、このアカウントはファームを停止しました。設定と履歴は保持されます。"
+  },
+  "accountRepeatsDetail": {
+    "message": "$1 と同じユーザーのため、このアカウントはファームしません。削除できます。"
+  },
+  "accountOtherUser": {
+    "message": "$1 としてサインインしました。このアカウントではありません。何も変更されていません。"
+  },
+  "accountOtherUserUnnamed": {
+    "message": "別の人としてサインインしました。このアカウントではありません。何も変更されていません。"
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot はサインインした人を確認できなかったため、何も変更されていません。もう一度お試しください。"
+  },
   "appAccountsIntro": {
     "message": "Lurkloot を Twitch と Kick にサインインさせます。サインイン情報は、Lurkloot を実行しているマシン上の Lurkloot 専用ストアに保存されます。このページがトークンを表示したり保存したりすることはありません。"
-  },
-  "appAccountSignedIn": {
-    "message": "サインイン済み"
-  },
-  "appAccountChecking": {
-    "message": "確認中…"
   },
   "appAccountSignedOut": {
     "message": "サインインしていません"
   },
-  "appAccountRejected": {
-    "message": "サインインが無効になりました"
-  },
   "appAccountUnavailable": {
     "message": "今は確認できません"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot が保存"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "環境変数から"
   },
   "appAccountEnvironmentNote": {
     "message": "SA_* 環境変数がこのサインインを提供し続けているため、ここでサインインやサインアウトをしても Lurkloot は引き続きそれを使用します。変数を削除して Lurkloot を再起動すると、このページのサインインが使われます。"
@@ -2690,6 +2834,18 @@
   "appKickDeviceLoginScan": {
     "message": "スマートフォンのカメラでスキャンしてください。リンクは Kick アプリで開きます。コンピューターのブラウザーでは開きません。"
   },
+  "appImportCredentialsTitle": {
+    "message": "拡張機能からインポート"
+  },
+  "appImportCredentialsDescription": {
+    "message": "拡張機能が入っているブラウザのサインイン情報を使います。そのブラウザで設定を開き、認証情報をエクスポートを選んでから、ここでそのファイルを選んでください。"
+  },
+  "appImportCredentialsChoose": {
+    "message": "ファイルを選ぶ"
+  },
+  "appImportCredentialsDone": {
+    "message": "インポートしました。ファイルが不要になったら削除してください。持っている人は誰でもあなたのアカウントを使えてしまいます。"
+  },
   "appDeviceLoginCode": {
     "message": "コード"
   },
@@ -2716,6 +2872,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch がこのサインインを拒否しました。サインインページからやり直してください。"
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Lurkloot 拡張機能の認証情報ファイルではないか、サインイン情報が含まれていません。"
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "ファイルに $1 のサインイン情報がありません。そのブラウザで $1 にサインインしてから、もう一度エクスポートしてください。"
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "ファイル内の Twitch のサインイン情報が不完全です。もう一度エクスポートし、ブラウザが確認を求めるサイトへのアクセスを許可してください。"
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch または Kick に接続できませんでした。しばらくしてから、もう一度お試しください。"
@@ -2788,6 +2953,126 @@
   },
   "appTokenSubmit": {
     "message": "続行"
+  },
+  "appSignInTitle": {
+    "message": "Lurkloot にサインイン"
+  },
+  "appSignInBody": {
+    "message": "この Lurkloot のパスワードを入力してください。サインアウトするまで、このブラウザはサインインしたままになります。"
+  },
+  "appPasswordLabel": {
+    "message": "パスワード"
+  },
+  "appSignInSubmit": {
+    "message": "サインイン"
+  },
+  "appSignInWrongPassword": {
+    "message": "パスワードが正しくありません。"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "パスワードの誤りが多すぎます。$1 秒後にもう一度お試しください。"
+  },
+  "appSignInUseToken": {
+    "message": "代わりにアクセストークンを使う"
+  },
+  "appSignInUsePassword": {
+    "message": "パスワードでサインイン"
+  },
+  "appSetupTitle": {
+    "message": "パスワードを作成"
+  },
+  "appSetupBody": {
+    "message": "アクセストークン（.env の LURKLOOT_SERVE_TOKEN）を一度貼り付け、パスワードを設定してください。以降、このページではパスワードを入力します。このブラウザはサインインしたままになります。"
+  },
+  "appNewPasswordLabel": {
+    "message": "新しいパスワード"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "パスワードを再入力"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "現在のパスワード"
+  },
+  "appPasswordLength": {
+    "message": "$1 ～ $2 文字で入力してください。"
+  },
+  "appPasswordMismatch": {
+    "message": "2 つのパスワードが一致しません。"
+  },
+  "appSetupSubmit": {
+    "message": "パスワードを作成"
+  },
+  "appWebSignInTitle": {
+    "message": "このページのサインイン"
+  },
+  "appChangePasswordSubmit": {
+    "message": "パスワードを変更"
+  },
+  "appPasswordChanged": {
+    "message": "パスワードを変更しました。他のすべてのブラウザはサインアウトされました。"
+  },
+  "appPasswordCreated": {
+    "message": "パスワードを作成しました。今後はこのパスワードでサインインしてください。"
+  },
+  "appWebSignOut": {
+    "message": "サインアウト"
+  },
+  "appChooseTitle": {
+    "message": "どのようにサインインしますか？"
+  },
+  "appChooseBody": {
+    "message": "この Lurkloot では一度選択してください。後から設定で変更できます。"
+  },
+  "appChoosePassword": {
+    "message": "サインイン用のパスワードを作成"
+  },
+  "appChoosePasswordHint": {
+    "message": "アクセストークンを一度貼り付けてから、パスワードでサインインしてください。各ブラウザは、サインアウトするまでサインインしたままになります。"
+  },
+  "appChooseToken": {
+    "message": "サインインにアクセストークンを使う"
+  },
+  "appChooseTokenHint": {
+    "message": "従来どおり、新しいタブのたびにアクセストークンを貼り付けます。"
+  },
+  "appSignInSettingsDescription": {
+    "message": "ブラウザがこのページに入る方法です。アクセストークン（.env の LURKLOOT_SERVE_TOKEN）は常に使えます。"
+  },
+  "appSignInMethodTitle": {
+    "message": "サインイン方法"
+  },
+  "appSignInMethodDescription": {
+    "message": "パスワードを使うと、各ブラウザは一度サインインすればサインインしたままになります。アクセストークンを使うと、新しいタブのたびに入力を求められます。"
+  },
+  "appSignInMethodPassword": {
+    "message": "パスワード"
+  },
+  "appSignInMethodToken": {
+    "message": "アクセストークン"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "パスワードを設定してください。このブラウザはサインインしたままになり、他のブラウザは一度そのパスワードでサインインします。"
+  },
+  "appSwitchToTokenBody": {
+    "message": "パスワードを削除し、すべてのブラウザをサインアウトします。その後、このページで .env の LURKLOOT_SERVE_TOKEN のアクセストークンが求められます。"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "アクセストークンに切り替える"
+  },
+  "appSignInCancel": {
+    "message": "キャンセル"
+  },
+  "appChangePasswordTitle": {
+    "message": "パスワードを変更"
+  },
+  "appChangePasswordDescription": {
+    "message": "変更すると、他のすべてのブラウザがサインアウトされます。アクセストークンでサインインしていますか？ その場合、現在のパスワードは空欄のままにしてください。"
+  },
+  "appSignOutTitle": {
+    "message": "このブラウザからサインアウト"
+  },
+  "appSignOutDescription": {
+    "message": "ページで再びパスワードまたはアクセストークンが求められます。"
   },
   "watchPauseTitle": {
     "message": "毎日の視聴一時停止"

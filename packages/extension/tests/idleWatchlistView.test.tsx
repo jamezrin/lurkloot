@@ -3,12 +3,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
+import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
-import { I18nContext } from "../../popup-ui/src/context";
-import { IdleWatchlistPanel, channelNameFromInput } from "../../popup-ui/src/idleWatchlist";
-import type { StreamerItem, TFunction } from "../../popup-ui/src/types";
-import { streamerItemFromFallback } from "../../popup-ui/src/viewModels";
-import { useWatchlistStatusNow } from "../../popup-ui/src/watchlistStatusClock";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { WATCH_STREAK_VIEW_KEY } from "@lurkloot/shared/preferences";
+import { IdleWatchlistPanel, channelNameFromInput } from "../../ui/src/idleWatchlist";
+import type { PopupAdapter, StreamerItem, TFunction } from "../../ui/src/types";
+import { streamerItemFromFallback, withWatchlistPictures } from "../../ui/src/viewModels";
+import { useWatchlistStatusNow } from "../../ui/src/watchlistStatusClock";
 
 const t: TFunction = (key, substitutions) => {
   const value = Array.isArray(substitutions) ? substitutions.join(", ") : substitutions;
@@ -117,7 +119,11 @@ describe("watchlist watch-streak controls (#897)", () => {
     streaks: Parameters<typeof IdleWatchlistPanel>[0]["streaks"],
     platform: "twitch" | "kick" = "twitch",
     watchOrder?: WatchSourceId[],
-    { cards = false, streamers = [streamer("alpha"), streamer("beta")] } = {},
+    {
+      cards = false,
+      streamers = [streamer("alpha"), streamer("beta")],
+      blockedChannels,
+    }: { cards?: boolean; streamers?: StreamerItem[]; blockedChannels?: string[] } = {},
   ) {
     document.body.innerHTML = "<div id=app></div>";
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -132,6 +138,7 @@ describe("watchlist watch-streak controls (#897)", () => {
             cards={cards}
             onChange={vi.fn()}
             streaks={streaks}
+            blockedChannels={blockedChannels}
             watchOrder={watchOrder}
             onChangeOrder={watchOrder ? vi.fn() : undefined}
           />
@@ -147,134 +154,487 @@ describe("watchlist watch-streak controls (#897)", () => {
     );
   }
 
+  type Streaks = NonNullable<Parameters<typeof IdleWatchlistPanel>[0]["streaks"]>;
+  const row = (login: string, overrides: Partial<WatchStreakRow> = {}): WatchStreakRow => ({
+    login,
+    count: 4,
+    kept: false,
+    blocked: false,
+    status: "due",
+    ...overrides,
+  });
+  // Rows and flames follow the choice, as the popup builds them.
+  function streaks(
+    { rows, ...overrides }: Partial<Streaks> = {},
+    choice: Partial<Streaks["choice"]> = {},
+  ): Streaks {
+    return {
+      choice: {
+        watchStreakDefault: "picked",
+        watchStreakChannels: [],
+        watchStreakIgnoredChannels: [],
+        watchlistChannels: ["alpha", "beta"],
+        ...choice,
+      },
+      rows,
+      onToggle: vi.fn(),
+      onDefaultChange: vi.fn(),
+      ...overrides,
+    };
+  }
+  const flames = (container: Element) =>
+    [...container.querySelectorAll("[data-watchlist-streak-toggle]")].map((button) =>
+      button.getAttribute("aria-checked"),
+    );
+
+  it("marks a blocked channel on both tabs, with no flame to press", () => {
+    const given = streaks(
+      { rows: [row("alpha", { blocked: true }), row("beta")] },
+      { excludedChannels: ["alpha"] },
+    );
+    const container = mountStreaks(given, "twitch", undefined, { blockedChannels: ["Alpha"] });
+    const blockedRows = () =>
+      [...container.querySelectorAll("[data-channel-blocked]")].map((pill) =>
+        pill.getAttribute("aria-label"),
+      );
+    expect(blockedRows()).toEqual(["blockedChannelHint"]);
+    expect(container.textContent).toContain("blockedChannel");
+    expect(flames(container)).toEqual(["false"]);
+
+    showStreaks(container);
+    expect(blockedRows()).toEqual(["blockedChannelHint"]);
+    expect(
+      container.querySelector('[data-watch-streak-row="alpha"] [data-watchlist-streak-toggle]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-watch-streak-row="beta"] [data-watchlist-streak-toggle]'),
+    ).not.toBeNull();
+  });
+
   it("offers a labelled switch per row on the Channels tab", () => {
-    const onToggle = vi.fn();
-    const container = mountStreaks({
-      enabled: new Set(["beta"]),
-      statuses: { beta: "credited" },
-      budgetMinutes: 15,
-      onToggle,
-    });
+    const given = streaks(
+      { rows: [row("beta", { kept: true })] },
+      { watchStreakChannels: ["beta"] },
+    );
+    const container = mountStreaks(given);
     const switches = [
       ...container.querySelectorAll<HTMLButtonElement>("[data-watchlist-streak-toggle]"),
     ];
     expect(switches.map((button) => button.getAttribute("role"))).toEqual(["switch", "switch"]);
-    expect(switches.map((button) => button.getAttribute("aria-checked"))).toEqual([
-      "false",
-      "true",
-    ]);
+    expect(flames(container)).toEqual(["false", "true"]);
     expect(switches[0]!.getAttribute("aria-label")).toBe("watchlistStreakToggle:alpha");
-    // Statuses and the hint live on the Streaks tab.
-    expect(container.querySelector("[data-watchlist-streak-status]")).toBeNull();
-    expect(container.querySelector("[data-watchlist-streak-hint]")).toBeNull();
+    // Statuses and the setting live on the Streaks tab.
+    expect(container.querySelector("[data-watch-streak-status]")).toBeNull();
+    expect(container.querySelector("[data-watch-streak-default]")).toBeNull();
 
     act(() => switches[0]!.click());
     act(() => switches[1]!.click());
-    expect(onToggle.mock.calls).toEqual([
+    expect(vi.mocked(given.onToggle).mock.calls).toEqual([
       ["alpha", true],
       ["beta", false],
     ]);
   });
 
-  it("shows each kept streak's status on the Streaks tab and offers the rest", () => {
-    const onToggle = vi.fn();
-    const container = mountStreaks({
-      enabled: new Set(["beta"]),
-      statuses: { beta: "credited" },
-      budgetMinutes: 15,
-      onToggle,
+  it.each([
+    ["picked", ["false", "false"]],
+    ["watchlist", ["true", "true"]],
+    ["all", ["true", "true"]],
+  ] as const)("shows each flame as the engine reads it: %s", (watchStreakDefault, expected) => {
+    expect(flames(mountStreaks(streaks({}, { watchStreakDefault })))).toEqual(expected);
+  });
+
+  it("lists the rows it is given with their count, status and flame", () => {
+    const given = streaks({
+      rows: [
+        row("alpha", { displayName: "Alpha", count: 74, kept: true, status: "keeping" }),
+        row("other", { count: 9, status: "counted" }),
+        row("beta", { count: 0, status: "offline" }),
+      ],
     });
+    const container = mountStreaks(given);
     showStreaks(container);
     expect(container.querySelector("[data-watchlist-input]")).toBeNull();
     expect(container.querySelector("[data-watchlist-count]")).toBeNull();
-    expect(
-      [...container.querySelectorAll("[data-watchlist-streak-status]")].map((node) =>
-        node.getAttribute("data-watchlist-streak-status"),
-      ),
-    ).toEqual(["credited"]);
-    expect(container.querySelector("[data-watchlist-streak-hint]")).not.toBeNull();
-
-    act(() =>
-      container.querySelector<HTMLButtonElement>('[data-watch-streaks-add="alpha"]')!.click(),
-    );
-    act(() =>
-      container
-        .querySelector<HTMLButtonElement>(
-          '[data-watch-streak-channel="beta"] [data-watchlist-streak-toggle]',
-        )!
-        .click(),
-    );
-    expect(onToggle.mock.calls).toEqual([
-      ["alpha", true],
-      ["beta", false],
+    const rows = [...container.querySelectorAll("[data-watch-streak-row]")];
+    expect(rows.map((item) => item.getAttribute("data-watch-streak-row"))).toEqual([
+      "alpha",
+      "other",
+      "beta",
     ]);
-  });
-
-  it("shows pending for an enabled row no tick has reported yet", () => {
-    const container = mountStreaks({
-      enabled: new Set(["alpha"]),
-      statuses: {},
-      budgetMinutes: 15,
-      onToggle: vi.fn(),
-    });
-    showStreaks(container);
+    expect(rows.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("watchStreakCount:74"),
+      expect.stringContaining("watchStreakCount:9"),
+      expect.stringContaining("watchStreakNew"),
+    ]);
     expect(
-      container
-        .querySelector("[data-watchlist-streak-status]")
-        ?.getAttribute("data-watchlist-streak-status"),
-    ).toBe("pending");
+      rows.map((item) =>
+        item.querySelector("[data-watch-streak-status]")?.getAttribute("data-watch-streak-status"),
+      ),
+    ).toEqual(["keeping", "counted", "offline"]);
+    expect(flames(container)).toEqual(["true", "false", "false"]);
+
+    act(() => rows[1]!.querySelector<HTMLButtonElement>("[data-watchlist-streak-toggle]")!.click());
+    expect(given.onToggle).toHaveBeenCalledWith("other", true);
   });
 
-  it("asks for a channel on the Streaks tab before any streak is kept", () => {
-    const container = mountStreaks({
-      enabled: new Set(),
-      statuses: {},
-      budgetMinutes: 15,
-      onToggle: vi.fn(),
+  describe("only followed channels, and the order", () => {
+    const listed = () =>
+      streaks({
+        rows: [
+          row("alpha", { count: 3, followed: true }),
+          row("other", { count: 80, followed: false }),
+          row("beta", { count: 12 }),
+          row("gamma", { count: 40, followed: true }),
+        ],
+      });
+    const shown = (container: Element) =>
+      [...container.querySelectorAll("[data-watch-streak-row]")].map((item) =>
+        item.getAttribute("data-watch-streak-row"),
+      );
+    const followedOnly = (container: Element) =>
+      container.querySelector<HTMLButtonElement>("[data-watch-streaks-followed-only]")!;
+    const sortBy = (container: Element, sort: "due" | "count") =>
+      act(() =>
+        container.querySelector<HTMLButtonElement>(`[data-watch-streaks-sort="${sort}"]`)!.click(),
+      );
+
+    it("shows every channel in the rows' order until asked otherwise", () => {
+      const container = mountStreaks(listed());
+      showStreaks(container);
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+      expect(followedOnly(container).getAttribute("aria-checked")).toBe("false");
+      expect(followedOnly(container).textContent).toBe("watchStreaksFollowedOnly");
     });
+
+    it("keeps only channels known to be followed, and orders by the highest streak", () => {
+      const container = mountStreaks(listed());
+      showStreaks(container);
+
+      act(() => followedOnly(container).click());
+      expect(shown(container)).toEqual(["alpha", "gamma"]);
+      sortBy(container, "count");
+      expect(shown(container)).toEqual(["gamma", "alpha"]);
+      act(() => followedOnly(container).click());
+      expect(shown(container)).toEqual(["other", "gamma", "beta", "alpha"]);
+      sortBy(container, "due");
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+    });
+
+    it("says when none is followed, or that follows are not known yet", () => {
+      const none = mountStreaks(streaks({ rows: [row("alpha", { followed: false })] }));
+      showStreaks(none);
+      act(() => followedOnly(none).click());
+      expect(none.querySelector("[data-watch-streak-rows]")).toBeNull();
+      expect(none.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
+        "watchStreaksNoneFollowed",
+      );
+      // The setting and the filter stay, so it can be turned off again.
+      expect(followedOnly(none)).not.toBeNull();
+      act(() => root?.unmount());
+
+      const unknown = mountStreaks(streaks({ rows: [row("alpha"), row("beta")] }));
+      showStreaks(unknown);
+      act(() => followedOnly(unknown).click());
+      expect(unknown.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
+        "watchStreaksFollowsUnknown",
+      );
+      act(() => root?.unmount());
+
+      // One known not followed, one unknown: the unknown one may be followed,
+      // so the list cannot say none is.
+      const mixed = mountStreaks(
+        streaks({ rows: [row("alpha", { followed: false }), row("beta")] }),
+      );
+      showStreaks(mixed);
+      act(() => followedOnly(mixed).click());
+      expect(mixed.querySelector("[data-watch-streaks-none-followed]")?.textContent).toBe(
+        "watchStreaksFollowsUnknown",
+      );
+    });
+
+    it("keeps the filters above the scrolling rows when side by side", () => {
+      const container = mountStreaks(listed(), "twitch", undefined, { cards: true });
+      const card = container.querySelector('[data-watchlist-section="streaks"]')!;
+      // Once, in the card's header with the setting, not in the scrolling body.
+      expect(card.querySelectorAll("[data-watch-streaks-controls]")).toHaveLength(1);
+      expect(card.querySelector("[data-card-lead] [data-watch-streaks-controls]")).not.toBeNull();
+      expect(card.querySelector("[data-scroll-panel] [data-watch-streaks-controls]")).toBeNull();
+
+      // They still filter and order the rows below them.
+      act(() => followedOnly(card).click());
+      expect(shown(card)).toEqual(["alpha", "gamma"]);
+      sortBy(card, "count");
+      expect(shown(card)).toEqual(["gamma", "alpha"]);
+    });
+
+    it("keeps the filters out of the header until there are rows to filter", () => {
+      const card = mountStreaks(streaks({ rows: [] }), "twitch", undefined, {
+        cards: true,
+      }).querySelector('[data-watchlist-section="streaks"]')!;
+      expect(card.querySelector("[data-watch-streak-default]")).not.toBeNull();
+      expect(card.querySelector("[data-watch-streaks-controls]")).toBeNull();
+    });
+
+    it("keeps the choice with the host's UI preferences", async () => {
+      const getStorage = vi.fn(async () => ({
+        [WATCH_STREAK_VIEW_KEY]: { followedOnly: true, sort: "count", future: 1 },
+      }));
+      const patchStorage = vi.fn(async () => undefined);
+      const adapter = { getStorage, patchStorage } as unknown as PopupAdapter;
+      document.body.innerHTML = "<div id=app></div>";
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.getElementById("app")!;
+      act(() => {
+        root = createRoot(container);
+        root.render(
+          <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+            <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+              <IdleWatchlistPanel
+                platform="twitch"
+                streamers={[streamer("alpha"), streamer("beta")]}
+                onChange={vi.fn()}
+                streaks={listed()}
+              />
+            </I18nContext.Provider>
+          </PopupRuntimeContext.Provider>,
+        );
+      });
+      showStreaks(container);
+      await act(async () => {});
+
+      expect(getStorage).toHaveBeenCalledWith(WATCH_STREAK_VIEW_KEY);
+      expect(shown(container)).toEqual(["gamma", "alpha"]);
+
+      act(() => followedOnly(container).click());
+      sortBy(container, "due");
+      expect(patchStorage.mock.calls).toEqual([
+        [WATCH_STREAK_VIEW_KEY, { followedOnly: false }],
+        [WATCH_STREAK_VIEW_KEY, { sort: "due" }],
+      ]);
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+    });
+
+    // The host answers with the old value until a save lands. The narrow
+    // popup's tab switch mounts the Streaks tab again, and it must show the
+    // choice just made, not read back the stale one and keep it.
+    it("keeps a choice whose save has not landed when the tab mounts again", async () => {
+      const getStorage = vi.fn(async (_keys?: string | string[]) => ({
+        [WATCH_STREAK_VIEW_KEY]: { sort: "count" },
+      }));
+      const patchStorage = vi.fn(() => new Promise<void>(() => {}));
+      const adapter = { getStorage, patchStorage } as unknown as PopupAdapter;
+      document.body.innerHTML = "<div id=app></div>";
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      const container = document.getElementById("app")!;
+      const mountWithHost = async () => {
+        act(() => {
+          root = createRoot(container);
+          root.render(
+            <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+              <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+                <IdleWatchlistPanel
+                  platform="twitch"
+                  streamers={[streamer("alpha"), streamer("beta")]}
+                  onChange={vi.fn()}
+                  streaks={listed()}
+                />
+              </I18nContext.Provider>
+            </PopupRuntimeContext.Provider>,
+          );
+        });
+        showStreaks(container);
+        await act(async () => {});
+      };
+
+      await mountWithHost();
+      expect(shown(container)).toEqual(["other", "gamma", "beta", "alpha"]);
+      sortBy(container, "due");
+      act(() => root?.unmount());
+
+      await mountWithHost();
+      // Once per mount. Other cards on the page read keys of their own.
+      expect(getStorage.mock.calls.filter(([key]) => key === WATCH_STREAK_VIEW_KEY)).toHaveLength(
+        2,
+      );
+      expect(shown(container)).toEqual(["alpha", "other", "beta", "gamma"]);
+      expect(
+        container.querySelector(`[data-watch-streaks-sort="due"]`)?.getAttribute("aria-pressed"),
+      ).toBe("true");
+    });
+  });
+
+  it("shows and changes the default on the Streaks tab", () => {
+    const given = streaks({ rows: [] }, { watchStreakDefault: "watchlist" });
+    const container = mountStreaks(given);
+    showStreaks(container);
+    const options = [
+      ...container.querySelectorAll<HTMLButtonElement>("[data-watch-streak-default-option]"),
+    ];
+    expect(options.map((option) => option.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+      "false",
+    ]);
+    act(() => options[2]!.click());
+    expect(given.onDefaultChange).toHaveBeenCalledWith("all");
+  });
+
+  it("says streaks are unavailable without a list, and keeps the setting", () => {
+    const container = mountStreaks(streaks());
+    showStreaks(container);
+    expect(container.querySelector("[data-watch-streaks-unavailable]")).not.toBeNull();
+    expect(container.querySelector("[data-watch-streak-rows]")).toBeNull();
+    expect(container.querySelector("[data-watch-streak-default]")).not.toBeNull();
+  });
+
+  it("scrolls a long list by itself, under the setting", () => {
+    const rows = Array.from({ length: 100 }, (_, index) => row(`channel${index}`));
+    const container = mountStreaks(streaks({ rows }));
+    showStreaks(container);
+    const list = container.querySelector("[data-watch-streak-rows]")!;
+    expect(list.children).toHaveLength(100);
+    expect(list.className).toContain("overflow-y-auto");
+    expect(list.querySelector("[data-watch-streak-default]")).toBeNull();
+  });
+
+  it("shows the history for any listed channel, even with every flame off", () => {
+    const container = mountStreaks(streaks({ rows: [row("alpha", { kept: false })] }));
+    showStreaks(container);
+    expect(container.querySelector("[data-watch-streak-history]")).not.toBeNull();
+  });
+
+  it("asks for a channel when the account has no streaks", () => {
+    const container = mountStreaks(streaks({ rows: [] }));
     showStreaks(container);
     expect(container.querySelector("[data-watch-streak-history]")).toBeNull();
-    expect(container.textContent).toContain("watchStreaksNone");
-    expect(
-      [...container.querySelectorAll("[data-watch-streaks-add]")].map((node) =>
-        node.getAttribute("data-watch-streaks-add"),
-      ),
-    ).toEqual(["alpha", "beta"]);
+    expect(container.textContent).toContain("watchStreaksEmpty");
+    act(() =>
+      container.querySelector<HTMLButtonElement>("[data-watch-streaks-show-channels]")!.click(),
+    );
+    expect(container.querySelector("[data-watchlist-input]")).not.toBeNull();
   });
 
   it("offers no streak controls or tabs without streak support", () => {
     const container = mountStreaks(undefined, "kick");
     expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
     expect(container.querySelector("[data-watchlist-streak-toggle]")).toBeNull();
-    expect(container.querySelector("[data-watchlist-streak-hint]")).toBeNull();
+  });
+
+  it("reads no streak view preference without streak support", async () => {
+    const getStorage = vi.fn(async () => ({}));
+    const adapter = { getStorage, patchStorage: vi.fn() } as unknown as PopupAdapter;
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    act(() => {
+      root = createRoot(document.getElementById("app")!);
+      root.render(
+        <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
+          <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+            <IdleWatchlistPanel
+              platform="kick"
+              streamers={[streamer("alpha")]}
+              onChange={vi.fn()}
+            />
+          </I18nContext.Provider>
+        </PopupRuntimeContext.Provider>,
+      );
+    });
+    await act(async () => {});
+    expect(getStorage).not.toHaveBeenCalledWith(WATCH_STREAK_VIEW_KEY);
   });
 
   it("shows the channels and the streaks together, with no tabs, side by side", () => {
     const container = mountStreaks(
-      { enabled: new Set(["beta"]), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
+      streaks({ rows: [row("beta", { kept: true })] }),
       "twitch",
       undefined,
       { cards: true },
     );
     expect(container.querySelector("[data-watchlist-tab]")).toBeNull();
     const channels = container.querySelector('[data-watchlist-section="channels"]')!;
-    const streaks = container.querySelector('[data-watchlist-section="streaks"]')!;
+    const card = container.querySelector('[data-watchlist-section="streaks"]')!;
     expect(channels.querySelector("[data-watchlist-input]")).not.toBeNull();
     expect(channels.querySelector("[data-watchlist-count]")?.textContent).toBe(
       `2/${IDLE_WATCHLIST_LIMIT}`,
     );
-    expect(streaks.querySelector('[data-watch-streak-channel="beta"]')).not.toBeNull();
-    // Each card scrolls on its own.
-    expect(container.querySelectorAll("[data-scroll-panel]")).toHaveLength(2);
+    expect(card.querySelector('[data-watch-streak-row="beta"]')).not.toBeNull();
+    // The setting stays in view above the scrolling rows, once.
+    expect(card.querySelectorAll("[data-watch-streak-default]")).toHaveLength(1);
+    expect(card.querySelector("[data-scroll-panel] [data-watch-streak-default]")).toBeNull();
+    // Each card scrolls on its own: the channels, the streaks, and the history.
+    expect(container.querySelectorAll("[data-scroll-panel]")).toHaveLength(3);
+  });
+
+  describe("the history in a card of its own when side by side", () => {
+    const sideBySide = (given: Streaks) =>
+      mountStreaks(given, "twitch", undefined, { cards: true });
+
+    it("puts the history in its own card under the streaks, named once", () => {
+      const container = sideBySide(streaks({ rows: [row("beta")] }));
+      const column = container.querySelector("[data-watchlist-streaks-column]")!;
+      const cards = [...column.children].map((card) => card.getAttribute("data-watchlist-section"));
+      expect(cards).toEqual(["streaks", "history"]);
+      const streaksCard = column.querySelector('[data-watchlist-section="streaks"]')!;
+      const historyCard = column.querySelector('[data-watchlist-section="history"]')!;
+      expect(streaksCard.querySelector("[data-watch-streak-history]")).toBeNull();
+      expect(
+        historyCard.querySelector("[data-scroll-panel] [data-watch-streak-history]"),
+      ).not.toBeNull();
+      // The card's header names it, so the history does not name itself again.
+      expect(historyCard.querySelector("header")?.textContent).toBe("watchStreakHistoryTitle");
+      expect(historyCard.textContent?.match(/watchStreakHistoryTitle/g)).toHaveLength(1);
+    });
+
+    it("keeps room for each body, and scrolls the column when the window is too short for both", () => {
+      const container = sideBySide(streaks({ rows: [row("beta")] }));
+      const column = container.querySelector<HTMLElement>("[data-watchlist-streaks-column]")!;
+      expect(column.className).toContain("overflow-y-auto");
+      const classes = (section: string) =>
+        column.querySelector(`[data-watchlist-section="${section}"]`)!.className.split(" ");
+      expect(classes("streaks")).toContain("min-h-48");
+      expect(classes("history")).toEqual(expect.arrayContaining(["min-h-32", "max-h-[50%]"]));
+    });
+
+    it("lets the streaks card's body be the rows' only scroll", () => {
+      const rows = Array.from({ length: 40 }, (_, index) => row(`channel${index}`));
+      const container = sideBySide(streaks({ rows }));
+      const tab = container.querySelector("[data-watch-streaks-tab]")!;
+      expect(tab.className).toContain("[&_[data-watch-streak-rows]]:max-h-none");
+      // Under the tabs, the rows still scroll by themselves above the history.
+      act(() => root?.unmount());
+      const tabbed = mountStreaks(streaks({ rows }));
+      showStreaks(tabbed);
+      expect(tabbed.querySelector("[data-watch-streaks-tab]")!.className).not.toContain(
+        "max-h-none",
+      );
+      expect(
+        tabbed.querySelector("[data-watch-streaks-tab] [data-watch-streak-history]"),
+      ).not.toBeNull();
+    });
+
+    it("has no history card while there is nothing to show, and the prompt fills the streaks", () => {
+      const container = sideBySide(streaks({ rows: [] }));
+      expect(container.querySelector('[data-watchlist-section="history"]')).toBeNull();
+      expect(container.querySelector("[data-watch-streaks-show-channels]")).not.toBeNull();
+    });
+
+    it("keeps the history card for past days even when no channel has a streak now", () => {
+      const container = sideBySide(
+        streaks({ rows: [], history: { alpha: { "2026-12-01": "credited" } } }),
+      );
+      expect(container.querySelector('[data-watchlist-section="history"]')).not.toBeNull();
+      // The streaks card asks for a channel; the days stay in their own card.
+      const streaksCard = container.querySelector('[data-watchlist-section="streaks"]')!;
+      expect(streaksCard.querySelector("[data-watch-streaks-show-channels]")).not.toBeNull();
+      expect(streaksCard.querySelector("[data-watch-streak-history]")).toBeNull();
+    });
   });
 
   it("sends Add channels to the field beside it when side by side", () => {
-    const container = mountStreaks(
-      { enabled: new Set(), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
-      "twitch",
-      undefined,
-      { cards: true, streamers: [] },
-    );
+    const container = mountStreaks(streaks({ rows: [] }), "twitch", undefined, {
+      cards: true,
+      streamers: [],
+    });
     act(() =>
       container.querySelector<HTMLButtonElement>("[data-watch-streaks-show-channels]")!.click(),
     );
@@ -311,43 +671,11 @@ describe("watchlist watch-streak controls (#897)", () => {
         place: channels.querySelector("[data-watch-source-place]")!.innerHTML,
       };
     };
-    const streaks = {
-      enabled: new Set(["beta"]),
-      statuses: {},
-      budgetMinutes: 15,
-      onToggle: vi.fn(),
-    };
-    const twitch = card(mountStreaks(streaks, "twitch", order, { cards: true }));
+    const twitch = card(mountStreaks(streaks(), "twitch", order, { cards: true }));
     act(() => root?.unmount());
     const container = mountStreaks(undefined, "kick", order, { cards: true });
     expect(card(container)).toEqual(twitch);
     expect(container.querySelector('[data-watchlist-section="streaks"]')).toBeNull();
-  });
-
-  it("shows the Watch streaks place on the Streaks tab once a row keeps a streak", () => {
-    const order: WatchSourceId[] = ["watch_streaks", "drops", "nopixel", "fortnite", "watchlist"];
-    const places = (container: HTMLElement) =>
-      [...container.querySelectorAll("[data-watch-source-place]")].map((place) => [
-        place.getAttribute("data-watch-source-place"),
-        place.querySelector("[data-watch-source-place-name]")?.textContent ?? null,
-      ]);
-    const none = mountStreaks(
-      { enabled: new Set(), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
-      "twitch",
-      order,
-    );
-    expect(places(none)).toEqual([["watchlist", "watchSourceWatchlist"]]);
-    showStreaks(none);
-    expect(places(none)).toEqual([]);
-
-    const kept = mountStreaks(
-      { enabled: new Set(["beta"]), statuses: {}, budgetMinutes: 15, onToggle: vi.fn() },
-      "twitch",
-      order,
-    );
-    expect(places(kept)).toEqual([["watchlist", "watchSourceWatchlist"]]);
-    showStreaks(kept);
-    expect(places(kept)).toEqual([["watch_streaks", "watchSourceWatchStreaks"]]);
   });
 });
 
@@ -409,6 +737,91 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       live: true,
       subtitle: "Rust",
       viewers: 5,
+    });
+  });
+
+  describe("the channel's picture", () => {
+    const picture = "https://files.example/dano.webp";
+    const pictured: WatchlistStatusPoll = {
+      ...poll,
+      channels: {
+        ...poll.channels,
+        dano: { ...poll.channels.dano!, imageUrl: picture },
+        plain: { checkedAt: "2026-12-05T12:00:00.000Z", imageUrl: "http://files.example/x.webp" },
+      },
+    };
+
+    it("shows the last picture read, even once the answer is too old for a badge", () => {
+      const now = Date.parse("2026-12-05T12:00:00.000Z");
+      expect(streamerItemFromFallback("Dano", idle, t, pictured, now + 9 * 60_000)).toMatchObject({
+        live: true,
+        imageUrl: picture,
+      });
+      expect(streamerItemFromFallback("dano", idle, t, pictured, now + 60 * 60_000)).toMatchObject({
+        live: false,
+        imageUrl: picture,
+      });
+    });
+
+    it("shows none that is not https, and none for a channel without one", () => {
+      for (const name of ["plain", "quiet", "never-read"]) {
+        expect(streamerItemFromFallback(name, idle, t, pictured, POLL_NOW)).not.toHaveProperty(
+          "imageUrl",
+        );
+      }
+    });
+
+    it("falls back to the watched channel's own picture before the first read", () => {
+      const watching = {
+        platform: "kick",
+        status: "watching",
+        channel: { username: "quiet", profileImageUrl: "https://files.example/quiet.webp" },
+      } as WatchSession;
+      expect(streamerItemFromFallback("quiet", watching, t, pictured, POLL_NOW)).toMatchObject({
+        imageUrl: "https://files.example/quiet.webp",
+      });
+    });
+
+    it("draws the picture in the row, and the initials without one", () => {
+      const { container } = mount([{ ...streamer("Dano"), imageUrl: picture }, streamer("Quiet")]);
+      const images = [...container.querySelectorAll("img")].map((image) => image.src);
+      expect(images).toEqual([picture]);
+      expect(container.textContent).toContain("QU");
+    });
+
+    it("gives a Streaks row without a picture the Watchlist channel's own", () => {
+      const row = (login: string, imageUrl?: string): WatchStreakRow => ({
+        login,
+        count: 0,
+        kept: false,
+        blocked: false,
+        status: "offline",
+        ...(imageUrl ? { imageUrl } : {}),
+      });
+      const rows = withWatchlistPictures(
+        [
+          row("dano"),
+          row("Dano"),
+          row("quiet", "https://files.example/streak.webp"),
+          row("plain"),
+          row("never-read"),
+        ],
+        {
+          ...pictured,
+          channels: { ...pictured.channels, quiet: { ...poll.channels.quiet!, imageUrl: picture } },
+        },
+      );
+      expect(rows?.map(({ imageUrl }) => imageUrl)).toEqual([
+        picture,
+        picture,
+        // The streak list's own picture stays.
+        "https://files.example/streak.webp",
+        // Not https, and never read: the initials.
+        undefined,
+        undefined,
+      ]);
+      expect(withWatchlistPictures([row("dano")], undefined)).toEqual([row("dano")]);
+      expect(withWatchlistPictures(undefined, pictured)).toBeUndefined();
     });
   });
   // An unchanged snapshot keeps its identity, so nothing else re-renders the

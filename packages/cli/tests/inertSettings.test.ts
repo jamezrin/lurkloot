@@ -1,3 +1,4 @@
+import { accountsOn, loopStorage } from "./helpers/fakeFarming";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ADAPTER_BACKED_SETTINGS,
@@ -21,6 +22,7 @@ import { createImpersonateTransport } from "../src/transport/impersonate";
 import { fakeCycleTls } from "./helpers/fakeCycleTls";
 import { runLoop } from "../src/runtime/run";
 import type { Logger } from "../src/logger";
+import { settingsDocument } from "./helpers/settings";
 
 // Guards the CLI settings schema (#1090): every key the CLI accepts either does
 // something on the CLI, or is a known gap the runtime warns about and that
@@ -58,10 +60,8 @@ const KNOWN_GAPS: ReadonlyArray<{
 
 // Values that request adapter features and differ from the defaults.
 const WARNING_SAMPLES = {
-  "platform.twitch.watchlistStreakChannels": ["streamer"],
-  "platform.twitch.watchStreakBudgetMinutes": 20,
-  "platform.twitch.watchStreakRetryCooldownMinutes": 60,
-  "platform.twitch.watchStreakMaxRounds": 4,
+  "platform.twitch.watchStreakDefault": "all",
+  "platform.twitch.watchStreakChannels": ["streamer"],
   "platform.kick.alwaysEnterChat": true,
 };
 
@@ -122,6 +122,8 @@ const BACKING: Record<string, Backing> = {
   priorityMode: engine("scheduler campaign order"),
   idleWatchlistFallbackOnly: engine("watch source priority migration input"),
   preferKnownChannels: engine("scheduler channel order"),
+  completedByRewardFilter: engine("app UI Completed list"),
+  keepFinishedCampaigns: engine("state commits' campaign history"),
   offlineRetryLimit: engine("scheduler offline rotation"),
   pollIntervalMinutes: engine("cadence jobs"),
   postClaimHandoff: { feature: "postClaimHandoff", platforms: ["twitch", "kick"] },
@@ -162,6 +164,7 @@ const BACKING: Record<string, Backing> = {
   "platform.twitch.strictCampaignAvailability": {
     adapterOption: "TwitchAdapterOptions.strictCampaignAvailability",
   },
+  "platform.twitch.watchStreakIgnoredChannels": engine("watch streak choice, over the default"),
   "platform.kick.autoClaimChallenges": { feature: "claimChallenges", platforms: ["kick"] },
   "compatibility.twitch.profile": { adapterOption: "resolveCompatibility" },
   "compatibility.twitch.heartbeatTransport": { adapterOption: "resolveCompatibility" },
@@ -218,9 +221,6 @@ function settingsWithSamples(paths: readonly string[]) {
     const values = settings.platform[platform] as unknown as Record<string, unknown>;
     values[field] = value;
   }
-  settings.platform.twitch.watchlistChannels = [
-    ...WARNING_SAMPLES["platform.twitch.watchlistStreakChannels"],
-  ];
   return settings;
 }
 
@@ -386,12 +386,12 @@ describe("CLI run with inert settings on http (#1090)", () => {
       },
     };
     await runLoop({
-      settings,
+      settings: settingsDocument(settings),
       statePath: "/nonexistent/state.json",
-      transport,
+      ...accountsOn(transport, ["twitch", "kick"]),
       logger,
       once: true,
-      stateStore,
+      storage: loopStorage({ state: stateStore }),
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
     expect(openHermes).toHaveBeenCalledTimes(1);

@@ -1,15 +1,19 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { parseStorageBackend, type StorageBackend } from "./runtimeStorage";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, resolve } from "node:path";
 import { parse as parseJsonc, printParseErrorCode, type ParseError } from "jsonc-parser";
 import { resolveCompatibility } from "@lurkloot/core";
 import type { CompatibilityWarning } from "@lurkloot/shared/compatibility";
 import { CURRENT_SETTINGS_SCHEMA_VERSION } from "@lurkloot/shared/settingsSchema";
-import {
-  DEFAULT_CLI_SETTINGS,
-  parseCliSettingsWithDiagnostics,
-  type CliSettings,
-  type CliSettingsDiagnostic,
-} from "./settings";
+import { DEFAULT_CLI_SETTINGS, type CliSettingsDiagnostic } from "./settings";
+import { parseSettingsDocument, type CliSettingsDocument } from "./settingsDocument";
 import { errorMessage } from "@lurkloot/shared/errors";
 
 // "impersonate" is an alias for the default impersonating library (impit);
@@ -19,9 +23,11 @@ export type Transport = (typeof TRANSPORTS)[number];
 
 export interface CliConfig {
   transport: Transport;
+  storage?: StorageBackend;
+  uiPreferences?: "browser" | "server";
   // Absolute, resolved relative to the config file's directory.
   authDir: string;
-  settings: CliSettings;
+  document: CliSettingsDocument;
   configPath: string;
   warnings: string[];
 }
@@ -29,7 +35,14 @@ export interface CliConfig {
 const ENABLED_LOG_LEVELS_WARNING =
   "settings.enabledLogLevels is deprecated and ignored; use --log debug|info|warn|error";
 
-const CONFIG_KEYS = new Set<string>(["transport", "authDir", "settings"]);
+const CONFIG_KEYS = new Set<string>([
+  "transport",
+  "authDir",
+  "settings",
+  "accounts",
+  "storage",
+  "uiPreferences",
+]);
 
 function json(value: unknown): string {
   return JSON.stringify(value);
@@ -50,24 +63,21 @@ export function defaultConfigJsonc(): string {
   // setup; Kick's API can reject plain Node TLS requests.
   "transport": "impersonate",
 
+  // Runtime storage defaults to "json".
+  // "storage": "sqlite",
+  // The web app defaults to "browser". Share UI preferences across clients with:
+  // "uiPreferences": "server",
+
   // Credentials are stored separately in this directory, relative to this file.
   "authDir": "auth",
 
+  // These apply to every account.
   "settings": {
-    // Schema version of this settings block. Leave it alone unless a release
-    // note tells you otherwise; it lets LurkLoot skip replaying old migrations.
+    // Schema version of this file's settings, those of the accounts included.
+    // Leave it alone unless a release note tells you otherwise; it lets LurkLoot
+    // skip replaying old migrations.
     "schemaVersion": ${CURRENT_SETTINGS_SCHEMA_VERSION},
 
-    // Automatically claim completed drops.
-    "autoClaim": ${json(defaults.autoClaim)},
-
-    // ending_soonest | lowest_availability
-    // Ranks every campaign no pin or favourite game already placed.
-    "priorityMode": ${json(defaults.priorityMode)},
-
-    // Prefer an Watchlist or followed channel over a bigger anonymous one
-    // when picking who to farm a campaign on.
-    "preferKnownChannels": ${json(defaults.preferKnownChannels)},
     "offlineRetryLimit": ${json(defaults.offlineRetryLimit)},
     // How often campaign discovery and watch state are refreshed (1-60 minutes).
     "pollIntervalMinutes": ${json(defaults.pollIntervalMinutes)},
@@ -79,10 +89,6 @@ export function defaultConfigJsonc(): string {
     // and falling back to the regular schedule (5-120).
     "postClaimHandoffIntervalSeconds": ${json(defaults.postClaimHandoffIntervalSeconds)},
     "postClaimHandoffMaxSeconds": ${json(defaults.postClaimHandoffMaxSeconds)},
-    // Skip rewards that cannot finish before their earliest valid deadline.
-    "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},
-    // 0 uses exact feasibility; 1-60 adds a safety buffer.
-    "deadlineSafetyMarginMinutes": ${json(defaults.deadlineSafetyMarginMinutes)},
     // Kill switch for the critical-failure detector that flags the extension/CLI
     // as broken and stops farming. Thresholds are fixed constants.
     "criticalFailurePromptEnabled": ${json(defaults.criticalFailurePromptEnabled)},
@@ -108,23 +114,6 @@ export function defaultConfigJsonc(): string {
       "timeZone": ${json(defaults.watchPauseSchedule.timeZone)}
     },
 
-    // Enabling a provider allows requests to its backend. Each optional action is opt-in.
-    "twitchExtensions": {
-      "nopixel": {
-        "enabled": ${json(defaults.twitchExtensions.nopixel.enabled)},
-        "autoOpenPacks": ${json(defaults.twitchExtensions.nopixel.autoOpenPacks)}
-      },
-      "fortnite": {
-        "enabled": ${json(defaults.twitchExtensions.fortnite.enabled)},
-        "allowTakeovers": ${json(defaults.twitchExtensions.fortnite.allowTakeovers)}
-      },
-      // Alienware Arena points for watching its streamers. Needs your Twitch
-      // account linked to Arena and shared with its tracker extension.
-      "alienware": {
-        "enabled": ${json(defaults.twitchExtensions.alienware.enabled)}
-      }
-    },
-
     // Compatibility identifiers are bundled with this LurkLoot release.
     // "auto" is recommended. Raw destinations and hashes cannot be supplied.
     "compatibility": {
@@ -139,104 +128,161 @@ export function defaultConfigJsonc(): string {
         "profile": ${json(defaults.compatibility.kick.profile)},
         "claimLinkHandling": ${json(defaults.compatibility.kick.claimLinkHandling)}
       }
-    },
+    }
+  },
 
-    "platform": {
-      "twitch": {
-        "enabled": ${json(twitch.enabled)},
-        // First eligible source wins. NoPixelV and Alienware Arena also need
-        // enabling under "twitchExtensions" above.
-        "watchSourcePriority": ${json(twitch.watchSourcePriority)},
-        "watchlistChannels": ${json(twitch.watchlistChannels)},
-        // Watchlist channels whose watch streak to maintain. The payout is
-        // seen over Twitch's push connection (Hermes) for any sign-in.
-        // If push stays unavailable, these are ordinary Watchlist rows.
-        "watchlistStreakChannels": ${json(twitch.watchlistStreakChannels ?? [])},
-        "excludedChannels": ${json(twitch.excludedChannels)},
-        // "all" farms every category, "include" farms only the categories
-        // listed below. Neither mode ranks.
-        "categoryMode": ${json(twitch.categoryMode)},
-        // Which rewards to farm, per Queue group. "pinnedKinds" is for pinned
-        // campaigns, "favouriteKinds" for campaigns of a favourite game and
-        // "kinds" for every other campaign: any of "item", "badge", "emote",
-        // and [] farms nothing from that group (farm only pins: empty
-        // "favouriteKinds" and "kinds"). Left out, the two group lists follow
-        // "kinds". "subscriptions": "include" farms subscription rewards too,
-        // "skip" leaves them out, "only" farms just subscription rewards (they
-        // wait on you subscribing to the channel). Only matching rewards (and
-        // what they wait on) are farmed, and a campaign is left once those are
-        // earned. Add "kindOrder", e.g. ["badge", "emote", "item"], to farm
-        // campaigns with a type earlier in the list first, before
-        // priorityMode; pinned campaigns keep their order.
-        "rewardFilter": ${json(twitch.rewardFilter)},
-        // This platform's campaign IDs to farm first, in this order. Everything
-        // else follows the favourite games below, then priorityMode.
-        "campaignPins": ${json(twitch.campaignPins)},
-        // This platform's campaign IDs never to farm.
-        "excludedCampaignIds": ${json(twitch.excludedCampaignIds)},
-        // Campaigns that need an account link: "include" farms them like any
-        // other, "skip" never farms them, "last" farms them only once no linked
-        // campaign can be (a pin or a favourite game still keeps its rank).
-        "unlinkedCampaigns": ${json(twitch.unlinkedCampaigns)},
-        // Used by "include" for eligibility; also seeds partial Twitch live-
-        // channel discovery when the campaign dashboard is unavailable, even
-        // in "all" mode. Add game IDs and names you want the CLI to scan.
-        "categories": ${json(twitch.categories)},
-        // Campaigns of these categories rank above the strategy, in this order,
-        // and below pinned campaigns.
-        "favouriteCategories": ${json(twitch.favouriteCategories)},
-        // Never farmed, in either mode.
-        "blockedCategories": ${json(twitch.blockedCategories)},
-        // Subscription rewards you have subscribed for, as "<campaignId>:<rewardId>".
-        // Lurkloot treats their subscription as made, like the popup's
-        // "Mark as subscribed".
-        "subscribedRewardMarks": ${json(twitch.subscribedRewardMarks ?? [])},
-        // Join each watched channel's chat while farming. It never sends a
-        // message. If Twitch rejects the chat login, it logs once and stops.
-        "alwaysEnterChat": ${json(twitch.alwaysEnterChat ?? false)},
-        // Claim channel-point bonuses while farming this platform.
-        "autoClaimChannelPoints": ${json(twitch.autoClaimChannelPoints)},
-        // Advanced: claim channel-point bonuses from Twitch's live Hermes
-        // notifications on any sign-in. The one-minute check claims bonuses
-        // while the points subscription is unavailable.
-        "channelPointsPushClaim": ${json(twitch.channelPointsPushClaim)},
-        // Advanced: only farm a campaign on channels Twitch's AvailableDrops
-        // query lists it for. Twitch often omits farmable campaigns there, so
-        // enabling this can leave drops unfarmed.
-        "strictCampaignAvailability": ${json(twitch.strictCampaignAvailability)}
-      },
-      "kick": {
-        "enabled": ${json(kick.enabled)},
-        "watchSourcePriority": ${json(kick.watchSourcePriority)},
-        "watchlistChannels": ${json(kick.watchlistChannels)},
-        "excludedChannels": ${json(kick.excludedChannels)},
-        // "all" farms every category, "include" farms only the categories
-        // listed below. Neither mode ranks.
-        "categoryMode": ${json(kick.categoryMode)},
-        // Like Twitch's rewardFilter. Kick rewards are all "item" kind.
-        "rewardFilter": ${json(kick.rewardFilter)},
-        // Like Twitch's campaignPins and excludedCampaignIds, for Kick campaigns.
-        "campaignPins": ${json(kick.campaignPins)},
-        "excludedCampaignIds": ${json(kick.excludedCampaignIds)},
-        // Like Twitch's unlinkedCampaigns: "include", "skip" or "last" (Kick
-        // credits watch time before linking).
-        "unlinkedCampaigns": ${json(kick.unlinkedCampaigns)},
-        // Used by "include". Order has no scheduling effect.
-        "categories": ${json(kick.categories)},
-        // Campaigns of these categories rank above the strategy, in this order,
-        // and below pinned campaigns.
-        "favouriteCategories": ${json(kick.favouriteCategories)},
-        // Never farmed, in either mode.
-        "blockedCategories": ${json(kick.blockedCategories)},
-        // Subscription rewards you have subscribed for, as "<campaignId>:<rewardId>".
-        // Lurkloot treats their subscription as made, like the popup's
-        // "Mark as subscribed".
-        "subscribedRewardMarks": ${json(kick.subscribedRewardMarks ?? [])},
-        // Join each watched channel's chat (impersonate, impit and cycletls transports).
-        "alwaysEnterChat": ${json(kick.alwaysEnterChat ?? false)},
-        // Claim Kick's daily gamification challenges automatically.
-        "autoClaimChallenges": ${json(kick.autoClaimChallenges)}
+  // The settings of each account. An entry is named after the account's id, as
+  // "lurkloot auth status" prints it: "twitch" or "kick" for the first one on
+  // a platform, then "twitch-2" and so on. A setting left out has its default,
+  // and an account without an entry has all of them.
+  "accounts": {
+    "twitch": {
+      // Whether to farm this account.
+      "enabled": ${json(twitch.enabled)},
+
+      // Automatically claim completed drops.
+      "autoClaim": ${json(defaults.autoClaim)},
+
+      // ending_soonest | lowest_availability
+      // Ranks every campaign no pin or favourite game already placed.
+      "priorityMode": ${json(defaults.priorityMode)},
+
+      // Prefer a Watchlist or followed channel over a bigger anonymous one
+      // when picking who to farm a campaign on.
+      "preferKnownChannels": ${json(defaults.preferKnownChannels)},
+      // The app's Completed list: also list a campaign once every reward the
+      // Rewards to farm choices cover is claimed. Display only.
+      "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
+      // Keep up to 100 finished campaigns in Completed after the platform
+      // stops listing them. false deletes the kept ones.
+      "keepFinishedCampaigns": ${json(defaults.keepFinishedCampaigns)},
+      // Skip rewards that cannot finish before their earliest valid deadline.
+      "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},
+      // 0 uses exact feasibility; 1-60 adds a safety buffer.
+      "deadlineSafetyMarginMinutes": ${json(defaults.deadlineSafetyMarginMinutes)},
+
+      // First eligible source wins. NoPixelV and Alienware Arena also need
+      // enabling under "twitchExtensions" below.
+      "watchSourcePriority": ${json(twitch.watchSourcePriority)},
+      "watchlistChannels": ${json(twitch.watchlistChannels)},
+      // Keeps Twitch watch streaks in the background while Drops go on.
+      // "picked" keeps only "watchStreakChannels", "watchlist" every Watchlist
+      // channel and "all" every streak on the account. The two lists win over
+      // it: one turns a channel on, the other turns it off.
+      "watchStreakDefault": ${json(twitch.watchStreakDefault)},
+      "watchStreakChannels": ${json(twitch.watchStreakChannels)},
+      "watchStreakIgnoredChannels": ${json(twitch.watchStreakIgnoredChannels)},
+      "excludedChannels": ${json(twitch.excludedChannels)},
+      // "all" farms every category, "include" farms only the categories
+      // listed below. Neither mode ranks.
+      "categoryMode": ${json(twitch.categoryMode)},
+      // Which rewards to farm, per Queue group. "pinnedKinds" is for pinned
+      // campaigns, "favouriteKinds" for campaigns of a favourite game and
+      // "kinds" for every other campaign: any of "item", "badge", "emote",
+      // and [] farms nothing from that group (farm only pins: empty
+      // "favouriteKinds" and "kinds"). Left out, the two group lists follow
+      // "kinds". "subscriptions": "include" farms subscription rewards too,
+      // "skip" leaves them out, "only" farms just subscription rewards (they
+      // wait on you subscribing to the channel). Only matching rewards (and
+      // what they wait on) are farmed, and a campaign is left once those are
+      // earned. Add "kindOrder", e.g. ["badge", "emote", "item"], to farm
+      // campaigns with a type earlier in the list first, before
+      // priorityMode; pinned campaigns keep their order.
+      "rewardFilter": ${json(twitch.rewardFilter)},
+      // This platform's campaign IDs to farm first, in this order. Everything
+      // else follows the favourite games below, then priorityMode.
+      "campaignPins": ${json(twitch.campaignPins)},
+      // This platform's campaign IDs never to farm.
+      "excludedCampaignIds": ${json(twitch.excludedCampaignIds)},
+      // Campaigns that need an account link: "include" farms them like any
+      // other, "skip" never farms them, "last" farms them only once no linked
+      // campaign can be (a pin or a favourite game still keeps its rank).
+      "unlinkedCampaigns": ${json(twitch.unlinkedCampaigns)},
+      // Used by "include" for eligibility; also seeds partial Twitch live-
+      // channel discovery when the campaign dashboard is unavailable, even
+      // in "all" mode. Add game IDs and names you want the CLI to scan.
+      "categories": ${json(twitch.categories)},
+      // Campaigns of these categories rank above the strategy, in this order,
+      // and below pinned campaigns.
+      "favouriteCategories": ${json(twitch.favouriteCategories)},
+      // Never farmed, in either mode.
+      "blockedCategories": ${json(twitch.blockedCategories)},
+      // Subscription rewards you have subscribed for, as "<campaignId>:<rewardId>".
+      // Lurkloot treats their subscription as made, like the popup's
+      // "Mark as subscribed".
+      "subscribedRewardMarks": ${json(twitch.subscribedRewardMarks ?? [])},
+      // Join each watched channel's chat while farming. It never sends a
+      // message. If Twitch rejects the chat login, it logs once and stops.
+      "alwaysEnterChat": ${json(twitch.alwaysEnterChat ?? false)},
+      // Claim channel-point bonuses while farming this platform.
+      "autoClaimChannelPoints": ${json(twitch.autoClaimChannelPoints)},
+      // Advanced: claim channel-point bonuses from Twitch's live Hermes
+      // notifications on any sign-in. The one-minute check claims bonuses
+      // while the points subscription is unavailable.
+      "channelPointsPushClaim": ${json(twitch.channelPointsPushClaim)},
+      // Advanced: only farm a campaign on channels Twitch's AvailableDrops
+      // query lists it for. Twitch often omits farmable campaigns there, so
+      // enabling this can leave drops unfarmed.
+      "strictCampaignAvailability": ${json(twitch.strictCampaignAvailability)},
+
+      // Enabling a provider allows requests to its backend. Each optional action is opt-in.
+      "twitchExtensions": {
+        "nopixel": {
+          "enabled": ${json(defaults.twitchExtensions.nopixel.enabled)},
+          "autoOpenPacks": ${json(defaults.twitchExtensions.nopixel.autoOpenPacks)}
+        },
+        "fortnite": {
+          "enabled": ${json(defaults.twitchExtensions.fortnite.enabled)},
+          "allowTakeovers": ${json(defaults.twitchExtensions.fortnite.allowTakeovers)}
+        },
+        // Alienware Arena points for watching its streamers. Needs your Twitch
+        // account linked to Arena and shared with its tracker extension.
+        "alienware": {
+          "enabled": ${json(defaults.twitchExtensions.alienware.enabled)}
+        }
       }
+    },
+    "kick": {
+      "enabled": ${json(kick.enabled)},
+
+      // Like Twitch's settings of the same names.
+      "autoClaim": ${json(defaults.autoClaim)},
+      "priorityMode": ${json(defaults.priorityMode)},
+      "preferKnownChannels": ${json(defaults.preferKnownChannels)},
+      "completedByRewardFilter": ${json(defaults.completedByRewardFilter)},
+      "keepFinishedCampaigns": ${json(defaults.keepFinishedCampaigns)},
+      "skipUnfinishableRewards": ${json(defaults.skipUnfinishableRewards)},
+      "deadlineSafetyMarginMinutes": ${json(defaults.deadlineSafetyMarginMinutes)},
+
+      "watchSourcePriority": ${json(kick.watchSourcePriority)},
+      "watchlistChannels": ${json(kick.watchlistChannels)},
+      "excludedChannels": ${json(kick.excludedChannels)},
+      // "all" farms every category, "include" farms only the categories
+      // listed below. Neither mode ranks.
+      "categoryMode": ${json(kick.categoryMode)},
+      // Like Twitch's rewardFilter. Kick rewards are all "item" kind.
+      "rewardFilter": ${json(kick.rewardFilter)},
+      // Like Twitch's campaignPins and excludedCampaignIds, for Kick campaigns.
+      "campaignPins": ${json(kick.campaignPins)},
+      "excludedCampaignIds": ${json(kick.excludedCampaignIds)},
+      // Like Twitch's unlinkedCampaigns: "include", "skip" or "last" (Kick
+      // credits watch time before linking).
+      "unlinkedCampaigns": ${json(kick.unlinkedCampaigns)},
+      // Used by "include". Order has no scheduling effect.
+      "categories": ${json(kick.categories)},
+      // Campaigns of these categories rank above the strategy, in this order,
+      // and below pinned campaigns.
+      "favouriteCategories": ${json(kick.favouriteCategories)},
+      // Never farmed, in either mode.
+      "blockedCategories": ${json(kick.blockedCategories)},
+      // Subscription rewards you have subscribed for, as "<campaignId>:<rewardId>".
+      // Lurkloot treats their subscription as made, like the popup's
+      // "Mark as subscribed".
+      "subscribedRewardMarks": ${json(kick.subscribedRewardMarks ?? [])},
+      // Join each watched channel's chat (impersonate, impit and cycletls transports).
+      "alwaysEnterChat": ${json(kick.alwaysEnterChat ?? false)},
+      // Claim Kick's daily gamification challenges automatically.
+      "autoClaimChallenges": ${json(kick.autoClaimChallenges)}
     }
   }
 }
@@ -244,16 +290,23 @@ export function defaultConfigJsonc(): string {
 }
 
 // Builds a validated config from already-parsed JSON. `transport` and `authDir`
-// are CLI-specific; `settings` is the CLI's own settings schema (see settings.ts)
-// — decoupled from the extension's ExtensionSettings and strict about unknown or
-// extension-only keys. Twitch and Kick credentials never live here (see
-// authStore); the only secrets it may hold are the optional notification
-// channels' (settings.notifications).
+// are CLI-specific; `settings` and `accounts` follow the CLI's own settings
+// schema (see settings.ts and settingsDocument.ts) — decoupled from the
+// extension's ExtensionSettings and strict about unknown or extension-only keys.
+// Twitch and Kick credentials never live here (see accountRegistry); the only
+// secrets it may hold are the optional notification channels'
+// (settings.notifications).
 export function parseConfig(raw: unknown, configPath: string): CliConfig {
   if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("Config must be a JSON object");
   }
   const data = raw as Record<string, unknown>;
+  if (
+    data.uiPreferences !== undefined
+    && data.uiPreferences !== "browser"
+    && data.uiPreferences !== "server"
+  )
+    throw new Error('uiPreferences must be "browser" or "server"');
   const unknown = Object.keys(data).filter((key) => !CONFIG_KEYS.has(key));
   if (unknown.length > 0) {
     throw new Error(
@@ -273,14 +326,13 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
     && Object.hasOwn(rawSettings, "enabledLogLevels")
       ? [ENABLED_LOG_LEVELS_WARNING]
       : [];
-  const parsed = parseCliSettingsWithDiagnostics(data.settings);
-  const settings = parsed.settings;
-  warnings.push(...parsed.diagnostics.map(formatMigrationWarning));
-  const webWarnings = resolveCompatibility(settings.compatibility, {
+  const { document, diagnostics } = parseSettingsDocument(data);
+  warnings.push(...diagnostics.map(formatSettingsDiagnostic));
+  const webWarnings = resolveCompatibility(document.shared.compatibility, {
     host: "cli",
     twitchIdentity: "web",
   }).warnings;
-  const androidWarnings = resolveCompatibility(settings.compatibility, {
+  const androidWarnings = resolveCompatibility(document.shared.compatibility, {
     host: "cli",
     twitchIdentity: "android",
   }).warnings;
@@ -300,8 +352,10 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
   );
   return {
     transport: transport as Transport,
+    ...(data.uiPreferences !== undefined ? { uiPreferences: data.uiPreferences } : {}),
+    ...(data.storage !== undefined ? { storage: parseStorageBackend(data.storage) } : {}),
     authDir,
-    settings,
+    document,
     configPath,
     warnings,
   };
@@ -310,21 +364,10 @@ export function parseConfig(raw: unknown, configPath: string): CliConfig {
 // Warnings name the complete deprecated path and its replacement so the user
 // can find and fix the exact line. `run` never rewrites the CLI config file, so
 // these repeat on every startup until the file is edited (or until a settings
-// save through `serve` rewrites the block in its current form). A
-// diagnostic without a single replacement path — a value moved onto both
-// platforms, or one that changed what it switches — says what happened in its
-// message, so print that rather than calling the value ignored: most of them
-// are still applied.
-function formatMigrationWarning(diagnostic: CliSettingsDiagnostic): string {
-  if (diagnostic.code === "limit_exceeded")
-    return `settings.${diagnostic.path}: ${diagnostic.message}`;
-  if (!diagnostic.replacement) {
-    return diagnostic.message.startsWith(diagnostic.path)
-      ? `settings.${diagnostic.message}`
-      : `settings.${diagnostic.path}: ${diagnostic.message}`;
-  }
-  const verb = diagnostic.code === "moved_property" ? "moved to" : "is deprecated; use";
-  return `settings.${diagnostic.path} ${verb} settings.${diagnostic.replacement}`;
+// save through `serve` rewrites the block in its current form). Most messages
+// start with the path and say what happened to the value; the rest need it.
+export function formatSettingsDiagnostic({ path, message }: CliSettingsDiagnostic): string {
+  return message.startsWith(path) ? message : `${path}: ${message}`;
 }
 
 function formatCompatibilityWarning(warning: CompatibilityWarning): string {
@@ -399,32 +442,18 @@ function isErrno(error: unknown, code: string): error is NodeJS.ErrnoException {
   return error instanceof Error && "code" in error && error.code === code;
 }
 
-// Overwrites the config's `settings` block in place, keeping `transport` and
-// `authDir` untouched. Used only by `config import`, an explicit command the
-// user runs. The other writer is the serve settings store (settingsStore.ts),
-// which edits the file atomically and keeps its comments; `run` never writes it. The commented JSONC template is not preserved — the file becomes
-// plain JSON after the first import — which is why the CLI logs where it wrote.
-export function saveConfigSettings(config: CliConfig, settings: CliSettings): void {
-  writeFileSync(
-    config.configPath,
-    `${JSON.stringify(
-      {
-        transport: config.transport,
-        authDir: relative(dirname(config.configPath), config.authDir) || ".",
-        settings,
-      },
-      null,
-      2,
-    )}\n`,
-    "utf8",
-  );
-}
-
 // `config export --out` must never resolve to the active config file: the
-// export envelope carries only `settings`, not `transport`/`authDir`, so
-// writing it over config.json would silently drop both on the next load.
+// export file carries only `settings`, not `transport`/`authDir`, so
+// writing it over config.json would silently drop both on the next load. Links
+// to it count too.
 export function assertExportOutputPath(outputPath: string, config: CliConfig): void {
-  if (outputPath === config.configPath) {
+  const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
+  const [output, active] = [outputPath, config.configPath].map((path) =>
+    statSync(path, { bigint: true, throwIfNoEntry: false }),
+  );
+  // A hard link is the same file under a path of its own.
+  const sameFile = output && active && output.dev === active.dev && output.ino === active.ino;
+  if (sameFile || real(outputPath) === real(config.configPath)) {
     throw new Error(
       `--out must not be the active config file (${config.configPath}); the export envelope does not carry "transport"/"authDir" and would corrupt it`,
     );

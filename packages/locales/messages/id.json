@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Tidak ada pengaturan yang cocok dengan “$1”."
   },
+  "settingsScopeAll": {
+    "message": "Semua akun"
+  },
+  "settingsScopeLabel": {
+    "message": "Pengaturan untuk"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Hanya untuk $1 di $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Hanya untuk akun $1 Anda."
+  },
+  "settingsScopeAllHint": {
+    "message": "Untuk setiap akun."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Tindakan lanjutan"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "Menonton dijeda. Aktifkan untuk melanjutkan farming drop."
   },
+  "platformSwitchTitle": {
+    "message": "Tampilkan pengalih Twitch dan Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Pertahankan juga pengalih antara Twitch dan Kick di bagian atas bilah sisi, selain di menu akun."
+  },
   "hideTipsTitle": {
     "message": "Sembunyikan tips"
   },
@@ -327,10 +348,10 @@
     "message": "Mode tanpa tab memakai lebih sedikit sumber daya dan beralih ke tab bisu jika diperlukan."
   },
   "tipCli": {
-    "message": "Lebih suka tanpa ekstensi? Lurkloot juga tersedia sebagai CLI berbasis Docker."
+    "message": "Lebih suka tanpa ekstensi? Lurkloot juga tersedia sebagai aplikasi desktop dan CLI untuk server."
   },
   "tipCliAction": {
-    "message": "Baca panduan CLI"
+    "message": "Bandingkan opsinya"
   },
   "tipFeedback": {
     "message": "Menemukan bug atau punya ide?"
@@ -420,7 +441,7 @@
     "message": "Ekstensi Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan masing-masing untuk memfarm hadiah itu juga."
+    "message": "Beberapa game membagikan hadiah lewat Ekstensi Twitch, seperti NoPixel. Aktifkan penyedia di Pengaturan → Ekstensi Twitch. Hanya yang kamu aktifkan yang tetap ada di bilah sisi."
   },
   "tourKickProgressTitle": {
     "message": "Level Kick Anda"
@@ -608,6 +629,12 @@
   "watchToGo": {
     "message": "$1 lagi untuk ditonton"
   },
+  "estimatedCompletion": {
+    "message": "Est. selesai $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Saat sisa waktu tonton habis jika menonton terus tanpa jeda. Diperbarui setiap kali sisa waktu tonton berubah."
+  },
   "left": {
     "message": "Tersisa"
   },
@@ -782,6 +809,18 @@
   "preferKnownChannelsDescription": {
     "message": "Saat drop tersedia di beberapa saluran, pilih yang Anda ikuti atau ada di daftar pantau, bukan yang asing."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Selesaikan kampanye berdasarkan Hadiah untuk di-farm"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Menampilkan kampanye di Selesai begitu Anda memiliki semua hadiah yang termasuk dalam pilihan Hadiah untuk di-farm Anda, meskipun kampanye memiliki hadiah lain yang tidak Anda farm. Farming tidak terpengaruh."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "Simpan kampanye yang selesai"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Untuk Twitch dan Kick masing-masing, menyimpan 100 kampanye terakhir di Selesai setelah platform tersebut berhenti mencantumkannya, meskipun Anda hanya mendapatkan sebagian hadiahnya. Mematikan opsi ini menghapus salinan yang disimpan di perangkat ini."
+  },
   "farmingTabsDescription": {
     "message": "Kontrol farming lewat tab video. Kontrol per tab dinonaktifkan saat mode hemat tanpa tab aktif."
   },
@@ -864,10 +903,10 @@
     "message": "Lanjutan & kompatibilitas"
   },
   "twitchSectionDescription": {
-    "message": "Prioritas sumber tonton, channel points, kategori, saluran dikecualikan, dan kompatibilitas Twitch."
+    "message": "Prioritas sumber tonton, channel points, kategori, saluran yang diblokir, dan kompatibilitas Twitch."
   },
   "kickSectionDescription": {
-    "message": "Prioritas sumber tonton, tantangan harian, kategori, saluran dikecualikan, dan kompatibilitas Kick."
+    "message": "Prioritas sumber tonton, tantangan harian, kategori, saluran yang diblokir, dan kompatibilitas Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Ketersediaan kampanye, plus transport heartbeat dan inventaris yang dipakai Lurkloot. Ubah hanya jika Twitch berhenti bekerja."
@@ -1034,27 +1073,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Hanya farm kampanye di saluran yang Twitch cantumkan. Twitch sering mengabaikan kampanye yang bisa di-farm, sehingga drop bisa tertinggal."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Batas waktu streak menonton"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Berapa lama baris streak ditonton sebelum LurkLoot lanjut, jika Twitch belum mengonfirmasi streak."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Jeda coba ulang streak menonton"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Berapa lama baris streak menunggu sebelum mencoba lagi setelah videonya gagal diputar."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Percobaan streak menonton"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Berapa kali baris streak dicoba saat videonya gagal diputar, sebelum ditampilkan sebagai Gagal ditonton."
-  },
-  "roundsSuffix": {
-    "message": "percobaan"
-  },
   "autoClaimChallengesTitle": {
     "message": "Klaim tantangan harian otomatis"
   },
@@ -1062,16 +1080,16 @@
     "message": "Klaim hadiah tantangan harian Kick setelah target waktu tonton tercapai."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Saluran dikecualikan"
+    "message": "Saluran yang diblokir"
   },
   "excludedChannelsTitle": {
-    "message": "Saluran drop dikecualikan"
+    "message": "Saluran yang diblokir"
   },
   "excludedChannelsDescription": {
-    "message": "Farming kampanye akan melewati streamer ini."
+    "message": "Lurkloot tidak pernah menonton saluran ini, baik untuk drop maupun hal lain, sehingga saluran ini tidak mendapat penayangan dari Anda. Streaming yang Anda buka sendiri tetap diputar."
   },
   "excludedChannelsEmpty": {
-    "message": "Tidak ada saluran drop yang dikecualikan."
+    "message": "Tidak ada saluran yang diblokir."
   },
   "settingsGroupCategories": {
     "message": "Kategori"
@@ -1541,6 +1559,18 @@
   "factoryResetRetry": {
     "message": "Coba reset lagi"
   },
+  "settingsResetTitle": {
+    "message": "Setel ulang pengaturan"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Mengembalikan semua pengaturan $1 ke default, termasuk Daftar pantau, daftar game, serta kampanye yang disematkan dan dikecualikan. Farming tetap aktif atau nonaktif seperti sekarang."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Mengembalikan pengaturan bersama untuk semua akun ke default, termasuk saluran notifikasi. Pengaturan milik setiap akun tetap dipertahankan."
+  },
+  "settingsResetFailed": {
+    "message": "Pengaturan tidak dapat disetel ulang. Coba lagi."
+  },
   "diagnosticLoggingTitle": {
     "message": "Sertakan log diagnostik"
   },
@@ -1734,7 +1764,7 @@
     "message": "kampanye tidak lagi memenuhi syarat"
   },
   "activityReasonChannelExcluded": {
-    "message": "saluran dikecualikan"
+    "message": "saluran diblokir"
   },
   "activityReasonChannelOffline": {
     "message": "saluran offline"
@@ -2141,9 +2171,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Streak menonton"
-  },
   "gamesStarHint": {
     "message": "★ menaikkan game di atas strategi"
   },
@@ -2369,29 +2396,56 @@
   "watchlistOrderHint": {
     "message": "saluran live pertama yang ditonton"
   },
-  "watchlistStreakHint": {
-    "message": "Baris streak ditonton di posisi Streak menonton dalam urutan tonton, masing-masing sampai Twitch mengonfirmasi streak atau $1 menit berlalu."
+  "blockedChannel": {
+    "message": "Diblokir"
+  },
+  "blockedChannelHint": {
+    "message": "Ada di saluran yang diblokir Anda, sehingga Lurkloot tidak pernah menontonnya."
   },
   "watchlistStreakToggle": {
-    "message": "Pertahankan streak menonton di $1"
+    "message": "Pertahankan streak tonton di $1"
   },
-  "watchStreakPending": {
-    "message": "Streak menunggu"
+  "watchStreakDefaultTitle": {
+    "message": "Pertahankan streak"
   },
-  "watchStreakWatching": {
-    "message": "Mempertahankan streak"
+  "watchStreakDefaultPicked": {
+    "message": "Channel yang saya pilih"
   },
-  "watchStreakCredited": {
-    "message": "Streak dikonfirmasi"
+  "watchStreakDefaultWatchlist": {
+    "message": "Channel daftar pantau"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Semua channel"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Ikon api mana yang aktif sejak awal. Channel yang kamu ubah sendiri tetap sesuai pengaturanmu."
+  },
+  "watchStreakKeeping": {
+    "message": "Sedang dijaga"
+  },
+  "watchStreakDue": {
+    "message": "Belum dihitung"
+  },
+  "watchStreakCounted": {
+    "message": "Dihitung"
+  },
+  "watchStreakOffline": {
+    "message": "Offline"
+  },
+  "watchStreakNew": {
+    "message": "Belum ada streak"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Daftar streak Twitch tidak bisa dibaca sekarang, jadi streak dijeda."
+  },
+  "watchStreaksHint": {
+    "message": "Streak tetap berjalan di latar belakang. Drops-mu tetap di-farm."
+  },
+  "watchStreaksEmpty": {
+    "message": "Kamu belum punya streak. Tambahkan channel untuk memulai satu."
   },
   "watchStreakNotConfirmed": {
     "message": "Belum dikonfirmasi"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "Gagal ditonton"
-  },
-  "watchStreakUnavailable": {
-    "message": "Streak tidak tersedia"
   },
   "watchlistTabChannels": {
     "message": "Kanal"
@@ -2399,20 +2453,32 @@
   "watchlistTabStreaks": {
     "message": "Streak menonton"
   },
-  "watchStreaksNone": {
-    "message": "Belum ada kanal yang mempertahankan streak. Pilih salah satu di bawah."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Streak disimpan pada kanal Daftar pantau. Tambahkan kanal dulu."
-  },
   "watchStreaksAddChannels": {
     "message": "Tambah kanal"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Pertahankan streak di"
+  "watchStreaksFollowedOnly": {
+    "message": "Hanya saluran yang diikuti"
+  },
+  "watchStreaksSort": {
+    "message": "Urutkan streak"
+  },
+  "watchStreaksSortDue": {
+    "message": "Dahulukan yang belum dihitung"
+  },
+  "watchStreaksSortCount": {
+    "message": "Streak tertinggi"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "Kamu tidak mengikuti satu pun saluran ini."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot tidak dapat mengetahui apakah kamu mengikuti beberapa saluran ini, sehingga saluran tersebut disembunyikan. Nonaktifkan «Hanya saluran yang diikuti» untuk melihatnya."
+  },
+  "watchStreakCount": {
+    "message": "Streak Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Rangkaian tonton"
+    "message": "Pelacak rangkaian tonton"
   },
   "watchStreakHistoryWindow": {
     "message": "12 minggu terakhir"
@@ -2428,6 +2494,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Kanal · $1 hari"
+  },
+  "watchStreakHistorySort": {
+    "message": "Urutkan kanal"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Streak tertinggi"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 terkonfirmasi"
@@ -2448,7 +2523,7 @@
     "message": "Rangkaian terakhir tidak terkonfirmasi. Sebelumnya $1 terkonfirmasi berturut-turut"
   },
   "watchStreakHistoryNote": {
-    "message": "Yang dikonfirmasi Lurkloot, bukan hitungan rangkaian milik Twitch."
+    "message": "Kalender ini menampilkan yang dikonfirmasi Lurkloot. Angka di atas milik Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Akan terisi seiring Lurkloot menjaga rangkaianmu."
@@ -2573,29 +2648,98 @@
   "windowAccountManage": {
     "message": "Kelola akun"
   },
+  "accountFarming": {
+    "message": "Sedang farm"
+  },
+  "accountNothingToFarm": {
+    "message": "Tidak ada yang di-farm"
+  },
+  "accountSignInAgain": {
+    "message": "Masuk lagi"
+  },
+  "accountRepeats": {
+    "message": "Pengguna sama dengan $1"
+  },
+  "accountAddFirst": {
+    "message": "Tambahkan akun"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch atau Kick"
+  },
+  "accountAdd": {
+    "message": "Tambah akun"
+  },
+  "accountAddSettings": {
+    "message": "Pengaturan"
+  },
+  "accountAddDefaults": {
+    "message": "Mulai dengan pengaturan default"
+  },
+  "accountAddCopy": {
+    "message": "Salin dari $1"
+  },
+  "accountAddWarning": {
+    "message": "Anda sudah punya akun $1 di sini. $1 bisa melihat bahwa akun-akun Anda farm dari koneksi yang sama, dan bisa bertindak terhadap akun-akun itu. Lurkloot tidak melakukan apa pun untuk menyembunyikannya."
+  },
+  "accountAlreadyHere": {
+    "message": "$1 sudah ada di sini."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Untuk menambahkan akun lain, masuk dari jendela peramban pribadi."
+  },
+  "accountAdded": {
+    "message": "$1 telah ditambahkan."
+  },
+  "accountNeedsYou": {
+    "message": "Akun lain membutuhkan Anda"
+  },
+  "accountsPauseAll": {
+    "message": "Jeda semua"
+  },
+  "accountsResumeAll": {
+    "message": "Lanjutkan semua"
+  },
+  "accountsSomeFailed": {
+    "message": "Tidak dapat mengubah: $1. Coba lagi."
+  },
+  "accountViewDrops": {
+    "message": "Lihat drop"
+  },
+  "accountSettingsAction": {
+    "message": "Pengaturan akun"
+  },
+  "accountRemove": {
+    "message": "Hapus"
+  },
+  "accountRemoveConfirm": {
+    "message": "Akun $1 akan dihapus dari Lurkloot beserta info masuk, pengaturan, dan riwayat farm-nya. Ini tidak bisa dibatalkan."
+  },
+  "accountRemoveIncomplete": {
+    "message": "Akun $1 telah dihapus dan keluar dari Lurkloot, tetapi sebagian datanya tidak bisa dihapus. Log Lurkloot menunjukkan apa yang tersisa."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 tidak lagi menerima masuk ini, jadi akun ini berhenti farm. Pengaturan dan riwayatnya tetap disimpan."
+  },
+  "accountRepeatsDetail": {
+    "message": "Ini pengguna yang sama dengan $1, jadi akun ini tidak akan farm. Anda bisa menghapusnya."
+  },
+  "accountOtherUser": {
+    "message": "Anda masuk sebagai $1, bukan akun ini. Tidak ada yang diubah."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Anda masuk sebagai orang lain, bukan sebagai akun ini. Tidak ada yang diubah."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot tidak dapat memeriksa siapa yang masuk, jadi tidak ada yang diubah. Coba lagi."
+  },
   "appAccountsIntro": {
     "message": "Masukkan Lurkloot ke Twitch dan Kick. Sesi masuk Anda disimpan di penyimpanan pribadi Lurkloot di mesin tempat ia berjalan. Halaman ini tidak pernah menampilkan atau menyimpan token."
-  },
-  "appAccountSignedIn": {
-    "message": "Sudah masuk"
-  },
-  "appAccountChecking": {
-    "message": "Memeriksa…"
   },
   "appAccountSignedOut": {
     "message": "Belum masuk"
   },
-  "appAccountRejected": {
-    "message": "Masuk tidak lagi valid"
-  },
   "appAccountUnavailable": {
     "message": "Tidak bisa diperiksa sekarang"
-  },
-  "appAccountSourceStored": {
-    "message": "Disimpan oleh Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Dari variabel lingkungan"
   },
   "appAccountEnvironmentNote": {
     "message": "Variabel lingkungan SA_* masih menyediakan masuk ini, jadi Lurkloot terus memakainya apa pun yang Anda masuk atau keluarkan di sini. Hapus variabel itu dan mulai ulang Lurkloot untuk memakai masuk dari halaman ini."
@@ -2690,6 +2834,18 @@
   "appKickDeviceLoginScan": {
     "message": "Pindai ini dengan kamera ponsel Anda. Tautan akan terbuka di aplikasi Kick, bukan di peramban komputer."
   },
+  "appImportCredentialsTitle": {
+    "message": "Impor dari ekstensi"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Memakai sesi masuk dari browser tempat Anda memasang ekstensi Lurkloot. Di sana, buka Pengaturan dan pilih Ekspor kredensial, lalu pilih file itu di sini."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Pilih file"
+  },
+  "appImportCredentialsDone": {
+    "message": "Berhasil diimpor. Hapus file saat sudah tidak diperlukan: siapa pun yang memilikinya bisa memakai akun Anda."
+  },
   "appDeviceLoginCode": {
     "message": "Kode"
   },
@@ -2716,6 +2872,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch menolak masuk ini. Mulai lagi dari halaman masuk."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Ini bukan file kredensial dari ekstensi Lurkloot, atau tidak ada sesi masuk di dalamnya."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "File tidak memiliki sesi masuk $1. Masuk ke $1 di browser itu, lalu ekspor lagi."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "Sesi masuk Twitch dalam file tidak lengkap. Ekspor lagi, dan izinkan akses ke situs yang ditanyakan browser Anda."
   },
   "appErrorUpstreamUnavailable": {
     "message": "Tidak dapat menjangkau Twitch atau Kick. Coba lagi sebentar lagi."
@@ -2788,6 +2953,126 @@
   },
   "appTokenSubmit": {
     "message": "Lanjutkan"
+  },
+  "appSignInTitle": {
+    "message": "Masuk ke Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Masukkan kata sandi untuk Lurkloot ini. Browser ini tetap masuk sampai Anda keluar."
+  },
+  "appPasswordLabel": {
+    "message": "Kata sandi"
+  },
+  "appSignInSubmit": {
+    "message": "Masuk"
+  },
+  "appSignInWrongPassword": {
+    "message": "Kata sandi itu salah."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Terlalu banyak kata sandi salah. Coba lagi dalam $1 detik."
+  },
+  "appSignInUseToken": {
+    "message": "Gunakan token akses saja"
+  },
+  "appSignInUsePassword": {
+    "message": "Masuk dengan kata sandi"
+  },
+  "appSetupTitle": {
+    "message": "Buat kata sandi"
+  },
+  "appSetupBody": {
+    "message": "Tempel token akses sekali saja (LURKLOOT_SERVE_TOKEN di .env) lalu pilih kata sandi. Setelah itu, halaman ini meminta kata sandi, dan browser ini tetap masuk."
+  },
+  "appNewPasswordLabel": {
+    "message": "Kata sandi baru"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Ulangi kata sandi"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Kata sandi saat ini"
+  },
+  "appPasswordLength": {
+    "message": "Gunakan $1 sampai $2 karakter."
+  },
+  "appPasswordMismatch": {
+    "message": "Kedua kata sandi tidak sama."
+  },
+  "appSetupSubmit": {
+    "message": "Buat kata sandi"
+  },
+  "appWebSignInTitle": {
+    "message": "Masuk untuk halaman ini"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Ubah kata sandi"
+  },
+  "appPasswordChanged": {
+    "message": "Kata sandi diubah. Semua browser lain sudah keluar."
+  },
+  "appPasswordCreated": {
+    "message": "Kata sandi dibuat. Mulai sekarang, masuk dengan kata sandi ini."
+  },
+  "appWebSignOut": {
+    "message": "Keluar"
+  },
+  "appChooseTitle": {
+    "message": "Bagaimana cara masuk?"
+  },
+  "appChooseBody": {
+    "message": "Pilih sekali untuk Lurkloot ini. Pilihan ini dapat diubah nanti di Pengaturan."
+  },
+  "appChoosePassword": {
+    "message": "Buat kata sandi untuk masuk"
+  },
+  "appChoosePasswordHint": {
+    "message": "Tempel token akses sekali, lalu masuk dengan kata sandi. Setiap browser tetap masuk sampai keluar."
+  },
+  "appChooseToken": {
+    "message": "Gunakan token akses untuk masuk"
+  },
+  "appChooseTokenHint": {
+    "message": "Tempel token akses di setiap tab baru, seperti sebelumnya."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Cara browser masuk ke halaman ini. Token akses, yaitu LURKLOOT_SERVE_TOKEN di .env, selalu berfungsi juga."
+  },
+  "appSignInMethodTitle": {
+    "message": "Metode masuk"
+  },
+  "appSignInMethodDescription": {
+    "message": "Dengan kata sandi, setiap browser masuk sekali dan tetap masuk. Dengan token akses, setiap tab baru akan memintanya."
+  },
+  "appSignInMethodPassword": {
+    "message": "Kata sandi"
+  },
+  "appSignInMethodToken": {
+    "message": "Token akses"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Pilih kata sandi. Browser ini tetap masuk, dan browser lain masuk dengan kata sandi itu sekali."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Ini menghapus kata sandi dan membuat semua browser keluar. Halaman kemudian meminta token akses, yaitu LURKLOOT_SERVE_TOKEN di .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Beralih ke token akses"
+  },
+  "appSignInCancel": {
+    "message": "Batal"
+  },
+  "appChangePasswordTitle": {
+    "message": "Ubah kata sandi"
+  },
+  "appChangePasswordDescription": {
+    "message": "Mengubahnya membuat semua browser lain keluar. Masuk dengan token akses? Kosongkan kata sandi saat ini."
+  },
+  "appSignOutTitle": {
+    "message": "Keluar dari browser ini"
+  },
+  "appSignOutDescription": {
+    "message": "Halaman akan meminta kata sandi atau token akses lagi."
   },
   "watchPauseTitle": {
     "message": "Jeda menonton harian"

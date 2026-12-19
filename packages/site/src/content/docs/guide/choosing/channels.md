@@ -1,6 +1,6 @@
 ---
 title: Channels and chat
-description: Prefer channels you know, exclude channels you don't want, and choose whether to appear in chat.
+description: Prefer channels you know, block channels you don't want to support, and choose whether to appear in chat.
 sidebar:
   order: 6
 support:
@@ -19,9 +19,13 @@ There is one exception. If the drop stopped making progress on one of your chann
 
 Turn it off to always go by viewer count.
 
-## Excluded drop channels
+## Blocked channels
 
-Add a channel to **Excluded drop channels**, in each platform's settings, and Lurkloot never watches it for drops or Twitch extension rewards. Channels you put in your [Watchlist](/guide/farming/watchlist) are still watched as Watchlist channels.
+Add a channel to **Blocked channels**, in each platform's settings, and Lurkloot never watches it. That covers drops, Twitch extension rewards, your [Watchlist](/guide/farming/watchlist) and [watch streaks](/guide/farming/watch-streaks). A channel Lurkloot watches gets your viewership, which can count toward what the platform pays its streamer, so a channel you would not support gets none of it.
+
+- If Lurkloot is watching a channel when you block it, it moves to another channel at its next check.
+- A blocked channel in your Watchlist stays in the list with a **Blocked** label, and Lurkloot skips it.
+- A stream you open yourself still plays. The list only stops Lurkloot from choosing the channel.
 
 ## Strict campaign availability (Twitch)
 
@@ -39,20 +43,19 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "preferKnownChannels": true,
-    "platform": {
-      "twitch": {
-        "excludedChannels": ["somechannel"],
-        "strictCampaignAvailability": false,
-        "alwaysEnterChat": false
-      },
-      "kick": {
-        "excludedChannels": ["otherchannel"]
-      }
+  "accounts": {
+    "twitch": {
+      "preferKnownChannels": true,
+      "excludedChannels": ["somechannel"],
+      "strictCampaignAvailability": false,
+      "alwaysEnterChat": false
+    },
+    "kick": {
+      "preferKnownChannels": true,
+      "excludedChannels": ["otherchannel"]
     }
   }
 }
 ```
 
-`preferKnownChannels` applies to both platforms. The others are set per platform. Channel names are written without `@`.
+Each account has its own values. `strictCampaignAvailability` is only for Twitch. Channel names are written without `@`.

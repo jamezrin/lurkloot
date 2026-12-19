@@ -331,6 +331,10 @@ describe("i18n", () => {
       "info",
       "error",
       "live",
+      // "Offline" is the same word in several languages.
+      "watchStreakOffline",
+      // "A–Z", the Latin alphabet's ends, as every Latin-script language writes it.
+      "watchStreakHistorySortName",
       "channelPlaceholder",
       "secondsSuffix",
       "notificationRewardFromCampaign",
@@ -410,6 +414,8 @@ describe("i18n", () => {
       tr: new Set(["rewardEditionNormal"]),
       // Czech keeps Twitch's "Extensions" product name, as navExtensions does.
       cs: new Set(["tourExtensionsTitle"]),
+      // Italian writes "password" as English does.
+      it: new Set(["appPasswordLabel", "appSignInMethodPassword"]),
     };
 
     // Case-insensitive, so a title-cased copy of the English ("Watchlist"

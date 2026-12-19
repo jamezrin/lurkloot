@@ -13,9 +13,15 @@ export const TWITCH_SIGN_IN_EVENT = "lurkloot:twitch-sign-in";
 export const SIGN_IN_WINDOW_FRAGMENT = "lurkloot-sign-in-window";
 
 export type TwitchSignInResult =
-  | { status: "signedIn"; login?: string; environmentOverride: boolean }
+  | {
+      status: "signedIn";
+      accountId: string;
+      outcome: "added" | "refreshed";
+      login?: string;
+      environmentOverride: boolean;
+    }
   | { status: "cancelled" }
-  | { status: "failed"; error: { status?: number; code: string; message: string } };
+  | { status: "failed"; error: { status?: number; code: string; message: string; login?: string } };
 
 /** Whether the desktop app opens Twitch's sign-in in a window of its own and
  * reads the redirect itself, so no address has to be pasted. */
@@ -33,7 +39,15 @@ function readResult(detail: unknown): TwitchSignInResult | undefined {
   const value = detail as Record<string, unknown>;
   switch (value.status) {
     case "signedIn":
+      if (
+        typeof value.accountId !== "string"
+        || !/^twitch(-[1-9][0-9]*)?$/.test(value.accountId)
+        || (value.outcome !== "added" && value.outcome !== "refreshed")
+      )
+        return undefined;
       return {
+        accountId: value.accountId,
+        outcome: value.outcome,
         status: "signedIn",
         ...(typeof value.login === "string" ? { login: value.login } : {}),
         environmentOverride: value.environmentOverride === true,
@@ -47,6 +61,9 @@ function readResult(detail: unknown): TwitchSignInResult | undefined {
         error: {
           ...(typeof error?.status === "number" ? { status: error.status } : {}),
           code: typeof error?.code === "string" ? error.code : "internal_error",
+          ...(error?.code === "other_user" && typeof error.login === "string"
+            ? { login: error.login }
+            : {}),
           message: typeof error?.message === "string" ? error.message : "",
         },
       };
@@ -59,12 +76,20 @@ function readResult(detail: unknown): TwitchSignInResult | undefined {
 /** Calls the listener with each sign-in outcome the desktop app reports.
  * Returns the unsubscribe function. */
 export function onTwitchSignIn(
-  listener: (result: TwitchSignInResult) => void,
+  listener: (result: TwitchSignInResult, requestId: string) => void,
   target: Window = window,
 ): () => void {
   const handle = (event: Event) => {
-    const result = readResult((event as CustomEvent<unknown>).detail);
-    if (result) listener(result);
+    const detail: unknown = (event as CustomEvent<unknown>).detail;
+    if (
+      !detail
+      || typeof detail !== "object"
+      || !("requestId" in detail)
+      || typeof detail.requestId !== "string"
+    )
+      return;
+    const result = readResult(detail);
+    if (result) listener(result, detail.requestId);
   };
   target.addEventListener(TWITCH_SIGN_IN_EVENT, handle);
   return () => target.removeEventListener(TWITCH_SIGN_IN_EVENT, handle);

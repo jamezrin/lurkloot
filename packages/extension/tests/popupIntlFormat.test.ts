@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, formatEventTime } from "../../popup-ui/src/format";
+import { formatDateTime, formatEventTime } from "../../ui/src/format";
 import {
   dateTimeFormat,
   listFormat,
   numberFormat,
   relativeTimeFormat,
-} from "../../popup-ui/src/intlFormat";
+} from "../../ui/src/intlFormat";
 
 const LOCALES = ["en", "es", "pt-BR", "zh-CN", "ar", "fa", "ja", "de"];
 const DATES = [

@@ -4,11 +4,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/popup-ui";
-import { GUIDE_URL } from "../../popup-ui/src/constants";
-import { WorkspaceRail } from "../../popup-ui/src/shell";
-import type { AutomationPresentation } from "../../popup-ui/src/automationStatus";
+import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
+import { GUIDE_URL } from "../../ui/src/constants";
+import { WorkspaceRail } from "../../ui/src/shell";
+import type { AutomationPresentation } from "../../ui/src/automationStatus";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
+import { withTwitchExtensionsOn } from "./helpers/demoExtensions";
 
 // These tests drive Fortnite as a second provider, so it is un-retired here.
 // twitchExtensionRetirement.test.ts covers the retirement itself.
@@ -71,7 +72,7 @@ function panelText(container: Element): string {
 
 describe("popup workspace shell", () => {
   it("opens on the queue and lists every destination", async () => {
-    const container = await mountPopup();
+    const container = await mountPopup(withTwitchExtensionsOn(createDemoPopupAdapter()));
 
     expect(currentView(container)).toBe("queue");
     for (const view of [
@@ -86,6 +87,16 @@ describe("popup workspace shell", () => {
     ]) {
       expect(rail(container, view), view).not.toBeNull();
     }
+  });
+
+  it("lists no Twitch extensions, heading included, while none is switched on", async () => {
+    const container = await mountPopup();
+
+    expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
+    for (const view of ["nopixel", "fortnite", "alienware"]) {
+      expect(rail(container, view), view).toBeNull();
+    }
+    expect(rail(container, "watchlist")).not.toBeNull();
   });
 
   it("swaps the panel for the destination that was picked", async () => {
@@ -165,7 +176,7 @@ describe("popup workspace shell", () => {
   });
 
   it("shows the Twitch extension destinations without a beta badge", async () => {
-    const container = await mountPopup();
+    const container = await mountPopup(withTwitchExtensionsOn(createDemoPopupAdapter()));
     expect(container.querySelector("[data-rail-beta]")).toBeNull();
     expect(rail(container, "nopixel")?.getAttribute("aria-label")).toBe("NoPixel V");
   });
@@ -194,7 +205,7 @@ describe("popup workspace shell", () => {
   });
 
   it("hides the Twitch-only extension destinations on Kick", async () => {
-    const container = await mountPopup();
+    const container = await mountPopup(withTwitchExtensionsOn(createDemoPopupAdapter()));
 
     expect(rail(container, "nopixel")).not.toBeNull();
     expect(rail(container, "fortnite")).not.toBeNull();
@@ -207,7 +218,7 @@ describe("popup workspace shell", () => {
   });
 
   it("leaves a Twitch-only destination when the platform changes under it", async () => {
-    const container = await mountPopup();
+    const container = await mountPopup(withTwitchExtensionsOn(createDemoPopupAdapter()));
 
     go(container, "fortnite");
     expect(currentView(container)).toBe("fortnite");
@@ -220,7 +231,7 @@ describe("popup workspace shell", () => {
   });
 
   it("does not strand the rail when a Twitch-only destination is left and returned to", async () => {
-    const container = await mountPopup();
+    const container = await mountPopup(withTwitchExtensionsOn(createDemoPopupAdapter()));
 
     go(container, "nopixel");
     act(() =>
@@ -280,7 +291,7 @@ describe("popup workspace shell", () => {
   });
 
   it("jumps to Watch order by scrolling the panel alone, never the popup frame", async () => {
-    const container = await mountPopup();
+    const container = await mountPopup(withTwitchExtensionsOn(createDemoPopupAdapter()));
     const view = container.ownerDocument.defaultView as unknown as typeof globalThis;
     const scrollIntoView = vi.fn();
     const scrollTo = vi.fn();
@@ -317,12 +328,12 @@ describe("popup workspace shell", () => {
   });
 
   it("says where an extension sits in the watch order, and links to change it", async () => {
-    const container = await mountPopup();
+    const container = await mountPopup(withTwitchExtensionsOn(createDemoPopupAdapter()));
     go(container, "fortnite");
 
     const place = container.querySelector("[data-watch-source-place='fortnite']");
-    expect(place?.textContent).toContain("4 of 6");
-    expect(place?.textContent).toContain("Watch streaks, Drops, NoPixelV");
+    expect(place?.textContent).toContain("3 of 5");
+    expect(place?.textContent).toContain("Drops, NoPixelV");
 
     act(() => place!.querySelector<HTMLButtonElement>("button")!.click());
     expect(currentView(container)).toBe("settings");
@@ -353,7 +364,7 @@ describe("workspace rail sources", () => {
           view="queue"
           platform="twitch"
           counts={{}}
-          sourceOrder={["drops", "nopixel", "fortnite", "watch_streaks", "watchlist"]}
+          sourceOrder={["drops", "nopixel", "fortnite", "watchlist"]}
           presentation={{ twitch: idle, kick: idle }}
           version="0.0.0"
           onViewChange={() => undefined}
@@ -382,12 +393,37 @@ describe("workspace rail sources", () => {
 
   it("groups the Twitch extensions apart from the other sources, each in watch order", () => {
     const container = mountRail({
-      sourceOrder: ["watch_streaks", "watchlist", "drops", "fortnite", "nopixel"],
+      sourceOrder: ["watchlist", "drops", "fortnite", "nopixel"],
     });
     expect(group(container, "navExtensions")).toEqual(["fortnite", "nopixel"]);
     expect(group(container, "navGroupOthers")).toEqual(["watchlist"]);
     // Extensions first, then the rest, whatever the watch order.
     expect(sources(container)).toEqual(["fortnite", "nopixel", "watchlist"]);
+  });
+
+  const extensions = (on: Array<"nopixel" | "fortnite" | "alienware">) => ({
+    nopixel: { enabled: on.includes("nopixel"), autoOpenPacks: false },
+    fortnite: { enabled: on.includes("fortnite"), allowTakeovers: false },
+    alienware: { enabled: on.includes("alienware") },
+  });
+
+  it("lists only the extensions that are switched on", () => {
+    const container = mountRail({ twitchExtensions: extensions(["fortnite"]) });
+    expect(group(container, "navExtensions")).toEqual(["fortnite"]);
+    expect(group(container, "navGroupOthers")).toEqual(["watchlist"]);
+  });
+
+  it("leaves out the Extensions heading when none is switched on", () => {
+    const container = mountRail({ twitchExtensions: extensions([]) });
+    expect(container.querySelector('[data-rail-group="navExtensions"]')).toBeNull();
+    expect(container.textContent).not.toContain("navExtensions");
+    expect(group(container, "navGroupOthers")).toEqual(["watchlist"]);
+  });
+
+  it("keeps a switched-off extension while its page is open", () => {
+    const container = mountRail({ view: "nopixel", twitchExtensions: extensions([]) });
+    expect(group(container, "navExtensions")).toEqual(["nopixel"]);
+    expect(rail(container, "nopixel")?.getAttribute("aria-current")).toBe("page");
   });
 
   it("marks only the source being watched", () => {

@@ -12,7 +12,7 @@ A campaign may be in the popup, just not where you expect:
 - **Skipped**, at the bottom of the Queue, with the reason it is not farmed.
 - **Action required**, if it needs a subscription or a choice.
 - **Upcoming**, if it has not started yet.
-- **Completed**, if every reward is claimed, or it ended. A campaign you removed from there is not listed any more.
+- **Completed**, if every reward is claimed, or it ended. With **Finish campaigns by Rewards to farm** on, also once every reward you chose is claimed. A campaign you removed from there is not listed any more. With **Keep finished campaigns** on, Lurkloot keeps the 100 campaigns you finished most recently after Twitch stops listing them, but one that left before your Lurkloot version kept them is gone.
 
 ## Check your filters
 
@@ -28,6 +28,6 @@ Lurkloot only sees campaigns your account can see. Open the Drops page on Twitch
 - If it is not there either, the campaign is not available to your account, for example because of your region, or it has not started.
 - If it is there and Lurkloot still does not show it, wait for the next refresh (a minute or so), then [report it](/guide/troubleshooting/report-a-problem).
 
-## In the CLI
+## In the desktop app and the CLI
 
-With [code sign-in on Twitch](/guide/headless/sign-in), the CLI only sees campaigns you have already started, plus those it finds on live channels of the games in your Games list. Add the game to your Games list, or sign in with browser sign-in instead.
+With [code sign-in on Twitch](/guide/headless/sign-in), Lurkloot only sees campaigns you have already started, plus those it finds on live channels of up to four games from your Games list. Signing in with your browser instead shows every campaign. If you keep code sign-in, add the game to your Games list. With more than four games there, take others out until it is one of the four.

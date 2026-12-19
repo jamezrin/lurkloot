@@ -42,8 +42,10 @@ import { createImpersonateTransport } from "../src/transport/impersonate";
 import type { TransportHandle } from "../src/transport";
 import { fakeCycleTls } from "./helpers/fakeCycleTls";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
+import { accountFile, accountsOn } from "./helpers/fakeFarming";
 import { runLoop } from "../src/runtime/run";
 import type { Logger } from "../src/logger";
+import { settingsDocument } from "./helpers/settings";
 
 const logger: Logger = {
   level: "error",
@@ -98,22 +100,24 @@ describe.each(transports)("%s transport bootstrap", (_name, createTransport) => 
       return created;
     };
     await runLoop({
-      settings: {
+      settings: settingsDocument({
         ...DEFAULT_CLI_SETTINGS,
         platform: {
           ...DEFAULT_CLI_SETTINGS.platform,
           twitch: { ...DEFAULT_CLI_SETTINGS.platform.twitch, enabled: true },
           kick: { ...DEFAULT_CLI_SETTINGS.platform.kick, enabled: false },
         },
-      },
+      }),
       statePath,
-      transport,
+      ...accountsOn(transport),
       logger,
       once: true,
       checkCredentialAvailability: async () => ({ status: "available" }),
     });
 
-    const state = JSON.parse(await readFile(statePath, "utf8")) as SchedulerState;
+    const state = JSON.parse(
+      await readFile(accountFile(statePath, "twitch", "state"), "utf8"),
+    ) as SchedulerState;
     expect(state.authHealth.twitch).toMatchObject({
       status: "healthy",
       checkedAt: "2026-07-26T12:00:00.000Z",

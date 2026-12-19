@@ -1,3 +1,4 @@
+import { accountsOn, controllerOf, loopStorage } from "./helpers/fakeFarming";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,9 +13,10 @@ import type {
   EngineSettings,
   Platform,
 } from "@lurkloot/shared/models";
-import type { PlatformCredentials } from "../src/authStore";
+import type { PlatformCredentials } from "../src/accountRegistry";
 import { createLogger } from "../src/logger";
-import { runLoop, type FarmingController } from "../src/runtime/run";
+import type { FarmingController } from "../src/runtime/accountEngine";
+import { runLoop } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import type { TransportHandle } from "../src/transport";
 import { createCliAdapters } from "../src/transport/common";
@@ -24,7 +26,7 @@ import {
   TWITCH_SMARTBOX_CLIENT_ID,
   TWITCH_WEB_CLIENT_ID,
 } from "../src/twitch";
-import { memoryStateStore } from "./helpers/fakeFarming";
+import { settingsDocument } from "./helpers/settings";
 
 // #1105: the CLI subscribes the watching Twitch Extension
 // provider's Hermes broadcast topic with the provider session's JWT, and a
@@ -317,14 +319,14 @@ describe("runLoop and the Twitch Extension broadcast topic", () => {
       let controller: FarmingController | undefined;
       const done = runLoop({
         statePath: join(dir, "state.json"),
-        settings: settings(),
-        transport,
+        settings: settingsDocument(settings()),
+        ...accountsOn(transport),
         logger,
         stopSignal: stop.signal,
-        stateStore: memoryStateStore(),
+        storage: loopStorage(),
         checkCredentialAvailability: async () => ({ status: "available" }),
         startHost: async (running) => {
-          controller = running;
+          controller = controllerOf(running);
           return { close: async () => {} };
         },
       });

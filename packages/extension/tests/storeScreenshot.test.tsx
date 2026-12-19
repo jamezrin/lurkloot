@@ -9,7 +9,7 @@ import {
   StoreScreenshot,
   screenshotVariant,
   variantShowsPopup,
-} from "@lurkloot/popup-ui";
+} from "@lurkloot/ui";
 import { resetCatalogTracking, waitForCatalog } from "./helpers/popupCatalog";
 
 vi.mock("@lurkloot/locales", async (importOriginal) =>

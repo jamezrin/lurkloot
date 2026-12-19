@@ -20,14 +20,14 @@ import {
 } from "@lurkloot/core/twitch/heartbeat";
 import { resolveCompatibility, type CompatibilityResolution } from "@lurkloot/core";
 import { createTwitchExtensionAccessReader, type TwitchExtensionAccess } from "./twitchExtensions";
-import type { PlatformCredentials } from "../authStore";
+import type { PlatformCredentials } from "../accountRegistry";
 import { TWITCH_WEB_CLIENT_ID, twitchClientIdentity } from "../twitch";
 import { createNodeTwitchHermesWebSocketFactory } from "./twitchHermes";
 import type { TwitchIntegrity, TwitchIntegrityRequest } from "@lurkloot/core/twitchIntegrity";
 
 export interface CliTwitchIntegrity {
   current(): TwitchIntegrity | undefined;
-  ensure(request?: TwitchIntegrityRequest): Promise<boolean>;
+  ensure(request?: TwitchIntegrityRequest, onWarning?: (message: string) => void): Promise<boolean>;
 }
 
 // A built set of platform adapters plus a teardown hook (e.g. to stop the
@@ -88,8 +88,7 @@ export interface CliTransportDeps {
     heartbeatExchange: TwitchHeartbeatExchange;
   };
   kickFetcher(): PageFetcher;
-  // Absent for the http transport: it never opens the viewer WebSocket itself
-  // (Kick's WAF blocks it from a pure-Node origin anyway).
+  // The desktop HTTP transport omits the viewer socket. Android supplies it.
   kickWebSocketFactory?(): WebSocketFactory;
   createKickChatPresenceConnection?: KickAdapterOptions["createChatPresenceConnection"];
   // The Twitch chat presence socket. Defaults to a plain Node WebSocket: Twitch's
@@ -143,7 +142,10 @@ export function createCliAdapters(
       platform === "twitch"
         ? new TwitchAdapter(
             deps.twitchFetcher(creds),
-            (request) => twitchIntegrity?.ensure(request) ?? Promise.resolve(false),
+            (request) =>
+              twitchIntegrity?.ensure(request, (message) =>
+                emit?.({ category: "diagnostic", level: "warn", platform: "twitch", message }),
+              ) ?? Promise.resolve(false),
             {
               ...identity,
               ...(twitchIntegrity ? { currentIntegrity: () => twitchIntegrity.current() } : {}),

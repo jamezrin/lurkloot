@@ -11,9 +11,12 @@ import type {
   PlatformAccountProgress,
   PlatformAuthHealth,
   WatchSession,
+  WatchStreakEntry,
+  WatchStreakStream,
   WatchlistChannelStatus,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
+import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import type { ResolvedCompatibility } from "../compatibility/types";
 import type { LogLevel } from "@lurkloot/shared/logging";
 import type { TablessWatchController } from "../core/tablessWatch";
@@ -29,16 +32,19 @@ const channelOrigins: Record<Platform, string> = {
 // What a channel check says about the stream, for a Watchlist badge.
 export function watchlistStatusFromCheck(check: ChannelCheck): WatchlistChannelStatus {
   const { candidate } = check;
+  const imageUrl = safeHttpsUrl(candidate.profileImageUrl);
   if (!check.live)
     return {
       live: false,
       ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
     };
   return {
     live: true,
     ...(candidate.displayName ? { displayName: candidate.displayName } : {}),
     ...(candidate.categoryName ? { categoryName: candidate.categoryName } : {}),
     ...(candidate.viewerCount != null ? { viewerCount: candidate.viewerCount } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
   };
 }
 
@@ -139,6 +145,59 @@ export interface ClaimedChallenge {
   consolation?: { watchTimeMinutes?: number; badgeImageUrl?: string };
 }
 
+export interface WatchStreakLiveChannel {
+  channelId: string;
+  // Lowercase.
+  login: string;
+  displayName?: string;
+  stream: WatchStreakStream;
+}
+
+export interface TablessWatcherOptions {
+  // Asked right before each event that only earns passive points. False means
+  // the platform's credited channels are taken: skip the event and ask again on
+  // the next poll. Drop progress never waits on it.
+  mayCreditPoints?: (channelId: string) => boolean;
+}
+
+// The platform's watch streaks for the signed-in account (#1272). It reports
+// what the platform says and sends what it is told to; the streak lane decides
+// which streaks to keep, when to send and what counts as confirmed. None of its
+// requests ever opens a tab.
+export interface WatchStreakSource {
+  readonly limits: {
+    // How many channels the platform credits watch events on at once.
+    creditedChannels: number;
+    // Events after which a streak is usually counted.
+    confirmAfterEvents: number;
+  };
+  // One minute watched. Rejects when the platform does not accept it. An
+  // accepted event proves nothing about the streak.
+  sendEvent(
+    entry: WatchStreakEntry,
+    accountId: string,
+    options?: AdapterOperationOptions,
+  ): Promise<void>;
+  // Which of these channels (lowercase logins) are live. Offline and unanswered
+  // ones are left out.
+  findStreams(
+    logins: readonly string[],
+    options?: AdapterOperationOptions,
+  ): Promise<WatchStreakLiveChannel[]>;
+  // Which of these channels (by id) the account follows, for the Streaks tab
+  // only. Channels it could not tell about are left out. Rejects on a failed
+  // request; the lane then keeps what it knew.
+  findFollows?(
+    channelIds: readonly string[],
+    options?: AdapterOperationOptions,
+  ): Promise<ReadonlyMap<string, boolean>>;
+  // Every streak the account has, and the account they belong to. Rejects when
+  // the platform gave no list.
+  read(
+    options?: AdapterOperationOptions,
+  ): Promise<{ accountId: string; entries: WatchStreakEntry[] }>;
+}
+
 export interface PlatformAdapter {
   platform: Platform;
   // Call after a logical operation drains. Independent from consume-once
@@ -150,6 +209,8 @@ export interface PlatformAdapter {
     session?: WatchSession,
     options?: AdapterOperationOptions,
   ): Promise<DropCampaign[]>;
+  // Independent directory reads allowed at once in a discovery pass. Defaults to one.
+  readonly candidateLookupConcurrency?: 1 | 2 | 3;
   listCandidateChannels(
     campaign: DropCampaign,
     options?: AdapterOperationOptions,
@@ -226,6 +287,8 @@ export interface PlatformAdapter {
     logins: readonly string[],
     options?: AdapterOperationOptions,
   ): Promise<Record<string, WatchlistChannelStatus>>;
+  // Present when the platform keeps watch streaks Lurkloot can read.
+  readonly watchStreaks?: WatchStreakSource;
   // Live search of the platform's categories/games, powering the "Farm only these
   // categories" picker in Settings. Returns id + name (+ box art) matches.
   searchCategories?(query: string): Promise<CategorySelection[]>;
@@ -241,7 +304,7 @@ export interface PlatformAdapter {
   // TablessWatchController instead of opening a watch tab; the tab path stays as
   // the automatic fallback when heartbeats stop earning.
   supportsTabless?: boolean;
-  createTablessWatcher?(): TablessWatchController;
+  createTablessWatcher?(options?: TablessWatcherOptions): TablessWatchController;
   createDiscoverySignalController?(): DiscoverySignalController;
   // Stable across rebuilds for the same credentials. A change invalidates
   // the old socket and its callbacks. Hosts with their own invalidation omit it.

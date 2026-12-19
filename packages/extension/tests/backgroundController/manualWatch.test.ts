@@ -135,7 +135,11 @@ describe("background controller", () => {
       platform: Platform,
       id: number,
       url: string,
-      patch: Partial<typeof telemetry> = {},
+      patch: Partial<typeof telemetry> & {
+        currentTime?: number;
+        duration?: number;
+        adActive?: boolean;
+      } = {},
     ) {
       await env.controller.handleMessage(
         { type: "playbackTelemetry", platform, telemetry: { ...telemetry, ...patch } },
@@ -143,6 +147,90 @@ describe("background controller", () => {
       );
       await env.controller.settleBackgroundWork();
     }
+
+    it.each(PLATFORMS)("ignores a minute of idle %s reports from ten tabs", async (platform) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const env = harness(farming({ ...DEFAULT_SETTINGS, pauseOnManualWatch: true }));
+      const host = platform === "twitch" ? "https://www.twitch.tv" : "https://kick.com";
+      const stream = host + "/creator";
+      const idleMinute = async () => {
+        env.deps.saveState.mockClear();
+        for (let i = 0; i < 12; i++) {
+          vi.setSystemTime(Date.now() + 5000);
+          for (let id = 100; id < 110; id++) {
+            await report(
+              env,
+              platform,
+              id,
+              stream,
+              id % 2 ? { documentHidden: true } : { playingVideoCount: 0 },
+            );
+          }
+        }
+        expect(env.deps.saveState).not.toHaveBeenCalled();
+      };
+      await idleMinute();
+      await report(env, platform, 100, stream);
+      expect(env.state.manualWatch?.[platform]?.active).toBe(true);
+      await report(env, platform, 100, stream, { playingVideoCount: 0 });
+      expect(env.state.manualWatch?.[platform]?.active).toBe(false);
+      await idleMinute();
+    });
+
+    it("refreshes each manual tab at ten seconds without switching on every heartbeat", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const env = harness(farming({ ...DEFAULT_SETTINGS, pauseOnManualWatch: true }));
+      const beat = async () => {
+        for (const id of [999, 1000])
+          await report(env, "twitch", id, `https://www.twitch.tv/creator${id}`);
+      };
+      await beat();
+      env.deps.saveState.mockClear();
+      for (let i = 1; i <= 40; i++) {
+        vi.setSystemTime(Date.now() + 250);
+        await beat();
+        expect(env.deps.saveState).toHaveBeenCalledTimes(i === 40 ? 2 : 0);
+      }
+      for (const id of [999, 1000]) {
+        expect(env.state.manualWatchTabs?.twitch?.[id]?.checkedAt).toBe(new Date().toISOString());
+      }
+      await report(env, "twitch", 999, "https://www.twitch.tv/other");
+      expect(env.state.manualWatch?.twitch?.channel?.username).toBe("other");
+    });
+
+    it("prunes an expired manual tab even when the reporting tab is fresh", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const env = harness(farming({ ...DEFAULT_SETTINGS, pauseOnManualWatch: true }));
+      await report(env, "twitch", 999, "https://www.twitch.tv/firstcreator");
+      vi.setSystemTime(Date.now() + 16_000);
+      await report(env, "twitch", 1000, "https://www.twitch.tv/secondcreator");
+      vi.setSystemTime(Date.now() + 5000);
+      await report(env, "twitch", 1000, "https://www.twitch.tv/secondcreator");
+      expect(env.state.manualWatchTabs?.twitch?.[999]).toBeUndefined();
+      expect(env.state.manualWatch?.twitch?.tabId).toBe(1000);
+    });
+
+    it("samples advancing playback clocks every 30s and commits ad changes immediately", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const env = harness(farming(DEFAULT_SETTINGS));
+      await env.controller.tick(["twitch"]);
+      const url = "https://www.twitch.tv/creator";
+      await report(env, "twitch", 10, url, { currentTime: 0, duration: 10 });
+      env.deps.saveState.mockClear();
+      env.deps.applyAdFocus.mockClear();
+      for (let t = 5; t <= 30; t += 5) {
+        vi.setSystemTime(Date.now() + 5000);
+        await report(env, "twitch", 10, url, { currentTime: t, duration: t + 10 });
+        expect(env.deps.saveState).toHaveBeenCalledTimes(t === 30 ? 1 : 0);
+      }
+      expect(env.deps.applyAdFocus).toHaveBeenCalledTimes(6);
+      expect(env.state.sessions.twitch.playback?.currentTime).toBe(30);
+      env.state.sessions.twitch.playbackChecks = 2;
+      await report(env, "twitch", 10, url, { currentTime: 31, duration: 41 });
+      expect(env.state.sessions.twitch.playbackChecks).toBe(0);
+      await report(env, "twitch", 10, url, { adActive: true });
+      expect(env.state.sessions.twitch.playback?.adActive).toBe(true);
+    });
 
     // #598: a playback report can still be in flight when the extension closes
     // its watch tab. It comes from a tab the engine released, not from the
@@ -1003,6 +1091,24 @@ describe("background controller", () => {
         message: "focus refresh failed",
       }),
     );
+  });
+
+  it("checks playback ownership without loading full state when the host projects sessions", async () => {
+    const env = harness(farming(DEFAULT_SETTINGS));
+    const ports = hostPortsFromMocks(env.deps);
+    ports.storage.loadPlaybackSession = vi.fn(async () => ({
+      status: "watching" as const,
+      tabId: 42,
+    }));
+    const controller = createBackgroundController(ports);
+    env.deps.loadState.mockClear();
+    for (const id of [42, 43]) {
+      await expect(
+        controller.handleMessage({ type: "getPlaybackControl", platform: "kick" }, { tab: { id } }),
+      ).resolves.toMatchObject({ managed: id === 42 });
+    }
+    expect(ports.storage.loadPlaybackSession).toHaveBeenCalledWith("kick");
+    expect(env.deps.loadState).not.toHaveBeenCalled();
   });
 
   it("allows playback control only for the current watch tab", async () => {

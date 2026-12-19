@@ -12,6 +12,8 @@ import { isRecord } from "@lurkloot/shared/records";
 import { currentReasonCode } from "@lurkloot/shared/events";
 import { normalizeWatchStreakState } from "./watchStreaks";
 import { normalizeRemovedCampaigns } from "./removedCampaigns";
+import { normalizeCampaignAccounts, normalizeCampaignHistory } from "./campaignHistory";
+import { normalizeObtainedRewardTimes } from "./obtainedRewards";
 import { normalizeStoredCampaigns } from "./storedCampaigns";
 
 const AUTH_STATUSES = new Set<PlatformAuthStatus>([
@@ -65,6 +67,11 @@ function normalizedIsoTimestamp(value: unknown): string | undefined {
   }
 }
 
+// The form the platform id and username of a signed-in account may take.
+export function isAuthIdentityValue(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+}
+
 export function normalizePlatformAuthHealth(value: unknown): PlatformAuthHealth {
   if (!isRecord(value)) return { status: "checking" };
   const status = value.status;
@@ -84,12 +91,10 @@ export function normalizePlatformAuthHealth(value: unknown): PlatformAuthHealth 
       ? (value.reasonCode as PlatformAuthReasonCode)
       : undefined;
   if (reasonCode) health.reasonCode = reasonCode;
-  if (
-    normalizedStatus === "healthy"
-    && typeof value.accountId === "string"
-    && /^[A-Za-z0-9_-]{1,64}$/.test(value.accountId)
-  )
-    health.accountId = value.accountId;
+  if (normalizedStatus === "healthy") {
+    if (isAuthIdentityValue(value.accountId)) health.accountId = value.accountId;
+    if (isAuthIdentityValue(value.login)) health.login = value.login;
+  }
 
   if (isRecord(value.message)) {
     const expectedKey = AUTH_MESSAGE_KEYS[reasonCode ?? normalizedStatus];
@@ -159,6 +164,9 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
       : undefined;
   const watchStreaks = normalizeStoredWatchStreaks(stored?.watchStreaks);
   const removedCampaigns = normalizeRemovedCampaigns(stored?.removedCampaigns);
+  const obtainedRewardTimes = normalizeObtainedRewardTimes(stored?.obtainedRewardTimes);
+  const campaignHistory = normalizeCampaignHistory(stored?.campaignHistory);
+  const campaignAccounts = normalizeCampaignAccounts(stored?.campaignAccounts);
   return {
     ...DEFAULT_STATE,
     ...operationalState,
@@ -178,6 +186,9 @@ export function mergeSchedulerState(stored: Partial<SchedulerState> | undefined)
     ...(criticalHealth ? { criticalHealth } : {}),
     ...(watchStreaks ? { watchStreaks } : { watchStreaks: undefined }),
     ...(removedCampaigns ? { removedCampaigns } : { removedCampaigns: undefined }),
+    ...(obtainedRewardTimes ? { obtainedRewardTimes } : { obtainedRewardTimes: undefined }),
+    ...(campaignHistory ? { campaignHistory } : { campaignHistory: undefined }),
+    ...(campaignAccounts ? { campaignAccounts } : { campaignAccounts: undefined }),
   };
 }
 

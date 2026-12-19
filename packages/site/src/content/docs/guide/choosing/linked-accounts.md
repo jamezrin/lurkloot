@@ -32,11 +32,9 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 
 ```jsonc title="config.json"
 {
-  "settings": {
-    "platform": {
-      "twitch": { "unlinkedCampaigns": "last" },
-      "kick": { "unlinkedCampaigns": "skip" }
-    }
+  "accounts": {
+    "twitch": { "unlinkedCampaigns": "last" },
+    "kick": { "unlinkedCampaigns": "skip" }
   }
 }
 ```

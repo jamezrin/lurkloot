@@ -131,11 +131,10 @@ export function formatCliEvent(event: EngineEvent): string {
     case "challenge_claimed":
       return `Claimed a ${event.data.rarity} ${event.data.recurrence} challenge`;
     case "watch_streak_ended":
-      if (event.data.outcome === "credited")
-        return `Watch streak paid out on ${event.data.channel}`;
+      if (event.data.outcome === "credited") return `Watch streak on ${event.data.channel} counted`;
       return event.data.outcome === "playback_failed"
         ? `Could not watch ${event.data.channel} for its watch streak; moving on`
-        : `Watch streak on ${event.data.channel} not confirmed; moving on`;
+        : `Watch streak on ${event.data.channel} not confirmed`;
     case "page_context_opened":
       return `Opened background context on ${event.data.host}: ${formatPageContextOpenReason(event.data.reason)}`;
     case "page_context_closed":
@@ -180,6 +179,8 @@ function formatRewardObtained(data: RewardObtainedData): string {
 export async function reportCliEvents(
   events: readonly EngineEvent[],
   logger: Logger,
+  // Log scope in place of an event's platform.
+  label?: string,
 ): Promise<void> {
   for (const event of events) {
     // CLI output is already English, so an activity event and its diagnostic
@@ -192,6 +193,7 @@ export async function reportCliEvents(
       || (event.category === "activity" && event.code === "points_earned")
         ? "debug"
         : event.level;
-    logger.log(level, formatCliEvent(event), event.platform ?? event.category);
+    const scope = event.platform && (label ?? event.platform);
+    logger.log(level, formatCliEvent(event), scope ?? event.category);
   }
 }

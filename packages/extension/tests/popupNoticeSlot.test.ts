@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { popupNoticeSlot } from "@lurkloot/popup-ui/popupNoticeSlot";
+import { popupNoticeSlot } from "@lurkloot/ui/popupNoticeSlot";
 
 describe("popupNoticeSlot", () => {
   const allNudges = { showRateNudge: true, showGithubStarNudge: true, showKofiNudge: true };

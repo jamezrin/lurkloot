@@ -13,7 +13,7 @@ function styleLicenses(): Plugin {
       // Vite's license report walks JavaScript chunks. These packages enter via
       // the popup's styles.css and fonts.css and ship as CSS or font assets.
       const require = createRequire(import.meta.url);
-      const fromPopup = createRequire(require.resolve("@lurkloot/popup-ui/fonts.css"));
+      const fromPopup = createRequire(require.resolve("@lurkloot/ui/fonts.css"));
       const packages = [
         "@fontsource-variable/archivo",
         "@fontsource/cinzel",

@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "कोई सेटिंग “$1” से मेल नहीं खाती।"
   },
+  "settingsScopeAll": {
+    "message": "सभी खाते"
+  },
+  "settingsScopeLabel": {
+    "message": "इनके लिए सेटिंग्स"
+  },
+  "settingsScopeAccountHint": {
+    "message": "केवल $1 के लिए, $2 पर।"
+  },
+  "settingsScopePlatformHint": {
+    "message": "केवल आपके $1 खाते के लिए।"
+  },
+  "settingsScopeAllHint": {
+    "message": "हर खाते के लिए।"
+  },
   "settingsSectionAdvancedActions": {
     "message": "उन्नत कार्रवाइयाँ"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "देखना रुका है। Drops फ़ार्मिंग फिर शुरू करने के लिए टॉगल करें।"
   },
+  "platformSwitchTitle": {
+    "message": "Twitch और Kick स्विच दिखाएँ"
+  },
+  "platformSwitchDescription": {
+    "message": "खाता मेनू के अलावा, Twitch और Kick के बीच का स्विच साइडबार के ऊपर भी रखें।"
+  },
   "hideTipsTitle": {
     "message": "सुझाव छिपाएँ"
   },
@@ -327,10 +348,10 @@
     "message": "टैबलेस मोड कम संसाधन इस्तेमाल करता है और ज़रूरत पर म्यूट टैब खोलता है।"
   },
   "tipCli": {
-    "message": "एक्सटेंशन नहीं चाहिए? Lurkloot Docker-आधारित CLI के रूप में भी उपलब्ध है।"
+    "message": "एक्सटेंशन के बिना चलाना चाहेंगे? Lurkloot एक डेस्कटॉप ऐप और सर्वर के लिए CLI के रूप में भी उपलब्ध है।"
   },
   "tipCliAction": {
-    "message": "CLI गाइड पढ़ें"
+    "message": "विकल्पों की तुलना करें"
   },
   "tipFeedback": {
     "message": "बग मिला या कोई सुझाव है?"
@@ -420,7 +441,7 @@
     "message": "Twitch एक्सटेंशन"
   },
   "tourExtensionsBody": {
-    "message": "कुछ गेम्स, जैसे NoPixel, Twitch एक्सटेंशन के ज़रिए इनाम देते हैं। उनके इनाम भी फ़ार्म करने के लिए हर एक को चालू करें।"
+    "message": "कुछ गेम्स, जैसे NoPixel, Twitch एक्सटेंशन के ज़रिए इनाम देते हैं। प्रोवाइडर चालू करने के लिए सेटिंग्स → Twitch एक्सटेंशन खोलें। सिर्फ़ वही एक्सटेंशन साइडबार में रहते हैं जिन्हें आप चालू करते हैं।"
   },
   "tourKickProgressTitle": {
     "message": "आपका Kick लेवल"
@@ -608,6 +629,12 @@
   "watchToGo": {
     "message": "$1 देखना बाकी"
   },
+  "estimatedCompletion": {
+    "message": "अनुमानित पूर्ण $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "अगर बिना रुके देखना जारी रहे तो शेष देखने का समय कब खत्म हो जाएगा। शेष देखने का समय बदलने पर हर बार अपडेट होता है।"
+  },
   "left": {
     "message": "बाकी"
   },
@@ -782,6 +809,18 @@
   "preferKnownChannelsDescription": {
     "message": "जब कोई drop कई चैनलों पर उपलब्ध हो, तो किसी अनजान चैनल के बजाय ऐसा चैनल चुनता है जिसे आप फ़ॉलो करते हैं या जो आपकी वॉचलिस्ट में है।"
   },
+  "completedByRewardFilterTitle": {
+    "message": "फ़ार्म करने वाले रिवॉर्ड के अनुसार अभियान पूरे करें"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "जब आपके पास फ़ार्म करने वाले रिवॉर्ड की पसंद में शामिल सभी रिवॉर्ड आ जाते हैं, तो अभियान पूर्ण सूची में दिखता है, भले ही उसमें ऐसे अन्य रिवॉर्ड हों जिन्हें आप फ़ार्म नहीं करते। फ़ार्मिंग पर कोई असर नहीं पड़ता।"
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "समाप्त अभियान सहेजें"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Twitch और Kick में से हर एक के लिए अलग-अलग, संबंधित प्लेटफ़ॉर्म द्वारा अभियानों को सूची से हटाने के बाद भी, अंतिम 100 अभियानों को पूर्ण में रखता है, भले ही आपने उनके केवल कुछ ही रिवॉर्ड पाए हों। इसे बंद करने पर इस डिवाइस पर रखी प्रतियाँ हट जाती हैं।"
+  },
   "farmingTabsDescription": {
     "message": "वीडियो-टैब फ़ार्मिंग के नियंत्रण। टैबलेस लो-रिसोर्स मोड में टैब-विशिष्ट नियंत्रण अक्षम रहते हैं।"
   },
@@ -864,10 +903,10 @@
     "message": "उन्नत और संगतता"
   },
   "twitchSectionDescription": {
-    "message": "स्रोतों की प्राथमिकता, चैनल पॉइंट्स, श्रेणियाँ, बाहर किए गए चैनल और Twitch अनुकूलता।"
+    "message": "स्रोतों की प्राथमिकता, चैनल पॉइंट्स, श्रेणियाँ, ब्लॉक किए गए चैनल और Twitch अनुकूलता।"
   },
   "kickSectionDescription": {
-    "message": "स्रोतों की प्राथमिकता, दैनिक चुनौतियाँ, श्रेणियाँ, बाहर किए गए चैनल और Kick अनुकूलता।"
+    "message": "स्रोतों की प्राथमिकता, दैनिक चुनौतियाँ, श्रेणियाँ, ब्लॉक किए गए चैनल और Kick अनुकूलता।"
   },
   "twitchAdvancedDescription": {
     "message": "अभियान उपलब्धता, साथ ही Lurkloot द्वारा उपयोग किए जाने वाले हार्टबीट और इन्वेंटरी ट्रांसपोर्ट। इन्हें तभी बदलें जब Twitch काम करना बंद कर दे।"
@@ -1034,27 +1073,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "किसी अभियान को केवल उन चैनलों पर फ़ार्म करें जिनके लिए Twitch उसे सूचीबद्ध करता है। Twitch अक्सर फ़ार्म करने योग्य अभियान छोड़ देता है, जिससे कुछ ड्रॉप्स अनफ़ार्म रह सकते हैं।"
   },
-  "watchStreakBudgetTitle": {
-    "message": "वॉच स्ट्रीक बजट"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Twitch ने स्ट्रीक की पुष्टि न की हो तो LurkLoot आगे बढ़ने से पहले स्ट्रीक वाली पंक्ति कितनी देर देखेगा।"
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "वॉच स्ट्रीक पुनः प्रयास विलंब"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "वीडियो न चलने पर स्ट्रीक वाली पंक्ति फिर से कोशिश करने से पहले कितनी देर रुकेगी।"
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "वॉच स्ट्रीक प्रयास"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "वीडियो न चलने पर स्ट्रीक वाली पंक्ति कितनी बार आज़माई जाए, उसके बाद उसे “देख नहीं सके” दिखाया जाएगा।"
-  },
-  "roundsSuffix": {
-    "message": "बार"
-  },
   "autoClaimChallengesTitle": {
     "message": "दैनिक चैलेंज अपने आप क्लेम करें"
   },
@@ -1062,16 +1080,16 @@
     "message": "देखने के समय का लक्ष्य पूरा होते ही Kick का दैनिक चैलेंज इनाम प्राप्त करें।"
   },
   "settingsGroupExcludedChannels": {
-    "message": "हटाए गए चैनल"
+    "message": "ब्लॉक किए गए चैनल"
   },
   "excludedChannelsTitle": {
-    "message": "हटाए गए drop चैनल"
+    "message": "ब्लॉक किए गए चैनल"
   },
   "excludedChannelsDescription": {
-    "message": "कैंपेन फ़ार्मिंग इन streamers को छोड़ेगी।"
+    "message": "Lurkloot इन चैनलों को drops या किसी और काम के लिए कभी नहीं देखता, इसलिए इन्हें आपके व्यूअरशिप का कोई हिस्सा नहीं मिलता। आपके द्वारा खुद खोली गई स्ट्रीम फिर भी चलती है।"
   },
   "excludedChannelsEmpty": {
-    "message": "कोई हटाया गया drop चैनल नहीं।"
+    "message": "कोई ब्लॉक किया गया चैनल नहीं।"
   },
   "settingsGroupCategories": {
     "message": "श्रेणियाँ"
@@ -1541,6 +1559,18 @@
   "factoryResetRetry": {
     "message": "फिर से रीसेट करें"
   },
+  "settingsResetTitle": {
+    "message": "सेटिंग्स रीसेट करें"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "$1 की सभी सेटिंग्स को डिफ़ॉल्ट पर लौटा देता है, जिसमें इसकी वॉचलिस्ट, गेम सूचियाँ, और पिन किए गए तथा हटाए गए कैंपेन शामिल हैं। फ़ार्मिंग जैसी है वैसी ही चालू या बंद रहती है।"
+  },
+  "settingsResetAllConfirm": {
+    "message": "सभी खातों की साझा सेटिंग्स को डिफ़ॉल्ट पर लौटा देता है, जिसमें नोटिफ़िकेशन चैनल भी शामिल हैं। हर खाते की अपनी सेटिंग्स वैसी ही रहती हैं।"
+  },
+  "settingsResetFailed": {
+    "message": "सेटिंग्स रीसेट नहीं हो सकीं। फिर से कोशिश करें।"
+  },
   "diagnosticLoggingTitle": {
     "message": "डायग्नोस्टिक लॉग शामिल करें"
   },
@@ -1734,7 +1764,7 @@
     "message": "कैंपेन अब योग्य नहीं है"
   },
   "activityReasonChannelExcluded": {
-    "message": "चैनल को बाहर रखा गया है"
+    "message": "चैनल ब्लॉक है"
   },
   "activityReasonChannelOffline": {
     "message": "चैनल ऑफ़लाइन हो गया"
@@ -2141,9 +2171,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "वॉच स्ट्रीक्स"
-  },
   "gamesStarHint": {
     "message": "★ गेम को रणनीति से ऊपर रखता है"
   },
@@ -2369,29 +2396,56 @@
   "watchlistOrderHint": {
     "message": "पहला लाइव चैनल देखा जाता है"
   },
-  "watchlistStreakHint": {
-    "message": "स्ट्रीक वाली पंक्तियाँ देखने के क्रम में वॉच स्ट्रीक्स के स्थान पर देखी जाती हैं, हर एक तब तक जब तक Twitch स्ट्रीक की पुष्टि न करे या $1 मिनट न बीत जाएँ।"
+  "blockedChannel": {
+    "message": "ब्लॉक किया गया"
+  },
+  "blockedChannelHint": {
+    "message": "आपके ब्लॉक किए गए चैनलों पर, इसलिए Lurkloot इसे कभी नहीं देखता।"
   },
   "watchlistStreakToggle": {
-    "message": "$1 पर वॉच स्ट्रीक बनाए रखें"
+    "message": "$1 पर वॉच स्ट्रीक चालू रखें"
   },
-  "watchStreakPending": {
-    "message": "स्ट्रीक लंबित"
+  "watchStreakDefaultTitle": {
+    "message": "स्ट्रीक चालू रखें"
   },
-  "watchStreakWatching": {
-    "message": "स्ट्रीक जारी"
+  "watchStreakDefaultPicked": {
+    "message": "मेरे चुने हुए चैनल"
   },
-  "watchStreakCredited": {
-    "message": "स्ट्रीक की पुष्टि"
+  "watchStreakDefaultWatchlist": {
+    "message": "वॉचलिस्ट चैनल"
+  },
+  "watchStreakDefaultAll": {
+    "message": "सभी चैनल"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "कौन-सी फ़्लेम शुरू में चालू हों। जिस चैनल को आप खुद बदलते हैं, वह आपकी सेटिंग के मुताबिक़ ही रहेगा।"
+  },
+  "watchStreakKeeping": {
+    "message": "अभी जारी"
+  },
+  "watchStreakDue": {
+    "message": "बाकी"
+  },
+  "watchStreakCounted": {
+    "message": "गिना गया"
+  },
+  "watchStreakOffline": {
+    "message": "ऑफ़लाइन"
+  },
+  "watchStreakNew": {
+    "message": "अभी कोई स्ट्रीक नहीं"
+  },
+  "watchStreaksUnavailable": {
+    "message": "Twitch की स्ट्रीक सूची अभी नहीं पढ़ी जा सकती, इसलिए स्ट्रीक रुकी हुई हैं।"
+  },
+  "watchStreaksHint": {
+    "message": "स्ट्रीक बैकग्राउंड में चलती रहती हैं। आपके Drops फ़ार्म होते रहते हैं।"
+  },
+  "watchStreaksEmpty": {
+    "message": "अभी आपकी कोई स्ट्रीक नहीं है। एक स्ट्रीक शुरू करने के लिए कोई चैनल जोड़ें।"
   },
   "watchStreakNotConfirmed": {
     "message": "पुष्टि नहीं हुई"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "देख नहीं सके"
-  },
-  "watchStreakUnavailable": {
-    "message": "स्ट्रीक उपलब्ध नहीं"
   },
   "watchlistTabChannels": {
     "message": "चैनल"
@@ -2399,20 +2453,32 @@
   "watchlistTabStreaks": {
     "message": "वॉच स्ट्रीक्स"
   },
-  "watchStreaksNone": {
-    "message": "अभी कोई चैनल स्ट्रीक नहीं रख रहा। नीचे से एक चुनें।"
-  },
-  "watchStreaksNoChannels": {
-    "message": "स्ट्रीक्स वॉचलिस्ट के चैनलों पर रखी जाती हैं। पहले कोई चैनल जोड़ें।"
-  },
   "watchStreaksAddChannels": {
     "message": "चैनल जोड़ें"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "इस पर स्ट्रीक रखें"
+  "watchStreaksFollowedOnly": {
+    "message": "सिर्फ़ फ़ॉलो किए गए चैनल"
+  },
+  "watchStreaksSort": {
+    "message": "स्ट्रीक क्रमबद्ध करें"
+  },
+  "watchStreaksSortDue": {
+    "message": "बाकी वाले पहले"
+  },
+  "watchStreaksSortCount": {
+    "message": "सबसे ऊँची स्ट्रीक"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "आप इनमें से कोई भी चैनल फ़ॉलो नहीं करते।"
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot यह नहीं जान पाता कि आप इनमें से कुछ चैनल फ़ॉलो करते हैं या नहीं, इसलिए वे छिपा दिए गए हैं। उन्हें देखने के लिए «सिर्फ़ फ़ॉलो किए गए चैनल» का विकल्प बंद करें।"
+  },
+  "watchStreakCount": {
+    "message": "Twitch स्ट्रीक: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "वॉच स्ट्रीक"
+    "message": "वॉच स्ट्रीक ट्रैकर"
   },
   "watchStreakHistoryWindow": {
     "message": "पिछले 12 हफ़्ते"
@@ -2428,6 +2494,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "चैनल · $1 दिन"
+  },
+  "watchStreakHistorySort": {
+    "message": "चैनल क्रमबद्ध करें"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "सबसे ऊँची स्ट्रीक"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 पुष्ट"
@@ -2448,7 +2523,7 @@
     "message": "आखिरी स्ट्रीक पुष्ट नहीं हुई। उससे पहले $1 लगातार पुष्ट"
   },
   "watchStreakHistoryNote": {
-    "message": "Lurkloot ने जो पुष्ट किया, न कि Twitch की अपनी स्ट्रीक गिनती।"
+    "message": "यह कैलेंडर दिखाता है कि Lurkloot ने किसकी पुष्टि की। ऊपर की गिनती Twitch की अपनी है।"
   },
   "watchStreakHistoryEmpty": {
     "message": "Lurkloot आपकी स्ट्रीक बनाए रखेगा तो यह भर जाएगा।"
@@ -2573,29 +2648,98 @@
   "windowAccountManage": {
     "message": "खाते प्रबंधित करें"
   },
+  "accountFarming": {
+    "message": "फ़ार्मिंग"
+  },
+  "accountNothingToFarm": {
+    "message": "फ़ार्म करने को कुछ नहीं"
+  },
+  "accountSignInAgain": {
+    "message": "फिर से साइन इन करें"
+  },
+  "accountRepeats": {
+    "message": "$1 वाला ही उपयोगकर्ता"
+  },
+  "accountAddFirst": {
+    "message": "खाता जोड़ें"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch या Kick"
+  },
+  "accountAdd": {
+    "message": "खाता जोड़ें"
+  },
+  "accountAddSettings": {
+    "message": "सेटिंग्स"
+  },
+  "accountAddDefaults": {
+    "message": "डिफ़ॉल्ट सेटिंग्स से शुरू करें"
+  },
+  "accountAddCopy": {
+    "message": "$1 से कॉपी करें"
+  },
+  "accountAddWarning": {
+    "message": "आपका यहाँ पहले से एक $1 खाता है। $1 के लिए यह देखना संभव है कि आपके खाते एक ही कनेक्शन से फ़ार्म करते हैं, और उनके खिलाफ़ कार्रवाई करना भी संभव है। Lurkloot इसे छिपाने के लिए कुछ नहीं करता।"
+  },
+  "accountAlreadyHere": {
+    "message": "$1 पहले से यहाँ है।"
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "कोई अलग खाता जोड़ने के लिए, किसी निजी ब्राउज़र विंडो से साइन इन करें।"
+  },
+  "accountAdded": {
+    "message": "$1 खाता जोड़ा गया।"
+  },
+  "accountNeedsYou": {
+    "message": "एक और खाते को आपकी ज़रूरत है"
+  },
+  "accountsPauseAll": {
+    "message": "सभी रोकें"
+  },
+  "accountsResumeAll": {
+    "message": "सभी फिर शुरू करें"
+  },
+  "accountsSomeFailed": {
+    "message": "बदलाव नहीं हो सका: $1। फिर से कोशिश करें।"
+  },
+  "accountViewDrops": {
+    "message": "ड्रॉप्स देखें"
+  },
+  "accountSettingsAction": {
+    "message": "खाते की सेटिंग्स"
+  },
+  "accountRemove": {
+    "message": "हटाएँ"
+  },
+  "accountRemoveConfirm": {
+    "message": "$1 खाता उसके साइन इन, सेटिंग्स और फ़ार्मिंग इतिहास के साथ Lurkloot से हटा दिया जाएगा। यह वापस नहीं लिया जा सकता।"
+  },
+  "accountRemoveIncomplete": {
+    "message": "$1 खाता हटा दिया गया और Lurkloot से साइन आउट हो गया है, लेकिन उसका कुछ डेटा नहीं हटाया जा सका। Lurkloot का लॉग बताता है कि क्या बचा है।"
+  },
+  "accountRejectedDetail": {
+    "message": "$1 के लिए अब यह साइन इन मान्य नहीं है, इसलिए यह खाता फ़ार्म करना बंद कर चुका है। इसकी सेटिंग्स और इतिहास सुरक्षित रखे गए हैं।"
+  },
+  "accountRepeatsDetail": {
+    "message": "यह $1 वाला ही उपयोगकर्ता है, इसलिए यह खाता फ़ार्म नहीं करेगा। आप इसे हटा सकते हैं।"
+  },
+  "accountOtherUser": {
+    "message": "आपने $1 के रूप में साइन इन किया है, जो यह खाता नहीं है। कुछ नहीं बदला गया।"
+  },
+  "accountOtherUserUnnamed": {
+    "message": "आपने किसी और के रूप में साइन इन किया है, इस खाते के रूप में नहीं। कुछ नहीं बदला गया।"
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot जाँच नहीं कर सका कि किसने साइन इन किया है, इसलिए कुछ नहीं बदला गया। फिर से कोशिश करें।"
+  },
   "appAccountsIntro": {
     "message": "Lurkloot को Twitch और Kick में साइन इन कराएँ। आपका साइन इन उस मशीन पर, जहाँ Lurkloot चलता है, Lurkloot के अपने निजी स्टोर में सेव रहता है। यह पेज कभी कोई टोकन न दिखाता है, न रखता है।"
-  },
-  "appAccountSignedIn": {
-    "message": "साइन इन है"
-  },
-  "appAccountChecking": {
-    "message": "जाँच हो रही है…"
   },
   "appAccountSignedOut": {
     "message": "साइन इन नहीं है"
   },
-  "appAccountRejected": {
-    "message": "साइन इन अब मान्य नहीं है"
-  },
   "appAccountUnavailable": {
     "message": "अभी जाँच नहीं हो सकती"
-  },
-  "appAccountSourceStored": {
-    "message": "Lurkloot द्वारा सेव किया गया"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "एनवायरनमेंट वेरिएबल से"
   },
   "appAccountEnvironmentNote": {
     "message": "एक SA_* एनवायरनमेंट वेरिएबल अब भी यह साइन इन दे रहा है, इसलिए आप यहाँ साइन इन या साइन आउट कुछ भी करें, Lurkloot उसी का उपयोग करता रहेगा। वेरिएबल हटाकर Lurkloot को रीस्टार्ट करें, तब इस पेज का साइन इन उपयोग होगा।"
@@ -2690,6 +2834,18 @@
   "appKickDeviceLoginScan": {
     "message": "इसे अपने फ़ोन के कैमरे से स्कैन करें। लिंक Kick ऐप में खुलता है, कंप्यूटर के ब्राउज़र में नहीं।"
   },
+  "appImportCredentialsTitle": {
+    "message": "एक्सटेंशन से इंपोर्ट करें"
+  },
+  "appImportCredentialsDescription": {
+    "message": "उस ब्राउज़र के साइन इन का उपयोग करता है जिसमें Lurkloot एक्सटेंशन है। वहाँ सेटिंग्स खोलें और क्रेडेंशियल निर्यात करें चुनें, फिर यहाँ वह फ़ाइल चुनें।"
+  },
+  "appImportCredentialsChoose": {
+    "message": "फ़ाइल चुनें"
+  },
+  "appImportCredentialsDone": {
+    "message": "इंपोर्ट हो गया। जब फ़ाइल की ज़रूरत न रहे, तब उसे हटाएँ: जिसके पास भी यह है, वह आपके अकाउंट इस्तेमाल कर सकता है।"
+  },
   "appDeviceLoginCode": {
     "message": "कोड"
   },
@@ -2716,6 +2872,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch ने इस साइन इन को अस्वीकार कर दिया। साइन इन पेज से फिर शुरू करें।"
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "यह Lurkloot एक्सटेंशन की क्रेडेंशियल फ़ाइल नहीं है, या इसमें कोई साइन इन नहीं है।"
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "फ़ाइल में $1 का कोई साइन इन नहीं है। उस ब्राउज़र में $1 में साइन इन करें, फिर से निर्यात करें।"
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "फ़ाइल में Twitch का साइन इन अधूरा है। फिर से निर्यात करें, और जिस साइट के बारे में आपका ब्राउज़र पूछे, उसकी पहुँच की अनुमति दें।"
   },
   "appErrorUpstreamUnavailable": {
     "message": "Twitch या Kick तक पहुँच नहीं हो सकी। थोड़ी देर बाद फिर कोशिश करें।"
@@ -2788,6 +2953,126 @@
   },
   "appTokenSubmit": {
     "message": "जारी रखें"
+  },
+  "appSignInTitle": {
+    "message": "Lurkloot में साइन इन करें"
+  },
+  "appSignInBody": {
+    "message": "इस Lurkloot का पासवर्ड डालें। साइन आउट करने तक यह ब्राउज़र साइन इन रहता है।"
+  },
+  "appPasswordLabel": {
+    "message": "पासवर्ड"
+  },
+  "appSignInSubmit": {
+    "message": "साइन इन करें"
+  },
+  "appSignInWrongPassword": {
+    "message": "पासवर्ड सही नहीं है।"
+  },
+  "appSignInTooManyAttempts": {
+    "message": "गलत पासवर्ड बहुत बार डाले गए। $1 सेकंड बाद फिर कोशिश करें।"
+  },
+  "appSignInUseToken": {
+    "message": "इसके बजाय एक्सेस टोकन का उपयोग करें"
+  },
+  "appSignInUsePassword": {
+    "message": "पासवर्ड से साइन इन करें"
+  },
+  "appSetupTitle": {
+    "message": "पासवर्ड बनाएं"
+  },
+  "appSetupBody": {
+    "message": "एक्सेस टोकन एक बार चिपकाएं (.env में LURKLOOT_SERVE_TOKEN) और एक पासवर्ड चुनें। इसके बाद यह पेज पासवर्ड माँगेगा, और यह ब्राउज़र साइन इन रहेगा।"
+  },
+  "appNewPasswordLabel": {
+    "message": "नया पासवर्ड"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "पासवर्ड दोबारा डालें"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "मौजूदा पासवर्ड"
+  },
+  "appPasswordLength": {
+    "message": "$1 से $2 अक्षरों का पासवर्ड रखें।"
+  },
+  "appPasswordMismatch": {
+    "message": "दोनों पासवर्ड एक जैसे नहीं हैं।"
+  },
+  "appSetupSubmit": {
+    "message": "पासवर्ड बनाएं"
+  },
+  "appWebSignInTitle": {
+    "message": "इस पेज के लिए साइन इन"
+  },
+  "appChangePasswordSubmit": {
+    "message": "पासवर्ड बदलें"
+  },
+  "appPasswordChanged": {
+    "message": "पासवर्ड बदल गया। बाकी सभी ब्राउज़र साइन आउट हो गए हैं।"
+  },
+  "appPasswordCreated": {
+    "message": "पासवर्ड बन गया। अब से इसी से साइन इन करें।"
+  },
+  "appWebSignOut": {
+    "message": "साइन आउट"
+  },
+  "appChooseTitle": {
+    "message": "साइन इन कैसे करना चाहते हैं?"
+  },
+  "appChooseBody": {
+    "message": "इस Lurkloot के लिए एक बार चुनें। आप इसे बाद में सेटिंग्स में बदल सकते हैं।"
+  },
+  "appChoosePassword": {
+    "message": "साइन-इन के लिए पासवर्ड बनाएं"
+  },
+  "appChoosePasswordHint": {
+    "message": "एक्सेस टोकन एक बार चिपकाएं, फिर पासवर्ड से साइन इन करें। हर ब्राउज़र तब तक साइन इन रहता है जब तक वह साइन आउट न करे।"
+  },
+  "appChooseToken": {
+    "message": "साइन-इन के लिए एक्सेस टोकन का उपयोग करें"
+  },
+  "appChooseTokenHint": {
+    "message": "हर नए टैब में पहले की तरह एक्सेस टोकन चिपकाएं।"
+  },
+  "appSignInSettingsDescription": {
+    "message": "ब्राउज़र इस पेज तक कैसे पहुँचते हैं। एक्सेस टोकन, यानी .env में LURKLOOT_SERVE_TOKEN, हमेशा काम करता है।"
+  },
+  "appSignInMethodTitle": {
+    "message": "साइन-इन विधि"
+  },
+  "appSignInMethodDescription": {
+    "message": "पासवर्ड के साथ, हर ब्राउज़र एक बार साइन इन करता है और साइन इन रहता है। एक्सेस टोकन के साथ, हर नए टैब में उसे माँगा जाता है।"
+  },
+  "appSignInMethodPassword": {
+    "message": "पासवर्ड"
+  },
+  "appSignInMethodToken": {
+    "message": "एक्सेस टोकन"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "एक पासवर्ड चुनें। यह ब्राउज़र साइन इन रहेगा, और बाकी ब्राउज़र इसी से एक बार साइन इन करेंगे।"
+  },
+  "appSwitchToTokenBody": {
+    "message": "इससे पासवर्ड हट जाएगा और हर ब्राउज़र साइन आउट हो जाएगा। फिर पेज .env में LURKLOOT_SERVE_TOKEN वाला एक्सेस टोकन माँगेगा।"
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "एक्सेस टोकन पर बदलें"
+  },
+  "appSignInCancel": {
+    "message": "रद्द करें"
+  },
+  "appChangePasswordTitle": {
+    "message": "पासवर्ड बदलें"
+  },
+  "appChangePasswordDescription": {
+    "message": "इसे बदलने पर हर दूसरा ब्राउज़र साइन आउट हो जाएगा। एक्सेस टोकन से साइन इन हैं? मौजूदा पासवर्ड खाली छोड़ें।"
+  },
+  "appSignOutTitle": {
+    "message": "इस ब्राउज़र से साइन आउट करें"
+  },
+  "appSignOutDescription": {
+    "message": "पेज फिर से पासवर्ड या एक्सेस टोकन माँगेगा।"
   },
   "watchPauseTitle": {
     "message": "रोज़ाना वॉच पॉज़"

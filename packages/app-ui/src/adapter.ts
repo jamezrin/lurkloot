@@ -1,14 +1,17 @@
-import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/popup-ui";
+import type { PopupAdapter, PopupHostCapabilities } from "@lurkloot/ui";
 import type { MessageAnswer } from "@lurkloot/shared/controlPlane";
-import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
+import type { AccountKeys, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { LanguageOverride } from "@lurkloot/shared/models";
-import { LOCALE_OPTIONS } from "@lurkloot/shared/i18n";
+import { createAccountRouter, isSnapshot } from "./accountRouting";
+import type { AppPreferences } from "./preferences";
 import type { ControlPlaneClient } from "./api";
+import type { AuthApi } from "./auth";
+import type { ViewedAccounts } from "./viewedAccount";
 
 /** What the CLI host behind `lurkloot serve` supports (#977). It farms without
  * tabs, supports Twitch Extension providers, exports no credentials and keeps
  * none of the extension's preferences. The Activity view pages through the CLI's
- * own activity history (#1088). The app stores its language in the browser. */
+ * own activity history (#1088). Language belongs to the UI preferences. */
 export const CLI_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object.freeze({
   tabs: false,
   twitchExtensions: true,
@@ -17,36 +20,16 @@ export const CLI_HOST_CAPABILITIES: Readonly<PopupHostCapabilities> = Object.fre
   language: true,
   activityHistory: true,
   notificationChannels: true,
+  accountSettings: true,
 });
-
-// UI-only preferences go to localStorage under this prefix: the selected
-// platform, the language. Nothing the farming engine reads lives here.
-export const STORAGE_PREFIX = "lurkloot.app.";
-// Kept outside the prefix: it is a plain string, not one of the JSON values
-// getStorage hands to the popup.
-export const LANGUAGE_STORAGE_KEY = "lurkloot.language";
-
-const LANGUAGES = new Set<string>(LOCALE_OPTIONS.map((option) => option.value));
-
-export function readLanguageOverride(storage: Storage): LanguageOverride {
-  const stored = storage.getItem(LANGUAGE_STORAGE_KEY);
-  return stored && LANGUAGES.has(stored) ? (stored as LanguageOverride) : "browser";
-}
-
-function isSnapshot(value: unknown): value is RuntimeSnapshot {
-  return (
-    typeof value === "object"
-    && value !== null
-    && "settings" in value
-    && "state" in value
-    && typeof (value as { settings: unknown }).settings === "object"
-  );
-}
 
 export interface HttpPopupAdapterOptions {
   client: ControlPlaneClient;
+  // The accounts to send messages to, and which of them are shown.
+  accounts: Pick<AuthApi, "knownAccounts" | "latest">;
+  viewed: ViewedAccounts;
   version: string;
-  storage: Storage;
+  preferences: AppPreferences;
   // Lookup for keys while the language follows the browser: the browser
   // language's catalog, preloaded before the app mounts.
   getMessage(key: string, substitutions?: string | string[]): string;
@@ -62,30 +45,47 @@ export interface HttpPopupAdapterOptions {
 
 /** The popup's adapter over `lurkloot serve`'s control plane.
  *
- * `send` posts the popup's own RuntimeMessage to `/v1/session/messages` and
- * returns its `result`. The language is the one setting the CLI config cannot
- * hold, so it is kept here: taken out of every settings save, stored in
- * localStorage, and put back on every snapshot the server returns. */
+ * `send` posts the popup's own RuntimeMessage to the accounts it is about
+ * (accountRouting.ts) and returns their `result`. The language is the one
+ * setting the CLI config cannot hold, so it is kept here: taken out of every
+ * settings save, stored in app storage, and put back on every snapshot the
+ * server returns. */
 export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupAdapter {
-  const { client, storage } = options;
+  const { client, preferences } = options;
+
+  // Every server write returns the committed snapshot. Even a sidebar
+  // save can recover a language that was unavailable during startup.
+  let currentLanguage = preferences.language();
+  async function savePreference(write: Promise<void>) {
+    await write;
+    const language = preferences.language();
+    if (language === currentLanguage) return;
+    currentLanguage = language;
+    options.onLanguageChange?.(language);
+  }
 
   const withLanguage = <T>(result: T): T => {
     if (!isSnapshot(result)) return result;
     return {
       ...result,
-      settings: { ...result.settings, languageOverride: readLanguageOverride(storage) },
+      settings: { ...result.settings, languageOverride: preferences.language() },
     } as T;
   };
 
-  const post = async <T>(message: RuntimeMessage): Promise<T> => {
+  const router = createAccountRouter({
+    accounts: options.accounts.knownAccounts,
+    viewed: options.viewed,
+    post: async <T>(accountId: string, message: RuntimeMessage) => {
+      const path = `/v1/accounts/${encodeURIComponent(accountId)}/messages`;
+      return (await client.request<MessageAnswer<T>>("POST", path, message)).result;
+    },
+  });
+
+  const post = async <T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> => {
     try {
-      const answer = await client.request<MessageAnswer<T>>(
-        "POST",
-        "/v1/session/messages",
-        message,
-      );
+      const result = await router.send<T>(message, shown);
       options.onSuccess?.(message);
-      return withLanguage(answer.result);
+      return withLanguage(result);
     } catch (error) {
       options.onError?.(error, message);
       throw error;
@@ -99,41 +99,31 @@ export function createHttpPopupAdapter(options: HttpPopupAdapterOptions): PopupA
     reviewStore: null,
     // The authenticated control-plane toggle is the opt-in on this host.
     requestTwitchExtensionPermission: async () => true,
-    async send<T>(message: RuntimeMessage): Promise<T> {
+    async send<T>(message: RuntimeMessage, shown?: AccountKeys): Promise<T> {
       if (message.type === "saveSettings" && "languageOverride" in message.settingsPatch) {
         const { languageOverride, ...rest } = message.settingsPatch;
-        if (languageOverride !== undefined) {
-          storage.setItem(LANGUAGE_STORAGE_KEY, languageOverride);
-          options.onLanguageChange?.(languageOverride);
-        }
-        // Nothing left for the CLI: answer with the current snapshot, which
-        // now carries the new language.
-        if (Object.keys(rest).length === 0) return post<T>({ type: "getSnapshot" });
-        return post<T>({ ...message, settingsPatch: rest });
+        // A failed preference must not prevent a farming patch from landing.
+        // Settle both before the popup refreshes its snapshot after an error.
+        const [language, farming] = await Promise.allSettled([
+          languageOverride === undefined
+            ? undefined
+            : savePreference(preferences.setLanguage(languageOverride)),
+          Object.keys(rest).length
+            ? post<T>({ ...message, settingsPatch: rest }, shown)
+            : undefined,
+        ]);
+        if (farming.status === "rejected") throw farming.reason;
+        if (language.status === "rejected") throw language.reason;
+        return farming.value === undefined
+          ? post<T>({ type: "getSnapshot" })
+          : withLanguage(farming.value);
       }
-      return post<T>(message);
+      return post<T>(message, shown);
     },
-    async getStorage(keys) {
-      const wanted = keys === undefined ? undefined : Array.isArray(keys) ? keys : [keys];
-      const result: Record<string, unknown> = {};
-      for (let index = 0; index < storage.length; index += 1) {
-        const stored = storage.key(index);
-        if (!stored?.startsWith(STORAGE_PREFIX)) continue;
-        const key = stored.slice(STORAGE_PREFIX.length);
-        if (wanted && !wanted.includes(key)) continue;
-        try {
-          result[key] = JSON.parse(storage.getItem(stored) ?? "null");
-        } catch {
-          // A value written by something else; leave it out.
-        }
-      }
-      return result;
-    },
-    async setStorage(values) {
-      for (const [key, value] of Object.entries(values)) {
-        storage.setItem(`${STORAGE_PREFIX}${key}`, JSON.stringify(value));
-      }
-    },
+    knownSnapshot: () => withLanguage(router.known(options.accounts.latest())),
+    getStorage: preferences.getStorage,
+    setStorage: (values) => savePreference(preferences.setStorage(values)),
+    patchStorage: (key, fields) => savePreference(preferences.patchStorage(key, fields)),
     getMessage: options.getMessage,
     getUiLanguage: () => options.uiLanguage,
     openLink: options.openLink,

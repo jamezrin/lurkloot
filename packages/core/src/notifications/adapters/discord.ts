@@ -34,6 +34,7 @@ const DEFAULT_ACCENT = 0x5865f2;
 
 const TITLE_LIMIT = 200;
 const MESSAGE_LIMIT = 1000;
+const ACCOUNT_LIMIT = 100;
 const GAME_LIMIT = 100;
 const REWARD_LIMIT = 200;
 const LABEL_LIMIT = 100;
@@ -96,7 +97,7 @@ function safeUrl(value: string | undefined): string | undefined {
 }
 
 // One container in the platform's color: the platform and title as a heading,
-// the text, and a small line with the game and when the campaign ends. A
+// the text, and a small line with the account, game and campaign end. A
 // reward's image sits beside them as a thumbnail; a section needs one, so
 // without an image the text displays stand in the container alone.
 export function buildDiscordWebhookMessage(
@@ -111,7 +112,8 @@ export function buildDiscordWebhookMessage(
   const title = plainText(notification.title, TITLE_LIMIT);
   const gameName = reward.gameName ? clampText(reward.gameName, GAME_LIMIT) : "";
   const ends = endsText(reward.ends);
-  const details = [...(gameName ? [plainText(gameName, GAME_LIMIT)] : []), ...(ends ? [ends] : [])];
+  const account = plainText(notification.accountName ?? "", ACCOUNT_LIMIT);
+  const details = [account, escapeMarkdown(gameName), ends].filter(Boolean);
   const texts: TextDisplay[] = [
     {
       type: TEXT_DISPLAY,

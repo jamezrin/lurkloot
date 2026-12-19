@@ -1,3 +1,4 @@
+import { accountFile, accountsOn, loopStorage } from "./helpers/fakeFarming";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,6 +12,7 @@ import { runLoop } from "../src/runtime/run";
 import { DEFAULT_CLI_SETTINGS } from "../src/settings";
 import { createStateFile, loadState, saveState } from "../src/storage";
 import type { TransportHandle } from "../src/transport";
+import { settingsDocument } from "./helpers/settings";
 
 // Counts reads of state files and lets a test fail the next rename.
 const io = vi.hoisted(() => ({ reads: [] as string[], failRename: false }));
@@ -34,7 +36,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 let dir: string;
 let path: string;
-const readsOfState = () => io.reads.filter((read) => read === path).length;
+const readsOfState = (of = path) => io.reads.filter((read) => read === of).length;
 
 beforeEach(async () => {
   dir = await fs.mkdtemp(join(tmpdir(), "lurkloot-state-cache-"));
@@ -193,25 +195,25 @@ describe("run loop state I/O", () => {
     });
 
     await runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: path,
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
       once: true,
-      stateStore: { load: spy, save: (state) => counting.save(state) },
+      storage: loopStorage({ state: { load: spy, save: (state) => counting.save(state) } }),
     });
     const injectedReads = readsOfState();
     io.reads = [];
     await runLoop({
-      settings: DEFAULT_CLI_SETTINGS,
+      settings: settingsDocument(DEFAULT_CLI_SETTINGS),
       statePath: path,
-      transport,
+      ...accountsOn(transport),
       logger: createLogger("error"),
       once: true,
     });
 
     expect(loads).toBeGreaterThan(3);
     expect(injectedReads).toBeLessThanOrEqual(1);
-    expect(readsOfState()).toBeLessThanOrEqual(1);
+    expect(readsOfState(accountFile(path, "twitch", "state"))).toBeLessThanOrEqual(1);
   });
 });

@@ -11,14 +11,14 @@ import {
   RewardLaneContext,
   type RewardLanePicker,
   rewardLaneKey,
-} from "../../popup-ui/src/context";
-import { QueuePanel } from "../../popup-ui/src/queue";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+} from "../../ui/src/context";
+import { QueuePanel } from "../../ui/src/queue";
+import type { PopupAdapter } from "../../ui/src/types";
 import {
   campaignViewFromCampaign,
   fallbackGame,
   gameItemsFromCampaigns,
-} from "../../popup-ui/src/viewModels";
+} from "../../ui/src/viewModels";
 
 // The popup's side of Twitch reward campaigns (#904): the lane picker, and the
 // day count on a reward earned once per window.

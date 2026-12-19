@@ -230,7 +230,9 @@ export function activitySessionRetained(session: FarmingSessionSummary, now: num
 export interface ActivityHistoryRepository {
   load(query: ActivityQuery): Promise<ActivityPage>;
   loadSessions(platform: Platform): Promise<FarmingSessionSummary[]>;
-  clear(): Promise<void>;
+  // With a platform, only what it holds of that one. A history of one account
+  // can ignore it: its host takes no message that names the other platform.
+  clear(platform?: Platform): Promise<void>;
 }
 
 export function createActivityMessageHandler(repository: ActivityHistoryRepository) {
@@ -243,7 +245,7 @@ export function createActivityMessageHandler(repository: ActivityHistoryReposito
       return { sessions: await repository.loadSessions(message.platform) };
     }
     if (message.type === "clearActivity") {
-      await repository.clear();
+      await repository.clear(message.platform);
     }
     return undefined;
   };

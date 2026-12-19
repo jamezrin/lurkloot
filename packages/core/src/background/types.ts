@@ -23,6 +23,7 @@ import type { EngineNotification } from "../notifications/types";
 import type { SnapshotSelectionResult } from "../core/scheduler";
 import type { IntegrityHeader } from "../core/twitchIntegrity";
 import type { PlatformAdapter } from "../platforms/adapter";
+import type { WatchStreakNotice } from "../core/channelPointsPush";
 import type { TablessWatchController } from "../core/tablessWatch";
 import type { DiscoverySignalController } from "../core/discoverySignals";
 import type { DiscoverySnapshot, DiscoverySnapshotState } from "../core/discoverySnapshot";
@@ -63,8 +64,6 @@ export type TickTrigger =
   | "tabless_fallback"
   // The watched Twitch channel's playback topic said its stream ended (#759).
   | "stream_offline"
-  // A watch-streak payout ended the attempt being watched (#897).
-  | "watch_streak_credited"
   // A daily watch pause window started or ended (#1162).
   | "watch_pause"
   | "claim_handoff"
@@ -218,6 +217,7 @@ export interface SettingsCommitOptions {
 }
 
 export interface TickAdapterHandle<S extends EngineSettings> {
+  onRankedPrefix?(snapshot: DiscoverySnapshot, signal: AbortSignal): Promise<boolean>;
   readonly platform: Platform;
   adapter(settings: S, emit: EventEmitter, reportCompatibility?: boolean): PlatformAdapter;
   // The adapter this tick already built for `settings`, without building one.
@@ -430,7 +430,6 @@ export interface ControllerCalls<S extends EngineSettings> {
   rescheduleTwitchChannelPointsJob(): Promise<void>;
   stopTwitchChannelPointsPushInBackground(): Promise<void>;
   twitchChannelPointsPushEpoch(): number;
-  twitchChannelPointsPushAvailable(adapter: PlatformAdapter): boolean;
   registerTwitchChannelPointsEffects(executor: TickEffectExecutor): TickEffectExecutor;
   runTwitchChannelPointsClaim(): Promise<void>;
 
@@ -467,6 +466,23 @@ export interface ControllerCalls<S extends EngineSettings> {
   abortWatchlistStatusPolls(reason: string): void;
   ensureWatchlistStatusJob(): Promise<void>;
   runWatchlistStatusPolls(): Promise<void>;
+
+  // watchStreakLane.ts
+  abortWatchStreaks(reason: string): void;
+  ensureWatchStreakJob(): Promise<void>;
+  runWatchStreaks(): Promise<void>;
+  // A payout the platform announced. Returns at once; the commit is background
+  // work.
+  recordWatchStreakPayout(platform: Platform, notice: WatchStreakNotice): void;
+  // The user is playing this channel (a lowercase login) in a tab of their own.
+  noteUserWatch(platform: Platform, login: string): void;
+  // Whether a heartbeat may send a points-only event for a channel now.
+  // Undefined where the platform has no limit to share.
+  watchCreditGate(
+    platform: Platform,
+    adapter: PlatformAdapter,
+    state: SchedulerState,
+  ): ((channelId: string) => boolean) | undefined;
 
   // kickRuntime.ts
   abortKickChallengeClaims(reason: string): void;

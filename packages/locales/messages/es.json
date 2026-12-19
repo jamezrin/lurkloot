@@ -221,6 +221,21 @@
   "settingsSearchNoResults": {
     "message": "Ninguna configuración coincide con «$1»."
   },
+  "settingsScopeAll": {
+    "message": "Todas las cuentas"
+  },
+  "settingsScopeLabel": {
+    "message": "Configuración para"
+  },
+  "settingsScopeAccountHint": {
+    "message": "Solo para $1 en $2."
+  },
+  "settingsScopePlatformHint": {
+    "message": "Solo para tu cuenta de $1."
+  },
+  "settingsScopeAllHint": {
+    "message": "Para todas las cuentas."
+  },
   "settingsSectionAdvancedActions": {
     "message": "Acciones avanzadas"
   },
@@ -299,6 +314,12 @@
   "watchingPausedHint": {
     "message": "Visualización pausada. Activa el interruptor para reanudar el farmeo de drops."
   },
+  "platformSwitchTitle": {
+    "message": "Mostrar el selector de Twitch y Kick"
+  },
+  "platformSwitchDescription": {
+    "message": "Mantiene también el selector entre Twitch y Kick en la parte superior de la barra lateral, además del menú de la cuenta."
+  },
   "hideTipsTitle": {
     "message": "Ocultar consejos"
   },
@@ -327,10 +348,10 @@
     "message": "El modo sin pestañas usa menos recursos y recurre a una pestaña silenciada cuando hace falta."
   },
   "tipCli": {
-    "message": "¿Prefieres no usar una extensión? Lurkloot también ofrece una CLI para Docker."
+    "message": "¿Prefieres no usar una extensión? Lurkloot también es una aplicación de escritorio y una CLI para servidores."
   },
   "tipCliAction": {
-    "message": "Ver guía de la CLI"
+    "message": "Comparar las opciones"
   },
   "tipFeedback": {
     "message": "¿Encontraste un error o tienes una idea?"
@@ -420,7 +441,7 @@
     "message": "Extensiones de Twitch"
   },
   "tourExtensionsBody": {
-    "message": "Algunos juegos dan recompensas mediante extensiones de Twitch, como NoPixel. Activa cada una para farmear también esas recompensas."
+    "message": "Algunos juegos dan recompensas mediante extensiones de Twitch, como NoPixel. Activa los proveedores en Ajustes → Extensiones de Twitch. Solo las que actives se quedan en la barra lateral."
   },
   "tourKickProgressTitle": {
     "message": "Tu nivel en Kick"
@@ -608,6 +629,12 @@
   "watchToGo": {
     "message": "$1 por ver"
   },
+  "estimatedCompletion": {
+    "message": "Compl. est. $1"
+  },
+  "estimatedCompletionHint": {
+    "message": "Cuando se agota el tiempo de visionado restante si se sigue viendo sin pausas. Se actualiza cada vez que cambia el tiempo de visionado restante."
+  },
   "left": {
     "message": "Restante"
   },
@@ -782,6 +809,18 @@
   "preferKnownChannelsDescription": {
     "message": "Cuando un drop está disponible en varios canales, elige uno que sigues o que está en tu lista de visualización antes que uno desconocido."
   },
+  "completedByRewardFilterTitle": {
+    "message": "Terminar campañas según Recompensas a farmear"
+  },
+  "completedByRewardFilterDescription": {
+    "message": "Muestra una campaña en Completadas cuando tengas todas las recompensas que incluyen tus elecciones de Recompensas a farmear, aunque tenga otras recompensas que no farmeas. El farmeo no se ve afectado."
+  },
+  "keepFinishedCampaignsTitle": {
+    "message": "Conservar campañas terminadas"
+  },
+  "keepFinishedCampaignsDescription": {
+    "message": "Para Twitch y Kick por separado, conserva las últimas 100 campañas en Completadas después de que la plataforma deje de listarlas, aunque solo hayas obtenido algunas de sus recompensas. Desactivarlo elimina las copias guardadas en este dispositivo."
+  },
   "farmingTabsDescription": {
     "message": "Controles para farmeo con pestañas de vídeo. Los controles de pestaña se deshabilitan mientras el modo sin pestaña de bajo consumo está activo."
   },
@@ -864,10 +903,10 @@
     "message": "Avanzado y compatibilidad"
   },
   "twitchSectionDescription": {
-    "message": "Prioridad de fuentes, puntos de canal, categorías, canales excluidos y compatibilidad de Twitch."
+    "message": "Prioridad de fuentes, puntos de canal, categorías, canales bloqueados y compatibilidad de Twitch."
   },
   "kickSectionDescription": {
-    "message": "Prioridad de fuentes, desafíos diarios, categorías, canales excluidos y compatibilidad de Kick."
+    "message": "Prioridad de fuentes, desafíos diarios, categorías, canales bloqueados y compatibilidad de Kick."
   },
   "twitchAdvancedDescription": {
     "message": "Disponibilidad de campañas y los transportes de latido e inventario que usa Lurkloot. Cámbialos solo si Twitch deja de funcionar."
@@ -1034,27 +1073,6 @@
   "strictCampaignAvailabilityDescription": {
     "message": "Farmea una campaña solo en los canales para los que Twitch la muestra. Twitch suele omitir campañas farmeables, así que esto puede dejar recompensas sin farmear."
   },
-  "watchStreakBudgetTitle": {
-    "message": "Presupuesto de racha de visualización"
-  },
-  "watchStreakBudgetDescription": {
-    "message": "Cuánto tiempo se ve una fila de racha antes de que LurkLoot pase a la siguiente si Twitch no ha confirmado la racha."
-  },
-  "watchStreakRetryCooldownTitle": {
-    "message": "Retraso para reintentar la racha de visualización"
-  },
-  "watchStreakRetryCooldownDescription": {
-    "message": "Cuánto espera una fila de racha antes de volver a intentarlo, tras no poder reproducirse su vídeo."
-  },
-  "watchStreakMaxRoundsTitle": {
-    "message": "Intentos de racha de visualización"
-  },
-  "watchStreakMaxRoundsDescription": {
-    "message": "Cuántas veces se intenta una fila de racha cuando su vídeo no se reproduce, antes de mostrarla como No se pudo ver."
-  },
-  "roundsSuffix": {
-    "message": "intentos"
-  },
   "autoClaimChallengesTitle": {
     "message": "Auto-reclamar desafíos diarios"
   },
@@ -1062,16 +1080,16 @@
     "message": "Reclama la recompensa del desafío diario de Kick en cuanto se cumple su objetivo de tiempo de visualización."
   },
   "settingsGroupExcludedChannels": {
-    "message": "Canales excluidos"
+    "message": "Canales bloqueados"
   },
   "excludedChannelsTitle": {
-    "message": "Canales de drops excluidos"
+    "message": "Canales bloqueados"
   },
   "excludedChannelsDescription": {
-    "message": "El farmeo de campañas omitirá estos streamers."
+    "message": "Lurkloot nunca mira estos canales, ni para drops ni para nada más, así que no reciben nada de tu visualización. Un stream que abras tú mismo sigue reproduciéndose."
   },
   "excludedChannelsEmpty": {
-    "message": "No hay canales de drops excluidos."
+    "message": "No hay canales bloqueados."
   },
   "settingsGroupCategories": {
     "message": "Categorías"
@@ -1541,6 +1559,18 @@
   "factoryResetRetry": {
     "message": "Reintentar"
   },
+  "settingsResetTitle": {
+    "message": "Restablecer configuración"
+  },
+  "settingsResetAccountConfirm": {
+    "message": "Devuelve toda la configuración de $1 a sus valores predeterminados, incluidas su lista de visualización, sus listas de juegos y sus campañas fijadas y excluidas. El farmeo se mantiene activado o desactivado como está."
+  },
+  "settingsResetAllConfirm": {
+    "message": "Devuelve a sus valores predeterminados la configuración compartida de todas las cuentas, incluidos los canales de notificaciones. La configuración propia de cada cuenta se mantiene."
+  },
+  "settingsResetFailed": {
+    "message": "No se pudo restablecer la configuración. Inténtalo de nuevo."
+  },
   "diagnosticLoggingTitle": {
     "message": "Incluir registros de diagnóstico"
   },
@@ -1734,7 +1764,7 @@
     "message": "la campaña ya no es apta"
   },
   "activityReasonChannelExcluded": {
-    "message": "el canal está excluido"
+    "message": "el canal está bloqueado"
   },
   "activityReasonChannelOffline": {
     "message": "el canal se desconectó"
@@ -2141,9 +2171,6 @@
   "watchSourceAlienware": {
     "message": "Alienware Arena"
   },
-  "watchSourceWatchStreaks": {
-    "message": "Rachas de visualización"
-  },
   "gamesStarHint": {
     "message": "★ pone un juego por encima de la estrategia"
   },
@@ -2369,29 +2396,56 @@
   "watchlistOrderHint": {
     "message": "se ve el primer canal en directo"
   },
-  "watchlistStreakHint": {
-    "message": "Las filas de racha se atienden en el lugar de Rachas de visualización dentro del orden de visualización, cada una hasta que Twitch confirme la racha o pasen $1 minutos."
+  "blockedChannel": {
+    "message": "Bloqueado"
+  },
+  "blockedChannelHint": {
+    "message": "Está en tus canales bloqueados, así que Lurkloot nunca lo mira."
   },
   "watchlistStreakToggle": {
-    "message": "Mantener racha de visualización en $1"
+    "message": "Mantener activa la racha de visualización de $1"
   },
-  "watchStreakPending": {
-    "message": "Racha pendiente"
+  "watchStreakDefaultTitle": {
+    "message": "Mantener rachas"
   },
-  "watchStreakWatching": {
-    "message": "Manteniendo racha"
+  "watchStreakDefaultPicked": {
+    "message": "Canales que elijo"
   },
-  "watchStreakCredited": {
-    "message": "Racha confirmada"
+  "watchStreakDefaultWatchlist": {
+    "message": "Canales de la lista de visualización"
+  },
+  "watchStreakDefaultAll": {
+    "message": "Todos los canales"
+  },
+  "watchStreakDefaultDescription": {
+    "message": "Qué llamas empiezan activadas. Un canal que cambies tú mismo se mantiene como lo configuraste."
+  },
+  "watchStreakKeeping": {
+    "message": "Manteniendo"
+  },
+  "watchStreakDue": {
+    "message": "Pendiente"
+  },
+  "watchStreakCounted": {
+    "message": "Contada"
+  },
+  "watchStreakOffline": {
+    "message": "Sin conexión"
+  },
+  "watchStreakNew": {
+    "message": "Sin racha todavía"
+  },
+  "watchStreaksUnavailable": {
+    "message": "No se puede leer ahora la lista de rachas de Twitch, así que las rachas están en pausa."
+  },
+  "watchStreaksHint": {
+    "message": "Las rachas se mantienen en segundo plano. El farmeo de tus Drops sigue."
+  },
+  "watchStreaksEmpty": {
+    "message": "Todavía no tienes rachas. Añade un canal para empezar una."
   },
   "watchStreakNotConfirmed": {
     "message": "No confirmada"
-  },
-  "watchStreakPlaybackFailed": {
-    "message": "No se pudo ver"
-  },
-  "watchStreakUnavailable": {
-    "message": "Racha no disponible"
   },
   "watchlistTabChannels": {
     "message": "Canales"
@@ -2399,20 +2453,32 @@
   "watchlistTabStreaks": {
     "message": "Rachas"
   },
-  "watchStreaksNone": {
-    "message": "Ningún canal mantiene una racha todavía. Elige uno abajo."
-  },
-  "watchStreaksNoChannels": {
-    "message": "Las rachas se mantienen en los canales de la lista de visualización. Añade un canal primero."
-  },
   "watchStreaksAddChannels": {
     "message": "Añadir canales"
   },
-  "watchStreaksAvailableTitle": {
-    "message": "Mantener racha en"
+  "watchStreaksFollowedOnly": {
+    "message": "Solo canales que sigo"
+  },
+  "watchStreaksSort": {
+    "message": "Ordenar rachas"
+  },
+  "watchStreaksSortDue": {
+    "message": "Pendientes primero"
+  },
+  "watchStreaksSortCount": {
+    "message": "Racha más alta"
+  },
+  "watchStreaksNoneFollowed": {
+    "message": "No sigues ninguno de estos canales."
+  },
+  "watchStreaksFollowsUnknown": {
+    "message": "Lurkloot no puede saber si sigues algunos de estos canales, así que están ocultos. Desmarca «Solo canales que sigo» para verlos."
+  },
+  "watchStreakCount": {
+    "message": "Racha de Twitch: $1"
   },
   "watchStreakHistoryTitle": {
-    "message": "Rachas de visualización"
+    "message": "Seguimiento de rachas de visualización"
   },
   "watchStreakHistoryWindow": {
     "message": "últimas 12 semanas"
@@ -2428,6 +2494,15 @@
   },
   "watchStreakHistoryChannels": {
     "message": "Canales · $1 días"
+  },
+  "watchStreakHistorySort": {
+    "message": "Ordenar canales"
+  },
+  "watchStreakHistorySortRun": {
+    "message": "Racha más alta"
+  },
+  "watchStreakHistorySortName": {
+    "message": "A–Z"
   },
   "watchStreakHistoryDayTip": {
     "message": "$1: $2 confirmadas"
@@ -2448,7 +2523,7 @@
     "message": "La última racha no está confirmada. Antes, $1 confirmadas seguidas"
   },
   "watchStreakHistoryNote": {
-    "message": "Lo que confirmó Lurkloot, no el contador de rachas de Twitch."
+    "message": "Este calendario muestra lo que Lurkloot confirmó. Los números de arriba son los propios de Twitch."
   },
   "watchStreakHistoryEmpty": {
     "message": "Se completa a medida que Lurkloot mantiene tus rachas."
@@ -2573,29 +2648,98 @@
   "windowAccountManage": {
     "message": "Gestionar cuentas"
   },
+  "accountFarming": {
+    "message": "Farmeando"
+  },
+  "accountNothingToFarm": {
+    "message": "Nada que farmear"
+  },
+  "accountSignInAgain": {
+    "message": "Vuelve a iniciar sesión"
+  },
+  "accountRepeats": {
+    "message": "Mismo usuario que $1"
+  },
+  "accountAddFirst": {
+    "message": "Añade una cuenta"
+  },
+  "accountAddFirstHint": {
+    "message": "Twitch o Kick"
+  },
+  "accountAdd": {
+    "message": "Añadir cuenta"
+  },
+  "accountAddSettings": {
+    "message": "Ajustes"
+  },
+  "accountAddDefaults": {
+    "message": "Empezar con los ajustes predeterminados"
+  },
+  "accountAddCopy": {
+    "message": "Copiar de $1"
+  },
+  "accountAddWarning": {
+    "message": "Ya tienes una cuenta de $1 aquí. $1 puede ver que tus cuentas farmean desde la misma conexión, y podría actuar contra ellas. Lurkloot no hace nada para ocultarlo."
+  },
+  "accountAlreadyHere": {
+    "message": "La cuenta $1 ya está aquí."
+  },
+  "accountAlreadyHerePrivateWindow": {
+    "message": "Para añadir otra cuenta, inicia sesión desde una ventana privada del navegador."
+  },
+  "accountAdded": {
+    "message": "La cuenta $1 se ha añadido."
+  },
+  "accountNeedsYou": {
+    "message": "Otra cuenta necesita tu atención"
+  },
+  "accountsPauseAll": {
+    "message": "Pausar todas"
+  },
+  "accountsResumeAll": {
+    "message": "Reanudar todas"
+  },
+  "accountsSomeFailed": {
+    "message": "No se pudo cambiar: $1. Inténtalo de nuevo."
+  },
+  "accountViewDrops": {
+    "message": "Ver drops"
+  },
+  "accountSettingsAction": {
+    "message": "Ajustes de la cuenta"
+  },
+  "accountRemove": {
+    "message": "Quitar"
+  },
+  "accountRemoveConfirm": {
+    "message": "Se quitará la cuenta $1 de Lurkloot, con su inicio de sesión, ajustes e historial de farmeo. No se puede deshacer."
+  },
+  "accountRemoveIncomplete": {
+    "message": "La cuenta $1 se quitó y ya no tiene la sesión iniciada en Lurkloot, pero no se pudieron borrar algunos de sus datos. El registro de Lurkloot indica lo que queda."
+  },
+  "accountRejectedDetail": {
+    "message": "$1 ya no acepta este inicio de sesión, así que esta cuenta ha dejado de farmear. Sus ajustes y su historial se conservan."
+  },
+  "accountRepeatsDetail": {
+    "message": "Es el mismo usuario que $1, así que esta cuenta no farmea. Puedes quitarla."
+  },
+  "accountOtherUser": {
+    "message": "Has iniciado sesión como $1, que no es esta cuenta. No se ha cambiado nada."
+  },
+  "accountOtherUserUnnamed": {
+    "message": "Has iniciado sesión como otra persona, no con esta cuenta. No se ha cambiado nada."
+  },
+  "accountUnknownUser": {
+    "message": "Lurkloot no pudo comprobar quién inició sesión, así que no se cambió nada. Inténtalo de nuevo."
+  },
   "appAccountsIntro": {
     "message": "Inicia sesión en Lurkloot con Twitch y Kick. Tu sesión se guarda en el almacén privado de Lurkloot, en la máquina donde se ejecuta. Esta página nunca muestra ni guarda un token."
-  },
-  "appAccountSignedIn": {
-    "message": "Sesión iniciada"
-  },
-  "appAccountChecking": {
-    "message": "Comprobando…"
   },
   "appAccountSignedOut": {
     "message": "Sin sesión iniciada"
   },
-  "appAccountRejected": {
-    "message": "La sesión ya no es válida"
-  },
   "appAccountUnavailable": {
     "message": "No se puede comprobar ahora"
-  },
-  "appAccountSourceStored": {
-    "message": "Guardada por Lurkloot"
-  },
-  "appAccountSourceEnvironment": {
-    "message": "Desde una variable de entorno"
   },
   "appAccountEnvironmentNote": {
     "message": "Una variable de entorno SA_* sigue proporcionando esta sesión, así que Lurkloot la seguirá usando aunque inicies o cierres sesión aquí. Elimina la variable y reinicia Lurkloot para usar la sesión de esta página."
@@ -2690,6 +2834,18 @@
   "appKickDeviceLoginScan": {
     "message": "Escanéalo con la cámara de tu teléfono. El enlace se abre en la app de Kick, no en el navegador de una computadora."
   },
+  "appImportCredentialsTitle": {
+    "message": "Importar desde la extensión"
+  },
+  "appImportCredentialsDescription": {
+    "message": "Usa el inicio de sesión del navegador donde tienes la extensión de Lurkloot. Allí abre Ajustes y elige Exportar credenciales; luego elige aquí ese archivo."
+  },
+  "appImportCredentialsChoose": {
+    "message": "Elegir archivo"
+  },
+  "appImportCredentialsDone": {
+    "message": "Importado. Elimina el archivo cuando termines: cualquiera que lo tenga puede usar tus cuentas."
+  },
   "appDeviceLoginCode": {
     "message": "Código"
   },
@@ -2716,6 +2872,15 @@
   },
   "appErrorLoginRejected": {
     "message": "Twitch rechazó este inicio de sesión. Empieza de nuevo desde la página de inicio de sesión."
+  },
+  "appErrorCredentialsFileInvalid": {
+    "message": "Ese no es un archivo de credenciales de la extensión de Lurkloot, o no contiene ningún inicio de sesión."
+  },
+  "appErrorCredentialsFileLacksPlatform": {
+    "message": "El archivo no tiene inicio de sesión en $1. Inicia sesión en $1 en ese navegador y vuelve a exportar."
+  },
+  "appErrorCredentialsFileIncomplete": {
+    "message": "El inicio de sesión de Twitch del archivo está incompleto. Vuelve a exportar y permite el acceso al sitio por el que pregunte tu navegador."
   },
   "appErrorUpstreamUnavailable": {
     "message": "No se pudo conectar con Twitch ni con Kick. Inténtalo de nuevo en un momento."
@@ -2788,6 +2953,126 @@
   },
   "appTokenSubmit": {
     "message": "Continuar"
+  },
+  "appSignInTitle": {
+    "message": "Inicia sesión en Lurkloot"
+  },
+  "appSignInBody": {
+    "message": "Introduce la contraseña de este Lurkloot. Este navegador seguirá con la sesión iniciada hasta que cierres sesión."
+  },
+  "appPasswordLabel": {
+    "message": "Contraseña"
+  },
+  "appSignInSubmit": {
+    "message": "Iniciar sesión"
+  },
+  "appSignInWrongPassword": {
+    "message": "La contraseña no es correcta."
+  },
+  "appSignInTooManyAttempts": {
+    "message": "Demasiadas contraseñas incorrectas. Vuelve a intentarlo en $1 segundos."
+  },
+  "appSignInUseToken": {
+    "message": "Usar el token de acceso en su lugar"
+  },
+  "appSignInUsePassword": {
+    "message": "Inicia sesión con la contraseña"
+  },
+  "appSetupTitle": {
+    "message": "Crea una contraseña"
+  },
+  "appSetupBody": {
+    "message": "Pega el token de acceso una vez (LURKLOOT_SERVE_TOKEN en .env) y elige una contraseña. Después, esta página pedirá la contraseña y este navegador seguirá con la sesión iniciada."
+  },
+  "appNewPasswordLabel": {
+    "message": "Nueva contraseña"
+  },
+  "appConfirmPasswordLabel": {
+    "message": "Repite la contraseña"
+  },
+  "appCurrentPasswordLabel": {
+    "message": "Contraseña actual"
+  },
+  "appPasswordLength": {
+    "message": "Usa de $1 a $2 caracteres."
+  },
+  "appPasswordMismatch": {
+    "message": "Las dos contraseñas no coinciden."
+  },
+  "appSetupSubmit": {
+    "message": "Crear contraseña"
+  },
+  "appWebSignInTitle": {
+    "message": "Inicio de sesión para esta página"
+  },
+  "appChangePasswordSubmit": {
+    "message": "Cambiar contraseña"
+  },
+  "appPasswordChanged": {
+    "message": "Contraseña cambiada. Se ha cerrado la sesión de todos los demás navegadores."
+  },
+  "appPasswordCreated": {
+    "message": "Contraseña creada. A partir de ahora, inicia sesión con ella."
+  },
+  "appWebSignOut": {
+    "message": "Cerrar sesión"
+  },
+  "appChooseTitle": {
+    "message": "¿Cómo quieres iniciar sesión?"
+  },
+  "appChooseBody": {
+    "message": "Elige una vez para este Lurkloot. Más adelante puedes cambiarlo en Ajustes."
+  },
+  "appChoosePassword": {
+    "message": "Crea una contraseña para iniciar sesión"
+  },
+  "appChoosePasswordHint": {
+    "message": "Pega el token de acceso una vez y luego inicia sesión con una contraseña. Cada navegador sigue con la sesión iniciada hasta que cierra sesión."
+  },
+  "appChooseToken": {
+    "message": "Usa el token de acceso para iniciar sesión"
+  },
+  "appChooseTokenHint": {
+    "message": "Pega el token de acceso en cada pestaña nueva, como antes."
+  },
+  "appSignInSettingsDescription": {
+    "message": "Cómo entran los navegadores en esta página. El token de acceso, LURKLOOT_SERVE_TOKEN en .env, siempre funciona también."
+  },
+  "appSignInMethodTitle": {
+    "message": "Método de inicio de sesión"
+  },
+  "appSignInMethodDescription": {
+    "message": "Con una contraseña, cada navegador inicia sesión una vez y sigue con la sesión iniciada. Con el token de acceso, cada pestaña nueva lo pide."
+  },
+  "appSignInMethodPassword": {
+    "message": "Contraseña"
+  },
+  "appSignInMethodToken": {
+    "message": "Token de acceso"
+  },
+  "appSwitchToPasswordBody": {
+    "message": "Elige una contraseña. Este navegador seguirá con la sesión iniciada, y los demás navegadores iniciarán sesión con ella una vez."
+  },
+  "appSwitchToTokenBody": {
+    "message": "Esto elimina la contraseña y cierra la sesión de todos los navegadores. Después, la página pedirá el token de acceso, LURKLOOT_SERVE_TOKEN en .env."
+  },
+  "appSwitchToTokenSubmit": {
+    "message": "Cambiar al token de acceso"
+  },
+  "appSignInCancel": {
+    "message": "Cancelar"
+  },
+  "appChangePasswordTitle": {
+    "message": "Cambiar contraseña"
+  },
+  "appChangePasswordDescription": {
+    "message": "Al cambiarla, se cierra la sesión de todos los demás navegadores. ¿Has iniciado sesión con el token de acceso? Deja vacía la contraseña actual."
+  },
+  "appSignOutTitle": {
+    "message": "Cerrar sesión en este navegador"
+  },
+  "appSignOutDescription": {
+    "message": "La página volverá a pedir la contraseña o el token de acceso."
   },
   "watchPauseTitle": {
     "message": "Pausa diaria de visionado"

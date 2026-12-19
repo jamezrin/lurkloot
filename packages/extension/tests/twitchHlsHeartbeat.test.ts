@@ -400,6 +400,36 @@ describe("Twitch HLS heartbeat", () => {
     ]);
   });
 
+  it("waits for a credited channel to be free, asking again on each poll", async () => {
+    let clock = 1_000;
+    let free = false;
+    const sent: number[] = [];
+    const { strategy } = strategyFor({
+      now: () => clock,
+      exchange: exchangeFrom({ media: media(SEGMENT_ONE) }, () => ({ status: 200 })),
+      sendEvents: () => {
+        sent.push(clock);
+        return { data: { sendSpadeEvents: { statusCode: 204 } } };
+      },
+    });
+    const mayCreditPoints = vi.fn(() => free);
+    const poll = () => strategy.tick({ ...context(), mayCreditPoints });
+
+    // The watch itself never waits.
+    await expect(poll()).resolves.toEqual({ ok: true, live: true });
+    clock += 10_000;
+    await expect(poll()).resolves.toEqual({ ok: true, live: true });
+    expect(sent).toEqual([]);
+    free = true;
+    clock += 10_000;
+    await poll();
+    expect(sent).toEqual([21_000]);
+    // Asked only when an event is due.
+    clock += 10_000;
+    await poll();
+    expect(mayCreditPoints).toHaveBeenCalledTimes(3);
+  });
+
   it("does not send telemetry when the playlist fails", async () => {
     const sendEvents = vi.fn(() => ({ data: { sendSpadeEvents: { statusCode: 204 } } }));
     const { strategy } = strategyFor({
@@ -856,6 +886,21 @@ describe("Twitch HLS watcher cadence", () => {
   function operations(fetchJson: ReturnType<typeof streamInfo>): string[] {
     return fetchJson.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).operationName);
   }
+
+  it("hands the strategy the caller's points gate for the channel it resolved", async () => {
+    const strategy = hlsStrategy();
+    const mayCreditPoints = vi.fn(() => false);
+    const watcher = twitchAdapter({ fetchJson: streamInfo() as never }, undefined, {
+      heartbeatStrategy: strategy,
+    }).createTablessWatcher({ mayCreditPoints });
+
+    await watcher.start(channel, { userId: "viewer-id" });
+    await watcher.tick({ userId: "viewer-id" });
+
+    expect(strategy.tick.mock.calls[0]![0].mayCreditPoints?.()).toBe(false);
+    expect(mayCreditPoints).toHaveBeenCalledWith("channel-id");
+    await watcher.stop();
+  });
 
   it("polls between health ticks with the last tick's context and clears the poll on stop", async () => {
     vi.useFakeTimers();

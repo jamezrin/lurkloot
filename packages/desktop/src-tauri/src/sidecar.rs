@@ -54,6 +54,7 @@ pub fn serve_args(config_path: &std::path::Path) -> Vec<OsString> {
         "0",
         "--ready-json",
         "--exit-with-stdin",
+        "--server-preferences",
         "--config",
     ]
     .into_iter()
@@ -561,6 +562,7 @@ mod tests {
                 "0",
                 "--ready-json",
                 "--exit-with-stdin",
+                "--server-preferences",
                 "--config",
                 "/data/config.json"
             ]
@@ -629,7 +631,6 @@ mod tests {
     #[cfg(unix)]
     mod fake_serve {
         use super::*;
-        use std::os::unix::fs::PermissionsExt;
         use std::sync::atomic::{AtomicU32, Ordering};
 
         #[derive(Default)]
@@ -649,11 +650,12 @@ mod tests {
             }
         }
 
-        fn script(dir: &std::path::Path, body: &str) -> PathBuf {
-            let path = dir.join("serve.sh");
-            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-            path
+        // A parallel fork can briefly inherit an open writer to a newly created
+        // script. Executing that file then fails with ETXTBSY before serve runs.
+        fn script(dir: &std::path::Path, body: &str) -> SidecarSpec {
+            let mut launch = spec(dir, "/bin/sh".into());
+            launch.args = vec!["-c".into(), body.into()];
+            launch
         }
 
         fn temp_dir(name: &str) -> PathBuf {
@@ -691,7 +693,7 @@ mod tests {
             let dir = temp_dir("ready");
             // Output before and after the ready line, then wait for stdin EOF
             // and leave a mark, as serve saves its state on the way out.
-            let program = script(
+            let launch = script(
                 &dir,
                 &format!(
                     "echo 'starting up'\necho 'warn: on stderr' >&2\n\
@@ -701,7 +703,7 @@ mod tests {
                 ),
             );
             let events = Arc::new(Recorder::default());
-            let supervisor = Supervisor::start(spec(&dir, program), events.clone());
+            let supervisor = Supervisor::start(launch, events.clone());
             wait_until("ready", || !events.ready.lock().unwrap().is_empty());
             assert_eq!(
                 events.ready.lock().unwrap()[0].as_str(),
@@ -726,7 +728,7 @@ mod tests {
             let pid_file = dir.join("helper.pid");
             // Ignores stdin EOF and SIGTERM, and starts a helper of its own, as
             // serve starts cycletls's.
-            let program = script(
+            let launch = script(
                 &dir,
                 &format!(
                     "trap '' TERM\nsleep 300 &\necho $! > '{}'\n\
@@ -736,7 +738,7 @@ mod tests {
                 ),
             );
             let events = Arc::new(Recorder::default());
-            let supervisor = Supervisor::start(spec(&dir, program), events.clone());
+            let supervisor = Supervisor::start(launch, events.clone());
             wait_until("ready", || !events.ready.lock().unwrap().is_empty());
             let helper: libc::pid_t = std::fs::read_to_string(&pid_file)
                 .unwrap()
@@ -758,7 +760,7 @@ mod tests {
         fn shutdown_ends_when_an_escaped_helper_holds_the_output_open() {
             let dir = temp_dir("escaped");
             let pid_file = dir.join("escaped.pid");
-            let program = script(
+            let launch = script(
                 &dir,
                 &format!(
                     "trap '' TERM\nsetsid sh -c 'echo $$ > \"{}\"; exec sleep 300' &\n\
@@ -768,7 +770,7 @@ mod tests {
                 ),
             );
             let events = Arc::new(Recorder::default());
-            let supervisor = Supervisor::start(spec(&dir, program), events.clone());
+            let supervisor = Supervisor::start(launch, events.clone());
             wait_until("ready", || !events.ready.lock().unwrap().is_empty());
             wait_until("the escaped helper", || pid_file.exists());
             let started = Instant::now();
@@ -799,12 +801,12 @@ mod tests {
         #[test]
         fn restarts_serve_after_it_exits_and_counts_failures() {
             let dir = temp_dir("restart");
-            let program = script(
+            let launch = script(
                 &dir,
                 "echo '{\"event\":\"ready\",\"url\":\"http://127.0.0.1:49154/\"}'\nexit 3",
             );
             let events = Arc::new(Recorder::default());
-            let supervisor = Supervisor::start(spec(&dir, program), events.clone());
+            let supervisor = Supervisor::start(launch, events.clone());
             // 1 s before the second start, 2 s before the third.
             wait_until("two failures", || {
                 events.failures.load(Ordering::SeqCst) >= 2
@@ -828,9 +830,9 @@ mod tests {
         #[test]
         fn a_serve_that_exits_before_ready_is_a_failed_start() {
             let dir = temp_dir("early");
-            let program = script(&dir, "echo 'config is broken' >&2\nexit 1");
+            let launch = script(&dir, "echo 'config is broken' >&2\nexit 1");
             let events = Arc::new(Recorder::default());
-            let supervisor = Supervisor::start(spec(&dir, program), events.clone());
+            let supervisor = Supervisor::start(launch, events.clone());
             wait_until("a failure", || events.failures.load(Ordering::SeqCst) >= 1);
             supervisor.shutdown(Duration::from_secs(5));
             assert!(events.ready.lock().unwrap().is_empty());

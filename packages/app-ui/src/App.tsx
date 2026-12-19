@@ -1,25 +1,40 @@
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { UserRound, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Bell, Download, Power, UserRound, X } from "lucide-react";
 import {
+  accountEntry,
   openHttpsLink,
   Popup,
+  type PopupAccountSelection,
   type PopupAdapter,
   type PopupWindowFrame,
   WindowLoading,
-} from "@lurkloot/popup-ui";
+} from "@lurkloot/ui";
 import { COMPATIBILITY_REGISTRY } from "@lurkloot/core/compatibility/registry";
 import { resolveCompatibility } from "@lurkloot/core/compatibility/resolve";
+import { readSidebar } from "@lurkloot/shared/preferences";
 import type { LanguageOverride } from "@lurkloot/shared/models";
 import type { NotificationChannelId } from "@lurkloot/shared/notificationChannels";
-import { AccountsView } from "./accounts";
-import { type DesktopUpdate, INSTALL_UPDATE_LINK, onDesktopUpdate } from "./desktopHost";
+import { AccountsView, type Asked } from "./accounts/AccountsView";
+import { serverPreferences, type AppPreferences } from "./preferences";
+import {
+  DESKTOP_HOST_PROPERTY,
+  type DesktopUpdate,
+  INSTALL_UPDATE_LINK,
+  onDesktopUpdate,
+} from "./desktopHost";
 import { createHttpPopupAdapter } from "./adapter";
 import type { ControlPlaneClient } from "./api";
-import { createAuthApi } from "./auth";
+import { type AuthApi, createAuthApi } from "./auth";
 import { describeMessageError, isConnectionFailure } from "./errors";
 import { type AppCatalogs, loadAppCatalogs } from "./i18n";
 import type { TokenRequest } from "./tokenPrompt";
+import { SignInDialog, signInSettingsGroup } from "./signIn";
+import { createWebLoginApi, type WebLoginApi } from "./webLogin";
+import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
+import type { Platform } from "@lurkloot/shared/models";
+import { loadViewedAccounts, type ViewedAccounts } from "./viewedAccount";
 
 type Phase =
   | { kind: "connecting" }
@@ -27,8 +42,22 @@ type Phase =
   | {
       kind: "ready";
       version: string;
+      preferences: AppPreferences;
+      viewed: ViewedAccounts;
+      initialSidebar?: PopupWindowFrame["initialSidebar"];
       hostManagedNotificationFields: Partial<Record<NotificationChannelId, readonly string[]>>;
     };
+
+// How often the list of accounts is read, as often as the popup reads a snapshot.
+const ACCOUNTS_POLL_MS = 5000;
+
+// The messages that change what an account is doing, after which the list is read
+// at once, so that the switcher does not lag behind the status strip.
+const CHANGES_FARMING: ReadonlySet<RuntimeMessage["type"]> = new Set([
+  "setAutomation",
+  "tickNow",
+  "dismissCriticalFailure",
+]);
 
 // How long a request error stays up unless dismissed.
 const NOTICE_MS = 8000;
@@ -39,20 +68,35 @@ function openExternal(url: string): void {
   });
 }
 
+const defaultWebLogin = createWebLoginApi();
+const reloadPage = () => window.location.reload();
+
 export function App({
   client,
   subscribeTokenRequests,
   initialCatalogs,
-  storage,
+  preferences: localPreferences,
   uiLanguage,
+  webLogin = defaultWebLogin,
+  onSignOut = reloadPage,
+  onReload = reloadPage,
 }: {
   client: ControlPlaneClient;
   subscribeTokenRequests(listener: (request: TokenRequest | null) => void): () => void;
   initialCatalogs: AppCatalogs;
-  storage: Storage;
+  preferences: AppPreferences;
   uiLanguage: string;
+  // The page's own sign-in (password and session cookie).
+  webLogin?: WebLoginApi;
+  // Ends this browser's sign-in: the cookie, and a token it was given.
+  onSignOut?: () => void;
+  // Starts the page over, as after switching the sign-in to the token.
+  onReload?: () => void;
 }): React.ReactElement {
   const [catalogs, setCatalogs] = useState(initialCatalogs);
+  // The desktop app's window, which its launch token lets in: it keeps the
+  // token prompt and never offers the page's own password.
+  const inDesktop = DESKTOP_HOST_PROPERTY in window;
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
   const [tokenRequest, setTokenRequest] = useState<TokenRequest | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
@@ -63,6 +107,8 @@ export function App({
   const tRef = useRef(t);
   tRef.current = t;
   const api = useMemo(() => createAuthApi(client), [client]);
+  // The page's own sign-in, for its settings. Never read in the desktop app.
+  const [signIn, setSignIn] = useState<WebLoginStatus | undefined>();
 
   useEffect(() => subscribeTokenRequests(setTokenRequest), [subscribeTokenRequests]);
   // The desktop app says when an update is ready (#1028); nothing else does.
@@ -73,15 +119,30 @@ export function App({
   const connect = useCallback(async () => {
     setPhase({ kind: "connecting" });
     try {
-      const session = await api.session();
+      const serve = await api.accounts();
+      // The token prompt is mounted before the first authenticated read.
+      const preferences = serve.serverPreferences
+        ? await serverPreferences(client, (code) => {
+            setNotice({ id: ++noticeId.current, text: tRef.current("appErrorGeneric", code) });
+          })
+        : localPreferences;
+      if (serve.serverPreferences)
+        setCatalogs(await loadAppCatalogs(preferences.language(), uiLanguage));
+      const initialSidebar =
+        (await readSidebar(preferences))
+        ?? (DESKTOP_HOST_PROPERTY in window ? "expanded" : undefined);
       setPhase({
         kind: "ready",
-        version: session.version,
+        version: serve.version,
+        preferences,
+        // Read before the frame mounts, whose first snapshot is that account's.
+        viewed: await loadViewedAccounts(preferences, serve.accounts),
+        initialSidebar,
         // Fixed for the life of the serve process, like the variable itself.
         hostManagedNotificationFields: Object.fromEntries(
-          Object.entries(session.notificationChannels ?? {}).map(([id, channel]) => [
+          Object.entries(serve.notificationChannels).map(([id, { environmentFields }]) => [
             id,
-            channel?.environmentFields ?? [],
+            environmentFields,
           ]),
         ),
       });
@@ -90,11 +151,43 @@ export function App({
       // on the retry screen: the frame would only wait on a snapshot forever.
       setPhase({ kind: "unreachable" });
     }
-  }, [api]);
+  }, [api, client, localPreferences, uiLanguage]);
 
   useEffect(() => {
     void connect();
   }, [connect]);
+
+  const ready = phase.kind === "ready";
+  useEffect(() => {
+    if (!ready || inDesktop) return;
+    let current = true;
+    void webLogin.status().then((next) => {
+      if (current) setSignIn(next);
+    });
+    return () => {
+      current = false;
+    };
+  }, [ready, inDesktop, webLogin]);
+
+  // What every account is doing, for the switcher. The snapshots are only of the
+  // accounts shown.
+  const readAccounts = useCallback(async () => {
+    // The snapshots, read as often, say when the connection is lost.
+    await api.accounts().catch(() => {});
+  }, [api]);
+  useEffect(() => {
+    if (!ready) return;
+    // A serve that hangs gets one request, not one more every few seconds.
+    let waiting = false;
+    const interval = setInterval(() => {
+      if (waiting) return;
+      waiting = true;
+      void readAccounts().finally(() => {
+        waiting = false;
+      });
+    }, ACCOUNTS_POLL_MS);
+    return () => clearInterval(interval);
+  }, [ready, readAccounts]);
 
   useEffect(() => {
     if (!notice) return;
@@ -120,23 +213,36 @@ export function App({
     document.documentElement.dir = catalogs.dir;
   }, [catalogs.locale, catalogs.dir]);
 
+  const preferences = phase.kind === "ready" ? phase.preferences : localPreferences;
+  const initialSidebar = phase.kind === "ready" ? phase.initialSidebar : undefined;
+  const viewed = phase.kind === "ready" ? phase.viewed : undefined;
+  const selection = useSelection(api, viewed);
+  const accounts = useSyncExternalStore(api.subscribe, api.latest);
+  // What the Accounts page is to open, for something picked in the switcher.
+  const [asked, setAsked] = useState<Asked | undefined>();
+  const onAskedShown = useCallback(() => setAsked(undefined), []);
   const version = phase.kind === "ready" ? phase.version : undefined;
   const hostManagedNotificationFields =
     phase.kind === "ready" ? phase.hostManagedNotificationFields : undefined;
   const adapter = useMemo<PopupAdapter | undefined>(
     () =>
-      version === undefined
+      version === undefined || !viewed
         ? undefined
         : {
             ...createHttpPopupAdapter({
               client,
+              accounts: api,
+              viewed,
               version,
-              storage,
+              preferences,
               getMessage: initialCatalogs.browserMessage,
               uiLanguage,
               openLink: openExternal,
               onLanguageChange,
-              onSuccess: () => setConnectionLost(false),
+              onSuccess: ({ type }) => {
+                setConnectionLost(false);
+                if (CHANGES_FARMING.has(type)) readAccounts();
+              },
               onError: (error, message) => {
                 if (isConnectionFailure(error)) {
                   setConnectionLost(true);
@@ -158,16 +264,34 @@ export function App({
               resolveCompatibility(settings, { host: "cli", twitchIdentity: "android" }),
           },
     [
+      api,
       client,
       hostManagedNotificationFields,
       initialCatalogs.browserMessage,
       onLanguageChange,
-      storage,
+      preferences,
+      readAccounts,
       uiLanguage,
       version,
+      viewed,
     ],
   );
 
+  // Opening the phone drawer is temporary. Do not overwrite the sidebar
+  // preference shared with larger screens on the same server.
+  const [drawer, setDrawer] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const query = matchMedia("(max-width: 600px)");
+    const update = () => setDrawer(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+
+  const android = document.querySelector<HTMLMetaElement>('meta[name="lurkloot-android"]');
+  const androidStop = android?.content;
+  const androidUpdates = android?.dataset.updates;
   const windowFrame = useMemo<PopupWindowFrame>(
     () => ({
       hostViews: [
@@ -175,15 +299,101 @@ export function App({
           id: "accounts",
           labelKey: "appNavAccounts",
           icon: UserRound,
-          render: () => <AccountsView api={api} />,
+          render: (frame) =>
+            viewed ? (
+              <AccountsView
+                api={api}
+                viewed={viewed}
+                frame={frame}
+                asked={asked}
+                onAskedShown={onAskedShown}
+              />
+            ) : null,
         },
       ],
+      selection,
+      onPlatformChange: (platform) => {
+        const account = viewed?.current(api.latest())[platform];
+        if (account) viewed?.choose(account);
+      },
       signInView: "accounts",
-      accountsView: "accounts",
+      accounts: {
+        view: "accounts",
+        entries: viewed
+          ? accounts
+              .filter(({ placeholder }) => !placeholder)
+              .map((account) => accountEntry(account, accounts))
+          : undefined,
+        selected: selection?.key,
+        onSelect: (id) => {
+          const account = accounts.find((each) => each.id === id);
+          if (!account) return true;
+          // Without an engine it has neither drops nor settings to show. Its row
+          // says why.
+          if (account.repeats !== undefined) {
+            setAsked({ row: id });
+            return false;
+          }
+          viewed?.choose(account);
+          return true;
+        },
+        // The frame opens the page, where the form is.
+        onAdd: () => setAsked("add"),
+      },
       combineDropViews: true,
-      storage,
+      drawer,
+      sidebarFooter: androidStop ? (
+        <div data-android-controls>
+          <a href="/android/notifications" aria-label={t("settingsGroupNotifications")}>
+            <Bell size={18} />
+            <span>{t("settingsGroupNotifications")}</span>
+          </a>
+          {androidUpdates ? (
+            <a href="/android/updates" aria-label={androidUpdates}>
+              <Download size={18} />
+              <span>{androidUpdates}</span>
+            </a>
+          ) : null}
+          <a href="/android/stop" aria-label={androidStop}>
+            <Power size={18} />
+            <span>{androidStop}</span>
+          </a>
+        </div>
+      ) : undefined,
+      initialSidebar,
+      ...(signIn?.available
+        ? {
+            settingsGroups: [
+              signInSettingsGroup({
+                status: signIn,
+                client,
+                onStatusChange: setSignIn,
+                webLogin,
+                onSignOut,
+                onReload,
+              }),
+            ],
+          }
+        : {}),
     }),
-    [api, storage],
+    [
+      accounts,
+      api,
+      asked,
+      client,
+      drawer,
+      androidStop,
+      androidUpdates,
+      t,
+      initialSidebar,
+      onAskedShown,
+      onReload,
+      onSignOut,
+      selection,
+      signIn,
+      viewed,
+      webLogin,
+    ],
   );
 
   return (
@@ -202,28 +412,57 @@ export function App({
           {t("appConnectionLost")}
         </div>
       ) : null}
-      {update ? <UpdateBar update={update} t={t} /> : null}
-      {notice ? (
+      {/* One corner for both, at the end of the window: the start holds the sidebar, whose last
+          entries an update left for later would otherwise cover (#1028). */}
+      {update || notice ? (
         <div
-          key={notice.id}
-          role="alert"
-          data-app-notice
-          className="fixed bottom-4 end-4 z-50 flex max-w-[28rem] items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+          data-app-notices
+          className="pointer-events-none fixed bottom-4 end-4 z-50 flex max-w-[min(28rem,calc(100vw-5.5rem))] flex-col items-end gap-2 *:pointer-events-auto"
         >
-          <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
-          <button
-            type="button"
-            aria-label={t("appDismiss")}
-            onClick={() => setNotice(undefined)}
-            className="shrink-0 rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-          >
-            <X size={14} />
-          </button>
+          {notice ? (
+            <div
+              key={notice.id}
+              role="alert"
+              data-app-notice
+              className="flex max-w-full items-start gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+            >
+              <span className="min-w-0 flex-1 leading-relaxed">{notice.text}</span>
+              <button
+                type="button"
+                aria-label={t("appDismiss")}
+                onClick={() => setNotice(undefined)}
+                className="shrink-0 rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ) : null}
+          {update ? <UpdateBar update={update} t={t} /> : null}
         </div>
       ) : null}
-      {tokenRequest ? <TokenDialog request={tokenRequest} t={t} /> : null}
+      {tokenRequest ? (
+        <SignInDialog request={tokenRequest} api={webLogin} t={t} tokenOnly={inDesktop} />
+      ) : null}
     </div>
   );
+}
+
+/** The account on screen, which a choice or a newer list of accounts changes. */
+function useSelection(
+  api: AuthApi,
+  viewed: ViewedAccounts | undefined,
+): PopupAccountSelection | undefined {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const ends = [api.subscribe(listener), viewed?.subscribe(listener)];
+      return () => ends.forEach((end) => end?.());
+    },
+    [api, viewed],
+  );
+  const shown = () => viewed?.shown(api.latest());
+  const key = useSyncExternalStore(subscribe, () => shown()?.id);
+  const platform = useSyncExternalStore<Platform | undefined>(subscribe, () => shown()?.platform);
+  return useMemo(() => (key && platform ? { key, platform } : undefined), [key, platform]);
 }
 
 /** The desktop app's "Update ready": installs only when clicked. */
@@ -244,7 +483,7 @@ function UpdateBar({
     <div
       role="status"
       data-desktop-update={update.status}
-      className="fixed bottom-4 start-4 z-50 flex max-w-[28rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+      className="flex max-w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-label text-zinc-800 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
     >
       <span className="min-w-0 flex-1 leading-relaxed">{text}</span>
       {update.status === "installing" ? null : (
@@ -289,75 +528,5 @@ function BootScreen({
         </button>
       </div>
     </main>
-  );
-}
-
-/** Asks for serve's access token once a request comes back 401. The token is
- * a password-style field that is never echoed back; the client keeps it in
- * sessionStorage. There is no way to dismiss it: nothing works without it. */
-function TokenDialog({
-  request,
-  t,
-}: {
-  request: TokenRequest;
-  t: AppCatalogs["t"];
-}): React.ReactElement {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal?.();
-    inputRef.current?.focus();
-  }, []);
-  return (
-    <dialog
-      ref={dialogRef}
-      data-token-dialog
-      aria-labelledby="token-dialog-title"
-      onCancel={(event) => event.preventDefault()}
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-zinc-200 bg-white p-5 text-zinc-800 shadow-2xl backdrop:bg-black/50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
-    >
-      <form
-        method="dialog"
-        className="space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = inputRef.current?.value.trim();
-          if (!value) return;
-          if (inputRef.current) inputRef.current.value = "";
-          request.submit(value);
-        }}
-      >
-        <h2 id="token-dialog-title" className="font-display text-base font-bold">
-          {t("appTokenTitle")}
-        </h2>
-        <p className="text-label leading-relaxed text-zinc-500 dark:text-zinc-400">
-          {t("appTokenBody")}
-        </p>
-        {request.reason === "rejected" ? (
-          <p role="alert" className="text-label text-amber-700 dark:text-amber-400">
-            {t("appTokenRejected")}
-          </p>
-        ) : null}
-        <input
-          ref={inputRef}
-          data-token-input
-          type="password"
-          autoComplete="off"
-          aria-label={t("appTokenLabel")}
-          placeholder={t("appTokenLabel")}
-          className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs outline-none focus:border-[var(--accent-ring)] dark:border-zinc-800 dark:bg-zinc-950"
-        />
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            data-token-submit
-            className="rounded-lg bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-contrast)]"
-          >
-            {t("appTokenSubmit")}
-          </button>
-        </div>
-      </form>
-    </dialog>
   );
 }

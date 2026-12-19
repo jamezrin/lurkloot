@@ -48,7 +48,7 @@ const EXTENSION_HOST: CapabilitySet = {
   resumesOnStartup: true,
 };
 
-// Mirrors the ports packages/cli/src/runtime/run.ts passes.
+// Mirrors the ports packages/cli/src/runtime/accountEngine.ts passes.
 const CLI_HOST: CapabilitySet = {
   name: "cli",
   declared: CLI_CAPABILITIES,

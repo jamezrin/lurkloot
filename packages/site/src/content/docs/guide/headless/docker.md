@@ -18,9 +18,16 @@ echo "LURKLOOT_SERVE_TOKEN=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 
-Open `http://127.0.0.1:8420` on the same machine. It asks for the token: the value after `LURKLOOT_SERVE_TOKEN=` in `.env`. Then sign in to Twitch and Kick from the **Accounts** page: click the account at the bottom of the sidebar, then **Manage accounts**. See [The CLI web app](/guide/headless/app).
+Open `http://127.0.0.1:8420` on the same machine. The first time, it asks how you want to sign in: with a password you create, or with the access token, the value after `LURKLOOT_SERVE_TOKEN=` in `.env`, in each new tab. See [Signing in](/guide/headless/app#signing-in). Then sign in to Twitch and Kick from the **Accounts** page: click **Add an account** at the top of the sidebar. See [The CLI web app](/guide/headless/app).
 
 Your data is in `./data`.
+
+If you mount your own folder, mount the whole folder at `/data`, not only the sign-in file. Lurkloot replaces that file each time it changes, which a single mounted file does not allow.
+
+To open it from your other devices, see [Opening it from another machine](/guide/headless/app#opening-it-from-another-machine). Two more variables for `.env` decide who needs the token:
+
+- `LURKLOOT_SERVE_TRUSTED_NETWORKS` lists devices that do not need it. See [Skipping the token on your own network](/guide/headless/app#skipping-the-token-on-your-own-network).
+- `LURKLOOT_SERVE_INSECURE=1` removes the check for everyone. Read [Turning the check off](/guide/headless/app#turning-the-check-off) before you use it.
 
 To post alerts to Discord, add `LURKLOOT_DISCORD_WEBHOOK_URL=` and the webhook's URL as a line in `.env`, then run `docker compose up -d` again. See [Discord notifications](/guide/settings/discord-notifications).
 
@@ -56,8 +63,35 @@ Without Compose, use `docker logs -f lurkloot`.
 docker compose pull && docker compose up -d
 ```
 
-Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept.
+Without Compose, pull the image, then remove and start the container again with the same `-v` folder. Your settings and sign-in are kept. The first start of a new version copies your progress and history into a folder for each account and leaves the old files as they were. If you go back to 1.x, it reads the local progress and history from before the upgrade. It cannot read later changes saved by 2.0. Sign in again and, if needed, [put your old `config.json` back](/guide/headless/config#an-older-file).
+
+## Choosing a version
+
+The part after the colon in the image name, the tag, decides which version you get:
+
+| Tag | What you get |
+| --- | --- |
+| `latest` or `main` | The newest release. Use this unless you have a reason not to. |
+| `v2` | The newest 2.x release. It never moves to version 3. |
+| `v2.0` | The newest 2.0.x release, so only fixes. |
+| `v2.0.0` | That release, and nothing newer. |
+| `latest-rc` | The newest release candidate: the next release while it is still being tested. |
+| `v2.0.0-rc` | The candidate for that release. |
+| `develop` | The newest development build. It changes often and can break. |
+
+With Compose, change the tag in the `image:` line of `compose.yaml`, then update as above.
+
+Tags without the `v`, such as `1.25.0`, `1.25` and `1`, stop at version 1.25. If you use one, switch to `latest` or to a tag from the table to keep getting updates.
 
 ## More than one account
 
-Run one container per account, each with its own data folder (and its own port, for `serve`).
+Keep one container, one port and the same `/data` folder. Choose **Add account** in the [web app](/guide/accounts/multiple-accounts#in-the-desktop-app), or run the sign-in command again as a different user. For example, with Compose, run
+
+```bash
+docker compose run --rm lurkloot auth twitch browser-login
+docker compose run --rm lurkloot auth status
+```
+
+For Kick, replace `auth twitch browser-login` with `auth kick device-login`. Without Compose, repeat the [sign-in command above](#without-the-web-app) with the same volume. The running container picks up the new account.
+
+All accounts share the connection. Twitch and Kick can see this and may take action against the accounts.

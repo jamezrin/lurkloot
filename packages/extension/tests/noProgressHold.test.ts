@@ -49,10 +49,13 @@ describe("no-progress hold", () => {
         return /\.tsx?$/.test(full) ? [full] : [];
       });
     const write = /noProgressChannels\s*(?:=(?!=)|:(?!\s*\{))/;
+    // Names the record in its table of shapes to check, and writes nothing.
+    const checker = "cli/src/oldState.ts";
     const writers = sources
       .flatMap((source) => files(join(packages, source)))
       .filter((file) => write.test(readFileSync(file, "utf8")))
-      .map((file) => relative(packages, file));
+      .map((file) => relative(packages, file))
+      .filter((file) => file !== checker);
     expect(writers).toEqual(["core/src/core/scheduler.ts"]);
   });
 });

@@ -8,6 +8,9 @@ export interface TwitchHeartbeatContext {
   userId: string;
   gameId?: string;
   gameName?: string;
+  // Whether the event that only earns channel points may go out now
+  // (TablessWatcherOptions.mayCreditPoints). Absent means always.
+  mayCreditPoints?: () => boolean;
 }
 
 export interface TwitchHeartbeatStrategy {

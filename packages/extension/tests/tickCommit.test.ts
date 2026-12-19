@@ -255,6 +255,23 @@ describe("tick commit rebase", () => {
     expect(rebaseTickState(tick, baseline, latest, "twitch")).toMatchObject({ status: "conflict" });
   });
 
+  it("keeps claims with their owner across a login-only refresh and stale tick", () => {
+    const original = { ...before, campaignAccounts: { twitch: "1" } };
+    const claimed = {
+      ...original,
+      campaigns: { ...original.campaigns, twitch: [drops("claimed")] },
+    };
+    const switched = { ...draft, campaignAccounts: { twitch: "login:bob" } };
+    // The refreshed list is identical to the baseline, but belongs to Bob.
+    expect(rebaseTickState(switched, original, claimed, "twitch")).toMatchObject({
+      status: "current",
+      state: { campaigns: { twitch: [{ rewards: [{ status: "claimable" }] }] } },
+    });
+    expect(rebaseTickState(claimed, original, switched, "twitch").status).toBe("conflict");
+    const facts = tickEffectFacts(claimed, original, switched, "twitch");
+    expect(facts.state.campaigns.twitch[0].rewards[0].status).toBe("claimable");
+  });
+
   it("carries another writer's claim into the tick's inventory", () => {
     const latest = { ...before, campaigns: { ...before.campaigns, twitch: [drops("claimed")] } };
     const refreshed = {

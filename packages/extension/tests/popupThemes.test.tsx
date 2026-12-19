@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { createDemoPopupAdapter } from "@lurkloot/popup-ui";
-import { ThemePicker, ThemeProvider } from "../../popup-ui/src/themes/appearance";
-import { normalizePreferences, resolveTheme, themes } from "../../popup-ui/src/themes/registry";
+import { createDemoPopupAdapter } from "@lurkloot/ui";
+import { ThemePicker, ThemeProvider } from "../../ui/src/themes/appearance";
+import { normalizePreferences, resolveTheme, themes } from "../../ui/src/themes/registry";
 
 it("accepts only built-in IDs for the right scheme and falls back independently", () => {
   expect(new Set(themes.map((theme) => theme.id)).size).toBe(themes.length);
@@ -124,7 +124,7 @@ it("themes only the element a host hands it, and leaves the document alone", asy
 });
 
 it("bundles a distinct scene for each new immersive theme and its picker sample", () => {
-  const base = "../popup-ui/src/themes/";
+  const base = "../ui/src/themes/";
   const css = readFileSync(base + "collection.css", "utf8");
   const collection = themes.filter((theme) => theme.decoration?.startsWith("scene-"));
   expect(collection).toHaveLength(14);
@@ -135,5 +135,40 @@ it("bundles a distinct scene for each new immersive theme and its picker sample"
     expect(css).toContain(`url("./scenes/${id}.svg")`);
     const svg = readFileSync(`${base}scenes/${id}.svg`, "utf8");
     expect(svg).not.toMatch(/<script|(?:href|src)="(?!#)/i);
+  }
+});
+
+it("retries failed theme fields without overwriting another surface's choices", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const adapter = createDemoPopupAdapter();
+  const patch = vi.spyOn(adapter, "patchStorage").mockRejectedValueOnce(new Error("quota"));
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const click = (name: string) =>
+    act(async () => {
+      Array.from(container.querySelectorAll("button"))
+        .find((item) => item.textContent === name)!
+        .click();
+    });
+  try {
+    await act(async () =>
+      root.render(
+        <ThemeProvider adapter={adapter}>
+          <ThemePicker />
+        </ThemeProvider>,
+      ),
+    );
+    await click("themeAlwaysDark");
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    await adapter.setStorage({ "popup:appearance": { light: "latte" } });
+    await click("Vice City");
+    expect(patch).toHaveBeenLastCalledWith("popup:appearance", { mode: "dark", dark: "vice-city" });
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(await adapter.getStorage("popup:appearance")).toEqual({
+      "popup:appearance": { mode: "dark", dark: "vice-city", light: "latte" },
+    });
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
   }
 });

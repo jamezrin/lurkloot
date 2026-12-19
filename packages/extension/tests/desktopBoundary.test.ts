@@ -25,13 +25,12 @@ function files(dir: string, extensions: RegExp): string[] {
   });
 }
 
-const FORBIDDEN_PACKAGE =
-  /^(?:@lurkloot\/(?:core|shared|cli|popup-ui|app-ui|locales)|cycletls)(?:\/|$)/;
+const FORBIDDEN_PACKAGE = /^(?:@lurkloot\/(?:core|shared|cli|ui|app-ui|locales)|cycletls)(?:\/|$)/;
 // import/export … from, import(), require() and plain `import "x"`.
 const SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)["']([^"']+)["']/gm;
 // A relative path out of packages/desktop into another package's sources.
-const OTHER_PACKAGE_SOURCE = /(?:^|\/)(?:core|shared|cli|popup-ui|app-ui|locales)\/src(?:\/|$)/;
+const OTHER_PACKAGE_SOURCE = /(?:^|\/)(?:core|shared|cli|ui|app-ui|locales)\/src(?:\/|$)/;
 
 describe("@lurkloot/desktop packaging-only boundary", () => {
   it("exists where this guard looks", () => {
@@ -157,10 +156,13 @@ describe("@lurkloot/desktop contract with serve and the app UI", () => {
   it("posts to serve's browser-login route and stops at its redirect URI (#1026)", () => {
     const shell = rust("twitch_sign_in.rs");
     const path = rustConst(shell, "BROWSER_LOGIN_PATH");
-    expect(path).toBe("/v1/session/auth/twitch/browser-login");
+    expect(path).toBe("/v1/accounts/sign-in/twitch/browser-login");
     const routes = ts("cli/src/runtime/controlPlaneAuth.ts");
-    expect(routes).toContain(`method: "POST",\n      path: "${path}"`);
-    expect(routes).toContain(`method: "GET",\n      path: "${path}"`);
+    // The routes that add an account: `<adding>/twitch` with `/browser-login` below it.
+    expect(routes).toContain(`const adding = "${path?.replace("/twitch/browser-login", "")}";`);
+    expect(routes).toContain("browserLogin(`${adding}/twitch`");
+    for (const method of ["GET", "POST"])
+      expect(routes).toContain(`method: "${method}",\n      path: \`\${base}/browser-login\``);
     const redirect = tsConst(
       ts("cli/src/auth/twitchBrowserLogin.ts"),
       "TWITCH_BROWSER_LOGIN_REDIRECT_URI",
@@ -173,7 +175,13 @@ describe("@lurkloot/desktop contract with serve and the app UI", () => {
   it("starts serve only with options the CLI declares", () => {
     const args = /pub fn serve_args[\s\S]*?\[([^\]]*)\]/.exec(rust("sidecar.rs"))?.[1] ?? "";
     const flags = [...args.matchAll(/"--([a-z-]+)"/g)].map((match) => match[1]);
-    expect(flags).toEqual(["port", "ready-json", "exit-with-stdin", "config"]);
+    expect(flags).toEqual([
+      "port",
+      "ready-json",
+      "exit-with-stdin",
+      "server-preferences",
+      "config",
+    ]);
     expect(args).toContain('"serve"');
     const cli = ts("cli/src/index.ts");
     expect(cli).toContain('command: "serve"');

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { changeTwitchExtensionEnabled } from "../../popup-ui/src/twitchExtensions";
-import type { PopupAdapter } from "../../popup-ui/src/types";
+import { changeTwitchExtensionEnabled } from "../../ui/src/twitchExtensions";
+import type { PopupAdapter } from "../../ui/src/types";
 describe("extension opt-in from popup", () => {
   it("requests the exact provider grant synchronously before sending enable", async () => {
     let resolve!: (value: boolean) => void;

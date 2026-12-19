@@ -3,7 +3,23 @@
 A headless command-line / Docker runtime for Lurkloot. It reuses the browser
 extension's farming engine (`@lurkloot/core`) through clean port/adapter seams —
 there is **no faking of `chrome`/`browser` globals**, and **no browser at all**:
-both platforms farm over pure HTTP.
+it uses HTTP for farming and WebSockets for live updates.
+
+## Upgrading from 1.x
+
+Run one instance for all your accounts. In Docker, mount the whole data directory at
+`/data` so Lurkloot can replace the sign-in file. The first run copies existing progress
+and history into [per-account storage](#runtime-storage). The old configuration still works.
+When an account edit converts it, Lurkloot saves the original beside it as `config.json.bak`
+or a numbered backup. To downgrade, restore the old configuration and sign in again.
+Version 1.x reads the local state and history from before the upgrade. It cannot
+see progress or activity saved in the separate account stores by 2.0.
+
+For scripts, read the `accounts` array from `auth status` in place of the old `twitch` and
+`kick` objects. An unreadable sign-in file now gives exit code 1. Replace `/v1/session`
+calls with `GET /v1/accounts` and send messages to `POST /v1/accounts/<id>/messages`.
+Use the returned ID with `--account` to target one account, for example
+`lurkloot discover --account twitch-2`.
 
 ## Quick start
 
@@ -14,6 +30,40 @@ node packages/cli/dist/index.mjs validate-config --config ./config.json
 # or, from the repo root:
 pnpm cli validate-config --config ./config.json
 ```
+
+## Runtime storage
+
+Set the top-level `storage` field in `config.json` to `"json"` or `"sqlite"` and restart.
+Farming settings stay editable in `config.json` and credentials stay in their private store.
+
+- `"json"` (the default) uses the existing scheduler state, activity, diagnostics and provider
+  cooldown files. The accounts **Pause all** paused are in `<state file>.paused-accounts.json`
+  (with SQLite, in the same database).
+  Server preferences go in `config.json.preferences.json` beside the config.
+- `"sqlite"` stores the documents in one SQLite database. Its name appends `.sqlite`
+  to the state path, so the default is `state.json.sqlite` and `--state /data/team` uses
+  `/data/team.sqlite`. This uses Node's built-in SQLite support (included in the standalone app).
+
+The desktop app always saves preferences through its own server. The web app defaults to
+`"uiPreferences": "browser"` with either backend. Set `"uiPreferences": "server"` at the
+top level or launch `serve --server-preferences` to share display choices across clients.
+The server leaves per-browser preferences untouched and does not import them.
+Use one running CLI or desktop instance per state path and preferences file. Multiple browsers
+can connect to that instance. Separate writers can overwrite each other's changes.
+
+Each account keeps its own state, activity history, diagnostics and cooldowns. With JSON
+they are in `<state file>.accounts/<id>/` (`state.json.accounts/twitch/` by default); with
+SQLite they are separate documents in the same database. The first time an account runs, it
+gets a copy of what the previous version stored for its platform. The previous version's
+files (`state.json` and the files beside it, or its SQLite documents) are only read, never
+changed or deleted, so an older version still finds them. If one of them is damaged, or an
+old history cannot be read, the account starts without it and the log names the file. An old
+state that cannot be read stops the account, and it is tried again every minute.
+`auth remove <id>` deletes an account's folder or documents, and not the previous version's
+files.
+
+Switching backends leaves the old data in place. Each backend resumes its own history.
+The JSON file descriptions below apply to the default backend.
 
 ## Standalone executables
 
@@ -117,23 +167,71 @@ warning per command; use the global `--log debug|info|warn|error` option instead
 `diagnosticLogging` is extension-only and is rejected because the CLI's `--log`
 option is its sole event filter.
 
-Supported `settings` keys: `autoClaim`, `priorityMode`,
-`preferKnownChannels`, `offlineRetryLimit`, `pollIntervalMinutes`,
-`notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`, `watchPauseSchedule`, and per-platform
-`enabled`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`, `categoryMode`, `rewardFilter`,
-`campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
-`categories`, `favouriteCategories`, `blockedCategories`, plus Twitch's
-`autoClaimChannelPoints` and Kick's `autoClaimChallenges`.
+Each account has its own settings, in an entry of `accounts` named after its id. `auth status`
+prints the ids: the first accounts are `twitch` and `kick`. `settings` holds what applies to every
+account:
+
+```jsonc
+{
+  "transport": "impersonate",   // default (impit); also "impit", "cycletls", or "http" for Twitch-only setups
+  "authDir": "auth",            // resolved relative to this file
+  "settings": {                 // every account
+    "pollIntervalMinutes": 5
+  },
+  "accounts": {                 // one entry per account id
+    "twitch": { "watchlistChannels": ["somechannel"] },
+    "kick": { "enabled": false }
+  }
+}
+```
+
+- In `settings`: `offlineRetryLimit`, `pollIntervalMinutes`, `postClaimHandoff` and its two timings,
+  `criticalFailurePromptEnabled`, `notifyRewardEarned`, `notifyNoDropsLeft`, `notifications`,
+  `watchPauseSchedule` and `compatibility`.
+- In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
+  `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
+  `deadlineSafetyMarginMinutes`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`,
+  `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
+  `categories`, `favouriteCategories`,
+  `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
+  `autoClaimChannelPoints`, `channelPointsPushClaim`, `strictCampaignAvailability`,
+  `twitchExtensions` and the [watch streak settings](#watch-streaks), and a Kick account has
+  `autoClaimChallenges`.
+
+A setting left out has its default, never another account's value, and an account without an entry
+has all the defaults. A setting in the wrong place is an error that says where it goes. An entry
+whose id no account has is kept, with a warning from `validate-config`, `run` and `serve`.
+
+A file without `accounts` has the old layout and stays valid. There, `settings` also holds the
+account settings, with each platform's under `settings.platform.twitch` and `settings.platform.kick`.
+They apply to the accounts `twitch` and `kick`, and any other account has the defaults. The file
+moves to the new layout when `serve`, `config import` or `auth remove` has to change one account's
+settings. A change of a shared setting does not move it, and `run` never writes the file. The file as it
+was is kept as `config.json.bak` beside it, or as `config.json.bak-2` and so on if that name is
+taken, and the log says where. Only your user can read it, as it may hold a webhook URL.
+
+`config import`, `auth remove` and your editor can change the file while `serve` runs. A save changes
+only the settings it is about, and starts over when the file changed in the meantime. If the file
+keeps changing, the save fails and writes nothing.
+
+A save keeps the file's comments, with two exceptions, both for a file in the old layout:
+
+- Comments about a setting that moves to `accounts` are only in the backup.
+- Comments about a setting that was renamed or removed since the file was written go with it. A
+  change of a shared setting makes no backup.
+
+An earlier version does not accept `accounts`. To go back to one, stop Lurkloot and put the
+copy named in the log back as `config.json`.
 
 Campaign order has three layers, and only the last one is automatic:
-A platform's `campaignPins` lists its campaign ids to farm first, in that order; then campaigns
-whose category is in that platform's `favouriteCategories`, in star order; then
-everything else by `priorityMode` (`ending_soonest` or `lowest_availability`), after the platform's reward type order when its `rewardFilter.kindOrder` is set.
-With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
+An account's `campaignPins` lists the campaign ids to farm first, in that order; then campaigns
+whose category is in its `favouriteCategories`, in star order; then
+everything else by `priorityMode` (`ending_soonest` or `lowest_availability`), after the account's reward type order when its `rewardFilter.kindOrder` is set.
+With an account's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
 that are neither pinned nor in a favourite category come after all of these,
 in the same `priorityMode` order.
 Which campaigns are farmed at all is eligibility, not order — a strategy is
-always in effect. Each platform's `rewardFilter` is `{ "kinds": [...], "subscriptions": "..." }`.
+always in effect. Each account's `rewardFilter` is `{ "kinds": [...], "subscriptions": "..." }`.
 `kinds` lists the reward kinds to farm: any of `item`, `badge` and `emote` on
 Twitch, only `item` on Kick, combined as any-of; `[]` farms nothing (see below).
 Optional `pinnedKinds` and `favouriteKinds` choose the kinds for pinned
@@ -161,18 +259,19 @@ followed channels, then other directory channels. Campaign allow lists and
 within the same allow-list priority.
 
 `watchSourcePriority` selects the first eligible watch source independently for
-each platform. Twitch defaults to
-`["watch_streaks", "drops", "nopixel", "fortnite", "alienware", "watchlist"]`;
+each account. Twitch defaults to
+`["drops", "nopixel", "fortnite", "alienware", "watchlist"]`;
 Kick defaults to `["drops", "watchlist"]`. Reorder the array to prefer a
 source, including while already watching. Unknown, duplicate and wrong-platform
 entries are discarded; missing sources append in their default order. Idle
-Watchlist keeps its own channel order. Excluded drop channels also apply to
-supplemental providers; explicitly listed Watchlist channels remain allowed.
+Watchlist keeps its own channel order. `excludedChannels` (Blocked channels in
+the app) apply to every source: Drops, supplemental providers, the Watchlist
+and watch streaks. A blocked channel is never watched.
 
-The deprecated `idleWatchlistFallbackOnly` field remains accepted for existing
-configs. When a platform has no explicit priority and that field is `false`, it
+The deprecated `idleWatchlistFallbackOnly` field remains accepted in the old
+layout only. When a platform has no explicit priority and that field is `false`, it
 migrates to Watchlist first. An explicit priority always wins, and the
-generated config uses the per-platform arrays.
+generated config uses the arrays of each account.
 
 `categoryMode` is `"all"` (farm every category) or `"include"` (farm only the
 categories in `categories`). Neither mode ranks: list order has no scheduling
@@ -192,7 +291,7 @@ eight live Drops-enabled channels per game. Add games you care about to
 visible on those live channels; offline and unscanned campaigns remain unknown.
 Inventory is still authoritative for started campaigns and reward progress.
 
-Per platform, `unlinkedCampaigns` defaults to `"include"`: `"skip"` never
+For each account, `unlinkedCampaigns` defaults to `"include"`: `"skip"` never
 farms campaigns that need an account link, and `"last"` farms them only once no
 linked campaign can be farmed. The old `farmUnlinkedCampaigns` boolean still
 loads, with a warning: `true` becomes `"include"` and `false` becomes `"skip"`. Skipping subscription campaigns is
@@ -227,19 +326,37 @@ Rejected (extension-only, no effect headlessly): `muteFarmingTabs`, `keepFarming
 The retired `dropsListFilter` is no longer rejected: it is migrated away for
 every host, with a deprecation warning.
 
-```jsonc
-{
-  "transport": "impersonate",   // default (impit); also "impit", "cycletls", or "http" for Twitch-only setups
-  "authDir": "auth",            // resolved relative to this file
-  "settings": {                 // CLI settings schema, merged over defaults
-    "pollIntervalMinutes": 5,
-    "platform": {
-      "twitch": { "enabled": true },
-      "kick":   { "enabled": true }
-    }
-  }
-}
+### Exporting and importing settings
+
+```bash
+pnpm cli config export --out settings.json
+pnpm cli config import settings.json            # "-" reads stdin
+pnpm cli config export --account twitch-2 --out account.json
+pnpm cli config import account.json --account twitch-3
 ```
+
+With one account per platform, `config export` writes both accounts and the shared settings in one
+file, in the extension's format. The extension can import it, but `config import` refuses the
+extension's own exports, because they hold settings only the extension has. The import gives each account its platform's half. The settings the
+file holds once, such as `autoClaim`, go to both accounts, and `twitchExtensions` goes to the Twitch
+account.
+
+That file has room for one account per platform and one value of `autoClaim`, `priorityMode` and so
+on. When a platform has several accounts, or the two accounts differ in one of those settings, the
+export needs `--account <id>`. It then holds that account's own settings only, and can be imported
+into any account of the same platform, but not into the extension. To back up everything, copy
+`config.json`.
+
+`config import --account <id>` changes that account and nothing else. From a full file it takes the
+half of the account's platform. Without `--account`, an account's file goes to the platform's only
+account.
+
+Without `--account`, both commands also work before the first sign-in: a platform with no account
+uses the settings its first account will have, and `--account` also takes that account's id.
+
+An import keeps the comments of `config.json`, as any [save](#config) does, and the entries of other
+accounts. Neither command handles [notification channels](#discord-notifications): an export leaves
+them out, and an import keeps the local ones.
 
 ### Settings with limited CLI support
 
@@ -251,19 +368,36 @@ lacks the feature. Once logged, it stays quiet for the rest of that run.
 
 | Setting | Why | Tracked in |
 |---|---|---|
-| `platform.kick.alwaysEnterChat` on `http` | The HTTP transport cannot reach Kick realtime through the WAF | [#1099](https://github.com/jamezrin/lurkloot/issues/1099) |
+| `alwaysEnterChat` of a Kick account on `http` | The HTTP transport cannot reach Kick realtime through the WAF | [#1099](https://github.com/jamezrin/lurkloot/issues/1099) |
 
 All Twitch sign-ins attempt push. If the connection stays unavailable, the
-CLI polls for channel-point claims and treats streak channels as ordinary
-Watchlist rows. See [Twitch push (Hermes)](#twitch-push-hermes) for retry
+CLI polls for channel-point claims, and watch streaks are confirmed from
+Twitch's streak list instead. See [Twitch push (Hermes)](#twitch-push-hermes) for retry
 behavior and how to verify live acceptance. `tests/inertSettings.test.ts`
 checks adapter support per transport and Twitch sign-in.
+
+### Watch streaks
+
+While Twitch farming runs, the CLI also keeps watch streaks in the background, without
+interrupting Drops. Three settings of the Twitch account choose them:
+
+| Setting | Values |
+|---|---|
+| `watchStreakDefault` | `"picked"` (default): only `watchStreakChannels`. `"watchlist"`: every Watchlist channel. `"all"`: every streak the account has, and every Watchlist channel |
+| `watchStreakChannels` | Channels to keep a streak on, whatever the default |
+| `watchStreakIgnoredChannels` | Channels to leave alone, whatever the default |
+
+Reading the account's streak list was verified live with all three Twitch sign-ins. Sending the
+watch events that keep a streak was verified with a browser session only, not yet with a CLI
+sign-in. `lurkloot run --once` does not keep streaks. Configs that still use `watchlistStreakChannels`
+or the `watchStreak*` tuning load with a warning.
 
 ## Twitch Extensions
 
 NoPixelV, Fortnite and Alienware Arena are available in `run` and `serve` and
 disabled by default.
-Enable a provider in the app's Twitch Extensions settings or in `config.json`:
+Enable a provider in the app's Twitch Extensions settings, or in the Twitch account's entry in
+`config.json`:
 
 ```jsonc
 "twitchExtensions": {
@@ -280,9 +414,10 @@ captures. `allowTakeovers` opts in to eligible takeover actions. Alienware Arena
 reports the Arena points (ARP) earned today against the daily cap; link your
 Twitch account on alienwarearena.com and share your Twitch identity with the
 Arena Rewards Tracker first. After the cap it waits until the next UTC day. The CLI logs
-confirmed rewards and saves completion and cooldown deadlines to
-`twitch-extension-lane.json` beside `state.json`, keyed to the Twitch login.
-A custom `--state` file gets its own companion file. Lane memory contains no credentials.
+confirmed rewards and saves completion and cooldown deadlines to `lane.json` in the
+account's folder, `<state file>.accounts/<id>/` (see [Runtime storage](#runtime-storage)),
+keyed to the Twitch login. The first run of the account copies the previous version's
+`twitch-extension-lane.json` beside the state file. Lane memory contains no credentials.
 
 Every provider uses the Client-ID of the sign-in on file, on either CLI
 transport. Some providers require you to share your Twitch identity with
@@ -313,7 +448,7 @@ these notifications remain unverified for CLI sign-ins. See
 | `http` | ✅ plain Node fetch | ⚠️ Cloudflare WAF may refuse it (403) | Lightest; Twitch-only in practice. |
 | `impersonate` | ✅ | ✅ **impit Chrome 124 TLS/HTTP-2** | Recommended default. Reaches both with no browser. Names the default library, impit today. |
 | `impit` | ✅ | ✅ **impit Chrome 124 TLS/HTTP-2** | impit by name, in process (a native add-on). |
-| `cycletls` | ✅ | ✅ **cycletls Chrome 124 JA3/HTTP-2** | The previous default, kept as a fallback. Runs CycleTLS's Go binary as a separate process, one per CLI, ended when the CLI exits. |
+| `cycletls` | ✅ | ✅ **cycletls Chrome 124 JA3/HTTP-2** | The previous default, kept as a fallback. Runs CycleTLS's Go binary as a separate process, one per account, ended when the CLI exits. |
 
 New Twitch device logins use the **SMARTBOX (Smart TV) client**. Previously
 issued Android tokens retain their recorded client ID. Twitch may hide its
@@ -339,7 +474,7 @@ challenge. At the identity endpoint, this makes the account check report Kick
 as temporarily unavailable, and farming retries with platform backoff. JSON
 credential rejections still ask you to sign in again.
 
-On `impersonate`, `impit` and `cycletls`, set `platform.kick.alwaysEnterChat` to `true` to join the
+On `impersonate`, `impit` and `cycletls`, set the Kick account's `alwaysEnterChat` to `true` to join the
 channel's chat while watching. The CLI opens the chat socket only when needed,
 and `serve` reports presence in `state.chatPresence.kick` in the snapshot.
 Drop discovery signals use their own Pusher connection with the existing
@@ -347,17 +482,128 @@ handshake.
 
 ## Auth
 
-Credentials live in `<authDir>/credentials.json`. The `auth` sub-commands write
-the store; `auth status` reports what is present.
+`<authDir>/credentials.json` lists your accounts and holds their credentials. The
+`auth` sub-commands write it; `auth status` lists what is there.
 
 ```bash
 pnpm cli auth twitch browser-login   # Twitch sign-in in a browser, full campaign list
 pnpm cli auth twitch device-login    # Twitch device-code OAuth, no browser
 pnpm cli auth kick device-login      # Kick smart-TV link flow, no browser
 pnpm cli auth import creds.json      # import an extension export ("-" = stdin)
-pnpm cli auth kick logout            # forget stored credentials for a platform
+pnpm cli auth kick logout            # forget the stored credentials
 pnpm cli auth status
+pnpm cli auth twitch browser-login --account twitch-2   # sign in to one account again
+pnpm cli auth remove twitch-2        # remove an account, its settings and its stored data
 ```
+
+`auth status` prints one entry per account:
+
+```json
+{
+  "authDir": "/data/auth",
+  "accounts": [
+    {
+      "id": "twitch",
+      "platform": "twitch",
+      "login": "nightowl",
+      "credentials": { "authToken": true, "deviceId": false, "kasadaSessionCookie": false },
+      "source": "stored",
+      "status": "checking"
+    }
+  ]
+}
+```
+
+- `id` is Lurkloot's own name for the account: `twitch` and `kick` for the first
+  on each platform. An id is never reused for another account.
+- `platform` is `twitch` or `kick`.
+- `login` is the username. It is left out when it is not known yet, and when an
+  `SA_*` variable signs the account in.
+- `credentials` says which values are present, never the values. A Kick account
+  has only `sessionToken`.
+- `source` is `stored`, `environment` (an `SA_*` variable) or `none`.
+- `status` is `checking` when there is a credential, which only `run` and
+  `serve` verify, and otherwise `missing_credentials`, with a `reasonCode` saying why.
+- `repeats` is there only for an account that is not farmed, because it is the same
+  user as an earlier one. It is that account's id.
+
+Lurkloot farms every account in this list at once. Only when two of them sign in the same
+user is the later one left out. Its sign-in and data stay, and `run`, `serve` and
+`discover` log which account they leave out. Pausing the first one does not start the
+other. It takes over when the first one is signed out or removed, or when the platform
+refuses its sign-in, until that works again. Who an `SA_*` variable signs in is only known
+once `run` or `serve` has checked it.
+
+An account that was signed out stays in the list. With no accounts the list is
+empty. If the file cannot be read, the command names it and exits with code 1.
+
+`auth remove <id>` signs the account out and deletes the data stored for it (see
+[Runtime storage](#runtime-storage)) and its settings in `config.json`. If it cannot change
+`config.json`, the account is removed all the same, and a warning names the entry to delete.
+A `config.json` that does not load stops the command before it changes anything.
+It refuses an account that an `SA_*` variable supplies. An unknown id exits with
+code 1 and lists the ids there are.
+
+The previous version's files are left as they are. They may still have the history and
+the platform user id of `twitch` or `kick`, so the command names those it finds. Delete them
+yourself if you do not need them.
+
+### The credentials file
+
+`credentials.json` is readable by its owner only (mode `0600`):
+
+```jsonc
+{
+  "version": 2,
+  "issued": { "twitch": 1, "kick": 1 }, // the highest id number given out
+  "removed": {},                         // ids that must not be given out again
+  "accounts": [
+    {
+      "id": "twitch",
+      "platform": "twitch",
+      "login": "nightowl",
+      "userId": "1234567",
+      "signedInAt": "2026-12-13T10:00:00.000Z",
+      "credentials": { "authToken": "…", "clientId": "…" }
+    }
+  ]
+}
+```
+
+A file from an earlier version still works. The first change rewrites it in this
+form, without a backup, because it holds secrets. An earlier version cannot read
+the new form, so going back needs signing in again.
+
+Every write replaces the file with a new one, which a single file mounted into a
+container cannot survive: mount the folder that holds it, not the file. A file that
+is damaged, or from a newer version, is never overwritten. `run`, `serve` and
+`discover` stop at startup and name it, and sign-in commands and routes refuse
+without changing it. Fix or restore the file, or move it away to sign in again. An
+empty file counts as no accounts. If the file breaks while Lurkloot runs, farming goes
+on with the sign-ins it had.
+
+You can run `auth` commands while `run` or `serve` is running. For a moment each change
+keeps a folder named `credentials.json.lock` beside the file, so that two processes never
+undo each other's changes. One left by a crash is cleared after ten seconds. If a
+command says that the lock is in the way, try again.
+
+### Signing in
+
+A sign-in goes to the account of the user who signed in, so the CLI asks Twitch or Kick who
+that is before it saves anything. If that user has no account yet, it goes to the only account
+of the platform whose user is not known, such as one from an earlier version. Otherwise it
+adds an account. It replaces everything stored for the account it goes to. The command says which
+account it added or refreshed, with the username when it is known.
+
+To sign in to one account again, add `--account <id>` with its id from `auth status`. The sign-in
+is then saved only if that account's user signed in. If someone else did, such as the user your
+browser was still signed in as, the command names them and saves nothing. An account whose user is
+not known yet takes anyone. An id that is unknown, or belongs to the other platform, stops the
+command before the sign-in starts.
+
+Nothing is saved when the platform refuses the sign-in. If the platform does not say who signed
+in, a sign-in without `--account` is saved only when that platform has no account yet, because it
+could go to the wrong one. Try again later. A command that saved nothing exits with code 1.
 
 - **`auth twitch browser-login`** is the recommended Twitch login. It prints a
   Twitch sign-in link. Open it in any browser and sign in; Twitch then sends you
@@ -381,7 +627,10 @@ pnpm cli auth status
   confirm the code, and the session token is saved — no cookie export needed.
   The link does not open in a desktop browser (kick.com has no page for it).
 - **`auth import`** ingests a credential blob exported by the updated extension
-  (Settings → **Export credentials**) for Twitch and/or Kick. A Twitch web
+  (Settings → **Export credentials**) for Twitch and/or Kick. It signs in to each
+  platform on its own and says how each went: one that is refused does not stop the
+  other, and the command then exits with code 1. With `--account <id>` it imports that
+  account's platform only. A Twitch web
   import needs the exported device ID and Kasada session cookie as well as the
   OAuth token. The extension reads that cookie from `k.twitchcdn.net`, so
   clicking **Export credentials** asks for that one extra site permission. If
@@ -393,7 +642,7 @@ pnpm cli auth status
 
 Env-var overrides (useful for Docker secrets) take precedence over the store:
 `SA_TWITCH_AUTH_TOKEN`, `SA_TWITCH_DEVICE_ID`, `SA_TWITCH_CLIENT_ID`,
-`SA_KICK_SESSION_TOKEN`. The rotating Kasada cookie is loaded only from the
+`SA_KICK_SESSION_TOKEN`. They apply to the accounts `twitch` and `kick` only. The rotating Kasada cookie is loaded only from the
 private auth store, so a stale environment value cannot override a refresh.
 
 ### Twitch push (Hermes)
@@ -407,9 +656,8 @@ the CLI can do the following.
 
 - claims channel-point bonuses as Twitch announces them
   (`channelPointsPushClaim`), with the one-minute claim job as the fallback;
-- sees watch-streak payouts, so `watchlistStreakChannels` rows are maintained
-  the way the extension maintains them, tuned by `watchStreakBudgetMinutes`,
-  `watchStreakRetryCooldownMinutes` and `watchStreakMaxRounds`;
+- sees watch-streak payouts, which confirm a streak before the next read of
+  Twitch's streak list does;
 - hears when the watched stream ends, checks it 60 s later and switches
   channel without waiting for the next discovery;
 - while NoPixelV holds the watch slot, follows its Twitch Extension broadcast
@@ -418,12 +666,11 @@ the CLI can do the following.
 
 After three consecutive connection, authentication, or points-topic failures,
 the CLI logs at debug level with default settings. It warns once per observer
-when maintained watch-streak rows or an explicitly enabled non-default
-push-claim setting depend on the connection. It suspends streak priority and
-accrual and retries after 5, 10, 20, and then 30 minutes between attempts.
+when an explicitly enabled non-default push-claim setting depends on the
+connection. It retries after 5, 10, 20, and then 30 minutes between attempts.
 The one-minute job claims channel-point bonuses when automatic claiming is
 enabled and push claiming is inactive. Periodic stream checks and provider
-refreshes continue. A confirmed points subscription restores streak tracking.
+refreshes continue, and so do watch streaks.
 Updating the Twitch login replaces the old connection on the next
 reconciliation. Chat presence (`alwaysEnterChat`) uses a separate connection
 for every sign-in.
@@ -439,8 +686,12 @@ Hermes socket to close. The socket is dropped if the peer takes more than
 
 ## Commands
 
-- `validate-config` — load + normalize the config; print the effective settings.
-- `discover` — one discovery pass per enabled platform.
+- `validate-config` — load + normalize the config; print the effective settings: `settings` for every
+  account, and `accounts` with each account and each entry of the config.
+- `config export [--out <file>] [--account <id>]` and `config import <file> [--account <id>]` — see
+  [Exporting and importing settings](#exporting-and-importing-settings).
+- `discover [--account <id>]` — one discovery pass per account that is on, or for one account.
+  It also looks on a platform with no account, without a sign-in.
 - `run` — full farming loop (discovery + watch heartbeats) until SIGINT/SIGTERM,
   persisting `state.json`. `pnpm cli run --once` is the explicit refresh command:
   it discovers campaigns, refreshes authoritative progress, claims eligible
@@ -449,13 +700,15 @@ Hermes socket to close. The socket is dropped if the peer takes more than
   plus [the app](#the-app) and a local HTTP control plane (see
   [Control plane](#control-plane-serve)).
   It takes `--transport` and `--state` like `run`, but has no `--once`.
-- `auth import <file>` — import an extension credential export ("-" = stdin).
-- `auth twitch browser-login` — Twitch sign-in in a browser; paste back the address it ends on.
-- `auth twitch device-login` — Twitch device-code OAuth (no browser).
-- `auth kick device-login` — Kick smart-TV link flow (no browser).
-- `auth <platform> logout` — forget the stored `twitch` / `kick` credentials (an
-  `SA_*` env override, if set, still applies — it warns when that's the case).
-- `auth status` — report which credentials are present.
+- `auth import <file> [--account <id>]` — import an extension credential export ("-" = stdin).
+- `auth twitch browser-login [--account <id>]` — Twitch sign-in in a browser; paste back the address it ends on.
+- `auth twitch device-login [--account <id>]` — Twitch device-code OAuth (no browser).
+- `auth kick device-login [--account <id>]` — Kick smart-TV link flow (no browser).
+- `auth <platform> logout [--account <id>]` — forget the stored `twitch` / `kick` credentials (an
+  `SA_*` env override, if set, still applies — it warns when that's the case). With several
+  accounts on the platform it needs `--account`, and lists their ids without it.
+- `auth status` — list each account with its username and which credentials it has.
+- `auth remove <id>` — remove an account, its settings and its stored data.
 
 The CLI is built on [yargs](https://yargs.js.org): every command and subcommand
 has `--help`, unknown flags/subcommands are rejected, and `--config` / `--log`
@@ -477,8 +730,17 @@ pnpm cli serve                # App and control plane at http://127.0.0.1:8420/
 ```
 
 The app talks to the [control plane](#control-plane-serve) on the same origin.
-If `LURKLOOT_SERVE_TOKEN` is set, it asks for the token once and keeps it for
-that browser tab only. Settings changed in the app are saved to `config.json`.
+If `LURKLOOT_SERVE_TOKEN` is set, the first visit chooses how the app signs in,
+for every browser: with a password (the token is asked for once to set it, then
+a browser stays signed in, with no time limit, until it signs out), or with the
+token alone, pasted into each tab as before. Settings → Sign-in for this page
+changes the choice and the password; changing the password signs out every
+other browser. The choice and a scrypt hash of the password are kept in
+`web-login.json` in the auth directory. The token keeps working as a bearer
+token for scripts and replaces a forgotten password.
+
+The app's Settings page has a switch between the account shown and all accounts, and saves each
+change to that place in `config.json`.
 
 With Docker, [`compose.yaml`](compose.yaml) runs `serve` from the published image:
 
@@ -516,8 +778,20 @@ server. On SIGINT/SIGTERM the server closes first, then the loop shuts down as
 | Endpoint | Answer |
 | --- | --- |
 | `GET /v1/health` | `{ "status": "ok" }`, for liveness checks. |
-| `GET /v1/session` | `{ id, version, platforms }`. `id` is `"default"` (one process serves one account; the id exists so more can follow). Each platform has `enabled` and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. Never a token, cookie or account id. |
-| `POST /v1/session/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
+| `GET /v1/accounts` | `{ version, accounts, deviceLogins, … }`. Each account has `id`, `platform`, `login` (when known), `enabled`, `running` (false while its engine could not start or is not there yet) and `auth`: the engine's last live `status` with its `reasonCode`/`checkedAt`, plus `credential: { present, source, status }`, the same network-free reading as `auth status`. `farming` is what its engine is doing: the watch `session`'s `status` and `reasonCode`, `manualClosePaused` and `failing` (a critical failure) when true, and `watching: { channel, title, reward? }`, where the optional `reward` gives the active timed reward’s name, watchedMinutes and requiredMinutes, and `title` is the campaign or the id of the Twitch Extension, if it watches for one. An account without an engine has no `farming`, nor has one that does not answer within 2 seconds, whose `auth.status` is then `unavailable`. `deviceLogin` is the last device login to that account, or null, and `deviceLogins` has the one that adds an account per platform. `placeholder: true` marks the stand-in of a platform with no account, and `repeats` names the account whose user this one has too, which is why it does not farm. Never a token, cookie or platform user id. |
+| `POST /v1/accounts/pause-all` | Pauses every account that is on, and remembers which, also across a restart. Body: `{}`. Answers `{ changed, failed }`, two lists of account ids. The log says why an account failed. |
+| `POST /v1/accounts/resume-all` | Resumes the accounts `pause-all` paused, except those switched on since. If the last remembered account was switched on manually, the next call clears the selection without changing any accounts. With no selection, it resumes every signed-in account. Same body and answer. |
+| `POST /v1/accounts/:id/messages` | Body: one `RuntimeMessage` (`@lurkloot/shared/messages`), the popup's own contract, with `Content-Type: application/json`. Answers `{ "result": … }`: the CLI host or controller result (a snapshot for most messages), or `null`. |
+
+Each account is farmed by its own engine, and a message goes to the engine of the account in
+the path. An engine answers for its own platform: it shows the other one switched off, and a
+message that names the other platform is a 400 `invalid_message`. An unknown id is a 404
+`unknown_account`; an account whose engine failed or has not started yet is a 503
+`account_unavailable`.
+
+The `/v1/session` routes of earlier versions are gone, and `/v1/accounts` replaces them. A
+client that used one now asks `GET /v1/accounts` for the account ids, then posts to
+`/v1/accounts/<id>/messages`.
 
 ### Signing in over the control plane
 
@@ -525,33 +799,68 @@ The sign-in routes run the same flows as the `auth` commands and write the same
 private auth store (`<authDir>/credentials.json`). They add no other way to get a
 credential.
 
+There is one set of them to add an account, below `/v1/accounts/sign-in/<platform>`, and one per
+account, below `/v1/accounts/<id>/sign-in`:
+
+- **Adding** gives the user who signed in an account. If that user has one already, it is refreshed
+  instead.
+- **An account's own** take only its user. Anybody else is refused and nothing is saved. An account
+  whose user is not known yet takes anyone. A platform's placeholder has none of its own: add an
+  account.
+
+| Endpoint below either | Answer |
+| --- | --- |
+| `GET …/browser-login` (Twitch only) | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
+| `POST …/browser-login` (Twitch only) | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then saves it. Answers with the [result](#the-result-of-a-sign-in). |
+| `POST …/import` | Body: the file the extension's **Export credentials** saves. Signs in to the one platform only, by the rules of `auth import`. Answers with the result. |
+| `POST …/device-login` | Starts the Twitch device-code flow or the Kick TV link. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
+| `GET …/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved` (with the `result`), `expired`, `failed` (with `errorCode` and `error.message`) or `cancelled`. Only `approved` writes the store. |
+| `DELETE …/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
+
 | Endpoint | Answer |
 | --- | --- |
-| `GET /v1/session/auth` | `{ platforms: { twitch, kick } }`. Each has `auth` (the same masked view as `GET /v1/session`) and `deviceLogin`, the platform's current or last device login, or `null`. |
-| `GET /v1/session/auth/twitch/browser-login` | `{ platform, authorizeUrl, redirectUri }`: the link `auth twitch browser-login` prints. |
-| `POST /v1/session/auth/twitch/browser-login` | Body `{ "address": "https://www.twitch.tv/#access_token=…" }`, the address Twitch ended on. The server reads the token, checks it with Twitch, then replaces the stored Twitch login with it. Answers `{ platform, environmentOverride, login? }` (the Twitch login name, never the account id). A pending Twitch device login is cancelled. |
-| `POST /v1/session/auth/{twitch,kick}/device-login` | Starts the Twitch device-code flow or the Kick TV link, and cancels one already in flight for that platform. Answers `{ deviceLogin }` with `status: "pending"`, `verificationUrl`, `userCode` and `expiresAt`. |
-| `GET /v1/session/auth/{twitch,kick}/device-login` | `{ deviceLogin }`. Poll it: `status` goes from `pending` to `approved`, `expired`, `failed` (with `error.message`) or `cancelled`. Only `approved` writes the store. |
-| `DELETE /v1/session/auth/{twitch,kick}/device-login` | Cancels the flow; a late approval is dropped. Answers `{ deviceLogin }`. |
-| `POST /v1/session/auth/{twitch,kick}/logout` | Forgets the platform's stored credentials, as `auth <platform> logout` does, and cancels its device login. Answers `{ platform, forgotten, environmentOverride }`. |
+| `POST /v1/accounts/:id/logout` | Forgets the account's stored credentials, as `auth <platform> logout` does, and cancels its sign-ins in flight. Answers `{ platform, forgotten, environmentOverride }`. |
+| `DELETE /v1/accounts/:id` | Removes the account as `auth remove` does: its sign-in, its stored data and its settings. Answers once its engine has stopped and all is deleted, with `{ platform, accountId, incomplete }`. `incomplete: true` means the account is gone but something of it could not be deleted, or its engine took longer than 30 seconds to stop and its data goes once it has; the log says which. |
 
-Every POST needs `Content-Type: application/json`; an empty body counts as
-`{}`. `environmentOverride: true` means an `SA_*` variable still supplies the
-platform's credential, so the engine keeps using that one. One device login
-runs per platform. Closing `serve` stops the polling.
+Each target has one device login and one browser sign-in or import at a time. Starting another
+replaces the one before, and a browser sign-in or import that worked cancels the target's device
+login. Those of other targets go on. Closing `serve` ends them all.
 
-The running loop picks a change up without a restart: the transport reloads the
-store before it builds each platform adapter. After a sign-in or logout, `serve`
-also asks for a tick, so the auth probe reports the new state at once.
+Every POST needs `Content-Type: application/json`; an empty body counts as `{}`.
 
-A failed, expired or cancelled sign-in leaves the stored credentials as they
-were. Sign-in errors use these codes:
+#### The result of a sign-in
+
+`{ platform, accountId, outcome, login?, environmentOverride }`. `outcome` is `added` or
+`refreshed`, and `login` is the platform's username. `environmentOverride: true` means an `SA_*`
+variable still supplies the account's credential, so its engine keeps using that one.
+
+An added account starts switched on, with the settings `config.json` already has for its id, or else
+the defaults. A POST that adds an account may carry `"options": { "copySettingsFrom": "<id>" }`
+beside its other fields to start with a copy of the settings of another account of that platform.
+Later changes to one do not reach the other. A user who already had an account keeps its settings.
+
+The running loop picks a change up without a restart: a new account gets its engine at once, and
+the transport reloads the store before it builds each platform adapter. After a sign-in or logout,
+`serve` also asks for a tick, so the auth probe reports the new state at once.
+
+A failed, expired or cancelled sign-in leaves the stored credentials as they were. These are the
+codes; a failed device login has the same ones in `errorCode`:
 
 | Status | `code` | When |
 | --- | --- | --- |
-| 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`. |
-| 409 | `login_cancelled` | The device login was replaced or cancelled while it was starting. |
-| 422 | `login_rejected` | Twitch rejected the token, or it was not issued to the sign-in link's client. |
+| 400 | `invalid_redirect`, `invalid_request` | The address has no token, or Twitch refused the sign-in; or the body has no `address`, or `copySettingsFrom` is not an account of that platform. |
+| 400 | `invalid_credentials_file` | The imported body is not an extension export, or has no sign-in. |
+| 404 | `unknown_account` | There is no account with that id, or it was removed meanwhile. |
+| 409 | `login_cancelled` | The sign-in was replaced or cancelled before it was saved. |
+| 409 | `other_user` | Somebody else than the account's user signed in. `error.login` has the username, when known. |
+| 409 | `unknown_user` | The platform did not say who signed in, so it may be somebody else. |
+| 409 | `account_supplied_by_environment` | An `SA_*` variable supplies the account, so it cannot be removed. |
+| 409 | `settings_read_only` | This host cannot write its config file, so it cannot copy settings. |
+| 422 | `login_rejected` | Twitch or Kick rejected the sign-in, or Twitch's token was not issued to the sign-in link's client. The message says which. |
+| 422 | `credentials_file_lacks_platform` | The imported file has no sign-in for that platform. |
+| 422 | `credentials_file_incomplete` | Its Twitch sign-in lacks the device ID or Kasada session cookie. |
+| 500 | `settings_not_saved` | The settings of the new account could not be saved, so it was not added. The log says why. |
+| 500 | `internal_error` | `credentials.json` could not be read or written. The log says why. |
 | 502 | `upstream_unavailable` | Twitch or Kick could not be reached to start a flow or check a token. |
 
 Supported messages: `getSnapshot`, `exportDiagnostics`, `tickNow`, `claimReward`,
@@ -570,17 +879,18 @@ The activity messages read the [activity history](#activity-history):
 | --- | --- |
 | `{ "type": "getActivity", "category": "activity", "platform"?, "limit"?, "cursor"? }` | `{ events, nextCursor? }`, newest first, at most 100 per page (80 by default). Pass `nextCursor` back as `cursor` for the next page. `category: "diagnostic"` returns an empty activity page. Use `exportDiagnostics` for recent diagnostics. |
 | `{ "type": "getActivitySessions", "platform": "twitch" }` | `{ sessions }`: the platform's farming sessions with their point tallies and reward counts, newest first. |
-| `{ "type": "clearActivity" }` | `null`, once the history and its sessions are emptied. |
+| `{ "type": "clearActivity", "platform"? }` | `null`, once the account's history and its sessions are emptied. |
 
 A settings message is applied by the running loop and saved to the config file
-(`--config`, `config.json` by default) at once. Only the values that change are
-rewritten, through a temporary file and a rename, so the file keeps its
-comments, key order, `transport` and `authDir`. A change the CLI config cannot
+(`--config`, `config.json` by default) at once. A setting each account has for itself is saved for the
+account in the path. A shared one applies to every account, whichever path it was sent to. Only the
+values that change are rewritten, through a temporary file and a rename, so the file keeps its key
+order, `transport`, `authDir` and [comments](#config). A change the CLI config cannot
 hold is refused and nothing is written: an extension-only setting (such as
 `muteFarmingTabs`), a value the CLI pins (`pauseOnManualWatch`,
 `autoStartDropFarming`), or a value `validate-config` would reject or correct (a
 wrong type, an out-of-range number, an unknown choice, a watchlist over the
-limit). `run` never writes the config file. Change settings through the API
+limit), or a setting of the other platform's account. `run` never writes the config file. Change settings through the API
 while `serve` runs, or edit the file while it is stopped: a hand edit is read
 the next time the loop loads its settings, but nothing that follows a settings
 change (switching a platform on or off, the poll interval) runs for it until a
@@ -601,9 +911,10 @@ also carries `paths`, the dotted settings paths it is about (for example
 | 409 | `settings_read_only` | A settings message to a host started without a settings store that saves (not `lurkloot serve`). |
 | 413 | `payload_too_large` | Body over 64 KiB. |
 | 415 | `unsupported_media_type` | A POST that is not `application/json`. |
-| 422 | `unsupported_message` | A message type the CLI host does not support, including the extension-only ones (`getTabId`, `playbackTelemetry`, `getPlaybackControl`, `exportCliCredentials`, `resumeAfterManualClose`, `resetExtension`, `setTwitchExtensionEnabled`). |
+| 422 | `unsupported_message` | A message type the CLI host does not support, including the extension-only ones (`getTabId`, `playbackTelemetry`, `getPlaybackControl`, `exportCliCredentials`, `resumeAfterManualClose`, `resetExtension`). |
 | 500 | `internal_error` | The controller failed; the details go to the log only. |
 | 500 | `settings_not_saved` | The edited config would not load back as the new settings; nothing was written. Details in the log. |
+| 503 | `settings_not_saved` | Something else kept writing the config file; nothing was written. Retry. |
 | 503 | `settings_unavailable` | The config file cannot be read or parsed (fix it, then retry); nothing was written. Details in the log. |
 
 ### Security model
@@ -647,13 +958,13 @@ also carries `paths`, the dotted settings paths it is about (for example
 ```bash
 # local
 lurkloot serve
-curl -s http://127.0.0.1:8420/v1/session
+curl -s http://127.0.0.1:8420/v1/accounts
 curl -s -H 'content-type: application/json' -d '{"type":"getSnapshot"}' \
-  http://127.0.0.1:8420/v1/session/messages
+  http://127.0.0.1:8420/v1/accounts/twitch/messages
 # stop farming Kick; saved to config.json
 curl -s -H 'content-type: application/json' \
   -d '{"type":"setPlatformEnabled","platform":"kick","enabled":false}' \
-  http://127.0.0.1:8420/v1/session/messages
+  http://127.0.0.1:8420/v1/accounts/kick/messages
 
 # reachable from other machines: a token is required
 LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" lurkloot serve --host 0.0.0.0
@@ -755,11 +1066,20 @@ LURKLOOT_SERVE_TOKEN="$(openssl rand -hex 32)" \
   lurkloot serve --port 0 --ready-json --exit-with-stdin
 ```
 
+## Farming several accounts
+
+One `run` or `serve` process farms all enabled accounts. Repeat the sign-in command as a
+different user to add one. In Docker, reuse the same volume and container. Use
+`lurkloot auth status` to find IDs for `--account` and the `accounts` section of the config.
+Twitch and Kick can see accounts sharing a connection and may take action against them.
+See the [multi-account guide](https://lurkloot.jamezrin.com/guide/accounts/multiple-accounts).
+
 ## Discord notifications
 
 The CLI has no desktop notifications, but it can post the alerts that
 `notifyRewardEarned` and `notifyNoDropsLeft` turn on (reward earned or claimed,
-Kick challenge rewards, no drops left) to a Discord channel webhook. Set
+Kick challenge rewards, no drops left) to a Discord channel webhook. Anyone in the
+channel can see the account username when it is known. Set
 `settings.notifications.discord.webhookUrl` in `config.json`, or the
 `LURKLOOT_DISCORD_WEBHOOK_URL` environment variable, which takes precedence, is
 never written to `config.json`, and makes the field read-only in the app
@@ -776,7 +1096,7 @@ never written to `config.json`, and makes the field read-only in the app
   (the app's **Send test**) with `{ ok: true }` or `{ ok: false, reason }`, and
   its session view lists the fields the environment sets, per channel
   (`notificationChannels.discord.environmentFields`), never a value.
-- Delivery never blocks farming: at most 30 messages per 10 minutes, a queue of
+- Delivery limits apply per account. Each can send 30 messages per 10 minutes, with a queue of
   10, the same alert at most once per 10 minutes, and an 8 s timeout. A 429
   asking for 5 s or less is retried once after that wait; any other 429
   pauses posting for Discord's Retry-After, at least 60 s and at most an
@@ -790,18 +1110,23 @@ never written to `config.json`, and makes the field read-only in the app
 The farming engine reports typed activity and diagnostic batches directly to
 the CLI. The CLI preserves their causal order, formats activity records into
 human-readable lines, and passes diagnostic messages through unchanged. Lines
-go to stderr and are filtered only by `--log`; `state.json` contains scheduler
-state. Use Docker logs, systemd/journald, Loki, or another external collector
-when long-term retention is needed. Loading and saving an old
+go to stderr and are filtered only by `--log`; each account's `state.json` in its
+folder contains scheduler state. A line from an account's engine names the account
+in its bracket, as `[twitch-2]` or `[twitch-2/run]`. The first healthy check that
+identifies a user logs the account ID and username once per user during the run.
+Alert lines also include the username when known. Use Docker
+logs, systemd/journald, Loki, or another external collector when long-term
+retention is needed. Loading and saving an old
 state file also removes any legacy embedded `events` field.
 
 ### Activity history
 
 `run` and `serve` also keep the activity the extension's Activity view shows
 (claims, farming starts and stops, interruptions, obtained rewards and each
-farming session's point and reward totals) in `state.json.activity.json`, beside
-`state.json` in the data directory. The CLI appends `.activity.json` to the
-full state filename, including when you set `--state`. History keeps up to 2,000
+farming session's point and reward totals) for each account, in `activity.json` in
+the account's folder, `<state file>.accounts/<id>/` (with SQLite, a document in the
+database). A new account starts from a copy of the previous version's
+`state.json.activity.json`, which stays where it is. History keeps up to 2,000
 events from the last 30 days and up to 200 session summaries per platform,
 including open sessions and ones that ended in the last 30 days.
 The app localizes the structured records. Activity snapshots contain structured
@@ -850,13 +1175,18 @@ uses a custom state file. For Docker without Compose, replace
 Attach the resulting text file under **Additional context** in your bug report.
 Omit `--out` (or pass `--out -`) for stdout. A file specified with `--out` must be new.
 
+The command writes one report per account, each after a line `Account: <id>`. Pass
+`--account <id>` for one account; an unknown id exits with code 1 and lists the ids. An
+account that is the same user as an earlier one says `(repeats <id>)` after its id. With
+`--out`, one file holds all the reports. With no accounts it prints a "No accounts" note.
+
 The command works while farming or after shutdown. It reads the local config,
-last saved scheduler state, and up to 500 recent engine diagnostics from the
-saved sidecar. The report identifies its source and includes the sidecar's last
+each account's last saved scheduler state, and up to 500 recent engine diagnostics from
+its saved sidecar (`<state file>.accounts/<id>/diagnostics.json`, or the SQLite
+document). For an account that has not run yet, it reads the previous version's
+files instead. The report identifies its source and includes the sidecar's last
 write time when available. The loop keeps diagnostics across restarts regardless
-of `--log`. It writes a private atomic snapshot beside the state file
-(the full state filename with `.diagnostics.json` appended, so
-`state.json.diagnostics.json` by default) at most once every five seconds
+of `--log`. It writes a private atomic snapshot per account at most once every five seconds
 during farming. It publishes pending rows when the interval ends, even if
 no new diagnostics arrive. Clean shutdown flushes any remaining rows.
 Missing, unreadable or oversized history yields a report with no events.
@@ -867,11 +1197,22 @@ Run one farming process per state file.
 The report includes Lurkloot and runtime versions, selected farming settings,
 auth health codes, session status and recent English diagnostic lines for both
 platforms. Credential values are used only to redact text. Raw settings,
-account IDs, headers, credential fields and diagnostic metadata are excluded.
+platform user IDs, headers, credential fields and diagnostic metadata are excluded.
+Usernames and platform user IDs of every account are replaced by the account ids (whole
+words, any case).
 
-For a live, platform-scoped export, post
+Check the report before you share it. The redaction has limits:
+
+- A name that is percent-encoded, as in a URL, is not removed.
+- A name that nothing stores any more is not removed: a former user of an account, or an
+  account that an `SA_*` variable signed in and that is no longer healthy.
+- If `credentials.json` cannot be read, a warning says that names may remain, and that the
+  report may include an account that was removed.
+
+For a live export of one account, post
 `{"type":"exportDiagnostics","platform":"twitch"}` (or `"kick"`) to
-`/v1/session/messages` on `serve` using its usual authentication. The response's
+`/v1/accounts/<id>/messages` on `serve` using its usual authentication. It has the same
+redaction, so check it too. The response's
 `result.report` is the attachable text and `result.events` contains the redacted
 diagnostic rows for that platform plus unscoped diagnostics.
 
@@ -902,8 +1243,15 @@ docker run --rm -v "$PWD/data:/data" lurkloot-cli
 docker run --rm -v "$PWD/data:/data" lurkloot-cli discover --config /data/config.json
 ```
 
+Published tags: `latest` and `main` are the newest release, `vX` and `vX.Y` are
+the newest in that line, `vX.Y.Z` is one release, `latest-rc` and `vX.Y.Z-rc`
+are release candidates, and `develop` is built from every push to the `develop`
+branch.
+
 Authenticate first — `auth twitch browser-login` (paste the address from any
 browser) and `auth twitch device-login` / `auth kick device-login` all work
 inside the container, or run them on any host and mount the resulting
 `auth/` dir in. An updated extension export can also supply Twitch and Kick
 credentials through `auth import`; Kick alone can use `SA_KICK_SESSION_TOKEN`.
+Mount the folder that holds `credentials.json`, not the file itself: every write
+replaces the file, which a single-file mount cannot survive.
