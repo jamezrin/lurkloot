@@ -1928,6 +1928,8 @@ acts on. Four tiers, in order:
    last of a tier, or one only its name sets apart, gets the strategy's own
    rule. The popup asks for the Queue's campaigns only (`queueRankRules`), so a
    card is compared with the cards below it, and the view carries `rankRule`.
+   The popup caches views by campaign order and rule as well as snapshot inputs,
+   since a repeat window can change the reason without changing the order.
 4. With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
    (`isCampaignUnlinked`) that tiers 1 and 2 did not place, by the same
    strategy. The tier is assigned after the pin and favourite checks, so a pin
