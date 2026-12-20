@@ -22,7 +22,7 @@ import {
   initialExpandedIds,
 } from "./drops";
 import { fallbackGame } from "./viewModels";
-import type { CampaignRankTier } from "./viewModels";
+import type { CampaignRankTier, RankRule } from "./viewModels";
 import type { CampaignView, GameItem } from "./types";
 import {
   EmptyPanel,
@@ -41,6 +41,15 @@ import { RewardFilterMenu } from "./rewardFilterMenu";
 const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
   ending_soonest: "rankReasonEnding",
   lowest_availability: "rankReasonAvailability",
+};
+
+// The reason line for each rule that places a campaign in tiers 3 and 4
+// (rankRules).
+const RANK_RULE_REASON: Record<Exclude<RankRule, "pinned" | "favourite">, string> = {
+  repeat_window: "rankReasonRepeatWindow",
+  reward_type: "rankReasonRewardType",
+  availability: "rankReasonAvailability",
+  ending: "rankReasonEnding",
 };
 
 const TIER_LABEL_KEYS: Record<CampaignRankTier, string> = {
@@ -317,33 +326,6 @@ export function QueuePanel({
   const strategyTier: CampaignRankTier = queued.some((campaign) => campaign.rankTier === "strategy")
     ? "strategy"
     : "unlinked";
-  // What put a queued campaign above another in its tier (the queue lists one
-  // platform), taken in the ranking's own order (rankCampaigns): first a
-  // reward earned once a day that can be earned today (#1118), over a campaign
-  // below without one; then, among those alike in that, the reward type order
-  // (#1189), over one below of another kind or none. The order sorts by kind
-  // next, so any other kind below is a lower one. Otherwise the strategy did.
-  const placedBy = useMemo(() => {
-    const placed = new Map<string, "window" | "kind">();
-    const below = new Map<
-      CampaignRankTier,
-      { closedBelow: boolean; kinds: Map<boolean, Set<string | undefined>> }
-    >();
-    for (const campaign of [...queued].reverse()) {
-      const group = below.get(campaign.rankTier) ?? { closedBelow: false, kinds: new Map() };
-      const open = Boolean(campaign.repeatWindowOpen);
-      const alike = group.kinds.get(open) ?? new Set<string | undefined>();
-      const kind = campaign.rewardOrderKind;
-      if (open && group.closedBelow) placed.set(campaign.id, "window");
-      else if (kind && [...alike].some((other) => other !== kind)) placed.set(campaign.id, "kind");
-      if (!open) group.closedBelow = true;
-      alike.add(kind);
-      group.kinds.set(open, alike);
-      below.set(campaign.rankTier, group);
-    }
-    return placed;
-  }, [queued]);
-
   // The layer of the ranking that placed a queued campaign, in words: the
   // card shows it among its facts so the order never has to be guessed.
   function rankReason(campaign: CampaignView): string {
@@ -355,16 +337,16 @@ export function QueuePanel({
         String(campaign.favouriteIndex + 1),
       ]);
     }
-    // Which kind it is shows in the card's own Reward types fact, marked
-    // there, so the reason line stays short.
+    // The ranking says which rule placed it (rankRules). Which kind it is
+    // shows in the card's own Reward types fact, marked there, so the reason
+    // line stays short.
+    const rule = campaign.rankRule;
     const reasons = [
       campaign.rankTier === "unlinked" ? t("rankReasonUnlinked") : undefined,
       t(
-        placedBy.get(campaign.id) === "window"
-          ? "rankReasonRepeatWindow"
-          : placedBy.get(campaign.id) === "kind"
-            ? "rankReasonRewardType"
-            : STRATEGY_RANK_REASON[strategy],
+        rule && rule !== "pinned" && rule !== "favourite"
+          ? RANK_RULE_REASON[rule]
+          : STRATEGY_RANK_REASON[strategy],
       ),
     ];
     return reasons.filter(Boolean).join(" · ");

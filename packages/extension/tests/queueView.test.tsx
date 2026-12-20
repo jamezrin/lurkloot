@@ -18,7 +18,11 @@ import { rankCampaigns } from "@lurkloot/shared/ranking";
 import { I18nContext } from "../../ui/src/context";
 import { QueuePanel } from "../../ui/src/queue";
 import { CompletedPanel } from "../../ui/src/completed";
-import { campaignViewFromCampaign, showsSubscriptionChoice } from "../../ui/src/viewModels";
+import {
+  campaignViewFromCampaign,
+  queueRankRules,
+  showsSubscriptionChoice,
+} from "../../ui/src/viewModels";
 import { formatClockTime, formatDateTime } from "../../ui/src/format";
 import type { CampaignView, TFunction } from "../../ui/src/types";
 
@@ -59,8 +63,12 @@ function campaign(id: string, patch: Partial<DropCampaign> = {}): DropCampaign {
   } as DropCampaign;
 }
 
+// As the popup builds them: in rank order, each with the rule that placed it.
 function views(sources: DropCampaign[], settings: ExtensionSettings): CampaignView[] {
-  return rankCampaigns(sources, settings).map((source) =>
+  const now = Date.now();
+  const ranked = rankCampaigns(sources, settings, now);
+  const rules = queueRankRules(ranked, settings, now);
+  return ranked.map((source) =>
     campaignViewFromCampaign(
       source,
       idleSession,
@@ -68,6 +76,8 @@ function views(sources: DropCampaign[], settings: ExtensionSettings): CampaignVi
       {
         skipUnfinishableRewards: settings.skipUnfinishableRewards,
         deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
+        now,
+        rankRules: rules,
         settings,
       },
     ),
@@ -759,6 +769,24 @@ describe("queue view", () => {
       "campaignFactWhyRankrankReasonRewardType",
     );
     expect(openCard(container, "loot").textContent).toContain(
+      "campaignFactWhyRankrankReasonEnding",
+    );
+  });
+
+  it("names the end date under Low availability first when the channel counts are equal", () => {
+    const settings = mergeSettings({ priorityMode: "lowest_availability" } as never);
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const scarce = campaign("scarce", { endsAt: inHours(9), allowedChannels: ["one"] });
+    const sooner = campaign("sooner", { endsAt: inHours(2), allowedChannels: ["two", "three"] });
+    const later = campaign("later", { endsAt: inHours(5), allowedChannels: ["four", "five"] });
+    const { container } = queue(views([later, sooner, scarce], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["scarce", "sooner", "later"]);
+    expect(openCard(container, "scarce").textContent).toContain(
+      "campaignFactWhyRankrankReasonAvailability",
+    );
+    // As many channels as the one below it: the end date placed it.
+    expect(openCard(container, "sooner").textContent).toContain(
       "campaignFactWhyRankrankReasonEnding",
     );
   });

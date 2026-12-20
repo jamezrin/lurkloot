@@ -208,58 +208,122 @@ export function rankCampaigns(
   settings: EngineSettings,
   now = Date.now(),
 ): DropCampaign[] {
-  const openWindow = new Map<string, boolean>();
-  const windowOpen = (campaign: DropCampaign): boolean => {
-    let open = openWindow.get(campaign.id);
-    if (open === undefined) {
-      open = hasOpenRepeatWindow(campaign, settings, now);
-      openWindow.set(campaign.id, open);
+  return rankKeys(campaigns, settings, now)
+    .sort((left, right) => compareRankKeys(left, right).order)
+    .map((key) => key.campaign);
+}
+
+// The rule that put a campaign where rankCampaigns placed it, for the card's
+// "why this rank" line: its pin, its favourite game, or in tiers 3 and 4 the
+// first comparison that sets it above the campaigns below it.
+export type RankRule =
+  | "pinned"
+  | "favourite"
+  | "repeat_window"
+  | "reward_type"
+  | "availability"
+  | "ending";
+
+// Which rule placed each campaign of a list in rankCampaigns' order, such as
+// the Queue's campaigns, keyed by campaign id. It compares the same keys with
+// the same comparison as the ranking, so the reason a card gives is the one the
+// engine acts on.
+//
+// A pinned campaign is placed by its pin and a favourite one by its game. Any
+// other is placed by the most significant comparison that sets it above a
+// campaign below it in its tier. The list is sorted by those comparisons in
+// turn, so that is the comparison with the last campaign of the tier: any
+// campaign in between agrees with both up to it. With nothing below it, or only
+// its name to set it apart, a campaign is put down to the strategy's own rule.
+export function rankRules(
+  ranked: DropCampaign[],
+  settings: EngineSettings,
+  now = Date.now(),
+): Map<string, RankRule> {
+  const keys = rankKeys(ranked, settings, now);
+  const strategy: RankRule =
+    settings.priorityMode === "lowest_availability" ? "availability" : "ending";
+  const lastOfTier = new Map<CampaignRankTier, RankKey>();
+  for (const key of keys) lastOfTier.set(key.tier, key);
+  const rules = new Map<string, RankRule>();
+  for (const key of keys) {
+    if (key.tier === "pinned" || key.tier === "favourite") {
+      rules.set(key.campaign.id, key.tier);
+      continue;
     }
-    return open;
-  };
+    const last = lastOfTier.get(key.tier);
+    const stage = last && last !== key ? compareRankKeys(key, last).stage : "name";
+    rules.set(key.campaign.id, stage === "name" || stage === "tier" ? strategy : stage);
+  }
+  return rules;
+}
+
+// A campaign's place in the order, worked out once per ranking.
+interface RankKey {
+  campaign: DropCampaign;
+  tier: CampaignRankTier;
+  pin: number;
+  favourite: number;
+  // 1 while a once-per-window reward of it is open (hasOpenRepeatWindow).
+  window: number;
+  // Its place in the reward type order (rewardKindRank).
+  kind: number;
+  // Its channel count under the lowest-availability strategy, else 0.
+  availability: number;
+  end: number;
+}
+
+function rankKeys(campaigns: DropCampaign[], settings: EngineSettings, now: number): RankKey[] {
   // Each platform has its own reward type order, so it applies only to a list
   // of one platform, as every caller passes. Comparing by it only between
   // campaigns of the same platform in a mixed list would not be a consistent
   // order: the end date would still decide between platforms, and the two could
   // disagree in a cycle.
   const onePlatform = campaigns.every((campaign) => campaign.platform === campaigns[0]?.platform);
-  const kindRanks = new Map<string, number>();
-  const kindRank = (campaign: DropCampaign): number => {
-    let rank = kindRanks.get(campaign.id);
-    if (rank === undefined) {
-      rank = rewardKindRank(campaign, settings, now);
-      kindRanks.set(campaign.id, rank);
-    }
-    return rank;
-  };
-  return [...campaigns].sort((left, right) => {
-    const leftTier = campaignRankTier(left, settings);
-    const rightTier = campaignRankTier(right, settings);
-    if (leftTier !== rightTier) return TIER_ORDER[leftTier] - TIER_ORDER[rightTier];
-
-    if (leftTier === "pinned") return pinIndex(left, settings) - pinIndex(right, settings);
-    if (leftTier === "favourite") {
-      const favourites = favouriteIndex(left, settings) - favouriteIndex(right, settings);
-      if (favourites !== 0) return favourites;
-    }
-
-    const windows = Number(windowOpen(right)) - Number(windowOpen(left));
-    if (windows !== 0) return windows;
-
-    if (onePlatform) {
-      const kinds = kindRank(left) - kindRank(right);
-      if (kinds !== 0) return kinds;
-    }
-
-    if (settings.priorityMode === "lowest_availability") {
-      const availability = availabilityScore(left) - availabilityScore(right);
-      if (availability !== 0) return availability;
-    }
-    const ends = endScore(left) - endScore(right);
-    if (ends !== 0) return ends;
-    const name = left.name.localeCompare(right.name);
-    return name !== 0 ? name : left.id.localeCompare(right.id);
+  const lowestAvailability = settings.priorityMode === "lowest_availability";
+  return campaigns.map((campaign) => {
+    const tier = campaignRankTier(campaign, settings);
+    // Pin order is all that orders the pinned tier, so the rest is not worked out.
+    const pinned = tier === "pinned";
+    return {
+      campaign,
+      tier,
+      pin: pinned ? pinIndex(campaign, settings) : 0,
+      favourite: tier === "favourite" ? favouriteIndex(campaign, settings) : 0,
+      window: !pinned && hasOpenRepeatWindow(campaign, settings, now) ? 1 : 0,
+      kind: !pinned && onePlatform ? rewardKindRank(campaign, settings, now) : 0,
+      availability: lowestAvailability ? availabilityScore(campaign) : 0,
+      end: endScore(campaign),
+    };
   });
+}
+
+type RankStage =
+  | "tier"
+  | "pinned"
+  | "favourite"
+  | Exclude<RankRule, "pinned" | "favourite">
+  | "name";
+
+// The order of two campaigns, and the comparison that decided it: the tier,
+// then within it each rule in turn, then the name and id.
+function compareRankKeys(left: RankKey, right: RankKey): { stage: RankStage; order: number } {
+  if (left.tier !== right.tier)
+    return { stage: "tier", order: TIER_ORDER[left.tier] - TIER_ORDER[right.tier] };
+  if (left.pin !== right.pin) return { stage: "pinned", order: left.pin - right.pin };
+  if (left.favourite !== right.favourite)
+    return { stage: "favourite", order: left.favourite - right.favourite };
+  if (left.window !== right.window)
+    return { stage: "repeat_window", order: right.window - left.window };
+  if (left.kind !== right.kind) return { stage: "reward_type", order: left.kind - right.kind };
+  if (left.availability !== right.availability)
+    return { stage: "availability", order: left.availability - right.availability };
+  if (left.end !== right.end) return { stage: "ending", order: left.end - right.end };
+  const name = left.campaign.name.localeCompare(right.campaign.name);
+  return {
+    stage: "name",
+    order: name !== 0 ? name : left.campaign.id.localeCompare(right.campaign.id),
+  };
 }
 
 // The pin list after dragging `campaignId` to `position` among the pins. Only

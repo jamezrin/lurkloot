@@ -107,6 +107,7 @@ import {
   campaignsWithHistory,
   pinCampaignAt,
   platformPins,
+  queueRankRules,
   rankCampaigns,
   replacePlatformPins,
   unpinCampaign,
@@ -1681,6 +1682,7 @@ export function PopupFrame({
     withMarks,
   );
   const rawCampaigns = rankCampaigns(listedCampaigns, settings, rankedAt);
+  const queueRules = queueRankRules(rawCampaigns, settings, rankedAt);
   const removedFromCompleted = removalsOf(
     snapshot.state.removedCampaigns?.[platform],
     historyAccountId,
@@ -1745,6 +1747,7 @@ export function PopupFrame({
             skipUnfinishableRewards: settings.skipUnfinishableRewards,
             deadlineSafetyMarginMinutes: settings.deadlineSafetyMarginMinutes,
             now: rankedAt,
+            rankRules: queueRules,
             settings: {
               ...settings,
               platform: {

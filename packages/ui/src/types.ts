@@ -24,7 +24,7 @@ import type { NotificationChannelId } from "@lurkloot/shared/notificationChannel
 import type { SettingsExportPayload } from "@lurkloot/shared/settingsExport";
 import type { CampaignFarmingEvaluation } from "@lurkloot/shared/campaignFarming";
 import type { CampaignSection } from "@lurkloot/shared/campaignFilters";
-import type { CampaignRankTier } from "@lurkloot/shared/ranking";
+import type { CampaignRankTier, RankRule } from "@lurkloot/shared/ranking";
 import type { CampaignRewardKind } from "@lurkloot/shared/rewardFilter";
 import type { PopupView } from "./shell";
 import type { PopupHostCapabilities } from "./hostCapabilities";
@@ -198,9 +198,9 @@ export type CampaignView = {
   // The kind that placed it in the platform's reward type order (#1189);
   // absent when no order is set or it has nothing to earn now.
   rewardOrderKind?: RewardKind;
-  // A reward earned once a day can be earned today (hasOpenRepeatWindow): the
-  // ranking puts it ahead of the reward type order and the strategy (#1118).
-  repeatWindowOpen?: boolean;
+  // The rule of the ranking that placed it among the Queue's campaigns
+  // (rankRules), for its "why this rank" line. Absent outside the Queue.
+  rankRule?: RankRule;
   section: CampaignSection;
   // When Lurkloot saw it finished, for the Completed list's order
   // (campaignCompletedAt). Absent when it is not finished, or finished since
