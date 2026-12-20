@@ -216,6 +216,59 @@ describe("TwitchWebIntegrityManager", () => {
     expect([...userAgents][0]).not.toMatch(/Headless/);
   });
 
+  it("points to the browser sign-in once a run of failed mints reaches three", async () => {
+    let now = 1_000_000;
+    let scriptOk = false;
+    const manager = new TwitchWebIntegrityManager({
+      authToken: "web-token",
+      deviceId: "device-id",
+      kasadaSessionCookie: "seed",
+      now: () => now,
+      fetcher: withClientVersion(async (input) => {
+        const path = new URL(input).pathname;
+        if (path === "/oauth2/validate")
+          return Response.json({ client_id: "kimne78kx3ncx6brgo4mv6wki5h1ko" });
+        if (path.endsWith("/p.js")) return new Response(scriptOk ? packedSample : "var changed=1;");
+        if (path.endsWith("/fp"))
+          return new Response("ok", { headers: { "x-kpsdk-ct": "clearance" } });
+        if (path === "/integrity")
+          return Response.json({ token: "valid-token", expiration: Date.now() + 60_000 });
+        if (path === "/gql") return Response.json({ data: { currentUser: { dropCampaigns: [] } } });
+        throw new Error(`Unexpected request ${path}`);
+      }),
+    });
+    const warnings: string[] = [];
+    const failMint = async () => {
+      await expect(
+        manager.ensure({ forceRefresh: true }, (message) => warnings.push(message)),
+      ).rejects.toThrow(/packed layout changed/);
+      now += 60 * 60_000;
+    };
+    const hints = () => warnings.filter((message) => message.includes("browser-login"));
+
+    await failMint();
+    await failMint();
+    expect(hints()).toEqual([]);
+    await failMint();
+    expect(hints()).toHaveLength(1);
+    expect(hints()[0]).toMatch(/integrity token 3 times in a row/);
+    expect(hints()[0]).toMatch(/lurkloot auth twitch browser-login/);
+    // Further failures in the same run do not repeat it.
+    await failMint();
+    await failMint();
+    expect(hints()).toHaveLength(1);
+
+    // A successful mint starts a new run, which warns again at its third failure.
+    scriptOk = true;
+    expect(await manager.ensure({ forceRefresh: true })).toBe(true);
+    scriptOk = false;
+    await failMint();
+    await failMint();
+    expect(hints()).toHaveLength(1);
+    await failMint();
+    expect(hints()).toHaveLength(2);
+  });
+
   it("aborts the page fetch when the SDK script fails and still backs off", async () => {
     let scriptCalls = 0;
     let pageAborted = false;
