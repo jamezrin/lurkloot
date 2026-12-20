@@ -72,11 +72,101 @@ main.phone-frame {
   text-overflow: ellipsis;
 }
 
-@media (max-width: 600px) {
+/* The phone layout's drawer, on a narrow or a short screen. Keep this query
+   the same as PHONE_LAYOUT_QUERY in phoneLayout.ts, which turns the layout on. */
+@media (max-width: 600px), (max-height: 500px) {
   body {
     min-width: 0;
   }
 
+  dialog[data-phone-drawer] {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+
+  dialog[data-phone-drawer]::backdrop {
+    background: transparent;
+  }
+
+  [data-sidebar-backdrop],
+  #window-sidebar[data-sidebar="expanded"] {
+    position: absolute;
+  }
+
+  [data-sidebar-backdrop] {
+    inset: 0;
+    z-index: 19;
+    background: rgb(0 0 0 / 40%);
+  }
+
+  #window-sidebar[data-sidebar="expanded"] {
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-width: 0 1px;
+    z-index: 20;
+    width: min(290px, 85%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #window-sidebar[data-sidebar="expanded"] {
+      animation: phone-menu-in 160ms ease-out;
+    }
+
+    [dir="rtl"] #window-sidebar {
+      --menu-offset: 100%;
+    }
+  }
+
+  @keyframes phone-menu-in {
+    from {
+      transform: translateX(var(--menu-offset, -100%));
+    }
+  }
+
+  #window-sidebar button {
+    min-height: 40px;
+  }
+
+  /* Reserve the run switch's space even with long campaign and channel names. */
+  [data-window-header] [data-automation-state="running"] {
+    container-type: inline-size;
+  }
+
+  [data-window-header] [data-watching-channel] {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  @container (width < 340px) {
+    [data-watching-reward] {
+      display: none;
+    }
+  }
+
+  @container (width < 190px) {
+    [data-watching-viewers] {
+      display: none;
+    }
+  }
+
+  [data-window-header] {
+    padding-inline: 2px 10px;
+  }
+}
+
+@media (max-width: 600px) {
   /* The Queue popover is portalled outside the phone frame. Give the
      matrix the full width and let the existing popup scroll vertically. */
   [data-reward-filter-fields] {
@@ -143,63 +233,6 @@ main.phone-frame {
     height: 40px;
   }
 
-  dialog[data-phone-drawer] {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-width: none;
-    max-height: none;
-    padding: 0;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-  }
-
-  dialog[data-phone-drawer]::backdrop {
-    background: transparent;
-  }
-
-  [data-sidebar-backdrop],
-  #window-sidebar[data-sidebar="expanded"] {
-    position: absolute;
-  }
-
-  [data-sidebar-backdrop] {
-    inset: 0;
-    z-index: 19;
-    background: rgb(0 0 0 / 40%);
-  }
-
-  #window-sidebar[data-sidebar="expanded"] {
-    inset-block: 0;
-    inset-inline-start: 0;
-    border-inline-width: 0 1px;
-    z-index: 20;
-    width: min(290px, 85%);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    #window-sidebar[data-sidebar="expanded"] {
-      animation: phone-menu-in 160ms ease-out;
-    }
-
-    [dir="rtl"] #window-sidebar {
-      --menu-offset: 100%;
-    }
-  }
-
-  @keyframes phone-menu-in {
-    from {
-      transform: translateX(var(--menu-offset, -100%));
-    }
-  }
-
-  #window-sidebar button {
-    min-height: 40px;
-  }
-
   [data-setting-input-row] {
     flex-direction: column;
     align-items: stretch;
@@ -209,35 +242,6 @@ main.phone-frame {
   [data-setting-input-row] button {
     min-height: 36px;
     min-width: 36px;
-  }
-
-  /* Reserve the run switch's space even with long campaign and channel names. */
-  [data-window-header] [data-automation-state="running"] {
-    container-type: inline-size;
-  }
-
-  [data-window-header] [data-watching-channel] {
-    flex-shrink: 1;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  @container (width < 340px) {
-    [data-watching-reward] {
-      display: none;
-    }
-  }
-
-  @container (width < 190px) {
-    [data-watching-viewers] {
-      display: none;
-    }
-  }
-
-  [data-window-header] {
-    padding-inline: 2px 10px;
   }
 
   [data-view-toolbar]:has([data-settings-search]) {
@@ -251,5 +255,65 @@ main.phone-frame {
   [data-view-toolbar] [data-settings-search] {
     flex: 1 1 8rem;
     max-width: none;
+  }
+}
+
+/* A phone held sideways: wide but short. The main pages move from the bottom
+   bar to a column at the side, and the header and title row shrink, so the
+   content gets the height. */
+@media (width > 600px) and (max-height: 500px) {
+  main.phone-frame {
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+
+  main.phone-frame [data-frame-content] {
+    grid-area: 1 / 2;
+  }
+
+  main.phone-frame [data-phone-nav] {
+    grid-area: 1 / 1;
+    grid-template-columns: 76px;
+    grid-auto-rows: min-content;
+    align-content: start;
+    overflow-y: auto;
+    border-top-width: 0;
+    border-inline-end: 1px solid var(--surface-edge);
+  }
+
+  [data-phone-nav] button {
+    min-height: 56px;
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+
+  [data-phone-nav] button[aria-current] {
+    box-shadow: inset 2px 0 var(--accent);
+  }
+
+  [dir="rtl"] [data-phone-nav] button[aria-current] {
+    box-shadow: inset -2px 0 var(--accent);
+  }
+
+  main.phone-frame [data-window-header] {
+    min-height: 48px;
+    padding-block: 0;
+  }
+
+  main.phone-frame [data-title-row] {
+    min-height: 44px;
+    padding-top: 6px;
+  }
+}
+
+/* So short a screen leaves the drawer's entries almost no room above its pinned
+   footer, so the whole drawer scrolls as one list instead. */
+@media (max-height: 500px) {
+  #window-sidebar[data-sidebar="expanded"] {
+    overflow-y: auto;
+  }
+
+  #window-sidebar[data-sidebar="expanded"] [data-sidebar-entries] {
+    flex: none;
+    overflow: visible;
   }
 }

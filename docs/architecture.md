@@ -1602,11 +1602,17 @@ stops on an Android timeout and reports a refused start to the activity for
 manual retry. JVM tests cover status selection and exercise the native HTTP
 client against the packaged CLI.
 
-On phone-sized screens the app UI reserves the bottom bar for four destinations.
+The app UI uses phone navigation at widths up to 600px or heights up to 500px.
+`PHONE_LAYOUT_QUERY` and the drawer styles share that breakpoint, checked by
+`packages/app-ui/tests/phoneLayout.test.ts`. Queue, Games, Watchlist and Settings
+sit along the bottom on narrow screens and to the side on wider short
+screens. When the window is also wide enough for the combined Drops page, both
+the bar and drawer show one Drops entry in place of Queue and Games.
 The status header opens a full-height drawer from the left (right in RTL).
+On short screens the drawer scrolls as a whole, including the Android controls.
 A native modal dialog keeps background controls and app notices inert. The account
-menu and the drawer’s tooltip scope portal into the dialog. Leaving phone width
-closes the drawer before returning to the desktop sidebar.
+menu and the drawer’s tooltip scope portal into the dialog. Leaving the phone
+layout closes the drawer before returning to the desktop sidebar.
 It leaves the desktop sidebar preference untouched. App UI styles also stack
 the Queue reward filters on narrow screens, using the same reward grid and
 handlers as Settings. The extension does not opt in.

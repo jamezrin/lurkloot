@@ -35,6 +35,7 @@ import type { WebLoginStatus } from "@lurkloot/shared/controlPlane";
 import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { Platform } from "@lurkloot/shared/models";
 import { loadViewedAccounts, type ViewedAccounts } from "./viewedAccount";
+import { PHONE_LAYOUT_QUERY } from "./phoneLayout";
 
 type Phase =
   | { kind: "connecting" }
@@ -282,7 +283,7 @@ export function App({
   const [drawer, setDrawer] = useState(false);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
-    const query = matchMedia("(max-width: 600px)");
+    const query = matchMedia(PHONE_LAYOUT_QUERY);
     const update = () => setDrawer(query.matches);
     update();
     query.addEventListener?.("change", update);

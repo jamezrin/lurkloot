@@ -133,23 +133,33 @@ const FOOTER_ITEMS: NavItem[] = [
   { view: "settings", labelKey: "navSettings", icon: SettingsIcon },
 ];
 
-const PHONE_ITEMS = [...DROPS_ITEMS, ...OTHER_ITEMS, ...FOOTER_ITEMS].filter(
-  ({ view }) => view === "queue" || view === "games" || view === "watchlist" || view === "settings",
-);
+function phoneItems(drops: NavItem[]): NavItem[] {
+  return [...drops, ...OTHER_ITEMS, ...FOOTER_ITEMS].filter(
+    ({ view }) =>
+      view === "queue" || view === "games" || view === "watchlist" || view === "settings",
+  );
+}
+
+const PHONE_ITEMS = phoneItems(DROPS_ITEMS);
+// A short window can still be wide enough for the combined Drops page.
+const COMBINED_PHONE_ITEMS = phoneItems(COMBINED_DROPS_ITEMS);
 
 export function PhoneNavigation({
+  combineDropViews,
   current,
   onViewChange,
   open,
 }: {
+  combineDropViews: boolean;
   current?: PopupView;
   onViewChange(view: PopupView): void;
   open: boolean;
 }) {
   const t = useT();
+  const items = combineDropViews ? COMBINED_PHONE_ITEMS : PHONE_ITEMS;
   return (
     <nav inert={open} data-phone-nav data-tour="rail" aria-label={t("navWorkspace")}>
-      {PHONE_ITEMS.map(({ view, labelKey, icon: Icon }) => (
+      {items.map(({ view, labelKey, icon: Icon }) => (
         <button
           key={view}
           type="button"
@@ -331,6 +341,7 @@ export function WorkspaceRail({
         )}
       >
         <div
+          data-sidebar-entries={sidebar ? "" : undefined}
           className={
             sidebar
               ? "nice-scroll -mx-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2"
@@ -481,7 +492,7 @@ export function WorkspaceRail({
           )}
         </div>
         {sidebar && (!sidebar.drawer || sidebar.footer) ? (
-          // Stays in view while the entries above scroll in a short window.
+          // Pinned below the scrolling entries unless the host scrolls the whole drawer.
           // The divider sits on this row: on a button itself, the button's
           // rounded corners bent its ends.
           <div
