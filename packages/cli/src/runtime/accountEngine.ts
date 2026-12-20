@@ -12,10 +12,13 @@ import type { DiagnosticRecord, DiagnosticSecrets } from "@lurkloot/shared/diagn
 import { errorMessage } from "@lurkloot/shared/errors";
 import type { CoreRuntimeMessage, RuntimeMessage } from "@lurkloot/shared/messages";
 import type { EngineSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
+import {
+  storedNotificationSecrets,
+  withoutNotificationSecrets,
+} from "@lurkloot/shared/notificationChannels";
 import type { CliActivityHistory } from "../activityStore";
 import { reportCliEvents } from "../events";
 import type { Logger } from "../logger";
-import { type NotificationEnvValue, withoutNotificationEnv } from "../notificationEnv";
 import type { TransportHandle } from "../transport";
 import { createDiagnosticsHistory } from "./diagnostics";
 import { createDisabledReason } from "./disabledReason";
@@ -41,7 +44,7 @@ export interface AccountEngineOptions {
   // events it reports.
   platforms: readonly Platform[];
   // The caller lays the environment's notification fields over it
-  // (withNotificationEnvOverride); `notificationEnv` only takes them out of answers.
+  // (withNotificationEnvOverride).
   settings: SettingsStore;
   // The documents this engine reads and writes. Whoever opened the storage
   // behind them closes it, after `stop`. `activityHistory` belongs to this
@@ -52,7 +55,6 @@ export interface AccountEngineOptions {
   // The engine's own: `stop` disposes it.
   transport: TransportHandle;
   logger: Logger;
-  notificationEnv: readonly NotificationEnvValue[];
   diagnosticSecrets?: () => DiagnosticSecrets;
   checkCredentialAvailability?: (platform: Platform) => Promise<CredentialAvailability>;
   // Runs `send`, the saveSettings message with which the Twitch Extension lane
@@ -110,7 +112,7 @@ export function createSubscriptionWaitReporter(
 }
 
 export function createAccountEngine(options: AccountEngineOptions): AccountEngine {
-  const { settings: settingsStore, transport, logger, notificationEnv } = options;
+  const { settings: settingsStore, transport, logger } = options;
   const { state, activityHistory } = options.storage;
   const scoped = (scope: string) => (options.label ? `${options.label}/${scope}` : scope);
   const saveExtensionSettings = options.saveExtensionSettings ?? ((send) => send());
@@ -245,9 +247,14 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
         }
         return {
           ...result,
-          // The environment's fields stay in the process; the list of accounts
-          // tells the app which fields the environment sets instead.
-          settings: withoutNotificationEnv(result.settings, notificationEnv),
+          // Secret fields stay in the process, wherever they come from
+          // (#1349): the answer names the ones that are set instead, and the
+          // list of accounts the ones the environment sets.
+          settings: {
+            ...result.settings,
+            notifications: withoutNotificationSecrets(result.settings.notifications),
+          },
+          storedNotificationSecrets: storedNotificationSecrets(result.settings.notifications),
           state: {
             ...state,
             sessions,

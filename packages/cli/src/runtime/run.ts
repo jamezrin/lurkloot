@@ -156,7 +156,6 @@ async function createEngine(
       storage: { ...documents, activityHistory },
       transport,
       logger,
-      notificationEnv: options.notificationEnv ?? [],
       diagnosticSecrets: options.diagnosticSecrets,
       ...(checkAvailability
         ? {

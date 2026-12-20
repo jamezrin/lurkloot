@@ -175,8 +175,11 @@ export function createAccountRouter(options: {
   // its own is gone, is kept under its own id and shows nowhere.
   const last = new Map<string, RuntimeSnapshot>();
   // The settings of the newest snapshot, whichever account sent it, and when
-  // they were read. Only the shared ones are used.
-  let newestSettings: { at: number; settings: RuntimeSnapshot["settings"] } | undefined;
+  // they were read. Only the shared ones are used, with the notification
+  // secrets serve holds for them (shared too).
+  let newestSettings:
+    | (Pick<RuntimeSnapshot, "settings" | "storedNotificationSecrets"> & { at: number })
+    | undefined;
   // The accounts that could not answer when last asked for a snapshot.
   const silent = new Set<string>();
 
@@ -222,7 +225,11 @@ export function createAccountRouter(options: {
   function apply(id: string, sent: number, snapshot: RuntimeSnapshot, at = sent) {
     last.set(id, snapshot);
     if (!newestSettings || at >= newestSettings.at)
-      newestSettings = { at, settings: snapshot.settings };
+      newestSettings = {
+        at,
+        settings: snapshot.settings,
+        storedNotificationSecrets: snapshot.storedNotificationSecrets,
+      };
     newest.set(id, Math.max(newestOf(id), sent));
     silent.delete(id);
   }
@@ -355,6 +362,9 @@ export function createAccountRouter(options: {
         ...(newestSettings?.settings ?? DEFAULT_SETTINGS),
         platform: { twitch: blockOf("twitch"), kick: blockOf("kick") },
       },
+      ...(newestSettings?.storedNotificationSecrets
+        ? { storedNotificationSecrets: newestSettings.storedNotificationSecrets }
+        : {}),
       accountSettings: { twitch: ownOf("twitch"), kick: ownOf("kick") },
       accountKeys: Object.fromEntries(
         PLATFORMS.flatMap((platform) =>
