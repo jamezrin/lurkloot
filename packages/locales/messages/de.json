@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "Steht in deinen blockierten Kanälen, daher schaut Lurkloot ihn nie an."
   },
+  "channelPointsOff": {
+    "message": "Kanalpunkte aus"
+  },
+  "channelPointsOffHint": {
+    "message": "Dieser Kanal hat Kanalpunkte deaktiviert, daher bringt das Zuschauen keine. Lurkloot beobachtet ihn trotzdem über die Watchlist, wenn er live ist."
+  },
   "watchlistStreakToggle": {
     "message": "Watch-Streak für $1 aktiv halten"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "Noch kein Streak"
+  },
+  "watchStreaksOff": {
+    "message": "Kanal hat Streaks aus · Bonus wird trotzdem erhalten"
+  },
+  "watchStreaksOffHint": {
+    "message": "Dieser Kanal hat Watch-Streaks deaktiviert, daher führt Twitch dafür keinen Streak-Zähler. Das Schauen bringt trotzdem den Kanalpunkte-Bonus der Watch-Streaks, den der Watch-Streak-Tracker anzeigt."
   },
   "watchStreaksUnavailable": {
     "message": "Die Streak-Liste von Twitch kann gerade nicht gelesen werden, daher sind Streaks pausiert."

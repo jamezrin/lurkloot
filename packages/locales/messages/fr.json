@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "Dans vos chaînes bloquées, donc Lurkloot ne la regarde jamais."
   },
+  "channelPointsOff": {
+    "message": "Points désactivés"
+  },
+  "channelPointsOffHint": {
+    "message": "Cette chaîne a désactivé les points de chaîne, donc la regarder ne rapporte aucun point. Lurkloot la surveille quand même depuis la Watchlist lorsqu'elle est en direct."
+  },
   "watchlistStreakToggle": {
     "message": "Garder la série de visionnage active sur $1"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "Pas encore de série"
+  },
+  "watchStreaksOff": {
+    "message": "Séries désactivées · bonus toujours gagné"
+  },
+  "watchStreaksOffHint": {
+    "message": "Cette chaîne a désactivé les séries de visionnage, donc Twitch ne conserve aucun compteur de série pour elle. Regarder rapporte tout de même le bonus de points de chaîne de la série de visionnage, affiché dans le Suivi des séries de visionnage."
   },
   "watchStreaksUnavailable": {
     "message": "La liste des séries de Twitch est illisible pour le moment, donc les séries sont en pause."

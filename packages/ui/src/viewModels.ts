@@ -9,6 +9,7 @@ import type {
 } from "@lurkloot/shared/models";
 import { freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
+import type { WatchStreakRowView } from "./types";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
 import {
   NO_CATEGORY_ID,
@@ -540,7 +541,11 @@ export function streamerItemFromFallback(
   // A picture does not go stale the way a live badge does, so the row keeps the
   // last one read whatever the age of the answer it came with.
   const imageUrl = safeHttpsUrl(entry?.imageUrl ?? (watched ? channel.profileImageUrl : undefined));
-  const picture = imageUrl ? { imageUrl } : {};
+  // Kept like the picture: a channel's points setting does not go stale.
+  const picture = {
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(entry?.pointsEnabled === false ? { pointsOff: true } : {}),
+  };
   // The channel being watched has the freshest numbers: the session's own.
   if (watched) {
     return {
@@ -577,16 +582,19 @@ export function streamerItemFromFallback(
 // A Watchlist channel without a streak is not in the platform's streak list,
 // so its row comes without a picture. The Watchlist status read keeps one for
 // every Watchlist channel, the one the Channels tab shows: use it there. A
-// picture the streak list sent stays.
+// picture the streak list sent stays. The read also says when a channel has
+// turned channel points off, which its Streaks row shows too.
 export function withWatchlistPictures(
   rows: WatchStreakRow[] | undefined,
   watchlistStatus?: WatchlistStatusPoll,
-): WatchStreakRow[] | undefined {
+): WatchStreakRowView[] | undefined {
   if (!watchlistStatus) return rows;
   return rows?.map((row) => {
-    if (row.imageUrl) return row;
-    const imageUrl = safeHttpsUrl(watchlistStatus.channels[row.login.toLowerCase()]?.imageUrl);
-    return imageUrl ? { ...row, imageUrl } : row;
+    const entry = watchlistStatus.channels[row.login.toLowerCase()];
+    const imageUrl = row.imageUrl ? undefined : safeHttpsUrl(entry?.imageUrl);
+    const pointsOff = entry?.pointsEnabled === false;
+    if (!imageUrl && !pointsOff) return row;
+    return { ...row, ...(imageUrl ? { imageUrl } : {}), ...(pointsOff ? { pointsOff } : {}) };
   });
 }
 

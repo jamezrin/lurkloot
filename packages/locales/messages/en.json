@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "On your blocked channels, so Lurkloot never watches it."
   },
+  "channelPointsOff": {
+    "message": "Points off"
+  },
+  "channelPointsOffHint": {
+    "message": "This channel has turned channel points off, so watching it earns none. Lurkloot still watches it from the Watchlist when it is live."
+  },
   "watchlistStreakToggle": {
     "message": "Keep the watch streak on $1"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "No streak yet"
+  },
+  "watchStreaksOff": {
+    "message": "Channel has streaks off · bonus still earned"
+  },
+  "watchStreaksOffHint": {
+    "message": "This channel has turned watch streaks off, so Twitch keeps no streak count for it. Watching still earns the watch streak's channel point bonus, which is what the Watch Streak Tracker shows."
   },
   "watchStreaksUnavailable": {
     "message": "Twitch's streak list can't be read right now, so streaks are paused."

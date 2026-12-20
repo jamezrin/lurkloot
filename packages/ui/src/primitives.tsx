@@ -558,7 +558,7 @@ export function CompactRow({
   onRankMove?(toIndex: number): void;
   title: string;
   titleHref?: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   trailing: React.ReactNode;
   dragHandle?: React.ReactNode;
   isOverlay?: boolean;

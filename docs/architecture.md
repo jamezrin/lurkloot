@@ -2512,6 +2512,11 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   applies the Streaks tab's view: only followed channels (a channel not known to be followed is
   left out), and the order, the rows' own or the highest count first. The view is a UI preference
   (`popup:watchStreakView`), not a setting.
+- **Streaks a channel switched off.** Twitch lets a channel turn watch streaks off and still pays
+  the watch streak's channel point bonus, so the history credits days while the platform's count
+  stays at 0. `watchStreaksOff` reads a row with no count and at least two credited days after the
+  platform last counted one (the row's `countedAt`) as such a channel, and the row says so in place
+  of "No streak yet". Only later days count, so a streak that ended and went back to 0 is not one.
 - **One writer.** Both state keys merge as `global`, so a tick that started before a run never
   restores the older copy.
 
@@ -2768,6 +2773,16 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).
   Duplicate Watchlist entries are found by login (the row id), never by display name.
+- **Channel points off**: the optional adapter `fetchChannelPointsEnabled(logins)` says whether each
+  channel has channel points on. Twitch sends `WatchlistChannelPoints`, an inline
+  `users(logins:)` query for `channel.communityPointsSettings.isEnabled`, 100 logins a request, apart
+  from the `StreamInfo` read so a failure never costs a live badge; only a read where every batch
+  failed rejects. Kick has none. The same job asks only for channels whose `pointsCheckedAt` is
+  missing or 6 hours old (`watchlistPointsDue`, `WATCHLIST_POINTS_CHECK_INTERVAL_MS`), stamps every
+  channel it asked, answered or not, and keeps `pointsEnabled` on the entry like the picture: it
+  never goes stale and an unanswered ask leaves it as it was. The popup turns `pointsEnabled: false`
+  into a **Points off** pill on the Watchlist row (`streamerItemFromFallback`) and on the channel's
+  Streaks row (`withWatchlistPictures`). Display only: farming still watches the channel.
 
 ## Chat Presence
 

@@ -2,11 +2,13 @@ import type {
   EngineSettings,
   Platform,
   WatchStreakAttempt,
+  WatchStreakDayOutcome,
   WatchStreakDefault,
   WatchStreakEntry,
   WatchStreakList,
 } from "./models";
 import { isChannelBlocked } from "./blockedChannels";
+import { localDayKey } from "./watchStreakHistory";
 
 // Which channels' watch streaks Lurkloot keeps (#1272). The engine, the popup
 // and the CLI all ask here, so a flame always shows what the engine will do.
@@ -87,6 +89,8 @@ export interface WatchStreakRow {
   imageUrl?: string;
   // The platform's own count. 0 for a Watchlist channel without a streak.
   count: number;
+  // When the platform last counted a stream toward it. Unset when it never has.
+  countedAt?: string;
   kept: boolean;
   // On the platform's blocked channels, so never kept whatever its flame says.
   blocked: boolean;
@@ -129,13 +133,14 @@ export function watchStreakRows(
         && attempt?.outcome === "pending"
         && now - Date.parse(attempt.lastSentAt ?? "") < WATCH_STREAK_KEEPING_MS;
       const kept = keepsWatchStreak(choice, entry.login);
-      const { login, displayName, imageUrl, count, followed } = entry;
+      const { login, displayName, imageUrl, count, countedAt, followed } = entry;
       return {
         row: {
           login,
           ...(displayName ? { displayName } : {}),
           ...(imageUrl ? { imageUrl } : {}),
           count,
+          ...(countedAt ? { countedAt } : {}),
           kept,
           blocked: isChannelBlocked(choice.excludedChannels, login),
           status: rowStatus(entry, attempt, kept && sending),
@@ -146,6 +151,28 @@ export function watchStreakRows(
     })
     .sort((left, right) => left.rank - right.rank || right.row.count - left.row.count)
     .map(({ row }) => row);
+}
+
+// Credited days with no count from the platform before a channel's streak
+// reads as switched off.
+export const WATCH_STREAKS_OFF_DAYS = 2;
+
+/** Whether the channel seems to have watch streaks switched off. Twitch lets a
+ * channel turn them off and still pays the watch streak's channel point bonus,
+ * so Lurkloot's history credits days while Twitch's count stays at 0. A streak
+ * that ended and went back to 0 is not one: only days after the platform last
+ * counted one are counted here. */
+export function watchStreaksOff(
+  row: Pick<WatchStreakRow, "count" | "countedAt">,
+  days: Readonly<Record<string, WatchStreakDayOutcome>> | undefined,
+): boolean {
+  if (row.count > 0) return false;
+  const counted = Date.parse(row.countedAt ?? "");
+  const since = Number.isFinite(counted) ? localDayKey(counted) : "";
+  const credited = Object.entries(days ?? {}).filter(
+    ([day, outcome]) => outcome === "credited" && day > since,
+  );
+  return credited.length >= WATCH_STREAKS_OFF_DAYS;
 }
 
 function rowStatus(
@@ -172,10 +199,10 @@ export interface WatchStreakView {
   sort?: WatchStreakSort;
 }
 
-export function viewWatchStreakRows(
-  rows: readonly WatchStreakRow[],
+export function viewWatchStreakRows<Row extends WatchStreakRow>(
+  rows: readonly Row[],
   { followedOnly = false, sort = "due" }: WatchStreakView,
-): WatchStreakRow[] {
+): Row[] {
   const shown = followedOnly ? rows.filter(({ followed }) => followed === true) : [...rows];
   // Stable, so equal counts keep their order from watchStreakRows.
   return sort === "count" ? shown.sort((left, right) => right.count - left.count) : shown;

@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "Na Twoich zablokowanych kanałach, więc Lurkloot nigdy go nie ogląda."
   },
+  "channelPointsOff": {
+    "message": "Punkty wyłączone"
+  },
+  "channelPointsOffHint": {
+    "message": "Ten kanał wyłączył punkty kanału, więc oglądanie ich nie przynosi punktów. Lurkloot nadal obserwuje go z Watchlist, gdy nadaje na żywo."
+  },
   "watchlistStreakToggle": {
     "message": "Podtrzymuj serię oglądania na $1"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "Brak serii"
+  },
+  "watchStreaksOff": {
+    "message": "Serie wyłączone · bonus nadal zdobywany"
+  },
+  "watchStreaksOffHint": {
+    "message": "Ten kanał wyłączył serie oglądania, więc Twitch nie prowadzi dla niego licznika serii. Oglądanie nadal daje premię w punktach kanału za serię oglądania, którą pokazuje Śledzenie serii oglądania."
   },
   "watchStreaksUnavailable": {
     "message": "Lista serii Twitcha nie może być teraz odczytana, więc serie są wstrzymane."

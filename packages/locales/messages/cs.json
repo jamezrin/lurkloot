@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "V blokovaných kanálech, takže ho Lurkloot nikdy nesleduje."
   },
+  "channelPointsOff": {
+    "message": "Body vypnuté"
+  },
+  "channelPointsOffHint": {
+    "message": "Tento kanál vypnul body kanálu, takže sledováním se žádné nezískávají. Lurkloot ho i tak sleduje z Watchlist, když je živě."
+  },
   "watchlistStreakToggle": {
     "message": "Udržovat sérii sledování na kanálu $1"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "Zatím bez série"
+  },
+  "watchStreaksOff": {
+    "message": "Kanál má série vypnuté · bonus se stále získá"
+  },
+  "watchStreaksOffHint": {
+    "message": "Tento kanál vypnul série sledování, takže Twitch pro něj neuchovává počet sérií. Sledování stále přináší bonus za body kanálu u série sledování, který ukazuje Sledovač sérií sledování."
   },
   "watchStreaksUnavailable": {
     "message": "Seznam sérií Twitch se teď nedá načíst, takže série jsou pozastavené."

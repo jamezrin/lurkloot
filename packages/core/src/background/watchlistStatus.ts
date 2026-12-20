@@ -11,6 +11,7 @@ import { errorMessage } from "@lurkloot/shared/errors";
 import {
   freshWatchlistStatus,
   WATCHLIST_STATUS_POLL_INTERVAL_MS,
+  watchlistPointsDue,
 } from "@lurkloot/shared/watchlistStatus";
 import type { PlatformAdapter } from "../platforms/adapter";
 import { WATCHLIST_STATUS_ALARM_NAME } from "./constants";
@@ -69,11 +70,14 @@ function watchlistStatusWanted(
 // The poll after a read: answered channels take the new answer, an unanswered
 // one keeps its last answer while it is fresh enough, and channels no longer in
 // the Watchlist are dropped. A channel's picture is kept apart from its answer:
-// it stays until a newer answer brings another, however old it is.
+// it stays until a newer answer brings another, however old it is. The channel
+// points setting is kept the same way, and its stamp moves only for the
+// channels asked about this time.
 function nextWatchlistStatusPoll(
   previous: WatchlistStatusPoll | undefined,
   logins: readonly string[],
   answers: Readonly<Record<string, WatchlistChannelStatus>>,
+  points: WatchlistPointsRead,
   checkedAt: string,
 ): WatchlistStatusPoll {
   const now = Date.parse(checkedAt);
@@ -81,6 +85,12 @@ function nextWatchlistStatusPoll(
   for (const login of logins) {
     const kept = previous?.channels[login];
     const answer = answers[login];
+    const pointsEnabled = points.answers[login] ?? kept?.pointsEnabled;
+    const pointsCheckedAt = points.asked.includes(login) ? checkedAt : kept?.pointsCheckedAt;
+    const pointsFields = {
+      ...(pointsEnabled !== undefined ? { pointsEnabled } : {}),
+      ...(pointsCheckedAt ? { pointsCheckedAt } : {}),
+    };
     if (answer) {
       const { imageUrl = kept?.imageUrl, ...status } = answer;
       channels[login] = {
@@ -88,6 +98,7 @@ function nextWatchlistStatusPoll(
         status,
         fetchedAt: checkedAt,
         ...(imageUrl ? { imageUrl } : {}),
+        ...pointsFields,
       };
       continue;
     }
@@ -96,9 +107,17 @@ function nextWatchlistStatusPoll(
       checkedAt,
       ...(status ? { status, fetchedAt: kept?.fetchedAt } : {}),
       ...(kept?.imageUrl ? { imageUrl: kept.imageUrl } : {}),
+      ...pointsFields,
     };
   }
   return { lastCheckedAt: checkedAt, channels };
+}
+
+// The channels whose channel points setting was asked about this time, and the
+// answers that came back.
+interface WatchlistPointsRead {
+  asked: readonly string[];
+  answers: Readonly<Record<string, boolean>>;
 }
 
 export const WATCHLIST_STATUS_JOBS: Readonly<Record<string, BackgroundJob>> = {
@@ -168,11 +187,16 @@ export function createWatchlistStatus<S extends EngineSettings>(
           !unsupported.has(platform)
           && !reading.has(platform)
           && watchlistStatusWanted(settings, state, platform, now),
-      ).map((platform) => readPlatform(platform, settings, generation)),
+      ).map((platform) => readPlatform(platform, settings, state, generation)),
     );
   }
 
-  async function readPlatform(platform: Platform, settings: S, generation: number): Promise<void> {
+  async function readPlatform(
+    platform: Platform,
+    settings: S,
+    state: SchedulerState,
+    generation: number,
+  ): Promise<void> {
     const operation = new AbortController();
     reading.set(platform, operation);
     try {
@@ -181,6 +205,10 @@ export function createWatchlistStatus<S extends EngineSettings>(
         const checkedAt = new Date().toISOString();
         const logins = watchlistLogins(settings, platform);
         let answers: Record<string, WatchlistChannelStatus> = {};
+        const points: { asked: string[]; answers: Record<string, boolean> } = {
+          asked: [],
+          answers: {},
+        };
         try {
           adapter = createAdapter(platform, settings, emit);
           if (!adapter.fetchWatchlistStatus) {
@@ -196,6 +224,29 @@ export function createWatchlistStatus<S extends EngineSettings>(
             level: "debug",
             message: `Watchlist status read failed: ${errorMessage(error)}`,
           });
+        }
+        // Its own request and its own interval: a failure leaves the setting as
+        // it was and never costs the live badges.
+        if (adapter?.fetchChannelPointsEnabled && !operation.signal.aborted) {
+          const previous = state.watchlistStatus?.[platform];
+          const now = Date.parse(checkedAt);
+          points.asked = logins.filter((login) =>
+            watchlistPointsDue(previous?.channels[login], now),
+          );
+          try {
+            if (points.asked.length > 0)
+              points.answers = await adapter.fetchChannelPointsEnabled(points.asked, {
+                signal: operation.signal,
+              });
+          } catch (error) {
+            if (operation.signal.aborted) return;
+            emit({
+              category: "diagnostic",
+              platform,
+              level: "debug",
+              message: `Watchlist channel points read failed: ${errorMessage(error)}`,
+            });
+          }
         }
         adapter?.flushRouteDiagnostics?.(emit);
         if (operation.signal.aborted || !current(generation)) return;
@@ -220,6 +271,7 @@ export function createWatchlistStatus<S extends EngineSettings>(
                   latest.watchlistStatus?.[platform],
                   logins,
                   answers,
+                  points,
                   checkedAt,
                 ),
               },

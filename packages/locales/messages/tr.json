@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "Engellediğiniz kanallarda olduğu için Lurkloot bunu asla izlemez."
   },
+  "channelPointsOff": {
+    "message": "Puanlar kapalı"
+  },
+  "channelPointsOffHint": {
+    "message": "Bu kanal kanal puanlarını kapatmış, bu yüzden izlemek puan kazandırmaz. Yayındayken Lurkloot yine de onu Watchlist üzerinden takip eder."
+  },
   "watchlistStreakToggle": {
     "message": "$1 için izleme serisini açık tut"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "Henüz seri yok"
+  },
+  "watchStreaksOff": {
+    "message": "Kanalda seriler kapalı · bonus yine kazanılır"
+  },
+  "watchStreaksOffHint": {
+    "message": "Bu kanal izleme serilerini kapatmış, bu yüzden Twitch bu kanal için seri sayısı tutmaz. Yine de izleme, izleme serisinin kanal puanı bonusunu kazandırır; bu bonus İzleme serileri takibi'nde gösterilir."
   },
   "watchStreaksUnavailable": {
     "message": "Twitch’in seri listesi şu an okunamıyor, bu yüzden seriler duraklatıldı."

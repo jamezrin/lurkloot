@@ -105,6 +105,13 @@ import {
   WATCH_STREAKS_OPERATION,
   WATCH_STREAKS_QUERY,
 } from "./watchStreaks";
+import {
+  CHANNEL_POINTS_SETTINGS_BATCH,
+  CHANNEL_POINTS_SETTINGS_OPERATION,
+  CHANNEL_POINTS_SETTINGS_QUERY,
+  parseTwitchChannelPointsSettings,
+  type TwitchChannelPointsSettingsData,
+} from "./channelPointsSettings";
 import type { TwitchInventoryCapability } from "./inventory/types";
 import { errorMessage } from "@lurkloot/shared/errors";
 
@@ -2782,6 +2789,36 @@ export class TwitchAdapter implements PlatformAdapter {
         check.candidate.username.toLowerCase(),
         watchlistStatusFromCheck(check),
       ]),
+    );
+  }
+
+  // Plain attempts in batches of 100: a batch that fails leaves its channels
+  // unknown, and only a read where every batch failed rejects.
+  async fetchChannelPointsEnabled(
+    logins: readonly string[],
+    { signal }: AdapterOperationOptions = {},
+  ): Promise<Record<string, boolean>> {
+    const batches: string[][] = [];
+    for (let start = 0; start < logins.length; start += CHANNEL_POINTS_SETTINGS_BATCH)
+      batches.push(logins.slice(start, start + CHANNEL_POINTS_SETTINGS_BATCH));
+    const answers = await Promise.allSettled(
+      batches.map((batch) =>
+        this.gql<TwitchChannelPointsSettingsData>(
+          CHANNEL_POINTS_SETTINGS_OPERATION,
+          "",
+          { logins: batch },
+          CHANNEL_POINTS_SETTINGS_QUERY,
+          undefined,
+          this.emit,
+          signal,
+        ),
+      ),
+    );
+    const read = answers.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : []));
+    const failed = answers.find((answer) => answer.status === "rejected");
+    if (read.length === 0 && failed) throw failed.reason;
+    return Object.fromEntries(
+      read.flatMap((answer) => [...parseTwitchChannelPointsSettings(answer.data?.users)]),
     );
   }
 

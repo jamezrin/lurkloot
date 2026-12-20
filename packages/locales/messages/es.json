@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "Está en tus canales bloqueados, así que Lurkloot nunca lo mira."
   },
+  "channelPointsOff": {
+    "message": "Puntos desactivados"
+  },
+  "channelPointsOffHint": {
+    "message": "Este canal ha desactivado los puntos del canal, así que verlo no otorga ninguno. Lurkloot sigue vigilándolo desde la Watchlist cuando está en directo."
+  },
   "watchlistStreakToggle": {
     "message": "Mantener activa la racha de visualización de $1"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "Sin racha todavía"
+  },
+  "watchStreaksOff": {
+    "message": "Canal sin rachas · bonificación igualmente obtenida"
+  },
+  "watchStreaksOffHint": {
+    "message": "Este canal ha desactivado las rachas de visualización, así que Twitch no guarda un contador de racha para él. Ver sigue dando la bonificación de puntos de canal de la racha de visualización, que muestra el Seguimiento de rachas de visualización."
   },
   "watchStreaksUnavailable": {
     "message": "No se puede leer ahora la lista de rachas de Twitch, así que las rachas están en pausa."

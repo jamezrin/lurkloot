@@ -2402,6 +2402,12 @@
   "blockedChannelHint": {
     "message": "ضمن قنواتك المحظورة، لذلك لا يشاهدها Lurkloot أبدًا."
   },
+  "channelPointsOff": {
+    "message": "النقاط معطلة"
+  },
+  "channelPointsOffHint": {
+    "message": "أوقفت هذه القناة نقاط القناة، لذا لا تكسب مشاهدتها أي نقاط. ما زال Lurkloot يراقبها من Watchlist عندما تكون مباشرة."
+  },
   "watchlistStreakToggle": {
     "message": "إبقاء سلسلة المشاهدة مفعّلة على $1"
   },
@@ -2434,6 +2440,12 @@
   },
   "watchStreakNew": {
     "message": "لا توجد سلسلة بعد"
+  },
+  "watchStreaksOff": {
+    "message": "القناة أوقفت السلاسل · المكافأة ما زالت تُكتسب"
+  },
+  "watchStreaksOffHint": {
+    "message": "أوقفت هذه القناة سلاسل المشاهدة، لذلك لا يحتفظ Twitch بعدد سلسلة لها. ما زالت المشاهدة تمنح مكافأة نقاط القناة الخاصة بسلسلة المشاهدة، وهي ما يعرضه متتبع سلاسل المشاهدة."
   },
   "watchStreaksUnavailable": {
     "message": "تعذّرت قراءة قائمة سلاسل Twitch الآن، لذلك السلاسل متوقفة مؤقتًا."
