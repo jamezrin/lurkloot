@@ -107,8 +107,12 @@ menu at the top left and tap **Notifications**.
 Expand the farming notification for controls. Tap the notification to return
 to the app. Leaving the app keeps the service running.
 
-- The notification reports the first active channel and the number of other
-  watches. For timed rewards it shows reported minutes and a progress bar.
+- The notification reports the first active channel, its platform and the
+  number of other watches. For timed rewards it shows reported minutes and a
+  progress bar for that channel. With several accounts, the expanded
+  notification lists each one by platform (a second account on a platform is
+  numbered, never named by its login) with its channel and reward minutes, or
+  what it is doing.
   Status refreshes every 15 seconds while Android lets the process run.
 - **Pause all** uses the CLI's account switches. **Resume all** restores
   the accounts paused together, or starts signed-in accounts when no selection
