@@ -1961,7 +1961,9 @@ A reward behind prerequisites counts with the whole chain (`minutesToEarn`): the
 longest chain of unmet prerequisites, then its own time, as
 `orderRewardsByRequirement` times them. Prerequisites count whatever the reward
 filter, since `rewardsInFarmingScope` farms every reward a farmed one waits on;
-one that cannot be earned by watching now leaves the reward unreachable. Only
+each step must meet its own deadline after its prerequisites, both when checking
+whether the chain is possible now and whether it can wait. The safety margin
+applies to each deadline without adding watch time to the chain. Only
 campaigns `evaluateCampaignFarming` would farm count or move, so the popup,
 which ranks Skipped campaigns too, keeps the scheduler's order. Being lifted is
 its own comparison, `ending_before_daily`, just before the open window, so the

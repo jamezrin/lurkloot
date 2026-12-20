@@ -545,6 +545,25 @@ describe("rankCampaigns with rewards earned once per window", () => {
       ).toEqual(["daily-campaign", "chain"]);
     });
 
+    it("checks the item's own deadline with the margin, including when skipping is off", () => {
+      const configured = { ...badgesOnly(), skipUnfinishableRewards: false };
+      const order = (ends: number, unlockEnds: number) =>
+        ids(
+          rankCampaigns(
+            [
+              daily(),
+              chain(ends, { availableUntil: new Date(now + unlockEnds * minute).toISOString() }),
+            ],
+            configured,
+            now,
+          ),
+        );
+      // The item needs five minutes plus the five-minute margin.
+      expect(order(70, 9)).toEqual(["daily-campaign", "chain"]);
+      expect(order(120, 69)).toEqual(["chain", "daily-campaign"]);
+      expect(order(120, 70)).toEqual(["daily-campaign", "chain"]);
+    });
+
     it("does not lift a badge whose prerequisite cannot be earned by watching", () => {
       const subscription = chain(70, {
         requirement: "subscription",

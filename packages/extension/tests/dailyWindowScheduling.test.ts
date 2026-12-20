@@ -130,38 +130,45 @@ describe("scheduling a campaign about to end against an open daily reward", () =
   // With only badges farmed, a 5-minute item unlocks a 15-minute badge in a
   // campaign ending in 70 minutes. The whole chain needs 20 minutes and the
   // margin, and after the daily's hour only 10 are left.
-  it("counts the prerequisite the scheduler farms, outside the selected reward types", async () => {
-    const chain = campaign(
-      "chain",
-      70,
-      [
-        reward("unlock-item", "item", 5),
-        reward("chain-badge", "badge", 15, {
-          preconditionsMet: false,
-          preconditionRewardIds: ["unlock-item"],
-        }),
-      ],
-      ["chain-streamer"],
-    );
-    const badgesOnly = {
-      rewardFilter: {
-        kinds: ["badge" as const],
-        subscriptions: "include" as const,
-        pinnedKinds: ["badge" as const],
-        favouriteKinds: ["badge" as const],
-      },
-    };
+  // Even a later badge is lost if its prerequisite expires during the daily.
+  it.each([
+    { ends: 70, unlockEnds: 70 },
+    { ends: 120, unlockEnds: 30 },
+  ])(
+    "watches the prerequisite ending in $unlockEnds minutes before the daily (badge ends in $ends)",
+    async ({ ends, unlockEnds }) => {
+      const chain = campaign(
+        "chain",
+        ends,
+        [
+          reward("unlock-item", "item", 5, { availableUntil: inMinutes(unlockEnds) }),
+          reward("chain-badge", "badge", 15, {
+            preconditionsMet: false,
+            preconditionRewardIds: ["unlock-item"],
+          }),
+        ],
+        ["chain-streamer"],
+      );
+      const badgesOnly = {
+        rewardFilter: {
+          kinds: ["badge" as const],
+          subscriptions: "include" as const,
+          pinnedKinds: ["badge" as const],
+          favouriteKinds: ["badge" as const],
+        },
+      };
 
-    expect(await watchedFirst([daily, chain], settings(badgesOnly))).toEqual({
-      campaign: "daily",
-      reward: "daily-badge",
-    });
-    // The item comes first: the badge waits on it.
-    expect(
-      await watchedFirst(
-        [daily, chain],
-        settings({ ...badgesOnly, endingBeforeDailyRewards: true }),
-      ),
-    ).toEqual({ campaign: "chain", reward: "unlock-item" });
-  });
+      expect(await watchedFirst([daily, chain], settings(badgesOnly))).toEqual({
+        campaign: "daily",
+        reward: "daily-badge",
+      });
+      // The item comes first: the badge waits on it.
+      expect(
+        await watchedFirst(
+          [daily, chain],
+          settings({ ...badgesOnly, endingBeforeDailyRewards: true }),
+        ),
+      ).toEqual({ campaign: "chain", reward: "unlock-item" });
+    },
+  );
 });

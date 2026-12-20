@@ -199,48 +199,38 @@ function endingBeforeDailyRewards(campaign: DropCampaign, settings: EngineSettin
   return campaign.platform === "twitch" && settings.platform.twitch.endingBeforeDailyRewards;
 }
 
-// The watch time a reward still needs before it can be claimed: its own, after
-// the longest chain of prerequisites farming still has to earn, timed the way
-// orderRewardsByRequirement times them. A prerequisite already obtained or
-// waiting to be claimed needs none. Prerequisites count whatever the reward
-// filter, since the engine farms every reward a farmed one waits on
-// (rewardsInFarmingScope). Undefined when one can never be earned by watching
-// now, as isRewardEarnableNow judges, so the reward cannot be reached.
+// Remaining watch time if the whole chain can still be earned starting at
+// `start`. Unmet prerequisites run in parallel (as in orderRewardsByRequirement)
+// and each must meet its own deadline, even outside the selected reward types.
 function minutesToEarn(
   campaign: DropCampaign,
   reward: DropReward,
-  now: number,
+  start: number,
+  margin: number,
   visiting: Set<string> = new Set(),
 ): number | undefined {
-  const own = Math.max(0, reward.requiredMinutes - reward.watchedMinutes);
-  if (reward.preconditionsMet !== false) return own;
-  // A cycle in the prerequisites never unlocks.
-  if (visiting.has(reward.id)) return undefined;
-  visiting.add(reward.id);
-  let before: number | undefined = 0;
-  for (const id of reward.preconditionRewardIds ?? []) {
-    const prerequisite = campaign.rewards.find((candidate) => candidate.id === id);
-    if (prerequisite && (isRewardObtained(prerequisite) || prerequisite.status === "claimable"))
-      continue;
-    const minutes =
-      prerequisite && isRewardAvailableToEarn(prerequisite, now)
-        ? minutesToEarn(campaign, prerequisite, now, visiting)
-        : undefined;
-    if (minutes === undefined) {
-      before = undefined;
-      break;
+  if (visiting.has(reward.id) || !isRewardAvailableToEarn(reward, start)) return undefined;
+  let before = 0;
+  if (reward.preconditionsMet === false) {
+    visiting.add(reward.id);
+    for (const id of reward.preconditionRewardIds ?? []) {
+      const prerequisite = campaign.rewards.find((candidate) => candidate.id === id);
+      if (!prerequisite) return undefined;
+      if (isRewardObtained(prerequisite) || prerequisite.status === "claimable") continue;
+      const minutes = minutesToEarn(campaign, prerequisite, start, margin, visiting);
+      if (minutes === undefined) return undefined;
+      before = Math.max(before, minutes);
     }
-    before = Math.max(before, minutes);
+    visiting.delete(reward.id);
   }
-  visiting.delete(reward.id);
-  return before === undefined ? undefined : before + own;
+  // Start this step after its longest prerequisite chain. The safety margin
+  // applies to each deadline, but never adds to the actual watching time.
+  const stepStart = start + before * 60_000;
+  if (rewardFeasibility(campaign, reward, true, margin, stepStart).kind === "insufficient_time")
+    return undefined;
+  return before + Math.max(0, reward.requiredMinutes - reward.watchedMinutes);
 }
 
-// Whether a reward the user farms from the campaign can be finished if farming
-// starts now, but no longer once `delayMinutes` of other watching come first.
-// A reward behind prerequisites counts with the whole chain (minutesToEarn).
-// It uses the deadline safety margin, as Skip rewards that cannot be completed
-// does, so it agrees with what the engine thinks it can finish.
 function missesRewardAfter(
   campaign: DropCampaign,
   settings: EngineSettings,
@@ -250,21 +240,13 @@ function missesRewardAfter(
   if (delayMinutes <= 0) return false;
   const filter = campaignRewardFilter(campaign, settings);
   const later = now + delayMinutes * 60_000;
-  return campaign.rewards.some((reward) => {
-    if (!isRewardAvailableToEarn(reward, now) || !rewardMatchesFilter(reward, filter)) return false;
-    const total = minutesToEarn(campaign, reward, now);
-    if (total === undefined) return false;
-    // The prerequisites are watched first, so the deadline must also leave
-    // room for them: their time is added to the margin.
-    const margin =
-      settings.deadlineSafetyMarginMinutes
-      + total
-      - Math.max(0, reward.requiredMinutes - reward.watchedMinutes);
-    return (
-      rewardFeasibility(campaign, reward, true, margin, now).kind === "feasible"
-      && rewardFeasibility(campaign, reward, true, margin, later).kind === "insufficient_time"
-    );
-  });
+  const margin = settings.deadlineSafetyMarginMinutes;
+  return campaign.rewards.some(
+    (reward) =>
+      rewardMatchesFilter(reward, filter)
+      && minutesToEarn(campaign, reward, now, margin) !== undefined
+      && minutesToEarn(campaign, reward, later, margin) === undefined,
+  );
 }
 
 // The campaigns endingBeforeDailyRewards lifts above the open once-a-day
