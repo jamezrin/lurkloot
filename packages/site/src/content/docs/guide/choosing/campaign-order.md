@@ -45,6 +45,10 @@ The reward type order never moves a campaign above your pinned ones. Among favou
 
 Some Twitch campaigns give a reward once a day, such as a badge for an hour of watching on each of six days. A day you miss is gone for good, so while today's reward can still be earned, that campaign goes ahead of the others in its layer, whatever its end date. Its **Why this rank** then says *Today's reward can still be earned*. Once today's reward is in, it goes back to its usual place until the next day opens. This never moves a campaign above your pinned ones, and it only applies to rewards you farm under [Rewards to farm](/guide/choosing/rewards-to-farm).
 
+A campaign about to end can still lose out this way. To give it the time it needs, turn on **Put campaigns about to end before daily rewards** under Twitch's [Rewards to farm](/guide/choosing/rewards-to-farm). It is off by default. When it is on, Lurkloot adds up the watching today's rewards still need in that layer. If a campaign could finish a reward now but not after that wait, it goes ahead of them, and its **Why this rank** says *Waiting for today's daily rewards would leave too little time*. The daily rewards follow while their day is open. When there is time for both, today's rewards still go first.
+
+A reward that waits on another one, such as a badge that unlocks after a short in-game item, counts with the time for both, even when you don't farm that type of reward: Lurkloot farms the first one to reach the second. The check uses the safety margin of **Skip rewards that cannot be completed**.
+
 ## When the order changes mid-campaign
 
 Lurkloot does not drop progress lightly. If it is part-way through a reward and a campaign further up becomes watchable:
@@ -65,7 +69,7 @@ The CLI's app (`lurkloot serve`) has the same Queue: drag campaigns, star games 
 }
 ```
 
-It is `"ending_soonest"` (Ending soonest) or `"lowest_availability"` (Low availability first). The reward type order is part of each account's `rewardFilter`: see [Rewards to farm](/guide/choosing/rewards-to-farm#in-the-cli).
+It is `"ending_soonest"` (Ending soonest) or `"lowest_availability"` (Low availability first). A Twitch account also takes `"endingBeforeDailyRewards": true` to put campaigns about to end before daily rewards. The reward type order is part of each account's `rewardFilter`: see [Rewards to farm](/guide/choosing/rewards-to-farm#in-the-cli).
 
 Pins are saved per account in `campaignPins`, and excluded campaigns in `excludedCampaignIds`, as lists of campaign IDs. Twitch and Kick do not show those IDs, so pin and exclude from the app rather than by hand. Favourite games are in `favouriteCategories`: see [Games and categories](/guide/choosing/games#in-the-cli).
 

@@ -185,6 +185,7 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "subscribedRewardMarks",
     "autoClaimChannelPoints",
     "strictCampaignAvailability",
+    "endingBeforeDailyRewards",
     "channelPointsPushClaim",
     "watchStreakDefault",
     "watchStreakChannels",
@@ -749,6 +750,10 @@ function normalizePlatform(
       strictCampaignAvailability: booleanOr(
         twitch.ps.strictCampaignAvailability,
         DEFAULT_CLI_SETTINGS.platform.twitch.strictCampaignAvailability,
+      ),
+      endingBeforeDailyRewards: booleanOr(
+        twitch.ps.endingBeforeDailyRewards,
+        DEFAULT_CLI_SETTINGS.platform.twitch.endingBeforeDailyRewards,
       ),
       channelPointsPushClaim: booleanOr(
         twitch.ps.channelPointsPushClaim,

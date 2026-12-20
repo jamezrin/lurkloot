@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "ゲームアカウントの連携が必要なキャンペーンを、含める・スキップ・最後にファームから選べます。プラットフォームの要件により、報酬の受け取り前に連携が必要な場合もあります。"
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "終了間近のキャンペーンを毎日の報酬より先に"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "1日1回獲得できる報酬は、その日の期間が開いている間は先に処理されます。この設定をオンにすると、待つと報酬の1つを完了する時間が足りなくなる場合に、終了間近のキャンペーンがそれより優先されます。"
+  },
   "unlinkedModeInclude": {
     "message": "含める"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "今日の報酬はまだ獲得できます"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "今日のデイリー報酬を待つと時間が足りなくなります"
   },
   "queueEditFavourites": {
     "message": "編集"

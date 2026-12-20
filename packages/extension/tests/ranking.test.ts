@@ -400,6 +400,194 @@ describe("rankCampaigns with rewards earned once per window", () => {
       "ending-soon",
     ]);
   });
+
+  // A campaign about to end, with one 15-minute badge, and a daily window that
+  // still needs `windowMinutes` today. The default safety margin is 5 minutes.
+  describe("with endingBeforeDailyRewards", () => {
+    const minute = 60_000;
+    const endingBadge = (endsInMinutes: number, patch: Partial<DropReward> = {}) =>
+      campaign("ending-badge", {
+        endsAt: new Date(now + endsInMinutes * minute).toISOString(),
+        categories: [{ id: "megaman", name: "Mega Man" }],
+        sitewide: true,
+        rewards: [
+          {
+            id: "badge",
+            name: "Badge",
+            benefits: [{ id: "badge", name: "Badge", type: "badge" }],
+            requiredMinutes: 15,
+            requirement: "watch",
+            isWatchBased: true,
+            watchedMinutes: 0,
+            status: "locked",
+            ...patch,
+          },
+        ],
+      });
+    const window = (id: string, minutes: number) =>
+      campaign(id, { ...daily({ requiredMinutes: minutes }), id, name: id });
+    const on = (patch: Record<string, unknown> = {}) =>
+      settings({ platform: { twitch: { endingBeforeDailyRewards: true, ...patch } } });
+
+    it("keeps an open window first while the setting is off", () => {
+      expect(ids(rankCampaigns([endingBadge(76), daily()], settings(), now))).toEqual([
+        "daily-campaign",
+        "ending-badge",
+      ]);
+    });
+
+    it("puts a campaign first when waiting out the window would leave too little time", () => {
+      // 76 minutes left; after the 60-minute window only 16, short of 15 + 5.
+      expect(ids(rankCampaigns([daily(), endingBadge(76)], on(), now))).toEqual([
+        "ending-badge",
+        "daily-campaign",
+      ]);
+    });
+
+    it("keeps the window first when there is time for both", () => {
+      // After a 20-minute window, 56 minutes are left for the badge's 20.
+      expect(
+        ids(rankCampaigns([endingBadge(76), window("daily-campaign", 20)], on(), now)),
+      ).toEqual(["daily-campaign", "ending-badge"]);
+      // Only the watching still needed today counts.
+      expect(
+        ids(rankCampaigns([endingBadge(76, { watchedMinutes: 14 }), daily()], on(), now)),
+      ).toEqual(["daily-campaign", "ending-badge"]);
+    });
+
+    it("adds up the windows open in the campaign's tier", () => {
+      const both = [window("first-daily", 20), window("second-daily", 20), endingBadge(55)];
+      // One window leaves 35 minutes for the badge's 20; two leave 15.
+      expect(ids(rankCampaigns(both.slice(1), on(), now))).toEqual([
+        "second-daily",
+        "ending-badge",
+      ]);
+      expect(ids(rankCampaigns(both, on(), now))).toEqual([
+        "ending-badge",
+        "first-daily",
+        "second-daily",
+      ]);
+    });
+
+    it("does not lift a campaign it could not finish anyway", () => {
+      // 15 minutes left, 20 needed: the badge is already lost.
+      expect(ids(rankCampaigns([daily(), endingBadge(15)], on(), now))).toEqual([
+        "daily-campaign",
+        "ending-badge",
+      ]);
+    });
+
+    it("ignores windows of campaigns the engine would not farm", () => {
+      const excluded = on({ excludedCampaignIds: ["daily-campaign"] });
+      expect(ids(rankCampaigns([daily(), endingBadge(76)], excluded, now))).toEqual([
+        "daily-campaign",
+        "ending-badge",
+      ]);
+    });
+
+    // A 5-minute item unlocks the 15-minute badge: 20 minutes for the chain.
+    const chain = (endsInMinutes: number, item: Partial<DropReward> = {}) =>
+      campaign("chain", {
+        endsAt: new Date(now + endsInMinutes * minute).toISOString(),
+        categories: [{ id: "megaman", name: "Mega Man" }],
+        sitewide: true,
+        rewards: [
+          {
+            id: "unlock",
+            name: "Unlock",
+            benefits: [{ id: "unlock", name: "Unlock", type: "item" }],
+            requiredMinutes: 5,
+            requirement: "watch",
+            isWatchBased: true,
+            watchedMinutes: 0,
+            status: "locked",
+            ...item,
+          },
+          {
+            id: "badge",
+            name: "Badge",
+            benefits: [{ id: "badge", name: "Badge", type: "badge" }],
+            requiredMinutes: 15,
+            requirement: "watch",
+            isWatchBased: true,
+            watchedMinutes: 0,
+            status: "locked",
+            preconditionsMet: false,
+            preconditionRewardIds: ["unlock"],
+          },
+        ],
+      });
+    const badgesOnly = (patch: Record<string, unknown> = {}) =>
+      on({
+        rewardFilter: {
+          kinds: ["badge"],
+          subscriptions: "include",
+          pinnedKinds: ["badge"],
+          favouriteKinds: ["badge"],
+        },
+        ...patch,
+      });
+
+    it("counts the prerequisites farming earns first, even of another reward type", () => {
+      // 70 minutes left: 20 + 5 fit now, but not the 10 left after the window.
+      expect(ids(rankCampaigns([daily(), chain(70)], badgesOnly(), now))).toEqual([
+        "chain",
+        "daily-campaign",
+      ]);
+      // With 90 left, 30 remain after the window: enough for the chain.
+      expect(ids(rankCampaigns([daily(), chain(90)], badgesOnly(), now))).toEqual([
+        "daily-campaign",
+        "chain",
+      ]);
+      // An item already claimed leaves only the badge's 15 minutes, which fit.
+      expect(
+        ids(rankCampaigns([daily(), chain(85, { status: "claimed" })], badgesOnly(), now)),
+      ).toEqual(["daily-campaign", "chain"]);
+    });
+
+    it("does not lift a badge whose prerequisite cannot be earned by watching", () => {
+      const subscription = chain(70, {
+        requirement: "subscription",
+        isWatchBased: false,
+        requiredSubs: 1,
+      });
+      expect(ids(rankCampaigns([daily(), subscription], badgesOnly(), now))).toEqual([
+        "daily-campaign",
+        "chain",
+      ]);
+    });
+
+    it("tells the card the deadline placed it, under Low availability first too", () => {
+      // Two channels against the daily's one: the channel count is not why.
+      const twoChannels = campaign("ending-badge", {
+        ...endingBadge(76),
+        sitewide: false,
+        allowedChannels: ["first", "second"],
+      });
+      const oneChannel = campaign("daily-campaign", {
+        ...daily(),
+        sitewide: false,
+        allowedChannels: ["only"],
+      });
+      const lowest = settings({
+        priorityMode: "lowest_availability",
+        platform: { twitch: { endingBeforeDailyRewards: true } },
+      });
+      const ranked = rankCampaigns([oneChannel, twoChannels], lowest, now);
+      expect(ids(ranked)).toEqual(["ending-badge", "daily-campaign"]);
+      expect(rankRules(ranked, lowest, now).get("ending-badge")).toBe("ending_before_daily");
+    });
+
+    it("never moves a campaign out of its tier", () => {
+      const favouriteDaily = on({
+        favouriteCategories: [{ id: "gta", name: "Grand Theft Auto VI" }],
+      });
+      expect(ids(rankCampaigns([endingBadge(76), daily()], favouriteDaily, now))).toEqual([
+        "daily-campaign",
+        "ending-badge",
+      ]);
+    });
+  });
 });
 
 // Reward type order (#1189): a badge campaign in a game nobody starred goes

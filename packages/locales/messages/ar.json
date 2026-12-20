@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "اختر فارم الحملات التي تتطلب ربط حساب اللعبة أو تخطيها أو فارمها أخيرًا. قد تظل متطلبات المنصة تفرض الربط قبل استلام أي مكافأة."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "تقديم الحملات على وشك الانتهاء على المكافآت اليومية"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "تُكسب المكافأة اليومية مرة واحدة في اليوم وتُنفَّذ أولاً ما دامت نافذة اليوم مفتوحة. عند تفعيل هذا الخيار، تتقدم حملة على وشك الانتهاء عليها إذا كان الانتظار سيترك وقتاً غير كافٍ لإكمال إحدى مكافآتها."
+  },
   "unlinkedModeInclude": {
     "message": "تضمين"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "مكافأة اليوم ما زال يمكن كسبها"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "انتظار مكافآت اليوم اليومية سيترك وقتاً أقل من الكافي"
   },
   "queueEditFavourites": {
     "message": "تعديل"

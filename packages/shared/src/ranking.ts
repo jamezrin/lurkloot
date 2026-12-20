@@ -1,5 +1,6 @@
+import { evaluateCampaignFarming } from "./campaignFarming";
 import { favouriteCategoryIndex } from "./categories";
-import type { DropCampaign, EngineSettings, RewardKind } from "./models";
+import type { DropCampaign, DropReward, EngineSettings, RewardKind } from "./models";
 import {
   campaignRewardFilter,
   normalizeRewardFilter,
@@ -148,17 +149,16 @@ function rewardKindRank(campaign: DropCampaign, settings: EngineSettings, now: n
   return kind === undefined ? order.length : order.indexOf(kind);
 }
 
-// Whether the campaign has a reward earned once per window (a Twitch reward
-// campaign group earned on six days, #1118) whose current window is open now,
-// among the rewards the user farms for this campaign. A missed window cannot
-// be made up, so the campaign's end date says nothing about how urgent it is.
-// Once the window's grant is in, the platform reports when the next one opens
-// (availableFrom), and the reward stops counting until then.
-export function hasOpenRepeatWindow(
+// The rewards earned once per window (a Twitch reward campaign group earned on
+// six days, #1118) whose current window is open now, among the rewards the user
+// farms for this campaign. Once the window's grant is in, the platform reports
+// when the next one opens (availableFrom), and the reward stops counting until
+// then.
+function openRepeatRewards(
   campaign: DropCampaign,
   settings: EngineSettings,
-  now = Date.now(),
-): boolean {
+  now: number,
+): DropReward[] {
   const repeating = campaign.rewards.filter(
     (reward) =>
       reward.repeat !== undefined
@@ -176,9 +176,145 @@ export function hasOpenRepeatWindow(
         now,
       ).kind !== "insufficient_time",
   );
-  if (repeating.length === 0) return false;
+  if (repeating.length === 0) return repeating;
   const filter = campaignRewardFilter(campaign, settings);
-  return repeating.some((reward) => rewardMatchesFilter(reward, filter));
+  return repeating.filter((reward) => rewardMatchesFilter(reward, filter));
+}
+
+// Whether the campaign has an open once-per-window reward (openRepeatRewards).
+// A missed window cannot be made up, so the campaign's end date says nothing
+// about how urgent it is.
+export function hasOpenRepeatWindow(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+  now = Date.now(),
+): boolean {
+  return openRepeatRewards(campaign, settings, now).length > 0;
+}
+
+// Whether the user asked for a campaign about to end to go ahead of open
+// once-a-day windows when it cannot wait for them. Only Twitch has these
+// windows, so only Twitch has the setting.
+function endingBeforeDailyRewards(campaign: DropCampaign, settings: EngineSettings): boolean {
+  return campaign.platform === "twitch" && settings.platform.twitch.endingBeforeDailyRewards;
+}
+
+// The watch time a reward still needs before it can be claimed: its own, after
+// the longest chain of prerequisites farming still has to earn, timed the way
+// orderRewardsByRequirement times them. A prerequisite already obtained or
+// waiting to be claimed needs none. Prerequisites count whatever the reward
+// filter, since the engine farms every reward a farmed one waits on
+// (rewardsInFarmingScope). Undefined when one can never be earned by watching
+// now, as isRewardEarnableNow judges, so the reward cannot be reached.
+function minutesToEarn(
+  campaign: DropCampaign,
+  reward: DropReward,
+  now: number,
+  visiting: Set<string> = new Set(),
+): number | undefined {
+  const own = Math.max(0, reward.requiredMinutes - reward.watchedMinutes);
+  if (reward.preconditionsMet !== false) return own;
+  // A cycle in the prerequisites never unlocks.
+  if (visiting.has(reward.id)) return undefined;
+  visiting.add(reward.id);
+  let before: number | undefined = 0;
+  for (const id of reward.preconditionRewardIds ?? []) {
+    const prerequisite = campaign.rewards.find((candidate) => candidate.id === id);
+    if (prerequisite && (isRewardObtained(prerequisite) || prerequisite.status === "claimable"))
+      continue;
+    const minutes =
+      prerequisite && isRewardAvailableToEarn(prerequisite, now)
+        ? minutesToEarn(campaign, prerequisite, now, visiting)
+        : undefined;
+    if (minutes === undefined) {
+      before = undefined;
+      break;
+    }
+    before = Math.max(before, minutes);
+  }
+  visiting.delete(reward.id);
+  return before === undefined ? undefined : before + own;
+}
+
+// Whether a reward the user farms from the campaign can be finished if farming
+// starts now, but no longer once `delayMinutes` of other watching come first.
+// A reward behind prerequisites counts with the whole chain (minutesToEarn).
+// It uses the deadline safety margin, as Skip rewards that cannot be completed
+// does, so it agrees with what the engine thinks it can finish.
+function missesRewardAfter(
+  campaign: DropCampaign,
+  settings: EngineSettings,
+  delayMinutes: number,
+  now: number,
+): boolean {
+  if (delayMinutes <= 0) return false;
+  const filter = campaignRewardFilter(campaign, settings);
+  const later = now + delayMinutes * 60_000;
+  return campaign.rewards.some((reward) => {
+    if (!isRewardAvailableToEarn(reward, now) || !rewardMatchesFilter(reward, filter)) return false;
+    const total = minutesToEarn(campaign, reward, now);
+    if (total === undefined) return false;
+    // The prerequisites are watched first, so the deadline must also leave
+    // room for them: their time is added to the margin.
+    const margin =
+      settings.deadlineSafetyMarginMinutes
+      + total
+      - Math.max(0, reward.requiredMinutes - reward.watchedMinutes);
+    return (
+      rewardFeasibility(campaign, reward, true, margin, now).kind === "feasible"
+      && rewardFeasibility(campaign, reward, true, margin, later).kind === "insufficient_time"
+    );
+  });
+}
+
+// The campaigns endingBeforeDailyRewards lifts above the open once-a-day
+// windows of their group: those that would miss a reward they can still finish
+// if they waited out those windows today.
+//
+// A group is the set of campaigns the windows can actually pass: a tier, or in
+// tier 2 one favourite game. The wait is the watch time each other campaign of
+// the group still needs for its open window today (the longest of its open
+// rewards, which are watched at the same time). Only campaigns the engine would
+// farm count, and only they are lifted: the popup ranks Skipped campaigns too,
+// and its order must stay the scheduler's. It is a check per campaign, not a
+// schedule: two campaigns lifted together still rank between themselves by the
+// reward type order and the strategy.
+function liftedBeforeDailyRewards(
+  campaigns: DropCampaign[],
+  settings: EngineSettings,
+  windows: ReadonlyMap<DropCampaign, DropReward[]>,
+  now: number,
+): Set<DropCampaign> {
+  const lifted = new Set<DropCampaign>();
+  if (!campaigns.some((campaign) => endingBeforeDailyRewards(campaign, settings))) return lifted;
+  const groupOf = (campaign: DropCampaign): string | undefined => {
+    const tier = campaignRankTier(campaign, settings);
+    if (tier === "pinned") return undefined;
+    return tier === "favourite" ? `favourite:${favouriteIndex(campaign, settings)}` : tier;
+  };
+  const farmable = campaigns.filter(
+    (campaign) => evaluateCampaignFarming(campaign, settings, { now }).farmable,
+  );
+  const windowMinutes = new Map<DropCampaign, number>();
+  const groupMinutes = new Map<string, number>();
+  for (const campaign of farmable) {
+    const open = windows.get(campaign) ?? [];
+    if (open.length === 0) continue;
+    const minutes = Math.max(
+      ...open.map((reward) => Math.max(0, reward.requiredMinutes - reward.watchedMinutes)),
+    );
+    windowMinutes.set(campaign, minutes);
+    const group = groupOf(campaign);
+    if (group !== undefined) groupMinutes.set(group, (groupMinutes.get(group) ?? 0) + minutes);
+  }
+  for (const campaign of farmable) {
+    if (!endingBeforeDailyRewards(campaign, settings)) continue;
+    const group = groupOf(campaign);
+    if (group === undefined) continue;
+    const wait = (groupMinutes.get(group) ?? 0) - (windowMinutes.get(campaign) ?? 0);
+    if (missesRewardAfter(campaign, settings, wait, now)) lifted.add(campaign);
+  }
+  return lifted;
 }
 
 // The single ranking every surface uses: the scheduler picks what to farm from
@@ -195,7 +331,9 @@ export function hasOpenRepeatWindow(
 //
 // Inside tiers 2–4, a campaign whose once-per-window reward has its window
 // open (hasOpenRepeatWindow) goes ahead of the strategy: it needs little time
-// each window, and a window it misses is lost for good. Then, when the
+// each window, and a window it misses is lost for good. With Twitch's
+// endingBeforeDailyRewards on, a campaign that would miss a reward by waiting
+// out those windows goes ahead of them (liftedBeforeDailyRewards). Then, when the
 // platform has a reward type order (rewardKindRank), the campaign with the
 // better kind goes first (#1189), in a list of one platform. In tier 2 both only break ties within one
 // favourite game. Pin order is never changed.
@@ -219,6 +357,7 @@ export function rankCampaigns(
 export type RankRule =
   | "pinned"
   | "favourite"
+  | "ending_before_daily"
   | "repeat_window"
   | "reward_type"
   | "availability"
@@ -264,6 +403,8 @@ interface RankKey {
   tier: CampaignRankTier;
   pin: number;
   favourite: number;
+  // 1 when endingBeforeDailyRewards lifts it above the open windows.
+  beforeDaily: number;
   // 1 while a once-per-window reward of it is open (hasOpenRepeatWindow).
   window: number;
   // Its place in the reward type order (rewardKindRank).
@@ -281,6 +422,10 @@ function rankKeys(campaigns: DropCampaign[], settings: EngineSettings, now: numb
   // disagree in a cycle.
   const onePlatform = campaigns.every((campaign) => campaign.platform === campaigns[0]?.platform);
   const lowestAvailability = settings.priorityMode === "lowest_availability";
+  const windows = new Map(
+    campaigns.map((campaign) => [campaign, openRepeatRewards(campaign, settings, now)]),
+  );
+  const lifted = liftedBeforeDailyRewards(campaigns, settings, windows, now);
   return campaigns.map((campaign) => {
     const tier = campaignRankTier(campaign, settings);
     // Pin order is all that orders the pinned tier, so the rest is not worked out.
@@ -290,7 +435,8 @@ function rankKeys(campaigns: DropCampaign[], settings: EngineSettings, now: numb
       tier,
       pin: pinned ? pinIndex(campaign, settings) : 0,
       favourite: tier === "favourite" ? favouriteIndex(campaign, settings) : 0,
-      window: !pinned && hasOpenRepeatWindow(campaign, settings, now) ? 1 : 0,
+      beforeDaily: lifted.has(campaign) ? 1 : 0,
+      window: !pinned && (windows.get(campaign)?.length ?? 0) > 0 ? 1 : 0,
       kind: !pinned && onePlatform ? rewardKindRank(campaign, settings, now) : 0,
       availability: lowestAvailability ? availabilityScore(campaign) : 0,
       end: endScore(campaign),
@@ -313,6 +459,8 @@ function compareRankKeys(left: RankKey, right: RankKey): { stage: RankStage; ord
   if (left.pin !== right.pin) return { stage: "pinned", order: left.pin - right.pin };
   if (left.favourite !== right.favourite)
     return { stage: "favourite", order: left.favourite - right.favourite };
+  if (left.beforeDaily !== right.beforeDaily)
+    return { stage: "ending_before_daily", order: right.beforeDaily - left.beforeDaily };
   if (left.window !== right.window)
     return { stage: "repeat_window", order: right.window - left.window };
   if (left.kind !== right.kind) return { stage: "reward_type", order: left.kind - right.kind };

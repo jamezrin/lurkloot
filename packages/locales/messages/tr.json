@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Hesap bağlantısı gerektiren kampanyaları farmla, atla veya en son farmla. Platform kuralları ödül almadan önce yine de bağlantı isteyebilir."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Bitmek üzere olan kampanyaları günlük ödüllerden önce çalıştır"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Günde bir kez kazanılan ödül, bugünkü zaman penceresi açıkken öncelikli olarak işlenir. Bu seçenek açıkken, beklemek kampanyadaki bir ödülü tamamlamak için çok az zaman bırakacaksa, bitmek üzere olan kampanya bu ödülden önce gelir."
+  },
   "unlinkedModeInclude": {
     "message": "Dahil"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "Bugünün ödülü hâlâ kazanılabilir"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Bugünün günlük ödüllerini beklemek çok az zaman bırakır"
   },
   "queueEditFavourites": {
     "message": "Düzenle"

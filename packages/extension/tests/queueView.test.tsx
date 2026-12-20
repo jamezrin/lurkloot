@@ -791,6 +791,45 @@ describe("queue view", () => {
     );
   });
 
+  it("says waiting for today's daily rewards would leave too little time when that placed it", () => {
+    // Low availability first, as reported on the PR: two channels against the
+    // daily's one, so the channel count is not why it went first.
+    const settings = mergeSettings({
+      priorityMode: "lowest_availability",
+      platform: { twitch: { endingBeforeDailyRewards: true } },
+    } as never);
+    const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    const badge = (id: string, requiredMinutes: number, patch: Partial<DropReward> = {}) =>
+      ({
+        id: `${id}-reward`,
+        name: `${id} reward`,
+        benefits: [{ id, name: id, type: "badge" }],
+        requiredMinutes,
+        requirement: "watch",
+        isWatchBased: true,
+        watchedMinutes: 0,
+        status: "locked",
+        ...patch,
+      }) as DropReward;
+    const daily = campaign("daily", {
+      endsAt: inMinutes(7 * 24 * 60),
+      allowedChannels: ["only"],
+      rewards: [badge("daily", 60, { repeat: { grantCount: 0, times: 3 } })],
+    });
+    // 76 minutes left; after the daily's hour, 16 are short of 15 + the margin.
+    const ending = campaign("ending", {
+      endsAt: inMinutes(76),
+      allowedChannels: ["first", "second"],
+      rewards: [badge("ending", 15)],
+    });
+    const { container } = queue(views([daily, ending], settings), settings);
+
+    expect(rows(container, "strategy")).toEqual(["ending", "daily"]);
+    expect(openCard(container, "ending").textContent).toContain(
+      "campaignFactWhyRankrankReasonEndingBeforeDaily",
+    );
+  });
+
   it("keeps the strategy's reason when the campaigns below share its reward type", () => {
     const settings = mergeSettings({
       platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },

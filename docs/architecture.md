@@ -1923,8 +1923,8 @@ acts on. Four tiers, in order:
    drift from the order. A pinned or favourite campaign gets its tier. Any
    other gets the most significant comparison that sets it above a campaign
    below it in its tier, which is the one with the last campaign of the tier,
-   since the list is sorted by those comparisons in turn: the open once-a-day
-   window, the reward type, then the strategy's channel count or end date. The
+   since the list is sorted by those comparisons in turn: a lift by
+   `endingBeforeDailyRewards` (below), the open once-a-day window, the reward type, then the strategy's channel count or end date. The
    last of a tier, or one only its name sets apart, gets the strategy's own
    rule. The popup asks for the Queue's campaigns only (`queueRankRules`), so a
    card is compared with the cards below it, and the view carries `rankRule`.
@@ -1948,6 +1948,23 @@ available to earn, and the campaign falls back to its strategy position until
 then. Pin order is never changed. `rankCampaigns` takes `now`, so the order is
 a function of time; `ranking.test.ts` and `twitchRewardCampaigns.test.ts`
 cover the climb, the fall back after a grant, the filter, and the tiers.
+
+With Twitch's `endingBeforeDailyRewards` on (off by default), a campaign about
+to end can go ahead of those windows (`liftedBeforeDailyRewards`). Per group, a
+tier or in tier 2 one favourite game, it sums the watch time the other
+campaigns' open windows still need today (the longest open repeat reward of
+each). A campaign goes first when some reward it farms is `feasible` now but
+`insufficient_time` after that wait, judged with `deadlineSafetyMarginMinutes`.
+A reward behind prerequisites counts with the whole chain (`minutesToEarn`): the
+longest chain of unmet prerequisites, then its own time, as
+`orderRewardsByRequirement` times them. Prerequisites count whatever the reward
+filter, since `rewardsInFarmingScope` farms every reward a farmed one waits on;
+one that cannot be earned by watching now leaves the reward unreachable. Only
+campaigns `evaluateCampaignFarming` would farm count or move, so the popup,
+which ranks Skipped campaigns too, keeps the scheduler's order. Being lifted is
+its own comparison, `ending_before_daily`, just before the open window, so the
+card's reason names it. It is a check per campaign, not a schedule, so two
+lifted campaigns still order by kind and strategy.
 
 Eligibility is always decided before ranking (`evaluateCampaignFarming`), so a
 pin can never rescue a campaign an exclusion, a block or a class filter refused.

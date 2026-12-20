@@ -164,6 +164,7 @@ const BACKING: Record<string, Backing> = {
   "platform.twitch.strictCampaignAvailability": {
     adapterOption: "TwitchAdapterOptions.strictCampaignAvailability",
   },
+  "platform.twitch.endingBeforeDailyRewards": engine("campaign ranking, before daily windows"),
   "platform.twitch.watchStreakIgnoredChannels": engine("watch streak choice, over the default"),
   "platform.kick.autoClaimChallenges": { feature: "claimChallenges", platforms: ["kick"] },
   "compatibility.twitch.profile": { adapterOption: "resolveCompatibility" },
