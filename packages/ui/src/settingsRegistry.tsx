@@ -35,6 +35,7 @@ import {
   NOTIFICATION_CHANNELS,
   type NotificationChannelId,
   type NotificationSettingsPatch,
+  type StoredNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
 import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
@@ -89,6 +90,9 @@ export interface SettingsRegistryContext {
   // Per notification channel, the fields the host sets itself, which are
   // read-only here.
   hostManagedNotificationFields?: Partial<Record<NotificationChannelId, readonly string[]>>;
+  // Per notification channel, the secret fields the host holds a value for
+  // without sending it (RuntimeSnapshot.storedNotificationSecrets).
+  storedNotificationSecrets?: StoredNotificationSecrets;
   // Set only where each account has its own settings: the one the page shows. A
   // general row of that account's then changes nothing of another's.
   accountPlatform?: Platform;
@@ -344,6 +348,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                   spec={NOTIFICATION_CHANNELS[id]}
                   config={settings.notifications[id]}
                   managedFields={ctx.hostManagedNotificationFields?.[id] ?? []}
+                  storedFields={ctx.storedNotificationSecrets?.[id] ?? []}
                   onChange={(patch) =>
                     onSettingsChange({
                       notifications: { [id]: patch } as NotificationSettingsPatch,

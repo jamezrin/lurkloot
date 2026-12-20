@@ -63,7 +63,6 @@ function setup(overrides: Partial<AccountEngineOptions> = {}) {
     storage: testStorage(),
     transport,
     logger,
-    notificationEnv: [],
     checkCredentialAvailability: async () => ({ status: "available" }),
     ...overrides,
   });
