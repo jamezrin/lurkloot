@@ -1734,7 +1734,8 @@ export function PopupFrame({
     // Which campaigns are listed can change with the time alone, as a kept
     // campaign ends, while the snapshot stays the same (useCampaignHistoryClock
     // re-renders then).
-    shownCampaigns.map(({ id }) => id).join("\n"),
+    // A repeat window can also change the reason without moving the card.
+    JSON.stringify(shownCampaigns.map(({ id }) => [id, queueRules.get(id)])),
   ] as const;
   const inputsChanged =
     !derived.current.inputs
