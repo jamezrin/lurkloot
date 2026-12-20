@@ -2442,7 +2442,7 @@
     "message": "Henüz seri yok"
   },
   "watchStreaksOff": {
-    "message": "Kanalda seriler kapalı · bonus yine kazanılır"
+    "message": "Kanalda seriler kapalı · bonus yine kazanılır."
   },
   "watchStreaksOffHint": {
     "message": "Bu kanal izleme serilerini kapatmış, bu yüzden Twitch bu kanal için seri sayısı tutmaz. Yine de izleme, izleme serisinin kanal puanı bonusunu kazandırır; bu bonus İzleme serileri takibi'nde gösterilir."

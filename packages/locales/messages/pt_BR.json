@@ -2442,7 +2442,7 @@
     "message": "Sem sequência ainda"
   },
   "watchStreaksOff": {
-    "message": "Canal sem sequências · bônus ainda obtido"
+    "message": "Canal sem sequências · bônus ainda obtido."
   },
   "watchStreaksOffHint": {
     "message": "Este canal desativou as sequências de visualização, então a Twitch não mantém contagem de sequência para ele. Assistir ainda concede o bônus de pontos do canal da sequência de visualização, que aparece no Acompanhamento de sequências de visualização."

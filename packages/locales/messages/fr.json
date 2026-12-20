@@ -2442,7 +2442,7 @@
     "message": "Pas encore de série"
   },
   "watchStreaksOff": {
-    "message": "Séries désactivées · bonus toujours gagné"
+    "message": "Séries désactivées · bonus toujours gagné."
   },
   "watchStreaksOffHint": {
     "message": "Cette chaîne a désactivé les séries de visionnage, donc Twitch ne conserve aucun compteur de série pour elle. Regarder rapporte tout de même le bonus de points de chaîne de la série de visionnage, affiché dans le Suivi des séries de visionnage."

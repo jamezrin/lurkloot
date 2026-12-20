@@ -2442,7 +2442,7 @@
     "message": "Zatím bez série"
   },
   "watchStreaksOff": {
-    "message": "Kanál má série vypnuté · bonus se stále získá"
+    "message": "Kanál má série vypnuté · bonus se stále získá."
   },
   "watchStreaksOffHint": {
     "message": "Tento kanál vypnul série sledování, takže Twitch pro něj neuchovává počet sérií. Sledování stále přináší bonus za body kanálu u série sledování, který ukazuje Sledovač sérií sledování."

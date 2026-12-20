@@ -2442,7 +2442,7 @@
     "message": "Nessuna serie ancora"
   },
   "watchStreaksOff": {
-    "message": "Canale senza serie · bonus comunque ottenuto"
+    "message": "Canale senza serie · bonus comunque ottenuto."
   },
   "watchStreaksOffHint": {
     "message": "Questo canale ha disattivato le serie di visualizzazione, quindi Twitch non conserva un conteggio di serie per esso. Guardare fa comunque guadagnare il bonus punti canale della serie di visualizzazione, che è mostrato nel Monitoraggio serie di visualizzazione."

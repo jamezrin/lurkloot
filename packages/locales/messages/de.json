@@ -2442,7 +2442,7 @@
     "message": "Noch kein Streak"
   },
   "watchStreaksOff": {
-    "message": "Kanal hat Streaks aus · Bonus wird trotzdem erhalten"
+    "message": "Kanal hat Streaks aus · Bonus wird trotzdem erhalten."
   },
   "watchStreaksOffHint": {
     "message": "Dieser Kanal hat Watch-Streaks deaktiviert, daher führt Twitch dafür keinen Streak-Zähler. Das Schauen bringt trotzdem den Kanalpunkte-Bonus der Watch-Streaks, den der Watch-Streak-Tracker anzeigt."

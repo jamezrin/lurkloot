@@ -2442,7 +2442,7 @@
     "message": "暂无连续记录"
   },
   "watchStreaksOff": {
-    "message": "频道已关闭连续记录 · 仍可获得奖励"
+    "message": "频道已关闭连续记录 · 仍可获得奖励。"
   },
   "watchStreaksOffHint": {
     "message": "此频道已关闭观看连续奖励，因此 Twitch 不会为其保留连续记录次数。观看仍会获得观看连续奖励的频道积分奖励，该奖励显示在观看连续奖励追踪器中。"

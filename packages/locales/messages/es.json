@@ -2442,7 +2442,7 @@
     "message": "Sin racha todavía"
   },
   "watchStreaksOff": {
-    "message": "Canal sin rachas · bonificación igualmente obtenida"
+    "message": "Canal sin rachas · bonificación igualmente obtenida."
   },
   "watchStreaksOffHint": {
     "message": "Este canal ha desactivado las rachas de visualización, así que Twitch no guarda un contador de racha para él. Ver sigue dando la bonificación de puntos de canal de la racha de visualización, que muestra el Seguimiento de rachas de visualización."

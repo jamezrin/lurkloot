@@ -2442,7 +2442,7 @@
     "message": "Brak serii"
   },
   "watchStreaksOff": {
-    "message": "Serie wyłączone · bonus nadal zdobywany"
+    "message": "Serie wyłączone · bonus nadal zdobywany."
   },
   "watchStreaksOffHint": {
     "message": "Ten kanał wyłączył serie oglądania, więc Twitch nie prowadzi dla niego licznika serii. Oglądanie nadal daje premię w punktach kanału za serię oglądania, którą pokazuje Śledzenie serii oglądania."
