@@ -268,6 +268,7 @@ export function WindowFrame({
       </FrameContent>
       {drawer ? (
         <PhoneNavigation
+          combineDropViews={combineDropViews}
           current={hostView ? undefined : rail.view}
           onViewChange={(view) => {
             close();

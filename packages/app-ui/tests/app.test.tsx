@@ -3,6 +3,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeSnapshot } from "@lurkloot/shared/messages";
 import en from "@lurkloot/locales/messages/en.json";
+import { COMBINED_DROPS_MEDIA_QUERY } from "@lurkloot/ui";
 import { CLI_HOST_CAPABILITIES, createHttpPopupAdapter } from "../src/adapter";
 import { createAuthApi } from "../src/auth";
 import { loadViewedAccounts } from "../src/viewedAccount";
@@ -207,7 +208,26 @@ async function openAllAccountsSettings(container: Element) {
 }
 
 describe("app over the control plane", () => {
-  it("keeps the drawer closed after leaving and returning to phone width", async () => {
+  it("shows one Drops destination in both menus when a short window combines the cards", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === PHONE_LAYOUT_QUERY || query === COMBINED_DROPS_MEDIA_QUERY,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const { container } = await mountApp(fixtureClient());
+    expect(container.querySelector('[data-drops-section="games"]')).not.toBeNull();
+    const nav = container.querySelector("[data-phone-nav]")!;
+    expect(nav.querySelector('[data-view="games"]')).toBeNull();
+    expect(nav.querySelector("[aria-current]")?.textContent).toBe(text("navGroupDrops"));
+    await click(container.querySelector("[data-phone-menu]"));
+    const drawer = container.querySelector("[data-phone-drawer]")!;
+    expect(drawer.querySelector('[data-view="games"]')).toBeNull();
+    expect(drawer.querySelector('[data-view="queue"]')?.textContent).toContain(
+      text("navGroupDrops"),
+    );
+  });
+
+  it("keeps the drawer closed after leaving and returning to the phone layout", async () => {
     const phone = Object.assign(new EventTarget(), { matches: true });
     vi.stubGlobal("matchMedia", (query: string) =>
       query === PHONE_LAYOUT_QUERY ? phone : Object.assign(new EventTarget(), { matches: false }),
