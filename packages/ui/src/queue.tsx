@@ -46,6 +46,7 @@ const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
 // The reason line for each rule that places a campaign in tiers 3 and 4
 // (rankRules).
 const RANK_RULE_REASON: Record<Exclude<RankRule, "pinned" | "favourite">, string> = {
+  ending_before_daily: "rankReasonEndingBeforeDaily",
   repeat_window: "rankReasonRepeatWindow",
   reward_type: "rankReasonRewardType",
   availability: "rankReasonAvailability",

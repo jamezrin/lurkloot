@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Lege fest, ob Kampagnen, die eine Verknüpfung deines Spielkontos erfordern, einbezogen, ausgelassen oder zuletzt gefarmt werden. Plattformvorgaben können die Verknüpfung trotzdem verlangen, bevor eine Belohnung beansprucht werden kann."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Kampagnen, die bald enden, vor täglichen Belohnungen priorisieren"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Eine einmal täglich verdiente Belohnung hat Vorrang, solange das heutige Zeitfenster offen ist. Ist die Option aktiv, wird eine bald endende Kampagne vorgezogen, wenn das Warten zu wenig Zeit ließe, um eine ihrer Belohnungen abzuschließen."
+  },
   "unlinkedModeInclude": {
     "message": "Einbeziehen"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "Die heutige Belohnung ist noch erreichbar"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Warten auf die heutigen Tagesbelohnungen würde zu wenig Zeit lassen"
   },
   "queueEditFavourites": {
     "message": "Bearbeiten"

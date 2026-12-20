@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Farmić, pomijać lub farmić na końcu kampanie wymagające połączenia konta gry. Wymagania platformy mogą nadal wymagać połączenia przed odebraniem nagrody."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Kampanie kończące się wkrótce przed codziennymi nagrodami"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Nagroda zdobywana raz dziennie idzie pierwsza, dopóki otwarte jest dzisiejsze okno. Gdy ta opcja jest włączona, kampania kończąca się wkrótce ma pierwszeństwo, jeśli czekanie zostawiłoby zbyt mało czasu na ukończenie jednej z jej nagród."
+  },
   "unlinkedModeInclude": {
     "message": "Uwzględnij"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "Dzisiejszą nagrodę wciąż można zdobyć"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Czekanie na dzisiejsze nagrody dzienne zostawiłoby zbyt mało czasu"
   },
   "queueEditFavourites": {
     "message": "Edytuj"

@@ -609,6 +609,11 @@ export interface TwitchPlatformSettings extends PlatformSettings {
   // before farming it on a channel. Off by default — see #400 and
   // TwitchAdapterOptions.strictCampaignAvailability.
   strictCampaignAvailability: boolean;
+  // Let a campaign about to end go ahead of an open once-a-day reward window
+  // (#1118) when waiting out that window's watch time today would make it miss
+  // a reward it can still finish now. Off by default: an open window always
+  // goes first. See rankCampaigns.
+  endingBeforeDailyRewards: boolean;
   // Advanced: claim channel-point bonuses from Twitch's live Hermes
   // notification. On by default. Off restores the one-minute ChannelPointsContext
   // alarm as the only dedicated claim trigger. See #529.

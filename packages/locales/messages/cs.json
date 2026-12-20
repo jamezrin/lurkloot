@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Kampaně vyžadující propojení herního účtu můžeš farmit, přeskočit nebo farmit naposledy. Požadavky platformy mohou propojení vyžadovat i před uplatněním odměny."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Upřednostnit kampaně, které brzy skončí, před denními odměnami"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Odměna získávaná jednou denně má přednost, dokud je otevřené dnešní okno. Pokud je tato možnost zapnutá, kampaň, která brzy skončí, předběhne ji, když by čekání nechalo příliš málo času na dokončení některé z jejích odměn."
+  },
   "unlinkedModeInclude": {
     "message": "Zahrnout"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "Dnešní odměnu lze ještě získat"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Čekání na dnešní denní odměny by ponechalo příliš málo času"
   },
   "queueEditFavourites": {
     "message": "Upravit"

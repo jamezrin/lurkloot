@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Farm, lewati, atau farm terakhir kampanye yang perlu kamu tautkan akun game-nya. Persyaratan platform tetap bisa mewajibkan penautan sebelum hadiah dapat diklaim."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Utamakan kampanye yang akan berakhir sebelum hadiah harian"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Hadiah yang didapat sekali sehari didahulukan selama jendela hari ini masih terbuka. Saat opsi ini aktif, kampanye yang akan berakhir didahulukan jika menunggu akan menyisakan terlalu sedikit waktu untuk menyelesaikan salah satu hadiahnya."
+  },
   "unlinkedModeInclude": {
     "message": "Sertakan"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "Hadiah hari ini masih bisa didapatkan"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Menunggu hadiah harian hari ini akan menyisakan terlalu sedikit waktu"
   },
   "queueEditFavourites": {
     "message": "Ubah"

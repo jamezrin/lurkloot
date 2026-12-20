@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Elige si farmear, omitir o farmear al final las campañas que requieren vincular tu cuenta de juego. Los requisitos de la plataforma pueden seguir exigiendo la vinculación antes de reclamar una recompensa."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Priorizar campañas a punto de terminar antes que las recompensas diarias"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Una recompensa que se gana una vez al día va primero mientras la ventana de hoy esté abierta. Con esta opción activada, una campaña a punto de terminar se adelanta a ella cuando esperar dejaría muy poco tiempo para completar una de sus recompensas."
+  },
   "unlinkedModeInclude": {
     "message": "Incluir"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "La recompensa de hoy aún se puede obtener"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Esperar a las recompensas diarias de hoy dejaría muy poco tiempo"
   },
   "queueEditFavourites": {
     "message": "Editar"

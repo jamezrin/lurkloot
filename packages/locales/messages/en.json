@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Farm, skip or farm last the campaigns that need you to link your game account. Platform requirements can still require linking before a reward can be claimed."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Put campaigns about to end before daily rewards"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "A reward earned once a day goes first while today's window is open. With this on, a campaign about to end goes ahead of it when waiting would leave too little time to finish one of its rewards."
+  },
   "unlinkedModeInclude": {
     "message": "Include"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "Today's reward can still be earned"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Waiting for today's daily rewards would leave too little time"
   },
   "queueEditFavourites": {
     "message": "Edit"

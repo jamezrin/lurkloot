@@ -1229,6 +1229,12 @@
   "unlinkedCampaignsDescription": {
     "message": "Includi, salta o farma per ultime le campagne che richiedono il collegamento del tuo account di gioco. I requisiti della piattaforma possono comunque richiedere il collegamento prima di riscattare una ricompensa."
   },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Anteponi le campagne in scadenza alle ricompense giornaliere"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Una ricompensa ottenuta una volta al giorno ha la precedenza finché la finestra di oggi è aperta. Con questa opzione attiva, una campagna in scadenza viene anteposta quando aspettare lascerebbe troppo poco tempo per completare una delle sue ricompense."
+  },
   "unlinkedModeInclude": {
     "message": "Includi"
   },
@@ -2344,6 +2350,9 @@
   },
   "rankReasonRepeatWindow": {
     "message": "La ricompensa di oggi può ancora essere ottenuta"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Aspettare le ricompense giornaliere di oggi lascerebbe troppo poco tempo"
   },
   "queueEditFavourites": {
     "message": "Modifica"
