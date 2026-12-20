@@ -14,16 +14,39 @@ const css = readFileSync(
   "utf8",
 );
 
+const sheet = new CSSStyleSheet();
+sheet.replaceSync(css);
+
+function styleUnder(query: string, selector: string) {
+  const media = Array.from(sheet.cssRules).find(
+    (rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.conditionText === query,
+  );
+  return Array.from(media?.cssRules ?? []).find(
+    (rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && rule.selectorText === selector,
+  )?.style;
+}
+
 describe("phone layout", () => {
   it("turns on for a narrow or a short screen", () => {
     expect(PHONE_LAYOUT_QUERY).toBe("(max-width: 600px), (max-height: 500px)");
   });
 
   it("styles the drawer under the query that turns it on", () => {
-    expect(css).toContain(`@media ${PHONE_LAYOUT_QUERY} {`);
+    expect(styleUnder(PHONE_LAYOUT_QUERY, "dialog[data-phone-drawer]")?.position).toBe("fixed");
   });
 
   it("moves the bar of pages to the side only on a short, wide screen", () => {
-    expect(css).toContain("@media (width > 600px) and (max-height: 500px) {");
+    const sideways = "(width > 600px) and (max-height: 500px)";
+    expect(styleUnder(sideways, "main.phone-frame [data-phone-nav]")?.gridArea).toBe("1 / 1");
+    expect(styleUnder(sideways, "main.phone-frame [data-frame-content]")?.gridArea).toBe("1 / 2");
+  });
+
+  it("scrolls the whole drawer instead of just its entries on short screens", () => {
+    const short = "(max-height: 500px)";
+    const drawer = '#window-sidebar[data-sidebar="expanded"]';
+    expect(styleUnder(short, drawer)?.overflowY).toBe("auto");
+    const entries = styleUnder(short, `${drawer} [data-sidebar-entries]`);
+    expect(entries?.overflow).toBe("visible");
+    expect(entries?.flexShrink).toBe("0");
   });
 });

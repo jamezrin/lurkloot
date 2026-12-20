@@ -258,6 +258,7 @@ describe("app over the control plane", () => {
     expect(container.querySelector("#window-sidebar")).toBeNull();
     expect(container.querySelectorAll("[data-phone-nav] button")).toHaveLength(4);
     expect(toggle()?.closest("[data-window-header]")).not.toBeNull();
+    expect(container.querySelector("[data-frame-content] [data-title-row] h1")).not.toBeNull();
     expect(container.querySelector("[data-phone-nav] [data-phone-menu]")).toBeNull();
     expect(container.querySelector("[data-android-controls]")).toBeNull();
     await click(container.querySelector('[data-phone-nav] [data-view="games"]'));
@@ -268,6 +269,7 @@ describe("app over the control plane", () => {
     await click(toggle());
     const dialog = container.querySelector<HTMLDialogElement>("dialog[data-phone-drawer]");
     expect(dialog?.open).toBe(true);
+    expect(dialog?.querySelector("[data-sidebar-entries] [data-account-switcher]")).not.toBeNull();
     await click(container.querySelector("[data-account-switcher]"));
     expect(dialog?.querySelector("[data-account-menu]")).not.toBeNull();
     expect(backdrop()).not.toBeNull();
