@@ -19,7 +19,7 @@ const { resolveAnchorFor } = await import("../src/core/inPagePanel");
 // viewport is not rendering.
 function renderedAtDesktopWidth(element: Element | null | undefined): boolean {
   if (!element) return false;
-  const nav = element.closest("nav") ?? element;
+  const nav = element.closest("header, nav") ?? element;
   return !nav.className.includes("lg:hidden") || nav.className.includes("max-lg:hidden");
 }
 
@@ -41,6 +41,22 @@ const KICK_NAVS = `
   </nav>
 `;
 
+// Kick's redesigned header (#1409): both bars are <header>s now, and the one
+// <nav> left is the row of page links in the middle of the desktop bar.
+const KICK_HEADERS = `
+  <header data-mobile-header class="fixed inset-x-0 top-0 z-[402] flex h-(--navbar-height) lg:hidden">
+    <div id="mobile-left"><a href="/" title="Home"></a></div>
+    <div id="mobile-cluster"><button data-testid="login">Log in</button></div>
+  </header>
+  <header data-home-scroll-route="true" class="fixed inset-x-0 top-0 z-[402] grid h-(--navbar-height) max-lg:hidden">
+    <div id="desktop-left"></div>
+    <nav aria-label="Home" data-header-scroll-nav="true" class="relative flex min-w-0 items-center">
+      <a href="/following" id="following-link"></a>
+    </nav>
+    <div id="desktop-cluster"></div>
+  </header>
+`;
+
 describe("in-page panel anchor", () => {
   beforeEach(() => {
     setDocument("");
@@ -55,6 +71,26 @@ describe("in-page panel anchor", () => {
     expect(resolved).not.toBe("noMatch");
     expect((resolved as { element: Element }).element.id).toBe("desktop-cluster");
     expect((resolved as { place: string }).place).toBe("prepend");
+  });
+
+  it("finds the right-hand cluster in Kick's redesigned <header> bars", () => {
+    setDocument(KICK_HEADERS);
+
+    const resolved = resolveAnchorFor("kick", renderedAtDesktopWidth);
+
+    expect((resolved as { element: Element }).element.id).toBe("desktop-cluster");
+    expect((resolved as { place: string }).place).toBe("prepend");
+  });
+
+  it("takes Kick's mobile <header> bar when it is the rendered one", () => {
+    setDocument(KICK_HEADERS);
+
+    const resolved = resolveAnchorFor(
+      "kick",
+      (element) => element?.closest("header")?.hasAttribute("data-mobile-header") ?? false,
+    );
+
+    expect((resolved as { element: Element }).element.id).toBe("mobile-cluster");
   });
 
   it("reports no rendered anchor when every nav is collapsed", () => {
