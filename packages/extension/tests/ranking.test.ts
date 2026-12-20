@@ -6,6 +6,7 @@ import {
   pinCampaignAt,
   platformPins,
   rankCampaigns,
+  rankRules,
   replacePlatformPins,
   unpinCampaign,
 } from "@lurkloot/shared/ranking";
@@ -689,5 +690,107 @@ describe("rankCampaigns with a reward type order", () => {
       "loot",
       "gated-badge",
     ]);
+  });
+});
+
+// Which rule of the ranking placed each campaign, for the card's reason line:
+// judged with the ranking's own comparison, so the UI never rebuilds it.
+describe("rankRules", () => {
+  const reward = (
+    id: string,
+    type: "badge" | "item",
+    patch: Partial<DropReward> = {},
+  ): DropReward => ({
+    id,
+    name: id,
+    benefits: [{ id, name: id, type }],
+    requiredMinutes: 60,
+    requirement: "watch",
+    isWatchBased: true,
+    watchedMinutes: 0,
+    status: "locked",
+    ...patch,
+  });
+  const ending = (id: string, hours: number, patch: Partial<DropCampaign> = {}) =>
+    campaign(id, {
+      endsAt: new Date(now + hours * hour).toISOString(),
+      rewards: [reward(`${id}-reward`, "item")],
+      ...patch,
+    });
+  const ruled = (campaigns: DropCampaign[], configured: EngineSettings) =>
+    Object.fromEntries(rankRules(rankCampaigns(campaigns, configured, now), configured, now));
+
+  it("names the end date when campaigns with as many channels end at different times", () => {
+    const lowest = settings({ priorityMode: "lowest_availability" });
+    const sooner = ending("sooner", 2, { allowedChannels: ["one", "two"] });
+    const later = ending("later", 5, { allowedChannels: ["three", "four"] });
+    const scarce = ending("scarce", 9, { allowedChannels: ["five"] });
+    expect(ruled([later, sooner, scarce], lowest)).toEqual({
+      scarce: "availability",
+      sooner: "ending",
+      later: "availability",
+    });
+  });
+
+  it("names the most significant rule over any campaign below", () => {
+    const daily = ending("daily", 100, {
+      rewards: [reward("daily-reward", "item", { repeat: { grantCount: 1, times: 6 } })],
+    });
+    const badge = ending("badge", 50, { rewards: [reward("badge-reward", "badge")] });
+    const soon = ending("soon", 2);
+    const later = ending("later", 3);
+    const badgesFirst = settings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["badge", "emote", "item"] } } },
+    });
+    // The daily is over campaigns of either kind and either end: its open window is what
+    // sets it above them all. The badge is over item campaigns that end sooner.
+    expect(ids(rankCampaigns([later, soon, badge, daily], badgesFirst, now))).toEqual([
+      "daily",
+      "badge",
+      "soon",
+      "later",
+    ]);
+    expect(ruled([later, soon, badge, daily], badgesFirst)).toEqual({
+      daily: "repeat_window",
+      badge: "reward_type",
+      soon: "ending",
+      later: "ending",
+    });
+  });
+
+  it("names the pin and the favourite game for their tiers, and judges the unlinked tier alone", () => {
+    const configured = settings({
+      platform: {
+        twitch: {
+          campaignPins: ["pinned"],
+          favouriteCategories: [{ id: "fav", name: "Favourite Game" }],
+          unlinkedCampaigns: "last",
+        },
+      },
+    });
+    const daily = ending("daily", 100, {
+      rewards: [reward("daily-reward", "item", { repeat: { grantCount: 1, times: 6 } })],
+    });
+    const unlinkedSoon = ending("unlinked-soon", 1, { accountLinked: false });
+    const unlinkedLate = ending("unlinked-late", 2, { accountLinked: false });
+    expect(
+      ruled(
+        [
+          ending("pinned", 9),
+          ending("favourite", 9, { categories: [{ id: "fav", name: "Favourite Game" }] }),
+          daily,
+          unlinkedLate,
+          unlinkedSoon,
+        ],
+        configured,
+      ),
+    ).toEqual({
+      pinned: "pinned",
+      favourite: "favourite",
+      // Alone in its tier: the unlinked campaigns below are another tier.
+      daily: "ending",
+      "unlinked-soon": "ending",
+      "unlinked-late": "ending",
+    });
   });
 });

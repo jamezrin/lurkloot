@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotki"
   },
+  "rewardKindItemOne": {
+    "message": "Przedmiot w grze"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Odznaka"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emotka"
+  },
   "rewardKindOrderTitle": {
     "message": "Sortuj według typu nagrody"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "Dlaczego ta pozycja"
   },
+  "campaignFactRewardType": {
+    "message": "Typ nagrody"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Typy nagród"
+  },
   "campaignMoreChannels": {
     "message": "+$1 więcej"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "Mniej kanałów niż te poniżej"
   },
-  "rankReasonRewardOrder": {
-    "message": "Typ nagrody: $1"
+  "rankReasonRewardType": {
+    "message": "Typ nagrody priorytetowy"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Dzisiejszą nagrodę wciąż można zdobyć"
   },
   "queueEditFavourites": {
     "message": "Edytuj"

@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "이모트"
   },
+  "rewardKindItemOne": {
+    "message": "게임 내 아이템"
+  },
+  "rewardKindBadgeOne": {
+    "message": "배지"
+  },
+  "rewardKindEmoteOne": {
+    "message": "이모트"
+  },
   "rewardKindOrderTitle": {
     "message": "보상 유형별로 정렬"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "이 순위인 이유"
   },
+  "campaignFactRewardType": {
+    "message": "보상 유형"
+  },
+  "campaignFactRewardTypes": {
+    "message": "보상 유형"
+  },
   "campaignMoreChannels": {
     "message": "+$1 더"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "아래 항목보다 채널 적음"
   },
-  "rankReasonRewardOrder": {
-    "message": "보상 유형: $1"
+  "rankReasonRewardType": {
+    "message": "보상 유형 우선 적용"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "오늘의 보상은 아직 받을 수 있음"
   },
   "queueEditFavourites": {
     "message": "편집"

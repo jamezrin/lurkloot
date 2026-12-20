@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotes"
   },
+  "rewardKindItemOne": {
+    "message": "Item no jogo"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Emblema"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Ordenar por tipo de recompensa"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "Por que esta posição"
   },
+  "campaignFactRewardType": {
+    "message": "Tipo de recompensa"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Tipos de recompensa"
+  },
   "campaignMoreChannels": {
     "message": "+$1 a mais"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "Menos canais que as de baixo"
   },
-  "rankReasonRewardOrder": {
-    "message": "Tipo de recompensa: $1"
+  "rankReasonRewardType": {
+    "message": "Tipo de recompensa priorizado"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "A recompensa de hoje ainda pode ser obtida"
   },
   "queueEditFavourites": {
     "message": "Editar"

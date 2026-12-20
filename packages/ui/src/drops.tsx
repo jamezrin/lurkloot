@@ -3,6 +3,7 @@ import { useSortable } from "@dnd-kit/react/sortable";
 import { AnimatePresence } from "motion/react";
 import {
   AlertTriangle,
+  ArrowUp,
   Award,
   Ban,
   Check,
@@ -195,6 +196,14 @@ export function CampaignCard({
     : undefined;
   const emphasized = !finished && (isFarming || (!anyFarming && index === 0 && !farmingRejection));
   const showsWatchProgress = stats.kind === "watch" || stats.kind === "mixed";
+  const rewardKinds = campaign.rewardKinds ?? [];
+  // The kind the reward type order ranked it by, where that order ranks it: a
+  // queued campaign below the pins and favourites.
+  const rankedKind =
+    campaign.section === "queue"
+    && (campaign.rankTier === "strategy" || campaign.rankTier === "unlinked")
+      ? campaign.rewardOrderKind
+      : undefined;
   const endsAt = Date.parse(campaign.ends);
   const endsSoon =
     !finished && !upcoming && !Number.isNaN(endsAt) && endsAt - Date.now() < 12 * 3_600_000;
@@ -693,71 +702,118 @@ export function CampaignCard({
                   }
                 />
               </div>
-              {/* When the campaign runs and how much watching it still takes,
-                  side by side: each boundary as a date with its distance from
-                  now under it, so no countdown can be read as the other. */}
-              <div data-campaign-times className="grid grid-cols-3 gap-x-4">
-                {Number.isNaN(startsAt) ? null : (
-                  <Fact
-                    label={t(startsAt > Date.now() ? "campaignFactStarts" : "campaignFactStarted")}
-                    value={formatDateTime(campaign.starts, locale)}
-                    detail={formatRelative(campaign.starts, t)}
-                  />
-                )}
-                {Number.isNaN(endsAt) ? null : (
-                  <Fact
-                    label={t(endsAt > Date.now() ? "campaignFactEnds" : "campaignFactEnded")}
-                    value={formatDateTime(campaign.ends, locale)}
-                    detail={formatRelative(campaign.ends, t)}
-                    tone={endsSoon ? "warning" : undefined}
-                  />
-                )}
-                {!finished && showsWatchProgress ? (
-                  <Fact
-                    label={t("campaignFactWatchTime")}
-                    value={watchTimeValue}
-                    detail={watchTimeDetail}
-                    tone={outOfTime ? "warning" : undefined}
-                  />
-                ) : null}
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                {!finished && farmingNow && campaign.farmingChannel ? (
-                  <Fact label={t("campaignFactWatching")}>
-                    {campaign.farmingChannel.url ? (
-                      <a
-                        href={campaign.farmingChannel.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-zinc-900 underline decoration-zinc-300 decoration-1 underline-offset-2 hover:decoration-current dark:text-zinc-50 dark:decoration-zinc-600"
-                      >
-                        {campaign.farmingChannel.name}
-                      </a>
-                    ) : (
-                      campaign.farmingChannel.name
+              {/* When the campaign runs, how much watching it still takes and
+                  what kinds of rewards it has, side by side: each boundary as a
+                  date with its distance from now under it, so no countdown can
+                  be read as the other. Then where it is watched, what comes
+                  next and why it ranks here. See CAMPAIGN_FACT_GRID. */}
+              <div className="@container">
+                <div data-campaign-facts className={CAMPAIGN_FACT_GRID}>
+                  <div data-campaign-times className={cn(CAMPAIGN_FACT_ROW, CAMPAIGN_FACT_TOP_ROW)}>
+                    {Number.isNaN(startsAt) ? null : (
+                      <Fact
+                        label={t(
+                          startsAt > Date.now() ? "campaignFactStarts" : "campaignFactStarted",
+                        )}
+                        value={formatDateTime(campaign.starts, locale)}
+                        detail={formatRelative(campaign.starts, t)}
+                      />
                     )}
-                    {campaign.farmingChannel.viewers != null ? (
-                      <span className="text-zinc-500 dark:text-zinc-400">
-                        {" "}
-                        · {t("viewerCount", formatViewers(campaign.farmingChannel.viewers))}
-                      </span>
+                    {Number.isNaN(endsAt) ? null : (
+                      <Fact
+                        label={t(endsAt > Date.now() ? "campaignFactEnds" : "campaignFactEnded")}
+                        value={formatDateTime(campaign.ends, locale)}
+                        detail={formatRelative(campaign.ends, t)}
+                        tone={endsSoon ? "warning" : undefined}
+                      />
+                    )}
+                    {!finished && showsWatchProgress ? (
+                      <Fact
+                        label={t("campaignFactWatchTime")}
+                        value={watchTimeValue}
+                        detail={watchTimeDetail}
+                        tone={outOfTime ? "warning" : undefined}
+                      />
                     ) : null}
-                  </Fact>
-                ) : !finished ? (
-                  <Fact label={t("campaignFactChannels")}>
-                    <CampaignChannels campaign={campaign} />
-                  </Fact>
-                ) : null}
-                {!finished
-                && !stats.complete
-                && stats.nextReward
-                && stats.nextRewardRemaining != null ? (
-                  <Fact
-                    label={t("campaignFactNextReward")}
-                    value={`${stats.nextReward.name} · ${formatMinutes(stats.nextRewardRemaining)} ${t("left").toLowerCase()}`}
-                  />
-                ) : null}
-                {rankReason ? <Fact label={t("campaignFactWhyRank")} value={rankReason} /> : null}
+                    {rewardKinds.length > 0 ? (
+                      <Fact
+                        label={t(
+                          rewardKinds.length === 1
+                            ? "campaignFactRewardType"
+                            : "campaignFactRewardTypes",
+                        )}
+                      >
+                        {/* One kind per line, in the reward type order. The kind
+                        the order ranked the campaign by is marked, so "Reward
+                        type prioritized" under Why this rank points here. */}
+                        <span className="flex flex-col">
+                          {rewardKinds.map(({ kind, count }) => (
+                            <span
+                              key={kind}
+                              data-campaign-reward-kind={kind}
+                              className="inline-flex items-center gap-1"
+                            >
+                              {t(count === 1 ? REWARD_KIND_ONE_KEYS[kind] : REWARD_KIND_KEYS[kind])}
+                              {kind === rankedKind ? (
+                                <Tip label={t("rankReasonRewardType")}>
+                                  <span
+                                    data-campaign-reward-kind-prioritized
+                                    role="img"
+                                    aria-label={t("rankReasonRewardType")}
+                                    className="inline-flex"
+                                    style={{ color: "var(--accent-text)" }}
+                                  >
+                                    <ArrowUp size={12} strokeWidth={2.5} aria-hidden />
+                                  </span>
+                                </Tip>
+                              ) : null}
+                            </span>
+                          ))}
+                        </span>
+                      </Fact>
+                    ) : null}
+                  </div>
+                  <div className={cn(CAMPAIGN_FACT_ROW, CAMPAIGN_FACT_BOTTOM_ROW)}>
+                    {!finished && farmingNow && campaign.farmingChannel ? (
+                      <Fact label={t("campaignFactWatching")}>
+                        {campaign.farmingChannel.url ? (
+                          <a
+                            href={campaign.farmingChannel.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-zinc-900 underline decoration-zinc-300 decoration-1 underline-offset-2 hover:decoration-current dark:text-zinc-50 dark:decoration-zinc-600"
+                          >
+                            {campaign.farmingChannel.name}
+                          </a>
+                        ) : (
+                          campaign.farmingChannel.name
+                        )}
+                        {campaign.farmingChannel.viewers != null ? (
+                          <span className="text-zinc-500 dark:text-zinc-400">
+                            {" "}
+                            · {t("viewerCount", formatViewers(campaign.farmingChannel.viewers))}
+                          </span>
+                        ) : null}
+                      </Fact>
+                    ) : !finished ? (
+                      <Fact label={t("campaignFactChannels")}>
+                        <CampaignChannels campaign={campaign} />
+                      </Fact>
+                    ) : null}
+                    {!finished
+                    && !stats.complete
+                    && stats.nextReward
+                    && stats.nextRewardRemaining != null ? (
+                      <Fact
+                        label={t("campaignFactNextReward")}
+                        value={`${stats.nextReward.name} · ${formatMinutes(stats.nextRewardRemaining)} ${t("left").toLowerCase()}`}
+                      />
+                    ) : null}
+                    {rankReason ? (
+                      <Fact label={t("campaignFactWhyRank")} value={rankReason} />
+                    ) : null}
+                  </div>
+                </div>
               </div>
               {campaign.laneChoices && !finished ? (
                 <LanePicker campaignId={campaign.id} choices={campaign.laneChoices} />
@@ -1067,6 +1123,20 @@ function CampaignChannels({ campaign }: { campaign: CampaignView }): React.React
     </>
   );
 }
+
+// The card's two rows of facts. On a card at least 36rem wide they share one
+// grid of auto columns, so each fact starts under the one above it: a column is
+// as wide as its wider fact, with a 32px gap. A fact that is not shown is not
+// rendered, so each row's children are exactly its facts, in order. The last
+// fact of the second row runs to the end of the grid, so a long Why this rank
+// never pushes Reward types out. Narrower, each row wraps on its own, as wide as
+// its text, so no date is squeezed onto two lines.
+const CAMPAIGN_FACT_GRID =
+  "flex flex-col gap-2.5 @[36rem]:grid @[36rem]:grid-cols-[repeat(4,auto)] @[36rem]:justify-start @[36rem]:gap-x-8";
+const CAMPAIGN_FACT_ROW = "flex flex-wrap gap-x-8 gap-y-1.5 @[36rem]:contents";
+const CAMPAIGN_FACT_TOP_ROW = "@[36rem]:[&>*]:row-start-1";
+const CAMPAIGN_FACT_BOTTOM_ROW =
+  "@[36rem]:[&>*]:row-start-2 @[36rem]:[&>:nth-child(1):last-child]:col-[1/-1] @[36rem]:[&>:nth-child(2):last-child]:col-[2/-1] @[36rem]:[&>:nth-child(3):last-child]:col-[3/-1]";
 
 function Fact({
   label,
@@ -1508,10 +1578,18 @@ const REJECTION_KEYS: Record<Rejection["code"], string> = {
   no_farmable_reward: "campaignRejectionNoFarmableReward",
 };
 
-const REJECTION_KIND_KEYS: Record<RewardKind, string> = {
+// The Rewards to farm grid's row names.
+const REWARD_KIND_KEYS: Record<RewardKind, string> = {
   item: "rewardKindItem",
   badge: "rewardKindBadge",
   emote: "rewardKindEmote",
+};
+
+// One reward of a kind on a campaign card: "Badge" rather than "Badges".
+const REWARD_KIND_ONE_KEYS: Record<RewardKind, string> = {
+  item: "rewardKindItemOne",
+  badge: "rewardKindBadgeOne",
+  emote: "rewardKindEmoteOne",
 };
 
 /** Why a campaign is skipped, in words. A reward-filter miss names the half of
@@ -1533,7 +1611,7 @@ export function campaignRejectionMessage(
     }
     // A group set to farm nothing (#932) has no kinds to name.
     if (filter.kinds.length === 0) return t("campaignRejectionGroupOff");
-    const labels = filter.kinds.map((kind) => t(REJECTION_KIND_KEYS[kind]));
+    const labels = filter.kinds.map((kind) => t(REWARD_KIND_KEYS[kind]));
     return t("campaignRejectionRewardKind", formatDisjunction(labels, locale));
   }
   return t(REJECTION_KEYS[rejection.code], rejection.rewardName);

@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Емоути"
   },
+  "rewardKindItemOne": {
+    "message": "Внутрішньоігровий предмет"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Значок"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Емоут"
+  },
   "rewardKindOrderTitle": {
     "message": "Сортувати за типом нагороди"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "Чому такий ранг"
   },
+  "campaignFactRewardType": {
+    "message": "Тип нагороди"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Типи нагород"
+  },
   "campaignMoreChannels": {
     "message": "+$1 ще"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "Менше каналів, ніж у тих, що нижче"
   },
-  "rankReasonRewardOrder": {
-    "message": "Тип нагороди: $1"
+  "rankReasonRewardType": {
+    "message": "Тип нагороди пріоритетний"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Нагороду за сьогодні ще можна отримати"
   },
   "queueEditFavourites": {
     "message": "Редагувати"

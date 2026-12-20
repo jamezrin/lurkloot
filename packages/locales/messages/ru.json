@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Эмоуты"
   },
+  "rewardKindItemOne": {
+    "message": "Внутриигровой предмет"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Значок"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Эмоут"
+  },
   "rewardKindOrderTitle": {
     "message": "Сортировать по типу награды"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "Почему такое место"
   },
+  "campaignFactRewardType": {
+    "message": "Тип награды"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Типы наград"
+  },
   "campaignMoreChannels": {
     "message": "ещё $1"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "Меньше каналов, чем у нижних"
   },
-  "rankReasonRewardOrder": {
-    "message": "Тип награды: $1"
+  "rankReasonRewardType": {
+    "message": "Тип награды в приоритете"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Награду за сегодня ещё можно получить"
   },
   "queueEditFavourites": {
     "message": "Изменить"

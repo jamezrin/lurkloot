@@ -29,11 +29,11 @@ Everything else follows the rule you pick on the **Then by** divider in the Queu
 One exception: if [campaigns without a linked account](/guide/choosing/linked-accounts) are set to **Farm last**, those come after every linked campaign, even one that ends later. The rule below still orders campaigns within each of the two groups.
 
 - **Ending soonest** (default): campaigns that end first are farmed first, so fewer run out before you finish them.
-- **Low availability first**: campaigns with the fewest channels to watch go first, while you can still find one.
+- **Low availability first**: campaigns with the fewest channels to watch go first, while you can still find one. Campaigns with as many channels as each other go by end date, and the card says *Ends sooner than those below*.
 
 ## Reward type order
 
-To farm some reward types before others, turn on **Order by reward type** under [Rewards to farm](/guide/choosing/rewards-to-farm#reward-type-order) and put the types in the order you want. Campaigns then go first by the best type they offer, and the Then by rule orders campaigns with the same type.
+To farm some reward types before others, turn on **Order by reward type** under [Rewards to farm](/guide/choosing/rewards-to-farm#reward-type-order) and put the types in the order you want. Campaigns then go first by the best type they offer, and the Then by rule orders campaigns with the same type. When a campaign's type is what put it above the ones below it, and not a [reward earned once a day](#rewards-earned-once-a-day), its **Why this rank** says *Reward type prioritised*, and an arrow marks that type under **Reward types**.
 
 Say you put badges first. A badge drop in a new event category you never starred is farmed before in-game loot that ends sooner. Once its badge is claimed, that campaign goes back to its usual place.
 
@@ -43,7 +43,7 @@ The reward type order never moves a campaign above your pinned ones. Among favou
 
 ## Rewards earned once a day
 
-Some Twitch campaigns give a reward once a day, such as a badge for an hour of watching on each of six days. A day you miss is gone for good, so while today's reward can still be earned, that campaign goes ahead of the others in its layer, whatever its end date. Once today's reward is in, it goes back to its usual place until the next day opens. This never moves a campaign above your pinned ones, and it only applies to rewards you farm under [Rewards to farm](/guide/choosing/rewards-to-farm).
+Some Twitch campaigns give a reward once a day, such as a badge for an hour of watching on each of six days. A day you miss is gone for good, so while today's reward can still be earned, that campaign goes ahead of the others in its layer, whatever its end date. Its **Why this rank** then says *Today's reward can still be earned*. Once today's reward is in, it goes back to its usual place until the next day opens. This never moves a campaign above your pinned ones, and it only applies to rewards you farm under [Rewards to farm](/guide/choosing/rewards-to-farm).
 
 ## When the order changes mid-campaign
 

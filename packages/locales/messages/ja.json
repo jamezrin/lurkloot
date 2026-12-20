@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "エモート"
   },
+  "rewardKindItemOne": {
+    "message": "ゲーム内アイテム"
+  },
+  "rewardKindBadgeOne": {
+    "message": "バッジ"
+  },
+  "rewardKindEmoteOne": {
+    "message": "エモート"
+  },
   "rewardKindOrderTitle": {
     "message": "報酬の種類順に並べる"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "この順位の理由"
   },
+  "campaignFactRewardType": {
+    "message": "報酬の種類"
+  },
+  "campaignFactRewardTypes": {
+    "message": "報酬の種類"
+  },
   "campaignMoreChannels": {
     "message": "他 $1 件"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "下より配信チャンネルが少ない"
   },
-  "rankReasonRewardOrder": {
-    "message": "報酬の種類: $1"
+  "rankReasonRewardType": {
+    "message": "報酬の種類を優先"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "今日の報酬はまだ獲得できます"
   },
   "queueEditFavourites": {
     "message": "編集"

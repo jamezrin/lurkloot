@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotes"
   },
+  "rewardKindItemOne": {
+    "message": "In-game item"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Badge"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Order by reward type"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "Why this rank"
   },
+  "campaignFactRewardType": {
+    "message": "Reward type"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Reward types"
+  },
   "campaignMoreChannels": {
     "message": "+$1 more"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "Fewer channels than those below"
   },
-  "rankReasonRewardOrder": {
-    "message": "Reward type: $1"
+  "rankReasonRewardType": {
+    "message": "Reward type prioritised"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Today's reward can still be earned"
   },
   "queueEditFavourites": {
     "message": "Edit"

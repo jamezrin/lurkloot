@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "إيموتات"
   },
+  "rewardKindItemOne": {
+    "message": "عنصر داخل اللعبة"
+  },
+  "rewardKindBadgeOne": {
+    "message": "شارة"
+  },
+  "rewardKindEmoteOne": {
+    "message": "إيموت"
+  },
   "rewardKindOrderTitle": {
     "message": "الترتيب حسب نوع المكافأة"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "سبب هذا الترتيب"
   },
+  "campaignFactRewardType": {
+    "message": "نوع المكافأة"
+  },
+  "campaignFactRewardTypes": {
+    "message": "أنواع المكافآت"
+  },
   "campaignMoreChannels": {
     "message": "+$1 أخرى"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
   },
-  "rankReasonRewardOrder": {
-    "message": "نوع المكافأة: $1"
+  "rankReasonRewardType": {
+    "message": "نوع المكافأة له أولوية"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "مكافأة اليوم ما زال يمكن كسبها"
   },
   "queueEditFavourites": {
     "message": "تعديل"

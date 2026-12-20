@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotikony"
   },
+  "rewardKindItemOne": {
+    "message": "Předmět ve hře"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Odznak"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emotikon"
+  },
   "rewardKindOrderTitle": {
     "message": "Řadit podle typu odměny"
   },
@@ -2267,6 +2276,12 @@
   "campaignFactWhyRank": {
     "message": "Proč toto pořadí"
   },
+  "campaignFactRewardType": {
+    "message": "Typ odměny"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Typy odměn"
+  },
   "campaignMoreChannels": {
     "message": "+$1 dalších"
   },
@@ -2324,8 +2339,11 @@
   "rankReasonAvailability": {
     "message": "Méně kanálů než ty pod ní"
   },
-  "rankReasonRewardOrder": {
-    "message": "Typ odměny: $1"
+  "rankReasonRewardType": {
+    "message": "Typ odměny upřednostněn"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Dnešní odměnu lze ještě získat"
   },
   "queueEditFavourites": {
     "message": "Upravit"
