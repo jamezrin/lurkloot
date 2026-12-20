@@ -2240,6 +2240,7 @@ export function PopupFrame({
                 : undefined
             }
             platformSwitch={platformSwitch.available ? platformSwitch : undefined}
+            storedNotificationSecrets={snapshot.storedNotificationSecrets}
           />
         ) : view === "activity" && !activityHistory ? (
           <ActivityHostSummary

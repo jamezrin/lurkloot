@@ -121,7 +121,6 @@ function setup(ids: string[] = ["twitch", "twitch-2", "kick"], backing?: Runtime
       storage: { ...documents, activityHistory: createActivityHistory(documents.activity) },
       transport,
       logger: log.logger,
-      notificationEnv: [],
       checkCredentialAvailability: async () => ({ status: "available" }),
       saveExtensionSettings: (send) => hub.write(id, send),
     });
