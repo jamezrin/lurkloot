@@ -12,7 +12,7 @@ import type {
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter, isRewardFilterNarrowed } from "@lurkloot/shared/rewardFilter";
 import { I18nContext, PopupRuntimeContext, useT } from "./context";
-import { GUIDE_SKIPPED_URL } from "./constants";
+import { COLLAPSED_SETTINGS_SECTIONS_KEY, GUIDE_SKIPPED_URL } from "./constants";
 import { openHttpsLink } from "./links";
 import { filterCampaigns } from "./campaignSearch";
 import {
@@ -155,6 +155,7 @@ export function QueuePanel({
   const [showSkipped, setShowSkipped] = useState(false);
   const [showActionRequired, setShowActionRequired] = useState(false);
   const [showUpcoming, setShowUpcoming] = useState(false);
+  const notInQueueFold = useNotInQueueFold();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() =>
     initialExpandedIds(campaigns),
   );
@@ -223,6 +224,7 @@ export function QueuePanel({
       else setShowSkipped(true);
     }
     if (target?.section === "upcoming") setShowUpcoming(true);
+    if (target?.section === "skipped" || target?.section === "upcoming") notInQueueFold.open();
     setExpandedIds((current) => ({ ...current, [focus.id]: true }));
   }, [focus?.id, focus?.seq]);
 
@@ -236,7 +238,15 @@ export function QueuePanel({
       scrollIntoPanel(card, "smooth");
     });
     return () => cancelAnimationFrame(frame);
-  }, [focus?.id, focus?.seq, searching, showSkipped, showActionRequired, showUpcoming]);
+  }, [
+    focus?.id,
+    focus?.seq,
+    searching,
+    showSkipped,
+    showActionRequired,
+    showUpcoming,
+    notInQueueFold.collapsed,
+  ]);
 
   // Every row gets the same actions object for the life of the panel, and each
   // action reads the latest props through a ref. Rows are memoised, so a row
@@ -355,13 +365,23 @@ export function QueuePanel({
 
   // Campaigns outside the queue: action required, skipped and upcoming.
   // Rendered after the queue, or in the host's slot for them when it gives one.
+  // The section folds under its divider, and stays the way the user left it.
+  const notInQueueCount = actionRequired.length + skipped.length + upcoming.length;
+  const notInQueueOpen = !notInQueueFold.collapsed;
   const notInQueue = (
     <>
-      {skipped.length > 0 || actionRequired.length > 0 || upcoming.length > 0 ? (
-        <GroupDivider label={t("queueNotInQueue")} />
+      {notInQueueCount > 0 ? (
+        <GroupDivider
+          label={t("queueNotInQueue")}
+          fold={{
+            expanded: notInQueueOpen,
+            count: notInQueueCount,
+            onToggle: notInQueueFold.toggle,
+          }}
+        />
       ) : null}
 
-      {actionRequired.length > 0 ? (
+      {notInQueueOpen && actionRequired.length > 0 ? (
         <Disclosure
           group="action-required"
           label={t("queueActionRequired")}
@@ -389,7 +409,7 @@ export function QueuePanel({
         </Disclosure>
       ) : null}
 
-      {skipped.length > 0 ? (
+      {notInQueueOpen && skipped.length > 0 ? (
         <Disclosure
           group="skipped"
           label={t("queueSkipped")}
@@ -440,7 +460,7 @@ export function QueuePanel({
         </Disclosure>
       ) : null}
 
-      {upcoming.length > 0 ? (
+      {notInQueueOpen && upcoming.length > 0 ? (
         <Disclosure
           group="upcoming"
           label={t("queueUpcoming")}
@@ -805,18 +825,84 @@ function skippedFix(
 
 // A group's label. Each divider names the layer that placed the rows under it,
 // so the order is explainable without help text.
+// The key the "Not in the queue" fold is kept under, beside Settings' folded
+// sections. No Settings section id has this shape.
+export const NOT_IN_QUEUE_FOLD_ID = "queue.notInQueue";
+
+/** Whether the Queue's "Not in the queue" section is folded. The user's choice
+ * is stored and survives the popup closing; `open` unfolds it for this visit
+ * only, for a link to a campaign inside it, without touching that choice.
+ * Until the stored choice is read, and wherever none can be, it is open. */
+function useNotInQueueFold(): { collapsed: boolean; toggle(): void; open(): void } {
+  const runtime = React.useContext(PopupRuntimeContext);
+  const adapter = runtime && !runtime.preview ? runtime.adapter : undefined;
+  const [stored, setStored] = useState(false);
+  const [visit, setVisit] = useState<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (!adapter) return;
+    let mounted = true;
+    adapter.getStorage(COLLAPSED_SETTINGS_SECTIONS_KEY).then(
+      (values) => {
+        const map = values[COLLAPSED_SETTINGS_SECTIONS_KEY] as
+          | Readonly<Record<string, unknown>>
+          | undefined;
+        if (mounted) setStored(map?.[NOT_IN_QUEUE_FOLD_ID] === true);
+      },
+      () => undefined,
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [adapter]);
+  const collapsed = visit ?? stored;
+  return {
+    collapsed,
+    toggle() {
+      setVisit(!collapsed);
+      void adapter
+        ?.patchStorage(COLLAPSED_SETTINGS_SECTIONS_KEY, { [NOT_IN_QUEUE_FOLD_ID]: !collapsed })
+        .catch(() => {});
+    },
+    open() {
+      setVisit(false);
+    },
+  };
+}
+
 function GroupDivider({
   label,
   hint,
   action,
+  fold,
 }: {
   label: string;
   hint?: React.ReactNode;
   action?: { label: string; onClick(): void; attribute?: string };
+  // A divider that folds the groups under it: the label becomes its button,
+  // with the number of campaigns it hides.
+  fold?: { expanded: boolean; count: number; onToggle(): void };
 }): React.ReactElement {
   return (
     <div className="flex items-center gap-2 pt-2">
-      <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">{label}</span>
+      {fold ? (
+        <button
+          type="button"
+          data-queue-fold
+          aria-expanded={fold.expanded}
+          onClick={fold.onToggle}
+          className="-mx-1 flex min-w-0 items-center gap-1.5 rounded-md px-1 text-body font-semibold text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100"
+        >
+          <ChevronRight
+            size={12}
+            aria-hidden
+            className={cn("shrink-0 transition-transform", fold.expanded && "rotate-90")}
+          />
+          <span className="truncate">{label}</span>
+          <span className="shrink-0 font-mono text-meta font-normal tabular">{fold.count}</span>
+        </button>
+      ) : (
+        <span className="text-body font-semibold text-zinc-500 dark:text-zinc-400">{label}</span>
+      )}
       {typeof hint === "string" ? (
         <span className="truncate text-meta text-zinc-400 dark:text-zinc-500">{hint}</span>
       ) : hint ? (

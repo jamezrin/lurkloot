@@ -84,7 +84,7 @@ function mount(
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.getElementById("app")!;
-  const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+  const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
   act(() => {
     root = createRoot(container);
     root.render(
