@@ -11,9 +11,13 @@ import {
   resolveNotificationEnv,
   withNotificationEnv,
   withNotificationEnvOverride,
-  withoutNotificationEnv,
 } from "../src/notificationEnv";
-import { NOTIFICATION_CHANNELS } from "@lurkloot/shared/notificationChannels";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  NOTIFICATION_CHANNELS,
+  storedNotificationSecrets,
+  withoutNotificationSecrets,
+} from "@lurkloot/shared/notificationChannels";
 import {
   DEFAULT_CLI_SETTINGS,
   parseCliSettings,
@@ -162,11 +166,10 @@ describe("notification environment variables", () => {
     expect(notificationEnvSecrets({})).toEqual([]);
   });
 
-  it("are laid over settings, and taken back out of what leaves the process", () => {
+  it("are laid over settings", () => {
     const values = resolveNotificationEnv({ [ENV]: WEBHOOK });
     const config = parseCliSettings(discord(OTHER));
     expect(webhookOf(withNotificationEnv(config, values))).toBe(WEBHOOK);
-    expect(webhookOf(withoutNotificationEnv(config, values))).toBe("");
     expect(withNotificationEnv(config, [])).toBe(config);
     expect(environmentManagedFields(values)).toEqual({ discord: ["webhookUrl"] });
     expect(environmentManagedFields([])).toEqual({});
@@ -295,6 +298,16 @@ describe("settings store with the environment's webhook", () => {
   });
 });
 
+describe("notification secrets in what leaves the process (#1349)", () => {
+  it("are reset to their defaults, and named when set", () => {
+    const { notifications } = parseCliSettings(discord(WEBHOOK));
+    expect(withoutNotificationSecrets(notifications)).toEqual(DEFAULT_NOTIFICATION_SETTINGS);
+    expect(webhookOf({ notifications })).toBe(WEBHOOK);
+    expect(storedNotificationSecrets(notifications)).toEqual({ discord: ["webhookUrl"] });
+    expect(storedNotificationSecrets(DEFAULT_NOTIFICATION_SETTINGS)).toEqual({});
+  });
+});
+
 describe("notification channels in the list of accounts", () => {
   const view = async (webhookUrl: string, fields?: { discord?: readonly string[] }) => {
     const settings = {
@@ -373,6 +386,77 @@ describe("runLoop with the environment's webhook", () => {
     },
   );
 
+  it("never answers with a webhook saved in config.json, and keeps it through other saves (#1349)", async () => {
+    const fetch = vi.fn(
+      async (_url: string | URL | Request, _init?: RequestInit) =>
+        new Response("{}", { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const dir = mkdtempSync(join(tmpdir(), "lurkloot-discord-stored-"));
+    const configPath = join(dir, "config.json");
+    writeFileSync(configPath, JSON.stringify({ settings: discord(WEBHOOK) }), "utf8");
+    let controller: FarmingController | undefined;
+    const running = runLoop({
+      settings: settingsDocument(parseCliSettings(discord(WEBHOOK))),
+      settingsStore: createAccountsConfigStore(configPath),
+      statePath: join(dir, "state.json"),
+      storage: loopStorage(),
+      ...accountsOn(idleTransport()),
+      logger: { ...createLogger("error"), log: () => {}, error: () => {} },
+      checkCredentialAvailability: async () => ({ status: "available" }),
+      startHost: async (started) => {
+        controller = controllerOf(started);
+        return { close: async () => {} };
+      },
+    });
+    type Answer = {
+      settings: ReturnType<typeof toEngineSettings>;
+      storedNotificationSecrets?: Record<string, string[]>;
+    };
+    const send = async (message: Parameters<FarmingController["handleMessage"]>[0]) => {
+      const answer = (await controller!.handleMessage(message)) as Answer;
+      expect(JSON.stringify(answer)).not.toContain(SECRET_TOKEN);
+      return answer;
+    };
+    try {
+      await vi.waitFor(() => expect(controller).toBeDefined());
+      const first = await send({ type: "getSnapshot" });
+      expect(webhookOf(first.settings)).toBe("");
+      expect(first.storedNotificationSecrets).toEqual({ discord: ["webhookUrl"] });
+
+      // Saving another setting leaves the webhook as it is.
+      const saved = await send({
+        type: "saveSettings",
+        settingsPatch: { notifyNoDropsLeft: !first.settings.notifyNoDropsLeft },
+      });
+      expect(saved.storedNotificationSecrets).toEqual({ discord: ["webhookUrl"] });
+      await expect(
+        controller!.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
+      ).resolves.toEqual({ ok: true });
+      expect(String(fetch.mock.calls[0]?.[0])).toContain("/api/v10/webhooks/123456789012345678/");
+
+      // A new value replaces it, still unsent, and "" removes it.
+      const replaced = await send({
+        type: "saveSettings",
+        settingsPatch: { notifications: { discord: { webhookUrl: OTHER } } },
+      });
+      expect(JSON.stringify(replaced)).not.toContain("ZyX_wvu");
+      expect(replaced.storedNotificationSecrets).toEqual({ discord: ["webhookUrl"] });
+      const removed = await send({
+        type: "saveSettings",
+        settingsPatch: { notifications: { discord: { webhookUrl: "" } } },
+      });
+      expect(removed.storedNotificationSecrets).toEqual({});
+      await expect(
+        controller!.handleMessage({ type: "testNotificationChannel", channel: "discord" }),
+      ).resolves.toEqual({ ok: false, reason: "not_configured" });
+    } finally {
+      process.emit("SIGTERM");
+      await running;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("posts the test message to it and leaves it out of snapshots", async () => {
     const fetch = vi.fn(
       async (_url: string | URL | Request, _init?: RequestInit) =>
@@ -408,6 +492,7 @@ describe("runLoop with the environment's webhook", () => {
         settings: ReturnType<typeof toEngineSettings>;
       };
       expect(webhookOf(snapshot.settings)).toBe("");
+      expect(snapshot).toMatchObject({ storedNotificationSecrets: { discord: ["webhookUrl"] } });
     } finally {
       process.emit("SIGTERM");
       await running;

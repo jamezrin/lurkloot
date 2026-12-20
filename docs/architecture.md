@@ -2642,12 +2642,20 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
   It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it
   over the settings store, so loads report it, saves keep the file's value, and a patch that would
-  change or clear it is `unrepresentable` (400). Snapshot replies reset it to the default, and
-  `GET /v1/accounts` lists only the field names per channel (`notificationChannels.<id>.environmentFields`),
-  which the app passes to the popup as `hostManagedNotificationFields`.
+  change or clear it is `unrepresentable` (400). `GET /v1/accounts` lists only the field names per
+  channel (`notificationChannels.<id>.environmentFields`), which the app passes to the popup as
+  `hostManagedNotificationFields`.
+- **Control plane.** No answer of `lurkloot serve` carries a secret field, wherever it is stored
+  (#1349): `config.json`, the environment or a save from the app. The account engine's answer
+  wrapper (`accountEngine.ts`) resets every `kind: "secret"` field to its default
+  (`withoutNotificationSecrets`) and names the ones that hold a value in the snapshot's
+  `storedNotificationSecrets` (`storedNotificationSecrets`). Settings are saved as patches, so a
+  save that leaves the field out keeps it, a new value replaces it and `""` removes it. Send test
+  loads the stored setup itself and needs no value from the app.
 - **UI.** The settings registry adds `general.notifications.<id>` for each channel, guarded by
   the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: a
-  masked input per field (read-only when host-managed), validated through `parse`, saved on blur or
+  masked input per field (read-only when host-managed; a stored field the host did not send shows
+  `STORED_SECRET_MASK`, which is never saved), validated through `parse`, saved on blur or
   Enter as a patch of the changed field only, and one Send test button for the saved setup with
   the result inline (the generic copy names the channel by its `label`); the app's toast skips it.
 

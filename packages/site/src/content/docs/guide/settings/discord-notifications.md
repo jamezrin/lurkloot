@@ -31,7 +31,7 @@ Anyone who has the URL can post to that channel, so treat it like a password. If
 
 ## Add it in the app
 
-In the [desktop app](/guide/desktop/using) or the CLI's [web app](/guide/headless/app), under **Notifications** in Settings, paste the URL into **Discord webhook**. It is saved once it is a valid webhook URL; clear the field to turn Discord off.
+In the [desktop app](/guide/desktop/using) or the CLI's [web app](/guide/headless/app), under **Notifications** in Settings, paste the URL into **Discord webhook**. It is saved once it is a valid webhook URL; clear the field to turn Discord off. The app never shows the saved URL again, even one from `config.json`: the field stays masked, and you can paste a new URL over it to replace it.
 
 **Send test** posts a test message to the channel and says whether Discord accepted it. If Discord answers that the webhook no longer exists, Lurkloot stops posting to it until you change the URL or a test succeeds.
 
