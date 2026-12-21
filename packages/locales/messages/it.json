@@ -2406,7 +2406,7 @@
     "message": "Punti disattivati"
   },
   "channelPointsOffHint": {
-    "message": "Questo canale ha disattivato i punti canale, quindi guardarlo non ne fa guadagnare. Lurkloot lo controlla comunque dalla Watchlist quando è in diretta."
+    "message": "Questo canale ha disattivato i punti canale, quindi guardarlo non ne fa guadagnare. Lurkloot lo controlla comunque dalla Lista di visione quando è in diretta."
   },
   "watchlistStreakToggle": {
     "message": "Mantieni attiva la serie di visione su $1"

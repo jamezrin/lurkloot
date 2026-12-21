@@ -2406,7 +2406,7 @@
     "message": "Poin nonaktif"
   },
   "channelPointsOffHint": {
-    "message": "Kanal ini mematikan poin saluran, jadi menontonnya tidak menghasilkan poin. Lurkloot tetap memantaunya dari Watchlist saat sedang live."
+    "message": "Kanal ini mematikan poin saluran, jadi menontonnya tidak menghasilkan poin. Lurkloot tetap memantaunya dari daftar pantau saat sedang live."
   },
   "watchlistStreakToggle": {
     "message": "Pertahankan streak tonton di $1"

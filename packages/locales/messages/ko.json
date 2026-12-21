@@ -2406,7 +2406,7 @@
     "message": "채널 포인트 꺼짐"
   },
   "channelPointsOffHint": {
-    "message": "이 채널은 채널 포인트를 꺼두어서 시청해도 포인트가 쌓이지 않아요. 방송 중이면 Lurkloot이 Watchlist에서 여전히 지켜봐요."
+    "message": "이 채널은 채널 포인트를 꺼두어서 시청해도 포인트가 쌓이지 않아요. 방송 중이면 Lurkloot이 시청 목록에서 여전히 지켜봐요."
   },
   "watchlistStreakToggle": {
     "message": "$1 연속 시청 기록 유지"

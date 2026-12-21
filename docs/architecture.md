@@ -2774,7 +2774,7 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).
   Duplicate Watchlist entries are found by login (the row id), never by display name.
 - **Channel points off**: the optional adapter `fetchChannelPointsEnabled(logins)` says whether each
-  channel has channel points on. Twitch sends `WatchlistChannelPoints`, an inline
+  channel has channel points on. Twitch sends `WatchlistChannelPoints`, an anonymous inline
   `users(logins:)` query for `channel.communityPointsSettings.isEnabled`, 100 logins a request, apart
   from the `StreamInfo` read so a failure never costs a live badge; only a read where every batch
   failed rejects. Kick has none. The same job asks only for channels whose `pointsCheckedAt` is

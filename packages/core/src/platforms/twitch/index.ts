@@ -2808,7 +2808,8 @@ export class TwitchAdapter implements PlatformAdapter {
           "",
           { logins: batch },
           CHANNEL_POINTS_SETTINGS_QUERY,
-          undefined,
+          // Anonymous: public data, which a rejected session must not hide.
+          "omit",
           this.emit,
           signal,
         ),

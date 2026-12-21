@@ -2406,7 +2406,7 @@
     "message": "Puanlar kapalı"
   },
   "channelPointsOffHint": {
-    "message": "Bu kanal kanal puanlarını kapatmış, bu yüzden izlemek puan kazandırmaz. Yayındayken Lurkloot yine de onu Watchlist üzerinden takip eder."
+    "message": "Bu kanal kanal puanlarını kapatmış, bu yüzden izlemek puan kazandırmaz. Yayındayken Lurkloot yine de onu İzleme listesi üzerinden takip eder."
   },
   "watchlistStreakToggle": {
     "message": "$1 için izleme serisini açık tut"

@@ -2406,7 +2406,7 @@
     "message": "Points désactivés"
   },
   "channelPointsOffHint": {
-    "message": "Cette chaîne a désactivé les points de chaîne, donc la regarder ne rapporte aucun point. Lurkloot la surveille quand même depuis la Watchlist lorsqu'elle est en direct."
+    "message": "Cette chaîne a désactivé les points de chaîne, donc la regarder ne rapporte aucun point. Lurkloot la surveille quand même depuis la liste de visionnage lorsqu'elle est en direct."
   },
   "watchlistStreakToggle": {
     "message": "Garder la série de visionnage active sur $1"

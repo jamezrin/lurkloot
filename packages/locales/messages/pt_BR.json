@@ -2406,7 +2406,7 @@
     "message": "Pontos desativados"
   },
   "channelPointsOffHint": {
-    "message": "Este canal desativou os pontos do canal, então assistir a ele não rende nenhum. O Lurkloot continua acompanhando-o pela Watchlist quando ele estiver ao vivo."
+    "message": "Este canal desativou os pontos do canal, então assistir a ele não rende nenhum. O Lurkloot continua acompanhando-o pela Lista de visualização quando ele estiver ao vivo."
   },
   "watchlistStreakToggle": {
     "message": "Manter a sequência de visualização ativa em $1"

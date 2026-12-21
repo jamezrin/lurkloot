@@ -161,6 +161,7 @@ describe("Twitch fetchChannelPointsEnabled", () => {
     const fetcher = jsonFetcher((_url, init) => {
       const { operationName, query, variables } = pointsBody(init);
       expect(operationName).toBe("WatchlistChannelPoints");
+      expect(init?.credentials).toBe("omit");
       expect(query).toContain("communityPointsSettings { isEnabled }");
       return {
         data: {

@@ -2406,7 +2406,7 @@
     "message": "Body vypnuté"
   },
   "channelPointsOffHint": {
-    "message": "Tento kanál vypnul body kanálu, takže sledováním se žádné nezískávají. Lurkloot ho i tak sleduje z Watchlist, když je živě."
+    "message": "Tento kanál vypnul body kanálu, takže sledováním se žádné nezískávají. Lurkloot ho i tak sleduje ze seznamu sledování, když je živě."
   },
   "watchlistStreakToggle": {
     "message": "Udržovat sérii sledování na kanálu $1"
