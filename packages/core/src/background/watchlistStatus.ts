@@ -29,6 +29,9 @@ import type { ControllerCalls } from "./types";
 // The job only compares stamps until a read is due, so a channel just added to
 // the Watchlist is read within a minute.
 const WATCHLIST_STATUS_JOB_PERIOD_MINUTES = 1;
+// The live answers wait for the channel points read before they are stored, so
+// one that stalls is given up.
+const WATCHLIST_POINTS_READ_TIMEOUT_MS = 20 * 1000;
 
 function watchlistLogins(settings: EngineSettings, platform: Platform): string[] {
   return [
@@ -236,7 +239,10 @@ export function createWatchlistStatus<S extends EngineSettings>(
           try {
             if (points.asked.length > 0)
               points.answers = await adapter.fetchChannelPointsEnabled(points.asked, {
-                signal: operation.signal,
+                signal: AbortSignal.any([
+                  operation.signal,
+                  AbortSignal.timeout(WATCHLIST_POINTS_READ_TIMEOUT_MS),
+                ]),
               });
           } catch (error) {
             if (operation.signal.aborted) return;

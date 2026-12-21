@@ -448,4 +448,37 @@ describe("Watchlist channel points check", () => {
     expect(env.kick.fetchChannelPointsEnabled).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
+
+  it("stores the live answers when the points check never answers", async () => {
+    const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
+      initialState: state(),
+    });
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    env.kick.fetchWatchlistStatus = vi.fn(async (): Promise<Answers> => ({ dano: live }));
+    // Settles only when its signal aborts, as a stalled fetch does.
+    env.kick.fetchChannelPointsEnabled = vi.fn(
+      (_logins, options) =>
+        new Promise<Record<string, boolean>>((_resolve, reject) => {
+          options?.signal?.addEventListener("abort", () => reject(options.signal?.reason));
+        }),
+    );
+
+    try {
+      const reading = runJob(env);
+      await vi.waitFor(() => expect(env.kick.fetchChannelPointsEnabled).toHaveBeenCalledOnce());
+      timeout.abort(new DOMException("Took too long", "TimeoutError"));
+      await reading;
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+
+    expect(env.state.watchlistStatus?.kick?.channels.dano?.status).toEqual(live);
+    expect(allDiagnostics(env)).toContainEqual(
+      expect.objectContaining({
+        level: "debug",
+        message: expect.stringContaining("Watchlist channel points read failed"),
+      }),
+    );
+  });
 });

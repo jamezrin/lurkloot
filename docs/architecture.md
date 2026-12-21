@@ -2777,7 +2777,8 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   channel has channel points on. Twitch sends `WatchlistChannelPoints`, an anonymous inline
   `users(logins:)` query for `channel.communityPointsSettings.isEnabled`, 100 logins a request, apart
   from the `StreamInfo` read so a failure never costs a live badge; only a read where every batch
-  failed rejects. Kick has none. The same job asks only for channels whose `pointsCheckedAt` is
+  failed rejects. Kick has none. The read is given up after 20 seconds, since the live answers are
+  stored after it. The same job asks only for channels whose `pointsCheckedAt` is
   missing or 6 hours old (`watchlistPointsDue`, `WATCHLIST_POINTS_CHECK_INTERVAL_MS`), stamps every
   channel it asked, answered or not, and keeps `pointsEnabled` on the entry like the picture: it
   never goes stale and an unanswered ask leaves it as it was. The popup turns `pointsEnabled: false`
