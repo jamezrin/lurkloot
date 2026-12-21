@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "Sin racha todavía"
   },
+  "watchStreaksNotPossible": {
+    "message": "No son posibles las rachas en este canal."
+  },
   "watchStreaksOff": {
     "message": "Canal sin rachas · bonificación igualmente obtenida."
   },

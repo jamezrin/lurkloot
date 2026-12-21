@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "अभी कोई स्ट्रीक नहीं"
   },
+  "watchStreaksNotPossible": {
+    "message": "इस चैनल पर स्ट्रीक संभव नहीं है।"
+  },
   "watchStreaksOff": {
     "message": "चैनल पर स्ट्रीक बंद · बोनस फिर भी मिलता है।"
   },

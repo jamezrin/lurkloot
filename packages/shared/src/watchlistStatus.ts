@@ -13,6 +13,12 @@ export const WATCHLIST_STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 // badge.
 export const WATCHLIST_POINTS_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
+/** Whether the Watchlist's last check found the channel with channel points
+ * off. A channel never checked, or not on the Watchlist, counts as on. */
+export function channelPointsOff(poll: WatchlistStatusPoll | undefined, login: string): boolean {
+  return poll?.channels[login.toLowerCase()]?.pointsEnabled === false;
+}
+
 // Whether the entry's channel points setting should be asked about again: it
 // never has been, or the last ask is older than the interval.
 export function watchlistPointsDue(

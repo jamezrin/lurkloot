@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "Nessuna serie ancora"
   },
+  "watchStreaksNotPossible": {
+    "message": "Serie di visione non possibili su questo canale."
+  },
   "watchStreaksOff": {
     "message": "Canale senza serie · bonus comunque ottenuto."
   },

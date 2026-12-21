@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "Belum ada streak"
   },
+  "watchStreaksNotPossible": {
+    "message": "Streak tonton tidak mungkin di channel ini."
+  },
   "watchStreaksOff": {
     "message": "Channel mematikan streak · bonus tetap didapat."
   },

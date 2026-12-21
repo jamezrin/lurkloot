@@ -280,11 +280,13 @@ function StreakRow({
         avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
         title={name}
         subtitle={
-          count > 0 ? (
+          // No channel points, so no streak bonus to keep: the lane skips it.
+          pointsOff ? (
+            <span data-watch-streaks-not-possible>{t("watchStreaksNotPossible")}</span>
+          ) : count > 0 ? (
             t("watchStreakCount", new Intl.NumberFormat(locale.replace(/_/g, "-")).format(count))
-          ) : !pointsOff && watchStreaksOff(row, days) ? (
-            // The tracker credits days the platform never counts: say why. A
-            // channel with points off pays no bonus, and its pill says so.
+          ) : watchStreaksOff(row, days) ? (
+            // The tracker credits days the platform never counts: say why.
             <Tip label={t("watchStreaksOffHint")}>
               <span data-watch-streaks-off>{t("watchStreaksOff")}</span>
             </Tip>
@@ -297,8 +299,7 @@ function StreakRow({
             <BlockedChannelPill />
           ) : (
             <span className="flex shrink-0 items-center gap-1.5">
-              {pointsOff ? <ChannelPointsOffPill /> : null}
-              <WatchStreakStatus status={status} />
+              {pointsOff ? <ChannelPointsOffPill /> : <WatchStreakStatus status={status} />}
               <WatchStreakToggle
                 name={name}
                 enabled={kept}

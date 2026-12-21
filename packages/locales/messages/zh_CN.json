@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "暂无连续记录"
   },
+  "watchStreaksNotPossible": {
+    "message": "此频道无法记录观看连续记录。"
+  },
   "watchStreaksOff": {
     "message": "频道已关闭连续记录 · 仍可获得奖励。"
   },

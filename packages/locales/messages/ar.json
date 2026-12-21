@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "لا توجد سلسلة بعد"
   },
+  "watchStreaksNotPossible": {
+    "message": "لا يمكن تتبع السلاسل في هذه القناة."
+  },
   "watchStreaksOff": {
     "message": "القناة أوقفت السلاسل · المكافأة ما زالت تُكتسب."
   },

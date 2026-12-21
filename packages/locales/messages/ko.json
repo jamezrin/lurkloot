@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "연속 기록 없음"
   },
+  "watchStreaksNotPossible": {
+    "message": "이 채널에서는 연속 시청 기록을 만들 수 없습니다."
+  },
   "watchStreaksOff": {
     "message": "연속 기록 꺼짐 · 보너스는 계속 획득."
   },

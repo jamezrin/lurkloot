@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "Sem sequência ainda"
   },
+  "watchStreaksNotPossible": {
+    "message": "Sequências de visualização não são possíveis neste canal."
+  },
   "watchStreaksOff": {
     "message": "Canal sem sequências · bônus ainda obtido."
   },

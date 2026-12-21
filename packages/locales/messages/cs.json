@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "Zatím bez série"
   },
+  "watchStreaksNotPossible": {
+    "message": "Série sledování na tomto kanálu nejsou možné."
+  },
   "watchStreaksOff": {
     "message": "Kanál má série vypnuté · bonus se stále získá."
   },

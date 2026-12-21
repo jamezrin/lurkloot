@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "Серии пока нет"
   },
+  "watchStreaksNotPossible": {
+    "message": "Серии просмотра на этом канале невозможны."
+  },
   "watchStreaksOff": {
     "message": "Серии отключены · бонус всё равно начисляется."
   },

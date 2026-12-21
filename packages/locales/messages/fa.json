@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "هنوز تداومی نیست"
   },
+  "watchStreaksNotPossible": {
+    "message": "در این کانال امکان ثبت تداوم وجود ندارد."
+  },
   "watchStreaksOff": {
     "message": "کانال تداوم ندارد · پاداش همچنان دریافت می‌شود."
   },

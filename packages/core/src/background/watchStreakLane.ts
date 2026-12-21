@@ -9,6 +9,7 @@ import {
 } from "@lurkloot/shared/models";
 import { errorMessage } from "@lurkloot/shared/errors";
 import type { EventEmitter } from "@lurkloot/shared/events";
+import { channelPointsOff } from "@lurkloot/shared/watchlistStatus";
 import {
   keepsWatchStreak,
   WATCH_STREAK_LIST_MAX_AGE_MS,
@@ -504,6 +505,8 @@ export function createWatchStreakLane<S extends EngineSettings>(
       && !olderThan(list.fetchedAt, WATCH_STREAK_LIST_MAX_AGE_MS, now)
       && !farmingPaused(settings, state, platform, now)
         ? dueWatchStreaks(list, choice, watchStreakStateFor(state, platform).attempts, now)
+            // A channel with channel points off pays no streak bonus.
+            .filter(({ login }) => !channelPointsOff(state.watchlistStatus?.[platform], login))
         : [];
     const watchedInTab = tab?.channel?.username.toLowerCase();
     const picked = due

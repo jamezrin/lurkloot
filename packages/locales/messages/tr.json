@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "Henüz seri yok"
   },
+  "watchStreaksNotPossible": {
+    "message": "Bu kanalda izleme serisi mümkün değil."
+  },
   "watchStreaksOff": {
     "message": "Kanalda seriler kapalı · bonus yine kazanılır."
   },

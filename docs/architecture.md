@@ -2784,7 +2784,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   channel it asked, answered or not, and keeps `pointsEnabled` on the entry like the picture: it
   never goes stale and an unanswered ask leaves it as it was. The popup turns `pointsEnabled: false`
   into a **Points off** pill on the Watchlist row (`streamerItemFromFallback`) and on the channel's
-  Streaks row (`withWatchlistPictures`). Display only: farming still watches the channel.
+  Streaks row (`withWatchlistPictures`), where it replaces the row's status and its text says no
+  streak can be kept there. The watch streak lane sends nothing for such a channel
+  (`channelPointsOff` in `keepStreaks`), since it pays no streak bonus. The Watchlist still watches
+  it when it is live.
 
 ## Chat Presence
 

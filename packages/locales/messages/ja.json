@@ -2441,6 +2441,9 @@
   "watchStreakNew": {
     "message": "ストリークなし"
   },
+  "watchStreaksNotPossible": {
+    "message": "このチャンネルではストリークは不可能です。"
+  },
   "watchStreaksOff": {
     "message": "ストリーク オフ · ボーナスは獲得。"
   },

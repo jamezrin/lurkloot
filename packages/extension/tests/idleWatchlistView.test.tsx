@@ -237,6 +237,15 @@ describe("watchlist watch-streak controls (#897)", () => {
       container.querySelector('[data-watch-streak-row="alpha"] [data-channel-points-off]'),
     ).not.toBeNull();
     expect(container.querySelector("[data-watch-streaks-off]")).toBeNull();
+    // Nothing is kept there, so the row says so instead of a status.
+    const alpha = container.querySelector('[data-watch-streak-row="alpha"]')!;
+    expect(alpha.querySelector("[data-watch-streaks-not-possible]")?.textContent).toBe(
+      "watchStreaksNotPossible",
+    );
+    expect(alpha.querySelector("[data-watch-streak-status]")).toBeNull();
+    expect(
+      container.querySelector('[data-watch-streak-row="beta"] [data-watch-streak-status]'),
+    ).not.toBeNull();
   });
 
   it("offers a labelled switch per row on the Channels tab", () => {
