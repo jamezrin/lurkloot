@@ -3675,6 +3675,8 @@ After publication, `verify-sync` merges the two branch tips locally and runs `pn
 without the synchronization App token. A fresh, production-approved runner reconstructs
 the merge using the workflow commit's tooling. It compares both tips and the Git tree ID
 with the verified values before pushing. A no-op sync also checks both branch tips.
+If `develop` already contains `main`, `verify-sync` records the tips and returns without merging or
+running `pnpm verify`, so a successful job there does not mean the tree was verified.
 Merge timestamps may differ. The push runner
 never installs dependencies or runs scripts from the merged tree. See
 [release recovery](../RELEASING.md#recovery) if either branch advances.

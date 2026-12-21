@@ -547,7 +547,9 @@ version in a trailing comment. Renovate updates the pins.
 - Existing stable tag at another SHA: stop and prepare a new version. Never move it.
 - Sync failure: publication is complete. If verification failed or a branch moved,
   rerun `verify-sync` and its dependent `sync` job. If only authentication failed and
-  the branches are unchanged, rerun `sync` alone. The push requires production approval.
+  the branches are unchanged, rerun `sync` alone. If the push reached `develop` but the job stopped
+  before finishing, rerun both jobs: `sync` alone rejects the moved branch, while a fresh
+  `verify-sync` records that `develop` already contains `main`. The push requires production approval.
 - Sync conflict: merge `main` into `develop` locally, run `pnpm verify`, and push with the dedicated
   App credential; alternatively use a one-off reviewed synchronization PR. Do not disable branch
   protection.
