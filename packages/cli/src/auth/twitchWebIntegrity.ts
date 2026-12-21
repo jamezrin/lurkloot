@@ -235,6 +235,9 @@ const REQUEST_TIMEOUT_MS = 15_000;
 // 30 minutes rather than hitting Twitch's anti-bot endpoints on every call.
 const FAILURE_BACKOFF_MS = 60_000;
 const MAX_FAILURE_BACKOFF_MS = 30 * 60_000;
+// After this many failed mints in a row, the warning names the sign-in that
+// needs no integrity token. Once per run of failures: a success starts over.
+const FAILED_MINTS_BEFORE_SIGN_IN_HINT = 3;
 
 export interface TwitchWebIntegrityOptions {
   authToken: string;
@@ -324,6 +327,15 @@ export class TwitchWebIntegrityManager {
                 this.now()
                 + Math.min(FAILURE_BACKOFF_MS * 2 ** this.failures, MAX_FAILURE_BACKOFF_MS);
               this.failures++;
+              if (this.failures === FAILED_MINTS_BEFORE_SIGN_IN_HINT) {
+                onWarning?.(
+                  `Could not get a Twitch integrity token ${this.failures} times in a row, so `
+                    + 'requests that need one will keep failing with "failed integrity check". '
+                    + "Sign in to Twitch with your browser instead, with `lurkloot auth twitch "
+                    + "browser-login` or on the app's Accounts page: that sign-in needs no "
+                    + "integrity token.",
+                );
+              }
             }
             throw error;
           },
