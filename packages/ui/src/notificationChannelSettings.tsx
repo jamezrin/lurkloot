@@ -35,10 +35,22 @@ type TestState =
 
 type Values = Record<string, string>;
 
-function valuesOf<C>(spec: NotificationChannelSpec<C>, config: C): Values {
+// What a stored field the host does not send shows (#1349): masked by the
+// password input like any value, and never saved. It is no value a channel
+// accepts, so it cannot be mistaken for one.
+export const STORED_SECRET_MASK = "\u2022".repeat(16);
+
+function valuesOf<C>(
+  spec: NotificationChannelSpec<C>,
+  config: C,
+  storedFields: readonly string[],
+): Values {
   const record = config as unknown as Record<string, unknown>;
   return Object.fromEntries(
-    spec.fields.map((field) => [field.key, String(record[field.key] ?? "")]),
+    spec.fields.map((field) => {
+      const value = String(record[field.key] ?? "");
+      return [field.key, !value && storedFields.includes(field.key) ? STORED_SECRET_MASK : value];
+    }),
   );
 }
 
@@ -48,22 +60,28 @@ function valuesOf<C>(spec: NotificationChannelSpec<C>, config: C): Values {
 // credentials, so they are masked, and a value is saved only once the
 // channel's own parse accepts it (empty turns the channel off). A field the
 // host sets from its environment is read-only, and its value never reaches
-// the UI. The test always sends the saved setup, never an unsaved draft.
+// the UI. A host that keeps its stored secrets to itself names them in
+// `storedFields` instead of sending them: such a field shows a mask, which is
+// never saved, so saving another setting keeps it, typing a new value replaces
+// it and clearing the field removes it. The test always sends the saved setup,
+// never an unsaved draft.
 export function NotificationChannelSettings<C>({
   spec,
   config,
   managedFields,
+  storedFields = [],
   onChange,
 }: {
   spec: NotificationChannelSpec<C>;
   config: C;
   managedFields: readonly string[];
+  storedFields?: readonly string[];
   // Only the field that changed, in the channel's canonical form.
   onChange(patch: Partial<C>): void | Promise<void>;
 }) {
   const t = useT();
   const { adapter } = usePopupRuntime();
-  const saved = valuesOf(spec, config);
+  const saved = valuesOf(spec, config, storedFields);
   const savedKey = JSON.stringify(saved);
   const [drafts, setDrafts] = useState<Values>(saved);
   const [invalid, setInvalid] = useState<readonly string[]>([]);
@@ -89,7 +107,12 @@ export function NotificationChannelSettings<C>({
     const next = JSON.parse(savedKey) as Values;
     // A setup changed from elsewhere, as by a reset: the last test's answer is
     // about the old one. A commit here has already dropped it.
-    if (Object.keys(next).some((key) => next[key] !== committed.current[key])) {
+    // The mask after a commit of a new value is the host acknowledging it.
+    const changed = (key: string) =>
+      next[key] === STORED_SECRET_MASK
+        ? !committed.current[key]
+        : next[key] !== committed.current[key];
+    if (Object.keys(next).some(changed)) {
       testRun.current += 1;
       setTest({ kind: "idle" });
     }
@@ -103,6 +126,12 @@ export function NotificationChannelSettings<C>({
   const managed = (field: NotificationChannelField) => managedFields.includes(field.key);
 
   const commit = (field: NotificationChannelField, value: string) => {
+    // Unchanged, the stored mask among them: nothing to save.
+    if (value === committed.current[field.key]) {
+      setInvalid((keys) => keys.filter((key) => key !== field.key));
+      setDrafts((current) => ({ ...current, [field.key]: value }));
+      return;
+    }
     // Parsed on its own, against the defaults, so one field's value is judged
     // without the others.
     const parsed = spec.parse({ ...spec.defaults, [field.key]: value });
@@ -160,8 +189,11 @@ export function NotificationChannelSettings<C>({
       : t(FAILURE_KEYS[reason], spec.label);
 
   const editable = spec.fields.filter((field) => !managed(field));
-  const configured = managedFields.length > 0 || spec.isConfigured(config);
-  const unsaved = editable.some((field) => drafts[field.key] !== saved[field.key]);
+  const configured =
+    managedFields.length > 0 || storedFields.length > 0 || spec.isConfigured(config);
+  // Against what was last committed, not the saved setup: a stored field the
+  // host does not send shows the same mask before and after a new value.
+  const unsaved = editable.some((field) => drafts[field.key] !== committed.current[field.key]);
   const canTest =
     configured && !unsaved && !saving && invalid.length === 0 && test.kind !== "sending";
   const firstInvalid = spec.fields.find((field) => invalid.includes(field.key));

@@ -9,7 +9,10 @@ import {
 } from "@lurkloot/shared/notificationChannels";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import type { PopupAdapter } from "../../ui/src/types";
-import { NotificationChannelSettings } from "../../ui/src/notificationChannelSettings";
+import {
+  NotificationChannelSettings,
+  STORED_SECRET_MASK,
+} from "../../ui/src/notificationChannelSettings";
 import en from "../../locales/messages/en.json";
 
 const messages = en as Record<string, { message: string }>;
@@ -31,7 +34,7 @@ afterEach(() => {
 
 function mount<C>(
   spec: NotificationChannelSpec<C>,
-  props: { config: C; managedFields?: readonly string[] },
+  props: { config: C; managedFields?: readonly string[]; storedFields?: readonly string[] },
   answer: () => Promise<NotificationTestResult> = async () => ({ ok: true }),
 ) {
   document.body.innerHTML = "<div id=app></div>";
@@ -40,7 +43,7 @@ function mount<C>(
   const send = vi.fn(async (_message: RuntimeMessage) => answer());
   const adapter = { send } as unknown as PopupAdapter;
   const container = document.getElementById("app")!;
-  const render = (config: C) =>
+  const render = (config: C, storedFields = props.storedFields ?? []) =>
     root!.render(
       <PopupRuntimeContext.Provider value={{ adapter, preview: false }}>
         <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
@@ -48,6 +51,7 @@ function mount<C>(
             spec={spec}
             config={config}
             managedFields={props.managedFields ?? []}
+            storedFields={storedFields}
             onChange={onChange}
           />
         </I18nContext.Provider>
@@ -68,7 +72,8 @@ function mount<C>(
     status,
     onChange,
     send,
-    rerender: (config: C) => act(() => render(config)),
+    rerender: (config: C, storedFields?: readonly string[]) =>
+      act(() => render(config, storedFields)),
   };
 }
 
@@ -291,6 +296,53 @@ describe("Discord channel settings", () => {
     });
     await click(button);
     expect(status()).toBe("Discord did not accept the test message.");
+  });
+
+  describe("stored by a host that does not send it (#1349)", () => {
+    const mountStored = () => {
+      const mounted = mount(discord, { config: { webhookUrl: "" }, storedFields: ["webhookUrl"] });
+      return { ...mounted, input: mounted.field("webhookUrl") };
+    };
+
+    it("shows a mask that is never saved, and can be tested", async () => {
+      const { input, button, onChange, send } = mountStored();
+      expect(input.type).toBe("password");
+      expect(input.value).toBe(STORED_SECRET_MASK);
+      blur(input);
+      pressEnter(input, STORED_SECRET_MASK);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+      expect(button.disabled).toBe(false);
+      await click(button);
+      expect(send).toHaveBeenCalledWith({ type: "testNotificationChannel", channel: "discord" });
+    });
+
+    it("replaces it with a new value, and removes it when emptied", async () => {
+      const { input, button, onChange, rerender } = mountStored();
+      type(input, WEBHOOK);
+      expect(onChange).toHaveBeenLastCalledWith({ webhookUrl: WEBHOOK });
+      // The host acknowledges the save with the mask again.
+      rerender({ webhookUrl: "" }, ["webhookUrl"]);
+      await act(async () => {});
+      expect(button.disabled).toBe(false);
+      type(input, "");
+      expect(onChange).toHaveBeenLastCalledWith({ webhookUrl: "" });
+      expect(onChange).toHaveBeenCalledTimes(2);
+    });
+
+    it("refuses an edit of the mask", () => {
+      const { input, onChange } = mountStored();
+      type(input, `${STORED_SECRET_MASK}x`);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+    });
+
+    it("is off once the host no longer stores it", () => {
+      const { input, button, rerender } = mountStored();
+      rerender({ webhookUrl: "" }, []);
+      expect(input.value).toBe("");
+      expect(button.disabled).toBe(true);
+    });
   });
 
   it("is read-only when the host sets it, and can still be tested", async () => {

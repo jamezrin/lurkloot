@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emote'ler"
   },
+  "rewardKindItemOne": {
+    "message": "Oyun içi eşya"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Rozet"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Ödül türüne göre sırala"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Hesap bağlantısı gerektiren kampanyaları farmla, atla veya en son farmla. Platform kuralları ödül almadan önce yine de bağlantı isteyebilir."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Bitmek üzere olan kampanyaları günlük ödüllerden önce çalıştır"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Günde bir kez kazanılan ödül, bugünkü zaman penceresi açıkken öncelikli olarak işlenir. Bu seçenek açıkken, beklemek kampanyadaki bir ödülü tamamlamak için çok az zaman bırakacaksa, bitmek üzere olan kampanya bu ödülden önce gelir."
   },
   "unlinkedModeInclude": {
     "message": "Dahil"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "Neden bu sıra"
   },
+  "campaignFactRewardType": {
+    "message": "Ödül türü"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Ödül türleri"
+  },
   "campaignMoreChannels": {
     "message": "+$1 daha"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "Alttakilerden daha az kanal"
   },
-  "rankReasonRewardOrder": {
-    "message": "Ödül türü: $1"
+  "rankReasonRewardType": {
+    "message": "Ödül türü öncelikli"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Bugünün ödülü hâlâ kazanılabilir"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Bugünün günlük ödüllerini beklemek çok az zaman bırakır"
   },
   "queueEditFavourites": {
     "message": "Düzenle"

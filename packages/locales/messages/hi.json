@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "इमोट"
   },
+  "rewardKindItemOne": {
+    "message": "इन-गेम आइटम"
+  },
+  "rewardKindBadgeOne": {
+    "message": "बैज"
+  },
+  "rewardKindEmoteOne": {
+    "message": "इमोट"
+  },
   "rewardKindOrderTitle": {
     "message": "पुरस्कार प्रकार के अनुसार क्रम"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "जिन कैंपेन के लिए आपको गेम खाता लिंक करना होता है, उन्हें फ़ार्म करें, छोड़ें या सबसे आख़िर में फ़ार्म करें। पुरस्कार का दावा करने से पहले प्लेटफ़ॉर्म की शर्तों के तहत लिंक करना अब भी ज़रूरी हो सकता है।"
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "खत्म होने वाले कैंपेन को रोज़ाना इनाम से पहले रखें"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "रोज़ एक बार मिलने वाला इनाम, आज की विंडो खुली रहने तक पहले आता है। यह चालू होने पर, खत्म होने वाला कैंपेन उससे आगे रखा जाता है, अगर इंतज़ार करने पर उसके किसी इनाम को पूरा करने का समय बहुत कम बचे।"
   },
   "unlinkedModeInclude": {
     "message": "शामिल"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "यह रैंक क्यों"
   },
+  "campaignFactRewardType": {
+    "message": "इनाम का प्रकार"
+  },
+  "campaignFactRewardTypes": {
+    "message": "इनाम के प्रकार"
+  },
   "campaignMoreChannels": {
     "message": "+$1 और"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "नीचे वालों से कम चैनल"
   },
-  "rankReasonRewardOrder": {
-    "message": "पुरस्कार प्रकार: $1"
+  "rankReasonRewardType": {
+    "message": "इनाम के प्रकार को प्राथमिकता दी गई"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "आज का इनाम अभी भी मिल सकता है"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "आज के दैनिक इनाम का इंतज़ार करने से बहुत कम समय बचेगा"
   },
   "queueEditFavourites": {
     "message": "बदलें"

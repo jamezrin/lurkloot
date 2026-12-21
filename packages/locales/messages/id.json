@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emote"
   },
+  "rewardKindItemOne": {
+    "message": "Item dalam game"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Lencana"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Urutkan menurut jenis hadiah"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Farm, lewati, atau farm terakhir kampanye yang perlu kamu tautkan akun game-nya. Persyaratan platform tetap bisa mewajibkan penautan sebelum hadiah dapat diklaim."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Utamakan kampanye yang akan berakhir sebelum hadiah harian"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Hadiah yang didapat sekali sehari didahulukan selama jendela hari ini masih terbuka. Saat opsi ini aktif, kampanye yang akan berakhir didahulukan jika menunggu akan menyisakan terlalu sedikit waktu untuk menyelesaikan salah satu hadiahnya."
   },
   "unlinkedModeInclude": {
     "message": "Sertakan"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "Mengapa peringkat ini"
   },
+  "campaignFactRewardType": {
+    "message": "Jenis hadiah"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Jenis hadiah"
+  },
   "campaignMoreChannels": {
     "message": "+$1 lagi"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "Lebih sedikit saluran dari yang di bawah"
   },
-  "rankReasonRewardOrder": {
-    "message": "Jenis hadiah: $1"
+  "rankReasonRewardType": {
+    "message": "Jenis hadiah diprioritaskan"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Hadiah hari ini masih bisa didapatkan"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Menunggu hadiah harian hari ini akan menyisakan terlalu sedikit waktu"
   },
   "queueEditFavourites": {
     "message": "Ubah"

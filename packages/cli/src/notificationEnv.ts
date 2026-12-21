@@ -110,25 +110,6 @@ export function withNotificationEnv<S extends { notifications: NotificationSetti
   return { ...settings, notifications: withFields(settings.notifications, values, (v) => v.value) };
 }
 
-// Settings with the environment's fields reset to their channel's defaults,
-// for whatever leaves the process (the control plane's answers): the session
-// view says which fields the environment sets instead.
-export function withoutNotificationEnv<S extends { notifications: NotificationSettings }>(
-  settings: S,
-  values: readonly NotificationEnvValue[],
-): S {
-  if (values.length === 0) return settings;
-  return {
-    ...settings,
-    notifications: withFields(
-      settings.notifications,
-      values,
-      (v) =>
-        (NOTIFICATION_CHANNELS[v.channel].defaults as unknown as Record<string, unknown>)[v.field],
-    ),
-  };
-}
-
 // A patch that leaves the environment's fields as the config file has them.
 function withoutFields(
   patch: SettingsPatch,

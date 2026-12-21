@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "表情"
   },
+  "rewardKindItemOne": {
+    "message": "游戏内物品"
+  },
+  "rewardKindBadgeOne": {
+    "message": "徽章"
+  },
+  "rewardKindEmoteOne": {
+    "message": "表情"
+  },
   "rewardKindOrderTitle": {
     "message": "按奖励类型排序"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "选择挂机、跳过或最后挂机需要关联游戏账号的活动。平台要求仍可能需要先关联账号才能领取奖励。"
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "将即将结束的活动优先于每日奖励"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "每天只能获得一次的奖励会在当天时间窗口开放期间优先处理。开启此选项后，如果等待会导致剩余时间不足以完成某个奖励，即将结束的活动将优先于每日奖励进行。"
   },
   "unlinkedModeInclude": {
     "message": "包含"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "为何排在这里"
   },
+  "campaignFactRewardType": {
+    "message": "奖励类型"
+  },
+  "campaignFactRewardTypes": {
+    "message": "奖励类型"
+  },
   "campaignMoreChannels": {
     "message": "另有 $1 个"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "频道比下方的更少"
   },
-  "rankReasonRewardOrder": {
-    "message": "奖励类型：$1"
+  "rankReasonRewardType": {
+    "message": "奖励类型优先"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "今天的奖励仍可获得"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "等待今天的每日奖励会留下太少时间"
   },
   "queueEditFavourites": {
     "message": "编辑"

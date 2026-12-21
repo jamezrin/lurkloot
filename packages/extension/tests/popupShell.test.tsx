@@ -118,6 +118,44 @@ describe("popup workspace shell", () => {
     expect(panelText(container)).toContain("Drops");
   });
 
+  it("refreshes the rank reason when a daily window opens without reordering the queue", async () => {
+    const adapter = createDemoPopupAdapter();
+    const snapshot = await adapter.send<RuntimeSnapshot>({ type: "getSnapshot" });
+    snapshot.settings.platform.twitch.campaignPins = [];
+    const first = snapshot.state.campaigns.twitch.find(({ id }) => id === "tw-marathon")!;
+    const opens = Date.now() + 60_000;
+    const later = { ...first, id: "later", endsAt: new Date(opens + 48 * 3_600_000).toISOString() };
+    first.rewards = [
+      ...first.rewards,
+      {
+        id: "daily",
+        name: "Daily",
+        requiredMinutes: 10,
+        watchedMinutes: 0,
+        status: "locked",
+        repeat: { grantCount: 1, times: 3 },
+        availableFrom: new Date(opens).toISOString(),
+      },
+    ];
+    snapshot.state.campaigns.twitch = [first, later];
+    const container = await mountPopup({
+      ...adapter,
+      async send<T>(message: RuntimeMessage): Promise<T> {
+        return message.type === "getSnapshot" ? (snapshot as T) : adapter.send<T>(message);
+      },
+    });
+    const card = () => container.querySelector('[data-campaign-id="tw-marathon"]')?.textContent;
+    expect(card()).toContain("Ends sooner than those below");
+    go(container, "games");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(opens);
+    try {
+      go(container, "queue");
+    } finally {
+      clock.mockRestore();
+    }
+    expect(card()).toContain("Today's reward can still be earned");
+  });
+
   it("keeps the status strip above every destination", async () => {
     const container = await mountPopup();
     const statusText = () => container.querySelector("[data-automation-state]")?.textContent ?? "";

@@ -1914,7 +1914,22 @@ acts on. Four tiers, in order:
    filter farms that the engine would work toward now (`isRewardAvailableToEarn`
    and not `insufficient_time`). In tier 2 it only breaks ties within one
    favourite game, and campaigns of different platforms are never compared by
-   it. The popup's "why this rank" line names that kind.
+   it. An opened card lists every kind among the campaign's rewards in that
+   order (`campaignRewardKinds`, which can start with a kind it has no reward
+   left to earn of) and marks `rewardOrderKind` there. Its "why this rank" line
+   comes from the ranking itself: `rankRules` takes a list in `rankCampaigns`'
+   order and names, for each campaign, the rule that placed it (`RankRule`).
+   Both compare the same `RankKey`s with `compareRankKeys`, so the line cannot
+   drift from the order. A pinned or favourite campaign gets its tier. Any
+   other gets the most significant comparison that sets it above a campaign
+   below it in its tier, which is the one with the last campaign of the tier,
+   since the list is sorted by those comparisons in turn: a lift by
+   `endingBeforeDailyRewards` (below), the open once-a-day window, the reward type, then the strategy's channel count or end date. The
+   last of a tier, or one only its name sets apart, gets the strategy's own
+   rule. The popup asks for the Queue's campaigns only (`queueRankRules`), so a
+   card is compared with the cards below it, and the view carries `rankRule`.
+   The popup caches views by campaign order and rule as well as snapshot inputs,
+   since a repeat window can change the reason without changing the order.
 4. With a platform's `unlinkedCampaigns` set to `"last"`, its unlinked campaigns
    (`isCampaignUnlinked`) that tiers 1 and 2 did not place, by the same
    strategy. The tier is assigned after the pin and favourite checks, so a pin
@@ -1935,6 +1950,25 @@ available to earn, and the campaign falls back to its strategy position until
 then. Pin order is never changed. `rankCampaigns` takes `now`, so the order is
 a function of time; `ranking.test.ts` and `twitchRewardCampaigns.test.ts`
 cover the climb, the fall back after a grant, the filter, and the tiers.
+
+With Twitch's `endingBeforeDailyRewards` on (off by default), a campaign about
+to end can go ahead of those windows (`liftedBeforeDailyRewards`). Per group, a
+tier or in tier 2 one favourite game, it sums the watch time the other
+campaigns' open windows still need today (the longest open repeat reward of
+each). A campaign goes first when some reward it farms is `feasible` now but
+`insufficient_time` after that wait, judged with `deadlineSafetyMarginMinutes`.
+A reward behind prerequisites counts with the whole chain (`minutesToEarn`): the
+longest chain of unmet prerequisites, then its own time, as
+`orderRewardsByRequirement` times them. Prerequisites count whatever the reward
+filter, since `rewardsInFarmingScope` farms every reward a farmed one waits on;
+each step must meet its own deadline after its prerequisites, both when checking
+whether the chain is possible now and whether it can wait. The safety margin
+applies to each deadline without adding watch time to the chain. Only
+campaigns `evaluateCampaignFarming` would farm count or move, so the popup,
+which ranks Skipped campaigns too, keeps the scheduler's order. Being lifted is
+its own comparison, `ending_before_daily`, just before the open window, so the
+card's reason names it. It is a check per campaign, not a schedule, so two
+lifted campaigns still order by kind and strategy.
 
 Eligibility is always decided before ranking (`evaluateCampaignFarming`), so a
 pin can never rescue a campaign an exclusion, a block or a class filter refused.
@@ -2642,12 +2676,20 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   `LURKLOOT_DISCORD_WEBHOOK_URL`) can be set from the environment (`packages/cli/src/notificationEnv.ts`).
   It is validated at startup and wins over `config.json`: `withNotificationEnvOverride` lays it
   over the settings store, so loads report it, saves keep the file's value, and a patch that would
-  change or clear it is `unrepresentable` (400). Snapshot replies reset it to the default, and
-  `GET /v1/accounts` lists only the field names per channel (`notificationChannels.<id>.environmentFields`),
-  which the app passes to the popup as `hostManagedNotificationFields`.
+  change or clear it is `unrepresentable` (400). `GET /v1/accounts` lists only the field names per
+  channel (`notificationChannels.<id>.environmentFields`), which the app passes to the popup as
+  `hostManagedNotificationFields`.
+- **Control plane.** No answer of `lurkloot serve` carries a secret field, wherever it is stored
+  (#1349): `config.json`, the environment or a save from the app. The account engine's answer
+  wrapper (`accountEngine.ts`) resets every `kind: "secret"` field to its default
+  (`withoutNotificationSecrets`) and names the ones that hold a value in the snapshot's
+  `storedNotificationSecrets` (`storedNotificationSecrets`). Settings are saved as patches, so a
+  save that leaves the field out keeps it, a new value replaces it and `""` removes it. Send test
+  loads the stored setup itself and needs no value from the app.
 - **UI.** The settings registry adds `general.notifications.<id>` for each channel, guarded by
   the `notificationChannels` capability. `NotificationChannelSettings` draws it from the spec: a
-  masked input per field (read-only when host-managed), validated through `parse`, saved on blur or
+  masked input per field (read-only when host-managed; a stored field the host did not send shows
+  `STORED_SECRET_MASK`, which is never saved), validated through `parse`, saved on blur or
   Enter as a patch of the changed field only, and one Send test button for the saved setup with
   the result inline (the generic copy names the channel by its `label`); the app's toast skips it.
 

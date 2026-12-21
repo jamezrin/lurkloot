@@ -211,6 +211,10 @@ export function defaultConfigJsonc(): string {
       // Lurkloot treats their subscription as made, like the popup's
       // "Mark as subscribed".
       "subscribedRewardMarks": ${json(twitch.subscribedRewardMarks ?? [])},
+      // A once-a-day reward whose window is open today goes ahead of other
+      // campaigns. When true, a campaign about to end goes first instead if
+      // waiting out today's window would leave it no time to finish a reward.
+      "endingBeforeDailyRewards": ${json(twitch.endingBeforeDailyRewards)},
       // Join each watched channel's chat while farming. It never sends a
       // message. If Twitch rejects the chat login, it logs once and stops.
       "alwaysEnterChat": ${json(twitch.alwaysEnterChat ?? false)},

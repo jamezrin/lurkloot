@@ -78,7 +78,10 @@ interface Anchor {
 
 const TWITCH_PRIME = ".top-nav__prime";
 const TWITCH_MENU = ".top-nav__menu";
-const KICK_NAV = 'nav[class*="navbar-height"]';
+// Kick's bar was a <nav> until its December 2026 redesign made both the mobile
+// and desktop bars <header>s and gave <nav> to the page links in the middle
+// (#1409). Match the bar by the layout variable on either tag.
+const KICK_NAV = 'header[class*="navbar-height"], nav[class*="navbar-height"]';
 const NAV_SELECTORS: Record<Platform, string> = {
   twitch: [TWITCH_MENU, TWITCH_PRIME].join(","),
   kick: KICK_NAV,
@@ -103,7 +106,7 @@ const ANCHORS: Record<Platform, Anchor[]> = {
     // Kick's nav carries no semantic hooks, so this keys off the layout
     // variable and takes the bar's right-hand cluster.
     {
-      find: () => [...document.querySelectorAll(KICK_NAV)].map((nav) => nav.lastElementChild),
+      find: () => [...document.querySelectorAll(KICK_NAV)].map((bar) => bar.lastElementChild),
       place: "prepend",
     },
   ],

@@ -358,7 +358,7 @@ describe("CLI activity history", () => {
       }),
     );
     const onLoadError = vi.fn();
-    const store = track(createActivityHistory(jsonDocument(path), { onLoadError }));
+    const store = track(createActivityHistory(jsonDocument(path), { onLoadError, now: () => NOW }));
     expect((await store.load({ category: "activity" })).events).toEqual([]);
     expect(onLoadError).toHaveBeenCalledOnce();
     // It can never be read, so it must not block saving new activity.

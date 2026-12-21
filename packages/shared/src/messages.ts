@@ -9,7 +9,7 @@ import type {
   SchedulerState,
   TwitchExtensionProviderId,
 } from "./models";
-import type { NotificationChannelId } from "./notificationChannels";
+import type { NotificationChannelId, StoredNotificationSecrets } from "./notificationChannels";
 import type { SettingsPatch } from "./settings";
 import type { AccountOwnSettings } from "./settingScopes";
 
@@ -113,6 +113,10 @@ export interface RuntimeSnapshot<S extends EngineSettings = ExtensionSettings> {
   accountSettings?: Record<Platform, AccountOwnSettings>;
   // There only beside `accountSettings`.
   accountKeys?: AccountKeys;
+  // Set by a host that keeps notification secrets to itself (the CLI's control
+  // plane, #1349): `settings` has every secret field at its default, and this
+  // names the ones that hold a value. A save that leaves a field out keeps it.
+  storedNotificationSecrets?: StoredNotificationSecrets;
 }
 
 export type NotificationTestFailure =
