@@ -22,6 +22,11 @@ For a release introduction, add an optional `"description"` string alongside `ve
 show it before the changes. Use plain text, GitHub handles like `@username` and full HTTPS links.
 Omit the field for a changes-only release. Blank descriptions are ignored.
 
+Firefox Add-ons accepts at most 3,000 characters of release notes. For a longer entry, add a
+`"shortDescription"` string. It replaces the full notes there, followed by a link to the version on
+the changelog page, and appears nowhere else. `pnpm release:check` fails when the Firefox
+notes of the current version or an undated entry are over the limit.
+
 Valid change kinds are `new`, `improved`, and `fixed`. If no entry exists, preparation creates an
 empty entry. That intentionally permits build-only releases, but produces an empty release body.
 
@@ -194,8 +199,8 @@ Stable publication operates on the exact merged commit and is idempotent:
 - Chrome Web Store receives the Chrome ZIP with `DEFAULT_PUBLISH`; Google publishes it automatically
   after review approval.
 - Firefox Add-ons receives the Firefox ZIP on the listed channel, with the Firefox source ZIP, the
-  reviewer notes in `packages/extension/amo/reviewer-notes.txt`, the changelog entry as release
-  notes, and desktop Firefox as its only application. Mozilla signs and publishes it after its own
+  reviewer notes in `packages/extension/amo/reviewer-notes.txt`, the changelog entry (or its
+  `shortDescription`) as release notes, and desktop Firefox as its only application. Mozilla signs and publishes it after its own
   review (`scripts/amo.mjs`). A version that already exists is left in place and only its notes are
   refreshed (a refused refresh is a warning, not a failure), so a rerun is safe; a version number taken by an unlisted upload stops the step.
 - The production site deploys to `https://lurkloot.jamezrin.com`.

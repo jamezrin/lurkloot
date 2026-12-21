@@ -13,7 +13,7 @@ import {
   serviceAccountToken,
   waitForUpload,
 } from "../cws.mjs";
-import { AddonsClient, plainReleaseNotes, publishVersion } from "../amo.mjs";
+import { AddonsClient, addonReleaseNotes, publishVersion } from "../amo.mjs";
 import { assertReleaseAssets, releasePolicy } from "./pipeline.mjs";
 import {
   GitHubClient,
@@ -262,7 +262,7 @@ const commands = {
       sourceBytes: await readFile(values.sources),
       sourceName: basename(values.sources),
       approvalNotes: (await readFile(FIREFOX_REVIEWER_NOTES, "utf8")).trim(),
-      releaseNotes: plainReleaseNotes(releaseNotes(changelog, values.version)),
+      releaseNotes: addonReleaseNotes(changelog, values.version),
     });
     process.stdout.write(
       `firefox add-ons: ${result.action} ${values.version} (file status ${result.status})\n`,
