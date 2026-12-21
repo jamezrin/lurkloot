@@ -449,6 +449,35 @@ describe("Watchlist channel points check", () => {
     vi.useRealTimers();
   });
 
+  it("asks only about channels the settings still have once the live read is done", async () => {
+    const watched = withWatchlist(farming(DEFAULT_SETTINGS), ["kept", "removed"]);
+    const off = structuredClone(watched);
+    off.platform.kick.enabled = false;
+    const cases: Array<{ saved: ExtensionSettings; asked: string[] | undefined }> = [
+      { saved: withWatchlist(watched, ["kept"]), asked: ["kept"] },
+      { saved: off, asked: undefined },
+    ];
+    for (const { saved, asked } of cases) {
+      const env = harness(watched, { initialState: state() });
+      const read = deferred<Answers>();
+      env.kick.fetchWatchlistStatus = vi.fn(async () => read.promise);
+      env.kick.fetchChannelPointsEnabled = vi.fn(
+        async (): Promise<Record<string, boolean>> => ({}),
+      );
+
+      const reading = runJob(env);
+      await vi.waitFor(() => expect(env.kick.fetchWatchlistStatus).toHaveBeenCalledOnce());
+      await env.deps.saveSettings(saved);
+      read.resolve({ kept: live });
+      await reading;
+
+      expect(
+        vi.mocked(env.kick.fetchChannelPointsEnabled).mock.calls.map(([logins]) => logins),
+      ).toEqual(asked ? [asked] : []);
+      expect(env.state.watchlistStatus?.kick?.channels.kept?.status).toEqual(live);
+    }
+  });
+
   it("stores the live answers when the points check never answers", async () => {
     const env = harness(withWatchlist(farming(DEFAULT_SETTINGS), ["dano"]), {
       initialState: state(),

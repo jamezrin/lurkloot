@@ -233,10 +233,17 @@ export function createWatchlistStatus<S extends EngineSettings>(
         if (adapter?.fetchChannelPointsEnabled && !operation.signal.aborted) {
           const previous = state.watchlistStatus?.[platform];
           const now = Date.parse(checkedAt);
-          points.asked = logins.filter((login) =>
-            watchlistPointsDue(previous?.channels[login], now),
-          );
           try {
+            // Settings saved during the live read count: a channel removed since,
+            // or a platform turned off, is not asked about.
+            const latest = await ports.storage.loadSettings();
+            if (operation.signal.aborted) return;
+            const wanted = new Set(
+              latest.platform[platform].enabled ? watchlistLogins(latest, platform) : [],
+            );
+            points.asked = logins.filter(
+              (login) => wanted.has(login) && watchlistPointsDue(previous?.channels[login], now),
+            );
             if (points.asked.length > 0)
               points.answers = await adapter.fetchChannelPointsEnabled(points.asked, {
                 signal: AbortSignal.any([
