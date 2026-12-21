@@ -191,6 +191,67 @@ describe("in-page panel anchor", () => {
   });
 });
 
+it("sizes the panel for the popup size chosen in Settings, within the window", async () => {
+  vi.resetModules();
+  const { browser } = await import("wxt/browser");
+  const { mountInPagePanel } = await import("../src/core/inPagePanel");
+  const { document, window } = parseHTML(
+    '<html><body><nav><div class="top-nav__prime"></div></nav></body></html>',
+  );
+  Object.assign(window.Element.prototype, {
+    getClientRects: () => [{}],
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+  });
+  const view = { innerWidth: 1920, innerHeight: 1080, addEventListener: vi.fn() };
+  vi.useFakeTimers();
+  const get = vi.mocked(browser.storage.local.get);
+  try {
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("window", view);
+    vi.stubGlobal("Element", window.Element);
+    vi.stubGlobal("MutationObserver", window.MutationObserver);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    get.mockResolvedValue({
+      settings: { showInPagePanel: true },
+      schedulerState: {},
+      inPagePanelUi: { open: true },
+      "popup:appearance": { popupScale: 1.25 },
+    } as never);
+    mountInPagePanel("twitch");
+    await vi.advanceTimersByTimeAsync(300);
+    const size = () => {
+      const { width, height } = document.querySelector("iframe")!.style;
+      return [width, height];
+    };
+    expect(size()).toEqual(["900px", "750px"]);
+    const change = vi.mocked(browser.storage.onChanged.addListener).mock.calls.at(-1)![0];
+    const choose = (popupScale: number) =>
+      change({ "popup:appearance": { newValue: { popupScale } } }, "local");
+    choose(1.5);
+    expect(size()).toEqual(["1080px", "900px"]);
+    view.innerHeight = 768;
+    view.innerWidth = 1024;
+    choose(1.5);
+    expect(size()).toEqual(["992px", "704px"]);
+    view.innerHeight = 500;
+    choose(1);
+    expect(size()).toEqual(["720px", "600px"]);
+  } finally {
+    get.mockReset();
+    Reflect.deleteProperty(window.Element.prototype, "getClientRects");
+    Reflect.deleteProperty(window.Element.prototype, "getBoundingClientRect");
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  }
+});
+
 it("avoids storage rereads and layout checks but follows tab ownership and nav replacements", async () => {
   const { browser } = await import("wxt/browser");
   const { mountInPagePanel } = await import("../src/core/inPagePanel");

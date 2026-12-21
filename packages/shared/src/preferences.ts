@@ -11,6 +11,16 @@ export interface PreferenceStore {
 }
 
 export const APPEARANCE_KEY = "popup:appearance";
+/** How much larger than its own 720x600 the extension's popup is drawn. */
+export const POPUP_SCALES = [1, 1.1, 1.25, 1.5] as const;
+export type PopupScale = (typeof POPUP_SCALES)[number];
+
+/** The popup scale in a stored APPEARANCE_KEY value, or 1 without a valid one. */
+export function popupScaleOf(appearance: unknown): PopupScale {
+  const stored = (appearance as { popupScale?: unknown } | null | undefined)?.popupScale;
+  return POPUP_SCALES.find((scale) => scale === stored) ?? 1;
+}
+
 export const WATCH_STREAK_VIEW_KEY = "popup:watchStreakView";
 export const SELECTED_PLATFORM_KEY = "popup:selectedPlatform";
 // The id of the account last viewed. A host with accounts keeps it in place of
@@ -44,7 +54,12 @@ export interface UiPreferences {
   platform?: Platform;
   account?: string;
   watchStreakHistorySort?: WatchStreakHistorySort;
-  appearance?: { mode?: "light" | "dark" | "system"; light?: string; dark?: string };
+  appearance?: {
+    mode?: "light" | "dark" | "system";
+    light?: string;
+    dark?: string;
+    popupScale?: PopupScale;
+  };
   collapsedSections?: Record<string, boolean>;
   platformSwitch?: boolean;
 }

@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "항상 어둡게"
   },
+  "popupSizeTitle": {
+    "message": "팝업 크기"
+  },
+  "popupSizeDescription": {
+    "message": "팝업과 글자, 그리고 Twitch와 Kick의 패널도 크게 합니다. 크기가 커질수록 한 번에 들어가는 내용이 줄어듭니다."
+  },
   "settingsGroupAppearance": {
     "message": "모양 및 동작"
   },

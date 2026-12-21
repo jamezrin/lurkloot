@@ -30,6 +30,7 @@ import {
 } from "./settingsActions";
 import { filterSettingsTree } from "./settingsSearch";
 import { usePopupRuntime, useT } from "./context";
+import { usePopupScalable } from "./themes/appearance";
 import { ViewToolbar } from "./viewToolbar";
 import { Segmented } from "./controls";
 import { cn, Pill, scrollIntoPanel } from "./primitives";
@@ -123,6 +124,7 @@ export function SettingsView({
   const t = useT();
   const accountPlatform = viewedAccount?.platform;
   const hostCapabilities = useHostCapabilities();
+  const popupScalable = usePopupScalable();
   const hostManagedNotificationFields = usePopupRuntime().adapter.hostManagedNotificationFields;
   // A host without the capability gets no handler, so every check below
   // treats the action as absent.
@@ -170,6 +172,7 @@ export function SettingsView({
         hostCapabilities,
         ...(accountPlatform ? { accountPlatform } : {}),
         ...(platformSwitch ? { platformSwitch } : {}),
+        popupScalable,
         ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
         ...(storedNotificationSecrets ? { storedNotificationSecrets } : {}),
       }),
@@ -187,6 +190,7 @@ export function SettingsView({
       hostCapabilities,
       accountPlatform,
       platformSwitch,
+      popupScalable,
       hostManagedNotificationFields,
       storedNotificationSecrets,
     ],

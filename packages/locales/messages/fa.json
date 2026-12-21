@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "همیشه تاریک"
   },
+  "popupSizeTitle": {
+    "message": "اندازهٔ پنجره"
+  },
+  "popupSizeDescription": {
+    "message": "پنجره و متن آن و همچنین پنل در Twitch و Kick را بزرگ‌تر می‌کند. با اندازه‌های بزرگ‌تر، همزمان کمتری جا می‌شود."
+  },
   "settingsGroupAppearance": {
     "message": "ظاهر و رفتار"
   },

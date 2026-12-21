@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "始终深色"
   },
+  "popupSizeTitle": {
+    "message": "弹窗大小"
+  },
+  "popupSizeDescription": {
+    "message": "放大弹窗及其文字，以及 Twitch 和 Kick 上的面板。尺寸越大，同时显示的内容越少。"
+  },
   "settingsGroupAppearance": {
     "message": "外观和行为"
   },

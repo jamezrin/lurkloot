@@ -1,6 +1,8 @@
 import { browser } from "wxt/browser";
 import type { ExtensionSettings, Platform, SchedulerState } from "@lurkloot/shared/models";
-// A constant, not a module with behaviour: this stays a dependency-free bundle.
+// Constants and a lookup, not modules with behaviour: this stays a
+// dependency-free bundle.
+import { APPEARANCE_KEY, type PopupScale, popupScaleOf } from "@lurkloot/shared/preferences";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 
 // Stage 1 of the in-page panel: an icon button in the site's own top-right nav,
@@ -44,8 +46,9 @@ const SETTINGS_KEY = "settings";
 const STATE_KEY = "schedulerState";
 const UI_STATE_KEY = "inPagePanelUi";
 
-// The panel document renders <Popup>, whose root is h-[600px] and 720px wide
-// at most. The frame is that width when the window has room, and narrows with
+// The panel document renders <Popup>, whose root is 600px tall and 720px wide
+// at most, times the popup size chosen in Settings (popup.css). Above 100% the
+// panel stays inside the window, and the popup's root fits what it gets. The frame is that width when the window has room, and narrows with
 // a narrow window: the popup's root follows the frame, and below 560px its
 // rail folds to icons. It never goes under the popup page's 400px minimum,
 // which would bring back a horizontal scrollbar.
@@ -189,6 +192,7 @@ let anchorObserver: MutationObserver | undefined;
 let anchorSize: ResizeObserver | undefined;
 let placed = false;
 let ownTabId: number | undefined;
+let scale: PopupScale = 1;
 let enabled = false;
 
 export function mountInPagePanel(forPlatform: Platform): void {
@@ -212,7 +216,13 @@ async function start(): Promise<void> {
     if (show !== undefined && managed !== undefined) void reconcile(show && !managed);
   };
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !(SETTINGS_KEY in changes || STATE_KEY in changes)) return;
+    if (area !== "local") return;
+    if (panel && APPEARANCE_KEY in changes) {
+      scale = popupScaleOf(changes[APPEARANCE_KEY].newValue);
+      fitPanel();
+      clampIntoViewport();
+    }
+    if (!(SETTINGS_KEY in changes || STATE_KEY in changes)) return;
     if (SETTINGS_KEY in changes)
       show =
         (changes[SETTINGS_KEY].newValue as Partial<ExtensionSettings> | undefined)?.showInPagePanel
@@ -235,7 +245,7 @@ async function start(): Promise<void> {
     queueEnsureButton();
   });
   window.addEventListener("resize", () => {
-    fitPanelWidth();
+    fitPanel();
     clampIntoViewport();
     // Crossing a responsive breakpoint swaps which nav is rendered, and no
     // mutation accompanies it.
@@ -744,8 +754,9 @@ async function togglePanel(): Promise<void> {
 
 async function openPanel(): Promise<void> {
   if (panel) return;
-  const ui = await readUi();
+  const [ui, stored] = await Promise.all([readUi(), browser.storage.local.get(APPEARANCE_KEY)]);
   if (!enabled || panel) return;
+  scale = popupScaleOf(stored[APPEARANCE_KEY]);
 
   panel = document.createElement("div");
   panel.id = PANEL_ID;
@@ -810,16 +821,11 @@ async function openPanel(): Promise<void> {
   frame = document.createElement("iframe");
   frame.title = "Lurkloot";
   frame.src = browser.runtime.getURL("/inpagePanel.html");
-  frame.style.cssText = [
-    `height:${PANEL_HEIGHT}px`,
-    "border:0",
-    "display:block",
-    "color-scheme:normal",
-  ].join(";");
+  frame.style.cssText = ["border:0", "display:block", "color-scheme:normal"].join(";");
 
   panel.append(titlebar, frame);
   document.body.append(panel);
-  fitPanelWidth();
+  fitPanel();
 
   position(ui?.left, ui?.top);
   makeDraggable(titlebar);
@@ -854,13 +860,24 @@ function position(left: number | undefined, top: number | undefined): void {
 }
 
 function panelWidth(): number {
-  return Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_WIDTH, window.innerWidth - 2 * EDGE_MARGIN));
+  return Math.max(
+    PANEL_MIN_WIDTH * scale,
+    Math.min(PANEL_WIDTH * scale, window.innerWidth - 2 * EDGE_MARGIN),
+  );
 }
 
-function fitPanelWidth(): void {
+function panelHeight(): number {
+  const room = window.innerHeight - 2 * EDGE_MARGIN - TITLEBAR_HEIGHT;
+  return Math.max(PANEL_HEIGHT, Math.min(PANEL_HEIGHT * scale, room));
+}
+
+function fitPanel(): void {
   const width = `${panelWidth()}px`;
   if (panel) panel.style.width = width;
-  if (frame) frame.style.width = width;
+  if (frame) {
+    frame.style.width = width;
+    frame.style.height = `${panelHeight()}px`;
+  }
 }
 
 // A stored position can land off-screen after a resize or a monitor change.

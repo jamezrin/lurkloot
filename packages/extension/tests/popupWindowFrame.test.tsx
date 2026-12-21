@@ -151,6 +151,17 @@ describe("popup frame", () => {
     expect(container.querySelector('[data-rail-group="host"]')).toBeNull();
   });
 
+  it("keeps Settings out of the popup rail's scrolling entries, in reach at any size", async () => {
+    const { container } = await mount({});
+    const entries = container.querySelector("[data-rail-entries]")!;
+    expect(entries.className).toContain("overflow-y-auto");
+    expect(entries.querySelector('button[data-view="queue"]')).not.toBeNull();
+    expect(entries.querySelector('button[data-view="settings"]')).toBeNull();
+    expect(
+      container.querySelector('[data-tour="rail"] button[data-view="settings"]'),
+    ).not.toBeNull();
+  });
+
   it("lets a host's view open the drops and the settings", async () => {
     const { container } = await mount({
       hostCapabilities: CLI_CAPABILITIES,
@@ -275,7 +286,7 @@ describe("before the first snapshot", () => {
   ])("keeps the toolbar popup at its own size from %s", async (_, overrides) => {
     const main = await mountLoading(undefined, overrides);
     expect(main.hasAttribute("data-window-loading")).toBe(false);
-    expect(main.className).toContain("h-[600px] w-[720px]");
+    expect(main.className).toContain("h-[var(--popup-height,600px)] w-[var(--popup-width,720px)]");
   });
 });
 

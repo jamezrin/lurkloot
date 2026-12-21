@@ -1,6 +1,8 @@
-import { APPEARANCE_KEY as key } from "@lurkloot/shared/preferences";
+import { APPEARANCE_KEY as key, POPUP_SCALES, popupScaleOf } from "@lurkloot/shared/preferences";
 import React, { useContext, useEffect, useLayoutEffect, useState } from "react";
-import { useT } from "../context";
+import { I18nContext, useT } from "../context";
+import { numberFormat } from "../intlFormat";
+import { SelectSettingRow } from "../settingsControls";
 import type { PopupAdapter } from "../types";
 import { normalizePreferences, resolveTheme, themes, type Preferences } from "./registry";
 
@@ -8,6 +10,7 @@ const Appearance = React.createContext<{
   preferences: Preferences;
   change: (fields: Partial<Preferences>) => void;
   failed: boolean;
+  scalable: boolean;
 } | null>(null);
 
 export function ThemeProvider({
@@ -69,6 +72,18 @@ export function ThemeProvider({
       for (const name of Object.keys(tokens)) root.style.removeProperty("--theme-" + name);
     };
   }, [themeRoot, theme]);
+  // Read by popup.css, which only the extension's popup documents import. A
+  // popup drawn inside a page is sized by that page.
+  const scalable = !themeRoot;
+  const { popupScale } = preferences;
+  useLayoutEffect(() => {
+    if (!scalable) return;
+    const { style } = document.documentElement;
+    style.setProperty("--popup-scale", String(popupScale));
+    return () => {
+      style.removeProperty("--popup-scale");
+    };
+  }, [scalable, popupScale]);
   function change(fields: Partial<Preferences>) {
     const next = { ...preferences, ...fields };
     const version = ++revision.current;
@@ -87,7 +102,36 @@ export function ThemeProvider({
       });
   }
   return (
-    <Appearance.Provider value={{ preferences, change, failed }}>{children}</Appearance.Provider>
+    <Appearance.Provider value={{ preferences, change, failed, scalable }}>
+      {children}
+    </Appearance.Provider>
+  );
+}
+
+/** Whether the popup has a size of its own to change. A page that draws the
+ * popup inside itself sizes it, and a preview has no preferences. */
+export function usePopupScalable(): boolean {
+  return useContext(Appearance)?.scalable ?? false;
+}
+
+export function PopupSizeRow() {
+  const state = useContext(Appearance);
+  const { t, locale } = useContext(I18nContext);
+  if (!state) return null;
+  const percent = numberFormat(locale.replace(/_/g, "-"), { style: "percent" });
+  return (
+    <SelectSettingRow
+      title={t("popupSizeTitle")}
+      description={t("popupSizeDescription")}
+      value={String(state.preferences.popupScale)}
+      options={POPUP_SCALES.map((scale) => ({
+        value: String(scale),
+        label: percent.format(scale),
+      }))}
+      onChange={(value) =>
+        state.change({ popupScale: popupScaleOf({ popupScale: Number(value) }) })
+      }
+    />
   );
 }
 
