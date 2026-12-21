@@ -632,29 +632,35 @@ describe("Keeping watch streaks", () => {
     expect(sends.map(({ login }) => login)).toEqual(["allowed"]);
   });
 
-  it("sends nothing for a channel the Watchlist found with channel points off", async () => {
+  it("sends nothing for a Watchlist channel found with channel points off, until it leaves the Watchlist", async () => {
     const at = new Date(START).toISOString();
-    const { sends, minutes } = keeping(
-      [
-        { login: "pointless", count: 70 },
-        { login: "earning", count: 1 },
-      ],
-      {
-        initialState: {
-          watchlistStatus: {
-            twitch: {
-              lastCheckedAt: at,
-              channels: {
-                pointless: { checkedAt: at, pointsEnabled: false },
-                earning: { checkedAt: at, pointsEnabled: true },
+    const sent = async (watchlistChannels: string[]) => {
+      const { sends, minutes } = keeping(
+        [
+          { login: "pointless", count: 70 },
+          { login: "earning", count: 1 },
+        ],
+        {
+          twitch: { watchStreakDefault: "all", watchlistChannels },
+          initialState: {
+            watchlistStatus: {
+              twitch: {
+                lastCheckedAt: at,
+                channels: {
+                  pointless: { checkedAt: at, pointsEnabled: false },
+                  earning: { checkedAt: at, pointsEnabled: true },
+                },
               },
             },
           },
         },
-      },
-    );
-    await minutes(3);
-    expect(new Set(sends.map(({ login }) => login))).toEqual(new Set(["earning"]));
+      );
+      await minutes(3);
+      return new Set(sends.map(({ login }) => login));
+    };
+    expect(await sent(["pointless", "earning"])).toEqual(new Set(["earning"]));
+    // Its stored answer outlives the removal, but no longer holds the streak back.
+    expect(await sent(["earning"])).toEqual(new Set(["earning", "pointless"]));
   });
 
   it("sends for two channels at a time, the highest count first, until each is counted", async () => {

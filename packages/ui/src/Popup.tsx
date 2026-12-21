@@ -2304,6 +2304,7 @@ export function PopupFrame({
                     Date.now(),
                   ),
                   snapshot.state.watchlistStatus?.[platform],
+                  streakChoice.watchlistChannels,
                 ),
                 history: snapshot.state.watchStreaks?.[platform]?.history,
                 // The engine reads these on its own job, so nothing has to run.

@@ -904,16 +904,19 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
         undefined,
       ]);
       expect(withWatchlistPictures([row("dano")], undefined)).toEqual([row("dano")]);
-      const off = withWatchlistPictures([row("quiet", "https://files.example/streak.webp")], {
+      const pointless = {
         ...pictured,
         channels: {
           ...pictured.channels,
           quiet: { ...poll.channels.quiet!, pointsEnabled: false },
         },
-      });
-      expect(off).toEqual([
-        { ...row("quiet", "https://files.example/streak.webp"), pointsOff: true },
+      };
+      const quiet = row("quiet", "https://files.example/streak.webp");
+      expect(withWatchlistPictures([quiet], pointless, ["Quiet"])).toEqual([
+        { ...quiet, pointsOff: true },
       ]);
+      // Removed from the Watchlist: its stored answer no longer marks it.
+      expect(withWatchlistPictures([quiet], pointless, ["dano"])).toEqual([quiet]);
       expect(withWatchlistPictures(undefined, pictured)).toBeUndefined();
     });
   });

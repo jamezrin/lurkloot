@@ -14,9 +14,18 @@ export const WATCHLIST_STATUS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 export const WATCHLIST_POINTS_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 /** Whether the Watchlist's last check found the channel with channel points
- * off. A channel never checked, or not on the Watchlist, counts as on. */
-export function channelPointsOff(poll: WatchlistStatusPoll | undefined, login: string): boolean {
-  return poll?.channels[login.toLowerCase()]?.pointsEnabled === false;
+ * off. A channel never checked counts as on, and so does one no longer in
+ * `watchlist`: its stored answer outlives it until the next read prunes it. */
+export function channelPointsOff(
+  poll: WatchlistStatusPoll | undefined,
+  login: string,
+  watchlist: readonly string[],
+): boolean {
+  const channel = login.trim().toLowerCase();
+  return (
+    poll?.channels[channel]?.pointsEnabled === false
+    && watchlist.some((listed) => listed.trim().toLowerCase() === channel)
+  );
 }
 
 // Whether the entry's channel points setting should be asked about again: it

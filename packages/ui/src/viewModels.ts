@@ -7,7 +7,7 @@ import type {
   WatchSession,
   WatchlistStatusPoll,
 } from "@lurkloot/shared/models";
-import { freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
+import { channelPointsOff, freshWatchlistStatus } from "@lurkloot/shared/watchlistStatus";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type { WatchStreakRowView } from "./types";
 import { safeHttpsUrl } from "@lurkloot/shared/rewardEvents";
@@ -587,12 +587,14 @@ export function streamerItemFromFallback(
 export function withWatchlistPictures(
   rows: WatchStreakRow[] | undefined,
   watchlistStatus?: WatchlistStatusPoll,
+  // The Watchlist now: only its channels are marked as having points off.
+  watchlistChannels: readonly string[] = [],
 ): WatchStreakRowView[] | undefined {
   if (!watchlistStatus) return rows;
   return rows?.map((row) => {
     const entry = watchlistStatus.channels[row.login.toLowerCase()];
     const imageUrl = row.imageUrl ? undefined : safeHttpsUrl(entry?.imageUrl);
-    const pointsOff = entry?.pointsEnabled === false;
+    const pointsOff = channelPointsOff(watchlistStatus, row.login, watchlistChannels);
     if (!imageUrl && !pointsOff) return row;
     return { ...row, ...(imageUrl ? { imageUrl } : {}), ...(pointsOff ? { pointsOff } : {}) };
   });

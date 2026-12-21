@@ -2740,7 +2740,8 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   platform: the attempt stamp `lastCheckedAt` and, per lowercase login still in the Watchlist, a
   `WatchlistChannelStatusEntry` with its own `checkedAt`, the last answer (`status`, `fetchedAt`) and
   the channel's last known profile picture (`imageUrl`). Persisted, merged as `optionalPlatform`.
-  Farming never reads it.
+  Drop and Watchlist farming never read it. The watch streak lane reads only `pointsEnabled`, for
+  channels still in the Watchlist (`channelPointsOff`).
 - **Adapter**: the optional `fetchWatchlistStatus(logins)`. A channel the platform did not answer
   for is left out, never reported offline. Twitch sends the anonymous `StreamInfo` batch discovery
   uses for known channels (`batchStreamInfoChecks` in probe mode: 20 channels a request, no
@@ -2786,8 +2787,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   into a **Points off** pill on the Watchlist row (`streamerItemFromFallback`) and on the channel's
   Streaks row (`withWatchlistPictures`), where it replaces the row's status and its text says no
   streak can be kept there. The watch streak lane sends nothing for such a channel
-  (`channelPointsOff` in `keepStreaks`), since it pays no streak bonus. The Watchlist still watches
-  it when it is live.
+  (`channelPointsOff` in `keepStreaks`), since it pays no streak bonus. Both ask only while the
+  channel is in the Watchlist: a stored answer outlives a removal until the next read prunes it, and
+  a removed channel's streak is kept again as its flame says. The Watchlist still watches it when it
+  is live.
 
 ## Chat Presence
 

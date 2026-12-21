@@ -506,7 +506,14 @@ export function createWatchStreakLane<S extends EngineSettings>(
       && !farmingPaused(settings, state, platform, now)
         ? dueWatchStreaks(list, choice, watchStreakStateFor(state, platform).attempts, now)
             // A channel with channel points off pays no streak bonus.
-            .filter(({ login }) => !channelPointsOff(state.watchlistStatus?.[platform], login))
+            .filter(
+              ({ login }) =>
+                !channelPointsOff(
+                  state.watchlistStatus?.[platform],
+                  login,
+                  choice.watchlistChannels,
+                ),
+            )
         : [];
     const watchedInTab = tab?.channel?.username.toLowerCase();
     const picked = due
