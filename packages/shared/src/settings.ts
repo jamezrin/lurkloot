@@ -111,6 +111,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       subscribedRewardMarks: [],
       autoClaimChannelPoints: true,
       strictCampaignAvailability: false,
+      endingBeforeDailyRewards: false,
       channelPointsPushClaim: true,
       watchStreakDefault: "picked",
       watchStreakChannels: [],
@@ -271,6 +272,10 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         strictCampaignAvailability: booleanOr(
           platform?.twitch?.strictCampaignAvailability,
           DEFAULT_ENGINE_SETTINGS.platform.twitch.strictCampaignAvailability,
+        ),
+        endingBeforeDailyRewards: booleanOr(
+          platform?.twitch?.endingBeforeDailyRewards,
+          DEFAULT_ENGINE_SETTINGS.platform.twitch.endingBeforeDailyRewards,
         ),
         channelPointsPushClaim: booleanOr(
           platform?.twitch?.channelPointsPushClaim,

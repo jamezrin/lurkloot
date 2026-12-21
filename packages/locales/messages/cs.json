@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotikony"
   },
+  "rewardKindItemOne": {
+    "message": "Předmět ve hře"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Odznak"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emotikon"
+  },
   "rewardKindOrderTitle": {
     "message": "Řadit podle typu odměny"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Kampaně vyžadující propojení herního účtu můžeš farmit, přeskočit nebo farmit naposledy. Požadavky platformy mohou propojení vyžadovat i před uplatněním odměny."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Upřednostnit kampaně, které brzy skončí, před denními odměnami"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Odměna získávaná jednou denně má přednost, dokud je otevřené dnešní okno. Pokud je tato možnost zapnutá, kampaň, která brzy skončí, předběhne ji, když by čekání nechalo příliš málo času na dokončení některé z jejích odměn."
   },
   "unlinkedModeInclude": {
     "message": "Zahrnout"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "Proč toto pořadí"
   },
+  "campaignFactRewardType": {
+    "message": "Typ odměny"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Typy odměn"
+  },
   "campaignMoreChannels": {
     "message": "+$1 dalších"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "Méně kanálů než ty pod ní"
   },
-  "rankReasonRewardOrder": {
-    "message": "Typ odměny: $1"
+  "rankReasonRewardType": {
+    "message": "Typ odměny upřednostněn"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Dnešní odměnu lze ještě získat"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Čekání na dnešní denní odměny by ponechalo příliš málo času"
   },
   "queueEditFavourites": {
     "message": "Upravit"

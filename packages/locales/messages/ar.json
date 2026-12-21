@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "إيموتات"
   },
+  "rewardKindItemOne": {
+    "message": "عنصر داخل اللعبة"
+  },
+  "rewardKindBadgeOne": {
+    "message": "شارة"
+  },
+  "rewardKindEmoteOne": {
+    "message": "إيموت"
+  },
   "rewardKindOrderTitle": {
     "message": "الترتيب حسب نوع المكافأة"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "اختر فارم الحملات التي تتطلب ربط حساب اللعبة أو تخطيها أو فارمها أخيرًا. قد تظل متطلبات المنصة تفرض الربط قبل استلام أي مكافأة."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "تقديم الحملات على وشك الانتهاء على المكافآت اليومية"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "تُكسب المكافأة اليومية مرة واحدة في اليوم وتُنفَّذ أولاً ما دامت نافذة اليوم مفتوحة. عند تفعيل هذا الخيار، تتقدم حملة على وشك الانتهاء عليها إذا كان الانتظار سيترك وقتاً غير كافٍ لإكمال إحدى مكافآتها."
   },
   "unlinkedModeInclude": {
     "message": "تضمين"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "سبب هذا الترتيب"
   },
+  "campaignFactRewardType": {
+    "message": "نوع المكافأة"
+  },
+  "campaignFactRewardTypes": {
+    "message": "أنواع المكافآت"
+  },
   "campaignMoreChannels": {
     "message": "+$1 أخرى"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "قنوات أقل مما تحتها"
   },
-  "rankReasonRewardOrder": {
-    "message": "نوع المكافأة: $1"
+  "rankReasonRewardType": {
+    "message": "نوع المكافأة له أولوية"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "مكافأة اليوم ما زال يمكن كسبها"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "انتظار مكافآت اليوم اليومية سيترك وقتاً أقل من الكافي"
   },
   "queueEditFavourites": {
     "message": "تعديل"

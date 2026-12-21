@@ -937,6 +937,29 @@ describe("what each account is doing", () => {
     expect((await farmingOf(change)).farming).toEqual(expected);
   });
 
+  it("reports only the current reward’s public progress", async () => {
+    const { farming, text } = await farmingOf((state) => {
+      watch(state, { campaignId: "c1", rewardId: "r2" });
+      state.campaigns.twitch[0] = {
+        ...state.campaigns.twitch[0]!,
+        rewards: ["r1", "r2"].map((id) => ({
+          id,
+          name: "Reward " + id,
+          watchedMinutes: 21,
+          requiredMinutes: 60,
+          status: "in_progress",
+          claimId: ACCOUNT_SECRET,
+        })),
+      };
+    });
+    expect(farming?.watching?.reward).toEqual({
+      name: "Reward r2",
+      watchedMinutes: 21,
+      requiredMinutes: 60,
+    });
+    expect(text).not.toContain(ACCOUNT_SECRET);
+  });
+
   it("says nothing else of the state", async () => {
     const { farming, text } = await farmingOf((state) => {
       watch(state, {

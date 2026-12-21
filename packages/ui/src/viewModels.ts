@@ -1,6 +1,7 @@
 import type {
   CategorySelection,
   DropCampaign,
+  EngineSettings,
   ExtensionSettings,
   Platform,
   RewardFilter,
@@ -79,8 +80,30 @@ export {
   platformPins,
   replacePlatformPins,
   type CampaignRankTier,
+  type RankRule,
 } from "@lurkloot/shared/ranking";
-import { campaignRankTier, rewardOrderKind } from "@lurkloot/shared/ranking";
+import {
+  campaignRankTier,
+  type RankRule,
+  rankRules,
+  rewardOrderKind,
+} from "@lurkloot/shared/ranking";
+
+// What placed each Queue campaign above the ones below it there (rankRules),
+// from the list in rankCampaigns' order, judged at the same instant. Only the
+// Queue's campaigns count: a card's reason compares it with the cards below it.
+export function queueRankRules(
+  ranked: DropCampaign[],
+  settings: EngineSettings,
+  now: number,
+): Map<string, RankRule> {
+  return rankRules(
+    ranked.filter((campaign) => campaignSection(campaign, settings) === "queue"),
+    settings,
+    now,
+  );
+}
+import { campaignRewardKinds } from "@lurkloot/shared/rewardFilter";
 import { campaignCompletedAt, campaignSection } from "@lurkloot/shared/campaignFilters";
 
 export function gameItemsFromCampaigns(campaigns: DropCampaign[], t: TFunction): GameItem[] {
@@ -317,6 +340,8 @@ export function campaignViewFromCampaign(
     deadlineSafetyMarginMinutes: number;
     now?: number;
     settings?: ExtensionSettings;
+    // What placed each Queue campaign (rankRules), by id.
+    rankRules?: ReadonlyMap<string, RankRule>;
   },
 ): CampaignView {
   const settings = feasibility?.settings;
@@ -357,7 +382,9 @@ export function campaignViewFromCampaign(
       ? categoryListIndex(campaign, settings.platform[campaign.platform].favouriteCategories) !== -1
       : false,
     rankTier: settings ? campaignRankTier(campaign, settings) : "strategy",
+    rewardKinds: campaignRewardKinds(campaign, settings),
     rewardOrderKind: settings ? rewardOrderKind(campaign, settings, now) : undefined,
+    rankRule: feasibility?.rankRules?.get(campaign.id),
     section: settings ? campaignSection(campaign, settings) : "queue",
     completedAt: settings ? campaignCompletedAt(campaign, settings) : undefined,
     canRemove: settings ? canRemoveFromCompleted(campaign, settings) : isCampaignOver(campaign),

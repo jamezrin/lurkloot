@@ -86,6 +86,7 @@ export function FrameRoot({
  * view. */
 export function FrameContent({
   header,
+  inert,
   title,
   titleAction,
   titleRowClass,
@@ -96,6 +97,7 @@ export function FrameContent({
   children,
 }: {
   header: React.ReactNode;
+  inert?: boolean;
   title: string;
   titleAction: React.ReactNode;
   titleRowClass: string;
@@ -110,12 +112,12 @@ export function FrameContent({
   // The element a view's ViewToolbar moves its controls into.
   const [toolbarSlot, setToolbarSlot] = useState<HTMLElement | null>(null);
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div inert={inert} data-frame-content className="flex min-h-0 min-w-0 flex-1 flex-col">
       {header}
 
       {/* The view's title and its own controls share one row: a view hands
       them to ViewToolbar, which moves them into the slot here. */}
-      <div className={cn("flex shrink-0 items-center", titleRowClass)}>
+      <div data-title-row className={cn("flex shrink-0 items-center", titleRowClass)}>
         <h1
           className={cn(
             "font-display truncate-heading font-bold tracking-[-0.01em] text-zinc-900 dark:text-zinc-50",

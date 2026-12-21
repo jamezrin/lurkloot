@@ -92,7 +92,7 @@ export const kickFaqItems: FaqItem[] = [
 export const homeFaqItems: FaqItem[] = [
   {
     q: "Is Lurkloot really free?",
-    a: "Yes. The browser extension, desktop app, headless CLI, and Docker image are free and open source. There are no subscriptions or paywalled features, and you do not need a separate Lurkloot account.",
+    a: "Yes. The browser extension, desktop app, Android alpha, headless CLI, and Docker image are free and open source. There are no subscriptions or paywalled features, and you do not need a separate Lurkloot account.",
   },
   {
     q: "What do I need to get started?",
@@ -103,6 +103,11 @@ export const homeFaqItems: FaqItem[] = [
     q: "Does my browser need to stay open?",
     a: "Yes, when you use the extension. Your computer must stay awake and your browser must remain running. Background farming can work without a video tab; if it stalls, Lurkloot can fall back to a muted tab. To farm without a browser, use the desktop app, which keeps going from the tray, or the headless CLI or Docker image on a server. Both are in beta.",
     guide: "/guide/getting-started/ways-to-run",
+  },
+  {
+    q: "Can I farm drops on my phone with my computer off?",
+    a: "Yes. The Android alpha farms Twitch drops directly on your phone. You can check progress and pause or stop farming from a notification. Android can interrupt background activity, so check your Twitch inventory after locking the screen. Kick support on Android is experimental.",
+    guide: "/guide/android/install",
   },
   {
     q: "Is there a desktop app?",

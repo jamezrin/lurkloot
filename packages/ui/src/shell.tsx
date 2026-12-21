@@ -16,6 +16,7 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   Trophy,
+  X,
 } from "lucide-react";
 import type { Platform, TwitchExtensionsSettings, WatchSourceId } from "@lurkloot/shared/models";
 import { isTwitchExtensionProviderRetired } from "@lurkloot/shared/watchSources";
@@ -121,14 +122,58 @@ const PLATFORM_COLUMNS: Record<RailMode, string> = {
 /** A window frame's sidebar state: collapsed to icons or showing labels, and
  * the toggle between them. Without it the rail is the popup's. */
 export interface RailSidebar {
+  drawer?: boolean;
   collapsed: boolean;
   onToggleCollapsed(): void;
+  footer?: React.ReactNode;
 }
 
 const FOOTER_ITEMS: NavItem[] = [
   { view: "activity", labelKey: "navActivity", icon: Clock3 },
   { view: "settings", labelKey: "navSettings", icon: SettingsIcon },
 ];
+
+function phoneItems(drops: NavItem[]): NavItem[] {
+  return [...drops, ...OTHER_ITEMS, ...FOOTER_ITEMS].filter(
+    ({ view }) =>
+      view === "queue" || view === "games" || view === "watchlist" || view === "settings",
+  );
+}
+
+const PHONE_ITEMS = phoneItems(DROPS_ITEMS);
+// A short window can still be wide enough for the combined Drops page.
+const COMBINED_PHONE_ITEMS = phoneItems(COMBINED_DROPS_ITEMS);
+
+export function PhoneNavigation({
+  combineDropViews,
+  current,
+  onViewChange,
+  open,
+}: {
+  combineDropViews: boolean;
+  current?: PopupView;
+  onViewChange(view: PopupView): void;
+  open: boolean;
+}) {
+  const t = useT();
+  const items = combineDropViews ? COMBINED_PHONE_ITEMS : PHONE_ITEMS;
+  return (
+    <nav inert={open} data-phone-nav data-tour="rail" aria-label={t("navWorkspace")}>
+      {items.map(({ view, labelKey, icon: Icon }) => (
+        <button
+          key={view}
+          type="button"
+          data-view={view}
+          aria-current={current === view ? "page" : undefined}
+          onClick={() => onViewChange(view)}
+        >
+          <Icon size={21} />
+          <span>{t(labelKey)}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 /** A destination a host adds to the rail, after Activity and Settings: the
  * CLI app's Accounts, for one. The host renders it inside the frame, so it can
@@ -296,6 +341,7 @@ export function WorkspaceRail({
         )}
       >
         <div
+          data-sidebar-entries={sidebar ? "" : undefined}
           className={
             sidebar
               ? "nice-scroll -mx-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2"
@@ -323,6 +369,17 @@ export function WorkspaceRail({
             >
               Lurkloot
             </span>
+            {sidebar?.drawer ? (
+              <button
+                type="button"
+                data-phone-close
+                aria-label={t("appDismiss")}
+                onClick={sidebar.onToggleCollapsed}
+                className="ms-auto flex size-12 items-center justify-center rounded-full text-white"
+              >
+                <X size={22} />
+              </button>
+            ) : null}
             {/* It acts on the whole popup, so it sits with the app's name rather
             than in a view's title row or among the destinations. */}
             {onOpenInTab ? (
@@ -434,15 +491,16 @@ export function WorkspaceRail({
             </div>
           )}
         </div>
-        {sidebar ? (
-          // Stays in view while the entries above scroll in a short window.
+        {sidebar && (!sidebar.drawer || sidebar.footer) ? (
+          // Pinned below the scrolling entries unless the host scrolls the whole drawer.
           // The divider sits on this row: on a button itself, the button's
           // rounded corners bent its ends.
           <div
             data-sidebar-foot
             className="-mx-2 shrink-0 border-t border-[var(--rail-edge)] px-2 py-2"
           >
-            <SidebarToggle sidebar={sidebar} />
+            {sidebar.footer}
+            {sidebar.drawer ? null : <SidebarToggle sidebar={sidebar} />}
           </div>
         ) : null}
       </nav>

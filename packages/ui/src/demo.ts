@@ -174,6 +174,7 @@ function defaultDemoSnapshot(): RuntimeSnapshot {
         watchlistChannels: ["rivalspilot", "lootforge", "nightrunlive"],
         excludedChannels: ["spoilerboss"],
         strictCampaignAvailability: false,
+        endingBeforeDailyRewards: false,
         channelPointsPushClaim: true,
         watchStreakDefault: "picked",
         watchStreakChannels: ["rivalspilot", "lootforge", "starboundkat"],

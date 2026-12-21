@@ -400,22 +400,35 @@ describe("i18n", () => {
 
     // Loanwords that are correct as written in these languages.
     const loanwords: Record<string, Set<string>> = {
-      de: new Set(["rewardKindEmote", "rewardEditionNormal", "rewardEditionGold"]),
-      es: new Set(["rewardKindEmote", "rewardEditionNormal"]),
-      pt_BR: new Set(["rewardKindEmote", "rewardEditionNormal"]),
+      de: new Set([
+        "rewardKindEmote",
+        "rewardKindEmoteOne",
+        "rewardEditionNormal",
+        "rewardEditionGold",
+      ]),
+      es: new Set(["rewardKindEmote", "rewardKindEmoteOne", "rewardEditionNormal"]),
+      pt_BR: new Set(["rewardKindEmote", "rewardKindEmoteOne", "rewardEditionNormal"]),
       fr: new Set([
         "rewardKindBadge",
+        "rewardKindBadgeOne",
         "activityTotalPoints",
         "activityTotalExtension",
         "rewardCaptureTitle",
         "rewardEditionNormal",
       ]),
-      id: new Set(["rewardEditionNormal", "pointsReasonWatchStreak"]),
-      tr: new Set(["rewardEditionNormal"]),
+      id: new Set(["rewardEditionNormal", "pointsReasonWatchStreak", "rewardKindEmoteOne"]),
+      // "Emote", as the plural "Emote'ler".
+      tr: new Set(["rewardEditionNormal", "rewardKindEmoteOne"]),
       // Czech keeps Twitch's "Extensions" product name, as navExtensions does.
       cs: new Set(["tourExtensionsTitle"]),
-      // Italian writes "password" as English does.
-      it: new Set(["appPasswordLabel", "appSignInMethodPassword"]),
+      // Italian writes "password" as English does, and "Badge" and "Emote" as
+      // its plurals do.
+      it: new Set([
+        "appPasswordLabel",
+        "appSignInMethodPassword",
+        "rewardKindBadgeOne",
+        "rewardKindEmoteOne",
+      ]),
     };
 
     // Case-insensitive, so a title-cased copy of the English ("Watchlist"

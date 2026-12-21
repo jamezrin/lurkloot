@@ -8,6 +8,7 @@ import { loadConfig } from "../src/config";
 import type { Logger } from "../src/logger";
 import type { AccountEngine } from "../src/runtime/accountEngine";
 import { createPauseAll, type PauseAll, SWITCH_WAIT_MS } from "../src/runtime/pauseAll";
+import { DEFAULT_CLI_SETTINGS, toEngineSettings } from "../src/settings";
 import { runLoop } from "../src/runtime/run";
 import { startAccountControlPlane } from "../src/runtime/serve";
 import { AccountUnavailableError, type Supervisor } from "../src/runtime/supervisor";
@@ -594,6 +595,31 @@ describe("the pause-all memory", () => {
     expect(await stored()).toEqual(["kick", "twitch"]);
   });
 
+  it("reports an outstanding resume even when a failed pause sees the account off", async () => {
+    const { pauseAll, send, on } = await unit({ twitch: false });
+    const held = deferred<void>();
+    send.mockImplementationOnce(async (id) => {
+      await held.promise;
+      on.set(id, true);
+    });
+    vi.useFakeTimers();
+    try {
+      const resumed = pauseAll.resume();
+      await vi.advanceTimersByTimeAsync(SWITCH_WAIT_MS);
+      expect((await resumed).failed).toEqual(["twitch"]);
+      send.mockRejectedValueOnce(new Error("pause failed"));
+      expect((await pauseAll.pause()).failed).toEqual(["twitch"]);
+      expect(on.get("twitch")).toBe(false);
+      expect(pauseAll.switchPending("twitch")).toBe(true);
+      held.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(on.get("twitch")).toBe(true);
+      expect(pauseAll.switchPending("twitch")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives every account its own time", async () => {
     const { pauseAll, send, on } = await unit({ twitch: true, "twitch-2": true, kick: true });
     const inTurn = createQueue();
@@ -716,13 +742,14 @@ describe("the pause-all routes", () => {
   async function serve(settingsWritable: boolean) {
     const answer = { changed: ["twitch"], failed: ["kick"] };
     const pauseAll = {
+      switchPending: vi.fn(() => false),
       pause: vi.fn(async () => answer),
       resume: vi.fn(async () => answer),
     };
     const { logger } = recordingLogger();
     const plane = await startAccountControlPlane(
       {
-        accounts: () => [],
+        accounts: () => [{ account: testAccount("twitch"), failed: false }],
         send: async () => undefined,
         reconcile: async () => {},
         remove: async () => {},
@@ -731,7 +758,11 @@ describe("the pause-all routes", () => {
         binding: { host: "127.0.0.1", port: 0 },
         logger,
         settingsWritable,
-        loadSettings: async () => Promise.reject(new Error("unused")),
+        loadSettings: async () => {
+          // Simulate the pending write finishing during the settings read.
+          pauseAll.switchPending.mockReturnValue(false);
+          return toEngineSettings(DEFAULT_CLI_SETTINGS);
+        },
         describeCredentials: noCredentials,
         // The sign-in routes have paths with an account id in the same place.
         auth: { authDir: join(dir, "auth"), identify: async () => ({ userId: "7" }), env: {} },
@@ -745,8 +776,16 @@ describe("the pause-all routes", () => {
         headers: { "content-type": "application/json" },
         body: "{}",
       });
-    return { post, pauseAll, answer };
+    const list = async () => (await fetch(`http://127.0.0.1:${plane.port}/v1/accounts`)).json();
+    return { post, list, pauseAll, answer };
   }
+
+  it("keeps a switch pending for the poll whose settings read overlapped it", async () => {
+    const { list, pauseAll } = await serve(true);
+    pauseAll.switchPending.mockReturnValue(true);
+    expect(await list()).toMatchObject({ accounts: [{ id: "twitch", switchPending: true }] });
+    expect(await list()).not.toHaveProperty("accounts.0.switchPending");
+  });
 
   it("answer with what changed and what failed", async () => {
     const { post, pauseAll, answer } = await serve(true);

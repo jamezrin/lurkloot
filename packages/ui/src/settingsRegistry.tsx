@@ -35,6 +35,7 @@ import {
   NOTIFICATION_CHANNELS,
   type NotificationChannelId,
   type NotificationSettingsPatch,
+  type StoredNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
 import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
@@ -89,6 +90,9 @@ export interface SettingsRegistryContext {
   // Per notification channel, the fields the host sets itself, which are
   // read-only here.
   hostManagedNotificationFields?: Partial<Record<NotificationChannelId, readonly string[]>>;
+  // Per notification channel, the secret fields the host holds a value for
+  // without sending it (RuntimeSnapshot.storedNotificationSecrets).
+  storedNotificationSecrets?: StoredNotificationSecrets;
   // Set only where each account has its own settings: the one the page shows. A
   // general row of that account's then changes nothing of another's.
   accountPlatform?: Platform;
@@ -344,6 +348,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
                   spec={NOTIFICATION_CHANNELS[id]}
                   config={settings.notifications[id]}
                   managedFields={ctx.hostManagedNotificationFields?.[id] ?? []}
+                  storedFields={ctx.storedNotificationSecrets?.[id] ?? []}
                   onChange={(patch) =>
                     onSettingsChange({
                       notifications: { [id]: patch } as NotificationSettingsPatch,
@@ -908,6 +913,23 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         </div>
       ),
     });
+    // Only Twitch has rewards earned once a day (#1118), so only Twitch can
+    // trade one against a campaign about to end.
+    if (platform === "twitch")
+      rewardEntries.push({
+        id: "twitch.rewards.endingBeforeDailyRewards",
+        scope: scopeOf("platform"),
+        titleKey: "endingBeforeDailyRewardsTitle",
+        descriptionKey: "endingBeforeDailyRewardsDescription",
+        render: () => (
+          <SettingRow
+            title={t("endingBeforeDailyRewardsTitle")}
+            description={t("endingBeforeDailyRewardsDescription")}
+            checked={settings.platform.twitch.endingBeforeDailyRewards}
+            onChange={(value) => void platformPatch("twitch", { endingBeforeDailyRewards: value })}
+          />
+        ),
+      });
 
     const groups: SettingsGroupDef[] = [
       {

@@ -194,6 +194,7 @@ function WatchingLines({
         <span className="shrink-0">{t("watchingLabel")}</span>
         {channel.url ? (
           <a
+            data-watching-channel
             href={channel.url}
             target="_blank"
             rel="noreferrer"
@@ -205,13 +206,17 @@ function WatchingLines({
             {channel.name}
           </a>
         ) : (
-          <span className="max-w-[9rem] shrink-0 truncate font-semibold text-zinc-800 dark:text-zinc-100">
+          <span
+            data-watching-channel
+            className="max-w-[9rem] shrink-0 truncate font-semibold text-zinc-800 dark:text-zinc-100"
+          >
             {channel.name}
           </span>
         )}
         {channel.viewers != null ? (
           <Tip label={t("viewerCount", formatViewers(channel.viewers))}>
             <span
+              data-watching-viewers
               role="img"
               aria-label={t("viewerCount", formatViewers(channel.viewers))}
               className="shrink-0"
@@ -224,7 +229,7 @@ function WatchingLines({
           <ChatPresenceBadge status={chatPresence} />
         ) : null}
         {reward ? (
-          <span className="flex min-w-0 items-center gap-1">
+          <span data-watching-reward className="flex min-w-0 items-center gap-1">
             <span aria-hidden>·</span>
             <Gift
               size={10}

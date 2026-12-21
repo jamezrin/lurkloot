@@ -88,8 +88,7 @@ export interface CliTransportDeps {
     heartbeatExchange: TwitchHeartbeatExchange;
   };
   kickFetcher(): PageFetcher;
-  // Absent for the http transport: it never opens the viewer WebSocket itself
-  // (Kick's WAF blocks it from a pure-Node origin anyway).
+  // The desktop HTTP transport omits the viewer socket. Android supplies it.
   kickWebSocketFactory?(): WebSocketFactory;
   createKickChatPresenceConnection?: KickAdapterOptions["createChatPresenceConnection"];
   // The Twitch chat presence socket. Defaults to a plain Node WebSocket: Twitch's

@@ -268,6 +268,7 @@ export function expectedReleaseAssets(version) {
     `lurkloot-${version}-firefox.zip`,
     ...cliExecutableTargets.map((target) => cliArchiveName(version, target)),
     ...desktopInstallerNames(version),
+    `lurkloot-android-${version}.apk`,
   ];
 }
 

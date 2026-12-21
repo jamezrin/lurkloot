@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "شکلک‌ها"
   },
+  "rewardKindItemOne": {
+    "message": "آیتم درون‌بازی"
+  },
+  "rewardKindBadgeOne": {
+    "message": "نشان"
+  },
+  "rewardKindEmoteOne": {
+    "message": "شکلک"
+  },
   "rewardKindOrderTitle": {
     "message": "مرتب‌سازی بر اساس نوع پاداش"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "کمپین‌هایی را که نیاز به پیوند حساب بازی دارند فارم کن، رد کن یا آخر از همه فارم کن. ممکن است قوانین پلتفرم برای دریافت پاداش همچنان پیوند حساب را لازم بدانند."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "قرار دادن کمپین‌های در آستانه پایان پیش از پاداش‌های روزانه"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "پاداشی که روزی یک‌بار به دست می‌آید تا وقتی پنجره امروز باز است اول می‌آید. با فعال بودن این گزینه، کمپینی که به پایان نزدیک است، اگر انتظار زمان کافی برای تکمیل یکی از پاداش‌هایش را نگذارد، جلوتر از آن قرار می‌گیرد."
   },
   "unlinkedModeInclude": {
     "message": "شامل شود"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "دلیل این رتبه"
   },
+  "campaignFactRewardType": {
+    "message": "نوع جایزه"
+  },
+  "campaignFactRewardTypes": {
+    "message": "انواع جایزه"
+  },
   "campaignMoreChannels": {
     "message": "$1 کانال دیگر"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "کانال‌هایش از موارد پایین‌تر کمتر است"
   },
-  "rankReasonRewardOrder": {
-    "message": "نوع پاداش: $1"
+  "rankReasonRewardType": {
+    "message": "نوع جایزه اولویت دارد"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "جایزه امروز هنوز قابل دریافت است"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "صبر کردن برای پاداش‌های روزانه امروز وقت بسیار کمی باقی می‌گذارد"
   },
   "queueEditFavourites": {
     "message": "ویرایش"

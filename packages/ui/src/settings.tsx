@@ -1,3 +1,4 @@
+import type { StoredNotificationSecrets } from "@lurkloot/shared/notificationChannels";
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type {
   CategorySelection,
@@ -78,6 +79,7 @@ export function SettingsView({
   viewedAccount,
   platformSwitch,
   version,
+  storedNotificationSecrets,
 }: {
   suggestions: Record<Platform, GameItem[]>;
   onSearchCategories(platform: Platform, query: string): Promise<CategorySelection[]>;
@@ -114,6 +116,9 @@ export function SettingsView({
   platformSwitch?: PlatformSwitchSetting;
   // The extension version, shown with the project links in the About section.
   version?: string;
+  // The snapshot's storedNotificationSecrets: secret fields the host holds but
+  // does not send.
+  storedNotificationSecrets?: StoredNotificationSecrets;
 }) {
   const t = useT();
   const accountPlatform = viewedAccount?.platform;
@@ -166,6 +171,7 @@ export function SettingsView({
         ...(accountPlatform ? { accountPlatform } : {}),
         ...(platformSwitch ? { platformSwitch } : {}),
         ...(hostManagedNotificationFields ? { hostManagedNotificationFields } : {}),
+        ...(storedNotificationSecrets ? { storedNotificationSecrets } : {}),
       }),
     [
       t,
@@ -182,6 +188,7 @@ export function SettingsView({
       accountPlatform,
       platformSwitch,
       hostManagedNotificationFields,
+      storedNotificationSecrets,
     ],
   );
   // The page opens on the account, or on the scope that has the group it was

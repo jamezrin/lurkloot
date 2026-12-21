@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emote"
   },
+  "rewardKindItemOne": {
+    "message": "Oggetto in gioco"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Badge"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Ordina per tipo di ricompensa"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Includi, salta o farma per ultime le campagne che richiedono il collegamento del tuo account di gioco. I requisiti della piattaforma possono comunque richiedere il collegamento prima di riscattare una ricompensa."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Anteponi le campagne in scadenza alle ricompense giornaliere"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Una ricompensa ottenuta una volta al giorno ha la precedenza finché la finestra di oggi è aperta. Con questa opzione attiva, una campagna in scadenza viene anteposta quando aspettare lascerebbe troppo poco tempo per completare una delle sue ricompense."
   },
   "unlinkedModeInclude": {
     "message": "Includi"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "Perché questa posizione"
   },
+  "campaignFactRewardType": {
+    "message": "Tipo di ricompensa"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Tipi di ricompensa"
+  },
   "campaignMoreChannels": {
     "message": "+$1 altri"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "Meno canali di quelle sotto"
   },
-  "rankReasonRewardOrder": {
-    "message": "Tipo di ricompensa: $1"
+  "rankReasonRewardType": {
+    "message": "Tipo di ricompensa prioritario"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "La ricompensa di oggi può ancora essere ottenuta"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Aspettare le ricompense giornaliere di oggi lascerebbe troppo poco tempo"
   },
   "queueEditFavourites": {
     "message": "Modifica"

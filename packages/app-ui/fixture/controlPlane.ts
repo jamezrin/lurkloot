@@ -51,6 +51,8 @@ import {
   isNotificationChannelId,
   NOTIFICATION_CHANNEL_IDS,
   NOTIFICATION_CHANNELS,
+  storedNotificationSecrets,
+  withoutNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
 import { isRecord } from "@lurkloot/shared/records";
 import { pickPlatformState } from "@lurkloot/shared/platformState";
@@ -346,10 +348,15 @@ async function stateOf(account: FixtureAccount): Promise<SchedulerState> {
   );
 }
 
-const snapshot = async (account: FixtureAccount): Promise<RuntimeSnapshot> => ({
-  settings: settingsOf(account),
-  state: await stateOf(account),
-});
+// Like serve, it sends no notification secret, only which ones are set.
+const snapshot = async (account: FixtureAccount): Promise<RuntimeSnapshot> => {
+  const settings = settingsOf(account);
+  return {
+    settings: { ...settings, notifications: withoutNotificationSecrets(settings.notifications) },
+    state: await stateOf(account),
+    storedNotificationSecrets: storedNotificationSecrets(settings.notifications),
+  };
+};
 
 async function handleMessage(id: string, body: unknown): Promise<Answer> {
   const account = find(id);

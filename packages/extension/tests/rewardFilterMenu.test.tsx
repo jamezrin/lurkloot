@@ -489,6 +489,10 @@ describe("RewardFilterMenu menu", () => {
     const unlinked = document.querySelector<HTMLElement>("[data-unlinked-mode]")!;
     const subscriptions = document.querySelector<HTMLElement>("[data-subscription-mode]")!;
     const column = (element: HTMLElement) => element.closest<HTMLElement>(".border-s");
+    // The phone layout stacks the options below the entire grid.
+    const fields = dialog().querySelector("[data-reward-filter-fields]")!;
+    expect(fields.firstElementChild?.contains(grid)).toBe(true);
+    expect(fields.lastElementChild).toBe(unlinked.closest("[data-reward-filter-options]"));
     expect(column(grid)).toBeNull();
     expect(column(unlinked)).not.toBeNull();
     expect(column(unlinked)).toBe(column(subscriptions));

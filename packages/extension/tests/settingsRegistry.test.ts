@@ -183,6 +183,7 @@ describe("settings registry", () => {
         "twitch.watchSourcePriority.order",
         "twitch.rewards.filter",
         "twitch.rewards.unlinked",
+        "twitch.rewards.endingBeforeDailyRewards",
         "twitch.categories.games",
         "twitch.channels.excluded",
         "twitch.advanced.channelPointsPushClaim",

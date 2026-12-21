@@ -317,7 +317,7 @@ function RewardKindsGrid({
                 </th>
               );
             })}
-            {canOrder ? <td className="w-4" /> : null}
+            {canOrder ? <td data-reward-order-column="" className="w-4" /> : null}
           </tr>
         </thead>
         <tbody>
@@ -601,7 +601,7 @@ export function RewardFilterMenu({
   // which re-renders this component, leaves them be.
   const fields = useMemo(
     () => (
-      <div className="grid grid-cols-[minmax(0,1fr)_12.5rem] gap-x-4">
+      <div data-reward-filter-fields="" className="grid grid-cols-[minmax(0,1fr)_12.5rem] gap-x-4">
         <RewardFilterFields
           platform={platform}
           filter={filter}
@@ -609,7 +609,10 @@ export function RewardFilterMenu({
           onChange={onChange}
           parts="kinds"
         />
-        <div className="space-y-2 border-s border-zinc-200 ps-4 dark:border-zinc-800">
+        <div
+          data-reward-filter-options=""
+          className="space-y-2 border-s border-zinc-200 ps-4 dark:border-zinc-800"
+        >
           {showSubscriptions ? (
             <RewardFilterFields
               platform={platform}

@@ -101,6 +101,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.subscribedRewardMarks": ["campaign-a:reward-1"],
   "platform.twitch.autoClaimChannelPoints": false,
   "platform.twitch.strictCampaignAvailability": true,
+  "platform.twitch.endingBeforeDailyRewards": true,
   "platform.twitch.channelPointsPushClaim": false,
   "platform.twitch.watchStreakDefault": "watchlist",
   "platform.twitch.watchStreakChannels": ["alpha"],

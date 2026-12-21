@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotki"
   },
+  "rewardKindItemOne": {
+    "message": "Przedmiot w grze"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Odznaka"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emotka"
+  },
   "rewardKindOrderTitle": {
     "message": "Sortuj według typu nagrody"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Farmić, pomijać lub farmić na końcu kampanie wymagające połączenia konta gry. Wymagania platformy mogą nadal wymagać połączenia przed odebraniem nagrody."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Kampanie kończące się wkrótce przed codziennymi nagrodami"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Nagroda zdobywana raz dziennie idzie pierwsza, dopóki otwarte jest dzisiejsze okno. Gdy ta opcja jest włączona, kampania kończąca się wkrótce ma pierwszeństwo, jeśli czekanie zostawiłoby zbyt mało czasu na ukończenie jednej z jej nagród."
   },
   "unlinkedModeInclude": {
     "message": "Uwzględnij"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "Dlaczego ta pozycja"
   },
+  "campaignFactRewardType": {
+    "message": "Typ nagrody"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Typy nagród"
+  },
   "campaignMoreChannels": {
     "message": "+$1 więcej"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "Mniej kanałów niż te poniżej"
   },
-  "rankReasonRewardOrder": {
-    "message": "Typ nagrody: $1"
+  "rankReasonRewardType": {
+    "message": "Typ nagrody priorytetowy"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Dzisiejszą nagrodę wciąż można zdobyć"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Czekanie na dzisiejsze nagrody dzienne zostawiłoby zbyt mało czasu"
   },
   "queueEditFavourites": {
     "message": "Edytuj"

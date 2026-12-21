@@ -1,7 +1,9 @@
 ---
-// The three ways to run it: the extension, the desktop app, and the CLI with
-// its web app. The terminal follows the user guide's Docker page
+// The terminal follows the user guide's Docker page
 // (/guide/headless/docker), where signing in happens in the web app.
+import { Image } from "astro:assets";
+import drawer from "../../../../android/screenshots/drawer.png";
+import settings from "../../../../android/screenshots/settings.png";
 import brave from "../../assets/browsers/brave.svg";
 import chrome from "../../assets/browsers/chrome.svg";
 import edge from "../../assets/browsers/microsoft-edge.svg";
@@ -46,8 +48,8 @@ const extensionFeatures = [
   <span id="cli"></span>
   <div class="sg-wrap">
     <header class="sg-head sg-head--split" data-reveal>
-      <h2 id="run-title">In your browser.<br /><span class="sg-dim">On your desktop. On your server.</span></h2>
-      <p>Three ways to run Lurkloot.<br />One shared farming engine.</p>
+      <h2 id="run-title">Where do you want<br /><span class="sg-dim">to farm?</span></h2>
+      <p>Start in your browser, leave it running on a server or take it with you on Android.</p>
     </header>
     <div class="sg-run__grid">
       <article class="sg-runtime sg-runtime--ext" data-reveal>
@@ -88,7 +90,7 @@ const extensionFeatures = [
           <a class="sg-pill" href={DESKTOP_GUIDE_PATH}>Download the desktop app</a>
         </div>
       </article>
-      <article class="sg-runtime sg-runtime--cli" data-reveal>
+      <article class="sg-runtime sg-runtime--wide" data-reveal>
         <div class="sg-runtime__intro">
           <span class="sg-runtime__label">For the machine you leave on</span>
           <h3>CLI + web app. <span class="sg-badge">Beta</span></h3>
@@ -116,6 +118,26 @@ const extensionFeatures = [
 <span class="p">docker</span> compose up -d
 
 <span class="c"># then open http://127.0.0.1:8420, enter the token and sign in</span><span class="sg-term__cursor" aria-hidden="true"></span></code></pre>
+        </div>
+      </article>
+      <article class="sg-runtime sg-runtime--wide" data-reveal>
+        <div class="sg-runtime__intro">
+          <span class="sg-runtime__label">For farming with your PC off</span>
+          <h3>Android. <span class="sg-badge">Alpha</span></h3>
+          <p>Farm Twitch drops right on your phone. The app runs on its own, without Termux or a server.</p>
+          <ul>
+            <li>Check your queue and choose games from the bottom bar</li>
+            <li>See progress, pause, resume or stop from the notification</li>
+            <li>Get update prompts and keep your accounts and settings</li>
+          </ul>
+          <p class="sg-runtime__beta"><strong>For testing on Android 10+.</strong> Kick support is experimental. Android can interrupt farming while the screen is off.</p>
+          <div class="sg-runtime__actions">
+            <a class="sg-pill sg-pill--ghost" href="/guide/android/install">Try the Android alpha</a>
+          </div>
+        </div>
+        <div class="sg-phones">
+          <Image src={drawer} width={480} alt="Android menu with accounts and farming controls" />
+          <Image src={settings} width={480} alt="Game priorities in Settings above the bottom navigation bar" />
         </div>
       </article>
     </div>

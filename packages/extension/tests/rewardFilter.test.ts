@@ -3,6 +3,7 @@ import type { DropCampaign, DropReward, RewardFilter } from "@lurkloot/shared/mo
 import {
   campaignFilterMiss,
   campaignRewardFilter,
+  campaignRewardKinds,
   campaignRewardGroup,
   defaultRewardFilter,
   isRewardFilterNarrowed,
@@ -327,6 +328,37 @@ describe("reward type order (#1189)", () => {
     expect(rewardKindRows(itemsFirst as RewardFilter, "twitch")).toEqual([
       "item",
       "badge",
+      "emote",
+    ]);
+  });
+});
+
+describe("a campaign's reward types", () => {
+  const campaign = (platform: DropCampaign["platform"], rewards: DropReward[]) => ({
+    platform,
+    rewards,
+  });
+  const twitch = campaign("twitch", [
+    reward({ id: "loot", benefits: [{ type: "item" }] } as Partial<DropReward>),
+    reward({ id: "both", benefits: [{ type: "emote" }, { type: "item" }] } as Partial<DropReward>),
+  ]);
+
+  it("lists each kind once, in the default order without settings", () => {
+    // A reward of two kinds counts once for each.
+    expect(campaignRewardKinds(twitch)).toEqual([
+      { kind: "emote", count: 1 },
+      { kind: "item", count: 2 },
+    ]);
+    // A reward with no benefits is an in-game item, as the filter reads it.
+    expect(campaignRewardKinds(campaign("kick", [reward()]))).toEqual([{ kind: "item", count: 1 }]);
+  });
+
+  it("follows the platform's reward type order when one is set", () => {
+    const settings = mergeEngineSettings({
+      platform: { twitch: { rewardFilter: { kindOrder: ["item", "emote", "badge"] } } },
+    } as never);
+    expect(campaignRewardKinds(twitch, settings).map(({ kind }) => kind)).toEqual([
+      "item",
       "emote",
     ]);
   });
