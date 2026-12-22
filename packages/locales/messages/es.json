@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Su grupo de la cola no farmea ningún tipo de recompensa. Fíjala para farmearla."
   },
+  "campaignRejectionNotPicked": {
+    "message": "No has elegido esta campaña."
+  },
   "campaignRejectionGroupOff": {
     "message": "Su grupo de la cola no farmea ningún tipo de recompensa."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Mostrar menos"
+  },
+  "campaignModeTitle": {
+    "message": "Campañas a farmear"
+  },
+  "campaignModeDescription": {
+    "message": "Farmear todas las campañas que encuentre Lurkloot, o solo las que elijas en la Cola."
+  },
+  "campaignModeAll": {
+    "message": "Todas"
+  },
+  "campaignModePicked": {
+    "message": "Solo las elegidas"
+  },
+  "campaignModeAllHint": {
+    "message": "Se farmea cada campaña, salvo que la excluyas."
+  },
+  "campaignModePickedHint": {
+    "message": "Nada se farmea hasta que pulses Farmear en una campaña de la Cola. Al activarlo se eligen tus campañas fijadas y las que ya hayas empezado."
+  },
+  "campaignFarm": {
+    "message": "Farmear"
+  },
+  "campaignFarmHint": {
+    "message": "Farmear esta campaña"
+  },
+  "campaignFarmUndo": {
+    "message": "Elegida. Haz clic para dejar de farmearla."
+  },
+  "campaignExcludeQuick": {
+    "message": "Excluir esta campaña"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Excluida. Haz clic para deshacer."
+  },
+  "queueNotPicked": {
+    "message": "Aún no elegidas"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Aún no hay nada elegido. Pulsa Farmear en una campaña de abajo."
   },
   "campaignExclude": {
     "message": "Excluir"

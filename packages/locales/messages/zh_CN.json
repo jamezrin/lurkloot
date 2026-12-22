@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "其所在队列分组不挂机任何奖励类型。置顶后即可挂机。"
   },
+  "campaignRejectionNotPicked": {
+    "message": "你尚未选择此活动。"
+  },
   "campaignRejectionGroupOff": {
     "message": "其所在队列分组不挂机任何奖励类型。"
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "收起"
+  },
+  "campaignModeTitle": {
+    "message": "要挂机的活动"
+  },
+  "campaignModeDescription": {
+    "message": "挂机 Lurkloot 找到的每个活动，或只挂机你在队列中选择的活动。"
+  },
+  "campaignModeAll": {
+    "message": "全部"
+  },
+  "campaignModePicked": {
+    "message": "仅所选"
+  },
+  "campaignModeAllHint": {
+    "message": "除非你将其排除，否则会挂机每个活动。"
+  },
+  "campaignModePickedHint": {
+    "message": "在队列中按下“挂机”之前，不会挂机任何活动。开启此项会选中你已置顶的活动和你已开始的活动。"
+  },
+  "campaignFarm": {
+    "message": "挂机"
+  },
+  "campaignFarmHint": {
+    "message": "挂机此活动"
+  },
+  "campaignFarmUndo": {
+    "message": "已选择。点击即可停止挂机"
+  },
+  "campaignExcludeQuick": {
+    "message": "排除此活动"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "已排除。点击撤销"
+  },
+  "queueNotPicked": {
+    "message": "尚未选择"
+  },
+  "queueEmptyNotPicked": {
+    "message": "尚未选择任何活动。请在下方活动上按下“挂机”。"
   },
   "campaignExclude": {
     "message": "排除"

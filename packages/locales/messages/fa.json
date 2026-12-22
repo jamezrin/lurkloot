@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "گروه صف آن هیچ نوع پاداشی فارم نمی‌کند. برای فارم‌کردنش سنجاقش کنید."
   },
+  "campaignRejectionNotPicked": {
+    "message": "این کمپین را انتخاب نکرده‌اید."
+  },
   "campaignRejectionGroupOff": {
     "message": "گروه صف آن هیچ نوع پاداشی فارم نمی‌کند."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "نمایش کمتر"
+  },
+  "campaignModeTitle": {
+    "message": "کمپین‌های برای فارم"
+  },
+  "campaignModeDescription": {
+    "message": "هر کمپینی که Lurkloot پیدا می‌کند فارم می‌شود، یا فقط کمپین‌هایی که در صف انتخاب می‌کنید."
+  },
+  "campaignModeAll": {
+    "message": "همه کمپین‌ها"
+  },
+  "campaignModePicked": {
+    "message": "فقط انتخاب‌شده‌ها"
+  },
+  "campaignModeAllHint": {
+    "message": "هر کمپین فارم می‌شود، مگر اینکه آن را مستثنا کنید."
+  },
+  "campaignModePickedHint": {
+    "message": "تا وقتی روی فارم در صف نزنید، چیزی فارم نمی‌شود. روشن‌کردن این گزینه، کمپین‌های سنجاق‌شده و کمپین‌هایی را که شروع کرده‌اید انتخاب می‌کند."
+  },
+  "campaignFarm": {
+    "message": "فارم"
+  },
+  "campaignFarmHint": {
+    "message": "فارم این کمپین"
+  },
+  "campaignFarmUndo": {
+    "message": "انتخاب شد. برای توقف فارم، کلیک کنید."
+  },
+  "campaignExcludeQuick": {
+    "message": "مستثنا کردن این کمپین"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "مستثنا شد. برای لغو کلیک کنید."
+  },
+  "queueNotPicked": {
+    "message": "هنوز انتخاب نشده"
+  },
+  "queueEmptyNotPicked": {
+    "message": "هنوز چیزی انتخاب نشده. روی فارم یکی از کمپین‌های زیر را بزنید."
   },
   "campaignExclude": {
     "message": "مستثنا کردن"

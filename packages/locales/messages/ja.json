@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "そのキューのグループでは報酬の種類をファームしません。ピン留めするとファームされます。"
   },
+  "campaignRejectionNotPicked": {
+    "message": "このキャンペーンは選択されていません。"
+  },
   "campaignRejectionGroupOff": {
     "message": "そのキューのグループでは報酬の種類をファームしません。"
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "少なく表示"
+  },
+  "campaignModeTitle": {
+    "message": "ファームするキャンペーン"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot が見つけたすべてのキャンペーンをファームするか、キューで選んだものだけをファームします。"
+  },
+  "campaignModeAll": {
+    "message": "すべて"
+  },
+  "campaignModePicked": {
+    "message": "選択のみ"
+  },
+  "campaignModeAllHint": {
+    "message": "除外しない限り、すべてのキャンペーンがファームされます。"
+  },
+  "campaignModePickedHint": {
+    "message": "キューで「ファーム」を押すまで、何もファームされません。オンにすると、ピン留めしたキャンペーンと開始済みのキャンペーンが選択されます。"
+  },
+  "campaignFarm": {
+    "message": "ファーム"
+  },
+  "campaignFarmHint": {
+    "message": "このキャンペーンをファーム"
+  },
+  "campaignFarmUndo": {
+    "message": "選択済み。クリックするとファームを止めます"
+  },
+  "campaignExcludeQuick": {
+    "message": "このキャンペーンを除外"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "除外しました。クリックで元に戻します"
+  },
+  "queueNotPicked": {
+    "message": "まだ選択していません"
+  },
+  "queueEmptyNotPicked": {
+    "message": "まだ選択したものはありません。下のキャンペーンで「ファーム」を押してください。"
   },
   "campaignExclude": {
     "message": "除外"

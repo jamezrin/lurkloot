@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Sıra grubu hiçbir ödül türünü farmlamıyor. Farmlamak için sabitleyin."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Bu kampanyayı seçmediniz."
+  },
   "campaignRejectionGroupOff": {
     "message": "Sıra grubu hiçbir ödül türünü farmlamıyor."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Daha az göster"
+  },
+  "campaignModeTitle": {
+    "message": "Farmlanacak kampanyalar"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot'un bulduğu her kampanya farmlanır ya da yalnızca Sıra'da seçtiğiniz kampanyalar farmlanır."
+  },
+  "campaignModeAll": {
+    "message": "Tüm kampanyalar"
+  },
+  "campaignModePicked": {
+    "message": "Yalnızca seçtiklerim"
+  },
+  "campaignModeAllHint": {
+    "message": "Hariç tutmadığınız sürece her kampanya farmlanır."
+  },
+  "campaignModePickedHint": {
+    "message": "Sıra'da bir kampanyada Farmla'ya basana kadar hiçbir şey farmlanmaz. Bunu açmak, sabitlediğiniz ve başlattığınız kampanyaları seçer."
+  },
+  "campaignFarm": {
+    "message": "Farmla"
+  },
+  "campaignFarmHint": {
+    "message": "Bu kampanyayı farmla"
+  },
+  "campaignFarmUndo": {
+    "message": "Seçildi. Farmlamayı durdurmak için tıklayın."
+  },
+  "campaignExcludeQuick": {
+    "message": "Bu kampanyayı hariç tut"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Hariç tutuldu. Geri almak için tıklayın."
+  },
+  "queueNotPicked": {
+    "message": "Henüz seçilmedi"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Henüz hiçbir şey seçilmedi. Aşağıdaki bir kampanyada Farmla'ya basın."
   },
   "campaignExclude": {
     "message": "Hariç tut"

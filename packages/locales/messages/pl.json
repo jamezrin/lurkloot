@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Jej grupa kolejki nie farmi żadnych typów nagród. Przypnij ją, aby ją farmić."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Tej kampanii nie wybrano."
+  },
   "campaignRejectionGroupOff": {
     "message": "Jej grupa kolejki nie farmi żadnych typów nagród."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Pokaż mniej"
+  },
+  "campaignModeTitle": {
+    "message": "Kampanie do farmienia"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot farmi każdą znalezioną kampanię albo tylko te, które wybierzesz w Kolejce."
+  },
+  "campaignModeAll": {
+    "message": "Wszystkie kampanie"
+  },
+  "campaignModePicked": {
+    "message": "Tylko wybrane"
+  },
+  "campaignModeAllHint": {
+    "message": "Każda kampania jest farmiona, chyba że ją wykluczysz."
+  },
+  "campaignModePickedHint": {
+    "message": "Nic nie jest farmione, dopóki nie naciśniesz Farmuj przy kampanii w Kolejce. Włączenie tej opcji wybiera przypięte kampanie oraz te, które już rozpoczęto."
+  },
+  "campaignFarm": {
+    "message": "Farmuj"
+  },
+  "campaignFarmHint": {
+    "message": "Farmuj tę kampanię"
+  },
+  "campaignFarmUndo": {
+    "message": "Wybrana. Kliknij, aby przestać ją farmić"
+  },
+  "campaignExcludeQuick": {
+    "message": "Wyklucz tę kampanię"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Wykluczona. Kliknij, aby cofnąć"
+  },
+  "queueNotPicked": {
+    "message": "Jeszcze niewybrane"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Nic jeszcze nie wybrano. Naciśnij Farmuj przy kampanii poniżej."
   },
   "campaignExclude": {
     "message": "Wyklucz"

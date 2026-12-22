@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Ihre Warteschlangen-Gruppe farmt keine Belohnungstypen. Zum Farmen anheften."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Sie haben diese Kampagne nicht ausgewählt."
+  },
   "campaignRejectionGroupOff": {
     "message": "Ihre Warteschlangen-Gruppe farmt keine Belohnungstypen."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Weniger anzeigen"
+  },
+  "campaignModeTitle": {
+    "message": "Zu farmende Kampagnen"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot farmt jede gefundene Kampagne oder nur die, die Sie in der Warteschlange auswählen."
+  },
+  "campaignModeAll": {
+    "message": "Alle Kampagnen"
+  },
+  "campaignModePicked": {
+    "message": "Nur ausgewählte"
+  },
+  "campaignModeAllHint": {
+    "message": "Jede Kampagne wird gefarmt, außer Sie schließen sie aus."
+  },
+  "campaignModePickedHint": {
+    "message": "Nichts wird gefarmt, bis Sie in der Warteschlange bei einer Kampagne auf Farmen drücken. Beim Einschalten werden Ihre angehefteten und begonnenen Kampagnen ausgewählt."
+  },
+  "campaignFarm": {
+    "message": "Farmen"
+  },
+  "campaignFarmHint": {
+    "message": "Diese Kampagne farmen"
+  },
+  "campaignFarmUndo": {
+    "message": "Ausgewählt. Klicken, um das Farmen zu beenden"
+  },
+  "campaignExcludeQuick": {
+    "message": "Diese Kampagne ausschließen"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Ausgeschlossen. Klicken, um rückgängig zu machen"
+  },
+  "queueNotPicked": {
+    "message": "Noch nicht ausgewählt"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Noch nichts ausgewählt. Drücken Sie unten bei einer Kampagne auf Farmen."
   },
   "campaignExclude": {
     "message": "Ausschließen"

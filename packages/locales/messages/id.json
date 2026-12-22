@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Grup Antreannya tidak meng-farm jenis hadiah apa pun. Sematkan untuk di-farm."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Kamu belum memilih kampanye ini."
+  },
   "campaignRejectionGroupOff": {
     "message": "Grup Antreannya tidak meng-farm jenis hadiah apa pun."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Tampilkan lebih sedikit"
+  },
+  "campaignModeTitle": {
+    "message": "Kampanye untuk di-farm"
+  },
+  "campaignModeDescription": {
+    "message": "Farm setiap kampanye yang ditemukan Lurkloot, atau hanya kampanye yang kamu pilih di Antrean."
+  },
+  "campaignModeAll": {
+    "message": "Semua"
+  },
+  "campaignModePicked": {
+    "message": "Hanya yang dipilih"
+  },
+  "campaignModeAllHint": {
+    "message": "Setiap kampanye di-farm kecuali kamu mengecualikannya."
+  },
+  "campaignModePickedHint": {
+    "message": "Tidak ada yang di-farm sampai kamu menekan Farm pada kampanye di Antrean. Mengaktifkan ini akan memilih kampanye yang kamu sematkan dan yang sudah kamu mulai."
+  },
+  "campaignFarm": {
+    "message": "Farm"
+  },
+  "campaignFarmHint": {
+    "message": "Farm kampanye ini"
+  },
+  "campaignFarmUndo": {
+    "message": "Dipilih. Klik untuk berhenti farming"
+  },
+  "campaignExcludeQuick": {
+    "message": "Kecualikan kampanye ini"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Dikecualikan. Klik untuk membatalkan"
+  },
+  "queueNotPicked": {
+    "message": "Belum dipilih"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Belum ada yang dipilih. Tekan Farm pada kampanye di bawah."
   },
   "campaignExclude": {
     "message": "Kecualikan"

@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "O grupo da fila não farma nenhum tipo de recompensa. Fixe-a para farmá-la."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Você não escolheu esta campanha."
+  },
   "campaignRejectionGroupOff": {
     "message": "O grupo da fila não farma nenhum tipo de recompensa."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Mostrar menos"
+  },
+  "campaignModeTitle": {
+    "message": "Campanhas para farmar"
+  },
+  "campaignModeDescription": {
+    "message": "Farmar todas as campanhas que o Lurkloot encontrar, ou só as que você escolher na Fila."
+  },
+  "campaignModeAll": {
+    "message": "Todas"
+  },
+  "campaignModePicked": {
+    "message": "Só as escolhidas"
+  },
+  "campaignModeAllHint": {
+    "message": "Todas as campanhas são farmadas, a menos que você as exclua."
+  },
+  "campaignModePickedHint": {
+    "message": "Nada é farmado até você clicar em Farmar em uma campanha da Fila. Ativar isso escolhe suas campanhas fixadas e as que você já começou."
+  },
+  "campaignFarm": {
+    "message": "Farmar"
+  },
+  "campaignFarmHint": {
+    "message": "Farmar esta campanha"
+  },
+  "campaignFarmUndo": {
+    "message": "Escolhida. Clique para parar de farmá-la."
+  },
+  "campaignExcludeQuick": {
+    "message": "Excluir esta campanha"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Excluída. Clique para desfazer."
+  },
+  "queueNotPicked": {
+    "message": "Ainda não escolhidas"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Nada escolhido ainda. Clique em Farmar em uma campanha abaixo."
   },
   "campaignExclude": {
     "message": "Excluir"

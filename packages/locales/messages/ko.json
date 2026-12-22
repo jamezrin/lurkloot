@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "이 대기열 그룹은 보상 유형을 파밍하지 않습니다. 고정하면 파밍합니다."
   },
+  "campaignRejectionNotPicked": {
+    "message": "이 캠페인은 선택하지 않았습니다."
+  },
   "campaignRejectionGroupOff": {
     "message": "이 대기열 그룹은 보상 유형을 파밍하지 않습니다."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "간략히 보기"
+  },
+  "campaignModeTitle": {
+    "message": "파밍할 캠페인"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot이 찾은 모든 캠페인을 파밍하거나, 대기열에서 선택한 캠페인만 파밍합니다."
+  },
+  "campaignModeAll": {
+    "message": "모두"
+  },
+  "campaignModePicked": {
+    "message": "선택한 것만"
+  },
+  "campaignModeAllHint": {
+    "message": "제외하지 않는 한 모든 캠페인이 파밍됩니다."
+  },
+  "campaignModePickedHint": {
+    "message": "대기열에서 '파밍'을 누르기 전까지는 아무것도 파밍되지 않습니다. 이 옵션을 켜면 고정한 캠페인과 이미 시작한 캠페인이 선택됩니다."
+  },
+  "campaignFarm": {
+    "message": "파밍"
+  },
+  "campaignFarmHint": {
+    "message": "이 캠페인 파밍"
+  },
+  "campaignFarmUndo": {
+    "message": "선택됨. 클릭하면 파밍을 멈춥니다"
+  },
+  "campaignExcludeQuick": {
+    "message": "이 캠페인 제외"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "제외됨. 클릭하면 실행 취소"
+  },
+  "queueNotPicked": {
+    "message": "아직 선택하지 않음"
+  },
+  "queueEmptyNotPicked": {
+    "message": "아직 선택한 항목이 없습니다. 아래 캠페인에서 '파밍'을 누르세요."
   },
   "campaignExclude": {
     "message": "제외"

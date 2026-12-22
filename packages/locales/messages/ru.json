@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Группа очереди этой кампании не фармит ни одного типа наград. Закрепите, чтобы фармить."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Вы не выбрали эту кампанию."
+  },
   "campaignRejectionGroupOff": {
     "message": "Группа очереди этой кампании не фармит ни одного типа наград."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Свернуть"
+  },
+  "campaignModeTitle": {
+    "message": "Кампании для фарма"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot фармит каждую найденную кампанию или только те, которые вы выберете в очереди."
+  },
+  "campaignModeAll": {
+    "message": "Все кампании"
+  },
+  "campaignModePicked": {
+    "message": "Только выбранные"
+  },
+  "campaignModeAllHint": {
+    "message": "Каждая кампания фармится, если вы её не исключите."
+  },
+  "campaignModePickedHint": {
+    "message": "Ничего не фармится, пока вы не нажмёте Фармить у кампании в очереди. Включение этой опции выбирает закреплённые кампании и те, которые вы уже начали."
+  },
+  "campaignFarm": {
+    "message": "Фармить"
+  },
+  "campaignFarmHint": {
+    "message": "Фармить эту кампанию"
+  },
+  "campaignFarmUndo": {
+    "message": "Выбрано. Нажмите, чтобы перестать фармить"
+  },
+  "campaignExcludeQuick": {
+    "message": "Исключить эту кампанию"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Исключено. Нажмите, чтобы отменить"
+  },
+  "queueNotPicked": {
+    "message": "Ещё не выбранные"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Пока ничего не выбрано. Нажмите Фармить у кампании ниже."
   },
   "campaignExclude": {
     "message": "Исключить"

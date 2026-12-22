@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Son groupe de la file ne farme aucun type de récompense. Épinglez-la pour la farmer."
   },
+  "campaignRejectionNotPicked": {
+    "message": "Vous n'avez pas choisi cette campagne."
+  },
   "campaignRejectionGroupOff": {
     "message": "Son groupe de la file ne farme aucun type de récompense."
   },
@@ -2299,6 +2302,45 @@
   },
   "campaignFewerChannels": {
     "message": "Afficher moins"
+  },
+  "campaignModeTitle": {
+    "message": "Campagnes à farmer"
+  },
+  "campaignModeDescription": {
+    "message": "Farmer toutes les campagnes trouvées par Lurkloot, ou seulement celles que vous choisissez dans la File."
+  },
+  "campaignModeAll": {
+    "message": "Toutes"
+  },
+  "campaignModePicked": {
+    "message": "Seulement les choisies"
+  },
+  "campaignModeAllHint": {
+    "message": "Chaque campagne est farmée, sauf si vous l'excluez."
+  },
+  "campaignModePickedHint": {
+    "message": "Rien n'est farmé tant que vous n'appuyez pas sur Farmer sur une campagne de la File. Activer ce mode choisit vos campagnes épinglées et celles que vous avez commencées."
+  },
+  "campaignFarm": {
+    "message": "Farmer"
+  },
+  "campaignFarmHint": {
+    "message": "Farmer cette campagne"
+  },
+  "campaignFarmUndo": {
+    "message": "Choisie. Cliquez pour arrêter de la farmer."
+  },
+  "campaignExcludeQuick": {
+    "message": "Exclure cette campagne"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Exclue. Cliquez pour annuler."
+  },
+  "queueNotPicked": {
+    "message": "Pas encore choisies"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Rien n'est encore choisi. Appuyez sur Farmer sur une campagne ci-dessous."
   },
   "campaignExclude": {
     "message": "Exclure"
