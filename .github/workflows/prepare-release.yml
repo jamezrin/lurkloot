@@ -16,7 +16,7 @@ concurrency:
         github.event.pull_request.head.repo.full_name == github.repository &&
         !startsWith(github.event.pull_request.head.ref, 'release/') &&
         contains(join(github.event.pull_request.labels.*.name, ','), 'release/') && 'prepare-release' ||
-        (github.event.action == 'synchronize' ||
+        ((github.event.action == 'synchronize' && contains(join(github.event.pull_request.labels.*.name, ','), 'release/')) ||
          (github.event.action == 'labeled' && startsWith(github.event.label.name, 'release/'))) &&
         format('prepare-preview-{0}', github.event.pull_request.number) ||
         format('prepare-ignored-{0}', github.run_id) }}

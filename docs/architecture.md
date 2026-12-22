@@ -1768,11 +1768,12 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   calls to serve against a stand-in (only the address is posted), and the supervisor against a stand-in serve (ready URL,
   stdin-close shutdown, killing a tree that will not stop, restart and failure counting). The
   `build-desktop` CI workflow runs it with clippy on Linux, macOS and Windows.
-- **Mac release builds.** Pushes to a labelled promotion delegate CLI and installer packaging
-  to the candidate. A new push supersedes the same PR’s CLI build and preview. Release cuts
+- **Mac release builds.** Direct CLI and installer builds defer to a promotion only when
+  `native-handoff.yml` sees identical Git trees and a matching admission status for the push.
+  Superseding a preview leaves its final prerelease write protected during normal cancellation. Release cuts
   and their generated candidates remain serialized. Each Mac produces both the CLI archive and the desktop sidecar from one native
   build. Same-version candidates queue across PRs, and a generated release PR reserves its version.
-  The candidate gate identifies its PR, exact head and release label for `retry-macos.yml`. That
+  The candidate gate identifies its PR, exact head, label and version for `retry-macos.yml`. That
   workflow executes only default-branch code and checks the current PR, run, allocation
   annotations and candidate status before requesting a bounded failed-job retry.
 - **Installers (#1025).** `build-desktop-installers.yml` bundles the shell with the standalone

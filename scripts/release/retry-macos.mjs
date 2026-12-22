@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { candidateStatusContext } from "./checks.mjs";
-import { GitHubClient } from "./github.mjs";
+import { GitHubClient, prereleaseTags } from "./github.mjs";
 import { isMainModule } from "./main-module.mjs";
-import { recognizedReleaseLabels } from "./pipeline.mjs";
+import { recognizedReleaseLabels, releasePolicy } from "./pipeline.mjs";
 
 const builds = new Set([
   ".github/workflows/build-cli-executables.yml",
@@ -38,7 +38,7 @@ export async function retryMacos(client, run, wait = delay) {
   for (const job of jobs) {
     if (["success", "skipped"].includes(job.conclusion)) continue;
     const match = job.name.match(
-      /^(?:preview|candidate) \/ gate PR (\d+) at ([a-f0-9]{40}) for (release\/\w+)$/,
+      /^(?:preview|candidate) \/ gate PR (\d+) at ([a-f0-9]{40}) for (release\/\w+) v(\d+\.\d+\.\d+)$/,
     );
     if (candidate && match && job.conclusion === "failure" && !gate) {
       gate = match;
@@ -72,6 +72,15 @@ export async function retryMacos(client, run, wait = delay) {
   const current = await get(path);
   if (current.status !== "completed" || current.run_attempt !== run.run_attempt) return false;
   if (candidate) {
+    // A parallel stable release can invalidate the version even on an unchanged PR.
+    const refs = await get("/git/matching-refs/tags/");
+    const policy = releasePolicy({
+      labels: [gate[3]],
+      head: "candidate-source",
+      tags: refs.map(({ ref }) => ref.slice("refs/tags/".length)),
+      exclude: await prereleaseTags({ client }),
+    });
+    if (policy.version !== gate[4]) return false;
     const { statuses } = await get(`/commits/${sha}/status`);
     const status = statuses.find((s) => s.context === candidateStatusContext);
     if (status?.state !== "failure" || status.target_url !== run.html_url) return false;

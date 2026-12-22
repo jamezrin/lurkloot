@@ -79,7 +79,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SHA: ${{ inputs.ref }}
-          TARGET_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGET_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}#native-${{ inputs.pr_number }}-${{ github.event.before }}-${{ inputs.release_label }}
         run: >-
           node scripts/release/cli.mjs candidate-checks
           --sha "$SHA" --state pending --target-url "$TARGET_URL"
@@ -176,6 +176,7 @@ jobs:
     needs: verify
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/build-cli-executables.yml
     with:
       ref: ${{ inputs.ref }}
@@ -197,6 +198,7 @@ jobs:
     needs: verify
     permissions:
       contents: read
+      statuses: read
     uses: ./.github/workflows/build-desktop-installers.yml
     with:
       ref: ${{ inputs.ref }}
@@ -325,6 +327,9 @@ jobs:
     # Do not expose candidate bytes until their build provenance exists.
     # The attest job already omits Android for legacy asset lists.
     needs: [verify, extension, docker, cli, desktop, android, attest]
+    # Keep an in-flight write alive during cancellation. Attestation already
+    # requires every build. Earlier steps still stop on failure or cancellation.
+    if: always() && needs.attest.result == 'success'
     runs-on: ubuntu-latest
     environment: preview
     permissions:
@@ -425,7 +430,11 @@ jobs:
             fi
           } >> notes.md
       - *check-release-owner
+      - name: Confirm publication inputs are complete
+        id: ready
+        run: test -s notes.md && test -s release-assets/SHA256SUMS
       - name: Create or refresh the owned GitHub prerelease
+        if: always() && steps.ready.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr_number }}
@@ -478,7 +487,7 @@ jobs:
           --pr "$PR" --version "$VERSION" --sha "$SHA" --state ready --url "$URL"
 
   gate:
-    name: gate PR ${{ inputs.pr_number }} at ${{ inputs.ref }} for ${{ inputs.release_label }}
+    name: gate PR ${{ inputs.pr_number }} at ${{ inputs.ref }} for ${{ inputs.release_label }} v${{ inputs.version }}
     if: always()
     needs: [verify, extension, docker, cli, desktop, android, attest, publish, site, status]
     runs-on: ubuntu-latest

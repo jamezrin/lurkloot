@@ -24,7 +24,10 @@ function fixture() {
     steps: [],
     check_run_url: "https://api.github.com/repos/owner/project/check-runs/99",
   };
-  const gate = { name: `preview / gate PR 42 at ${sha} for release/major`, conclusion: "failure" };
+  const gate = {
+    name: `preview / gate PR 42 at ${sha} for release/major v2.0.0`,
+    conclusion: "failure",
+  };
   const jobs = [mac, gate, { name: "publish", conclusion: "skipped" }];
   const annotation = {
     annotation_level: "failure",
@@ -43,7 +46,9 @@ function fixture() {
   };
   const requests = [];
   const waits = [];
+  const tags = ["v1.5.0", "v2.0.0"];
   const client = {
+    releases: async () => [{ tag_name: "v2.0.0", prerelease: true }],
     repository,
     repoPath: (path) => path,
     async request(path, options) {
@@ -52,6 +57,8 @@ function fixture() {
         return;
       }
       switch (path) {
+        case "/git/matching-refs/tags/":
+          return tags.map((tag) => ({ ref: `refs/tags/${tag}` }));
         case "/actions/runs/123/jobs?per_page=100":
           return { jobs, total_count: jobs.length };
         case "/check-runs/99/annotations":
@@ -69,6 +76,7 @@ function fixture() {
   };
   return {
     run,
+    tags,
     pr,
     jobs,
     mac,
@@ -147,5 +155,14 @@ test("a push during the retry cooldown supersedes the failed head", async () => 
   });
   assert.equal(retried, false);
   assert.deepEqual(f.waits, [60000]);
+  assert.deepEqual(f.requests, []);
+});
+
+test("a parallel minor release invalidates the previously selected patch retry", async () => {
+  const f = fixture();
+  f.pr.labels = [{ name: "release/patch" }];
+  f.gate.name = f.gate.name.replace("release/major v2.0.0", "release/patch v1.5.1");
+  const retried = await f.retry(() => f.tags.push("v1.6.0"));
+  assert.equal(retried, false);
   assert.deepEqual(f.requests, []);
 });
