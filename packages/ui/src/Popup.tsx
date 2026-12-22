@@ -229,7 +229,7 @@ export function Popup({
   const preview = initialState?.preview;
   if (preview && !themeRoot) return frame;
   return (
-    <ThemeProvider adapter={adapter} root={themeRoot}>
+    <ThemeProvider adapter={adapter} root={themeRoot} scalable={!themeRoot && !windowFrame}>
       {adapter.getPendingOnboarding && !preview ? (
         <OnboardingTourHost
           adapter={adapter}

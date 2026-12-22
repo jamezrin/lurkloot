@@ -3019,10 +3019,14 @@ turns anything else into 1. `ThemeProvider` puts it on the document as
 panel's document, turns it into the page's zoom and the compact frame's width and
 height. Browsers cap a toolbar popup at 800x600, so there a larger scale leaves less
 room inside, and the rail's entries scroll while Activity and Settings stay pinned
-below them; the panel's iframe grows with the scale up to the browser window
-(`inPagePanel.ts`, which follows changes to the stored value). The app tab ignores
-it, since the browser zooms that page, and a popup drawn with a `themeRoot` has no
-such setting (`usePopupScalable`).
+below them; the panel's iframe grows with the scale up to the browser window, measured
+from where it opens, so it never passes the window's edges (`inPagePanel.ts`, which
+follows changes to the stored value). An open panel's own popup follows a change
+made in the toolbar popup through the store's optional `watchStorage`, which the
+extension's documents offer; `ThemeProvider` keeps its own unsaved fields over what
+it hears. Only `Popup` without a window frame or a `themeRoot` is scalable
+(`usePopupScalable`): the app tab, which the browser zooms, and a popup drawn inside
+a page have no such setting.
 
 The site's interactive demo does offer themes. It passes `Popup` a `themeRoot`: an
 element inside the shadow root, marked `data-theme-root`, that carries the theme

@@ -316,6 +316,18 @@ describe("window frame type scale", () => {
     expect(document.documentElement.dataset.frame).toBeUndefined();
   });
 
+  it("gives the popup size only to the compact popup, not to a window frame", async () => {
+    const stored = createDemoPopupAdapter();
+    await stored.setStorage({ "popup:appearance": { popupScale: 1.25 } });
+    const preferences = { getStorage: stored.getStorage, setStorage: stored.setStorage };
+    const size = () => document.documentElement.style.getPropertyValue("--popup-scale");
+    await mount({ preferences, windowFrame: {} });
+    expect(size()).toBe("");
+    act(() => root?.unmount());
+    await mount({ preferences });
+    expect(size()).toBe("1.25");
+  });
+
   it("marks a compact popup beside a window frame with the popup's own scale", async () => {
     await mount({ windowFrame: {} });
     const compact = await mountAnother({});

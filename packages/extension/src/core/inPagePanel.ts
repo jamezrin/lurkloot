@@ -57,6 +57,8 @@ const PANEL_MIN_WIDTH = 400;
 const PANEL_HEIGHT = 600;
 const TITLEBAR_HEIGHT = 32;
 const EDGE_MARGIN = 16;
+// Where the panel opens until the user drags it: under the top-right nav.
+const DEFAULT_TOP = EDGE_MARGIN + 40;
 
 // Where the button goes on each site, most specific first.
 //
@@ -193,6 +195,9 @@ let anchorSize: ResizeObserver | undefined;
 let placed = false;
 let ownTabId: number | undefined;
 let scale: PopupScale = 1;
+// Counts popup size changes heard, so that a read begun before one never
+// overwrites it.
+let scaleChanges = 0;
 let enabled = false;
 
 export function mountInPagePanel(forPlatform: Platform): void {
@@ -217,8 +222,9 @@ async function start(): Promise<void> {
   };
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (panel && APPEARANCE_KEY in changes) {
+    if (APPEARANCE_KEY in changes) {
       scale = popupScaleOf(changes[APPEARANCE_KEY].newValue);
+      scaleChanges++;
       fitPanel();
       clampIntoViewport();
     }
@@ -754,9 +760,10 @@ async function togglePanel(): Promise<void> {
 
 async function openPanel(): Promise<void> {
   if (panel) return;
+  const heard = scaleChanges;
   const [ui, stored] = await Promise.all([readUi(), browser.storage.local.get(APPEARANCE_KEY)]);
   if (!enabled || panel) return;
-  scale = popupScaleOf(stored[APPEARANCE_KEY]);
+  if (scaleChanges === heard) scale = popupScaleOf(stored[APPEARANCE_KEY]);
 
   panel = document.createElement("div");
   panel.id = PANEL_ID;
@@ -851,7 +858,7 @@ function position(left: number | undefined, top: number | undefined): void {
   if (left === undefined || top === undefined) {
     // Opens under the top-right nav, near the button that summoned it.
     panel.style.right = `${EDGE_MARGIN}px`;
-    panel.style.top = `${EDGE_MARGIN + 40}px`;
+    panel.style.top = `${DEFAULT_TOP}px`;
     return;
   }
   panel.style.left = `${left}px`;
@@ -859,15 +866,19 @@ function position(left: number | undefined, top: number | undefined): void {
   clampIntoViewport();
 }
 
+// A larger popup size never pushes the panel past the window: past the room
+// there is, the popup fits what it gets, as it does at 100%.
 function panelWidth(): number {
-  return Math.max(
-    PANEL_MIN_WIDTH * scale,
-    Math.min(PANEL_WIDTH * scale, window.innerWidth - 2 * EDGE_MARGIN),
-  );
+  const room = window.innerWidth - 2 * EDGE_MARGIN;
+  const scaled = Math.max(PANEL_MIN_WIDTH * scale, Math.min(PANEL_WIDTH * scale, room));
+  return Math.max(PANEL_MIN_WIDTH, Math.min(scaled, room));
 }
 
+// A panel the user has not moved cannot be clamped, so its room is measured
+// from where it opens. A moved one is clamped back into the window.
 function panelHeight(): number {
-  const room = window.innerHeight - 2 * EDGE_MARGIN - TITLEBAR_HEIGHT;
+  const top = panel?.style.left ? EDGE_MARGIN : DEFAULT_TOP;
+  const room = window.innerHeight - top - EDGE_MARGIN - TITLEBAR_HEIGHT;
   return Math.max(PANEL_HEIGHT, Math.min(PANEL_HEIGHT * scale, room));
 }
 

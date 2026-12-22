@@ -8,6 +8,11 @@ export interface PreferenceStore {
   setStorage(values: Record<string, unknown>): Promise<void>;
   // Hosts sharing a store across clients can merge object fields at the writer.
   patchStorage(key: string, fields: Record<string, unknown>): Promise<void>;
+  /** Optional: calls `listener` with the stored value whenever `key` changes,
+   * this client's own writes included, until the returned function is called.
+   * A host whose surfaces share one store offers it, so that a choice made in
+   * one reaches the others while they are open. */
+  watchStorage?(key: string, listener: (value: unknown) => void): () => void;
 }
 
 export const APPEARANCE_KEY = "popup:appearance";

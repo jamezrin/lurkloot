@@ -191,10 +191,9 @@ describe("in-page panel anchor", () => {
   });
 });
 
-it("sizes the panel for the popup size chosen in Settings, within the window", async () => {
-  vi.resetModules();
-  const { browser } = await import("wxt/browser");
-  const { mountInPagePanel } = await import("../src/core/inPagePanel");
+async function withPanelPage(
+  run: (view: { innerWidth: number; innerHeight: number }) => Promise<void>,
+) {
   const { document, window } = parseHTML(
     '<html><body><nav><div class="top-nav__prime"></div></nav></body></html>',
   );
@@ -204,7 +203,6 @@ it("sizes the panel for the popup size chosen in Settings, within the window", a
   });
   const view = { innerWidth: 1920, innerHeight: 1080, addEventListener: vi.fn() };
   vi.useFakeTimers();
-  const get = vi.mocked(browser.storage.local.get);
   try {
     vi.stubGlobal("document", document);
     vi.stubGlobal("window", view);
@@ -217,37 +215,90 @@ it("sizes the panel for the popup size chosen in Settings, within the window", a
         disconnect() {}
       },
     );
-    get.mockResolvedValue({
-      settings: { showInPagePanel: true },
-      schedulerState: {},
-      inPagePanelUi: { open: true },
-      "popup:appearance": { popupScale: 1.25 },
-    } as never);
-    mountInPagePanel("twitch");
-    await vi.advanceTimersByTimeAsync(300);
-    const size = () => {
-      const { width, height } = document.querySelector("iframe")!.style;
-      return [width, height];
-    };
-    expect(size()).toEqual(["900px", "750px"]);
-    const change = vi.mocked(browser.storage.onChanged.addListener).mock.calls.at(-1)![0];
-    const choose = (popupScale: number) =>
-      change({ "popup:appearance": { newValue: { popupScale } } }, "local");
-    choose(1.5);
-    expect(size()).toEqual(["1080px", "900px"]);
-    view.innerHeight = 768;
-    view.innerWidth = 1024;
-    choose(1.5);
-    expect(size()).toEqual(["992px", "704px"]);
-    view.innerHeight = 500;
-    choose(1);
-    expect(size()).toEqual(["720px", "600px"]);
+    await run(view);
   } finally {
-    get.mockReset();
     Reflect.deleteProperty(window.Element.prototype, "getClientRects");
     Reflect.deleteProperty(window.Element.prototype, "getBoundingClientRect");
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  }
+}
+
+it("keeps a popup size chosen while the panel opens", async () => {
+  vi.resetModules();
+  const { browser } = await import("wxt/browser");
+  const { mountInPagePanel } = await import("../src/core/inPagePanel");
+  const get = vi.mocked(browser.storage.local.get);
+  try {
+    await withPanelPage(async () => {
+      let answer!: () => void;
+      get.mockImplementation(((keys: unknown) =>
+        keys === "popup:appearance"
+          ? new Promise((resolve) => {
+              answer = () => resolve({ "popup:appearance": { popupScale: 1 } });
+            })
+          : Promise.resolve({
+              settings: { showInPagePanel: true },
+              schedulerState: {},
+              inPagePanelUi: { open: true },
+            })) as never);
+      mountInPagePanel("twitch");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(answer).toBeDefined();
+      // The read began at 100%, and 150% was chosen before it answered.
+      const change = vi.mocked(browser.storage.onChanged.addListener).mock.calls.at(-1)![0];
+      change({ "popup:appearance": { newValue: { popupScale: 1.5 } } }, "local");
+      answer();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(document.querySelector("iframe")!.style.width).toBe("1080px");
+    });
+  } finally {
+    get.mockReset();
+    vi.resetModules();
+  }
+});
+
+it("sizes the panel for the popup size chosen in Settings, within the window", async () => {
+  vi.resetModules();
+  const { browser } = await import("wxt/browser");
+  const { mountInPagePanel } = await import("../src/core/inPagePanel");
+  const get = vi.mocked(browser.storage.local.get);
+  try {
+    await withPanelPage(async (view) => {
+      get.mockResolvedValue({
+        settings: { showInPagePanel: true },
+        schedulerState: {},
+        inPagePanelUi: { open: true },
+        "popup:appearance": { popupScale: 1.25 },
+      } as never);
+      mountInPagePanel("twitch");
+      await vi.advanceTimersByTimeAsync(300);
+      const size = () => {
+        const { width, height } = document.querySelector("iframe")!.style;
+        return [width, height];
+      };
+      expect(size()).toEqual(["900px", "750px"]);
+      const change = vi.mocked(browser.storage.onChanged.addListener).mock.calls.at(-1)![0];
+      const choose = (popupScale: number) =>
+        change({ "popup:appearance": { newValue: { popupScale } } }, "local");
+      choose(1.5);
+      expect(size()).toEqual(["1080px", "900px"]);
+      view.innerHeight = 768;
+      view.innerWidth = 1024;
+      choose(1.5);
+      // Measured from where the unmoved panel opens, 56px down, so the panel
+      // and its 32px titlebar end 16px above the window's edge.
+      expect(size()).toEqual(["992px", "664px"]);
+      view.innerWidth = 560;
+      choose(1.5);
+      expect(size()[0]).toBe("528px");
+      view.innerWidth = 1024;
+      view.innerHeight = 500;
+      choose(1);
+      expect(size()).toEqual(["720px", "600px"]);
+    });
+  } finally {
+    get.mockReset();
     vi.resetModules();
   }
 });
