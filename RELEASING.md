@@ -219,10 +219,42 @@ gh secret set AMO_JWT_ISSUER --env production --body "user:12345:67"
 gh secret set AMO_JWT_SECRET --env production
 ```
 
+### macOS runner capacity
+
+On pushes to same-repository PRs into `main` with exactly one recognized release label,
+`native-handoff.yml` compares the proposed merge tree with the candidate head tree. When
+they match, it allows one minute for the candidate to report admission for that PR, push
+and label after checking version ownership. Otherwise the direct CLI and installer matrices
+run as usual. Missing or unavailable evidence also falls back to direct builds. Opening or
+reopening a PR still runs the matching matrices. Rust tests run separately.
+
+New pushes cancel superseded CLI builds. Labelled pushes can supersede earlier previews
+for that PR, including retries. The final prerelease write can finish under its version lock
+during normal cancellation. Forced termination can still require a manual rerun. Removing the last label leaves a running preview free to finish and report its result.
+Release cuts and their generated candidates stay serialized in the `prepare-release` group.
+Candidates for the same version queue across PRs. A source preview checks before building
+and before publishing that no open or merged release PR has claimed the version.
+
+`retry-macos.yml` uses the default branch's policy and an Actions write token to request failed-job
+reruns. It waits one minute after the first attempt and two minutes if GitHub delivers another
+completion event for the second attempt. It only retries unassigned `macos-latest` jobs with
+GitHub's hosted-runner acquisition error. Any other failure except the dependent candidate gate
+stops retries. It checks the open PR head again after the delay. A candidate needs the same single release
+label and version recorded by its gate under current release policy, and a failed status pointing to that run. GitHub does not atomically
+check the head when accepting a retry, so a push immediately after the final check can still
+race the request. Forks, manual builds and production releases are
+excluded. The policy allows at most two retries. If no further retry starts, check runner
+availability before manually rerunning failed jobs.
+
 ### Standalone CLI executables
 
-The candidate's `cli` job calls `.github/workflows/build-cli-executables.yml`, which builds the
-standalone `lurkloot` executable (#1022) on a runner per target: `linux-x64` (`ubuntu-latest`),
+The candidate builds the standalone `lurkloot` executable (#1022) natively on each target.
+The `cli` job runs `.github/workflows/build-cli-executables.yml` for Linux and Windows.
+On both Macs the desktop job builds and smoke-tests the archive, uploads it under the same
+`candidate-cli-<version>-<target>` name and copies the same build into the app with
+`sidecar --skip-build`. Older trees without that option use the CLI job for all five targets.
+
+The runners are `linux-x64` (`ubuntu-latest`),
 `linux-arm64` (`ubuntu-24.04-arm`), `macos-arm64` (`macos-latest`), `macos-x64`
 (`macos-15-intel`) and `windows-x64` (`windows-latest`). Each runner overlays the candidate
 version, runs `pnpm --filter @lurkloot/cli build:executable`, smoke-tests the archive with
@@ -250,7 +282,7 @@ without building or uploading archives, and `attest` and `publish` skip their CL
 candidate and the prepared release branch can publish as long as the trusted asset list expects no
 CLI archives. If it expects any, missing archives still fail publication.
 
-The same workflow runs on pull requests that touch `packages/cli`, `packages/core`,
+The standalone CLI workflow runs on pull requests that touch `packages/cli`, `packages/core`,
 `packages/shared`, `packages/locales`, `packages/app-ui`, `packages/ui`, the lockfile, the
 asset list or the workflow itself, so a change that breaks one target shows up before release.
 
@@ -338,10 +370,11 @@ The installers are **unsigned**. macOS builds are ad-hoc signed (`signingIdentit
 allow the first launch under System Settings → Privacy & Security, and Windows SmartScreen asks once
 too. The user guide's "Install the desktop app" page walks through both.
 
-The macOS app is an **untested beta**: no maintainer has a Mac. Pull requests that touch the desktop
-app, and manual runs of the workflow, also install each `.dmg` on its runner and drive the app with
-`packages/desktop/scripts/smokeMacos.mjs` (start, close and reopen the window, launch at startup,
-quit). A candidate build skips that job, so a runner's desktop session can never hold up a release.
+The macOS app is in beta. After uploading the installers, each Mac installs its own `.dmg` and
+runs `packages/desktop/scripts/smokeMacos.mjs` (start, close and reopen the window, launch at
+startup, quit). On direct PR and manual builds this test is required and has a 20-minute limit.
+Candidates allow four minutes and warn on failure. Review the `desktop-smoke-<target>` logs
+before release. Older candidate trees without the smoke script skip this step.
 
 The names come from `desktopInstallerTargets` in `scripts/release/pipeline.mjs`. `publish` adds them
 under the same trusted-asset rule as the CLI archives, `attest` attests them, and `assert-assets`
@@ -366,7 +399,7 @@ The release PR's bump includes the desktop version. `tauri.conf.json` reads it f
 commits with the rest. `scripts/release.mjs check` fails when either differs from the root or
 `tauri.conf.json` stops pointing at it.
 
-The same workflow runs on pull requests that touch `packages/desktop`, the asset list or the
+The installer workflow runs on pull requests that touch `packages/desktop`, the asset list or the
 workflow itself.
 
 ### Desktop updates

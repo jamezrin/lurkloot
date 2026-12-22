@@ -1758,15 +1758,24 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
   waits there. When the shell crashes, the OS closes serve's
   stdin pipe and serve saves and exits on its own; the job has no kill-on-close limit, so that
   holds on Windows too. Every exit's status goes to `serve.log`.
-- **macOS smoke test.** No maintainer has a Mac, so `scripts/smokeMacos.mjs` installs the built
-  `.dmg` on a macOS runner and drives the window, tray, login item and quitting
-  (`build-desktop-installers.yml`, not in the candidate build).
+- **macOS smoke test.** After uploading the installers, `build-desktop-installers.yml` runs
+  `scripts/smokeMacos.mjs` on the Mac that built the `.dmg`. It installs the app and exercises
+  the window, tray, login item and quitting. Failures block direct PR and manual builds.
+  Candidate builds warn on failure and upload logs for review.
 - **Tests.** `cargo test` in `packages/desktop/src-tauri` covers the ready-line parser, the
   navigation rules, the token script, the sign-in redirect matcher and its `state` check, the shell
   settings file and the startup-launch rules, the
   calls to serve against a stand-in (only the address is posted), and the supervisor against a stand-in serve (ready URL,
   stdin-close shutdown, killing a tree that will not stop, restart and failure counting). The
   `build-desktop` CI workflow runs it with clippy on Linux, macOS and Windows.
+- **Mac release builds.** Direct CLI and installer builds defer to a promotion only when
+  `native-handoff.yml` sees identical Git trees and a matching admission status for the push.
+  Superseding a preview leaves its final prerelease write protected during normal cancellation. Release cuts
+  and their generated candidates remain serialized. Each Mac produces both the CLI archive and the desktop sidecar from one native
+  build. Same-version candidates queue across PRs, and a generated release PR reserves its version.
+  The candidate gate identifies its PR, exact head, label and version for `retry-macos.yml`. That
+  workflow executes only default-branch code and checks the current PR, run, allocation
+  annotations and candidate status before requesting a bounded failed-job retry.
 - **Installers (#1025).** `build-desktop-installers.yml` bundles the shell with the standalone
   executable built on the same runner, one leg per `desktopInstallerTargets` entry in
   `scripts/release/pipeline.mjs`, and checks the sidecar is inside each installer. The candidate

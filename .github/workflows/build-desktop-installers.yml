@@ -16,6 +16,10 @@ on:
         description: Optional release version to overlay before building
         type: string
         default: ""
+      cli_prefix:
+        description: Also produce the candidate CLI archive on each Mac
+        type: string
+        default: ""
       artifact_prefix:
         type: string
         default: desktop-installers
@@ -34,11 +38,23 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-desktop-installers-${{ github.event.pull_request.number || github.run_id }}
+  group: build-desktop-installers-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  handoff:
+    if: >-
+      inputs.ref == '' && github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+      github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(join(github.event.pull_request.labels.*.name, ','), 'release/')
+    permissions:
+      contents: read
+      statuses: read
+    uses: ./.github/workflows/native-handoff.yml
+
   build:
+    needs: handoff
+    if: ${{ !cancelled() && needs.handoff.outputs.covered != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -108,9 +124,26 @@ jobs:
           test "$(node -p "require('./package.json').version")" = "$VERSION"
       - run: pnpm install --frozen-lockfile --filter @lurkloot/cli... --filter @lurkloot/desktop
         if: steps.support.outputs.available == 'true'
-      - name: Build the sidecar
+      - name: Build the sidecar and, on candidate Macs, the standalone archive
         if: steps.support.outputs.available == 'true'
-        run: pnpm --filter @lurkloot/desktop sidecar
+        env:
+          CLI_PREFIX: ${{ inputs.cli_prefix }}
+        run: |
+          if [[ "$RUNNER_OS" == macOS && -n "$CLI_PREFIX" ]]; then
+            pnpm --filter @lurkloot/cli build:executable --archive "$GITHUB_WORKSPACE/cli-assets"
+            node packages/cli/scripts/smokeExecutable.mjs cli-assets/lurkloot-cli-*.tar.gz
+            pnpm --filter @lurkloot/desktop sidecar --skip-build
+          else
+            pnpm --filter @lurkloot/desktop sidecar
+          fi
+      - uses: actions/upload-artifact@v7
+        if: steps.support.outputs.available == 'true' && runner.os == 'macOS' && inputs.cli_prefix != ''
+        with:
+          name: ${{ inputs.cli_prefix }}-${{ matrix.target }}
+          path: cli-assets/lurkloot-cli-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
       - name: Check that macOS can launch the sidecar
         if: steps.support.outputs.available == 'true' && runner.os == 'macOS'
         run: packages/desktop/src-tauri/sidecar/lurkloot --help > /dev/null
@@ -193,37 +226,22 @@ jobs:
           # A re-run of a failed leg reuses the names the other legs already uploaded.
           overwrite: true
 
-  # Installs each .dmg and drives the app on its own kind of Mac, since no maintainer has one.
-  # Skipped when the candidate build calls this: it clicks through a real desktop session, and a
-  # runner's hiccup must not block a release.
-  smoke-macos:
-    needs: build
-    if: inputs.artifact_prefix == '' && needs.build.outputs.has_installers == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: macos-arm64
-            runner: macos-latest
-          - target: macos-x64
-            runner: macos-15-intel
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v8
-        with:
-          name: desktop-installers-${{ matrix.target }}
-          path: desktop-assets
+      # Run after both uploads. A candidate's GUI session is advisory, while direct
+      # builds still fail on smoke errors. Some older hotfix trees predate the driver.
       - name: Install and drive the app
+        id: smoke
+        if: >-
+          runner.os == 'macOS' && steps.support.outputs.available == 'true' &&
+          (inputs.version == '' || hashFiles('packages/desktop/scripts/smokeMacos.mjs') != '')
+        continue-on-error: ${{ inputs.version != '' }}
+        timeout-minutes: ${{ inputs.version != '' && 4 || 20 }}
         run: node packages/desktop/scripts/smokeMacos.mjs --dmg desktop-assets/*.dmg --out smoke
+      - name: Report a candidate smoke failure
+        if: ${{ !cancelled() && inputs.version != '' && steps.smoke.outcome == 'failure' }}
+        run: echo "::warning::macOS desktop smoke test failed. Review the desktop-smoke logs before release."
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && (steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure')
+        continue-on-error: ${{ inputs.version != '' }}
         with:
           name: desktop-smoke-${{ matrix.target }}
           path: smoke
