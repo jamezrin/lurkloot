@@ -15,6 +15,9 @@ on:
         description: Optional release version to overlay before building
         type: string
         default: ""
+      macos_in_desktop:
+        type: boolean
+        default: false
       artifact_prefix:
         type: string
         default: cli-executable
@@ -43,21 +46,23 @@ permissions:
 
 jobs:
   build:
+    # The labelled promotion builds these targets with the actual candidate version.
+    # Reusable calls inherit the caller's event, so never skip an explicit ref.
+    if: >-
+      inputs.ref != '' || github.event_name != 'pull_request' ||
+      github.base_ref != 'main' || github.event.pull_request.head.repo.full_name != github.repository ||
+      !(contains(github.event.pull_request.labels.*.name, 'release/major') ||
+        contains(github.event.pull_request.labels.*.name, 'release/minor') ||
+        contains(github.event.pull_request.labels.*.name, 'release/patch'))
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: linux-x64
-            runner: ubuntu-latest
-          - target: linux-arm64
-            runner: ubuntu-24.04-arm
-          - target: macos-arm64
-            runner: macos-latest
-          - target: macos-x64
-            runner: macos-15-intel
-          - target: windows-x64
-            runner: windows-latest
-    runs-on: ${{ matrix.runner }}
+        target: >-
+          ${{ fromJSON(inputs.macos_in_desktop &&
+            '["linux-x64","linux-arm64","windows-x64"]' ||
+            '["linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]') }}
+    runs-on: >-
+      ${{ fromJSON('{"linux-x64":"ubuntu-latest","linux-arm64":"ubuntu-24.04-arm","windows-x64":"windows-latest","macos-arm64":"macos-latest","macos-x64":"macos-15-intel"}')[matrix.target] }}
     outputs:
       # All matrix legs build from the same ref, so this boolean is identical across them.
       has_archive: ${{ steps.support.outputs.available }}

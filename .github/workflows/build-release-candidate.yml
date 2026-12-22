@@ -80,6 +80,8 @@ jobs:
 
   verify:
     needs: pending
+    outputs:
+      macos_in_desktop: ${{ steps.packaging.outputs.shared }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -93,6 +95,12 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # Older hotfix trees can have the standalone CLI without a desktop sidecar.
+      - id: packaging
+        run: |
+          if test -f packages/desktop/scripts/collectInstallers.mjs && grep -q -- --skip-build packages/desktop/scripts/prepareSidecar.mjs; then
+            echo "shared=true" >> "$GITHUB_OUTPUT"
+          fi
       # Run the candidate's assertion only here, without publish credentials.
       - name: Require the release branch to accept the trusted asset set
         if: inputs.release_branch
@@ -150,6 +158,7 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+      macos_in_desktop: ${{ needs.verify.outputs.macos_in_desktop == 'true' }}
       artifact_prefix: candidate-cli-${{ inputs.version }}
 
   android:
@@ -170,6 +179,7 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
       version: ${{ inputs.version }}
+      cli_prefix: ${{ needs.verify.outputs.macos_in_desktop == 'true' && format('candidate-cli-{0}', inputs.version) || '' }}
       artifact_prefix: candidate-desktop-${{ inputs.version }}
 
   # Provenance is emitted where the bits are produced, not where they are promoted: the stable
@@ -445,6 +455,7 @@ jobs:
           --pr "$PR" --version "$VERSION" --sha "$SHA" --state ready --url "$URL"
 
   gate:
+    name: gate PR ${{ inputs.pr_number }} at ${{ inputs.ref }}
     if: always()
     needs: [verify, extension, docker, cli, desktop, android, attest, publish, site, status]
     runs-on: ubuntu-latest
