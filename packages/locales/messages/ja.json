@@ -2435,6 +2435,12 @@
   "blockedChannelHint": {
     "message": "ブロックしたチャンネルに含まれるため、Lurkloot はこれを決して視聴しません。"
   },
+  "channelPointsOff": {
+    "message": "ポイントオフ"
+  },
+  "channelPointsOffHint": {
+    "message": "このチャンネルはチャンネルポイントをオフにしているため、視聴してもポイントは貯まりません。配信中であれば、Lurkloot はウォッチリストからこのチャンネルを引き続き監視します。"
+  },
   "watchlistStreakToggle": {
     "message": "$1 の視聴ストリークを維持"
   },
@@ -2467,6 +2473,15 @@
   },
   "watchStreakNew": {
     "message": "ストリークなし"
+  },
+  "watchStreaksNotPossible": {
+    "message": "このチャンネルではストリークは不可能です。"
+  },
+  "watchStreaksOff": {
+    "message": "ストリーク オフ · ボーナスは獲得。"
+  },
+  "watchStreaksOffHint": {
+    "message": "このチャンネルは視聴ストリークをオフにしているため、Twitch はこのチャンネルのストリーク数を保持しません。それでも視聴すると、視聴ストリークのチャンネルポイントボーナスは獲得でき、視聴ストリークトラッカーに表示されます。"
   },
   "watchStreaksUnavailable": {
     "message": "Twitch のストリーク一覧を今は読み込めないため、ストリークは一時停止中です。"

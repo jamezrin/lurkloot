@@ -2546,6 +2546,13 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   applies the Streaks tab's view: only followed channels (a channel not known to be followed is
   left out), and the order, the rows' own or the highest count first. The view is a UI preference
   (`popup:watchStreakView`), not a setting.
+- **Streaks a channel switched off.** Twitch lets a channel turn watch streaks off and still pays
+  the watch streak's channel point bonus, so the history credits days while the platform's count
+  stays at 0. `watchStreaksOff` reads a row with no count and at least two credited days as such a
+  channel, and the row says so in place of "No streak yet". A streak that ended is not one, whether
+  Twitch keeps it at 0 with its last `countedAt` or drops it from the list: only credited days after
+  both the platform's last count and the history's last missed day count, and the newest must be
+  within a week (`WATCH_STREAKS_OFF_RECENT_DAYS`), since a break after an old credit can go unseen.
 - **One writer.** Both state keys merge as `global`, so a tick that started before a run never
   restores the older copy.
 
@@ -2769,7 +2776,8 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   platform: the attempt stamp `lastCheckedAt` and, per lowercase login still in the Watchlist, a
   `WatchlistChannelStatusEntry` with its own `checkedAt`, the last answer (`status`, `fetchedAt`) and
   the channel's last known profile picture (`imageUrl`). Persisted, merged as `optionalPlatform`.
-  Farming never reads it.
+  Drop and Watchlist farming never read it. The watch streak lane reads only `pointsEnabled`, for
+  channels still in the Watchlist (`channelPointsOff`).
 - **Adapter**: the optional `fetchWatchlistStatus(logins)`. A channel the platform did not answer
   for is left out, never reported offline. Twitch sends the anonymous `StreamInfo` batch discovery
   uses for known channels (`batchStreamInfoChecks` in probe mode: 20 channels a request, no
@@ -2802,6 +2810,23 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   checks it is https again. A Streaks row the platform's streak list sent no picture for, such as a
   Watchlist channel without a streak, takes the entry's picture too (`withWatchlistPictures`).
   Duplicate Watchlist entries are found by login (the row id), never by display name.
+- **Channel points off**: the optional adapter `fetchChannelPointsEnabled(logins)` says whether each
+  channel has channel points on. Twitch sends `WatchlistChannelPoints`, an anonymous inline
+  `users(logins:)` query for `channel.communityPointsSettings.isEnabled`, 100 logins a request, apart
+  from the `StreamInfo` read so a failure never costs a live badge; only a read where every batch
+  failed rejects. Kick has none. The read is given up after 20 seconds, since the live answers are
+  stored after it. Settings are loaded again just before it, so a channel removed or a platform
+  turned off during the live read is not asked about. The same job asks only for channels whose
+  `pointsCheckedAt` is missing or 6 hours old (`watchlistPointsDue`, `WATCHLIST_POINTS_CHECK_INTERVAL_MS`), stamps every
+  channel it asked, answered or not, and keeps `pointsEnabled` on the entry like the picture: it
+  never goes stale and an unanswered ask leaves it as it was. The popup turns `pointsEnabled: false`
+  into a **Points off** pill on the Watchlist row (`streamerItemFromFallback`) and on the channel's
+  Streaks row (`withWatchlistPictures`), where it replaces the row's status and its text says no
+  streak can be kept there. The watch streak lane sends nothing for such a channel
+  (`channelPointsOff` in `keepStreaks`), since it pays no streak bonus. Both ask only while the
+  channel is in the Watchlist: a stored answer outlives a removal until the next read prunes it, and
+  a removed channel's streak is kept again as its flame says. The Watchlist still watches it when it
+  is live.
 
 ## Chat Presence
 

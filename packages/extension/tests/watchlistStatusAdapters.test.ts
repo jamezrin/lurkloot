@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
 import { jsonFetcher, kickAdapter, twitchAdapter } from "./helpers/adapters";
 
@@ -144,5 +144,72 @@ describe("Kick fetchWatchlistStatus", () => {
     expect(status).toEqual({});
     // Only the requests already in flight on the three workers.
     expect(asked.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("Twitch fetchChannelPointsEnabled", () => {
+  function pointsBody(init?: RequestInit) {
+    return JSON.parse(String(init?.body)) as {
+      operationName: string;
+      query: string;
+      variables: { logins: string[] };
+    };
+  }
+
+  it("asks a hundred channels at a time and keeps only those that said either way", async () => {
+    const logins = Array.from({ length: 130 }, (_, index) => `chan${index}`);
+    const fetcher = jsonFetcher((_url, init) => {
+      const { operationName, query, variables } = pointsBody(init);
+      expect(operationName).toBe("WatchlistChannelPoints");
+      expect(init?.credentials).toBe("omit");
+      expect(query).toContain("communityPointsSettings { isEnabled }");
+      return {
+        data: {
+          users: variables.logins.map((login) => {
+            if (login === "chan1") return null;
+            if (login === "chan2") return { login, channel: { communityPointsSettings: null } };
+            return {
+              login: login.toUpperCase(),
+              channel: { communityPointsSettings: { isEnabled: login !== "chan0" } },
+            };
+          }),
+        },
+      };
+    });
+
+    const enabled = await twitchAdapter(fetcher).fetchChannelPointsEnabled(logins);
+
+    const sizes = vi
+      .mocked(fetcher.fetchJson)
+      .mock.calls.map(([, init]) => pointsBody(init as RequestInit).variables.logins.length);
+    expect(sizes).toEqual([100, 30]);
+    expect(enabled.chan0).toBe(false);
+    expect(enabled.chan3).toBe(true);
+    expect("chan1" in enabled || "chan2" in enabled).toBe(false);
+    expect(Object.keys(enabled)).toHaveLength(128);
+  });
+
+  it("leaves a failed batch unknown, and rejects only when every batch failed", async () => {
+    const logins = Array.from({ length: 101 }, (_, index) => `chan${index}`);
+    const partly = jsonFetcher((_url, init) => {
+      const asked = pointsBody(init).variables.logins;
+      if (asked.length === 100) throw new SafeFetchError({ kind: "http_error", status: 429 });
+      return {
+        data: {
+          users: asked.map((login) => ({
+            login,
+            channel: { communityPointsSettings: { isEnabled: false } },
+          })),
+        },
+      };
+    });
+    await expect(twitchAdapter(partly).fetchChannelPointsEnabled(logins)).resolves.toEqual({
+      chan100: false,
+    });
+
+    const failing = jsonFetcher(() => {
+      throw new SafeFetchError({ kind: "http_error", status: 429 });
+    });
+    await expect(twitchAdapter(failing).fetchChannelPointsEnabled(["chan0"])).rejects.toThrow();
   });
 });
