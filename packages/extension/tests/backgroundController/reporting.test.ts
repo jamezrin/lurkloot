@@ -1297,6 +1297,15 @@ describe("background controller", () => {
       expect(env.deps.createNotification).toHaveBeenCalledTimes(1);
     });
 
+    it("says nothing while a pick has yet to start", async () => {
+      const env = pickedOnly(["mine"]);
+      const upcoming = { ...mine("locked"), status: "upcoming" as const };
+      vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([upcoming, other]);
+      await env.controller.tick();
+      await env.controller.tick();
+      expect(env.deps.createNotification).not.toHaveBeenCalled();
+    });
+
     it.each([
       ["nothing was ever picked", []],
       ["every pick is long gone", ["last-season"]],

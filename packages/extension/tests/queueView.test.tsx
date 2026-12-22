@@ -1707,6 +1707,19 @@ describe("picking and excluding from the card", () => {
     expect(farmOf(container, "mine")?.getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("lets a campaign with only a reward to claim be picked and un-picked", () => {
+    const claimable = { ...subscription, status: "claimable" } as typeof subscription;
+    const list = [campaign("claim-only", { rewards: [claimable] })];
+    const waiting = withTwitch({ campaignMode: "picked" });
+    const first = queue(views(list, waiting), waiting);
+    expect(rows(first.container, "not-picked")).toEqual(["claim-only"]);
+    expect(farmOf(first.container, "claim-only")?.getAttribute("aria-pressed")).toBe("false");
+
+    const done = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["claim-only"] });
+    const second = queue(views(list, done), done);
+    expect(farmOf(second.container, "claim-only")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("says how to start when nothing is picked", () => {
     const settings = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["last-season"] });
     const { container } = queue(views([campaign("new")], settings), settings);

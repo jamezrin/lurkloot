@@ -48,7 +48,8 @@ const EN_RUNTIME_MESSAGES: Record<string, string> = {
 // them. Unpicked campaigns are not drops the user is waiting for, and the pick
 // list alone proves nothing, since it keeps ids of campaigns long gone. So a
 // pick must be stored with nothing left to earn, or have had something to earn
-// in `previous` and no longer be listed for the same account.
+// in `previous` and no longer be listed for the same account. A pick yet to
+// start proves nothing either: its drops are still to come.
 function pickedDropsExhausted(
   state: SchedulerState,
   previous: SchedulerState | undefined,
@@ -58,7 +59,11 @@ function pickedDropsExhausted(
   const { excludedCampaignIds } = settings.platform[platform];
   const picksOf = (source: SchedulerState): DropCampaign[] =>
     source.campaigns[platform].filter(
-      ({ id }) => !awaitsPick(id, settings.platform[platform]) && !excludedCampaignIds.includes(id),
+      ({ id, status, eligibility }) =>
+        status !== "upcoming"
+        && eligibility !== "upcoming"
+        && !awaitsPick(id, settings.platform[platform])
+        && !excludedCampaignIds.includes(id),
     );
   const picks = picksOf(state);
   if (picks.length > 0) return !picks.some(hasEarnableReward);

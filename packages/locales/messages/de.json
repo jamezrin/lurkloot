@@ -2322,7 +2322,7 @@
     "message": "Jede Kampagne wird gefarmt, außer Sie schließen sie aus."
   },
   "campaignModePickedHint": {
-    "message": "Nichts wird gefarmt, bis Sie in der Warteschlange bei einer Kampagne auf Farmen drücken. Beim Einschalten werden Ihre angehefteten und begonnenen Kampagnen ausgewählt."
+    "message": "Nur die Kampagnen, die Sie auswählen, werden gefarmt. Zum Auswählen drücken Sie in der Warteschlange bei einer Kampagne auf Farmen. Beim Einschalten werden Ihre angehefteten und begonnenen Kampagnen ausgewählt."
   },
   "campaignFarm": {
     "message": "Farmen"

@@ -2322,7 +2322,7 @@
     "message": "Każda kampania jest farmiona, chyba że ją wykluczysz."
   },
   "campaignModePickedHint": {
-    "message": "Nic nie jest farmione, dopóki nie naciśniesz Farmuj przy kampanii w Kolejce. Włączenie tej opcji wybiera przypięte kampanie oraz te, które już rozpoczęto."
+    "message": "Farmione są tylko kampanie, które wybierzesz. Aby wybrać kampanię, naciśnij Farmuj przy niej w Kolejce. Włączenie tej opcji wybiera przypięte kampanie oraz te, które już rozpoczęto."
   },
   "campaignFarm": {
     "message": "Farmuj"

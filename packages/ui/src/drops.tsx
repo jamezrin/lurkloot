@@ -235,7 +235,14 @@ export function CampaignCard({
   const claimGuidance = campaign.rewards.find((reward) => reward.claimGuidance)?.claimGuidance;
   const category = campaign.category;
   const canExclude = Boolean(onToggleExclude) && campaign.hasWatchRewards && !finished;
-  const canPick = canExclude && campaignMode === "picked" && Boolean(onTogglePick);
+  // One with only a reward to claim waits for a pick too, so it needs the button.
+  const canPick =
+    campaignMode === "picked"
+    && Boolean(onTogglePick)
+    && !finished
+    && (campaign.hasWatchRewards
+      || campaign.picked
+      || campaign.farmingRejection?.code === "not_picked");
   // While every campaign is farmed, an excluded card's fix already undoes it.
   const showQuickExclude = canExclude && (canPick || !campaign.excluded || !fix);
   const canBlock = Boolean(onToggleBlockedCategory && category) && !finished;

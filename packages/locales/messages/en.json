@@ -2322,7 +2322,7 @@
     "message": "Every campaign is farmed unless you exclude it."
   },
   "campaignModePickedHint": {
-    "message": "Nothing is farmed until you press Farm on it in the Queue. Switching this on picks your pinned campaigns and the ones you have started."
+    "message": "Only the campaigns you pick are farmed. To pick one, press Farm on it in the Queue. Switching this on picks your pinned campaigns and the ones you have started."
   },
   "campaignFarm": {
     "message": "Farm"

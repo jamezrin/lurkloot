@@ -2322,7 +2322,7 @@
     "message": "Hariç tutmadığınız sürece her kampanya farmlanır."
   },
   "campaignModePickedHint": {
-    "message": "Sıra'da bir kampanyada Farmla'ya basana kadar hiçbir şey farmlanmaz. Bunu açmak, sabitlediğiniz ve başlattığınız kampanyaları seçer."
+    "message": "Yalnızca seçtiğiniz kampanyalar farmlanır. Bir kampanya seçmek için Sıra'da onun Farmla'sına basın. Bunu açmak, sabitlediğiniz ve başlattığınız kampanyaları seçer."
   },
   "campaignFarm": {
     "message": "Farmla"

@@ -2322,7 +2322,7 @@
     "message": "Každá kampaň se farmí, pokud ji nevyloučíte."
   },
   "campaignModePickedHint": {
-    "message": "Nic se nefarmí, dokud ve frontě u kampaně nestisknete Farmit. Zapnutím této volby se vyberou připnuté kampaně a ty, které jste už začali."
+    "message": "Farmí se jen kampaně, které vyberete. Chcete-li jednu vybrat, stiskněte u ní ve frontě Farmit. Zapnutím této volby se vyberou připnuté kampaně a ty, které jste už začali."
   },
   "campaignFarm": {
     "message": "Farmit"

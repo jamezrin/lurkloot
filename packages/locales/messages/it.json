@@ -2322,7 +2322,7 @@
     "message": "Ogni campagna viene farmata, a meno che tu non la escluda."
   },
   "campaignModePickedHint": {
-    "message": "Non si farma nulla finché non premi Farma su una campagna nella Coda. Attivandola si scelgono le campagne fissate e quelle che hai già iniziato."
+    "message": "Vengono farmate solo le campagne che scegli. Per sceglierne una, premi Farma su di essa nella Coda. Attivandola si scelgono le campagne fissate e quelle che hai già iniziato."
   },
   "campaignFarm": {
     "message": "Farma"

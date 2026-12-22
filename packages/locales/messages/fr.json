@@ -2322,7 +2322,7 @@
     "message": "Chaque campagne est farmée, sauf si vous l'excluez."
   },
   "campaignModePickedHint": {
-    "message": "Rien n'est farmé tant que vous n'appuyez pas sur Farmer sur une campagne de la File. Activer ce mode choisit vos campagnes épinglées et celles que vous avez commencées."
+    "message": "Seules les campagnes que vous choisissez sont farmées. Pour en choisir une, appuyez sur Farmer dessus dans la File. Activer ce mode choisit vos campagnes épinglées et celles que vous avez commencées."
   },
   "campaignFarm": {
     "message": "Farmer"

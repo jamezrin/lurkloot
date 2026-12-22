@@ -107,7 +107,9 @@ describe("picking campaigns in the popup", () => {
     const option = (mode: string) =>
       toolbar.querySelector<HTMLElement>(`[data-queue-campaigns="${mode}"]`)!;
     expect(option("all").getAttribute("aria-pressed")).toBe("true");
-    expect(option("picked").getAttribute("aria-description")).toContain("Nothing is farmed until");
+    expect(option("picked").getAttribute("aria-description")).toContain(
+      "Only the campaigns you pick",
+    );
     act(() => option("picked").click());
     await settle();
     expect(patches.at(-1)?.platform?.twitch?.campaignMode).toBe("picked");

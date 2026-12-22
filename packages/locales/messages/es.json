@@ -2322,7 +2322,7 @@
     "message": "Se farmea cada campaña, salvo que la excluyas."
   },
   "campaignModePickedHint": {
-    "message": "Nada se farmea hasta que pulses Farmear en una campaña de la Cola. Al activarlo se eligen tus campañas fijadas y las que ya hayas empezado."
+    "message": "Solo se farmean las campañas que elijas. Para elegir una, pulsa Farmear en ella en la Cola. Al activarlo se eligen tus campañas fijadas y las que ya hayas empezado."
   },
   "campaignFarm": {
     "message": "Farmear"

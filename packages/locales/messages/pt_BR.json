@@ -2322,7 +2322,7 @@
     "message": "Todas as campanhas são farmadas, a menos que você as exclua."
   },
   "campaignModePickedHint": {
-    "message": "Nada é farmado até você clicar em Farmar em uma campanha da Fila. Ativar isso escolhe suas campanhas fixadas e as que você já começou."
+    "message": "Só são farmadas as campanhas que você escolher. Para escolher uma, clique em Farmar nela na Fila. Ativar isso escolhe suas campanhas fixadas e as que você já começou."
   },
   "campaignFarm": {
     "message": "Farmar"

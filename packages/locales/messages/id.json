@@ -2322,7 +2322,7 @@
     "message": "Setiap kampanye di-farm kecuali kamu mengecualikannya."
   },
   "campaignModePickedHint": {
-    "message": "Tidak ada yang di-farm sampai kamu menekan Farm pada kampanye di Antrean. Mengaktifkan ini akan memilih kampanye yang kamu sematkan dan yang sudah kamu mulai."
+    "message": "Hanya kampanye yang kamu pilih yang di-farm. Untuk memilih satu, tekan Farm pada kampanye itu di Antrean. Mengaktifkan ini akan memilih kampanye yang kamu sematkan dan yang sudah kamu mulai."
   },
   "campaignFarm": {
     "message": "Farm"
