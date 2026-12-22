@@ -416,7 +416,13 @@ describe("i18n", () => {
         "rewardCaptureTitle",
         "rewardEditionNormal",
       ]),
-      id: new Set(["rewardEditionNormal", "pointsReasonWatchStreak", "rewardKindEmoteOne"]),
+      id: new Set([
+        "rewardEditionNormal",
+        "pointsReasonWatchStreak",
+        "rewardKindEmoteOne",
+        // "Farm", the gaming verb the whole Indonesian catalog uses.
+        "campaignFarm",
+      ]),
       // "Emote", as the plural "Emote'ler".
       tr: new Set(["rewardEditionNormal", "rewardKindEmoteOne"]),
       // Czech keeps Twitch's "Extensions" product name, as navExtensions does.

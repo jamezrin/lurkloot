@@ -1,6 +1,6 @@
 # Farm only the campaigns you pick
 
-Status: awaiting approval. Mockup: `2026-12-22-campaign-opt-in-mockup.html`.
+Status: approved. Mockup: `2026-12-22-campaign-opt-in-mockup.html`.
 
 ## Intent
 

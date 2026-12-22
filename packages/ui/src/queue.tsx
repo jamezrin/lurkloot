@@ -2,7 +2,7 @@ import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "r
 import { DragDropProvider } from "@dnd-kit/react";
 import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, ChevronRight, Clock3, Pin } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Clock3, Pin, Plus } from "lucide-react";
 import type {
   CampaignMode,
   CategorySelection,
@@ -991,6 +991,8 @@ function Disclosure({
       >
         {group === "upcoming" ? (
           <Clock3 size={12} className="shrink-0" />
+        ) : group === "not-picked" ? (
+          <Plus size={12} className="shrink-0" />
         ) : (
           <Pin size={12} className="shrink-0" />
         )}

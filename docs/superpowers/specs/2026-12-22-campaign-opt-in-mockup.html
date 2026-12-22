@@ -28,17 +28,17 @@ const C=[["Rust Winter Drops","Rust","2d left","R","#b45309","picked"],["Holiday
 let mode="picked";
 const I={ban:'<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',check:'<path d="m5 12 5 5 9-10"/>',pin:'<path d="M12 17v5M8 3h8l-1 7 3 4H6l3-4z"/>'};
 const icon=(n,label,on,a,i)=>`<button class="i" title="${label}" aria-label="${label}" ${on===null?"":`aria-pressed="${on}"`} data-a="${a}" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg></button>`;
-function row(c){const i=C.indexOf(c),ex=c.state=="excluded",pk=c.state=="picked",farmed=!ex&&(mode=="all"||pk);let b="";
-if(mode=="picked")b+=pk?icon("check","Picked. Click to stop farming it",true,"farm",i):`<button class="t" data-a="farm" data-i="${i}">Farm</button>`;
+function row(c){const i=C.indexOf(c),ex=c.state==="excluded",pk=c.state==="picked",farmed=!ex&&(mode==="all"||pk);let b="";
+if(mode==="picked")b+=pk?icon("check","Picked. Click to stop farming it",true,"farm",i):`<button class="t" data-a="farm" data-i="${i}">Farm</button>`;
 else if(ex)b+=`<button class="t" data-a="exclude" data-i="${i}">Include</button>`;
-if(mode=="picked"||!ex)b+=icon("ban",ex?"Excluded. Click to undo":"Exclude this campaign",ex,"exclude",i);
+if(mode==="picked"||!ex)b+=icon("ban",ex?"Excluded. Click to undo":"Exclude this campaign",ex,"exclude",i);
 if(farmed)b+=icon("pin","Pin",null,"",i);
 return `<div class="row ${farmed?"":"out"}"><div class="art" style="background:${c.color}">${c.art}</div><div class="txt"><b>${c.title}</b><span>${c.game} · ${c.end}</span></div><div class="act">${b}</div></div>`}
-function draw(){document.getElementById("mode").innerHTML=[["all","All campaigns"],["picked","Only ones I pick"]].map(([v,l])=>`<button data-m="${v}" aria-pressed="${mode==v}">${l}</button>`).join("");
-const g=f=>C.filter(f),q=g(c=>c.state!="excluded"&&(mode=="all"||c.state=="picked")),n=g(c=>!c.state&&mode=="picked"),s=g(c=>c.state=="excluded");
+function draw(){document.getElementById("mode").innerHTML=[["all","All campaigns"],["picked","Only ones I pick"]].map(([v,l])=>`<button data-m="${v}" aria-pressed="${mode===v}">${l}</button>`).join("");
+const g=f=>C.filter(f),q=g(c=>c.state!=="excluded"&&(mode==="all"||c.state==="picked")),n=g(c=>!c.state&&mode==="picked"),s=g(c=>c.state==="excluded");
 let h="<h2>Then by · Ending soonest</h2>"+(q.map(row).join("")||'<div class="empty">Nothing picked yet. Press Farm on a campaign below.</div>');
 if(n.length)h+=`<h2>Not picked · ${n.length}</h2>`+n.map(row).join("");if(s.length)h+=`<h2>Skipped · ${s.length}</h2>`+s.map(row).join("");
 document.getElementById("list").innerHTML=h}
 document.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.m)mode=b.dataset.m;const c=C[b.dataset.i];
-if(b.dataset.a=="farm")c.state=c.state=="picked"?"":"picked";if(b.dataset.a=="exclude")c.state=c.state=="excluded"?"":"excluded";draw()};draw();
+if(b.dataset.a==="farm")c.state=c.state==="picked"?"":"picked";if(b.dataset.a==="exclude")c.state=c.state==="excluded"?"":"excluded";draw()};draw();
 </script></html>

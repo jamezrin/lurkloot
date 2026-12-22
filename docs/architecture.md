@@ -1853,8 +1853,17 @@ The popup and content scripts do not call adapters directly. They send typed run
 Important setting groups:
 
 - Global automation: `autoStartDropFarming` and per-platform `enabled`. Farming is active while any platform is enabled; there is no master switch.
-- Farming behavior: `autoClaim`, `platform.twitch.autoClaimChannelPoints`, `priorityMode`, and per platform `campaignPins`, `excludedCampaignIds`, `rewardFilter` and `unlinkedCampaigns`.
+- Farming behavior: `autoClaim`, `platform.twitch.autoClaimChannelPoints`, `priorityMode`, and per platform `campaignPins`, `excludedCampaignIds`, `campaignMode`, `pickedCampaignIds`, `rewardFilter` and `unlinkedCampaigns`.
 - Platform preferences: `platform[platform].watchSourcePriority`, `platform[platform].watchlistChannels`, `platform[platform].excludedChannels`, `platform[platform].categoryMode`, `platform[platform].categories`, `platform[platform].favouriteCategories`, and `platform[platform].blockedCategories`.
+
+`campaignMode` is `"all"` or `"picked"`. In `picked`, `evaluateCampaignFarming`
+rejects an open campaign missing from `pickedCampaignIds` with `not_picked`. That
+check comes last, so a campaign shows it only when picking it would make it
+farmable, and an exclusion always wins over a pick. `all` ignores the picks and
+keeps them. Hosts change the mode, the picks and the exclusions only through the
+patches in `@lurkloot/shared/campaignPicks`, which keep a campaign from being both
+picked and excluded and pick the pinned and started campaigns when the mode is
+switched on.
 
 `categoryMode` is `"all"` or `"include"`, and one stored `categories` list serves
 both: `all` farms everything and leaves the list inactive, `include` farms only

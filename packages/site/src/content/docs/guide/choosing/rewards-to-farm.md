@@ -10,6 +10,8 @@ support:
 
 **Rewards to farm** is the filter menu at the top of the Queue. The same setting is in Settings for each platform. It decides which rewards Lurkloot spends time on. A campaign with nothing that matches moves to **Skipped**.
 
+On top of the menu, **Campaigns to farm** decides whether Lurkloot farms every campaign or [only the campaigns you pick](/guide/choosing/campaign-order#farm-only-the-campaigns-you-pick). **Reset to all rewards** leaves it as it is.
+
 On a phone, scroll down inside **Rewards to farm** for subscription options (when available), campaigns without a linked account and the reset button.
 
 When you have changed anything from the defaults, the button is highlighted with a dot.
