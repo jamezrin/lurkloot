@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "हमेशा गहरा"
   },
+  "popupSizeTitle": {
+    "message": "पॉपअप का आकार"
+  },
+  "popupSizeDescription": {
+    "message": "पॉपअप और उसके टेक्स्ट को, और Twitch व Kick पर पैनल को भी बड़ा करता है। बड़े आकार पर एक साथ कम चीज़ें दिखती हैं।"
+  },
   "settingsGroupAppearance": {
     "message": "रूप और व्यवहार"
   },

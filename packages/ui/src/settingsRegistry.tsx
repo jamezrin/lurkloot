@@ -1,4 +1,4 @@
-import { ThemePicker } from "./themes/appearance";
+import { PopupSizeRow, ThemePicker } from "./themes/appearance";
 import type React from "react";
 import type {
   CategorySelection,
@@ -100,6 +100,8 @@ export interface SettingsRegistryContext {
   // replaces the platform switch: whether to show that switch as well. A UI
   // preference of the host, not an engine setting.
   platformSwitch?: PlatformSwitchSetting;
+  // Set only where the popup has a size of its own to change (usePopupScalable).
+  popupScalable?: boolean;
 }
 
 export interface PlatformSwitchSetting {
@@ -210,6 +212,19 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
             ],
             render: () => <ThemePicker />,
           },
+          // The larger window has no such setting: the browser zooms that page.
+          ...(ctx.popupScalable
+            ? [
+                {
+                  id: "general.appearance.popupSize",
+                  scope: "all" as const,
+                  requires: "extensionPreferences" as const,
+                  titleKey: "popupSizeTitle",
+                  descriptionKey: "popupSizeDescription",
+                  render: () => <PopupSizeRow />,
+                },
+              ]
+            : []),
           ...(ctx.platformSwitch
             ? [
                 {

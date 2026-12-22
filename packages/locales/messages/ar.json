@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "داكن دائمًا"
   },
+  "popupSizeTitle": {
+    "message": "حجم النافذة"
+  },
+  "popupSizeDescription": {
+    "message": "يكبّر النافذة ونصوصها، وكذلك اللوحة على Twitch وKick. عند الأحجام الأكبر يتّسع عدد أقل من العناصر في الوقت نفسه."
+  },
   "settingsGroupAppearance": {
     "message": "المظهر والسلوك"
   },

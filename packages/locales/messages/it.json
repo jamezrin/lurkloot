@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "Sempre scuro"
   },
+  "popupSizeTitle": {
+    "message": "Dimensione popup"
+  },
+  "popupSizeDescription": {
+    "message": "Ingrandisce il popup e il suo testo, e anche il pannello su Twitch e Kick. Con dimensioni maggiori ci sta meno contenuto alla volta."
+  },
   "settingsGroupAppearance": {
     "message": "Aspetto e comportamento"
   },

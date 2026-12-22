@@ -1,3 +1,5 @@
+import { type PopupScale, popupScaleOf } from "@lurkloot/shared/preferences";
+
 type Scheme = "light" | "dark";
 export interface Theme {
   id: string;
@@ -342,6 +344,7 @@ export interface Preferences {
   mode: Scheme | "system";
   light: string;
   dark: string;
+  popupScale: PopupScale;
 }
 
 export function normalizePreferences(raw: unknown): Preferences {
@@ -352,6 +355,7 @@ export function normalizePreferences(raw: unknown): Preferences {
     mode: value.mode === "light" || value.mode === "dark" ? value.mode : "system",
     light: pick("light"),
     dark: pick("dark"),
+    popupScale: popupScaleOf(raw),
   };
 }
 

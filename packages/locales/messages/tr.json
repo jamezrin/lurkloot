@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "Her zaman koyu"
   },
+  "popupSizeTitle": {
+    "message": "Açılır pencere boyutu"
+  },
+  "popupSizeDescription": {
+    "message": "Açılır pencereyi ve yazılarını, Twitch ve Kick'teki paneli de büyütür. Büyük boyutlarda aynı anda daha az şey sığar."
+  },
   "settingsGroupAppearance": {
     "message": "Görünüm ve Davranış"
   },

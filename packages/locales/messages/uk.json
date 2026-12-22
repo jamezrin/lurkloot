@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "Завжди темна"
   },
+  "popupSizeTitle": {
+    "message": "Розмір вікна"
+  },
+  "popupSizeDescription": {
+    "message": "Збільшує спливаюче вікно та його текст, а також панель на Twitch і Kick. За більшого розміру одночасно вміщується менше."
+  },
   "settingsGroupAppearance": {
     "message": "Зовнішній вигляд і поведінка"
   },

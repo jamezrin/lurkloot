@@ -252,6 +252,24 @@ describe("notification channels in the settings registry", () => {
     expect(ids(true)).toEqual(expect.arrayContaining(channelEntries));
     expect(ids(false)).not.toEqual(expect.arrayContaining([channelEntries[0]]));
   });
+
+  it("offers the popup size only to the extension, where the popup has a size of its own", () => {
+    const shown = (popupScalable: boolean, extensionPreferences: boolean) =>
+      allEntryIds(
+        buildSettingsRegistry({
+          t: (key: string) => key,
+          settings: DEFAULT_SETTINGS,
+          onSettingsChange: async () => undefined,
+          suggestions: { twitch: [], kick: [] },
+          onSearchCategories: async () => [],
+          popupScalable,
+          hostCapabilities: { ...DEFAULT_HOST_CAPABILITIES, extensionPreferences },
+        }),
+      ).includes("general.appearance.popupSize");
+    expect(shown(true, true)).toBe(true);
+    expect(shown(false, true)).toBe(false);
+    expect(shown(true, false)).toBe(false);
+  });
 });
 
 describe("the scope of each settings entry", () => {
@@ -273,6 +291,7 @@ describe("the scope of each settings entry", () => {
       }),
       hostCapabilities: capable,
       platformSwitch: { shown: false, setShown: () => undefined },
+      popupScalable: true,
     });
     return { sections, patches };
   }
@@ -298,6 +317,7 @@ describe("the scope of each settings entry", () => {
   const WITHOUT_PATCH: Record<string, "account" | "all"> = {
     "general.appearance.theme": "all",
     "general.appearance.platformSwitch": "all",
+    "general.appearance.popupSize": "all",
     "twitch.categories.games": "account",
     "kick.categories.games": "account",
   };

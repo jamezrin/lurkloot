@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "Selalu gelap"
   },
+  "popupSizeTitle": {
+    "message": "Ukuran popup"
+  },
+  "popupSizeDescription": {
+    "message": "Memperbesar popup dan teksnya, serta panel di Twitch dan Kick. Pada ukuran yang lebih besar, lebih sedikit yang muat sekaligus."
+  },
   "settingsGroupAppearance": {
     "message": "Tampilan & perilaku"
   },

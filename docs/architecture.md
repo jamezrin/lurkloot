@@ -2967,7 +2967,7 @@ declares `language`, `twitchExtensions`, `activityHistory`, `notificationChannel
   all accounts (#1322, "Settings page scopes" below). Also false by default, since
   the extensions have one value of each setting.
 - `extensionPreferences`: start on browser launch, the Queue's tips banner and
-  its setting, the in-page panel, diagnostic logging (and with it the Activity
+  its setting, the popup size, the in-page panel, diagnostic logging (and with it the Activity
   log's diagnostics stream, which a host without the preference never shows,
   whatever the merged settings default to), and the rate, GitHub star and Ko-fi nudges.
 - `language`: the language setting. Split from `extensionPreferences` because
@@ -3026,8 +3026,8 @@ labels and no such reset.
 ### Built-in themes
 
 The popup UI owns the theme registry, picker and document styling in `src/themes/`.
-The host adapter stores only `popup:appearance` (mode and one built-in ID per
-scheme). This keeps appearance local to the extension or app and outside engine
+The host adapter stores only `popup:appearance` (mode, one built-in ID per
+scheme and the popup size, below). This keeps appearance local to the extension or app and outside engine
 settings, settings backups and the CLI config. Unknown or mismatched IDs fall
 back independently to the corresponding Lurkloot theme. Only the bundled registry
 supplies colors and decoration names. Stored values never become CSS.
@@ -3036,6 +3036,22 @@ Store previews and the site's read-only excerpts omit the provider and follow th
 system scheme. The site's previews sit in a shadow root, where the `dark` variant
 cannot match `:host`, so `styles.css` gives `:host` its dark tokens from the media
 query alone.
+
+The same value holds `popupScale`, the size of the extension's popup (#1424): one of
+`POPUP_SCALES` in `@lurkloot/shared/preferences`, read through `popupScaleOf`, which
+turns anything else into 1. `ThemeProvider` puts it on the document as
+`--popup-scale`, and `popup.css`, imported only by the toolbar popup and the in-page
+panel's document, turns it into the page's zoom and the compact frame's width and
+height. Browsers cap a toolbar popup at 800x600, so there a larger scale leaves less
+room inside, and the rail's entries scroll while Activity and Settings stay pinned
+below them; the panel's iframe grows with the scale up to the browser window, measured
+from where it opens, so it never passes the window's edges (`inPagePanel.ts`, which
+follows changes to the stored value). An open panel's own popup follows a change
+made in the toolbar popup through the store's optional `watchStorage`, which the
+extension's documents offer; `ThemeProvider` keeps its own unsaved fields over what
+it hears. Only `Popup` without a window frame or a `themeRoot` is scalable
+(`usePopupScalable`): the app tab, which the browser zooms, and a popup drawn inside
+a page have no such setting.
 
 The site's interactive demo does offer themes. It passes `Popup` a `themeRoot`: an
 element inside the shadow root, marked `data-theme-root`, that carries the theme
@@ -3218,7 +3234,7 @@ the 120rem cap.
 
 Nor may it depend on the host. Every window frame page, the extension's app tab and the app UI
 alike, imports `@lurkloot/ui/window.css`, which zooms the page on monitors from 2200px and
-3000px wide and keeps a dragged row under the pointer while zoomed. The zoom sits on the host's
+3000px wide. How the zoom is applied is in `zoom.css`, shared with the popup's `popup.css`. It keeps a dragged row under the pointer while zoomed. The zoom sits on the host's
 `#root`, never on `body`: Base UI places menus and tooltips, portalled to `body`, with lengths
 measured on screen, and a zoomed ancestor would multiply those again. Each `Positioner` therefore
 carries `FLOATING_POSITIONER_CLASS` (`portal.ts`), through which only its content is zoomed, and a

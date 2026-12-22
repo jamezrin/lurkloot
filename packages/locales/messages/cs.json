@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "Vždy tmavý"
   },
+  "popupSizeTitle": {
+    "message": "Velikost vyskakovacího okna"
+  },
+  "popupSizeDescription": {
+    "message": "Zvětší vyskakovací okno i jeho text a také panel na Twitchi a Kicku. Při větších velikostech se najednou vejde méně obsahu."
+  },
   "settingsGroupAppearance": {
     "message": "Vzhled a chování"
   },

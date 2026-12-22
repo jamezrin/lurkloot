@@ -16,12 +16,23 @@ describe("the window frame's hosts", () => {
     expect(read(path)).toContain("@lurkloot/ui/window.css");
   });
 
+  it.each(["window.css", "popup.css"])("zooms %s pages with the shared zoom.css", (name) => {
+    const css = read(`ui/src/${name}`);
+    expect(css).toContain('@import "./zoom.css";');
+    expect(css).not.toMatch(/[\s{;]zoom:/);
+  });
+
+  it.each(["popup", "inpagePanel"])("sizes the %s document with popup.css", (page) => {
+    expect(read(`extension/entrypoints/${page}/main.tsx`)).toContain("@lurkloot/ui/popup.css");
+    expect(read(`extension/entrypoints/${page}/index.html`)).toContain('<div id="root">');
+  });
+
   it("leaves the page zoom to window.css", () => {
     expect(read("app-ui/src/styles.css")).not.toMatch(/\bzoom:/);
   });
 
   it("keeps a dragged row out of the zoom, so it stays under the pointer", () => {
-    expect(read("ui/src/window.css")).toMatch(
+    expect(read("ui/src/zoom.css")).toMatch(
       /\[data-dnd-dragging\] \{\s*zoom: calc\(1 \/ var\(--window-zoom\)\);/,
     );
   });
@@ -30,7 +41,7 @@ describe("the window frame's hosts", () => {
   // are multiplied again, and the popup opens away from its trigger or off the
   // page, which then scrolls sideways.
   it("zooms the host's root and what a floating popup holds, never body or the positioner", () => {
-    const css = read("ui/src/window.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const css = read("ui/src/zoom.css").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).toMatch(/#root,\s*\.floating-positioner > \* \{\s*zoom: var\(--window-zoom\);/);
     expect(css).not.toMatch(
       /(^|[\s,}])(html|body|\.floating-positioner)\s*(,[^{}]*)?\{[^}]*\bzoom:/,

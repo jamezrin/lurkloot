@@ -10,6 +10,7 @@
     "./storeArtwork": "./src/storeArtwork.tsx",
     "./styles.css": "./src/styles.css",
     "./window.css": "./src/window.css",
+    "./popup.css": "./src/popup.css",
     "./fonts.css": "./src/fonts.css",
     "./themeFonts.css": "./src/themeFonts.css"
   },

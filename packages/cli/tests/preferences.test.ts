@@ -53,6 +53,7 @@ it.each([
   { watchStreakHistorySort: "date" },
   { appearance: '{"mode":"dark"}' },
   { appearance: { mode: "purple" } },
+  { appearance: { popupScale: 2 } },
   { collapsedSections: { kick: "false" } },
   { platformSwitch: "true" },
   { version: 2 },

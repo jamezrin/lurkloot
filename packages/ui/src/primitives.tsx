@@ -619,26 +619,31 @@ export function CompactRow({
   );
 }
 
+/** The page's own zoom (zoom.css), from an element's computed style. A rect is
+ * a length on screen: divide it by this for a length in the element's own CSS
+ * pixels. Read from the property, not currentCSSZoom, which WebKit, the desktop
+ * app's engine, does not have. */
+export function pageZoom(style: CSSStyleDeclaration): number {
+  return Number.parseFloat(style.getPropertyValue?.("--window-zoom")) || 1;
+}
+
 /** Bring an element to the top of the popup's scrolling panel, and nothing else.
  *
  * `scrollIntoView` scrolls every scrollable ancestor, including ones a script
  * may scroll though a user cannot — the popup frame and the extension page
  * itself — so jumping to a Settings group used to shift the whole popup out of
- * its window. This moves only the panel marked `data-scroll-panel`. */
+ * its window. This moves only the panel marked `data-scroll-panel`, or the
+ * popup rail's own entries. */
 export function scrollIntoPanel(
   element: Element | null | undefined,
   behavior: ScrollBehavior = "auto",
 ): void {
-  const panel = element?.closest<HTMLElement>("[data-scroll-panel]");
+  const panel = element?.closest<HTMLElement>("[data-scroll-panel], [data-rail-entries]");
   if (!element || !panel) return;
   // Honour scroll-margin-top, so a target below a sticky header lands under it.
   const style = getComputedStyle(element);
   const margin = Number.parseFloat(style.scrollMarginTop) || 0;
-  // Rects are lengths on screen; the scroll offset is in the panel's own, which
-  // a zoomed window frame (window.css) makes larger. Read from window.css's own
-  // property: WebKit, which the desktop app runs on, has no currentCSSZoom.
-  const zoom = Number.parseFloat(style.getPropertyValue?.("--window-zoom")) || 1;
   const distance = element.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-  const top = distance / zoom + (panel.scrollTop || 0) - margin;
+  const top = distance / pageZoom(style) + (panel.scrollTop || 0) - margin;
   panel.scrollTo?.({ top: Math.max(0, top), behavior });
 }

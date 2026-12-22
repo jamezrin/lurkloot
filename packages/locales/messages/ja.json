@@ -716,6 +716,12 @@
   "themeAlwaysDark": {
     "message": "常にダーク"
   },
+  "popupSizeTitle": {
+    "message": "ポップアップのサイズ"
+  },
+  "popupSizeDescription": {
+    "message": "ポップアップとその文字、Twitch と Kick のパネルも大きくします。大きくするほど、一度に表示できる内容は少なくなります。"
+  },
   "settingsGroupAppearance": {
     "message": "表示と動作"
   },
