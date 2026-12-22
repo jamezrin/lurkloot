@@ -1,6 +1,7 @@
 import type { StoredNotificationSecrets } from "@lurkloot/shared/notificationChannels";
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type {
+  CampaignMode,
   CategorySelection,
   ExtensionSettings,
   Platform,
@@ -76,6 +77,7 @@ export function SettingsView({
   hostSettingsGroups,
   focusGroupId,
   onOpenGames,
+  onCampaignModeChange,
   showSubscriptionChoice,
   viewedAccount,
   platformSwitch,
@@ -106,6 +108,7 @@ export function SettingsView({
   // The host's own groups of settings (PopupWindowFrame.settingsGroups).
   hostSettingsGroups?: readonly PopupHostSettingsGroup[];
   onOpenGames?(platform: Platform): void;
+  onCampaignModeChange?(platform: Platform, mode: CampaignMode): void;
   // Per platform, whether its campaigns include a subscription reward.
   showSubscriptionChoice?: Partial<Record<Platform, boolean>>;
   // Set only where each account has its own settings (the host's
@@ -168,6 +171,7 @@ export function SettingsView({
         compatibilityResolution,
         ...(hostSettingsGroups ? { hostGroups: hostSettingsGroups } : {}),
         onOpenGames,
+        onCampaignModeChange,
         showSubscriptionChoice,
         hostCapabilities,
         ...(accountPlatform ? { accountPlatform } : {}),
@@ -186,6 +190,7 @@ export function SettingsView({
       compatibilityResolution,
       hostSettingsGroups,
       onOpenGames,
+      onCampaignModeChange,
       showSubscriptionChoice,
       hostCapabilities,
       accountPlatform,

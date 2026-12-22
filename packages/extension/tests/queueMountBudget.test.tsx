@@ -93,6 +93,7 @@ function mount(campaigns: CampaignView[], focus?: { id: string; seq: number }) {
             onRefreshCampaign={() => undefined}
             onPinChange={() => undefined}
             campaignMode="picked"
+            onCampaignModeChange={() => undefined}
             onTogglePick={() => undefined}
             onToggleExclude={() => undefined}
             onOpenGames={() => undefined}

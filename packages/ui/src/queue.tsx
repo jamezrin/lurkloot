@@ -110,6 +110,7 @@ export function QueuePanel({
   onRefreshCampaign,
   onPinChange,
   campaignMode,
+  onCampaignModeChange,
   onTogglePick,
   onToggleExclude,
   onToggleFavouriteCategory,
@@ -138,6 +139,7 @@ export function QueuePanel({
   // "picked" farms only the campaigns the user picks: their cards get a Farm
   // button, and the undecided ones a group of their own.
   campaignMode: CampaignMode;
+  onCampaignModeChange(mode: CampaignMode): void | Promise<void>;
   onTogglePick(id: string): void | Promise<void>;
   onToggleExclude(id: string): void | Promise<void>;
   onToggleFavouriteCategory?(category: CategorySelection): void | Promise<void>;
@@ -567,6 +569,8 @@ export function QueuePanel({
           platform={platform}
           filter={rewardFilter}
           showSubscriptions={showSubscriptionChoice}
+          campaignMode={campaignMode}
+          onCampaignModeChange={(mode) => void onCampaignModeChange(mode)}
           unlinkedCampaigns={unlinkedCampaigns}
           onChange={(filter) => void onRewardFilterChange(filter)}
           onUnlinkedCampaignsChange={(value) => void onUnlinkedCampaignsChange(value)}

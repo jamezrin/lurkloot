@@ -147,6 +147,7 @@ function queuePanel(
       onRefreshCampaign={() => undefined}
       onPinChange={() => undefined}
       campaignMode={settings.platform.twitch.campaignMode}
+      onCampaignModeChange={() => undefined}
       onTogglePick={() => undefined}
       onToggleExclude={() => undefined}
       onOpenGames={() => undefined}
@@ -445,6 +446,7 @@ describe("queue view", () => {
         onRefreshCampaign={() => undefined}
         onPinChange={() => undefined}
         campaignMode="all"
+        onCampaignModeChange={() => undefined}
         onTogglePick={() => undefined}
         onToggleExclude={() => undefined}
         onOpenGames={() => undefined}

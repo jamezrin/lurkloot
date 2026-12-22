@@ -112,6 +112,7 @@ function mount(campaigns: CampaignView[]): {
     onRefreshCampaign: () => undefined,
     onPinChange: () => undefined,
     campaignMode: "all" as const,
+    onCampaignModeChange: () => undefined,
     onTogglePick: () => undefined,
     onToggleExclude: () => undefined,
     onOpenGames: () => undefined,

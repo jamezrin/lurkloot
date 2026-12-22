@@ -6,6 +6,7 @@ import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Check, ChevronDown, ChevronUp, ListOrdered, Pin, Star } from "lucide-react";
 import type {
+  CampaignMode,
   Platform,
   RewardFilter,
   RewardKind,
@@ -29,6 +30,7 @@ import {
   withRewardGroupKinds,
   type RewardGroup,
 } from "@lurkloot/shared/rewardFilter";
+import { CAMPAIGN_MODES } from "@lurkloot/shared/campaignPicks";
 import {
   DEFAULT_UNLINKED_CAMPAIGN_MODE,
   UNLINKED_CAMPAIGN_MODES,
@@ -75,6 +77,16 @@ const UNLINKED_MODE_HINT_KEYS: Record<UnlinkedCampaignMode, string> = {
   include: "unlinkedModeIncludeHint",
   skip: "unlinkedModeSkipHint",
   last: "unlinkedModeLastHint",
+};
+
+const CAMPAIGN_MODE_KEYS: Record<CampaignMode, string> = {
+  all: "campaignModeAll",
+  picked: "campaignModePicked",
+};
+
+const CAMPAIGN_MODE_HINT_KEYS: Record<CampaignMode, string> = {
+  all: "campaignModeAllHint",
+  picked: "campaignModePickedHint",
 };
 
 const SECTION_TITLE_CLASS =
@@ -130,6 +142,39 @@ function SegmentedChoice<T extends string>({
         </Radio.Root>
       ))}
     </RadioGroup>
+  );
+}
+
+/** Whether every campaign is farmed or only the ones the user picks. Shared by
+ * the Queue menu and Settings, so both edit the one setting the same way. */
+export function CampaignModeField({
+  value,
+  onChange,
+}: {
+  value: CampaignMode;
+  onChange(value: CampaignMode): void;
+}): React.ReactElement {
+  const t = useT();
+  const titleId = useId();
+  const hintId = useId();
+  return (
+    <div className="space-y-1">
+      <div id={titleId} className={SECTION_TITLE_CLASS}>
+        {t("campaignModeTitle")}
+      </div>
+      <SegmentedChoice
+        labelledBy={titleId}
+        describedBy={hintId}
+        options={CAMPAIGN_MODES}
+        value={value}
+        optionLabel={(mode) => t(CAMPAIGN_MODE_KEYS[mode])}
+        attribute="campaign"
+        onChange={onChange}
+      />
+      <p id={hintId} className={HINT_CLASS}>
+        {t(CAMPAIGN_MODE_HINT_KEYS[value])}
+      </p>
+    </div>
   );
 }
 
@@ -572,13 +617,19 @@ export function RewardFilterMenu({
   platform,
   filter,
   showSubscriptions,
+  campaignMode,
   unlinkedCampaigns,
   onChange,
+  onCampaignModeChange,
   onUnlinkedCampaignsChange,
 }: {
   platform: Platform;
   filter: RewardFilter;
   showSubscriptions: boolean;
+  // Not part of the filter: it neither marks the menu as customised nor resets
+  // with it, as it decides about every campaign rather than kinds of reward.
+  campaignMode: CampaignMode;
+  onCampaignModeChange(value: CampaignMode): void;
   unlinkedCampaigns: UnlinkedCampaignMode;
   onChange(filter: RewardFilter): void;
   onUnlinkedCampaignsChange(value: UnlinkedCampaignMode): void;
@@ -678,6 +729,9 @@ export function RewardFilterMenu({
               "nice-scroll max-h-[calc(var(--available-height)/var(--window-zoom,1))] w-[33rem] max-w-[calc(var(--available-width)/var(--window-zoom,1))] space-y-2 overflow-y-auto overscroll-contain p-3 shadow-lg",
             )}
           >
+            <div className="border-b border-zinc-200 pb-2 dark:border-zinc-800">
+              <CampaignModeField value={campaignMode} onChange={onCampaignModeChange} />
+            </div>
             {fields}
             {/* Always there, so the menu does not change height with the first
                 change made in it. */}

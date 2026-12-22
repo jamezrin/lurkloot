@@ -1,6 +1,7 @@
 import { PopupSizeRow, ThemePicker } from "./themes/appearance";
 import type React from "react";
 import type {
+  CampaignMode,
   CategorySelection,
   EngineSettings,
   ExtensionSettings,
@@ -37,7 +38,7 @@ import {
   type NotificationSettingsPatch,
   type StoredNotificationSecrets,
 } from "@lurkloot/shared/notificationChannels";
-import { RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
+import { CampaignModeField, RewardFilterFields, UnlinkedCampaignsField } from "./rewardFilterMenu";
 import { PlatformCompatibilitySettings } from "./compatibilitySettings";
 import { WatchSourcePriority, WATCH_SOURCE_NAME_KEYS } from "./watchSourcePriority";
 import { DEFAULT_WATCH_SOURCE_PRIORITY } from "@lurkloot/shared/watchSources";
@@ -80,6 +81,9 @@ export interface SettingsRegistryContext {
   // Opens the Games view, where categories are chosen, ranked and blocked.
   // Opens Games for that platform, switching to it first if needed.
   onOpenGames?(platform: Platform): void;
+  // Changes which campaigns the platform farms. The host's, not a plain patch:
+  // switching to picked campaigns starts from the ones already under way.
+  onCampaignModeChange?(platform: Platform, mode: CampaignMode): void;
   // Per platform, whether its campaigns include a subscription reward
   // (showsSubscriptionChoice). Without campaign data the subscription choice
   // shows only while it is narrowed, so a narrowing can always be undone.
@@ -883,6 +887,21 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     const showSubscriptions =
       ctx.showSubscriptionChoice?.[platform] === true || rewardFilter.subscriptions !== "include";
     const rewardEntries: SettingsEntryDef[] = [
+      {
+        id: `${platform}.rewards.campaigns`,
+        scope: scopeOf("platform"),
+        titleKey: "campaignModeTitle",
+        descriptionKey: "campaignModeDescription",
+        searchKeys: ["campaignModeAll", "campaignModePicked"],
+        render: () => (
+          <div className="py-2.5">
+            <CampaignModeField
+              value={platformSettings.campaignMode}
+              onChange={(mode) => ctx.onCampaignModeChange?.(platform, mode)}
+            />
+          </div>
+        ),
+      },
       {
         id: `${platform}.rewards.filter`,
         scope: scopeOf("platform"),

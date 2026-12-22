@@ -137,6 +137,7 @@ function mount(
               onRefreshCampaign={() => undefined}
               onPinChange={() => undefined}
               campaignMode="all"
+              onCampaignModeChange={() => undefined}
               onTogglePick={() => undefined}
               onToggleExclude={() => undefined}
               onOpenGames={() => undefined}

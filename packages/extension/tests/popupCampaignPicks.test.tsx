@@ -1,11 +1,12 @@
+// @vitest-environment happy-dom
+// The mode control is a Base UI radio group, which needs real events.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { parseHTML } from "linkedom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoPopupAdapter, Popup, type PopupAdapter } from "@lurkloot/ui";
 import type { RuntimeMessage, RuntimeSnapshot } from "@lurkloot/shared/messages";
 import { applySettingsPatch, type SettingsPatch } from "@lurkloot/shared/settings";
-import type { PlatformSettings } from "@lurkloot/shared/models";
+import type { DropCampaign, Platform, PlatformSettings } from "@lurkloot/shared/models";
 
 let root: Root | undefined;
 
@@ -17,21 +18,22 @@ afterEach(() => {
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 
-async function openPopup(twitch: Partial<PlatformSettings>) {
-  const { document, window } = parseHTML("<div id=app></div>");
-  vi.stubGlobal("window", window);
-  vi.stubGlobal("document", document);
+async function openPopup(
+  twitch: Partial<PlatformSettings>,
+  options: {
+    kick?: Partial<PlatformSettings>;
+    campaigns?: Partial<Record<Platform, DropCampaign[]>>;
+  } = {},
+) {
+  document.body.innerHTML = "<div id=app></div>";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
-    window.setTimeout(() => callback(Date.now()), 0),
-  );
-  vi.stubGlobal("cancelAnimationFrame", (handle: number) => window.clearTimeout(handle));
-  vi.stubGlobal("getComputedStyle", () => ({ direction: "ltr" }));
 
   // The demo host keeps nothing, so hold the settings here.
   const demo = createDemoPopupAdapter();
   const initial = await demo.send<RuntimeSnapshot>({ type: "getSnapshot" });
-  let settings = applySettingsPatch(initial.settings, { platform: { twitch } });
+  let settings = applySettingsPatch(initial.settings, {
+    platform: { twitch, ...(options.kick ? { kick: options.kick } : {}) },
+  });
   const patches: SettingsPatch[] = [];
   const adapter: PopupAdapter = {
     ...demo,
@@ -41,7 +43,9 @@ async function openPopup(twitch: Partial<PlatformSettings>) {
         patches.push(message.settingsPatch);
         settings = applySettingsPatch(settings, message.settingsPatch);
       }
-      return (reply && "settings" in reply ? { ...reply, settings } : reply) as T;
+      if (!reply || !("settings" in reply)) return reply as T;
+      const campaigns = { ...reply.state.campaigns, ...options.campaigns };
+      return { ...reply, settings, state: { ...reply.state, campaigns } } as T;
     },
   };
   const container = document.getElementById("app")!;
@@ -95,5 +99,65 @@ describe("picking campaigns in the popup", () => {
         },
       },
     ]);
+  });
+
+  const dated = (id: string, patch: Partial<DropCampaign> = {}, watchedMinutes = 0): DropCampaign =>
+    ({
+      id,
+      platform: "kick",
+      name: id,
+      status: "active",
+      endsAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
+      connectionUrls: [],
+      rewards: [
+        {
+          id: `${id}-r`,
+          name: id,
+          requiredMinutes: 60,
+          watchedMinutes,
+          status: "locked",
+          requirement: "watch",
+          isWatchBased: true,
+        },
+      ],
+      ...patch,
+    }) as DropCampaign;
+
+  it("starts from the edited platform's pinned and started campaigns, not the shown one's", async () => {
+    const finished = dated("finished", {}, 60);
+    finished.rewards[0]!.status = "claimed";
+    const { container, patches } = await openPopup(
+      { enabled: true },
+      {
+        kick: { campaignPins: ["pinned"], excludedCampaignIds: ["excluded"] },
+        campaigns: {
+          kick: [
+            dated("pinned"),
+            dated("started", {}, 10),
+            dated("untouched"),
+            dated("excluded", {}, 10),
+            dated("expired", { status: "expired" }, 10),
+            finished,
+          ],
+        },
+      },
+    );
+    act(() => container.querySelector<HTMLButtonElement>('[data-view="settings"]')!.click());
+    await settle();
+    const field = container.querySelector(
+      '[id="settings-group-kick.rewards"] [data-campaign-mode]',
+    );
+    act(() => field!.querySelector<HTMLElement>('[data-campaign-option="picked"]')!.click());
+    await settle();
+    expect(patches).toEqual([
+      {
+        platform: {
+          kick: { campaignMode: "picked", pickedCampaignIds: ["pinned", "started"] },
+        },
+      },
+    ]);
+    act(() => field!.querySelector<HTMLElement>('[data-campaign-option="all"]')!.click());
+    await settle();
+    expect(patches.at(-1)).toEqual({ platform: { kick: { campaignMode: "all" } } });
   });
 });
