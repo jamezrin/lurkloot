@@ -1771,7 +1771,8 @@ Lurkloot (Tauri shell, Rust)                     lurkloot serve (sidecar)
 - **Mac release builds.** Pushes to a labelled promotion delegate CLI and installer packaging
   to the candidate. A new push supersedes the same PR’s CLI build and preview. Release cuts
   and their generated candidates remain serialized. Each Mac produces both the CLI archive and the desktop sidecar from one native
-  build. The candidate gate identifies its PR and exact head for `retry-macos.yml`. That
+  build. Same-version candidates queue across PRs, and a generated release PR reserves its version.
+  The candidate gate identifies its PR, exact head and release label for `retry-macos.yml`. That
   workflow executes only default-branch code and checks the current PR, run, allocation
   annotations and candidate status before requesting a bounded failed-job retry.
 - **Installers (#1025).** `build-desktop-installers.yml` bundles the shell with the standalone

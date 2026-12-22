@@ -24,7 +24,7 @@ function fixture() {
     steps: [],
     check_run_url: "https://api.github.com/repos/owner/project/check-runs/99",
   };
-  const gate = { name: `preview / gate PR 42 at ${sha}`, conclusion: "failure" };
+  const gate = { name: `preview / gate PR 42 at ${sha} for release/major`, conclusion: "failure" };
   const jobs = [mac, gate, { name: "publish", conclusion: "skipped" }];
   const annotation = {
     annotation_level: "failure",
@@ -80,7 +80,7 @@ function fixture() {
     retry: (duringDelay) =>
       retryMacos(client, run, (ms) => {
         waits.push(ms);
-        duringDelay?.();
+        return duringDelay?.();
       }),
   };
 }
@@ -90,7 +90,12 @@ test("retry only failed jobs after the cooldown, using the candidate head record
     const f = fixture();
     f.run.run_attempt = attempt;
     if (attempt === 2) f.gate.name = f.gate.name.replace("preview", "candidate");
-    assert.equal(await f.retry(), true);
+    const cooldown = Promise.withResolvers();
+    const retry = f.retry(() => cooldown.promise);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(f.requests, []);
+    cooldown.resolve();
+    assert.equal(await retry, true);
     assert.deepEqual(f.waits, [attempt * 60000]);
     assert.deepEqual(f.requests, [["/actions/runs/123/rerun-failed-jobs", "POST"]]);
   }
@@ -122,6 +127,8 @@ test("do not replay unrelated failures, stale releases, forks or exhausted attem
     (f) => (f.gate.name = "preview / gate"),
     (f) => (f.pr.state = "closed"),
     (f) => (f.pr.labels = []),
+    (f) => (f.pr.labels = [{ name: "release/patch" }]),
+    (f) => f.pr.labels.push({ name: "release/minor" }),
     (f) => (f.pr.head.sha = "c".repeat(40)),
     (f) => (f.status.target_url = "newer run"),
     (f) => (f.status.state = "success"),

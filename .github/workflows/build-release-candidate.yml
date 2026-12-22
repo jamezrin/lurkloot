@@ -12,6 +12,9 @@ on:
       version:
         type: string
         required: true
+      release_label:
+        type: string
+        required: true
       pr_number:
         type: number
         required: true
@@ -34,7 +37,9 @@ permissions:
 
 concurrency:
   group: release-candidate-${{ inputs.version }}
-  cancel-in-progress: true
+  # Only the calling PR controller may supersede its own preview. Preserve queued
+  # release cuts even when several other PRs select this version.
+  queue: max
 
 jobs:
   pending:
@@ -45,6 +50,7 @@ jobs:
     permissions:
       contents: read
       statuses: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,6 +59,22 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # A queued preview may have lost the version to a generated PR. Check
+      # again at publication because failed-job reruns can reuse this job.
+      - &check-release-owner
+        name: Reserve the version for its generated release PR
+        if: ${{ !inputs.release_branch }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          owner=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f head="$GITHUB_REPOSITORY_OWNER:release/$VERSION" -f base=main -f state=all \
+            --jq '[.[] | select(.state == "open" or .merged_at != null)][0].number // empty')
+          if [[ -n "$owner" ]]; then
+            echo "::error::Release $VERSION is reserved by #$owner."
+            exit 1
+          fi
       - name: Mark the candidate head as pending
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -402,6 +424,7 @@ jobs:
               echo "Open \`lurkloot-android-$VERSION.apk\` on Android 10+ to install or update LurkLoot Alpha. [Setup guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/v$VERSION/packages/site/src/content/docs/guide/android/install.md)."
             fi
           } >> notes.md
+      - *check-release-owner
       - name: Create or refresh the owned GitHub prerelease
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -455,7 +478,7 @@ jobs:
           --pr "$PR" --version "$VERSION" --sha "$SHA" --state ready --url "$URL"
 
   gate:
-    name: gate PR ${{ inputs.pr_number }} at ${{ inputs.ref }}
+    name: gate PR ${{ inputs.pr_number }} at ${{ inputs.ref }} for ${{ inputs.release_label }}
     if: always()
     needs: [verify, extension, docker, cli, desktop, android, attest, publish, site, status]
     runs-on: ubuntu-latest

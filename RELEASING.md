@@ -221,21 +221,25 @@ gh secret set AMO_JWT_SECRET --env production
 
 ### macOS runner capacity
 
-On pushes to same-repository PRs into `main` already carrying a release label, the candidate
+On pushes to same-repository PRs into `main` with exactly one recognized release label, the candidate
 replaces the duplicate CLI and installer matrices. Applying the label does not cancel jobs already
 started. Opening or reopening a PR still runs the native matrices when their paths match.
 Rust tests run separately.
 
 New pushes cancel superseded CLI builds and previews for the same PR, including preview
-retries. Unrelated label changes leave previews alone. Release cuts and their generated
-candidates stay serialized in the `prepare-release` group.
+retries. Removing the last label leaves a running preview free to finish and report its result.
+Release cuts and their generated candidates stay serialized in the `prepare-release` group.
+Candidates for the same version queue across PRs. A source preview checks before building
+and before publishing that no open or merged release PR has claimed the version.
 
 `retry-macos.yml` uses the default branch's policy and an Actions write token to request failed-job
 reruns. It waits one minute after the first attempt and two minutes if GitHub delivers another
 completion event for the second attempt. It only retries unassigned `macos-latest` jobs with
 GitHub's hosted-runner acquisition error. Any other failure except the dependent candidate gate
-stops retries. It checks the open PR head again after the delay. A candidate also needs a release
-label and a failed status pointing to that run. Forks, manual builds and production releases are
+stops retries. It checks the open PR head again after the delay. A candidate needs the same single release
+label recorded by its gate and a failed status pointing to that run. GitHub does not atomically
+check the head when accepting a retry, so a push immediately after the final check can still
+race the request. Forks, manual builds and production releases are
 excluded. The policy allows at most two retries. If no further retry starts, check runner
 availability before manually rerunning failed jobs.
 

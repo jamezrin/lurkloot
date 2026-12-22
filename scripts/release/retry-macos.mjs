@@ -37,7 +37,9 @@ export async function retryMacos(client, run, wait = delay) {
   let gate;
   for (const job of jobs) {
     if (["success", "skipped"].includes(job.conclusion)) continue;
-    const match = job.name.match(/^(?:preview|candidate) \/ gate PR (\d+) at ([a-f0-9]{40})$/);
+    const match = job.name.match(
+      /^(?:preview|candidate) \/ gate PR (\d+) at ([a-f0-9]{40}) for (release\/\w+)$/,
+    );
     if (candidate && match && job.conclusion === "failure" && !gate) {
       gate = match;
       continue;
@@ -69,15 +71,19 @@ export async function retryMacos(client, run, wait = delay) {
   await wait(run.run_attempt * 60000);
   const current = await get(path);
   if (current.status !== "completed" || current.run_attempt !== run.run_attempt) return false;
+  if (candidate) {
+    const { statuses } = await get(`/commits/${sha}/status`);
+    const status = statuses.find((s) => s.context === candidateStatusContext);
+    if (status?.state !== "failure" || status.target_url !== run.html_url) return false;
+  }
+  // Check the head last. GitHub's rerun endpoint has no SHA precondition, so a
+  // push between this read and the POST can still start a superseded attempt.
   const pr = await get(`/pulls/${number}`);
   if (pr.state !== "open" || pr.head.sha !== sha || pr.head.repo?.full_name !== client.repository)
     return false;
   if (candidate) {
-    if (pr.base.ref !== "main" || !pr.labels.some((l) => recognizedReleaseLabels.includes(l.name)))
-      return false;
-    const { statuses } = await get(`/commits/${sha}/status`);
-    const status = statuses.find((s) => s.context === candidateStatusContext);
-    if (status?.state !== "failure" || status.target_url !== run.html_url) return false;
+    const labels = pr.labels.filter((l) => recognizedReleaseLabels.includes(l.name));
+    if (pr.base.ref !== "main" || labels.length !== 1 || labels[0].name !== gate[3]) return false;
   }
   await client.request(client.repoPath(`${path}/rerun-failed-jobs`), { method: "POST" });
   return true;
