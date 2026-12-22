@@ -49,7 +49,8 @@ export interface WatchContext {
 // keeps a viewer WebSocket. Its tick writes one overdue handshake or ping and
 // a watch event when one is due, reports healthy only when that watch write
 // landed on an open socket, and reconnects when the socket is down. A hard
-// socket error stays failed so the heartbeat coordinator can fall back to a tab.
+// socket error is reported by one tick and retried by the next, so a browser host
+// falls back to a tab only when it keeps failing and the CLI can recover.
 export interface TablessWatchController {
   readonly platform: Platform;
   // URL of the channel currently being watched, if any. Used to detect when the
