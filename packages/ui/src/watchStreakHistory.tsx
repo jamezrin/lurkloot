@@ -285,7 +285,7 @@ function StreakRow({
             <span data-watch-streaks-not-possible>{t("watchStreaksNotPossible")}</span>
           ) : count > 0 ? (
             t("watchStreakCount", new Intl.NumberFormat(locale.replace(/_/g, "-")).format(count))
-          ) : watchStreaksOff(row, days) ? (
+          ) : watchStreaksOff(row, days, Date.now()) ? (
             // The tracker credits days the platform never counts: say why.
             <Tip label={t("watchStreaksOffHint")}>
               <span data-watch-streaks-off>{t("watchStreaksOff")}</span>

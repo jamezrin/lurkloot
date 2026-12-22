@@ -8,7 +8,7 @@ import type {
   WatchStreakList,
 } from "./models";
 import { isChannelBlocked } from "./blockedChannels";
-import { localDayKey } from "./watchStreakHistory";
+import { localDayKey, shiftDayKey } from "./watchStreakHistory";
 
 // Which channels' watch streaks Lurkloot keeps (#1272). The engine, the popup
 // and the CLI all ask here, so a flame always shows what the engine will do.
@@ -156,23 +156,37 @@ export function watchStreakRows(
 // Credited days with no count from the platform before a channel's streak
 // reads as switched off.
 export const WATCH_STREAKS_OFF_DAYS = 2;
+// The newest of those days must be this recent. A credit on a channel with
+// streaks on makes the platform count it, so a credited channel at 0 either
+// has streaks off or broke its streak since; the older the credit, the likelier
+// the second.
+export const WATCH_STREAKS_OFF_RECENT_DAYS = 7;
 
 /** Whether the channel seems to have watch streaks switched off. Twitch lets a
  * channel turn them off and still pays the watch streak's channel point bonus,
- * so Lurkloot's history credits days while Twitch's count stays at 0. A streak
- * that ended and went back to 0 is not one: only days after the platform last
- * counted one are counted here. */
+ * so Lurkloot's history credits days while Twitch's count stays at 0.
+ *
+ * A streak that ended and went back to 0 is not one. Twitch may keep it with
+ * its last count (`countedAt`) or drop it from the list, and then the row has
+ * neither. So only credited days after the platform's last count and after
+ * Lurkloot's last missed day count, and the newest must be recent: a credit
+ * the platform has not counted since is not explained by a break before it. */
 export function watchStreaksOff(
   row: Pick<WatchStreakRow, "count" | "countedAt">,
   days: Readonly<Record<string, WatchStreakDayOutcome>> | undefined,
+  now: number,
 ): boolean {
   if (row.count > 0) return false;
   const counted = Date.parse(row.countedAt ?? "");
-  const since = Number.isFinite(counted) ? localDayKey(counted) : "";
-  const credited = Object.entries(days ?? {}).filter(
-    ([day, outcome]) => outcome === "credited" && day > since,
-  );
-  return credited.length >= WATCH_STREAKS_OFF_DAYS;
+  let since = Number.isFinite(counted) ? localDayKey(counted) : "";
+  const entries = Object.entries(days ?? {});
+  for (const [day, outcome] of entries) if (outcome === "missed" && day > since) since = day;
+  const credited = entries
+    .filter(([day, outcome]) => outcome === "credited" && day > since)
+    .map(([day]) => day);
+  if (credited.length < WATCH_STREAKS_OFF_DAYS) return false;
+  const newest = credited.reduce((left, right) => (right > left ? right : left));
+  return newest >= shiftDayKey(localDayKey(now), -WATCH_STREAKS_OFF_RECENT_DAYS);
 }
 
 function rowStatus(

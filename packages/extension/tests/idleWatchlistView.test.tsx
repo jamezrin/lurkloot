@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
+import { localDayKey, shiftDayKey } from "@lurkloot/shared/watchStreakHistory";
 import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { WATCH_STREAK_VIEW_KEY } from "@lurkloot/shared/preferences";
@@ -501,15 +502,17 @@ describe("watchlist watch-streak controls (#897)", () => {
   });
 
   it("says a channel has streaks off when the tracker credits days Twitch never counts", () => {
+    const daysAgo = (days: number) => shiftDayKey(localDayKey(Date.now()), -days);
     const container = mountStreaks(
       streaks({
         rows: [
           row("alpha", { count: 0, status: "counted" }),
           row("beta", { count: 0, status: "offline" }),
         ],
+        // Recent days: an old credit does not tell.
         history: {
-          alpha: { "2026-12-10": "credited", "2026-12-11": "credited" },
-          beta: { "2026-12-11": "credited" },
+          alpha: { [daysAgo(2)]: "credited", [daysAgo(1)]: "credited" },
+          beta: { [daysAgo(1)]: "credited" },
         },
       }),
     );

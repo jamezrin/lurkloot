@@ -2548,9 +2548,11 @@ three names a platform. Kick's daily streak is kept by claiming a reward, so it 
   (`popup:watchStreakView`), not a setting.
 - **Streaks a channel switched off.** Twitch lets a channel turn watch streaks off and still pays
   the watch streak's channel point bonus, so the history credits days while the platform's count
-  stays at 0. `watchStreaksOff` reads a row with no count and at least two credited days after the
-  platform last counted one (the row's `countedAt`) as such a channel, and the row says so in place
-  of "No streak yet". Only later days count, so a streak that ended and went back to 0 is not one.
+  stays at 0. `watchStreaksOff` reads a row with no count and at least two credited days as such a
+  channel, and the row says so in place of "No streak yet". A streak that ended is not one, whether
+  Twitch keeps it at 0 with its last `countedAt` or drops it from the list: only credited days after
+  both the platform's last count and the history's last missed day count, and the newest must be
+  within a week (`WATCH_STREAKS_OFF_RECENT_DAYS`), since a break after an old credit can go unseen.
 - **One writer.** Both state keys merge as `global`, so a tick that started before a run never
   restores the older copy.
 
@@ -2814,8 +2816,8 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   from the `StreamInfo` read so a failure never costs a live badge; only a read where every batch
   failed rejects. Kick has none. The read is given up after 20 seconds, since the live answers are
   stored after it. Settings are loaded again just before it, so a channel removed or a platform
-  turned off during the live read is not asked about. The same job asks only for channels whose `pointsCheckedAt` is
-  missing or 6 hours old (`watchlistPointsDue`, `WATCHLIST_POINTS_CHECK_INTERVAL_MS`), stamps every
+  turned off during the live read is not asked about. The same job asks only for channels whose
+  `pointsCheckedAt` is missing or 6 hours old (`watchlistPointsDue`, `WATCHLIST_POINTS_CHECK_INTERVAL_MS`), stamps every
   channel it asked, answered or not, and keeps `pointsEnabled` on the entry like the picture: it
   never goes stale and an unanswered ask leaves it as it was. The popup turns `pointsEnabled: false`
   into a **Points off** pill on the Watchlist row (`streamerItemFromFallback`) and on the channel's
