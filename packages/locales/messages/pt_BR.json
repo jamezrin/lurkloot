@@ -2435,6 +2435,12 @@
   "blockedChannelHint": {
     "message": "Em seus canais bloqueados, então o Lurkloot nunca assiste a ele."
   },
+  "channelPointsOff": {
+    "message": "Pontos desativados"
+  },
+  "channelPointsOffHint": {
+    "message": "Este canal desativou os pontos do canal, então assistir a ele não rende nenhum. O Lurkloot continua acompanhando-o pela Lista de visualização quando ele estiver ao vivo."
+  },
   "watchlistStreakToggle": {
     "message": "Manter a sequência de visualização ativa em $1"
   },
@@ -2467,6 +2473,15 @@
   },
   "watchStreakNew": {
     "message": "Sem sequência ainda"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Sequências de visualização não são possíveis neste canal."
+  },
+  "watchStreaksOff": {
+    "message": "Canal sem sequências · bônus ainda obtido."
+  },
+  "watchStreaksOffHint": {
+    "message": "Este canal desativou as sequências de visualização, então a Twitch não mantém contagem de sequência para ele. Assistir ainda concede o bônus de pontos do canal da sequência de visualização, que aparece no Acompanhamento de sequências de visualização."
   },
   "watchStreaksUnavailable": {
     "message": "A lista de sequências da Twitch não pode ser lida agora, então as sequências estão pausadas."

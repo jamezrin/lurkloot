@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Ban, Flame } from "lucide-react";
+import { AlertTriangle, Ban, CircleOff, Flame } from "lucide-react";
 import type {
   PlatformAuthHealth,
   WatchStreakDayOutcome,
@@ -19,15 +19,16 @@ import {
   viewWatchStreakRows,
   WATCH_STREAK_DEFAULTS,
   type WatchStreakChoice,
-  type WatchStreakRow,
   type WatchStreakRowStatus,
   type WatchStreakSort,
   type WatchStreakView,
+  watchStreaksOff,
 } from "@lurkloot/shared/watchStreaks";
 import { I18nContext, useT } from "./context";
 import { Segmented, TextCheckbox } from "./controls";
 import { cn, CompactRow, EmptyPanel, EmptyPanelAction, Pill } from "./primitives";
 import { Tip } from "./tooltip";
+import type { WatchStreakRowView } from "./types";
 import { PageCard } from "./pageCard";
 import { useWatchStreakHistorySort } from "./watchStreakHistorySort";
 
@@ -51,7 +52,7 @@ export interface IdleWatchlistStreaks {
   // What the user chose, read the same way the engine reads it.
   choice: WatchStreakChoice;
   // Undefined while the platform's list cannot be read.
-  rows?: readonly WatchStreakRow[];
+  rows?: readonly WatchStreakRowView[];
   // What Lurkloot saw of each channel, per day.
   history?: WatchStreakHistory;
   onToggle(login: string, kept: boolean): void;
@@ -170,7 +171,12 @@ export function WatchStreaksTab({
               className="nice-scroll max-h-[22rem] space-y-1.5 overflow-y-auto"
             >
               {shown.map((row) => (
-                <StreakRow key={row.login} row={row} onToggle={onToggle} />
+                <StreakRow
+                  key={row.login}
+                  row={row}
+                  days={history?.[row.login]}
+                  onToggle={onToggle}
+                />
               ))}
             </ul>
           ) : (
@@ -253,14 +259,18 @@ function StreakListControls({
 }
 
 function StreakRow({
-  row: { login, displayName, imageUrl, count, kept, blocked, status },
+  row,
+  days,
   onToggle,
 }: {
-  row: WatchStreakRow;
+  row: WatchStreakRowView;
+  // What Lurkloot saw of the channel, per day.
+  days?: Readonly<Record<string, WatchStreakDayOutcome>>;
   onToggle: IdleWatchlistStreaks["onToggle"];
 }): React.ReactElement {
   const t = useT();
   const { locale } = React.useContext(I18nContext);
+  const { login, displayName, imageUrl, count, kept, blocked, status, pointsOff } = row;
   const name = displayName ?? login;
   return (
     <li data-watch-streak-row={login}>
@@ -270,16 +280,26 @@ function StreakRow({
         avatarStyle={{ backgroundColor: "var(--accent-soft)", color: "var(--accent-text)" }}
         title={name}
         subtitle={
-          count > 0
-            ? t("watchStreakCount", new Intl.NumberFormat(locale.replace(/_/g, "-")).format(count))
-            : t("watchStreakNew")
+          // No channel points, so no streak bonus to keep: the lane skips it.
+          pointsOff ? (
+            <span data-watch-streaks-not-possible>{t("watchStreaksNotPossible")}</span>
+          ) : count > 0 ? (
+            t("watchStreakCount", new Intl.NumberFormat(locale.replace(/_/g, "-")).format(count))
+          ) : watchStreaksOff(row, days, Date.now()) ? (
+            // The tracker credits days the platform never counts: say why.
+            <Tip label={t("watchStreaksOffHint")}>
+              <span data-watch-streaks-off>{t("watchStreaksOff")}</span>
+            </Tip>
+          ) : (
+            t("watchStreakNew")
+          )
         }
         trailing={
           blocked ? (
             <BlockedChannelPill />
           ) : (
             <span className="flex shrink-0 items-center gap-1.5">
-              <WatchStreakStatus status={status} />
+              {pointsOff ? <ChannelPointsOffPill /> : <WatchStreakStatus status={status} />}
               <WatchStreakToggle
                 name={name}
                 enabled={kept}
@@ -514,6 +534,23 @@ export function BlockedChannelPill(): React.ReactElement {
         <Pill tone="outline">
           <Ban size={9} aria-hidden />
           {t("blockedChannel")}
+        </Pill>
+      </span>
+    </Tip>
+  );
+}
+
+// The channel has turned channel points off: watching it earns none, so a
+// Watchlist or streak there gains nothing.
+export function ChannelPointsOffPill(): React.ReactElement {
+  const t = useT();
+  const hint = t("channelPointsOffHint");
+  return (
+    <Tip label={hint}>
+      <span role="img" aria-label={hint} data-channel-points-off="">
+        <Pill tone="warning">
+          <CircleOff size={9} aria-hidden />
+          {t("channelPointsOff")}
         </Pill>
       </span>
     </Tip>

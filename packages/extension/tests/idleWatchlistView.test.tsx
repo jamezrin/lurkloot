@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
+import { localDayKey, shiftDayKey } from "@lurkloot/shared/watchStreakHistory";
 import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { WATCH_STREAK_VIEW_KEY } from "@lurkloot/shared/preferences";
@@ -208,6 +209,43 @@ describe("watchlist watch-streak controls (#897)", () => {
     ).toBeNull();
     expect(
       container.querySelector('[data-watch-streak-row="beta"] [data-watchlist-streak-toggle]'),
+    ).not.toBeNull();
+  });
+
+  it("marks a channel with channel points off on both tabs, flame and all", () => {
+    const container = mountStreaks(
+      streaks({
+        rows: [{ ...row("alpha", { count: 0 }), pointsOff: true }, row("beta")],
+        // Days credited before it turned points off do not make it "bonus still earned".
+        history: { alpha: { "2026-12-10": "credited", "2026-12-11": "credited" } },
+      }),
+      "twitch",
+      undefined,
+      { streamers: [{ ...streamer("alpha"), pointsOff: true }, streamer("beta")] },
+    );
+    const pointsOff = () =>
+      [...container.querySelectorAll("[data-channel-points-off]")].map((pill) =>
+        pill.getAttribute("aria-label"),
+      );
+    expect(pointsOff()).toEqual(["channelPointsOffHint"]);
+    expect(container.textContent).toContain("channelPointsOff");
+    // It still earns nothing, but the channel stays the user's to keep.
+    expect(flames(container)).toEqual(["false", "false"]);
+
+    showStreaks(container);
+    expect(pointsOff()).toEqual(["channelPointsOffHint"]);
+    expect(
+      container.querySelector('[data-watch-streak-row="alpha"] [data-channel-points-off]'),
+    ).not.toBeNull();
+    expect(container.querySelector("[data-watch-streaks-off]")).toBeNull();
+    // Nothing is kept there, so the row says so instead of a status.
+    const alpha = container.querySelector('[data-watch-streak-row="alpha"]')!;
+    expect(alpha.querySelector("[data-watch-streaks-not-possible]")?.textContent).toBe(
+      "watchStreaksNotPossible",
+    );
+    expect(alpha.querySelector("[data-watch-streak-status]")).toBeNull();
+    expect(
+      container.querySelector('[data-watch-streak-row="beta"] [data-watch-streak-status]'),
     ).not.toBeNull();
   });
 
@@ -463,6 +501,32 @@ describe("watchlist watch-streak controls (#897)", () => {
     });
   });
 
+  it("says a channel has streaks off when the tracker credits days Twitch never counts", () => {
+    const daysAgo = (days: number) => shiftDayKey(localDayKey(Date.now()), -days);
+    const container = mountStreaks(
+      streaks({
+        rows: [
+          row("alpha", { count: 0, status: "counted" }),
+          row("beta", { count: 0, status: "offline" }),
+        ],
+        // Recent days: an old credit does not tell.
+        history: {
+          alpha: { [daysAgo(2)]: "credited", [daysAgo(1)]: "credited" },
+          beta: { [daysAgo(1)]: "credited" },
+        },
+      }),
+    );
+    showStreaks(container);
+    const subtitle = (login: string) =>
+      container.querySelector(`[data-watch-streak-row="${login}"]`)!;
+    expect(subtitle("alpha").querySelector("[data-watch-streaks-off]")?.textContent).toBe(
+      "watchStreaksOff",
+    );
+    // One credited day is not enough to tell.
+    expect(subtitle("beta").querySelector("[data-watch-streaks-off]")).toBeNull();
+    expect(subtitle("beta").textContent).toContain("watchStreakNew");
+  });
+
   it("shows and changes the default on the Streaks tab", () => {
     const given = streaks({ rows: [] }, { watchStreakDefault: "watchlist" });
     const container = mountStreaks(given);
@@ -709,6 +773,28 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
     });
   });
 
+  it("says a channel has channel points off whatever the age of the answer", () => {
+    const pointsPoll: WatchlistStatusPoll = {
+      ...poll,
+      channels: {
+        ...poll.channels,
+        dano: { ...poll.channels.dano!, pointsEnabled: false },
+        quiet: { ...poll.channels.quiet!, pointsEnabled: true },
+      },
+    };
+    const later = POLL_NOW + 60 * 60_000;
+    expect(streamerItemFromFallback("Dano", idle, t, pointsPoll, later)).toMatchObject({
+      live: false,
+      pointsOff: true,
+    });
+    expect(streamerItemFromFallback("quiet", idle, t, pointsPoll, POLL_NOW)).not.toHaveProperty(
+      "pointsOff",
+    );
+    expect(streamerItemFromFallback("unknown", idle, t, pointsPoll, POLL_NOW)).not.toHaveProperty(
+      "pointsOff",
+    );
+  });
+
   it("shows no badge for an offline channel or one the platform did not answer for", () => {
     for (const name of ["quiet", "unknown", "never-read"]) {
       expect(streamerItemFromFallback(name, idle, t, poll, POLL_NOW)).toMatchObject({
@@ -821,6 +907,19 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
         undefined,
       ]);
       expect(withWatchlistPictures([row("dano")], undefined)).toEqual([row("dano")]);
+      const pointless = {
+        ...pictured,
+        channels: {
+          ...pictured.channels,
+          quiet: { ...poll.channels.quiet!, pointsEnabled: false },
+        },
+      };
+      const quiet = row("quiet", "https://files.example/streak.webp");
+      expect(withWatchlistPictures([quiet], pointless, ["Quiet"])).toEqual([
+        { ...quiet, pointsOff: true },
+      ]);
+      // Removed from the Watchlist: its stored answer no longer marks it.
+      expect(withWatchlistPictures([quiet], pointless, ["dano"])).toEqual([quiet]);
       expect(withWatchlistPictures(undefined, pictured)).toBeUndefined();
     });
   });

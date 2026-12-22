@@ -287,6 +287,13 @@ export interface PlatformAdapter {
     logins: readonly string[],
     options?: AdapterOperationOptions,
   ): Promise<Record<string, WatchlistChannelStatus>>;
+  // Reads whether each of these channels (lowercase logins) has channel points
+  // turned on, for the Watchlist's rows only. A channel the platform did not
+  // answer for is left out. Rejects only when nothing could be read.
+  fetchChannelPointsEnabled?(
+    logins: readonly string[],
+    options?: AdapterOperationOptions,
+  ): Promise<Record<string, boolean>>;
   // Present when the platform keeps watch streaks Lurkloot can read.
   readonly watchStreaks?: WatchStreakSource;
   // Live search of the platform's categories/games, powering the "Farm only these
