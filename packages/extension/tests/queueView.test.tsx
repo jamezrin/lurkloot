@@ -15,8 +15,9 @@ import type {
 import { defaultRewardFilter } from "@lurkloot/shared/rewardFilter";
 import { mergeSettings } from "@lurkloot/shared/settings";
 import { rankCampaigns } from "@lurkloot/shared/ranking";
-import { I18nContext } from "../../ui/src/context";
-import { QueuePanel } from "../../ui/src/queue";
+import { COLLAPSED_SETTINGS_SECTIONS_KEY } from "@lurkloot/shared/preferences";
+import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
+import { NOT_IN_QUEUE_FOLD_ID, QueuePanel } from "../../ui/src/queue";
 import { CompletedPanel } from "../../ui/src/completed";
 import {
   campaignViewFromCampaign,
@@ -267,6 +268,88 @@ describe("queue view", () => {
     expand(container, "upcoming");
     expect(rows(container, "upcoming")).toEqual(["later"]);
     expect(rows(container, "strategy")).toEqual(["now"]);
+  });
+
+  describe("Not in the queue fold", () => {
+    const settings = mergeSettings({
+      platform: { twitch: { excludedCampaignIds: ["hidden"] } },
+    } as never);
+    const outside = () =>
+      views(
+        [campaign("now"), campaign("hidden"), campaign("later", { status: "upcoming" })],
+        settings,
+      );
+    const fold = (container: Element) =>
+      container.querySelector<HTMLButtonElement>("[data-queue-fold]")!;
+
+    function withStore(stored: Record<string, boolean>) {
+      const adapter = {
+        getStorage: vi.fn(async () => ({ [COLLAPSED_SETTINGS_SECTIONS_KEY]: stored })),
+        patchStorage: vi.fn(async () => undefined),
+      };
+      const wrap = (node: React.ReactElement) => (
+        <PopupRuntimeContext.Provider value={{ adapter: adapter as never, preview: false }}>
+          {node}
+        </PopupRuntimeContext.Provider>
+      );
+      return { adapter, wrap };
+    }
+
+    it("folds the groups outside the queue under their divider, which counts them", () => {
+      const { container } = queue(outside(), settings);
+
+      expect(fold(container).getAttribute("aria-expanded")).toBe("true");
+      expect(fold(container).textContent).toContain("2");
+      expect(groups(container)).toEqual(expect.arrayContaining(["skipped", "upcoming"]));
+
+      act(() => fold(container).click());
+      expect(fold(container).getAttribute("aria-expanded")).toBe("false");
+      expect(groups(container)).not.toContain("skipped");
+      expect(groups(container)).not.toContain("upcoming");
+      expect(rows(container, "strategy")).toEqual(["now"]);
+
+      act(() => fold(container).click());
+      expect(groups(container)).toEqual(expect.arrayContaining(["skipped", "upcoming"]));
+    });
+
+    it("has no fold when every campaign is in the queue", () => {
+      const { container } = queue(views([campaign("now")], mergeSettings(undefined)), settings);
+      expect(container.querySelector("[data-queue-fold]")).toBeNull();
+    });
+
+    it("keeps the fold the way the user left it", async () => {
+      const { adapter, wrap } = withStore({ [NOT_IN_QUEUE_FOLD_ID]: true });
+      const { container } = mount(wrap(queuePanel(outside(), settings)));
+      await act(async () => undefined);
+
+      expect(adapter.getStorage).toHaveBeenCalledWith(COLLAPSED_SETTINGS_SECTIONS_KEY);
+      expect(fold(container).getAttribute("aria-expanded")).toBe("false");
+      expect(groups(container)).not.toContain("skipped");
+
+      act(() => fold(container).click());
+      expect(adapter.patchStorage).toHaveBeenCalledWith(COLLAPSED_SETTINGS_SECTIONS_KEY, {
+        [NOT_IN_QUEUE_FOLD_ID]: false,
+      });
+      expect(groups(container)).toContain("skipped");
+    });
+
+    it("unfolds for a link to a campaign inside it, without changing what is stored", async () => {
+      const { adapter, wrap } = withStore({ [NOT_IN_QUEUE_FOLD_ID]: true });
+      const { container } = mount(wrap(queuePanel(outside(), settings)));
+      await act(async () => undefined);
+      expect(groups(container)).not.toContain("skipped");
+
+      act(() => {
+        root!.render(
+          <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+            {wrap(queuePanel(outside(), settings, { focus: { id: "hidden", seq: 1 } }))}
+          </I18nContext.Provider>,
+        );
+      });
+      expect(fold(container).getAttribute("aria-expanded")).toBe("true");
+      expect(rows(container, "skipped")).toEqual(["hidden"]);
+      expect(adapter.patchStorage).not.toHaveBeenCalled();
+    });
   });
 
   it("skips a campaign with no reward the filter allows, with a fix that farms every reward", () => {

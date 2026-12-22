@@ -63,7 +63,7 @@ function mount(
   vi.stubGlobal("cancelAnimationFrame", () => undefined);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const openLink = vi.fn();
-  const adapter = { openLink } as unknown as PopupAdapter;
+  const adapter = { openLink, getStorage: async () => ({}) } as unknown as PopupAdapter;
   const campaign = campaignViewFromCampaign(source, idleSession, false, viewOptions);
   const container = document.getElementById("app")!;
 
@@ -199,7 +199,7 @@ function renderDropsPanel(
   focus?: { id: string; seq: number },
   pinnedCount = 0,
 ) {
-  const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+  const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
   root!.render(
     <I18nContext.Provider
       value={{ t: (key) => ({ search: "Search" })[key] ?? key, dir: "ltr", locale: "en" }}
@@ -250,7 +250,7 @@ function mountCampaignList(
     value: () => undefined,
   });
   const container = document.getElementById("app")!;
-  const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+  const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
   function render(
     campaigns: ReturnType<typeof campaignViewFromCampaign>[],
     focus?: { id: string; seq: number },
@@ -311,7 +311,7 @@ function renderCompletedPanel(
   campaigns: ReturnType<typeof campaignViewFromCampaign>[],
   focus?: { id: string; seq: number },
 ) {
-  const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+  const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
   root!.render(
     <I18nContext.Provider
       value={{
@@ -612,7 +612,7 @@ describe("campaign rank input", () => {
       value: () => undefined,
     });
     const onPinChange = vi.fn();
-    const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+    const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First campaign" },
@@ -697,7 +697,7 @@ describe("campaign rank input", () => {
       value: () => undefined,
     });
     const onPinChange = vi.fn();
-    const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+    const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
     const campaigns = [
       campaignViewFromCampaign(
         { ...sourceCampaign(), id: "first", name: "First campaign" },
@@ -855,7 +855,7 @@ describe("initial drops expansion", () => {
     });
     vi.stubGlobal("cancelAnimationFrame", () => undefined);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+    const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
     const container = document.getElementById("app")!;
 
     function render(session: WatchSession) {
@@ -919,7 +919,7 @@ describe("initial drops expansion", () => {
     });
     vi.stubGlobal("cancelAnimationFrame", () => undefined);
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const adapter = { openLink: vi.fn() } as unknown as PopupAdapter;
+    const adapter = { openLink: vi.fn(), getStorage: async () => ({}) } as unknown as PopupAdapter;
     const container = document.getElementById("app")!;
 
     act(() => {

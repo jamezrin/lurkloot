@@ -3206,6 +3206,9 @@ The combined page fills the window, which does not scroll: the platform panel dr
 required, skipped, upcoming) stay in view at the foot of the Queue card: `QueuePanel` portals them
 into the `NotInQueueSlotContext` element the page provides, which takes no room when empty and
 scrolls on its own past 45% of the card; without a slot they follow the queue, as in the popup.
+Their "Not in the queue" divider folds them away. The choice is stored as `queue.notInQueue` in the
+`collapsedSections` preference beside Settings' sections. A focus request for a campaign inside
+opens the fold for the visit only, without storing anything.
 Stacked, a Games or Completed card is only as tall as its content, and the two share the height
 when both overflow. `changeView` maps a request for either view to the Queue and focuses its card,
 counting requests so asking again while on the page focuses it again. Each card body is its own
