@@ -1565,6 +1565,7 @@ const REJECTION_KEYS: Record<Rejection["code"], string> = {
   category_filtered: "campaignRejectionCategoryFiltered",
   category_blocked: "campaignRejectionCategoryBlocked",
   not_pinned: "campaignRejectionNotPinned",
+  not_picked: "campaignRejectionNotPicked",
   reward_type_filtered: "campaignRejectionRewardKind",
   reward_types_obtained: "campaignRejectionRewardTypesObtained",
   no_rewards: "campaignRejectionNoRewards",

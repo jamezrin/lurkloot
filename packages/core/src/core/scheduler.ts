@@ -1529,6 +1529,7 @@ const CAMPAIGN_REJECTION_LABELS: Record<CampaignFarmingRejectionCode, string> = 
   category_filtered: "category filtered",
   category_blocked: "game blocked",
   not_pinned: "not pinned",
+  not_picked: "not picked",
   reward_type_filtered: "no reward of the types being farmed",
   reward_types_obtained: "rewards of the types being farmed already earned",
   no_rewards: "no rewards",

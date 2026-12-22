@@ -1,3 +1,4 @@
+import { awaitsPick } from "./campaignPicks";
 import { campaignPassesCategoryFilter, isCampaignCategoryBlocked } from "./categories";
 import type {
   DropCampaign,
@@ -34,6 +35,7 @@ export type CampaignFarmingRejectionCode =
   | "category_filtered"
   | "category_blocked"
   | "not_pinned"
+  | "not_picked"
   | "reward_type_filtered"
   | "reward_types_obtained"
   | "no_rewards"
@@ -196,6 +198,11 @@ export function evaluateCampaignFarming(
   // misses first (#731).
   if (awaitsPin(campaign, settings)) return rejected("not_pinned");
 
+  // Judged last, so "not picked" names exactly the campaigns a pick would start
+  // farming, and any other blocker is reported as itself.
+  const farmable: CampaignFarmingEvaluation = awaitsPick(campaign.id, platformSettings)
+    ? rejected("not_picked")
+    : { farmable: true };
   const blockers: Rejection[] = [];
   for (const reward of unclaimed) {
     if (reward.preconditionsMet === false) {
@@ -212,7 +219,7 @@ export function evaluateCampaignFarming(
       blockers.push(rewardRejected("reward_window_ended", reward));
       continue;
     }
-    if (canClaimReward(reward, now)) return { farmable: true };
+    if (canClaimReward(reward, now)) return farmable;
     if (isWatchReward(reward) && isRewardAvailableToEarn(reward, now)) {
       const feasibility = rewardFeasibility(
         campaign,
@@ -221,7 +228,7 @@ export function evaluateCampaignFarming(
         settings.deadlineSafetyMarginMinutes,
         now,
       );
-      if (feasibility.kind !== "insufficient_time") return { farmable: true };
+      if (feasibility.kind !== "insufficient_time") return farmable;
       blockers.push({
         ...rewardRejected("insufficient_time", reward),
         deadline: feasibility.deadline,
@@ -301,6 +308,10 @@ function withBlockerLifted(
     case "not_pinned":
       return withPlatform({
         campaignPins: [...settings.platform[campaign.platform].campaignPins, campaign.id],
+      });
+    case "not_picked":
+      return withPlatform({
+        pickedCampaignIds: [...settings.platform[campaign.platform].pickedCampaignIds, campaign.id],
       });
     case "reward_type_filtered":
     case "reward_types_obtained":

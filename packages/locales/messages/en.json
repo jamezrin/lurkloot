@@ -995,6 +995,9 @@
   "campaignRejectionNotPinned": {
     "message": "Its Queue group farms no reward types. Pin it to farm it."
   },
+  "campaignRejectionNotPicked": {
+    "message": "You have not picked this campaign."
+  },
   "campaignRejectionGroupOff": {
     "message": "Its Queue group farms no reward types."
   },
