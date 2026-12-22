@@ -2429,6 +2429,12 @@
   "blockedChannelHint": {
     "message": "आपके ब्लॉक किए गए चैनलों पर, इसलिए Lurkloot इसे कभी नहीं देखता।"
   },
+  "channelPointsOff": {
+    "message": "चैनल पॉइंट बंद"
+  },
+  "channelPointsOffHint": {
+    "message": "इस चैनल ने चैनल पॉइंट बंद कर दिए हैं, इसलिए इसे देखने पर कोई पॉइंट नहीं मिलता। जब यह लाइव होता है, तब भी Lurkloot इसे वॉचलिस्ट से देखता है।"
+  },
   "watchlistStreakToggle": {
     "message": "$1 पर वॉच स्ट्रीक चालू रखें"
   },
@@ -2461,6 +2467,15 @@
   },
   "watchStreakNew": {
     "message": "अभी कोई स्ट्रीक नहीं"
+  },
+  "watchStreaksNotPossible": {
+    "message": "इस चैनल पर स्ट्रीक संभव नहीं है।"
+  },
+  "watchStreaksOff": {
+    "message": "चैनल पर स्ट्रीक बंद · बोनस फिर भी मिलता है।"
+  },
+  "watchStreaksOffHint": {
+    "message": "इस चैनल ने वॉच स्ट्रीक बंद कर रखी हैं, इसलिए Twitch इसके लिए कोई स्ट्रीक गिनती नहीं रखता। फिर भी देखने पर वॉच स्ट्रीक का चैनल पॉइंट बोनस मिलता है, जो वॉच स्ट्रीक ट्रैकर में दिखता है।"
   },
   "watchStreaksUnavailable": {
     "message": "Twitch की स्ट्रीक सूची अभी नहीं पढ़ी जा सकती, इसलिए स्ट्रीक रुकी हुई हैं।"

@@ -2429,6 +2429,12 @@
   "blockedChannelHint": {
     "message": "Ada di saluran yang diblokir Anda, sehingga Lurkloot tidak pernah menontonnya."
   },
+  "channelPointsOff": {
+    "message": "Poin nonaktif"
+  },
+  "channelPointsOffHint": {
+    "message": "Kanal ini mematikan poin saluran, jadi menontonnya tidak menghasilkan poin. Lurkloot tetap memantaunya dari daftar pantau saat sedang live."
+  },
   "watchlistStreakToggle": {
     "message": "Pertahankan streak tonton di $1"
   },
@@ -2461,6 +2467,15 @@
   },
   "watchStreakNew": {
     "message": "Belum ada streak"
+  },
+  "watchStreaksNotPossible": {
+    "message": "Streak tonton tidak mungkin di channel ini."
+  },
+  "watchStreaksOff": {
+    "message": "Channel mematikan streak · bonus tetap didapat."
+  },
+  "watchStreaksOffHint": {
+    "message": "Channel ini telah mematikan streak tonton, sehingga Twitch tidak menyimpan hitungan streak untuknya. Menonton tetap memberi bonus poin channel dari streak tonton, yang ditampilkan di Pelacak rangkaian tonton."
   },
   "watchStreaksUnavailable": {
     "message": "Daftar streak Twitch tidak bisa dibaca sekarang, jadi streak dijeda."

@@ -1,4 +1,5 @@
 import type { PreferenceStore } from "@lurkloot/shared/preferences";
+import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import type {
   AccountKeys,
   CliCredentialBlob,
@@ -79,6 +80,13 @@ export type StreamerItem = {
   viewers?: number;
   // The channel's profile picture; the row shows its initials without one.
   imageUrl?: string;
+  // The channel has turned channel points off, so watching it earns none.
+  pointsOff?: boolean;
+};
+// A Streaks row as the popup shows it: what the Watchlist read adds to it.
+export type WatchStreakRowView = WatchStreakRow & {
+  // The channel has turned channel points off.
+  pointsOff?: boolean;
 };
 export type FarmingChannelView = {
   name: string;

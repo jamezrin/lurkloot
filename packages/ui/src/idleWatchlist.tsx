@@ -31,6 +31,7 @@ import { WatchSourcePlace } from "./watchSourcePriority";
 import { useWatchStreakView } from "./watchStreakView";
 import {
   BlockedChannelPill,
+  ChannelPointsOffPill,
   type IdleWatchlistStreaks,
   WatchStreakDefaultField,
   WatchStreakToggle,
@@ -392,7 +393,14 @@ function SortableIdleWatchlist({
         dragHandle={<DragHandle handleRef={handleRef} label={t("reorderItem", streamer.name)} />}
         trailing={
           <span className="flex shrink-0 items-center gap-1.5">
-            {blocked ? <BlockedChannelPill /> : status}
+            {blocked ? (
+              <BlockedChannelPill />
+            ) : (
+              <>
+                {streamer.pointsOff ? <ChannelPointsOffPill /> : null}
+                {status}
+              </>
+            )}
             {streak && !blocked ? (
               <WatchStreakToggle
                 name={streamer.name}

@@ -973,6 +973,12 @@ export interface WatchlistChannelStatusEntry {
   // not go stale: it stays while the channel is in the Watchlist, and a newer
   // answer replaces it.
   imageUrl?: string;
+  // Whether the channel has channel points turned on, from its own lookup.
+  // Unset until one has answered. Like the picture it does not go stale: it
+  // stays until a newer answer says otherwise.
+  pointsEnabled?: boolean;
+  // When channel points were last asked about, answered or not.
+  pointsCheckedAt?: string;
 }
 
 // One of the account's watch streaks, as the platform itself reports it (#1272).
