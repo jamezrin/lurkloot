@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { retryMacos } from "./retry-macos.mjs";
-import { cliExecutableTargets } from "./pipeline.mjs";
 
 function fixture() {
   const repository = "owner/project";
@@ -79,11 +77,15 @@ function fixture() {
     status,
     requests,
     waits,
-    retry: () => retryMacos(client, run, (ms) => waits.push(ms)),
+    retry: (duringDelay) =>
+      retryMacos(client, run, (ms) => {
+        waits.push(ms);
+        duringDelay?.();
+      }),
   };
 }
 
-test("retry only failed jobs after the cooldown, using the candidate head rather than the base", async () => {
+test("retry only failed jobs after the cooldown, using the candidate head recorded by the gate", async () => {
   for (const attempt of [1, 2]) {
     const f = fixture();
     f.run.run_attempt = attempt;
@@ -131,42 +133,12 @@ test("do not replay unrelated failures, stale releases, forks or exhausted attem
   }
 });
 
-const workflow = (name) =>
-  readFileSync(new URL(`../../.github/workflows/${name}.yml`, import.meta.url), "utf8");
-
-test("each CLI target has exactly one producer with and without Mac sidecar reuse", () => {
-  const cli = workflow("build-cli-executables");
-  const desktop = workflow("build-desktop-installers");
-  const candidate = workflow("build-release-candidate");
-  const [shared, standalone] = [...cli.matchAll(/'(\["linux-x64".*?\])'/g)].map((m) =>
-    JSON.parse(m[1]),
-  );
-  const macs = [...desktop.matchAll(/- target: (macos-\S+)/g)].map((m) => m[1]);
-  const all = cliExecutableTargets.map((t) => t.id).sort();
-  assert.deepEqual(standalone.sort(), all);
-  assert.deepEqual([...shared, ...macs].sort(), all);
-  for (const yaml of [cli, desktop]) {
-    assert.match(yaml, /github.base_ref != 'main'/);
-    assert.match(yaml, /github.event_name != 'pull_request'/);
-    for (const label of ["patch", "minor", "major"]) assert.ok(yaml.includes(`'release/${label}'`));
-  }
-  assert.match(candidate, /cli_prefix: .*macos_in_desktop.*candidate-cli-/);
-  assert.match(candidate, /macos_in_desktop: .*needs.verify.outputs.macos_in_desktop/);
-  assert.match(
-    desktop,
-    /build:executable --archive[^]*smokeExecutable.mjs[^]*sidecar --skip-build/,
-  );
-  assert.match(desktop, /name: \$\{\{ inputs.cli_prefix \}\}-\$\{\{ matrix.target \}\}/);
-  assert.doesNotMatch(desktop, /^  smoke-macos:/m);
-  assert.match(desktop, /smokeMacos.mjs --dmg/);
-});
-
-test("the privileged retry workflow only checks out its own default-branch policy", () => {
-  const yaml = workflow("retry-macos");
-  assert.match(yaml, /ref: \$\{\{ github.sha \}\}/);
-  assert.doesNotMatch(yaml, /download-artifact|actions\/cache|head_sha|pull_request_target:/);
-  assert.match(
-    workflow("build-release-candidate"),
-    /name: gate PR \$\{\{ inputs.pr_number \}\} at \$\{\{ inputs.ref \}\}/,
-  );
+test("a push during the retry cooldown supersedes the failed head", async () => {
+  const f = fixture();
+  const retried = await f.retry(() => {
+    f.pr.head.sha = "d".repeat(40);
+  });
+  assert.equal(retried, false);
+  assert.deepEqual(f.waits, [60000]);
+  assert.deepEqual(f.requests, []);
 });

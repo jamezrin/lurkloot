@@ -44,12 +44,17 @@ on:
 permissions:
   contents: read
 
+# Only direct PR builds supersede one another. The release controller owns candidate cancellation.
+concurrency:
+  group: build-cli-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     # The labelled promotion builds these targets with the actual candidate version.
     # Reusable calls inherit the caller's event, so never skip an explicit ref.
     if: >-
-      inputs.ref != '' || github.event_name != 'pull_request' ||
+      inputs.ref != '' || github.event_name != 'pull_request' || github.event.action != 'synchronize' ||
       github.base_ref != 'main' || github.event.pull_request.head.repo.full_name != github.repository ||
       !(contains(github.event.pull_request.labels.*.name, 'release/major') ||
         contains(github.event.pull_request.labels.*.name, 'release/minor') ||

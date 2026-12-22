@@ -46,7 +46,7 @@ jobs:
     # The labelled promotion builds these targets with the actual candidate version.
     # Reusable calls inherit the caller's event, so never skip an explicit ref.
     if: >-
-      inputs.ref != '' || github.event_name != 'pull_request' ||
+      inputs.ref != '' || github.event_name != 'pull_request' || github.event.action != 'synchronize' ||
       github.base_ref != 'main' || github.event.pull_request.head.repo.full_name != github.repository ||
       !(contains(github.event.pull_request.labels.*.name, 'release/major') ||
         contains(github.event.pull_request.labels.*.name, 'release/minor') ||
@@ -222,14 +222,22 @@ jobs:
           # A re-run of a failed leg reuses the names the other legs already uploaded.
           overwrite: true
 
-      # Drive the installed DMG on the Mac that built it. Keep GUI tests out of publication.
+      # Run after both uploads. A candidate's GUI session is advisory, while direct
+      # builds still fail on smoke errors. Some older hotfix trees predate the driver.
       - name: Install and drive the app
         id: smoke
-        if: runner.os == 'macOS' && inputs.artifact_prefix == '' && steps.support.outputs.available == 'true'
-        timeout-minutes: 20
+        if: >-
+          runner.os == 'macOS' && steps.support.outputs.available == 'true' &&
+          (inputs.version == '' || hashFiles('packages/desktop/scripts/smokeMacos.mjs') != '')
+        continue-on-error: ${{ inputs.version != '' }}
+        timeout-minutes: ${{ inputs.version != '' && 4 || 20 }}
         run: node packages/desktop/scripts/smokeMacos.mjs --dmg desktop-assets/*.dmg --out smoke
+      - name: Report a candidate smoke failure
+        if: ${{ !cancelled() && inputs.version != '' && steps.smoke.outcome == 'failure' }}
+        run: echo "::warning::macOS desktop smoke test failed. Review the desktop-smoke logs before release."
       - uses: actions/upload-artifact@v7
         if: always() && (steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure')
+        continue-on-error: ${{ inputs.version != '' }}
         with:
           name: desktop-smoke-${{ matrix.target }}
           path: smoke

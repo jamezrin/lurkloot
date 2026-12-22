@@ -61,8 +61,8 @@ export async function retryMacos(client, run, wait = delay) {
     missing++;
   }
   if (!missing || (candidate && !gate)) return false;
-  // pull_request_target runs against the base SHA. The gate records the actual
-  // candidate PR and SHA, including the generated PR after the source merges.
+  // A release cut runs on the merged source PR but builds the generated PR.
+  // Read the candidate identity from its gate in both cases.
   const number = candidate ? Number(gate[1]) : run.pull_requests?.[0]?.number;
   const sha = candidate ? gate[2] : run.head_sha;
   if (!number) return false;

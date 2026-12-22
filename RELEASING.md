@@ -223,14 +223,21 @@ gh secret set AMO_JWT_SECRET --env production
 
 On pushes to same-repository PRs into `main` already carrying a release label, the candidate
 replaces the duplicate CLI and installer matrices. Applying the label does not cancel jobs already
-started. Rust tests still run separately. Ordinary feature PRs keep their native builds.
+started. Opening or reopening a PR still runs the native matrices when their paths match.
+Rust tests run separately.
+
+New pushes cancel superseded CLI builds and previews for the same PR, including preview
+retries. Unrelated label changes leave previews alone. Release cuts and their generated
+candidates stay serialized in the `prepare-release` group.
 
 `retry-macos.yml` uses the default branch's policy and an Actions write token to request failed-job
-reruns after one minute and then two minutes. It only retries unassigned `macos-latest` jobs with
+reruns. It waits one minute after the first attempt and two minutes if GitHub delivers another
+completion event for the second attempt. It only retries unassigned `macos-latest` jobs with
 GitHub's hosted-runner acquisition error. Any other failure except the dependent candidate gate
 stops retries. It checks the open PR head again after the delay. A candidate also needs a release
 label and a failed status pointing to that run. Forks, manual builds and production releases are
-excluded. If capacity is still unavailable after three attempts, retry failed jobs manually.
+excluded. The policy allows at most two retries. If no further retry starts, check runner
+availability before manually rerunning failed jobs.
 
 ### Standalone CLI executables
 
@@ -356,10 +363,11 @@ The installers are **unsigned**. macOS builds are ad-hoc signed (`signingIdentit
 allow the first launch under System Settings → Privacy & Security, and Windows SmartScreen asks once
 too. The user guide's "Install the desktop app" page walks through both.
 
-The macOS app is in beta. On ordinary desktop PRs and manual runs, each Mac installs the
-`.dmg` it just built and drives the app with
-`packages/desktop/scripts/smokeMacos.mjs` (start, close and reopen the window, launch at startup,
-quit). A candidate build skips that step, so a runner's desktop session can never hold up a release.
+The macOS app is in beta. After uploading the installers, each Mac installs its own `.dmg` and
+runs `packages/desktop/scripts/smokeMacos.mjs` (start, close and reopen the window, launch at
+startup, quit). On direct PR and manual builds this test is required and has a 20-minute limit.
+Candidates allow four minutes and warn on failure. Review the `desktop-smoke-<target>` logs
+before release. Older candidate trees without the smoke script skip this step.
 
 The names come from `desktopInstallerTargets` in `scripts/release/pipeline.mjs`. `publish` adds them
 under the same trusted-asset rule as the CLI archives, `attest` attests them, and `assert-assets`
