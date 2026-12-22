@@ -8,7 +8,6 @@ import type {
   Platform,
   PriorityMode,
   RewardFilter,
-  RewardKind,
   UnlinkedCampaignMode,
 } from "@lurkloot/shared/models";
 import { defaultRewardFilter, isRewardFilterNarrowed } from "@lurkloot/shared/rewardFilter";
@@ -23,7 +22,7 @@ import {
   initialExpandedIds,
 } from "./drops";
 import { fallbackGame } from "./viewModels";
-import type { CampaignRankTier } from "./viewModels";
+import type { CampaignRankTier, RankRule } from "./viewModels";
 import type { CampaignView, GameItem } from "./types";
 import {
   EmptyPanel,
@@ -38,17 +37,20 @@ import { Dropdown } from "./dropdown";
 import { budgetTaker, useMountBudget } from "./mountBudget";
 import { RewardFilterMenu } from "./rewardFilterMenu";
 
-// The Rewards to farm grid's row names, for the reward type order's reason.
-const KIND_LABEL_KEYS: Record<RewardKind, string> = {
-  badge: "rewardKindBadge",
-  emote: "rewardKindEmote",
-  item: "rewardKindItem",
-};
-
 // Each strategy's reason line on a campaign card ranked by it.
 const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
   ending_soonest: "rankReasonEnding",
   lowest_availability: "rankReasonAvailability",
+};
+
+// The reason line for each rule that places a campaign in tiers 3 and 4
+// (rankRules).
+const RANK_RULE_REASON: Record<Exclude<RankRule, "pinned" | "favourite">, string> = {
+  ending_before_daily: "rankReasonEndingBeforeDaily",
+  repeat_window: "rankReasonRepeatWindow",
+  reward_type: "rankReasonRewardType",
+  availability: "rankReasonAvailability",
+  ending: "rankReasonEnding",
 };
 
 const TIER_LABEL_KEYS: Record<CampaignRankTier, string> = {
@@ -336,13 +338,17 @@ export function QueuePanel({
         String(campaign.favouriteIndex + 1),
       ]);
     }
-    // Reward type order (#1189) comes before the strategy, so it leads.
+    // The ranking says which rule placed it (rankRules). Which kind it is
+    // shows in the card's own Reward types fact, marked there, so the reason
+    // line stays short.
+    const rule = campaign.rankRule;
     const reasons = [
       campaign.rankTier === "unlinked" ? t("rankReasonUnlinked") : undefined,
-      campaign.rewardOrderKind
-        ? t("rankReasonRewardOrder", t(KIND_LABEL_KEYS[campaign.rewardOrderKind]))
-        : undefined,
-      t(STRATEGY_RANK_REASON[strategy]),
+      t(
+        rule && rule !== "pinned" && rule !== "favourite"
+          ? RANK_RULE_REASON[rule]
+          : STRATEGY_RANK_REASON[strategy],
+      ),
     ];
     return reasons.filter(Boolean).join(" · ");
   }

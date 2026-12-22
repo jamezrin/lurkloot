@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Émotes"
   },
+  "rewardKindItemOne": {
+    "message": "Objet en jeu"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Badge"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Émote"
+  },
   "rewardKindOrderTitle": {
     "message": "Trier par type de récompense"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Choisissez d’inclure, d’ignorer ou de farmer en dernier les campagnes qui nécessitent de lier votre compte de jeu. Les exigences de la plateforme peuvent toujours imposer la liaison avant de réclamer une récompense."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Placer les campagnes sur le point de se terminer avant les récompenses quotidiennes"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Une récompense obtenue une fois par jour passe en premier tant que la fenêtre du jour est ouverte. Avec cette option activée, une campagne sur le point de se terminer passe devant elle lorsque attendre ne laisserait pas assez de temps pour terminer l'une de ses récompenses."
   },
   "unlinkedModeInclude": {
     "message": "Inclure"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "Pourquoi ce rang"
   },
+  "campaignFactRewardType": {
+    "message": "Type de récompense"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Types de récompenses"
+  },
   "campaignMoreChannels": {
     "message": "+$1 de plus"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "Moins de chaînes que celles du dessous"
   },
-  "rankReasonRewardOrder": {
-    "message": "Type de récompense : $1"
+  "rankReasonRewardType": {
+    "message": "Type de récompense prioritaire"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "La récompense du jour peut encore être obtenue"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Attendre les récompenses quotidiennes du jour laisserait trop peu de temps"
   },
   "queueEditFavourites": {
     "message": "Modifier"

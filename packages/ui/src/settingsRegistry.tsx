@@ -913,6 +913,23 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
         </div>
       ),
     });
+    // Only Twitch has rewards earned once a day (#1118), so only Twitch can
+    // trade one against a campaign about to end.
+    if (platform === "twitch")
+      rewardEntries.push({
+        id: "twitch.rewards.endingBeforeDailyRewards",
+        scope: scopeOf("platform"),
+        titleKey: "endingBeforeDailyRewardsTitle",
+        descriptionKey: "endingBeforeDailyRewardsDescription",
+        render: () => (
+          <SettingRow
+            title={t("endingBeforeDailyRewardsTitle")}
+            description={t("endingBeforeDailyRewardsDescription")}
+            checked={settings.platform.twitch.endingBeforeDailyRewards}
+            onChange={(value) => void platformPatch("twitch", { endingBeforeDailyRewards: value })}
+          />
+        ),
+      });
 
     const groups: SettingsGroupDef[] = [
       {

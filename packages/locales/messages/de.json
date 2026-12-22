@@ -1172,6 +1172,15 @@
   "rewardKindEmote": {
     "message": "Emotes"
   },
+  "rewardKindItemOne": {
+    "message": "Ingame-Item"
+  },
+  "rewardKindBadgeOne": {
+    "message": "Abzeichen"
+  },
+  "rewardKindEmoteOne": {
+    "message": "Emote"
+  },
   "rewardKindOrderTitle": {
     "message": "Nach Belohnungstyp sortieren"
   },
@@ -1219,6 +1228,12 @@
   },
   "unlinkedCampaignsDescription": {
     "message": "Lege fest, ob Kampagnen, die eine Verknüpfung deines Spielkontos erfordern, einbezogen, ausgelassen oder zuletzt gefarmt werden. Plattformvorgaben können die Verknüpfung trotzdem verlangen, bevor eine Belohnung beansprucht werden kann."
+  },
+  "endingBeforeDailyRewardsTitle": {
+    "message": "Kampagnen, die bald enden, vor täglichen Belohnungen priorisieren"
+  },
+  "endingBeforeDailyRewardsDescription": {
+    "message": "Eine einmal täglich verdiente Belohnung hat Vorrang, solange das heutige Zeitfenster offen ist. Ist die Option aktiv, wird eine bald endende Kampagne vorgezogen, wenn das Warten zu wenig Zeit ließe, um eine ihrer Belohnungen abzuschließen."
   },
   "unlinkedModeInclude": {
     "message": "Einbeziehen"
@@ -2267,6 +2282,12 @@
   "campaignFactWhyRank": {
     "message": "Warum dieser Rang"
   },
+  "campaignFactRewardType": {
+    "message": "Belohnungstyp"
+  },
+  "campaignFactRewardTypes": {
+    "message": "Belohnungstypen"
+  },
   "campaignMoreChannels": {
     "message": "+$1 weitere"
   },
@@ -2324,8 +2345,14 @@
   "rankReasonAvailability": {
     "message": "Weniger Kanäle als die darunter"
   },
-  "rankReasonRewardOrder": {
-    "message": "Belohnungstyp: $1"
+  "rankReasonRewardType": {
+    "message": "Belohnungstyp priorisiert"
+  },
+  "rankReasonRepeatWindow": {
+    "message": "Die heutige Belohnung ist noch erreichbar"
+  },
+  "rankReasonEndingBeforeDaily": {
+    "message": "Warten auf die heutigen Tagesbelohnungen würde zu wenig Zeit lassen"
   },
   "queueEditFavourites": {
     "message": "Bearbeiten"

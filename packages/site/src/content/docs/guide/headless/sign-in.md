@@ -62,6 +62,8 @@ This brings over the Twitch and Kick sign-ins from your browser.
 5. The command says how each platform went. If one was refused, the other is still imported.
 6. Delete the file. Anyone who has it can use your accounts.
 
+A Twitch sign-in imported this way depends on a check Twitch runs on its website, and Twitch changes that check from time to time. When it fails several times in a row, the log says so and suggests the browser sign-in, and the campaign list stops updating until you [sign in with your browser](#sign-in-with-your-browser).
+
 ## Sign in to one account again
 
 When a sign-in has expired, sign in again with the same command. To make sure it goes to the right account, add `--account` with the account's id from `lurkloot auth status`:

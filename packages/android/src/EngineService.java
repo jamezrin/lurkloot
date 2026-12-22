@@ -92,7 +92,7 @@ public final class EngineService extends Service {
         Notification.Builder builder = new Notification.Builder(this, "engine")
             .setSmallIcon(R.drawable.notification).setContentTitle(status.title)
             .setContentText(status.detail).setContentIntent(open)
-            .setStyle(new Notification.BigTextStyle().bigText(status.detail))
+            .setStyle(expanded(status))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setCategory(Notification.CATEGORY_SERVICE).setOnlyAlertOnce(true)
             .setOngoing(true).setShowWhen(false);
@@ -104,9 +104,17 @@ public final class EngineService extends Service {
         return builder.addAction(button("Stop", "stop")).build();
     }
 
+    // With several accounts, expanding the notification lists each one by its
+    // platform, so it is clear which account the progress bar is for.
+    private static Notification.Style expanded(FarmingStatus status) {
+        if (status.lines.isEmpty()) return new Notification.BigTextStyle().bigText(status.detail);
+        Notification.InboxStyle inbox = new Notification.InboxStyle();
+        for (String line : status.lines) inbox.addLine(line);
+        return inbox;
+    }
+
     private void publish(FarmingStatus status) {
-        if (last != null && last.title.equals(status.title) && last.detail.equals(status.detail)
-                && last.progress == status.progress && last.action.equals(status.action)) return;
+        if (status.sameAs(last)) return;
         last = status;
         getSystemService(NotificationManager.class).notify(NOTIFICATION, notification(status));
     }
