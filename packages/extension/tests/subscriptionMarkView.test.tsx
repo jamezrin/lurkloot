@@ -116,6 +116,8 @@ function queue(campaigns: CampaignView[]): React.ReactElement {
       onUnlinkedCampaignsChange={() => undefined}
       onRefreshCampaign={() => undefined}
       onPinChange={() => undefined}
+      campaignMode="all"
+      onTogglePick={() => undefined}
       onToggleExclude={() => undefined}
       onOpenGames={() => undefined}
       onOpenSettings={() => undefined}

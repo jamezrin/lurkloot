@@ -2303,6 +2303,27 @@
   "campaignFewerChannels": {
     "message": "Show fewer"
   },
+  "campaignFarm": {
+    "message": "Farm"
+  },
+  "campaignFarmHint": {
+    "message": "Farm this campaign"
+  },
+  "campaignFarmUndo": {
+    "message": "Picked. Click to stop farming it"
+  },
+  "campaignExcludeQuick": {
+    "message": "Exclude this campaign"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Excluded. Click to undo"
+  },
+  "queueNotPicked": {
+    "message": "Not picked"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Nothing picked yet. Press Farm on a campaign below."
+  },
   "campaignExclude": {
     "message": "Exclude"
   },

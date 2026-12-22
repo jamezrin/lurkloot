@@ -398,6 +398,9 @@ export function campaignViewFromCampaign(
         ? twitchCategoryDropsUrl(campaign.slug)
         : undefined,
     excluded,
+    picked:
+      !excluded
+      && Boolean(settings?.platform[campaign.platform].pickedCampaignIds.includes(campaign.id)),
     starts:
       campaign.startsAt
       ?? campaign.rewards.find((reward) => reward.availableFrom)?.availableFrom

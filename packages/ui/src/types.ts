@@ -182,6 +182,8 @@ export type CampaignView = {
   // only: Kick has no equivalent page.
   categoryDropsUrl?: string;
   excluded: boolean;
+  // Picked and not excluded. Only means something while campaignMode is "picked".
+  picked?: boolean;
   // Which tier of the shared ranking placed this campaign, and whether the user
   // pinned it by hand. The list labels its group dividers from these.
   pinned: boolean;

@@ -18,12 +18,18 @@ import {
   Link2,
   MousePointerClick,
   Pin,
+  Plus,
   RotateCcw,
   Star,
   Trash2,
   Users,
 } from "lucide-react";
-import type { CategorySelection, RewardFilter, RewardKind } from "@lurkloot/shared/models";
+import type {
+  CampaignMode,
+  CategorySelection,
+  RewardFilter,
+  RewardKind,
+} from "@lurkloot/shared/models";
 import {
   I18nContext,
   PopupRuntimeContext,
@@ -106,6 +112,10 @@ export type CampaignCardProps = {
   onToggle(): void;
   onRefreshCampaign(id: string): void | Promise<void>;
   onToggleExclude?(id: string): void | Promise<void>;
+  // "picked" adds the Farm button. Only the queue passes these: a campaign that
+  // is over has nothing left to choose.
+  campaignMode?: CampaignMode;
+  onTogglePick?(id: string): void | Promise<void>;
   dragHandle?: React.ReactNode;
   isOverlay?: boolean;
   dimmed?: boolean;
@@ -135,6 +145,17 @@ const NO_REWARD_FILTER: RewardFilter = {
   favouriteKinds: [],
 };
 
+const ROW_TEXT_BUTTON_CLASS =
+  "shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-meta font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100";
+
+const rowToggleClass = (on: boolean): string =>
+  cn(
+    "grid h-6 w-6 shrink-0 place-items-center rounded-md transition-colors",
+    on
+      ? "bg-[var(--ink-soft)] text-[var(--ink-text)]"
+      : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200",
+  );
+
 /** One campaign. Collapsed, a row: rank, name, progress, when it ends, a pin.
  * Opened, everything about it and everything that can be done to it, so no
  * action hides behind a menu: the rewards on a sliding row, the facts that
@@ -150,6 +171,8 @@ export function CampaignCard({
   onToggle,
   onRefreshCampaign,
   onToggleExclude,
+  campaignMode = "all",
+  onTogglePick,
   dragHandle,
   isOverlay = false,
   dimmed = false,
@@ -185,9 +208,11 @@ export function CampaignCard({
   const farmingRejection = isFarming || finished ? undefined : campaign.farmingRejection;
   // A skip names the kinds of the campaign's own Queue group (#932).
   const campaignFilter = campaign.rewardFilter ?? rewardFilter;
-  const farmingRejectionMessage = farmingRejection
-    ? campaignRejectionMessage(farmingRejection, campaignFilter, t, locale)
-    : undefined;
+  // Awaiting a pick is a choice, not a problem: the group and the Farm button say it.
+  const farmingRejectionMessage =
+    farmingRejection && farmingRejection.code !== "not_picked"
+      ? campaignRejectionMessage(farmingRejection, campaignFilter, t, locale)
+      : undefined;
   // Fixing the first reason is not always enough (#677): say what comes next,
   // so a fix that leaves the campaign skipped does not look like it failed.
   const nextBlocker = farmingRejection ? campaign.laterBlockers?.[0] : undefined;
@@ -210,6 +235,9 @@ export function CampaignCard({
   const claimGuidance = campaign.rewards.find((reward) => reward.claimGuidance)?.claimGuidance;
   const category = campaign.category;
   const canExclude = Boolean(onToggleExclude) && campaign.hasWatchRewards && !finished;
+  const canPick = canExclude && campaignMode === "picked" && Boolean(onTogglePick);
+  // While every campaign is farmed, an excluded card's fix already undoes it.
+  const showQuickExclude = canExclude && (canPick || !campaign.excluded || !fix);
   const canBlock = Boolean(onToggleBlockedCategory && category) && !finished;
   const rewardsLabel = t("campaignRewardsProgress", [
     String(stats.completed),
@@ -529,10 +557,58 @@ export function CampaignCard({
                   event.stopPropagation();
                   fix.onClick();
                 }}
-                className="shrink-0 rounded-md border border-zinc-300 px-2 py-0.5 text-meta font-semibold text-zinc-800 hover:bg-[var(--ink-soft)] dark:border-zinc-700 dark:text-zinc-100"
+                title={fix.label}
+                className={cn(ROW_TEXT_BUTTON_CLASS, "max-w-28 truncate")}
               >
                 {fix.label}
               </button>
+            ) : null}
+            {canPick ? (
+              <Tip label={t(campaign.picked ? "campaignFarmUndo" : "campaignFarmHint")}>
+                <button
+                  type="button"
+                  data-campaign-farm
+                  aria-pressed={Boolean(campaign.picked)}
+                  aria-label={t("campaignFarmHint")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void onTogglePick!(campaign.id);
+                  }}
+                  className={
+                    campaign.picked || fix
+                      ? rowToggleClass(Boolean(campaign.picked))
+                      : ROW_TEXT_BUTTON_CLASS
+                  }
+                >
+                  {campaign.picked ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : fix ? (
+                    // The fix already takes the room for words.
+                    <Plus size={14} aria-hidden="true" />
+                  ) : (
+                    t("campaignFarm")
+                  )}
+                </button>
+              </Tip>
+            ) : null}
+            {showQuickExclude ? (
+              <Tip
+                label={t(campaign.excluded ? "campaignExcludeQuickUndo" : "campaignExcludeQuick")}
+              >
+                <button
+                  type="button"
+                  data-campaign-exclude-quick
+                  aria-pressed={campaign.excluded}
+                  aria-label={t("campaignExcludeQuick")}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void onToggleExclude!(campaign.id);
+                  }}
+                  className={rowToggleClass(campaign.excluded)}
+                >
+                  <Ban size={13} aria-hidden="true" />
+                </button>
+              </Tip>
             ) : null}
             {onPin ? (
               <Tip label={t(pinned ? "queueUnpin" : "queueFixPin")}>
