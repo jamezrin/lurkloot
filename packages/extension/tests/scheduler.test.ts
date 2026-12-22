@@ -834,6 +834,83 @@ describe("scheduler campaign selection", () => {
     expect(listCandidateChannels).not.toHaveBeenCalled();
   });
 
+  describe("farming only picked campaigns", () => {
+    const picked = (twitch: Partial<ExtensionSettings["platform"]["twitch"]> = {}) =>
+      settings({ autoClaim: false, platform: { twitch: { campaignMode: "picked", ...twitch } } });
+    const decide = async (campaigns: DropCampaign[], current: ExtensionSettings) => {
+      const twitch = adapter("twitch", campaigns, [channel("creator")]);
+      return {
+        decision: await chooseCampaignDecision("twitch", campaigns, current, twitch),
+        twitch,
+      };
+    };
+
+    it("stays idle and looks for no channel while nothing is picked", async () => {
+      const { decision, twitch } = await decide([campaign("new")], picked());
+      expect(decision.action).toBe("idle");
+      expect(decision.reason).toContain("No campaigns picked");
+      expect(twitch.listCandidateChannels).not.toHaveBeenCalled();
+    });
+
+    it("says the picked campaigns are used up when only unpicked ones are left", async () => {
+      const { decision } = await decide(
+        [campaign("over", { status: "expired" }), campaign("new")],
+        picked({ pickedCampaignIds: ["over"] }),
+      );
+      expect(decision.action).toBe("idle");
+      expect(decision.reason).toContain("No picked campaigns are eligible");
+    });
+
+    it("names the missing pick when only pins farm and the pin is not picked", async () => {
+      const { decision } = await decide(
+        [campaign("pin")],
+        picked({ rewardFilter: pinsOnly(), campaignPins: ["pin"] }),
+      );
+      expect(decision.reason).toContain("No campaigns picked");
+    });
+
+    it("farms the picked campaign over an unpicked one that ends sooner", async () => {
+      const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+      const { decision } = await decide(
+        [campaign("sooner", { endsAt: inHours(10) }), campaign("picked", { endsAt: inHours(90) })],
+        picked({ pickedCampaignIds: ["picked"] }),
+      );
+      expect(decision.action).toBe("watch");
+      expect(decision.campaign?.id).toBe("picked");
+    });
+
+    it("opens nothing for hours until a pick, and stops when it is withdrawn", async () => {
+      const twitch = adapter("twitch", [campaign("only")], [channel("creator")]);
+      let state: SchedulerState = {
+        authHealth: HEALTHY_AUTH,
+        sessions: {
+          twitch: { platform: "twitch", status: "idle", offlineChecks: 0 },
+          kick: { platform: "kick", status: "idle", offlineChecks: 0 },
+        },
+        campaigns: { twitch: [], kick: [] },
+      };
+      const tick = async (current: ExtensionSettings) => {
+        ({ state } = await runSchedulerTick(
+          state,
+          { ...current, tablessMode: false },
+          { twitch, kick: adapter("kick", [], []) },
+          { platforms: ["twitch"] },
+        ));
+      };
+      for (let minute = 0; minute < 180; minute += 1) await tick(picked());
+      expect(twitch.prepareWatchTab).not.toHaveBeenCalled();
+      expect(state.sessions.twitch.status).toBe("idle");
+
+      await tick(picked({ pickedCampaignIds: ["only"] }));
+      expect(state.sessions.twitch).toMatchObject({ status: "watching", campaignId: "only" });
+
+      await tick(picked());
+      expect(state.sessions.twitch.status).toBe("idle");
+      expect(state.sessions.twitch.campaignId).toBeUndefined();
+      expect(twitch.stopWatchTab).toHaveBeenCalled();
+    });
+  });
+
   it("farming only pins ignores the category list (decoupled)", async () => {
     const listCandidateChannels = vi.fn(async () => [channel("creator")]);
 

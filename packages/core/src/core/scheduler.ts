@@ -44,6 +44,7 @@ import {
   removalsOf,
   shownAccountId,
 } from "@lurkloot/shared/campaignFilters";
+import { awaitsPick } from "@lurkloot/shared/campaignPicks";
 import { isCampaignUnlinked } from "@lurkloot/shared/unlinkedCampaigns";
 import {
   applySubscriptionMarks,
@@ -641,6 +642,21 @@ function noEligibleCampaignReason(campaigns: DropCampaign[], settings: EngineSet
     )
   ) {
     return "No campaigns have rewards your reward filter allows";
+  }
+  // Only picked campaigns farm, and at least one waits for nothing but a pick.
+  // Before the pins-only reason, which a pinned campaign awaiting a pick would
+  // otherwise get.
+  if (
+    notExcluded.some((campaign) => {
+      const evaluation = evaluateCampaignFarming(campaign, settings);
+      return !evaluation.farmable && evaluation.code === "not_picked";
+    })
+  ) {
+    return notExcluded.every((campaign) =>
+      awaitsPick(campaign.id, settings.platform[campaign.platform]),
+    )
+      ? "No campaigns picked"
+      : "No picked campaigns are eligible";
   }
   // Only pins farm (#932): every campaign's platform farms pins only, and each
   // campaign either waits on a pin or is a pin that is not eligible. With pins
