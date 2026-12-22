@@ -33,6 +33,8 @@ export interface SegmentedOption<T extends string> {
   // Cut short first where the row is too narrow, such as a username. Without
   // one such option the whole group keeps its width.
   shrink?: boolean;
+  // What the option does: its tooltip, and its description for a screen reader.
+  hint?: string;
 }
 
 /** A single-choice row of pressed buttons — the queue facets, the Games mode,
@@ -78,24 +80,26 @@ export function Segmented<T extends string>({
       )}
     >
       {options.map((option) => (
-        <BaseToggle
-          key={option.value}
-          value={option.value}
-          {...(itemAttribute ? { [itemAttribute]: option.value } : {})}
-          className={cn(
-            "px-2.5 py-0.5 text-meta",
-            // The huge factor leaves the others whole until this one is at its
-            // minimum: a smaller one takes a fraction of a pixel, and an ellipsis.
-            shrinks && (option.shrink ? "min-w-12 shrink-[99999]" : "min-w-23"),
-            shrinks && "truncate",
-            SEGMENT_OPTION_CLASS,
-          )}
-        >
-          {option.label}
-          {option.count !== undefined ? (
-            <span className="ms-1 font-mono text-micro tabular opacity-70">{option.count}</span>
-          ) : null}
-        </BaseToggle>
+        <Tip key={option.value} label={option.hint}>
+          <BaseToggle
+            aria-description={option.hint}
+            value={option.value}
+            {...(itemAttribute ? { [itemAttribute]: option.value } : {})}
+            className={cn(
+              "px-2.5 py-0.5 text-meta",
+              // The huge factor leaves the others whole until this one is at its
+              // minimum: a smaller one takes a fraction of a pixel, and an ellipsis.
+              shrinks && (option.shrink ? "min-w-12 shrink-[99999]" : "min-w-23"),
+              shrinks && "truncate",
+              SEGMENT_OPTION_CLASS,
+            )}
+          >
+            {option.label}
+            {option.count !== undefined ? (
+              <span className="ms-1 font-mono text-micro tabular opacity-70">{option.count}</span>
+            ) : null}
+          </BaseToggle>
+        </Tip>
       ))}
     </ToggleGroup>
   );

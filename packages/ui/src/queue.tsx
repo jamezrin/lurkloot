@@ -36,7 +36,8 @@ import {
 import { TEXT_ACTION_CLASS } from "./controls";
 import { Dropdown } from "./dropdown";
 import { budgetTaker, useMountBudget } from "./mountBudget";
-import { RewardFilterMenu } from "./rewardFilterMenu";
+import { CampaignModeSwitch, RewardFilterMenu } from "./rewardFilterMenu";
+import { ViewToolbar } from "./viewToolbar";
 
 // Each strategy's reason line on a campaign card ranked by it.
 const STRATEGY_RANK_REASON: Record<PriorityMode, string> = {
@@ -556,6 +557,12 @@ export function QueuePanel({
 
   return (
     <section className="space-y-1.5">
+      <ViewToolbar>
+        <CampaignModeSwitch
+          value={campaignMode}
+          onChange={(mode) => void onCampaignModeChange(mode)}
+        />
+      </ViewToolbar>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <SearchBox
@@ -569,8 +576,6 @@ export function QueuePanel({
           platform={platform}
           filter={rewardFilter}
           showSubscriptions={showSubscriptionChoice}
-          campaignMode={campaignMode}
-          onCampaignModeChange={(mode) => void onCampaignModeChange(mode)}
           unlinkedCampaigns={unlinkedCampaigns}
           onChange={(filter) => void onRewardFilterChange(filter)}
           onUnlinkedCampaignsChange={(value) => void onUnlinkedCampaignsChange(value)}

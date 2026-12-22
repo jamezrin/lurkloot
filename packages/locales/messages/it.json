@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Hai escluso una campagna per sbaglio? È sotto Saltate nella Coda, con un pulsante per rimetterla."
   },
+  "tipCampaignMode": {
+    "message": "Vuoi scegliere cosa farmare? Imposta l’interruttore qui sopra su «Solo le scelte»."
+  },
   "tipTranslations": {
     "message": "Le traduzioni vengono gestite automaticamente con l'IA. Aiutaci a migliorarle su GitHub."
   },

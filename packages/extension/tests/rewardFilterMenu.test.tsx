@@ -412,8 +412,6 @@ describe("RewardFilterMenu trigger", () => {
   const trigger = (filter: RewardFilter, unlinkedCampaigns: UnlinkedCampaignMode = "include") => {
     const container = mount(
       <RewardFilterMenu
-        campaignMode="all"
-        onCampaignModeChange={() => undefined}
         platform="twitch"
         filter={filter}
         showSubscriptions
@@ -465,8 +463,6 @@ describe("RewardFilterMenu menu", () => {
     const container = mount(
       <div data-scroller="" style={{ overflowY: "auto" }}>
         <RewardFilterMenu
-          campaignMode="all"
-          onCampaignModeChange={() => undefined}
           platform={platform}
           filter={defaultRewardFilter(platform)}
           showSubscriptions={showSubscriptions}
@@ -558,8 +554,6 @@ describe("RewardFilterMenu reset", () => {
     const onUnlinkedCampaignsChange = vi.fn();
     const container = mount(
       <RewardFilterMenu
-        campaignMode="all"
-        onCampaignModeChange={() => undefined}
         platform="kick"
         filter={filterOf([], "include", { pinned: ["item"], favourite: [] })}
         showSubscriptions={false}
@@ -578,8 +572,6 @@ describe("RewardFilterMenu reset", () => {
     const onUnlinkedCampaignsChange = vi.fn();
     const container = mount(
       <RewardFilterMenu
-        campaignMode="all"
-        onCampaignModeChange={() => undefined}
         platform="twitch"
         filter={filterOf(["badge"])}
         showSubscriptions
@@ -596,8 +588,6 @@ describe("RewardFilterMenu reset", () => {
   it("offers no reset while nothing is narrowed", () => {
     const container = mount(
       <RewardFilterMenu
-        campaignMode="all"
-        onCampaignModeChange={() => undefined}
         platform="twitch"
         filter={defaultRewardFilter("twitch")}
         showSubscriptions
@@ -625,8 +615,6 @@ describe("RewardFilterMenu pre-mounting", () => {
   const render = () =>
     mount(
       <RewardFilterMenu
-        campaignMode="all"
-        onCampaignModeChange={() => undefined}
         platform="twitch"
         filter={defaultRewardFilter("twitch")}
         showSubscriptions
@@ -704,46 +692,5 @@ describe("RewardFilterMenu pre-mounting", () => {
     expect(lookedUp).toContain("rewardFilterTitle");
     expect(lookedUp).not.toContain("subscriptionRewardsTitle");
     expect(lookedUp).not.toContain("unlinkedCampaignsTitle");
-  });
-});
-
-describe("RewardFilterMenu campaign mode", () => {
-  const menu = (
-    campaignMode: "all" | "picked",
-    handlers: { onChange?(): void; onCampaignModeChange?(mode: string): void } = {},
-  ) => {
-    const container = mount(
-      <RewardFilterMenu
-        platform="twitch"
-        filter={filterOf(["badge"])}
-        showSubscriptions
-        onChange={handlers.onChange ?? (() => undefined)}
-        campaignMode={campaignMode}
-        onCampaignModeChange={handlers.onCampaignModeChange ?? (() => undefined)}
-        unlinkedCampaigns="include"
-        onUnlinkedCampaignsChange={() => undefined}
-      />,
-    );
-    act(() => container.querySelector<HTMLElement>("[data-reward-filter]")!.click());
-    return document.querySelector<HTMLElement>("[data-campaign-mode]")!;
-  };
-
-  it("shows the mode with its hint, and changes it", () => {
-    const onCampaignModeChange = vi.fn();
-    const field = menu("all", { onCampaignModeChange });
-    expect(field.getAttribute("data-campaign-mode")).toBe("all");
-    expect(document.body.textContent).toContain("campaignModeAllHint");
-    act(() => field.querySelector<HTMLElement>('[data-campaign-option="picked"]')!.click());
-    expect(onCampaignModeChange).toHaveBeenCalledWith("picked");
-  });
-
-  it("leaves the mode alone on reset", () => {
-    const onChange = vi.fn();
-    const onCampaignModeChange = vi.fn();
-    menu("picked", { onChange, onCampaignModeChange });
-    expect(document.body.textContent).toContain("campaignModePickedHint");
-    act(() => document.querySelector<HTMLElement>("[data-reward-filter-reset]")!.click());
-    expect(onChange).toHaveBeenCalled();
-    expect(onCampaignModeChange).not.toHaveBeenCalled();
   });
 });

@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "캠페인을 실수로 제외하셨나요? 대기열의 건너뜀 아래에 있으며, 다시 넣는 버튼이 있습니다."
   },
+  "tipCampaignMode": {
+    "message": "파밍할 항목을 직접 고르고 싶으신가요? 위의 스위치를 '선택한 것만'으로 설정하세요."
+  },
   "tipTranslations": {
     "message": "번역은 AI로 자동 유지됩니다. GitHub에서 개선에 참여해 주세요."
   },

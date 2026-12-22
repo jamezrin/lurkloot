@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Excluiu uma campanha por engano? Ela está em Ignoradas na Fila, com um botão para devolvê-la."
   },
+  "tipCampaignMode": {
+    "message": "Quer escolher o que será farmado? Mude a chave de cima para “Só as escolhidas”."
+  },
   "tipTranslations": {
     "message": "As traduções são mantidas automaticamente com IA. Ajude a melhorá-las no GitHub."
   },

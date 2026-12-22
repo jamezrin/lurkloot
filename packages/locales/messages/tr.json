@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Yanlışlıkla bir kampanyayı mı çıkardın? Sıra'daki Atlanan bölümünde, geri koyma düğmesiyle duruyor."
   },
+  "tipCampaignMode": {
+    "message": "Neyin farmlanacağını seçmek ister misiniz? Üstteki anahtarı “Yalnızca seçtiklerim” olarak ayarlayın."
+  },
   "tipTranslations": {
     "message": "Çeviriler yapay zekâ ile otomatik olarak güncel tutulur. GitHub'da iyileştirmeye yardımcı olun."
   },

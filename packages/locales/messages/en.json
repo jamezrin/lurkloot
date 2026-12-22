@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Excluded a campaign by mistake? It is under Skipped in the Queue, with a button to put it back."
   },
+  "tipCampaignMode": {
+    "message": "Want to choose what gets farmed? Set the switch above to Only ones I pick."
+  },
   "tipTranslations": {
     "message": "Translations are maintained automatically with AI. Help improve them on GitHub."
   },

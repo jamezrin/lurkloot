@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "误排除了某个活动？它在队列的“已跳过”里，有按钮可以放回。"
   },
+  "tipCampaignMode": {
+    "message": "想选择要挂机哪些活动吗？把上方的开关切换到“仅所选”。"
+  },
   "tipTranslations": {
     "message": "翻译由 AI 自动维护。欢迎在 GitHub 上帮助改进。"
   },

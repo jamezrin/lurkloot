@@ -78,7 +78,7 @@ describe("TipsBanner", () => {
       createElement(
         I18nContext.Provider,
         { value: { t: (key: string) => key, dir: "ltr", locale: "en" } },
-        createElement(TipsBanner, { initialIndex: 8 }),
+        createElement(TipsBanner, { initialIndex: 9 }),
       ),
     );
 
@@ -94,7 +94,7 @@ describe("TipsBanner", () => {
       createElement(
         I18nContext.Provider,
         { value: { t: (key: string) => key, dir: "ltr", locale: "en" } },
-        createElement(TipsBanner, { initialIndex: 8, preview: true }),
+        createElement(TipsBanner, { initialIndex: 9, preview: true }),
       ),
     );
 
@@ -150,6 +150,7 @@ describe("TipsBanner", () => {
       "tipFeedback",
       "tipFeedbackAction",
       "tipExcludedCampaigns",
+      "tipCampaignMode",
       "tipTranslations",
       "tipTranslationsAction",
       "watchSourcePriorityTitle",

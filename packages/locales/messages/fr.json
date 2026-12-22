@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Campagne exclue par erreur ? Elle est sous Ignorées dans la File, avec un bouton pour la remettre."
   },
+  "tipCampaignMode": {
+    "message": "Vous voulez choisir ce qui est farmé ? Réglez l’interrupteur du haut sur « Seulement les choisies »."
+  },
   "tipTranslations": {
     "message": "Les traductions sont maintenues automatiquement par IA. Aidez à les améliorer sur GitHub."
   },

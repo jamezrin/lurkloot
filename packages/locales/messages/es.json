@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "¿Excluiste una campaña por error? Está en Omitidas dentro de la Cola, con un botón para devolverla."
   },
+  "tipCampaignMode": {
+    "message": "¿Quieres elegir qué se farmea? Pon el interruptor de arriba en «Solo las elegidas»."
+  },
   "tipTranslations": {
     "message": "Las traducciones se mantienen automáticamente con IA. Ayuda a mejorarlas en GitHub."
   },

@@ -101,6 +101,20 @@ describe("picking campaigns in the popup", () => {
     ]);
   });
 
+  it("switches the mode from the Queue's title row", async () => {
+    const { container, patches } = await openPopup({ campaignMode: "all", campaignPins: [] });
+    const toolbar = container.querySelector("[data-view-toolbar]")!;
+    const option = (mode: string) =>
+      toolbar.querySelector<HTMLElement>(`[data-queue-campaigns="${mode}"]`)!;
+    expect(option("all").getAttribute("aria-pressed")).toBe("true");
+    expect(option("picked").getAttribute("aria-description")).toContain("Nothing is farmed until");
+    act(() => option("picked").click());
+    await settle();
+    expect(patches.at(-1)?.platform?.twitch?.campaignMode).toBe("picked");
+    expect(option("picked").getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[data-queue-group="not-picked"]')).not.toBeNull();
+  });
+
   it("does not say nothing was picked when the pick is blocked", async () => {
     const { container } = await openPopup({
       campaignMode: "picked",

@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Omylem jste vyloučili kampaň? Je v Přeskočených ve Frontě, s tlačítkem pro vrácení."
   },
+  "tipCampaignMode": {
+    "message": "Chcete vybrat, co se bude farmit? Přepněte přepínač nahoře na „Jen vybrané“."
+  },
   "tipTranslations": {
     "message": "Překlady se udržují automaticky pomocí AI. Pomozte je vylepšit na GitHubu."
   },

@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Wykluczyłeś kampanię przez pomyłkę? Jest w Pominięte w Kolejce, z przyciskiem, aby ją przywrócić."
   },
+  "tipCampaignMode": {
+    "message": "Chcesz wybrać, co ma być farmione? Przełącz suwak u góry na „Tylko wybrane”."
+  },
   "tipTranslations": {
     "message": "Tłumaczenia są utrzymywane automatycznie przez AI. Pomóż je ulepszyć na GitHub."
   },

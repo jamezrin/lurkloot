@@ -39,7 +39,7 @@ import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
-import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
+import { Segmented, SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
 import { cn, Toggle } from "./primitives";
 import { Tip } from "./tooltip";
 
@@ -145,8 +145,33 @@ function SegmentedChoice<T extends string>({
   );
 }
 
-/** Whether every campaign is farmed or only the ones the user picks. Shared by
- * the Queue menu and Settings, so both edit the one setting the same way. */
+/** Whether every campaign is farmed or only the ones the user picks: the switch
+ * in the Queue's title row, like the Games page's. Each option explains itself
+ * in its tooltip, as the row has no room for the hint Settings shows. */
+export function CampaignModeSwitch({
+  value,
+  onChange,
+}: {
+  value: CampaignMode;
+  onChange(value: CampaignMode): void;
+}): React.ReactElement {
+  const t = useT();
+  return (
+    <Segmented
+      label={t("campaignModeTitle")}
+      value={value}
+      itemAttribute="data-queue-campaigns"
+      options={CAMPAIGN_MODES.map((mode) => ({
+        value: mode,
+        label: t(CAMPAIGN_MODE_KEYS[mode]),
+        hint: t(CAMPAIGN_MODE_HINT_KEYS[mode]),
+      }))}
+      onChange={onChange}
+    />
+  );
+}
+
+/** The same choice in Settings, with its hint written out. */
 export function CampaignModeField({
   value,
   onChange,
@@ -617,19 +642,13 @@ export function RewardFilterMenu({
   platform,
   filter,
   showSubscriptions,
-  campaignMode,
   unlinkedCampaigns,
   onChange,
-  onCampaignModeChange,
   onUnlinkedCampaignsChange,
 }: {
   platform: Platform;
   filter: RewardFilter;
   showSubscriptions: boolean;
-  // Not part of the filter: it neither marks the menu as customised nor resets
-  // with it, as it decides about every campaign rather than kinds of reward.
-  campaignMode: CampaignMode;
-  onCampaignModeChange(value: CampaignMode): void;
   unlinkedCampaigns: UnlinkedCampaignMode;
   onChange(filter: RewardFilter): void;
   onUnlinkedCampaignsChange(value: UnlinkedCampaignMode): void;
@@ -729,9 +748,6 @@ export function RewardFilterMenu({
               "nice-scroll max-h-[calc(var(--available-height)/var(--window-zoom,1))] w-[33rem] max-w-[calc(var(--available-width)/var(--window-zoom,1))] space-y-2 overflow-y-auto overscroll-contain p-3 shadow-lg",
             )}
           >
-            <div className="border-b border-zinc-200 pb-2 dark:border-zinc-800">
-              <CampaignModeField value={campaignMode} onChange={onCampaignModeChange} />
-            </div>
             {fields}
             {/* Always there, so the menu does not change height with the first
                 change made in it. */}

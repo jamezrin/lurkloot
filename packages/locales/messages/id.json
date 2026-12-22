@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Tidak sengaja mengecualikan kampanye? Ada di Dilewati di Antrean, dengan tombol untuk mengembalikannya."
   },
+  "tipCampaignMode": {
+    "message": "Ingin memilih apa yang di-farm? Atur sakelar di atas ke “Hanya yang dipilih”."
+  },
   "tipTranslations": {
     "message": "Terjemahan dirawat otomatis dengan AI. Bantu perbaiki di GitHub."
   },

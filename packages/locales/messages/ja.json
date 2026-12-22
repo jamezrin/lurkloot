@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "キャンペーンを誤って除外しましたか？キューの「スキップ」にあり、戻すボタンがあります。"
   },
+  "tipCampaignMode": {
+    "message": "ファームするキャンペーンを選びたいですか？上部のスイッチを「選択のみ」に切り替えてください。"
+  },
   "tipTranslations": {
     "message": "翻訳は AI によって自動メンテナンスされています。GitHub で改善に協力してください。"
   },

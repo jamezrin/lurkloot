@@ -53,7 +53,7 @@ A reward that waits on another one, such as a badge that unlocks after a short i
 
 ## Farm only the campaigns you pick
 
-Lurkloot normally farms every campaign it finds, except the ones you exclude. To choose them yourself, set **Campaigns to farm** to **Only ones I pick**, at the top of the [Rewards to farm](/guide/choosing/rewards-to-farm) menu or in Settings. Twitch and Kick each have their own choice.
+Lurkloot normally farms every campaign it finds, except the ones you exclude. To choose them yourself, set the switch at the top of the Queue to **Only ones I pick**. It is also in Settings, as **Campaigns to farm**. Twitch and Kick each have their own choice.
 
 Nothing is farmed until you press **Farm** on its card. Campaigns you have not chosen wait under **Not picked** in the Queue. Press the button again to stop farming one.
 

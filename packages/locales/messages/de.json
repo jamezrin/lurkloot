@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Eine Kampagne versehentlich ausgeschlossen? Sie steht unter Übersprungen in der Warteschlange, mit einer Taste zum Zurückholen."
   },
+  "tipCampaignMode": {
+    "message": "Möchten Sie auswählen, was gefarmt wird? Stellen Sie den Schalter oben auf „Nur ausgewählte“."
+  },
   "tipTranslations": {
     "message": "Übersetzungen werden automatisch mit KI gepflegt. Hilf mit, sie auf GitHub zu verbessern."
   },
