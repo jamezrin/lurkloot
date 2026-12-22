@@ -2340,7 +2340,7 @@
     "message": "Belum dipilih"
   },
   "queueEmptyNotPicked": {
-    "message": "Belum ada yang dipilih. Tekan Farm pada kampanye di bawah."
+    "message": "Tidak ada kampanye yang dipilih untuk di-farm. Tekan Farm pada kampanye di bawah."
   },
   "campaignExclude": {
     "message": "Kecualikan"

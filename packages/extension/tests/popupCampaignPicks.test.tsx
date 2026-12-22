@@ -101,6 +101,17 @@ describe("picking campaigns in the popup", () => {
     ]);
   });
 
+  it("does not say nothing was picked when the pick is blocked", async () => {
+    const { container } = await openPopup({
+      campaignMode: "picked",
+      pickedCampaignIds: ["tw-marathon"],
+      blockedCategories: [{ id: "marathon legends", name: "Marathon Legends" }],
+    });
+    expect(container.querySelector('[data-queue-group="not-picked"]')).not.toBeNull();
+    expect(container.textContent).not.toContain("Nothing picked yet");
+    expect(container.textContent).toContain("No picked campaigns to farm.");
+  });
+
   const dated = (id: string, patch: Partial<DropCampaign> = {}, watchedMinutes = 0): DropCampaign =>
     ({
       id,

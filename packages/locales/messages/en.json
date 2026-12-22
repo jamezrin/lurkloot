@@ -2340,7 +2340,7 @@
     "message": "Not picked"
   },
   "queueEmptyNotPicked": {
-    "message": "Nothing picked yet. Press Farm on a campaign below."
+    "message": "No picked campaigns to farm. Press Farm on a campaign below."
   },
   "campaignExclude": {
     "message": "Exclude"

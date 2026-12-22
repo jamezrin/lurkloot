@@ -2340,7 +2340,7 @@
     "message": "Henüz seçilmedi"
   },
   "queueEmptyNotPicked": {
-    "message": "Henüz hiçbir şey seçilmedi. Aşağıdaki bir kampanyada Farmla'ya basın."
+    "message": "Farmlanabilecek seçtiğiniz kampanya yok. Aşağıdaki bir kampanyada Farmla'ya basın."
   },
   "campaignExclude": {
     "message": "Hariç tut"

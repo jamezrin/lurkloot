@@ -2340,7 +2340,7 @@
     "message": "Aún no elegidas"
   },
   "queueEmptyNotPicked": {
-    "message": "Aún no hay nada elegido. Pulsa Farmear en una campaña de abajo."
+    "message": "No hay campañas elegidas para farmear. Pulsa Farmear en una campaña de abajo."
   },
   "campaignExclude": {
     "message": "Excluir"

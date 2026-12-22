@@ -2340,7 +2340,7 @@
     "message": "Non ancora scelte"
   },
   "queueEmptyNotPicked": {
-    "message": "Nulla è ancora scelto. Premi Farma su una campagna qui sotto."
+    "message": "Nessuna campagna scelta da farmare. Premi Farma su una campagna qui sotto."
   },
   "campaignExclude": {
     "message": "Escludi"

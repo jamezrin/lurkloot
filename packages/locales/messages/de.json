@@ -2340,7 +2340,7 @@
     "message": "Noch nicht ausgewählt"
   },
   "queueEmptyNotPicked": {
-    "message": "Noch nichts ausgewählt. Drücken Sie unten bei einer Kampagne auf Farmen."
+    "message": "Keine ausgewählte Kampagne zum Farmen. Drücken Sie unten bei einer Kampagne auf Farmen."
   },
   "campaignExclude": {
     "message": "Ausschließen"

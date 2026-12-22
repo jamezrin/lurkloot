@@ -2340,7 +2340,7 @@
     "message": "Jeszcze niewybrane"
   },
   "queueEmptyNotPicked": {
-    "message": "Nic jeszcze nie wybrano. Naciśnij Farmuj przy kampanii poniżej."
+    "message": "Brak wybranych kampanii do farmienia. Naciśnij Farmuj przy kampanii poniżej."
   },
   "campaignExclude": {
     "message": "Wyklucz"

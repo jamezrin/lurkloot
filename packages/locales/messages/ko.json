@@ -2340,7 +2340,7 @@
     "message": "아직 선택하지 않음"
   },
   "queueEmptyNotPicked": {
-    "message": "아직 선택한 항목이 없습니다. 아래 캠페인에서 '파밍'을 누르세요."
+    "message": "파밍할 선택한 캠페인이 없습니다. 아래 캠페인에서 '파밍'을 누르세요."
   },
   "campaignExclude": {
     "message": "제외"

@@ -2340,7 +2340,7 @@
     "message": "Ainda não escolhidas"
   },
   "queueEmptyNotPicked": {
-    "message": "Nada escolhido ainda. Clique em Farmar em uma campanha abaixo."
+    "message": "Nenhuma campanha escolhida para farmar. Clique em Farmar em uma campanha abaixo."
   },
   "campaignExclude": {
     "message": "Excluir"

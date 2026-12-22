@@ -2340,7 +2340,7 @@
     "message": "尚未选择"
   },
   "queueEmptyNotPicked": {
-    "message": "尚未选择任何活动。请在下方活动上按下“挂机”。"
+    "message": "没有可挂机的所选活动。请在下方活动上按下“挂机”。"
   },
   "campaignExclude": {
     "message": "排除"

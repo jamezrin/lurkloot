@@ -2340,7 +2340,7 @@
     "message": "Pas encore choisies"
   },
   "queueEmptyNotPicked": {
-    "message": "Rien n'est encore choisi. Appuyez sur Farmer sur une campagne ci-dessous."
+    "message": "Aucune campagne choisie à farmer. Appuyez sur Farmer sur une campagne ci-dessous."
   },
   "campaignExclude": {
     "message": "Exclure"
