@@ -79,6 +79,7 @@ export function farmingSettingsEntries(settings: EngineSettings, platform: Platf
     ["priorityMode", settings.priorityMode],
     ["rewardFilter", rewardFilterSummary(settings.platform[platform].rewardFilter)],
     ["platform enabled", settings.platform[platform].enabled],
+    ["campaignMode", settings.platform[platform].campaignMode],
     ["categoryMode", settings.platform[platform].categoryMode],
     ["compatibility profile", settings.compatibility[platform].profile],
     ["criticalFailurePromptEnabled", settings.criticalFailurePromptEnabled],

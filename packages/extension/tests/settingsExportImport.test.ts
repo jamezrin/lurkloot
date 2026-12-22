@@ -29,6 +29,8 @@ describe("settings export/import", () => {
             favouriteKinds: ["badge", "emote"],
           },
           excludedCampaignIds: ["abc123"],
+          campaignMode: "picked",
+          pickedCampaignIds: ["def456"],
         },
         kick: {
           ...DEFAULT_SETTINGS.platform.kick,
@@ -53,7 +55,24 @@ describe("settings export/import", () => {
       JSON.parse(JSON.stringify(payload)),
     );
     expect(imported).toEqual(withoutUnexportedSettings(settings));
+    expect(mergeSettings(imported).platform.twitch).toMatchObject({
+      campaignMode: "picked",
+      pickedCampaignIds: ["def456"],
+    });
     expect(diagnostics).toEqual([]);
+  });
+
+  it("farms every campaign after importing a file without the picking settings", () => {
+    const payload = JSON.parse(JSON.stringify(buildSettingsExportPayload(DEFAULT_SETTINGS)));
+    for (const platform of ["twitch", "kick"]) {
+      delete payload.settings.platform[platform].campaignMode;
+      delete payload.settings.platform[platform].pickedCampaignIds;
+    }
+    const { settings } = parseSettingsImportPayload(payload);
+    expect(mergeSettings(settings).platform.twitch).toMatchObject({
+      campaignMode: "all",
+      pickedCampaignIds: [],
+    });
   });
 
   it("never carries credential-shaped fields, even when injected into the source object", () => {

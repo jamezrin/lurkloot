@@ -16,6 +16,7 @@ import {
   POLL_INTERVAL_MIN_MINUTES,
   IDLE_WATCHLIST_LIMIT,
 } from "@lurkloot/shared/settings";
+import { CAMPAIGN_MODES, normalizeCampaignMode } from "@lurkloot/shared/campaignPicks";
 import { WATCH_STREAK_DEFAULTS } from "@lurkloot/shared/watchStreaks";
 import {
   normalizeRewardFilter,
@@ -178,6 +179,8 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "rewardFilter",
     "campaignPins",
     "excludedCampaignIds",
+    "campaignMode",
+    "pickedCampaignIds",
     "unlinkedCampaigns",
     "categories",
     "favouriteCategories",
@@ -201,6 +204,8 @@ const CLI_PLATFORM_KEYS: Record<Platform, Set<string>> = {
     "rewardFilter",
     "campaignPins",
     "excludedCampaignIds",
+    "campaignMode",
+    "pickedCampaignIds",
     "unlinkedCampaigns",
     "categories",
     "favouriteCategories",
@@ -525,6 +530,17 @@ function parseMigratedCliSettings(
               message: `"platform.${name}.categoryMode" must be one of: ${CATEGORY_MODES.join(", ")}`,
             });
           }
+          // Likewise: a typo would fall back to "all" and farm campaigns the
+          // user never picked.
+          if (
+            Object.hasOwn(block, "campaignMode")
+            && !CAMPAIGN_MODES.includes(block.campaignMode as never)
+          ) {
+            offenders.push({
+              path: `platform.${name}.campaignMode`,
+              message: `"platform.${name}.campaignMode" must be one of: ${CAMPAIGN_MODES.join(", ")}`,
+            });
+          }
           if (
             Object.hasOwn(block, "watchStreakDefault")
             && !WATCH_STREAK_DEFAULTS.includes(block.watchStreakDefault as never)
@@ -729,6 +745,8 @@ function normalizePlatform(
         // Hand-edited headless, so order is the data.
         campaignPins: normalizeIdList(ps.campaignPins),
         excludedCampaignIds: normalizeIdList(ps.excludedCampaignIds),
+        campaignMode: normalizeCampaignMode(ps.campaignMode),
+        pickedCampaignIds: normalizeIdList(ps.pickedCampaignIds),
         unlinkedCampaigns: normalizeUnlinkedCampaignMode(ps.unlinkedCampaigns),
         categories: normalizeCategorySelections(ps.categories),
         favouriteCategories: normalizeCategorySelections(ps.favouriteCategories),

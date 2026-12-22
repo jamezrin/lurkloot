@@ -15,6 +15,7 @@ import {
   type SupportedLocale,
   type TwitchPlatformSettings,
 } from "./models";
+import { DEFAULT_CAMPAIGN_MODE, normalizeCampaignMode } from "./campaignPicks";
 import { defaultRewardFilter, normalizeRewardFilter } from "./rewardFilter";
 import { DEFAULT_UNLINKED_CAMPAIGN_MODE, normalizeUnlinkedCampaignMode } from "./unlinkedCampaigns";
 import { DEFAULT_WATCH_PAUSE_SCHEDULE, normalizeWatchPauseSchedule } from "./watchPauseSchedule";
@@ -104,6 +105,8 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       rewardFilter: defaultRewardFilter("twitch"),
       campaignPins: [],
       excludedCampaignIds: [],
+      campaignMode: DEFAULT_CAMPAIGN_MODE,
+      pickedCampaignIds: [],
       unlinkedCampaigns: DEFAULT_UNLINKED_CAMPAIGN_MODE,
       categories: [],
       favouriteCategories: [],
@@ -127,6 +130,8 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
       rewardFilter: defaultRewardFilter("kick"),
       campaignPins: [],
       excludedCampaignIds: [],
+      campaignMode: DEFAULT_CAMPAIGN_MODE,
+      pickedCampaignIds: [],
       unlinkedCampaigns: DEFAULT_UNLINKED_CAMPAIGN_MODE,
       categories: [],
       favouriteCategories: [],
@@ -259,6 +264,8 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         rewardFilter: normalizeRewardFilter(platform?.twitch?.rewardFilter, "twitch"),
         campaignPins: normalizeIdList(platform?.twitch?.campaignPins),
         excludedCampaignIds: normalizeIdList(platform?.twitch?.excludedCampaignIds),
+        campaignMode: normalizeCampaignMode(platform?.twitch?.campaignMode),
+        pickedCampaignIds: normalizeIdList(platform?.twitch?.pickedCampaignIds),
         unlinkedCampaigns: normalizeUnlinkedCampaignMode(platform?.twitch?.unlinkedCampaigns),
         categories: normalizeCategorySelections(platform?.twitch?.categories),
         favouriteCategories: normalizeCategorySelections(platform?.twitch?.favouriteCategories),
@@ -299,6 +306,8 @@ export function mergeEngineSettings(value: Partial<EngineSettings> | undefined):
         rewardFilter: normalizeRewardFilter(platform?.kick?.rewardFilter, "kick"),
         campaignPins: normalizeIdList(platform?.kick?.campaignPins),
         excludedCampaignIds: normalizeIdList(platform?.kick?.excludedCampaignIds),
+        campaignMode: normalizeCampaignMode(platform?.kick?.campaignMode),
+        pickedCampaignIds: normalizeIdList(platform?.kick?.pickedCampaignIds),
         unlinkedCampaigns: normalizeUnlinkedCampaignMode(platform?.kick?.unlinkedCampaigns),
         categories: normalizeCategorySelections(platform?.kick?.categories),
         favouriteCategories: normalizeCategorySelections(platform?.kick?.favouriteCategories),

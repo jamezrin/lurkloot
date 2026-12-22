@@ -194,6 +194,11 @@ export function defaultConfigJsonc(): string {
       "campaignPins": ${json(twitch.campaignPins)},
       // This platform's campaign IDs never to farm.
       "excludedCampaignIds": ${json(twitch.excludedCampaignIds)},
+      // Which campaigns are farmed: "all" (unless excluded) or "picked" (only
+      // the IDs in pickedCampaignIds).
+      "campaignMode": ${json(twitch.campaignMode)},
+      // This platform's campaign IDs to farm when campaignMode is "picked".
+      "pickedCampaignIds": ${json(twitch.pickedCampaignIds)},
       // Campaigns that need an account link: "include" farms them like any
       // other, "skip" never farms them, "last" farms them only once no linked
       // campaign can be (a pin or a favourite game still keeps its rank).
@@ -269,6 +274,9 @@ export function defaultConfigJsonc(): string {
       // Like Twitch's campaignPins and excludedCampaignIds, for Kick campaigns.
       "campaignPins": ${json(kick.campaignPins)},
       "excludedCampaignIds": ${json(kick.excludedCampaignIds)},
+      // Like Twitch's campaignMode and pickedCampaignIds, for Kick campaigns.
+      "campaignMode": ${json(kick.campaignMode)},
+      "pickedCampaignIds": ${json(kick.pickedCampaignIds)},
       // Like Twitch's unlinkedCampaigns: "include", "skip" or "last" (Kick
       // credits watch time before linking).
       "unlinkedCampaigns": ${json(kick.unlinkedCampaigns)},

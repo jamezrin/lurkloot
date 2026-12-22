@@ -545,6 +545,11 @@ export interface CategorySelection {
 // goes in blockedCategories, which applies in both modes.
 export type CategoryMode = "all" | "include";
 
+// Which campaigns are farmed. Both modes keep the user's picks and exclusions:
+// - "all": every campaign that is not excluded.
+// - "picked": only campaigns in pickedCampaignIds.
+export type CampaignMode = "all" | "picked";
+
 // Chat presence (docs/superpowers/specs/2026-10-05-chat-presence-design.md):
 // whether LurkLoot is in the watched channel's chat. Runtime only; attached to
 // snapshots, never persisted.
@@ -576,6 +581,10 @@ export interface PlatformSettings {
   campaignPins: string[];
   // This platform's campaigns the user excluded: never farmed.
   excludedCampaignIds: string[];
+  campaignMode: CampaignMode;
+  // This platform's campaigns the user picked. Read only while campaignMode is
+  // "picked", and an exclusion wins over a pick. Changed through campaignPicks.ts.
+  pickedCampaignIds: string[];
   // This platform's campaigns with no linked account (real on Kick, which
   // accrues watch progress before linking): farmed, skipped or farmed last.
   unlinkedCampaigns: UnlinkedCampaignMode;
