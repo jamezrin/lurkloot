@@ -254,6 +254,44 @@ export function createLifecycle<S extends EngineSettings>(
     });
   }
 
+  // A leftover watch tab the browser would not close stays owned, so the next
+  // tick reuses it or closes it instead of opening a second one beside it. The
+  // cleanup above has already forgotten every tab, and only the ones confirmed
+  // open come back: a tab id from before a browser restart may now belong to a
+  // tab of the user's.
+  async function keepOwningStartupTabs(stillOpen: readonly ManagedWatchTab[]): Promise<void> {
+    await withStateLock(() =>
+      withEventCollector(async (emit, events) => {
+        await commitState(PLATFORMS, undefined, (state) => {
+          const sessions = { ...state.sessions };
+          const managedWatchTabs = { ...state.managedWatchTabs };
+          for (const tab of stillOpen) {
+            const session = sessions[tab.platform];
+            // Another tick may have taken a tab since; it owns that one.
+            const kept = !managedWatchTabs[tab.platform] && session.tabId === undefined;
+            emit({
+              category: "diagnostic",
+              platform: tab.platform,
+              level: "warn",
+              message: kept
+                ? `Could not close watch tab ${tab.tabId} left from before the restart; still managing it`
+                : `Could not close watch tab ${tab.tabId} left from before the restart, and another watch tab is already open`,
+            });
+            if (!kept) continue;
+            managedWatchTabs[tab.platform] = tab;
+            sessions[tab.platform] = {
+              ...session,
+              tabId: tab.tabId,
+              tabManagedByExtension: true,
+            };
+          }
+          return { ...state, sessions, managedWatchTabs };
+        });
+        await reportBestEffort(events);
+      }),
+    );
+  }
+
   // The restart reconciliation every host runs when its process starts
   // (#593): the extension on browser startup, the CLI on every process start.
   // It re-ensures the jobs, releases heartbeat ownership held by the previous
@@ -295,7 +333,8 @@ export function createLifecycle<S extends EngineSettings>(
     const { tabs } = ports;
     if (tabs && cleanup.managedTabs.length > 0) {
       // Tabs left over from before the host restarted.
-      await tabs.watch.closeManaged(cleanup.managedTabs, "host-restart");
+      const stillOpen = await tabs.watch.closeManaged(cleanup.managedTabs, "host-restart");
+      if (stillOpen.length > 0) await keepOwningStartupTabs(stillOpen);
     }
     if (
       !preservePageContexts

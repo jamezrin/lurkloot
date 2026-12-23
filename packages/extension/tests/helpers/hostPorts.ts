@@ -79,7 +79,7 @@ export interface HostMocks<S extends EngineSettings> {
   closeManagedTabs?(
     tabs: ManagedWatchTab[],
     origin?: Exclude<TabClosureOrigin, "user">,
-  ): Promise<void>;
+  ): Promise<ManagedWatchTab[] | void>;
   stopPageContextTabs?: StopPageContextTabs;
   applyAdFocus?(
     platform: Platform,
@@ -211,7 +211,7 @@ export function hostPortsFromMocks<S extends EngineSettings>(
                 tabs: ManagedWatchTab[],
                 origin: Exclude<TabClosureOrigin, "user">,
               ) => {
-                await m.closeManagedTabs?.(tabs, origin);
+                return (await m.closeManagedTabs?.(tabs, origin)) ?? [];
               },
               applyAdFocus: async (
                 platform: Platform,

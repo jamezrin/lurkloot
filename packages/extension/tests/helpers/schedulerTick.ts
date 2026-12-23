@@ -82,7 +82,7 @@ function watchTabsFromMocks(adapters: Record<Platform, SchedulerTestAdapter>): W
     stop: async (session, options) => {
       return (await adapters[session.platform].stopWatchTab?.(session, options)) ?? "stopped";
     },
-    closeManaged: async () => undefined,
+    closeManaged: async () => [],
     applyAdFocus: async () => undefined,
     loadPlaybackPolicy: async () => ({ keepVideosUnmuted: true }),
   };

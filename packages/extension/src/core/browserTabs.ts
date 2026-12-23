@@ -137,24 +137,31 @@ async function closeOwnedTab(
   }
 }
 
-// Closes the managed watch tabs a state held, if each still shows its channel.
+// Closes the managed watch tabs a state held, if each still shows its channel,
+// and returns the ones the browser would not close. A tab that shows another
+// page, or that cannot be looked up, is never returned: after a browser restart
+// its id may belong to a tab of the user's, which must not be owned.
 export async function closeManagedWatchTabsWithBrowser(
   registry: TabRegistry,
   browserApi: BrowserTabApi,
   tabs: readonly ManagedWatchTab[],
   origin: Exclude<TabClosureOrigin, "user">,
-): Promise<void> {
-  await Promise.all(
-    tabs.map(async ({ tabId, channelUrl }) => {
+): Promise<ManagedWatchTab[]> {
+  const stillOpen = await Promise.all(
+    tabs.map(async (managed) => {
+      const { tabId, channelUrl } = managed;
       try {
         const tab = await browserApi.tabs.get(tabId);
-        if (tab?.id === tabId && tab.url === channelUrl)
-          await closeTab(registry, browserApi, tabId, origin);
+        if (tab?.id !== tabId || tab.url !== channelUrl) return [];
       } catch {
         // The recorded tab may already be closed or its id may be stale.
+        return [];
       }
+      const closed = await closeOwnedTab(registry, browserApi, tabId, origin);
+      return closed.outcome === "open" ? [managed] : [];
     }),
   );
+  return stillOpen.flat();
 }
 
 export interface BrowserTabApi {
