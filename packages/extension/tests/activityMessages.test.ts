@@ -342,6 +342,20 @@ describe("runtime message dispatch", () => {
     );
   });
 
+  it("answers the panel's Watchlist change in full, and refuses it a diagnostics export", async () => {
+    const env = setup();
+
+    await expect(
+      env.dispatch(
+        { type: "updateIdleWatchlist", platform: "twitch", channel: "creator", action: "add" },
+        panel,
+      ),
+    ).resolves.toBe("core");
+    await expect(
+      env.dispatch({ type: "exportDiagnostics", platform: "twitch" }, panel),
+    ).rejects.toThrow();
+  });
+
   it("lets a content script send only what the content scripts send", async () => {
     const env = setup();
 
