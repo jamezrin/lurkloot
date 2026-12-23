@@ -47,6 +47,8 @@ const CONTENT_ONLY = ["content"] as const;
 const ALLOWED_SENDERS: Record<RuntimeMessage["type"], readonly MessageSenderKind[]> = {
   exportCliCredentials: PAGE_ONLY,
   resetExtension: PAGE_ONLY,
+  // The panel has no file downloads, so it never asks.
+  exportDiagnostics: PAGE_ONLY,
   getSnapshot: POPUP_UI,
   setPlatformEnabled: POPUP_UI,
   setAutomation: POPUP_UI,
@@ -62,7 +64,6 @@ const ALLOWED_SENDERS: Record<RuntimeMessage["type"], readonly MessageSenderKind
   setTwitchExtensionEnabled: POPUP_UI,
   getActivity: POPUP_UI,
   getActivitySessions: POPUP_UI,
-  exportDiagnostics: POPUP_UI,
   clearActivity: POPUP_UI,
   // The nav button's menu adds the channel being watched (inPagePanel.ts).
   updateIdleWatchlist: ["page", "panel", "content"],

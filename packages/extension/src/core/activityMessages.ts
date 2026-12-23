@@ -42,7 +42,8 @@ interface RuntimeMessageDispatcherDeps {
 export function createRuntimeMessageDispatcher(deps: RuntimeMessageDispatcherDeps) {
   return (message: RuntimeMessage, sender?: RuntimeMessageSender): Promise<unknown> => {
     // Before any handler: see messageSenders.ts.
-    if (!senderMaySend(messageSenderKind(sender, deps.extensionOrigin), message.type))
+    const senderKind = messageSenderKind(sender, deps.extensionOrigin);
+    if (!senderMaySend(senderKind, message.type))
       return Promise.reject(new Error(`This sender may not send ${message.type}`));
     if (message.type === "setTwitchExtensionEnabled")
       return deps.handleTwitchExtensionMessage?.(message) ?? Promise.resolve(undefined);
@@ -57,6 +58,11 @@ export function createRuntimeMessageDispatcher(deps: RuntimeMessageDispatcherDep
     ) {
       return deps.handleActivityMessage(message);
     }
-    return deps.handleCoreMessage(message, sender);
+    const answer = deps.handleCoreMessage(message, sender);
+    // Its answer is the whole snapshot, which a content script may not ask for.
+    // The nav button's menu only sends the change.
+    if (senderKind === "content" && message.type === "updateIdleWatchlist")
+      return answer.then(() => undefined);
+    return answer;
   };
 }

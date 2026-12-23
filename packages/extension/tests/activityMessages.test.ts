@@ -355,7 +355,8 @@ describe("runtime message dispatch", () => {
         { type: "updateIdleWatchlist", platform: "twitch", channel: "creator", action: "add" },
         content,
       ),
-    ).resolves.toBe("core");
+    ).resolves.toBeUndefined();
+    expect(env.handleCoreMessage).toHaveBeenCalledTimes(3);
 
     env.handleCoreMessage.mockClear();
     await expect(env.dispatch({ type: "getSnapshot" }, content)).rejects.toThrow();
