@@ -864,8 +864,10 @@ first heartbeat and ticks. It aborts claim handoffs, re-ensures the jobs, releas
 ownership the previous process held, pauses the sessions it left watching (`runtime_restart`),
 releases its tabs, and normalizes the settings. A leftover watch tab that still shows its channel but
 that the browser would not close (`WatchTabPort.closeManaged` returns it) goes back into
-`managedWatchTabs` and its session, so the next tick reuses or closes it and never opens a second one
-beside it. A tab that shows another page is not taken back, because tab ids from before a browser
+`managedWatchTabs` and its session, unless another tick has taken a watch tab since. The next tick that
+watches in a tab then reuses it instead of opening a second one beside it. A tick that stops the watch
+instead (idle, tabless, platform off) tries the close again and forgets the tab whatever the outcome,
+as it does outside a restart. A tab that shows another page is not taken back, because tab ids from before a browser
 restart can belong to the user's tabs. It does not resume farming: the extension's
 `handleStartup` then marks auto-resuming platforms `starting` before ticking (or refreshes auth
 health), and the CLI fires its tick jobs. The
@@ -1823,7 +1825,7 @@ tested too (#598).
 | Declared capabilities match the ports; unsupported settings are reported once | `hostPorts.test.ts`; `controllerContract.test.ts` ("capabilities") |
 | A changed per-platform setting that requests a missing adapter feature warns once per key, including after support is lost; the CLI guard checks effects and known gaps per transport and sign-in (#1090) | `adapterSettings.test.ts`; `backgroundController/chatPresence.test.ts`; `packages/cli/tests/inertSettings.test.ts` |
 | Without browser tabs every watch is tabless and heartbeat failures never fall back to a tab | `controllerContract.test.ts` ("watch surface") |
-| A watch tab left from before a restart that will not close stays owned: no second tab opens beside it over hours of ticks, and an id that now shows another page is not taken back | `controllerContract.test.ts` ("a watch tab left over from before a restart", extension host); `browserTabs.test.ts` |
+| A watch tab left from before a restart that will not close stays owned: no second tab opens beside it over hours of ticks that keep watching (a tick that stops the watch and fails to close it is not covered), and an id that now shows another page is not taken back | `controllerContract.test.ts` ("a watch tab left over from before a restart", extension host); `browserTabs.test.ts` |
 | Only a user close of the watch tab pauses; the extension's own closes (finished campaign, restart) do not, and late playback from a closed tab is ignored | `controllerContract.test.ts` ("browser tabs", extension host) |
 | Runtime backends isolate documents, replace them atomically, distinguish missing data from errors and survive reopening | `packages/cli/tests/runtimeStorage.test.ts`, `packages/cli/scripts/smokeExecutable.mjs` |
 | The preference API preserves unknown stored keys and serializes object patches across clients | `packages/cli/tests/preferences.test.ts`, `packages/app-ui/tests/app.test.tsx` |

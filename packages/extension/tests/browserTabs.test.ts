@@ -4292,14 +4292,17 @@ describe("tab closure origins", () => {
       ownedByExtension: true as const,
     });
     const gone = new Set([10]);
+    const moved = new Set([11]);
     const browser = browserMock();
     browser.tabs.get.mockImplementation(async (tabId: number) => {
       if (gone.has(tabId)) throw new Error(`No tab with id: ${tabId}`);
       // Tab 11's id now belongs to a page of the user's.
-      return { id: tabId, url: tabId === 11 ? "https://example.com/" : channel.url };
+      return { id: tabId, url: moved.has(tabId) ? "https://example.com/" : channel.url };
     });
     browser.tabs.remove.mockImplementation(async (tabId: number) => {
-      if (tabId === 9) throw new Error("Tabs cannot be edited right now");
+      // Tab 14 goes to another page while its close fails.
+      if (tabId === 14) moved.add(tabId);
+      if (tabId === 9 || tabId === 14) throw new Error("Tabs cannot be edited right now");
       gone.add(tabId);
       if (tabId === 13) throw new Error("No tab with id: 13");
     });
@@ -4308,11 +4311,11 @@ describe("tab closure origins", () => {
       closeManagedWatchTabsWithBrowser(
         registry,
         browser,
-        [9, 10, 11, 12, 13].map(managed),
+        [9, 10, 11, 12, 13, 14].map(managed),
         "host-restart",
       ),
     ).resolves.toEqual([managed(9)]);
-    expect(browser.tabs.remove.mock.calls.map(([tabId]) => tabId)).toEqual([9, 12, 13]);
+    expect(browser.tabs.remove.mock.calls.map(([tabId]) => tabId)).toEqual([9, 12, 13, 14]);
     // The user closing the tab later still reads as the user's own close.
     expect(tabClosureOrigin(registry, 9)).toBe("user");
   });

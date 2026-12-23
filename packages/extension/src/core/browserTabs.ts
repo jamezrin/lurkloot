@@ -103,7 +103,8 @@ async function closeTab(
 type OwnedTabClose =
   | { outcome: "closed" }
   | { outcome: "gone" }
-  | { outcome: "open"; error: unknown };
+  // `url` is what the tab showed after the failed close, when it could be read.
+  | { outcome: "open"; error: unknown; url?: string };
 
 // A close can fail while the tab stays open ("Tabs cannot be edited right
 // now"). Only a tab that is really gone may be forgotten: forgetting an open one
@@ -126,7 +127,7 @@ async function closeOwnedTab(
     signal?.throwIfAborted();
     try {
       const tab = await withAbortSignal(browserApi.tabs.get(tabId), signal);
-      if (tab?.id === tabId) return { outcome: "open", error };
+      if (tab?.id === tabId) return { outcome: "open", error, url: tab.url };
     } catch (lookupError) {
       signal?.throwIfAborted();
       if (!isMissingTabError(lookupError)) {
@@ -158,7 +159,8 @@ export async function closeManagedWatchTabsWithBrowser(
         return [];
       }
       const closed = await closeOwnedTab(registry, browserApi, tabId, origin);
-      return closed.outcome === "open" ? [managed] : [];
+      // Looked at again: the tab can move to another page while the close fails.
+      return closed.outcome === "open" && closed.url === channelUrl ? [managed] : [];
     }),
   );
   return stillOpen.flat();
