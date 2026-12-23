@@ -87,7 +87,7 @@ describe("Twitch fetchWatchlistStatus", () => {
 describe("Kick fetchWatchlistStatus", () => {
   it("reads each channel and leaves out the ones Kick did not answer", async () => {
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/dano") {
+      if (url === "https://kick.com/api/v2/channels/dano/info") {
         return {
           id: 7,
           livestream: {
@@ -98,7 +98,7 @@ describe("Kick fetchWatchlistStatus", () => {
           },
         };
       }
-      if (url === "https://kick.com/api/v2/channels/quiet") return { id: 8, livestream: null };
+      if (url === "https://kick.com/api/v2/channels/quiet/info") return { id: 8, livestream: null };
       throw new SafeFetchError({ kind: "network_error" });
     });
 
@@ -113,10 +113,10 @@ describe("Kick fetchWatchlistStatus", () => {
   it("brings the channel owner's profile picture, and none when Kick has none", async () => {
     const picture = "https://files.example/images/user/7/profile_image/fullsize.webp";
     const fetcher = jsonFetcher((url) => {
-      if (url === "https://kick.com/api/v2/channels/dano") {
+      if (url === "https://kick.com/api/v2/channels/dano/info") {
         return { id: 7, livestream: null, user: { profile_pic: picture } };
       }
-      if (url === "https://kick.com/api/v2/channels/blank") {
+      if (url === "https://kick.com/api/v2/channels/blank/info") {
         return { id: 8, livestream: null, user: { profile_pic: null } };
       }
       return { id: 9, livestream: null, user: { profile_pic: "javascript:alert(1)" } };

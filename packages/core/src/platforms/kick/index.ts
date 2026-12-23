@@ -927,9 +927,13 @@ export class KickAdapter implements PlatformAdapter {
     fetcher: PageFetcher,
   ): Promise<ChannelCheck> {
     try {
+      // The route KickWatcher reads. The one without /info also reports a stream
+      // that is geo-blocked for this viewer as live, so the scheduler would keep a
+      // channel the watcher can only see as offline. Uncached for the same reason
+      // as there: Kick serves it with max-age=14400.
       const data = await fetcher.fetchJson<KickChannelResponse>(
-        `https://kick.com/api/v2/channels/${encodeURIComponent(channel.username.toLowerCase())}`,
-        { signal },
+        `https://kick.com/api/v2/channels/${encodeURIComponent(channel.username.toLowerCase())}/info`,
+        { signal, cache: "no-store" },
         this.emit,
       );
       if (requireComplete && (!data || !("livestream" in data))) {

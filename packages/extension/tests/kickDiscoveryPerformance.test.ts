@@ -251,7 +251,7 @@ describe("Kick discovery batch", () => {
       const transport = jsonFetcher(async (url) => {
         active += 1;
         maximum = Math.max(maximum, active);
-        const index = Number(url.split("/").at(-1));
+        const index = Number(url.split("/").at(-2));
         await new Promise((resolve) => setTimeout(resolve, index % 3 === 0 ? 100 : 90));
         active -= 1;
         return liveResponse;
@@ -283,8 +283,8 @@ describe("Kick discovery batch", () => {
   it("stops admission on rate limiting, drains active checks and never retries through the page", async () => {
     vi.useFakeTimers();
     const transport = jsonFetcher(async (url) => {
-      await new Promise((resolve) => setTimeout(resolve, url.endsWith("/0") ? 10 : 100));
-      if (url.endsWith("/0")) throw new SafeFetchError({ kind: "http_error", status: 429 });
+      await new Promise((resolve) => setTimeout(resolve, url.endsWith("/0/info") ? 10 : 100));
+      if (url.endsWith("/0/info")) throw new SafeFetchError({ kind: "http_error", status: 429 });
       return liveResponse;
     });
     let settled = false;
@@ -598,7 +598,7 @@ describe("Kick discovery request budgets and selection", () => {
       const probes: string[] = [];
       const adapter = kickAdapter(
         jsonFetcher((url) => {
-          const login = new URL(url).pathname.split("/").at(-1)!;
+          const login = new URL(url).pathname.split("/").at(-2)!;
           probes.push(login);
           if (login === "first") {
             if (failure === "rate-limited")
@@ -640,7 +640,7 @@ describe("Kick discovery request budgets and selection", () => {
     async (failure) => {
       const adapter = kickAdapter(
         jsonFetcher((url) => {
-          if (url.endsWith("/followed")) {
+          if (url.endsWith("/followed/info")) {
             if (failure === "rate-limited")
               throw new SafeFetchError({ kind: "http_error", status: 429 });
             return {};
@@ -672,7 +672,7 @@ describe("Kick discovery request budgets and selection", () => {
       let failProbe = false;
       const adapter = kickAdapter(
         jsonFetcher((url) => {
-          if (failProbe && url.endsWith("/watchlist")) {
+          if (failProbe && url.endsWith("/watchlist/info")) {
             if (failure === "rate-limited")
               throw new SafeFetchError({ kind: "http_error", status: 429 });
             return {};

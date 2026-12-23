@@ -294,7 +294,7 @@ describe("collectDiscoverySnapshot", () => {
                       data: [{ slug: "popular", viewer_count: 25_000, category: { id: 13 } }],
                     };
                   }
-                  const live = stream(new URL(url).pathname.split("/").at(-1)!);
+                  const live = stream(new URL(url).pathname.split("/").at(-2)!);
                   return {
                     id: 1,
                     livestream: live && {

@@ -122,7 +122,7 @@ export class KickWatcher implements TablessWatchController {
   async tick(_context: WatchContext): Promise<HeartbeatResult> {
     if (!this.channel) return { ok: false, message: "Kick tabless watcher has no channel" };
     // A socket that is no longer open is down even if its close event has not
-    // run. Reconnect unless this is a hard failure, which falls back to a tab.
+    // run. Reconnect, except on the check that still has a hard failure to report.
     if (
       this.ws
       && this.ws.readyState !== WEBSOCKET_OPEN
@@ -134,15 +134,18 @@ export class KickWatcher implements TablessWatchController {
     else if (!this.connected && !this.failed && this.ws?.readyState !== WEBSOCKET_CONNECTING)
       await this.connect();
     if (this.failed) {
+      // Report the failure once and retry on the next check. A browser host still
+      // falls back to a tab when the retries keep failing; the CLI has no tab, so
+      // without a retry one failed connection would end the watch.
+      this.failed = false;
       return {
         ok: false,
         live: this.targets?.isLive ?? true,
         message: this.failureMessage ?? "Kick viewer connection failed",
       };
     }
-    if (!this.targets?.isLive) {
-      return { ok: false, live: false, message: "Kick channel is offline" };
-    }
+    // Also while the stream is offline: the socket can outlive a short break, and
+    // only this read notices that the channel is live again.
     await this.refreshTargetsIfDue();
     if (!this.targets?.isLive) {
       return { ok: false, live: false, message: "Kick channel is offline" };
@@ -277,7 +280,7 @@ export class KickWatcher implements TablessWatchController {
         if (ws !== this.ws) return;
         this.connected = false;
         this.failed = true;
-        this.failureMessage = "Kick viewer WebSocket error; falling back to a watch tab";
+        this.failureMessage = "Kick viewer WebSocket error";
         this.log("warn", `${this.failureMessage} (${channel.username})`);
       });
     } catch (error) {
@@ -370,7 +373,7 @@ export class KickWatcher implements TablessWatchController {
   }
 
   private sendWatchEvent(): boolean {
-    if (!this.targets?.liveStreamId) return false;
+    if (!this.targets?.isLive || !this.targets.liveStreamId) return false;
     if (!this.ws || this.ws.readyState !== WEBSOCKET_OPEN) {
       this.connected = false;
       return false;
@@ -415,9 +418,17 @@ export class KickWatcher implements TablessWatchController {
 
   private async refreshTargetsIfDue(): Promise<void> {
     const channel = this.channel;
-    if (!channel || this.now() - this.lastTargetRefreshAt < STREAM_TARGET_REFRESH_MS) return;
-    const previousLiveStreamId = this.targets?.liveStreamId;
-    this.targets = await this.fetchTargets(channel, { force: true });
+    if (
+      !channel
+      || !this.targets
+      || this.now() - this.lastTargetRefreshAt < STREAM_TARGET_REFRESH_MS
+    )
+      return;
+    const generation = this.generation;
+    const previousLiveStreamId = this.targets.isLive ? this.targets.liveStreamId : undefined;
+    const targets = await this.fetchTargets(channel, { force: true });
+    if (generation !== this.generation) return;
+    this.targets = targets;
     this.lastTargetRefreshAt = this.now();
     this.log(
       "debug",
@@ -462,13 +473,19 @@ export class KickWatcher implements TablessWatchController {
     channel: ChannelCandidate,
     options: { force?: boolean } = {},
   ): Promise<KickChannelTargets> {
-    if (!options.force && channel.channelId && channel.broadcastId) {
-      const known: KickChannelTargets = {
-        channelId: channel.channelId,
-        liveStreamId: channel.broadcastId,
-        isLive: true,
-        categoryId: channel.categoryId,
-      };
+    // An earlier read is newer than the candidate; one that saw the stream offline
+    // leaves nothing to connect with.
+    const known: KickChannelTargets | undefined =
+      this.targets
+      ?? (channel.channelId && channel.broadcastId
+        ? {
+            channelId: channel.channelId,
+            liveStreamId: channel.broadcastId,
+            isLive: true,
+            categoryId: channel.categoryId,
+          }
+        : undefined);
+    if (!options.force && known?.isLive) {
       try {
         return await this.fetchTargets(channel, { force: true });
       } catch (error) {
