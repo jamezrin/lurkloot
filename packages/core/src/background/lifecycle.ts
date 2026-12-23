@@ -254,6 +254,53 @@ export function createLifecycle<S extends EngineSettings>(
     });
   }
 
+  // A leftover watch tab the browser would not close stays owned, so the next
+  // tick reuses it or closes it instead of opening a second one beside it. The
+  // cleanup above has already forgotten every tab, and only the ones confirmed
+  // open come back: a tab id from before a browser restart may now belong to a
+  // tab of the user's. A failed save is reported and does not stop the rest of
+  // the reconciliation.
+  async function keepOwningStartupTabs(stillOpen: readonly ManagedWatchTab[]): Promise<void> {
+    await withStateLock(() =>
+      withEventCollector(async (emit, events) => {
+        try {
+          const kept = new Set<number>();
+          await commitState(PLATFORMS, undefined, (state) => {
+            const sessions = { ...state.sessions };
+            const managedWatchTabs = { ...state.managedWatchTabs };
+            for (const tab of stillOpen) {
+              const session = sessions[tab.platform];
+              // Another tick may have taken a tab since; it owns that one.
+              if (managedWatchTabs[tab.platform] || session.tabId !== undefined) continue;
+              kept.add(tab.tabId);
+              managedWatchTabs[tab.platform] = tab;
+              sessions[tab.platform] = {
+                ...session,
+                tabId: tab.tabId,
+                tabManagedByExtension: true,
+              };
+            }
+            return kept.size > 0 ? { ...state, sessions, managedWatchTabs } : undefined;
+          });
+          for (const { platform, tabId } of stillOpen) {
+            emit({
+              category: "diagnostic",
+              platform,
+              level: "warn",
+              message: kept.has(tabId)
+                ? `Could not close watch tab ${tabId} left from before the restart; still managing it`
+                : `Could not close watch tab ${tabId} left from before the restart, and another watch tab is already open`,
+            });
+          }
+        } catch (error) {
+          for (const { platform } of stillOpen)
+            emitHostCallbackError(emit, platform, error, "Could not keep managing a watch tab");
+        }
+        await reportBestEffort(events);
+      }),
+    );
+  }
+
   // The restart reconciliation every host runs when its process starts
   // (#593): the extension on browser startup, the CLI on every process start.
   // It re-ensures the jobs, releases heartbeat ownership held by the previous
@@ -295,7 +342,8 @@ export function createLifecycle<S extends EngineSettings>(
     const { tabs } = ports;
     if (tabs && cleanup.managedTabs.length > 0) {
       // Tabs left over from before the host restarted.
-      await tabs.watch.closeManaged(cleanup.managedTabs, "host-restart");
+      const stillOpen = await tabs.watch.closeManaged(cleanup.managedTabs, "host-restart");
+      if (stillOpen.length > 0) await keepOwningStartupTabs(stillOpen);
     }
     if (
       !preservePageContexts
