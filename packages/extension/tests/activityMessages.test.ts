@@ -1,3 +1,4 @@
+import type { RuntimeMessage } from "@lurkloot/shared/messages";
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import { describe, expect, it, vi } from "vitest";
 import type { ActivityHistoryRecord, EngineEvent } from "@lurkloot/shared/events";
@@ -223,6 +224,9 @@ describe("activity event reporting", () => {
 });
 
 describe("runtime message dispatch", () => {
+  const extensionOrigin = "chrome-extension://lurkloot";
+  const popup = { url: `${extensionOrigin}/popup.html` };
+
   function setup() {
     const exportCliCredentials = vi.fn(async () => "credentials");
     const resetExtension = vi.fn(async () => "reset");
@@ -234,6 +238,7 @@ describe("runtime message dispatch", () => {
       handleActivityMessage,
       handleCoreMessage,
       dispatch: createRuntimeMessageDispatcher({
+        extensionOrigin,
         exportCliCredentials,
         resetExtension,
         handleActivityMessage,
@@ -245,7 +250,9 @@ describe("runtime message dispatch", () => {
   it("routes credential export before every other handler", async () => {
     const env = setup();
 
-    await expect(env.dispatch({ type: "exportCliCredentials" })).resolves.toBe("credentials");
+    await expect(env.dispatch({ type: "exportCliCredentials" }, popup)).resolves.toBe(
+      "credentials",
+    );
 
     expect(env.exportCliCredentials).toHaveBeenCalledOnce();
     expect(env.handleActivityMessage).not.toHaveBeenCalled();
@@ -255,7 +262,7 @@ describe("runtime message dispatch", () => {
   it("routes factory reset to the extension coordinator", async () => {
     const env = setup();
 
-    await expect(env.dispatch({ type: "resetExtension" })).resolves.toBe("reset");
+    await expect(env.dispatch({ type: "resetExtension" }, popup)).resolves.toBe("reset");
 
     expect(env.resetExtension).toHaveBeenCalledOnce();
     expect(env.handleActivityMessage).not.toHaveBeenCalled();
@@ -269,7 +276,7 @@ describe("runtime message dispatch", () => {
   ])("routes $type without calling core", async (message) => {
     const env = setup();
 
-    await expect(env.dispatch(message)).resolves.toBe("activity");
+    await expect(env.dispatch(message, popup)).resolves.toBe("activity");
 
     expect(env.handleActivityMessage).toHaveBeenCalledOnce();
     expect(env.handleActivityMessage).toHaveBeenCalledWith(message);
@@ -279,7 +286,7 @@ describe("runtime message dispatch", () => {
   it("delegates a normal message to core exactly once", async () => {
     const env = setup();
     const message = { type: "getSnapshot" } as const;
-    const sender = { tab: { id: 42, url: "https://www.twitch.tv/creator" } };
+    const sender = { ...popup, tab: { id: 42, url: popup.url } };
 
     await expect(env.dispatch(message, sender)).resolves.toBe("core");
 
@@ -287,5 +294,84 @@ describe("runtime message dispatch", () => {
     expect(env.handleActivityMessage).not.toHaveBeenCalled();
     expect(env.handleCoreMessage).toHaveBeenCalledOnce();
     expect(env.handleCoreMessage).toHaveBeenCalledWith(message, sender);
+  });
+
+  const tab = { id: 7, url: "https://www.twitch.tv/creator" };
+  const content = { url: tab.url, tab };
+  const panel = { url: `${extensionOrigin}/inpagePanel.html`, tab };
+  const appTab = { url: `${extensionOrigin}/app.html?from=popup#drops`, tab: { id: 8 } };
+  const telemetry = {
+    type: "playbackTelemetry",
+    platform: "twitch",
+    telemetry: {},
+  } as unknown as RuntimeMessage;
+
+  it.each([
+    ["a content script", content],
+    ["the in-page panel", panel],
+    ["a sender with no address", { tab }],
+    ["no sender", undefined],
+    ["a site whose address starts like the extension's", { url: `${extensionOrigin}x/popup.html` }],
+    ["another extension page", { url: `${extensionOrigin}/socketHost.html` }],
+  ])("refuses credential export and reset from %s", async (_name, sender) => {
+    const env = setup();
+
+    await expect(env.dispatch({ type: "exportCliCredentials" }, sender)).rejects.toThrow();
+    await expect(env.dispatch({ type: "resetExtension" }, sender)).rejects.toThrow();
+
+    expect(env.exportCliCredentials).not.toHaveBeenCalled();
+    expect(env.resetExtension).not.toHaveBeenCalled();
+  });
+
+  it("gives the app tab every action the popup has", async () => {
+    const env = setup();
+
+    await expect(env.dispatch({ type: "exportCliCredentials" }, appTab)).resolves.toBe(
+      "credentials",
+    );
+    await expect(env.dispatch({ type: "resetExtension" }, appTab)).resolves.toBe("reset");
+    await expect(env.dispatch({ type: "getSnapshot" }, appTab)).resolves.toBe("core");
+  });
+
+  it("keeps the panel's own actions working", async () => {
+    const env = setup();
+
+    await expect(env.dispatch({ type: "getSnapshot" }, panel)).resolves.toBe("core");
+    await expect(env.dispatch({ type: "getActivity", category: "activity" }, panel)).resolves.toBe(
+      "activity",
+    );
+  });
+
+  it("lets a content script send only what the content scripts send", async () => {
+    const env = setup();
+
+    await expect(env.dispatch({ type: "getTabId" }, content)).resolves.toBe(7);
+    await expect(env.dispatch(telemetry, content)).resolves.toBe("core");
+    await expect(
+      env.dispatch({ type: "getPlaybackControl", platform: "twitch" }, content),
+    ).resolves.toBe("core");
+    await expect(
+      env.dispatch(
+        { type: "updateIdleWatchlist", platform: "twitch", channel: "creator", action: "add" },
+        content,
+      ),
+    ).resolves.toBe("core");
+
+    env.handleCoreMessage.mockClear();
+    await expect(env.dispatch({ type: "getSnapshot" }, content)).rejects.toThrow();
+    await expect(
+      env.dispatch({ type: "saveSettings", settingsPatch: {} }, content),
+    ).rejects.toThrow();
+    await expect(env.dispatch({ type: "clearActivity" }, content)).rejects.toThrow();
+    expect(env.handleCoreMessage).not.toHaveBeenCalled();
+    expect(env.handleActivityMessage).not.toHaveBeenCalled();
+  });
+
+  it("refuses a message type it does not know", async () => {
+    const env = setup();
+
+    await expect(
+      env.dispatch({ type: "toString" } as unknown as RuntimeMessage, popup),
+    ).rejects.toThrow();
   });
 });

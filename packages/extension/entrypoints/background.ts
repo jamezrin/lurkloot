@@ -510,6 +510,7 @@ function resetExtension(): Promise<RuntimeSnapshot<ExtensionSettings>> {
 // Credential export reads the user's live session cookies, which only the
 // extension can do. Keep it ahead of activity routing and core delegation.
 const dispatchRuntimeMessage = createRuntimeMessageDispatcher({
+  extensionOrigin,
   exportCliCredentials: () =>
     buildCliCredentialBlob(async (url, name, partitionedUnder) => {
       try {
