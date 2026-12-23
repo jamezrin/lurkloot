@@ -867,7 +867,8 @@ describe("kick viewer watcher", () => {
 
     live = true;
     now += 61_000;
-    const watchEvents = () => socket.parsed().filter((message) => message.type === "user_event");
+    const watchEvents = () =>
+      socket.sent.filter((message) => message.includes("tracking.user.watch.livestream"));
     const before = watchEvents().length;
     await expect(watcher.tick({})).resolves.toMatchObject({ ok: true, live: true });
     expect(watchEvents()).toHaveLength(before + 1);
@@ -905,6 +906,44 @@ describe("kick viewer watcher", () => {
     await watcher.tick({});
     await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
     expect(createWebSocket).toHaveBeenCalledTimes(1);
+    await watcher.stop();
+  });
+
+  it("reconnects with the newest broadcast it saw when the channel info read fails", async () => {
+    let now = 1_000;
+    let channelInfo: () => unknown = () => ({ id: 1, livestream: { id: 2, is_live: true } });
+    const sockets: FakeSocket[] = [];
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.includes("/api/v2/channels/")) return channelInfo();
+      if (url.includes("/viewer/v1/token")) return { data: { token: "tok" } } as unknown;
+      throw new Error(`unexpected url ${url}`);
+    });
+    const watcher = new KickWatcher({
+      fetcher: { fetchJson: fetchJson as never },
+      createWebSocket: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => now,
+    });
+
+    await watcher.start({ ...kickChannel, channelId: "1", broadcastId: "2" }, {});
+    sockets[0]!.emit("open");
+    channelInfo = () => ({ id: 1, livestream: { id: 3, is_live: true } });
+    now += 61_000;
+    await watcher.tick({});
+
+    channelInfo = () => {
+      throw new Error("HTTP 503");
+    };
+    sockets[0]!.readyState = 3;
+    sockets[0]!.emit("error");
+    await watcher.tick({});
+    await watcher.tick({});
+    sockets[1]!.emit("open");
+    const watchEvent = sockets[1]!.parsed().find((message) => message.type === "user_event");
+    expect(watchEvent).toMatchObject({ data: { message: { livestream_id: 3 } } });
     await watcher.stop();
   });
 

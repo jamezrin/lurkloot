@@ -236,9 +236,7 @@ export class KickWatcher implements TablessWatchController {
     this.watchAnnounced = false;
     try {
       this.releaseSocket();
-      // The candidate's ids predate a read that saw the stream offline, so after
-      // one a reconnect needs a fresh read.
-      const targets = await this.fetchTargets(channel, { force: this.targets?.isLive === false });
+      const targets = await this.fetchTargets(channel);
       if (!current()) return;
       this.targets = targets;
       this.lastTargetRefreshAt = this.now();
@@ -475,13 +473,19 @@ export class KickWatcher implements TablessWatchController {
     channel: ChannelCandidate,
     options: { force?: boolean } = {},
   ): Promise<KickChannelTargets> {
-    if (!options.force && channel.channelId && channel.broadcastId) {
-      const known: KickChannelTargets = {
-        channelId: channel.channelId,
-        liveStreamId: channel.broadcastId,
-        isLive: true,
-        categoryId: channel.categoryId,
-      };
+    // An earlier read is newer than the candidate; one that saw the stream offline
+    // leaves nothing to connect with.
+    const known: KickChannelTargets | undefined =
+      this.targets
+      ?? (channel.channelId && channel.broadcastId
+        ? {
+            channelId: channel.channelId,
+            liveStreamId: channel.broadcastId,
+            isLive: true,
+            categoryId: channel.categoryId,
+          }
+        : undefined);
+    if (!options.force && known?.isLive) {
       try {
         return await this.fetchTargets(channel, { force: true });
       } catch (error) {
