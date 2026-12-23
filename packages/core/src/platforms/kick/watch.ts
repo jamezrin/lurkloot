@@ -373,7 +373,7 @@ export class KickWatcher implements TablessWatchController {
   }
 
   private sendWatchEvent(): boolean {
-    if (!this.targets?.liveStreamId) return false;
+    if (!this.targets?.isLive || !this.targets.liveStreamId) return false;
     if (!this.ws || this.ws.readyState !== WEBSOCKET_OPEN) {
       this.connected = false;
       return false;
@@ -425,7 +425,7 @@ export class KickWatcher implements TablessWatchController {
     )
       return;
     const generation = this.generation;
-    const previousLiveStreamId = this.targets.liveStreamId;
+    const previousLiveStreamId = this.targets.isLive ? this.targets.liveStreamId : undefined;
     const targets = await this.fetchTargets(channel, { force: true });
     if (generation !== this.generation) return;
     this.targets = targets;

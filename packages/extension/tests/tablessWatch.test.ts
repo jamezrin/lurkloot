@@ -841,8 +841,7 @@ describe("kick viewer watcher", () => {
     await watcher.stop();
   });
 
-  it("notices that a stream is live again while its socket stayed open", async () => {
-    let now = 1_000;
+  it("pauses tracking while offline and resumes on the same socket and broadcast", async () => {
     let live = true;
     const createWebSocket = vi.fn(() => socket);
     const socket = new FakeSocket();
@@ -855,25 +854,30 @@ describe("kick viewer watcher", () => {
     const watcher = new KickWatcher({
       fetcher: { fetchJson: fetchJson as never },
       createWebSocket,
-      now: () => now,
     });
 
-    await watcher.start(kickChannel, {});
-    socket.emit("open");
-
-    live = false;
-    now += 61_000;
-    await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
-
-    live = true;
-    now += 61_000;
     const watchEvents = () =>
       socket.sent.filter((message) => message.includes("tracking.user.watch.livestream"));
-    const before = watchEvents().length;
-    await expect(watcher.tick({})).resolves.toMatchObject({ ok: true, live: true });
-    expect(watchEvents()).toHaveLength(before + 1);
-    expect(createWebSocket).toHaveBeenCalledTimes(1);
-    await watcher.stop();
+    vi.useFakeTimers();
+    try {
+      await watcher.start({ ...kickChannel, channelId: "1", broadcastId: "2" }, {});
+      socket.emit("open");
+      expect(watchEvents()).toHaveLength(1);
+
+      live = false;
+      vi.advanceTimersByTime(61_000);
+      await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
+      vi.advanceTimersByTime(61_000);
+      expect(watchEvents()).toHaveLength(1);
+
+      live = true;
+      await expect(watcher.tick({})).resolves.toMatchObject({ ok: true, live: true });
+      expect(watchEvents()).toHaveLength(2);
+      expect(createWebSocket).toHaveBeenCalledTimes(1);
+    } finally {
+      await watcher.stop();
+      vi.useRealTimers();
+    }
   });
 
   it("does not reconnect with the candidate's ids after it saw the stream offline", async () => {
