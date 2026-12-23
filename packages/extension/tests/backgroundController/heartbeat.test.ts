@@ -1394,6 +1394,80 @@ describe("background controller", () => {
     expect(winner.tick).not.toHaveBeenCalled();
   });
 
+  // Heartbeats commit without the platform lock, so a change that spans platforms
+  // must decide from the state its commit loads, not from an earlier copy.
+  it.each([
+    [
+      "resuming after a manual close",
+      (env: ReturnType<typeof tablessEnv>) => env.controller.resumeAfterManualClose("kick"),
+      (state: SchedulerState) => state.manualClosePause?.kick === undefined,
+    ],
+    [
+      "a closed tab",
+      (env: ReturnType<typeof tablessEnv>) => env.controller.handleTabRemoved(77),
+      (state: SchedulerState) => state.manualWatchTabs?.kick?.[77] === undefined,
+    ],
+    [
+      "a tab that left the platform",
+      (env: ReturnType<typeof tablessEnv>) =>
+        env.controller.handleTabUpdated(77, "https://example.com/"),
+      (state: SchedulerState) => state.manualWatchTabs?.kick?.[77] === undefined,
+    ],
+    [
+      "the install date",
+      (env: ReturnType<typeof tablessEnv>) => env.controller.ensureInstalledAt(),
+      (state: SchedulerState) => state.installedAt !== undefined,
+    ],
+    [
+      "dismissing the failure prompt",
+      (env: ReturnType<typeof tablessEnv>) =>
+        env.controller.handleMessage({ type: "dismissCriticalFailure", platform: "kick" }),
+      (state: SchedulerState) => state.criticalHealth?.kick?.dismissedAt !== undefined,
+    ],
+  ])("keeps a heartbeat that is being saved during %s", async (_name, change, applied) => {
+    const watcher = fakeTablessWatcher(async () => ({ ok: false, live: true }));
+    const env = tablessEnv();
+    env.twitch.createTablessWatcher = vi.fn(() => watcher);
+    await env.controller.tick(["twitch"]);
+    await env.controller.settleBackgroundWork();
+    const manualWatch = {
+      platform: "kick" as const,
+      tabId: 77,
+      active: true,
+      checkedAt: new Date().toISOString(),
+    };
+    env.state.manualWatch = { kick: manualWatch };
+    env.state.manualWatchTabs = { kick: { 77: manualWatch } };
+    env.state.manualClosePause = {
+      kick: { platform: "kick", closedAt: new Date().toISOString() },
+    };
+    env.state.criticalHealth = {
+      kick: { status: "flagged", reason: "no_progress", records: [] },
+    } as unknown as SchedulerState["criticalHealth"];
+    const before = env.state.sessions.twitch;
+    const saving = deferred<void>();
+    const release = deferred<void>();
+    const save = env.deps.saveState.getMockImplementation()!;
+    env.deps.saveState.mockImplementationOnce(async (state: SchedulerState) => {
+      saving.resolve();
+      await release.promise;
+      await save(state);
+    });
+
+    advanceToNextHeartbeatDue();
+    const beat = env.controller.runWatchHeartbeat();
+    await saving.promise;
+    const changing = change(env);
+    await drainMicrotasks();
+    release.resolve();
+    await Promise.all([beat, changing]);
+
+    expect(applied(env.state)).toBe(true);
+    const after = env.state.sessions.twitch;
+    expect(after.heartbeatChecks).toBe((before.heartbeatChecks ?? 0) + 1);
+    expect(after.tablessHeartbeat?.nextDueAt).not.toBe(before.tablessHeartbeat?.nextDueAt);
+  });
+
   it("does not let a stale non-tabless removal clear a newer committed winner", async () => {
     const winnerStart = deferred<void>();
     const winner = fakeTablessWatcher(async () => ({ ok: true, live: true }), "kick");

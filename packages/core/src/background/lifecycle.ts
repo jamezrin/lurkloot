@@ -107,14 +107,13 @@ export function createLifecycle<S extends EngineSettings>(
     | "invalidateSelection"
     | "markPlatformsStarting"
     | "normalizeStartupSettings"
-    | "persistAndReport"
+    | "commitState"
     | "reconcileKickChallengeJob"
     | "reconcileDropClaimJobs"
     | "reconcileWatchPauseJob"
     | "reconcileTwitchChannelPointsAlarm"
     | "refreshAuthHealth"
     | "reportBestEffort"
-    | "saveOperationalState"
     | "stopDiscoverySignalControllersAndReport"
     | "stopDiscoverySignalControllersInBackground"
     | "stopTwitchChannelPointsPushAndReport"
@@ -171,14 +170,13 @@ export function createLifecycle<S extends EngineSettings>(
     invalidateSelection,
     markPlatformsStarting,
     normalizeStartupSettings,
-    persistAndReport,
+    commitState,
     reconcileKickChallengeJob,
     reconcileDropClaimJobs,
     reconcileWatchPauseJob,
     reconcileTwitchChannelPointsAlarm,
     refreshAuthHealth,
     reportBestEffort,
-    saveOperationalState,
     stopDiscoverySignalControllersAndReport,
     stopDiscoverySignalControllersInBackground,
     stopTwitchChannelPointsPushAndReport,
@@ -250,9 +248,9 @@ export function createLifecycle<S extends EngineSettings>(
 
   async function ensureInstalledAt(installedAt = new Date().toISOString()): Promise<void> {
     await withStateLock(async () => {
-      const state = await ports.storage.loadState();
-      if (state.installedAt) return;
-      await saveOperationalState({ ...state, installedAt });
+      await commitState(PLATFORMS, undefined, (state) =>
+        state.installedAt ? undefined : { ...state, installedAt },
+      );
     });
   }
 
@@ -277,16 +275,19 @@ export function createLifecycle<S extends EngineSettings>(
 
     const preservePageContexts = isFarmingActive(settings) && settings.autoStartDropFarming;
     const { state, cleanup } = await withStateLock(async () => {
-      const state = await ports.storage.loadState();
-      registerManagedPageContextTabs(
-        tabRegistry,
-        preservePageContexts ? (state.managedPageContextTabs ?? {}) : {},
-      );
-      const cleanup = staleStartupCleanup(state, preservePageContexts);
-      if (cleanup.hasStaleSession) {
-        const restartEvents = farmingLifecycleEvents(state, cleanup.state);
-        await persistAndReport(cleanup.state, restartEvents);
-      }
+      let read: { state: SchedulerState; cleanup: ReturnType<typeof staleStartupCleanup> };
+      await commitState(PLATFORMS, undefined, (state) => {
+        registerManagedPageContextTabs(
+          tabRegistry,
+          preservePageContexts ? (state.managedPageContextTabs ?? {}) : {},
+        );
+        const cleanup = staleStartupCleanup(state, preservePageContexts);
+        read = { state, cleanup };
+        return cleanup.hasStaleSession ? cleanup.state : undefined;
+      });
+      const { state, cleanup } = read!;
+      if (cleanup.hasStaleSession)
+        await reportBestEffort(farmingLifecycleEvents(state, cleanup.state));
       return { state, cleanup };
     });
     if (!cleanup.hasStaleSession) return normalizeStartupSettings();

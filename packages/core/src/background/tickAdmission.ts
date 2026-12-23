@@ -31,7 +31,7 @@ export function createTickAdmission<S extends EngineSettings>(
     | "diagnosticEvent"
     | "discoverySignalRefreshAllowed"
     | "runClaimHandoff"
-    | "saveOperationalState"
+    | "commitState"
     | "selectionBypassesBackoff"
     | "selectionIsForced"
     | "startPendingDiscoverySignalRefresh"
@@ -67,7 +67,7 @@ export function createTickAdmission<S extends EngineSettings>(
     diagnosticEvent,
     discoverySignalRefreshAllowed,
     runClaimHandoff,
-    saveOperationalState,
+    commitState,
     selectionBypassesBackoff,
     selectionIsForced,
     startPendingDiscoverySignalRefresh,
@@ -363,35 +363,35 @@ export function createTickAdmission<S extends EngineSettings>(
     transitionIsCurrent: () => boolean = () => true,
   ): Promise<void> {
     await withStateLock(async () => {
-      const [settings, state] = await Promise.all([
-        ports.storage.loadSettings(),
-        ports.storage.loadState(),
-      ]);
-      if (!transitionIsCurrent()) return;
-      let changed = false;
-      const sessions = { ...state.sessions };
-      for (const platform of platforms) {
-        if (!settings.platform[platform].enabled) continue;
-        const session = state.sessions[platform];
-        // An already-watching platform is not "starting" — leave its live status
-        // (and its channel) alone so a toggle elsewhere never blanks it. A
-        // platform held by a manual-close pause stays paused until the user
-        // clears that pause explicitly.
-        if (session.status === "watching" || state.manualClosePause?.[platform]) continue;
-        sessions[platform] = {
-          ...session,
-          status: "starting",
-          message: "Starting automation",
-          reasonCode: "no_existing_session",
-        };
-        changed = true;
-      }
-      if (!changed) return;
-      if (!transitionIsCurrent()) return;
-      await saveOperationalState({ ...state, sessions });
-      if (!transitionIsCurrent()) {
-        await saveOperationalState(state);
-      }
+      const settings = await ports.storage.loadSettings();
+      // The sessions as they were, to put back if the transition is superseded.
+      const replaced: Partial<SchedulerState["sessions"]> = {};
+      const result = await commitState(PLATFORMS, transitionIsCurrent, (state) => {
+        const sessions = { ...state.sessions };
+        for (const platform of platforms) {
+          if (!settings.platform[platform].enabled) continue;
+          const session = state.sessions[platform];
+          // An already-watching platform is not "starting" — leave its live status
+          // (and its channel) alone so a toggle elsewhere never blanks it. A
+          // platform held by a manual-close pause stays paused until the user
+          // clears that pause explicitly.
+          if (session.status === "watching" || state.manualClosePause?.[platform]) continue;
+          sessions[platform] = {
+            ...session,
+            status: "starting",
+            message: "Starting automation",
+            reasonCode: "no_existing_session",
+          };
+          replaced[platform] = session;
+        }
+        return Object.keys(replaced).length > 0 ? { ...state, sessions } : undefined;
+      });
+      if (result.status !== "accepted" || transitionIsCurrent()) return;
+      // The platform locks are still held, so nothing else replaced these.
+      await commitState(PLATFORMS, undefined, (state) => ({
+        ...state,
+        sessions: { ...state.sessions, ...replaced },
+      }));
     });
   }
 
