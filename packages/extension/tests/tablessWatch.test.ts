@@ -544,7 +544,7 @@ describe("kick viewer watcher", () => {
 
     await expect(watcher.tick({})).resolves.toMatchObject({
       ok: false,
-      message: "Kick viewer WebSocket error; falling back to a watch tab",
+      message: "Kick viewer WebSocket error",
     });
     expect(sockets).toHaveLength(1);
 
@@ -867,9 +867,75 @@ describe("kick viewer watcher", () => {
 
     live = true;
     now += 61_000;
+    const watchEvents = () => socket.parsed().filter((message) => message.type === "user_event");
+    const before = watchEvents().length;
     await expect(watcher.tick({})).resolves.toMatchObject({ ok: true, live: true });
+    expect(watchEvents()).toHaveLength(before + 1);
     expect(createWebSocket).toHaveBeenCalledTimes(1);
     await watcher.stop();
+  });
+
+  it("does not reconnect with the candidate's ids after it saw the stream offline", async () => {
+    let now = 1_000;
+    let channelInfo: () => unknown = () => ({ id: 1, livestream: { id: 2, is_live: true } });
+    const socket = new FakeSocket();
+    const createWebSocket = vi.fn(() => socket);
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.includes("/api/v2/channels/")) return channelInfo();
+      if (url.includes("/viewer/v1/token")) return { data: { token: "tok" } } as unknown;
+      throw new Error(`unexpected url ${url}`);
+    });
+    const watcher = new KickWatcher({
+      fetcher: { fetchJson: fetchJson as never },
+      createWebSocket,
+      now: () => now,
+    });
+
+    await watcher.start({ ...kickChannel, channelId: "1", broadcastId: "2" }, {});
+    socket.emit("open");
+    channelInfo = () => ({ id: 1, livestream: null });
+    now += 61_000;
+    await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
+
+    channelInfo = () => {
+      throw new Error("HTTP 503");
+    };
+    socket.readyState = 3;
+    socket.emit("error");
+    await watcher.tick({});
+    await expect(watcher.tick({})).resolves.toMatchObject({ ok: false, live: false });
+    expect(createWebSocket).toHaveBeenCalledTimes(1);
+    await watcher.stop();
+  });
+
+  it("drops a channel read that finishes after stop", async () => {
+    let now = 1_000;
+    let finishRead: ((value: unknown) => void) | undefined;
+    let channelInfo: () => unknown = () => ({ id: 1, livestream: { id: 2, is_live: true } });
+    const socket = new FakeSocket();
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.includes("/api/v2/channels/")) return channelInfo();
+      if (url.includes("/viewer/v1/token")) return { data: { token: "tok" } } as unknown;
+      throw new Error(`unexpected url ${url}`);
+    });
+    const watcher = new KickWatcher({
+      fetcher: { fetchJson: fetchJson as never },
+      createWebSocket: () => socket,
+      now: () => now,
+    });
+
+    await watcher.start(kickChannel, {});
+    socket.emit("open");
+    channelInfo = () =>
+      new Promise((resolve) => {
+        finishRead = resolve;
+      });
+    now += 61_000;
+    const tick = watcher.tick({});
+    await vi.waitFor(() => expect(finishRead).toBeDefined());
+    await watcher.stop();
+    finishRead?.({ id: 1, livestream: { id: 2, is_live: true } });
+    await expect(tick).resolves.toMatchObject({ ok: false, live: false });
   });
 
   it("stays healthy when Kick's channel info reports a different category", async () => {

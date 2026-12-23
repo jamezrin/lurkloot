@@ -236,7 +236,9 @@ export class KickWatcher implements TablessWatchController {
     this.watchAnnounced = false;
     try {
       this.releaseSocket();
-      const targets = await this.fetchTargets(channel);
+      // The candidate's ids predate a read that saw the stream offline, so after
+      // one a reconnect needs a fresh read.
+      const targets = await this.fetchTargets(channel, { force: this.targets?.isLive === false });
       if (!current()) return;
       this.targets = targets;
       this.lastTargetRefreshAt = this.now();
@@ -280,7 +282,7 @@ export class KickWatcher implements TablessWatchController {
         if (ws !== this.ws) return;
         this.connected = false;
         this.failed = true;
-        this.failureMessage = "Kick viewer WebSocket error; falling back to a watch tab";
+        this.failureMessage = "Kick viewer WebSocket error";
         this.log("warn", `${this.failureMessage} (${channel.username})`);
       });
     } catch (error) {
@@ -424,8 +426,11 @@ export class KickWatcher implements TablessWatchController {
       || this.now() - this.lastTargetRefreshAt < STREAM_TARGET_REFRESH_MS
     )
       return;
+    const generation = this.generation;
     const previousLiveStreamId = this.targets.liveStreamId;
-    this.targets = await this.fetchTargets(channel, { force: true });
+    const targets = await this.fetchTargets(channel, { force: true });
+    if (generation !== this.generation) return;
+    this.targets = targets;
     this.lastTargetRefreshAt = this.now();
     this.log(
       "debug",
