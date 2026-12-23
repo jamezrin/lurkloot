@@ -14,6 +14,7 @@ const candidates = new Set([
   ".github/workflows/prepare-release.yml",
   ".github/workflows/release-candidate.yml",
 ]);
+const macRunners = new Set(["macos-latest", "macos-15-intel"]);
 const allocationFailure =
   "The job was not acquired by Runner of type hosted even after multiple attempts";
 
@@ -47,7 +48,7 @@ export async function retryMacos(client, run, wait = delay) {
     if (
       !["cancelled", "failure"].includes(job.conclusion)
       || job.runner_id
-      || !job.labels?.includes("macos-latest")
+      || !job.labels?.some((label) => macRunners.has(label))
       || job.steps?.some((step) => step.started_at)
     )
       return false;

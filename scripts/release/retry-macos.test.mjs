@@ -24,6 +24,12 @@ function fixture() {
     steps: [],
     check_run_url: "https://api.github.com/repos/owner/project/check-runs/99",
   };
+  const intel = {
+    ...mac,
+    name: "preview / desktop / build (macos-x64, macos-15-intel)",
+    labels: ["macos-15-intel"],
+    check_run_url: "https://api.github.com/repos/owner/project/check-runs/100",
+  };
   const gate = {
     name: `preview / gate PR 42 at ${sha} for release/major v2.0.0`,
     conclusion: "failure",
@@ -33,6 +39,7 @@ function fixture() {
     annotation_level: "failure",
     message: "The job was not acquired by Runner of type hosted even after multiple attempts",
   };
+  const intelAnnotation = { ...annotation };
   const pr = {
     state: "open",
     base: { ref: "main" },
@@ -61,6 +68,8 @@ function fixture() {
           return tags.map((tag) => ({ ref: `refs/tags/${tag}` }));
         case "/actions/runs/123/jobs?per_page=100":
           return { jobs, total_count: jobs.length };
+        case "/check-runs/100/annotations":
+          return [intelAnnotation];
         case "/check-runs/99/annotations":
           return [annotation];
         case "/actions/runs/123":
@@ -80,8 +89,10 @@ function fixture() {
     pr,
     jobs,
     mac,
+    intel,
     gate,
     annotation,
+    intelAnnotation,
     status,
     requests,
     waits,
@@ -164,5 +175,23 @@ test("a parallel minor release invalidates the previously selected patch retry",
   f.gate.name = f.gate.name.replace("release/major v2.0.0", "release/patch v1.5.1");
   const retried = await f.retry(() => f.tags.push("v1.6.0"));
   assert.equal(retried, false);
+  assert.deepEqual(f.requests, []);
+});
+
+test("retry Intel allocation failures alone or alongside ARM64 with one request", async () => {
+  for (const both of [false, true]) {
+    const f = fixture();
+    if (!both) f.jobs.shift();
+    f.jobs.push(f.intel);
+    assert.equal(await f.retry(), true);
+    assert.deepEqual(f.requests, [["/actions/runs/123/rerun-failed-jobs", "POST"]]);
+  }
+});
+
+test("an ARM64 allocation failure cannot mask a manual Intel cancellation", async () => {
+  const f = fixture();
+  f.jobs.push(f.intel);
+  f.intelAnnotation.message = "Cancelled by user";
+  assert.equal(await f.retry(), false);
   assert.deepEqual(f.requests, []);
 });
