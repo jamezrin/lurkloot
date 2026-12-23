@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Excluded a campaign by mistake? It is under Skipped in the Queue, with a button to put it back."
   },
+  "tipCampaignMode": {
+    "message": "Want to choose what gets farmed? Set the switch above to Only ones I pick."
+  },
   "tipTranslations": {
     "message": "Translations are maintained automatically with AI. Help improve them on GitHub."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Its Queue group farms no reward types. Pin it to farm it."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "You have not picked this campaign."
   },
   "campaignRejectionGroupOff": {
     "message": "Its Queue group farms no reward types."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Show fewer"
+  },
+  "campaignModeTitle": {
+    "message": "Campaigns to farm"
+  },
+  "campaignModeDescription": {
+    "message": "Farm every campaign Lurkloot finds, or only the ones you pick in the Queue."
+  },
+  "campaignModeAll": {
+    "message": "All campaigns"
+  },
+  "campaignModePicked": {
+    "message": "Only ones I pick"
+  },
+  "campaignModeAllHint": {
+    "message": "Every campaign is farmed unless you exclude it."
+  },
+  "campaignModePickedHint": {
+    "message": "Only the campaigns you pick are farmed. To pick one, press Farm on it in the Queue. Switching this on picks your pinned campaigns and the ones you have started."
+  },
+  "campaignFarm": {
+    "message": "Farm"
+  },
+  "campaignFarmHint": {
+    "message": "Farm this campaign"
+  },
+  "campaignFarmUndo": {
+    "message": "Picked. Click to stop farming it"
+  },
+  "campaignExcludeQuick": {
+    "message": "Exclude this campaign"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Excluded. Click to undo"
+  },
+  "queueNotPicked": {
+    "message": "Not picked"
+  },
+  "queueEmptyNotPicked": {
+    "message": "No picked campaigns to farm. Press Farm on a campaign below."
   },
   "campaignExclude": {
     "message": "Exclude"

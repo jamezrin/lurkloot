@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Campagne exclue par erreur ? Elle est sous Ignorées dans la File, avec un bouton pour la remettre."
   },
+  "tipCampaignMode": {
+    "message": "Vous voulez choisir ce qui est farmé ? Réglez l’interrupteur du haut sur « Seulement les choisies »."
+  },
   "tipTranslations": {
     "message": "Les traductions sont maintenues automatiquement par IA. Aidez à les améliorer sur GitHub."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Son groupe de la file ne farme aucun type de récompense. Épinglez-la pour la farmer."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Vous n'avez pas choisi cette campagne."
   },
   "campaignRejectionGroupOff": {
     "message": "Son groupe de la file ne farme aucun type de récompense."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Afficher moins"
+  },
+  "campaignModeTitle": {
+    "message": "Campagnes à farmer"
+  },
+  "campaignModeDescription": {
+    "message": "Farmer toutes les campagnes trouvées par Lurkloot, ou seulement celles que vous choisissez dans la File."
+  },
+  "campaignModeAll": {
+    "message": "Toutes"
+  },
+  "campaignModePicked": {
+    "message": "Seulement les choisies"
+  },
+  "campaignModeAllHint": {
+    "message": "Chaque campagne est farmée, sauf si vous l'excluez."
+  },
+  "campaignModePickedHint": {
+    "message": "Seules les campagnes que vous choisissez sont farmées. Pour en choisir une, appuyez sur Farmer dessus dans la File. Activer ce mode choisit vos campagnes épinglées et celles que vous avez commencées."
+  },
+  "campaignFarm": {
+    "message": "Farmer"
+  },
+  "campaignFarmHint": {
+    "message": "Farmer cette campagne"
+  },
+  "campaignFarmUndo": {
+    "message": "Choisie. Cliquez pour arrêter de la farmer."
+  },
+  "campaignExcludeQuick": {
+    "message": "Exclure cette campagne"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Exclue. Cliquez pour annuler."
+  },
+  "queueNotPicked": {
+    "message": "Pas encore choisies"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Aucune campagne choisie à farmer. Appuyez sur Farmer sur une campagne ci-dessous."
   },
   "campaignExclude": {
     "message": "Exclure"

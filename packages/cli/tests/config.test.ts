@@ -587,6 +587,8 @@ describe("loadConfig", () => {
       expect(accounts[platform]).toMatchObject({
         rewardFilter: defaults.rewardFilter,
         unlinkedCampaigns: defaults.unlinkedCampaigns,
+        campaignMode: defaults.campaignMode,
+        pickedCampaignIds: defaults.pickedCampaignIds,
       });
     }
   });

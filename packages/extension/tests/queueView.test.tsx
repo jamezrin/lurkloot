@@ -146,6 +146,9 @@ function queuePanel(
       onUnlinkedCampaignsChange={() => undefined}
       onRefreshCampaign={() => undefined}
       onPinChange={() => undefined}
+      campaignMode={settings.platform.twitch.campaignMode}
+      onCampaignModeChange={() => undefined}
+      onTogglePick={() => undefined}
       onToggleExclude={() => undefined}
       onOpenGames={() => undefined}
       onOpenSettings={() => undefined}
@@ -442,6 +445,9 @@ describe("queue view", () => {
         onUnlinkedCampaignsChange={() => undefined}
         onRefreshCampaign={() => undefined}
         onPinChange={() => undefined}
+        campaignMode="all"
+        onCampaignModeChange={() => undefined}
+        onTogglePick={() => undefined}
         onToggleExclude={() => undefined}
         onOpenGames={() => undefined}
         onOpenSettings={() => undefined}
@@ -1574,5 +1580,183 @@ describe("formatClockTime", () => {
     expect(formatClockTime(later(7, 9), "en", now)).toBe(
       formatDateTime(new Date(later(7, 9)).toISOString(), "en"),
     );
+  });
+});
+
+describe("picking and excluding from the card", () => {
+  const withTwitch = (twitch: Record<string, unknown>) =>
+    mergeSettings({ platform: { twitch } } as never);
+  const farmOf = (container: Element, id: string) =>
+    container.querySelector<HTMLButtonElement>(`[data-campaign-id="${id}"] [data-campaign-farm]`);
+  const excludeOf = (container: Element, id: string) =>
+    container.querySelector<HTMLButtonElement>(
+      `[data-campaign-id="${id}"] [data-campaign-exclude-quick]`,
+    );
+  const expandedCard = (container: Element, id: string) =>
+    container
+      .querySelector(`[data-campaign-id="${id}"] button[aria-expanded][aria-label="${id}"]`)
+      ?.getAttribute("aria-expanded");
+  const subscription: DropReward = {
+    id: "sub",
+    name: "sub",
+    requiredMinutes: 0,
+    requiredSubs: 1,
+    watchedMinutes: 0,
+    status: "locked",
+    requirement: "subscription",
+  };
+  const picked = withTwitch({
+    campaignMode: "picked",
+    pickedCampaignIds: ["mine"],
+    excludedCampaignIds: ["hidden"],
+  });
+  const sources = [
+    campaign("mine"),
+    campaign("new"),
+    campaign("hidden"),
+    campaign("needs-sub", { rewards: [subscription] }),
+  ];
+
+  it("lists undecided campaigns under Not picked, open and before the other groups", () => {
+    const { container } = queue(views(sources, picked), picked);
+    expect(rows(container, "strategy")).toEqual(["mine"]);
+    expect(rows(container, "not-picked")).toEqual(["new"]);
+    expect(groups(container).indexOf("not-picked")).toBeLessThan(
+      groups(container).indexOf("action-required"),
+    );
+    const disclosure = container.querySelector('[data-queue-disclosure="not-picked"]');
+    expect(disclosure?.getAttribute("aria-expanded")).toBe("true");
+    expect(disclosure?.textContent).toContain("1");
+    expand(container, "skipped");
+    expect(rows(container, "skipped")).toEqual(["hidden"]);
+  });
+
+  it("shows each campaign's choice on its buttons, and changes it without opening the card", () => {
+    const onTogglePick = vi.fn();
+    const onToggleExclude = vi.fn();
+    const { container } = queue(views(sources, picked), picked, { onTogglePick, onToggleExclude });
+    expand(container, "skipped");
+    const states = ["mine", "new", "hidden"].map((id) => [
+      farmOf(container, id)?.getAttribute("aria-pressed"),
+      excludeOf(container, id)?.getAttribute("aria-pressed"),
+    ]);
+    expect(states).toEqual([
+      ["true", "false"],
+      ["false", "false"],
+      ["false", "true"],
+    ]);
+    expect(container.querySelector('[data-campaign-id="hidden"] [data-queue-fix]')).toBeNull();
+
+    const before = expandedCard(container, "new");
+    act(() => farmOf(container, "new")!.click());
+    act(() => excludeOf(container, "new")!.click());
+    expect(onTogglePick.mock.calls).toEqual([["new"]]);
+    expect(onToggleExclude.mock.calls).toEqual([["new"]]);
+    expect(expandedCard(container, "new")).toBe(before);
+  });
+
+  it("only offers Exclude while every campaign is farmed", () => {
+    const settings = withTwitch({ excludedCampaignIds: ["hidden"] });
+    const { container } = queue(views(sources, settings), settings);
+    expand(container, "skipped");
+    expect(container.querySelector("[data-campaign-farm]")).toBeNull();
+    expect(excludeOf(container, "mine")?.getAttribute("aria-pressed")).toBe("false");
+    expect(excludeOf(container, "hidden")).toBeNull();
+    expect(
+      container.querySelector('[data-campaign-id="hidden"] [data-queue-fix]')?.textContent,
+    ).toBe("queueFixInclude");
+    expect(groups(container)).not.toContain("not-picked");
+  });
+
+  it("lets an upcoming campaign be picked, but not one with nothing to watch", () => {
+    const list = [
+      campaign("soon", { status: "upcoming" }),
+      campaign("needs-sub", { rewards: [subscription] }),
+    ];
+    const { container } = queue(views(list, picked), picked);
+    expand(container, "upcoming");
+    expand(container, "action-required");
+    expect(farmOf(container, "soon")).not.toBeNull();
+    expect(excludeOf(container, "soon")).not.toBeNull();
+    expect(farmOf(container, "needs-sub")).toBeNull();
+    expect(excludeOf(container, "needs-sub")).toBeNull();
+  });
+
+  it("updates the buttons of an unchanged campaign when the mode changes", () => {
+    const all = withTwitch({});
+    const list = views([campaign("soon", { status: "upcoming" })], all);
+    const { container } = queue(list, all);
+    expand(container, "upcoming");
+    expect(farmOf(container, "soon")).toBeNull();
+    rerenderQueue(list, picked);
+    expect(farmOf(container, "soon")).not.toBeNull();
+  });
+
+  it("keeps a picked campaign of a blocked game skipped, with the game's fix", () => {
+    const settings = withTwitch({
+      campaignMode: "picked",
+      pickedCampaignIds: ["mine"],
+      blockedCategories: [{ id: "mine", name: "mine" }],
+    });
+    const { container } = queue(views([campaign("mine")], settings), settings);
+    expand(container, "skipped");
+    expect(rows(container, "skipped")).toEqual(["mine"]);
+    expect(container.querySelector('[data-campaign-id="mine"] [data-queue-fix]')?.textContent).toBe(
+      "queueFixGames",
+    );
+    expect(farmOf(container, "mine")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("lets a campaign with only a reward to claim be picked and un-picked", () => {
+    const claimable = { ...subscription, status: "claimable" } as typeof subscription;
+    const list = [campaign("claim-only", { rewards: [claimable] })];
+    const waiting = withTwitch({ campaignMode: "picked" });
+    const first = queue(views(list, waiting), waiting);
+    expect(rows(first.container, "not-picked")).toEqual(["claim-only"]);
+    expect(farmOf(first.container, "claim-only")?.getAttribute("aria-pressed")).toBe("false");
+
+    const done = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["claim-only"] });
+    const second = queue(views(list, done), done);
+    expect(farmOf(second.container, "claim-only")?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("says how to start when nothing is picked", () => {
+    const settings = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["last-season"] });
+    const { container } = queue(views([campaign("new")], settings), settings);
+    expect(container.textContent).toContain("queueEmptyNotPicked");
+  });
+
+  it("keeps the usual empty text when every campaign is excluded", () => {
+    const settings = withTwitch({ campaignMode: "picked", excludedCampaignIds: ["new"] });
+    const { container } = queue(views([campaign("new")], settings), settings);
+    expect(container.textContent).not.toContain("queueEmptyNotPicked");
+    expect(container.textContent).toContain("queueEmpty");
+  });
+
+  it("opens Not picked for a campaign asked for from elsewhere", () => {
+    const list = views([campaign("new")], picked);
+    const { container } = queue(list, picked);
+    act(() =>
+      container.querySelector<HTMLButtonElement>('[data-queue-disclosure="not-picked"]')!.click(),
+    );
+    expect(rows(container, "not-picked")).toEqual([]);
+    act(() => {
+      root!.render(
+        <I18nContext.Provider value={{ t, dir: "ltr", locale: "en" }}>
+          {queuePanel(list, picked, { focus: { id: "new", seq: 1 } })}
+        </I18nContext.Provider>,
+      );
+    });
+    expect(rows(container, "not-picked")).toEqual(["new"]);
+  });
+
+  it("keeps the keyboard on a campaign's button when picking moves its card", () => {
+    const { container } = queue(views(sources, picked), picked);
+    farmOf(container, "new")!.focus();
+    act(() => farmOf(container, "new")!.click());
+    const next = withTwitch({ campaignMode: "picked", pickedCampaignIds: ["mine", "new"] });
+    rerenderQueue(views(sources, next), next);
+    expect(rows(container, "strategy")).toContain("new");
+    expect(document.activeElement).toBe(farmOf(container, "new"));
   });
 });

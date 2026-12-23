@@ -191,7 +191,8 @@ account:
 - In an account's entry: `enabled`, `autoClaim`, `priorityMode`, `preferKnownChannels`,
   `completedByRewardFilter`, `keepFinishedCampaigns`, `skipUnfinishableRewards`,
   `deadlineSafetyMarginMinutes`, `watchSourcePriority`, `watchlistChannels`, `excludedChannels`,
-  `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `unlinkedCampaigns`,
+  `categoryMode`, `rewardFilter`, `campaignPins`, `excludedCampaignIds`, `campaignMode`, `pickedCampaignIds`,
+  `unlinkedCampaigns`,
   `categories`, `favouriteCategories`,
   `blockedCategories`, `subscribedRewardMarks` and `alwaysEnterChat`. A Twitch account also has
   `autoClaimChannelPoints`, `channelPointsPushClaim`, `strictCampaignAvailability`,

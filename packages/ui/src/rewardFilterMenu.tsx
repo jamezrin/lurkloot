@@ -6,6 +6,7 @@ import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Check, ChevronDown, ChevronUp, ListOrdered, Pin, Star } from "lucide-react";
 import type {
+  CampaignMode,
   Platform,
   RewardFilter,
   RewardKind,
@@ -29,6 +30,7 @@ import {
   withRewardGroupKinds,
   type RewardGroup,
 } from "@lurkloot/shared/rewardFilter";
+import { CAMPAIGN_MODES } from "@lurkloot/shared/campaignPicks";
 import {
   DEFAULT_UNLINKED_CAMPAIGN_MODE,
   UNLINKED_CAMPAIGN_MODES,
@@ -37,7 +39,7 @@ import { useT } from "./context";
 import { FLOATING_POPUP_CLASS } from "./dropdown";
 import { FLOATING_POSITIONER_CLASS, usePortalContainer } from "./portal";
 import { useCloseOnOutsideScroll } from "./outsideScroll";
-import { SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
+import { Segmented, SEGMENT_OPTION_CLASS, SEGMENT_TRACK_CLASS } from "./controls";
 import { cn, Toggle } from "./primitives";
 import { Tip } from "./tooltip";
 
@@ -75,6 +77,16 @@ const UNLINKED_MODE_HINT_KEYS: Record<UnlinkedCampaignMode, string> = {
   include: "unlinkedModeIncludeHint",
   skip: "unlinkedModeSkipHint",
   last: "unlinkedModeLastHint",
+};
+
+const CAMPAIGN_MODE_KEYS: Record<CampaignMode, string> = {
+  all: "campaignModeAll",
+  picked: "campaignModePicked",
+};
+
+const CAMPAIGN_MODE_HINT_KEYS: Record<CampaignMode, string> = {
+  all: "campaignModeAllHint",
+  picked: "campaignModePickedHint",
 };
 
 const SECTION_TITLE_CLASS =
@@ -130,6 +142,64 @@ function SegmentedChoice<T extends string>({
         </Radio.Root>
       ))}
     </RadioGroup>
+  );
+}
+
+/** Whether every campaign is farmed or only the ones the user picks: the switch
+ * in the Queue's title row, like the Games page's. Each option explains itself
+ * in its tooltip, as the row has no room for the hint Settings shows. */
+export function CampaignModeSwitch({
+  value,
+  onChange,
+}: {
+  value: CampaignMode;
+  onChange(value: CampaignMode): void;
+}): React.ReactElement {
+  const t = useT();
+  return (
+    <Segmented
+      label={t("campaignModeTitle")}
+      value={value}
+      itemAttribute="data-queue-campaigns"
+      options={CAMPAIGN_MODES.map((mode) => ({
+        value: mode,
+        label: t(CAMPAIGN_MODE_KEYS[mode]),
+        hint: t(CAMPAIGN_MODE_HINT_KEYS[mode]),
+      }))}
+      onChange={onChange}
+    />
+  );
+}
+
+/** The same choice in Settings, with its hint written out. */
+export function CampaignModeField({
+  value,
+  onChange,
+}: {
+  value: CampaignMode;
+  onChange(value: CampaignMode): void;
+}): React.ReactElement {
+  const t = useT();
+  const titleId = useId();
+  const hintId = useId();
+  return (
+    <div className="space-y-1">
+      <div id={titleId} className={SECTION_TITLE_CLASS}>
+        {t("campaignModeTitle")}
+      </div>
+      <SegmentedChoice
+        labelledBy={titleId}
+        describedBy={hintId}
+        options={CAMPAIGN_MODES}
+        value={value}
+        optionLabel={(mode) => t(CAMPAIGN_MODE_KEYS[mode])}
+        attribute="campaign"
+        onChange={onChange}
+      />
+      <p id={hintId} className={HINT_CLASS}>
+        {t(CAMPAIGN_MODE_HINT_KEYS[value])}
+      </p>
+    </div>
   );
 }
 

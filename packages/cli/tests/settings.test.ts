@@ -345,6 +345,9 @@ describe("parseCliSettings", () => {
   it("hard-errors on invalid per-platform eligibility values", () => {
     // Without this the value is dropped and the default silently farms the
     // wrong set of campaigns.
+    expect(() => parseCliSettings({ platform: { kick: { campaignMode: "some" } } })).toThrow(
+      /"platform.kick.campaignMode" must be one of: all, picked/,
+    );
     expect(() => parseCliSettings({ platform: { kick: { unlinkedCampaigns: "first" } } })).toThrow(
       /"platform.kick.unlinkedCampaigns" must be one of: include, skip, last/,
     );

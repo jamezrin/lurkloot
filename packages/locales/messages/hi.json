@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "ग़लती से कोई कैंपेन हटा दिया? वह क़तार के “छोड़े गए” में है, वापस लाने के बटन के साथ।"
   },
+  "tipCampaignMode": {
+    "message": "क्या आप चुनना चाहते हैं कि क्या फ़ार्म हो? ऊपर वाला स्विच “केवल चुने हुए” पर सेट करें।"
+  },
   "tipTranslations": {
     "message": "अनुवादों का रखरखाव AI द्वारा स्वचालित रूप से किया जाता है। उन्हें बेहतर बनाने में GitHub पर मदद करें।"
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "इसके क़तार-समूह में कोई रिवॉर्ड प्रकार फ़ार्म नहीं होता। फ़ार्म करने के लिए इसे पिन करें।"
+  },
+  "campaignRejectionNotPicked": {
+    "message": "आपने यह कैंपेन नहीं चुना है।"
   },
   "campaignRejectionGroupOff": {
     "message": "इसके क़तार-समूह में कोई रिवॉर्ड प्रकार फ़ार्म नहीं होता।"
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "कम दिखाएँ"
+  },
+  "campaignModeTitle": {
+    "message": "फ़ार्म करने वाले कैंपेन"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot को मिलने वाला हर कैंपेन फ़ार्म हो, या केवल वे कैंपेन जिन्हें आप क़तार में चुनें।"
+  },
+  "campaignModeAll": {
+    "message": "सभी कैंपेन"
+  },
+  "campaignModePicked": {
+    "message": "केवल चुने हुए"
+  },
+  "campaignModeAllHint": {
+    "message": "हर कैंपेन फ़ार्म होता है, जब तक आप उसे बाहर न रखें।"
+  },
+  "campaignModePickedHint": {
+    "message": "केवल वे कैंपेन फ़ार्म होते हैं जो आप चुनते हैं। कोई कैंपेन चुनने के लिए, क़तार में उस पर फ़ार्म दबाएँ। यह चालू करने पर आपके पिन किए गए और आपके द्वारा शुरू किए गए कैंपेन चुने जाते हैं।"
+  },
+  "campaignFarm": {
+    "message": "फ़ार्म"
+  },
+  "campaignFarmHint": {
+    "message": "इस कैंपेन को फ़ार्म करें"
+  },
+  "campaignFarmUndo": {
+    "message": "चुना गया। फ़ार्म रोकने के लिए क्लिक करें।"
+  },
+  "campaignExcludeQuick": {
+    "message": "इस कैंपेन को बाहर रखें"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "बाहर रखा गया। वापस लेने के लिए क्लिक करें।"
+  },
+  "queueNotPicked": {
+    "message": "अभी चुना नहीं गया"
+  },
+  "queueEmptyNotPicked": {
+    "message": "फ़ार्म करने के लिए कोई चुना हुआ कैंपेन नहीं है। नीचे किसी कैंपेन पर फ़ार्म दबाएँ।"
   },
   "campaignExclude": {
     "message": "बाहर रखें"

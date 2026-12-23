@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Випадково виключили кампанію? Вона в «Пропущених» у черзі — там є кнопка повернути."
   },
+  "tipCampaignMode": {
+    "message": "Хочете вибрати, що фармити? Перемкніть перемикач угорі на «Лише обрані»."
+  },
   "tipTranslations": {
     "message": "Переклади підтримуються автоматично за допомогою ШІ. Допоможіть покращити їх на GitHub."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Група черги цієї кампанії не фармить жодного типу нагород. Закріпіть, щоб фармити."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Ви не обрали цю кампанію."
   },
   "campaignRejectionGroupOff": {
     "message": "Група черги цієї кампанії не фармить жодного типу нагород."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Показати менше"
+  },
+  "campaignModeTitle": {
+    "message": "Кампанії для фарму"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot фармить кожну знайдену кампанію або лише ті, які ви обрали в черзі."
+  },
+  "campaignModeAll": {
+    "message": "Усі кампанії"
+  },
+  "campaignModePicked": {
+    "message": "Лише обрані"
+  },
+  "campaignModeAllHint": {
+    "message": "Кожна кампанія фармиться, якщо ви її не виключите."
+  },
+  "campaignModePickedHint": {
+    "message": "Фармляться лише ті кампанії, які ви оберете. Щоб обрати кампанію, натисніть у черзі Фармити біля неї. Увімкнення цієї опції обирає закріплені кампанії та ті, які ви вже почали."
+  },
+  "campaignFarm": {
+    "message": "Фармити"
+  },
+  "campaignFarmHint": {
+    "message": "Фармити цю кампанію"
+  },
+  "campaignFarmUndo": {
+    "message": "Обрано. Натисніть, щоб перестати фармити"
+  },
+  "campaignExcludeQuick": {
+    "message": "Виключити цю кампанію"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Виключено. Натисніть, щоб скасувати"
+  },
+  "queueNotPicked": {
+    "message": "Ще не обрані"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Немає обраних кампаній, які можна фармити. Натисніть Фармити на кампанії нижче."
   },
   "campaignExclude": {
     "message": "Виключити"

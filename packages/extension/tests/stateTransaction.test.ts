@@ -412,6 +412,13 @@ describe("state transaction", () => {
       expect(
         settingsPatchEffects({ platform: { twitch: { watchlistChannels: [] } } }, off),
       ).toEqual({ twitch: "discovery" });
+      // A newly picked campaign needs its channels found.
+      expect(
+        settingsPatchEffects({ platform: { twitch: { campaignMode: "picked" } } }, off),
+      ).toEqual({ twitch: "discovery" });
+      expect(
+        settingsPatchEffects({ platform: { twitch: { pickedCampaignIds: ["a"] } } }, off),
+      ).toEqual({ twitch: "discovery" });
       // A pin touches only its own platform.
       expect(settingsPatchEffects({ platform: { kick: { campaignPins: ["a"] } } }, off)).toEqual({
         kick: "selection",

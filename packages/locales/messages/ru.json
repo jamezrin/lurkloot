@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Случайно исключили кампанию? Она в разделе «Пропущенные» в очереди, с кнопкой возврата."
   },
+  "tipCampaignMode": {
+    "message": "Хотите выбрать, что фармить? Переключите тумблер вверху в положение «Только выбранные»."
+  },
   "tipTranslations": {
     "message": "Переводы автоматически поддерживаются с помощью ИИ. Помогите улучшить их на GitHub."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Группа очереди этой кампании не фармит ни одного типа наград. Закрепите, чтобы фармить."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Вы не выбрали эту кампанию."
   },
   "campaignRejectionGroupOff": {
     "message": "Группа очереди этой кампании не фармит ни одного типа наград."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Свернуть"
+  },
+  "campaignModeTitle": {
+    "message": "Кампании для фарма"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot фармит каждую найденную кампанию или только те, которые вы выберете в очереди."
+  },
+  "campaignModeAll": {
+    "message": "Все кампании"
+  },
+  "campaignModePicked": {
+    "message": "Только выбранные"
+  },
+  "campaignModeAllHint": {
+    "message": "Каждая кампания фармится, если вы её не исключите."
+  },
+  "campaignModePickedHint": {
+    "message": "Фармятся только выбранные вами кампании. Чтобы выбрать кампанию, нажмите в очереди Фармить у неё. Включение этой опции выбирает закреплённые кампании и те, которые вы уже начали."
+  },
+  "campaignFarm": {
+    "message": "Фармить"
+  },
+  "campaignFarmHint": {
+    "message": "Фармить эту кампанию"
+  },
+  "campaignFarmUndo": {
+    "message": "Выбрано. Нажмите, чтобы перестать фармить"
+  },
+  "campaignExcludeQuick": {
+    "message": "Исключить эту кампанию"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Исключено. Нажмите, чтобы отменить"
+  },
+  "queueNotPicked": {
+    "message": "Ещё не выбранные"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Нет выбранных кампаний, которые можно фармить. Нажмите Фармить у кампании ниже."
   },
   "campaignExclude": {
     "message": "Исключить"

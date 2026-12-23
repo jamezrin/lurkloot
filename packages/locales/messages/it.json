@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Hai escluso una campagna per sbaglio? È sotto Saltate nella Coda, con un pulsante per rimetterla."
   },
+  "tipCampaignMode": {
+    "message": "Vuoi scegliere cosa farmare? Imposta l’interruttore qui sopra su «Solo le scelte»."
+  },
   "tipTranslations": {
     "message": "Le traduzioni vengono gestite automaticamente con l'IA. Aiutaci a migliorarle su GitHub."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Il suo gruppo della coda non farma nessun tipo di ricompensa. Fissala per farmarla."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Non hai scelto questa campagna."
   },
   "campaignRejectionGroupOff": {
     "message": "Il suo gruppo della coda non farma nessun tipo di ricompensa."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Mostra meno"
+  },
+  "campaignModeTitle": {
+    "message": "Campagne da farmare"
+  },
+  "campaignModeDescription": {
+    "message": "Farma tutte le campagne che trova Lurkloot, o solo quelle che scegli nella Coda."
+  },
+  "campaignModeAll": {
+    "message": "Tutte"
+  },
+  "campaignModePicked": {
+    "message": "Solo le scelte"
+  },
+  "campaignModeAllHint": {
+    "message": "Ogni campagna viene farmata, a meno che tu non la escluda."
+  },
+  "campaignModePickedHint": {
+    "message": "Vengono farmate solo le campagne che scegli. Per sceglierne una, premi Farma su di essa nella Coda. Attivandola si scelgono le campagne fissate e quelle che hai già iniziato."
+  },
+  "campaignFarm": {
+    "message": "Farma"
+  },
+  "campaignFarmHint": {
+    "message": "Farma questa campagna"
+  },
+  "campaignFarmUndo": {
+    "message": "Scelta. Clicca per smettere di farmarla."
+  },
+  "campaignExcludeQuick": {
+    "message": "Escludi questa campagna"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Esclusa. Clicca per annullare."
+  },
+  "queueNotPicked": {
+    "message": "Non ancora scelte"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Nessuna campagna scelta da farmare. Premi Farma su una campagna qui sotto."
   },
   "campaignExclude": {
     "message": "Escludi"

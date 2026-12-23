@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Omylem jste vyloučili kampaň? Je v Přeskočených ve Frontě, s tlačítkem pro vrácení."
   },
+  "tipCampaignMode": {
+    "message": "Chcete vybrat, co se bude farmit? Přepněte přepínač nahoře na „Jen vybrané“."
+  },
   "tipTranslations": {
     "message": "Překlady se udržují automaticky pomocí AI. Pomozte je vylepšit na GitHubu."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Jejich skupina ve frontě nefarmí žádné typy odměn. Připněte ji, aby se farmila."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Tuto kampaň jste nevybrali."
   },
   "campaignRejectionGroupOff": {
     "message": "Jejich skupina ve frontě nefarmí žádné typy odměn."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Zobrazit méně"
+  },
+  "campaignModeTitle": {
+    "message": "Kampaně k farmení"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot farmí každou nalezenou kampaň, nebo jen ty, které vyberete ve frontě."
+  },
+  "campaignModeAll": {
+    "message": "Všechny kampaně"
+  },
+  "campaignModePicked": {
+    "message": "Jen vybrané"
+  },
+  "campaignModeAllHint": {
+    "message": "Každá kampaň se farmí, pokud ji nevyloučíte."
+  },
+  "campaignModePickedHint": {
+    "message": "Farmí se jen kampaně, které vyberete. Chcete-li jednu vybrat, stiskněte u ní ve frontě Farmit. Zapnutím této volby se vyberou připnuté kampaně a ty, které jste už začali."
+  },
+  "campaignFarm": {
+    "message": "Farmit"
+  },
+  "campaignFarmHint": {
+    "message": "Farmit tuto kampaň"
+  },
+  "campaignFarmUndo": {
+    "message": "Vybráno. Kliknutím přestanete farmit"
+  },
+  "campaignExcludeQuick": {
+    "message": "Vyloučit tuto kampaň"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Vyloučeno. Kliknutím vrátíte zpět"
+  },
+  "queueNotPicked": {
+    "message": "Zatím nevybrané"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Žádné vybrané kampaně teď nelze farmit. Stiskněte níže u kampaně Farmit."
   },
   "campaignExclude": {
     "message": "Vyloučit"

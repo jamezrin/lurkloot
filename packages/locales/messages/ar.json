@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "استبعدت حملة بالخطأ؟ ستجدها ضمن المتجاوَزة في قائمة الانتظار، مع زر لإعادتها."
   },
+  "tipCampaignMode": {
+    "message": "هل تريد اختيار ما يُفارَم؟ اضبط المفتاح الموجود أعلاه على «المختارة فقط»."
+  },
   "tipTranslations": {
     "message": "تُصان الترجمات تلقائيًا بالذكاء الاصطناعي. ساعد في تحسينها على GitHub."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "مجموعة قائمة الانتظار الخاصة بها لا تجمع أي أنواع مكافآت. ثبّتها لتجميعها."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "لم تختر هذه الحملة."
   },
   "campaignRejectionGroupOff": {
     "message": "مجموعة قائمة الانتظار الخاصة بها لا تجمع أي أنواع مكافآت."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "عرض أقل"
+  },
+  "campaignModeTitle": {
+    "message": "الحملات للفارم"
+  },
+  "campaignModeDescription": {
+    "message": "تُفارَم كل حملة يجدها Lurkloot، أو الحملات التي تختارها فقط في قائمة الانتظار."
+  },
+  "campaignModeAll": {
+    "message": "كل الحملات"
+  },
+  "campaignModePicked": {
+    "message": "المختارة فقط"
+  },
+  "campaignModeAllHint": {
+    "message": "تُفارَم كل حملة ما لم تستبعدها."
+  },
+  "campaignModePickedHint": {
+    "message": "لا يُفارَم إلا الحملات التي تختارها. لاختيار حملة، اضغط فارم عليها في قائمة الانتظار. يختار تشغيل هذا الخيار حملاتك المثبتة والحملات التي بدأتها."
+  },
+  "campaignFarm": {
+    "message": "فارم"
+  },
+  "campaignFarmHint": {
+    "message": "فارم هذه الحملة"
+  },
+  "campaignFarmUndo": {
+    "message": "مختارة. اضغط لإيقاف فارمها."
+  },
+  "campaignExcludeQuick": {
+    "message": "استبعاد هذه الحملة"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "مستبعدة. اضغط للتراجع."
+  },
+  "queueNotPicked": {
+    "message": "لم تُختر بعد"
+  },
+  "queueEmptyNotPicked": {
+    "message": "لا توجد حملات مختارة للفارم حاليًا. اضغط فارم على حملة أدناه."
   },
   "campaignExclude": {
     "message": "استبعاد"

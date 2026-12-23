@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "¿Excluiste una campaña por error? Está en Omitidas dentro de la Cola, con un botón para devolverla."
   },
+  "tipCampaignMode": {
+    "message": "¿Quieres elegir qué se farmea? Pon el interruptor de arriba en «Solo las elegidas»."
+  },
   "tipTranslations": {
     "message": "Las traducciones se mantienen automáticamente con IA. Ayuda a mejorarlas en GitHub."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Su grupo de la cola no farmea ningún tipo de recompensa. Fíjala para farmearla."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "No has elegido esta campaña."
   },
   "campaignRejectionGroupOff": {
     "message": "Su grupo de la cola no farmea ningún tipo de recompensa."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Mostrar menos"
+  },
+  "campaignModeTitle": {
+    "message": "Campañas a farmear"
+  },
+  "campaignModeDescription": {
+    "message": "Farmear todas las campañas que encuentre Lurkloot, o solo las que elijas en la Cola."
+  },
+  "campaignModeAll": {
+    "message": "Todas"
+  },
+  "campaignModePicked": {
+    "message": "Solo las elegidas"
+  },
+  "campaignModeAllHint": {
+    "message": "Se farmea cada campaña, salvo que la excluyas."
+  },
+  "campaignModePickedHint": {
+    "message": "Solo se farmean las campañas que elijas. Para elegir una, pulsa Farmear en ella en la Cola. Al activarlo se eligen tus campañas fijadas y las que ya hayas empezado."
+  },
+  "campaignFarm": {
+    "message": "Farmear"
+  },
+  "campaignFarmHint": {
+    "message": "Farmear esta campaña"
+  },
+  "campaignFarmUndo": {
+    "message": "Elegida. Haz clic para dejar de farmearla."
+  },
+  "campaignExcludeQuick": {
+    "message": "Excluir esta campaña"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Excluida. Haz clic para deshacer."
+  },
+  "queueNotPicked": {
+    "message": "Aún no elegidas"
+  },
+  "queueEmptyNotPicked": {
+    "message": "No hay campañas elegidas para farmear. Pulsa Farmear en una campaña de abajo."
   },
   "campaignExclude": {
     "message": "Excluir"

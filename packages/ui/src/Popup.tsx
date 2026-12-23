@@ -28,8 +28,10 @@ import type {
 import type { FarmingSessionSummary } from "@lurkloot/shared/farmingSessions";
 import type { ActivityHistoryRecord } from "@lurkloot/shared/events";
 import type {
+  CampaignMode,
   CategorySelection,
   DropCampaign,
+  ExtensionSettings,
   LanguageOverride,
   Platform,
   TwitchExtensionProviderId,
@@ -48,6 +50,13 @@ import {
 import { effectiveLocale, isRtlLocale, type MessageCatalog } from "@lurkloot/shared/i18n";
 import { loadCatalog } from "@lurkloot/locales";
 import { buildFailureReport } from "@lurkloot/shared/failureReport";
+import {
+  campaignModePatch,
+  toggleExclusionPatch,
+  togglePickPatch,
+  type CampaignChoicePatch,
+  type CampaignChoiceSettings,
+} from "@lurkloot/shared/campaignPicks";
 import { applySubscriptionMarks, subscriptionMarkKey } from "@lurkloot/shared/rewards";
 import {
   completedCampaignOwner,
@@ -1721,6 +1730,33 @@ export function PopupFrame({
       },
       { tickAfterSave: true, tickAfterSavePlatforms: [platform] },
     );
+  // From the latest edit, not the rendered settings: a second click can come
+  // before the first has rendered, and each save replaces the whole lists.
+  const saveCampaignChoice = (
+    patchFor: (current: CampaignChoiceSettings, all: ExtensionSettings) => CampaignChoicePatch,
+    target: Platform = platform,
+  ) => {
+    const latest = mergeSettings(settingsOf(settingsRef.current ?? snapshot, target));
+    return updateSettings(
+      { platform: { [target]: patchFor(latest.platform[target], latest) } },
+      { tickAfterSave: true, tickAfterSavePlatforms: [target] },
+    );
+  };
+  // Settings can edit the platform that is not on screen, so the campaigns
+  // under way are that platform's own.
+  const changeCampaignMode = (target: Platform, mode: CampaignMode) =>
+    void saveCampaignChoice(
+      (current, all) =>
+        campaignModePatch(
+          current,
+          mode,
+          snapshot.state.campaigns[target].filter((campaign) => {
+            const section = campaignSection(campaign, all);
+            return section !== "completed" && section !== "expired";
+          }),
+        ),
+      target,
+    );
   const derivationInputs = [
     snapshot.state.campaigns[platform],
     campaignHistory,
@@ -1992,22 +2028,10 @@ export function PopupFrame({
               : pinCampaignAt(pins, campaignId, position),
           )
         }
-        onToggleExclude={(id) => {
-          const next = new Set(settings.platform[platform].excludedCampaignIds);
-          if (next.has(id)) next.delete(id);
-          else next.add(id);
-          return updateSettings(
-            {
-              platform: {
-                [platform]: { excludedCampaignIds: [...next] },
-              },
-            },
-            {
-              tickAfterSave: true,
-              tickAfterSavePlatforms: [platform],
-            },
-          );
-        }}
+        campaignMode={settings.platform[platform].campaignMode}
+        onCampaignModeChange={(mode) => changeCampaignMode(platform, mode)}
+        onTogglePick={(id) => saveCampaignChoice((current) => togglePickPatch(current, id))}
+        onToggleExclude={(id) => saveCampaignChoice((current) => toggleExclusionPatch(current, id))}
         onToggleFavouriteCategory={(category) =>
           updateSettings(
             {
@@ -2226,6 +2250,7 @@ export function PopupFrame({
               if (gamesPlatform !== platform) selectPlatform(gamesPlatform);
               changeView("games");
             }}
+            onCampaignModeChange={changeCampaignMode}
             version={adapter.version}
             hostSettingsGroups={windowFrame?.settingsGroups}
             focusGroupId={

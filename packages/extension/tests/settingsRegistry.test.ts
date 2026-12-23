@@ -181,6 +181,7 @@ describe("settings registry", () => {
         "twitch.watchStreakDefault",
         "twitch.alwaysEnterChat",
         "twitch.watchSourcePriority.order",
+        "twitch.rewards.campaigns",
         "twitch.rewards.filter",
         "twitch.rewards.unlinked",
         "twitch.rewards.endingBeforeDailyRewards",
@@ -192,6 +193,7 @@ describe("settings registry", () => {
         "kick.autoClaimChallenges",
         "kick.alwaysEnterChat",
         "kick.watchSourcePriority.order",
+        "kick.rewards.campaigns",
         "kick.rewards.filter",
         "kick.rewards.unlinked",
         "kick.categories.games",
@@ -282,6 +284,9 @@ describe("the scope of each settings entry", () => {
       t: (key: string) => key,
       settings: DEFAULT_SETTINGS,
       onSettingsChange: async (patch) => void patches.push(patch),
+      // The host builds this patch (campaignModePatch); it is the platform's.
+      onCampaignModeChange: (platform, campaignMode) =>
+        void patches.push({ platform: { [platform]: { campaignMode } } }),
       suggestions: { twitch: [], kick: [] },
       onSearchCategories: async () => [],
       compatibilityRegistry: COMPATIBILITY_REGISTRY,

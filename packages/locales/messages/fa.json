@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "کمپینی را اشتباهی کنار گذاشتید؟ در بخش «ردشده» صف است؛ دکمهٔ بازگرداندن را بزنید."
   },
+  "tipCampaignMode": {
+    "message": "می‌خواهید انتخاب کنید چه چیزی فارم شود؟ کلید بالای صفحه را روی «فقط انتخاب‌شده‌ها» بگذارید."
+  },
   "tipTranslations": {
     "message": "ترجمه‌ها با کمک هوش مصنوعی نگه‌داری می‌شوند. در GitHub به بهبودشان کمک کنید."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "گروه صف آن هیچ نوع پاداشی فارم نمی‌کند. برای فارم‌کردنش سنجاقش کنید."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "این کمپین را انتخاب نکرده‌اید."
   },
   "campaignRejectionGroupOff": {
     "message": "گروه صف آن هیچ نوع پاداشی فارم نمی‌کند."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "نمایش کمتر"
+  },
+  "campaignModeTitle": {
+    "message": "کمپین‌های برای فارم"
+  },
+  "campaignModeDescription": {
+    "message": "هر کمپینی که Lurkloot پیدا می‌کند فارم می‌شود، یا فقط کمپین‌هایی که در صف انتخاب می‌کنید."
+  },
+  "campaignModeAll": {
+    "message": "همه کمپین‌ها"
+  },
+  "campaignModePicked": {
+    "message": "فقط انتخاب‌شده‌ها"
+  },
+  "campaignModeAllHint": {
+    "message": "هر کمپین فارم می‌شود، مگر اینکه آن را مستثنا کنید."
+  },
+  "campaignModePickedHint": {
+    "message": "فقط کمپین‌هایی فارم می‌شوند که خودتان انتخاب کنید. برای انتخاب یکی، روی فارم آن در صف بزنید. روشن‌کردن این گزینه، کمپین‌های سنجاق‌شده و کمپین‌هایی را که شروع کرده‌اید انتخاب می‌کند."
+  },
+  "campaignFarm": {
+    "message": "فارم"
+  },
+  "campaignFarmHint": {
+    "message": "فارم این کمپین"
+  },
+  "campaignFarmUndo": {
+    "message": "انتخاب شد. برای توقف فارم، کلیک کنید."
+  },
+  "campaignExcludeQuick": {
+    "message": "مستثنا کردن این کمپین"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "مستثنا شد. برای لغو کلیک کنید."
+  },
+  "queueNotPicked": {
+    "message": "هنوز انتخاب نشده"
+  },
+  "queueEmptyNotPicked": {
+    "message": "هیچ کمپین انتخاب‌شده‌ای برای فارم نیست. روی فارم یکی از کمپین‌های زیر را بزنید."
   },
   "campaignExclude": {
     "message": "مستثنا کردن"

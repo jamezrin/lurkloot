@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Yanlışlıkla bir kampanyayı mı çıkardın? Sıra'daki Atlanan bölümünde, geri koyma düğmesiyle duruyor."
   },
+  "tipCampaignMode": {
+    "message": "Neyin farmlanacağını seçmek ister misiniz? Üstteki anahtarı “Yalnızca seçtiklerim” olarak ayarlayın."
+  },
   "tipTranslations": {
     "message": "Çeviriler yapay zekâ ile otomatik olarak güncel tutulur. GitHub'da iyileştirmeye yardımcı olun."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Sıra grubu hiçbir ödül türünü farmlamıyor. Farmlamak için sabitleyin."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Bu kampanyayı seçmediniz."
   },
   "campaignRejectionGroupOff": {
     "message": "Sıra grubu hiçbir ödül türünü farmlamıyor."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Daha az göster"
+  },
+  "campaignModeTitle": {
+    "message": "Farmlanacak kampanyalar"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot'un bulduğu her kampanya farmlanır ya da yalnızca Sıra'da seçtiğiniz kampanyalar farmlanır."
+  },
+  "campaignModeAll": {
+    "message": "Tüm kampanyalar"
+  },
+  "campaignModePicked": {
+    "message": "Yalnızca seçtiklerim"
+  },
+  "campaignModeAllHint": {
+    "message": "Hariç tutmadığınız sürece her kampanya farmlanır."
+  },
+  "campaignModePickedHint": {
+    "message": "Yalnızca seçtiğiniz kampanyalar farmlanır. Bir kampanya seçmek için Sıra'da onun Farmla'sına basın. Bunu açmak, sabitlediğiniz ve başlattığınız kampanyaları seçer."
+  },
+  "campaignFarm": {
+    "message": "Farmla"
+  },
+  "campaignFarmHint": {
+    "message": "Bu kampanyayı farmla"
+  },
+  "campaignFarmUndo": {
+    "message": "Seçildi. Farmlamayı durdurmak için tıklayın."
+  },
+  "campaignExcludeQuick": {
+    "message": "Bu kampanyayı hariç tut"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Hariç tutuldu. Geri almak için tıklayın."
+  },
+  "queueNotPicked": {
+    "message": "Henüz seçilmedi"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Farmlanabilecek seçtiğiniz kampanya yok. Aşağıdaki bir kampanyada Farmla'ya basın."
   },
   "campaignExclude": {
     "message": "Hariç tut"

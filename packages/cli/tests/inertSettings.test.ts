@@ -111,6 +111,8 @@ const PER_PLATFORM: Record<string, Backing> = {
   rewardFilter: engine("scheduler reward filter"),
   campaignPins: engine("scheduler campaign priority"),
   excludedCampaignIds: engine("scheduler campaign filter"),
+  campaignMode: engine("scheduler campaign filter"),
+  pickedCampaignIds: engine("scheduler campaign filter"),
   unlinkedCampaigns: engine("scheduler campaign filter"),
   categories: engine("scheduler campaign filter and CLI live discovery games"),
   favouriteCategories: engine("scheduler campaign priority and CLI live discovery games"),

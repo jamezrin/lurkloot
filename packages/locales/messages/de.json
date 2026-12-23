@@ -362,6 +362,9 @@
   "tipExcludedCampaigns": {
     "message": "Eine Kampagne versehentlich ausgeschlossen? Sie steht unter Übersprungen in der Warteschlange, mit einer Taste zum Zurückholen."
   },
+  "tipCampaignMode": {
+    "message": "Möchten Sie auswählen, was gefarmt wird? Stellen Sie den Schalter oben auf „Nur ausgewählte“."
+  },
   "tipTranslations": {
     "message": "Übersetzungen werden automatisch mit KI gepflegt. Hilf mit, sie auf GitHub zu verbessern."
   },
@@ -994,6 +997,9 @@
   },
   "campaignRejectionNotPinned": {
     "message": "Ihre Warteschlangen-Gruppe farmt keine Belohnungstypen. Zum Farmen anheften."
+  },
+  "campaignRejectionNotPicked": {
+    "message": "Sie haben diese Kampagne nicht ausgewählt."
   },
   "campaignRejectionGroupOff": {
     "message": "Ihre Warteschlangen-Gruppe farmt keine Belohnungstypen."
@@ -2299,6 +2305,45 @@
   },
   "campaignFewerChannels": {
     "message": "Weniger anzeigen"
+  },
+  "campaignModeTitle": {
+    "message": "Zu farmende Kampagnen"
+  },
+  "campaignModeDescription": {
+    "message": "Lurkloot farmt jede gefundene Kampagne oder nur die, die Sie in der Warteschlange auswählen."
+  },
+  "campaignModeAll": {
+    "message": "Alle Kampagnen"
+  },
+  "campaignModePicked": {
+    "message": "Nur ausgewählte"
+  },
+  "campaignModeAllHint": {
+    "message": "Jede Kampagne wird gefarmt, außer Sie schließen sie aus."
+  },
+  "campaignModePickedHint": {
+    "message": "Nur die Kampagnen, die Sie auswählen, werden gefarmt. Zum Auswählen drücken Sie in der Warteschlange bei einer Kampagne auf Farmen. Beim Einschalten werden Ihre angehefteten und begonnenen Kampagnen ausgewählt."
+  },
+  "campaignFarm": {
+    "message": "Farmen"
+  },
+  "campaignFarmHint": {
+    "message": "Diese Kampagne farmen"
+  },
+  "campaignFarmUndo": {
+    "message": "Ausgewählt. Klicken, um das Farmen zu beenden"
+  },
+  "campaignExcludeQuick": {
+    "message": "Diese Kampagne ausschließen"
+  },
+  "campaignExcludeQuickUndo": {
+    "message": "Ausgeschlossen. Klicken, um rückgängig zu machen"
+  },
+  "queueNotPicked": {
+    "message": "Noch nicht ausgewählt"
+  },
+  "queueEmptyNotPicked": {
+    "message": "Keine ausgewählte Kampagne zum Farmen. Drücken Sie unten bei einer Kampagne auf Farmen."
   },
   "campaignExclude": {
     "message": "Ausschließen"

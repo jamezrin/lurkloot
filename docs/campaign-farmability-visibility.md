@@ -37,7 +37,9 @@ flowchart TD
     P -- yes --> N3["FALSE — not_pinned"]
     P -- no --> I{"any reward<br/>farmable right now?<br/>not claimed, preconditions met,<br/>relevant, deadline feasible"}
     I -- no --> N1
-    I -- yes --> Y1["TRUE — engine farms it"]
+    I -- yes --> K{"campaignMode = picked<br/>and campaign not picked?"}
+    K -- yes --> N4["FALSE — not_picked"]
+    K -- no --> Y1["TRUE — engine farms it"]
 ```
 
 Account linking does not block watch progress on either platform.
@@ -66,6 +68,13 @@ all earned, so `not_pinned` names only campaigns a pin would start farming, and
 a campaign the pinned kinds also exclude says that first (#731). The engine and
 the popup run the same evaluation, so an unpinned campaign stays listed under
 Skipped with the pin as its fix.
+
+`campaignMode` (per platform) decides whether campaigns are opt-out (`all`) or
+opt-in (`picked`, farming only `pickedCampaignIds`). The pick is judged last, so
+`not_picked` names exactly the campaigns a pick would start farming, and a
+campaign held back by anything else says that instead. An exclusion is judged
+first and wins over a pick. Settings change only through the patches in
+`campaignPicks.ts`, which keep a campaign out of both lists at once.
 
 `evaluateCampaignFarming` applies these gates and returns either
 `{ farmable: true }` or one stable rejection code plus relevant context such
