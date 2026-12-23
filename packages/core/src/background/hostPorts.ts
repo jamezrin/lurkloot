@@ -167,8 +167,12 @@ export interface WatchTabPort {
     emit: EventEmitter,
   ): Promise<WatchTabStopOutcome>;
   // Closes the managed watch tabs a state held; `origin` is recorded against
-  // each tab it closes, so its removal event is not read as the user's.
-  closeManaged(tabs: ManagedWatchTab[], origin: Exclude<TabClosureOrigin, "user">): Promise<void>;
+  // each tab it closes, so its removal event is not read as the user's. Returns
+  // the tabs that are still open because the close failed.
+  closeManaged(
+    tabs: ManagedWatchTab[],
+    origin: Exclude<TabClosureOrigin, "user">,
+  ): Promise<ManagedWatchTab[]>;
   // Tab-mode ad focus. The host owns the focus policy (adFocusMode), so the
   // engine only reports whether an ad is active for a given watch tab.
   applyAdFocus(

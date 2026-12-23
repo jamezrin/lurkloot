@@ -11,6 +11,7 @@ import type {
   DropCampaign,
   DropReward,
   ExtensionSettings,
+  ManagedWatchTab,
   Platform,
   PreparedWatchTab,
   SchedulerState,
@@ -480,7 +481,9 @@ export function harness(
         return watchTabs[session.platform].stop(session, options);
       },
     ),
-    closeManagedTabs: vi.fn(async () => undefined),
+    closeManagedTabs: vi.fn<
+      (tabs: ManagedWatchTab[], origin?: string) => Promise<ManagedWatchTab[]>
+    >(async () => []),
     applyAdFocus: vi.fn<
       (
         platform: Platform,
