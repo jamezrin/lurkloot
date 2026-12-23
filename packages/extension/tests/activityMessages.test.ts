@@ -356,6 +356,18 @@ describe("runtime message dispatch", () => {
     ).rejects.toThrow();
   });
 
+  it("refuses a type that only reads as an allowed one", async () => {
+    const env = setup();
+    const message = {
+      type: ["updateIdleWatchlist"],
+      platform: "twitch",
+      channel: "",
+      action: "add",
+    } as unknown as Parameters<typeof env.dispatch>[0];
+
+    await expect(env.dispatch(message, content)).rejects.toThrow("may not send");
+  });
+
   it("lets a content script send only what the content scripts send", async () => {
     const env = setup();
 

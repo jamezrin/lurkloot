@@ -73,6 +73,12 @@ const ALLOWED_SENDERS: Record<RuntimeMessage["type"], readonly MessageSenderKind
 };
 
 export function senderMaySend(kind: MessageSenderKind, type: RuntimeMessage["type"]): boolean {
-  // A type this build does not know, `toString` included, has no senders.
-  return Object.hasOwn(ALLOWED_SENDERS, type) && ALLOWED_SENDERS[type].includes(kind);
+  // A type this build does not know, `toString` included, has no senders. Nor has
+  // one that is not a string: a lookup reads ["getTabId"] as "getTabId", but the
+  // dispatcher's own comparisons do not.
+  return (
+    typeof type === "string"
+    && Object.hasOwn(ALLOWED_SENDERS, type)
+    && ALLOWED_SENDERS[type].includes(kind)
+  );
 }
