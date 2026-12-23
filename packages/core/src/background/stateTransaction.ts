@@ -416,7 +416,7 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
 
   // Whether to keep the campaigns `next` drops (keepFinishedCampaigns). The
   // settings are read only when it drops one worth keeping, or brings a history
-  // the stored state does not hold (a whole-state commit built before the
+  // the stored state does not hold (one built from a copy read before the
   // history was deleted), which few commits do. Read without the settings lock:
   // a commit racing the setting being turned off may keep one campaign more,
   // which the popup does not show.
@@ -490,26 +490,6 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
       ]);
       return { status: "accepted", previous: latest, state: next };
     });
-  }
-
-  // Commits a whole state the caller built from an earlier load. Every platform
-  // is written, so the caller must hold every platform's lock. The records the
-  // commits themselves keep are taken from the latest state: a removal from
-  // Completed commits without the platform locks, so the caller's copy may
-  // predate it, and would otherwise bring the campaign back and drop its record.
-  function commitWholeState(state: SchedulerState): Promise<CommitResult> {
-    return commit(
-      PLATFORMS,
-      undefined,
-      (latest) => ({
-        ...state,
-        removedCampaigns: latest.removedCampaigns,
-        obtainedRewardTimes: latest.obtainedRewardTimes,
-        campaignHistory: latest.campaignHistory,
-        campaignAccounts: latest.campaignAccounts,
-      }),
-      { writeEquivalent: true },
-    );
   }
 
   // Commits one platform's part of `snapshot`, merged into the latest stored
@@ -689,7 +669,6 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
     stateRevision: (): number => stateRevision,
     readSettingsAndState,
     commit,
-    commitWholeState,
     commitPlatformSnapshot,
     prepareSettingsCommit,
     saveSettingsCommit,

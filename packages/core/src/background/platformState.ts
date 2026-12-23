@@ -34,7 +34,7 @@ function newestTimestamp(
 //   deletes the stored one.
 // - "newestTimestamp": the newer of the two ISO timestamps wins.
 // - "global": not owned by either platform, so the stored value is kept. Its
-//   writers save it with a whole-state commit.
+//   writers change it in a commit of their own.
 export const SCHEDULER_STATE_MERGE = {
   sessions: "platform",
   authHealth: "platform",
@@ -58,7 +58,7 @@ export const SCHEDULER_STATE_MERGE = {
   // copy may predate a read, a watch event or a payout.
   watchStreaks: "global",
   watchStreakLists: "global",
-  // Written only by the farming-session reconcile, as a whole-state commit; a
+  // Written only by the farming-session reconcile, in a commit of its own; a
   // platform tick never owns it.
   farmingSessions: "global",
   // Written by the user's removals and by dropRemovedCampaigns, which every

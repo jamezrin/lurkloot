@@ -312,8 +312,8 @@ export function createWatchStreakLane<S extends EngineSettings>(
     AbortSignal.any([signal, AbortSignal.timeout(WATCH_STREAK_REQUEST_TIMEOUT_MS)]);
 
   // Applies `change` to the latest state while the account is still signed in.
-  // The platform lock is held for the write alone: a whole-state commit builds
-  // on a copy it loaded under every lock, and would otherwise undo this one.
+  // The platform lock is held for the write alone: it orders this
+  // change with the operations that hold the lock across more than one step.
   async function commit(
     { platform, accountId, isCurrent }: Pick<LaneRun, "platform" | "accountId" | "isCurrent">,
     change: (latest: SchedulerState) => SchedulerState | undefined,

@@ -348,7 +348,6 @@ export interface ControllerCalls<S extends EngineSettings> {
     mutate: (latest: SchedulerState) => SchedulerState | undefined,
     options?: CommitOptions,
   ): Promise<CommitResult>;
-  persistAndReport(state: SchedulerState, events?: readonly EngineEvent[]): Promise<void>;
   persistPlatformAndReport(
     platform: Platform,
     state: SchedulerState,
@@ -362,7 +361,6 @@ export interface ControllerCalls<S extends EngineSettings> {
     isCurrent?: () => boolean,
     onPersisted?: (state: SchedulerState) => void,
   ): Promise<boolean>;
-  saveOperationalState(state: SchedulerState): Promise<void>;
   // Resolves once every after-commit hook for the commits made so far to
   // `platforms` (by default, every platform) has run.
   settleCommitHooks(platforms?: readonly Platform[]): Promise<void>;

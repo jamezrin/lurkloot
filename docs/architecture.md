@@ -364,10 +364,12 @@ and never take the commit lock or call `saveState` themselves.
 - **Lock order:** settings → Twitch → Kick → heartbeat lane → commit. Acquire in this order only.
   Only a storage load and save run under the commit lock; no lock may be held across provider, tab or
   timer I/O, with no exceptions (#591).
-- **Whole-state commits:** `commitWholeState` takes `removedCampaigns`, `obtainedRewardTimes`,
-  `campaignHistory` and `campaignAccounts` from the latest stored state, not the caller's copy. The
-  commits keep them, and a removal from Completed commits without the platform locks, so a copy built
-  before it would otherwise bring the campaign back and drop its record.
+- **No whole-state writes:** nothing saves a state built from an earlier load, even with every
+  platform lock held. Heartbeats and removals from Completed commit without the platform locks, so
+  such a copy could undo them. A change that spans platforms (a closed tab, the resume after one, a
+  dismissed failure prompt, the startup cleanup) is a `commit` whose `mutate` decides from the state
+  the commit loads. `backgroundController/heartbeat.test.ts` holds a heartbeat's save open against
+  each of them.
 - **Commit:** `commit(platforms, guard, mutate)` loads the stored state, checks the guard, applies
   the synchronous `mutate`, and returns `accepted`, `unchanged` (nothing to write, or an equivalent
   state) or `stale`. The guard is the operation's expected generation, as an `AbortSignal` or a
@@ -449,7 +451,7 @@ and never take the commit lock or call `saveState` themselves.
   its own engine keeps each account's history in that account's state. A reset clears it.
   `keepFinishedCampaigns` (on by default, one value per account) turns it off. A commit reads
   the settings only when it drops a campaign worth keeping (`hasCampaignsToKeep`) or brings a
-  history the stored state does not hold (a whole-state commit built before a deletion), so the tick
+  history the stored state does not hold (one built from a copy read before a deletion), so the tick
   baselines' settings loads are unchanged, and keeps nothing while it is off.
   `forgetFinishedCampaigns` deletes the history in its own commit after every settings save while
   the setting is off, so a failed deletion is retried, and at every startup (a hand-edited config).
