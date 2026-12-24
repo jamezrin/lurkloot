@@ -196,7 +196,8 @@
         "kind": "fixed",
         "text": "Twitch removed the Fortnite extension, so Lurkloot hides it and keeps your settings in case it returns."
       }
-    ]
+    ],
+    "date": "2026-12-24"
   },
   {
     "version": "1.25.0",
