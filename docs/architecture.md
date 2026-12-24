@@ -2080,11 +2080,19 @@ finished-campaign history has (`refreshSkippedRewards`). It does so with every
 settings save and at startup, never on a tick: only a save can add a skip, so
 the list cannot grow between them, and `lurkloot run`, which drops every save,
 has nothing to repeat. The rule errs on the late side, because a campaign can be
-extended and one refresh can miss it. It changes the settings object
+extended and one refresh can miss it: while a platform's stored list is empty,
+as after a lost sign-in, none of its skips change, and a failed read of the
+scheduler state is reported and leaves the settings save to go through without
+this step. What remains is an extension that no save or startup saw, followed 30
+days after the old end by a list that has other campaigns but not this one. It
+changes the settings object
 `applySettingsPatch` returned rather than a copy, since the CLI's settings hub
 knows that object by identity. The list is also capped (`MAX_SKIPPED_REWARDS`).
 The no-drops-left alert, the Watchlist's subscription-only suppression and the
-CLI's subscription-wait log judge the same rewards (`farmedRewards`).
+CLI's subscription-wait log judge the same rewards (`farmedRewards`). The alert
+marks a platform running out, so both sides of that change are judged by the
+current settings: a choice that leaves nothing to farm sends it when it stops a
+watch, not when the platform was idle already.
 Claiming is not narrowed by either. Only a pin counts as an explicit override for keep-watching — a
 favourite ranks what is picked next but never abandons earned progress.
 - Tab/playback behavior: `tablessMode`, `muteFarmingTabs`, `keepFarmingVideosUnmuted`, `pauseOnManualWatch`, `autoCloseFinishedDrops`, `offlineRetryLimit`.

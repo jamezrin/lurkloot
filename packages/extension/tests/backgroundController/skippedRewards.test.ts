@@ -7,7 +7,7 @@ import type {
 } from "@lurkloot/shared/models";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { farming, harness } from "../helpers/backgroundController";
+import { allDiagnostics, farming, harness } from "../helpers/backgroundController";
 
 // Rewards the user skipped (#1459), from the save to the farming decision and
 // back, and when a skip is forgotten.
@@ -186,6 +186,23 @@ describe("what the user is told after a skip", () => {
     expect(stops).toMatchObject([{ data: { rewardId: "first", reason: "target_changed" } }]);
   });
 
+  it("keeps the Watchlist back when skipping leaves only a subscription reward", async () => {
+    const subscription = reward("subscription", {
+      status: "locked",
+      requirement: "subscription",
+      isWatchBased: false,
+      requiredSubs: 1,
+      requiredMinutes: 0,
+      watchedMinutes: 0,
+    });
+    const settings = twitchOnly([skip("unwanted")]);
+    settings.platform.twitch.watchlistChannels = ["friend"];
+    const env = reporting(settings, [campaign([reward("unwanted"), subscription])]);
+    await env.controller.tick(["twitch"]);
+    expect(env.state.sessions.twitch.status).toBe("idle");
+    expect(env.state.sessions.twitch.channel).toBeUndefined();
+  });
+
   it("lets the Watchlist run when the only subscription reward left is skipped", async () => {
     const subscription = reward("subscription", {
       status: "locked",
@@ -215,6 +232,7 @@ describe("forgetting the skips of a campaign that is gone", () => {
   const gone = skip("reward", { campaignId: "gone", endsAt: ended(31) });
   const kept = skip("unwanted", { endsAt: "2999-01-01T00:00:00.000Z" });
   const running = () => [campaign([reward("wanted"), reward("unwanted")])];
+  const others = () => [campaign([reward("other")], { id: "other" })];
 
   it("happens with the next save of any setting", async () => {
     const env = reporting(twitchOnly([gone, kept]), running());
@@ -227,6 +245,7 @@ describe("forgetting the skips of a campaign that is gone", () => {
 
   it("happens when Lurkloot starts, with one save", async () => {
     const env = reporting(twitchOnly([gone, kept]), running());
+    env.state.campaigns.twitch = running();
     await env.controller.handleStartup();
     expect(skipsOf(env)).toEqual([kept]);
     expect(env.deps.saveSettings).toHaveBeenCalledTimes(1);
@@ -252,15 +271,44 @@ describe("forgetting the skips of a campaign that is gone", () => {
     const env = reporting(twitchOnly([skip("unwanted", { endsAt: ended(60) })]), running());
     await env.controller.tick(["twitch"]);
     await save(env, { notifyRewardEarned: true });
-    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue(others());
     await env.controller.tick(["twitch"]);
     await save(env, { notifyRewardEarned: false });
     expect(skipsOf(env)).toEqual([kept]);
   });
 
+  it("does not follow an empty list, however long ago the end known was", async () => {
+    // Extended, seen only by a tick, then the sign-in is lost.
+    const extended = skip("unwanted", { endsAt: ended(60) });
+    const env = reporting(twitchOnly([extended]), running());
+    await env.controller.tick(["twitch"]);
+    vi.mocked(env.twitch.refreshCampaigns).mockResolvedValue([]);
+    await env.controller.tick(["twitch"]);
+    expect(env.state.campaigns.twitch).toEqual([]);
+    await save(env, { notifyRewardEarned: true });
+    await env.controller.handleStartup();
+    expect(skipsOf(env)).toEqual([extended]);
+  });
+
+  it("does not hold back a save when the scheduler state cannot be read", async () => {
+    const env = reporting(twitchOnly([gone, kept]), running());
+    await env.controller.tick(["twitch"]);
+    env.deps.loadState.mockRejectedValue(new Error("storage is gone"));
+    // The answer needs the state too, so the message itself can still fail.
+    await save(env, { platform: { twitch: { enabled: false } } }, false).catch(() => undefined);
+    expect(env.settings.platform.twitch.enabled).toBe(false);
+    expect(skipsOf(env)).toEqual([gone, kept]);
+    expect(allDiagnostics(env)).toContainEqual(
+      expect.objectContaining({
+        level: "warn",
+        message: "Could not bring the skipped rewards up to date: storage is gone",
+      }),
+    );
+  });
+
   it("does not follow a missed campaign days past the end no save saw move", async () => {
     const extended = skip("unwanted", { endsAt: ended(3) });
-    const env = reporting(twitchOnly([extended]), []);
+    const env = reporting(twitchOnly([extended]), others());
     await env.controller.tick(["twitch"]);
     await save(env, { notifyRewardEarned: true });
     expect(skipsOf(env)).toEqual([extended]);

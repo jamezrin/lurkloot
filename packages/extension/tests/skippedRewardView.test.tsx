@@ -102,6 +102,31 @@ describe("a skipped reward on the campaign card", () => {
     expect(campaignTimeline(needed)).toMatchObject({ totalMinutes: 120 });
   });
 
+  it.each([
+    { watched: 30, remainingMinutes: 90 },
+    { watched: 60, remainingMinutes: 60 },
+  ])(
+    "keeps the $watched min of a skipped reward that a counted one sits after",
+    ({ watched, remainingMinutes }) => {
+      const source = campaign([
+        reward("a", { watchedMinutes: watched, status: "in_progress" }),
+        reward("b", {
+          benefits: [{ type: "badge" }],
+          preconditionRewardIds: ["a"],
+          preconditionsMet: false,
+        }),
+      ]);
+      const rewardFilter = { kinds: ["item"], subscriptions: "include" } as never;
+      const skipped = view(source, { rewardFilter, skippedRewards: skips("a") });
+      expect(skipped.rewards[0]).toMatchObject({ skipped: true, skippedButNeeded: false });
+      expect(campaignTimeline(skipped)).toMatchObject({
+        totalMinutes: 120,
+        remainingMinutes,
+        markers: [{ id: "b" }],
+      });
+    },
+  );
+
   it("counts them all again when every reward is skipped", () => {
     const all = view(campaign([reward("a"), reward("b")]), { skippedRewards: skips("a", "b") });
     expect(campaignStats(all)).toMatchObject({ totalRewards: 2, complete: false });

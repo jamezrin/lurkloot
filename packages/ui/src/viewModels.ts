@@ -270,15 +270,17 @@ export function campaignTimeline(campaign: CampaignView): CampaignTimeline | und
   if (totalMinutes <= 0) return undefined;
   // How far the viewing has got: the furthest point any reward has reached. A
   // done reward counts its whole span even when its watched minutes read 0
-  // after the claim; one that has not started yet says nothing.
+  // after the claim; one that has not started yet says nothing. `starts` holds
+  // the rewards above and every one they wait on, skipped ones included.
   const position = Math.min(
     totalMinutes,
     Math.max(
       0,
-      ...watchRewards.map((reward, index) => {
-        if (rewardComplete(reward)) return at[index]!;
+      ...[...starts].map(([id, startsAt]) => {
+        const reward = byId.get(id)!;
+        if (rewardComplete(reward)) return startsAt + Math.max(0, reward.requiredMinutes);
         const watched = (reward.requiredMinutes * (reward.progress ?? 0)) / 100;
-        return watched > 0 ? starts.get(reward.id)! + watched : 0;
+        return watched > 0 ? startsAt + watched : 0;
       }),
     ),
   );

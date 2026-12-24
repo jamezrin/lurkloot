@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_STATE } from "@lurkloot/core/defaults";
 import { createTabRegistry } from "@lurkloot/core/tabRegistry";
-import type { EngineSettings, Platform } from "@lurkloot/shared/models";
+import type { DropCampaign, EngineSettings, Platform } from "@lurkloot/shared/models";
 import { splitSettingsPatch } from "@lurkloot/shared/settingScopes";
 import {
   DEFAULT_ENGINE_SETTINGS,
@@ -379,6 +379,13 @@ describe("a settings hub write", () => {
   it("does not undo it when the adopting engine also forgets a skipped reward", async () => {
     const { memory, hub, twitch } = setup();
     const gone = { campaignId: "gone", rewardId: "reward", endsAt: "2020-01-01T00:00:00Z" };
+    const listed: DropCampaign = {
+      id: "listed",
+      platform: "kick",
+      name: "Listed",
+      status: "active",
+      rewards: [],
+    };
     const view = hub.view("kick-2", "kick");
     await view.save(
       overlaySettingsPatch(await view.load(), { platform: { kick: { skippedRewards: [gone] } } }),
@@ -387,7 +394,10 @@ describe("a settings hub write", () => {
       loadSettings: view.load,
       saveSettings: view.save,
       applySettingsPatch: view.applyPatch,
-      loadState: async () => structuredClone(DEFAULT_STATE),
+      loadState: async () => ({
+        ...structuredClone(DEFAULT_STATE),
+        campaigns: { twitch: [], kick: [listed] },
+      }),
       saveState: async () => {},
       tabRegistry: createTabRegistry(),
     });

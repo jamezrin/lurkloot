@@ -741,14 +741,12 @@ function onlySubscriptionCampaigns(campaigns: DropCampaign[], settings: EngineSe
   return (
     notExcluded.length > 0
     && notExcluded.every((campaign) => {
-      // A subscription the user marked counts as done here too.
-      const remainingRewards = campaign.rewards.filter(
+      // A subscription the user marked counts as done here too. A reward the user
+      // skipped, or leaves out by type, does not count at all.
+      const remainingRewards = farmedRewards(campaign, settings).filter(
         (reward) => !isRewardObtained(reward) && reward.status !== "claimable",
       );
-      if (!remainingRewards.every(isSubscriptionReward)) return false;
-      // One the user skipped, or leaves out by type, is not waited for.
-      const farmed = farmedRewards(campaign, settings);
-      return remainingRewards.some((reward) => farmed.includes(reward));
+      return remainingRewards.length > 0 && remainingRewards.every(isSubscriptionReward);
     })
   );
 }

@@ -5,6 +5,7 @@ import {
   type Platform,
   type SchedulerState,
 } from "@lurkloot/shared/models";
+import { errorMessage } from "@lurkloot/shared/errors";
 import type { SettingsPatch } from "@lurkloot/shared/settings";
 import { normalizeRewardFilter, rewardGroupKinds } from "@lurkloot/shared/rewardFilter";
 import { refreshSkippedRewards } from "@lurkloot/shared/skippedRewards";
@@ -231,6 +232,8 @@ export interface StateTransactionPorts<S extends EngineSettings> {
   saveState(state: SchedulerState): Promise<void>;
   applySettingsPatch?(current: S, patch: SettingsPatch): S;
   lockTracker?: LockTracker;
+  // Reports a failure that costs the commit nothing but upkeep.
+  warn?(message: string): void;
   // The controller's tab registry, whose page-context snapshot the commit merges.
   tabRegistry: TabRegistry;
 }
@@ -655,10 +658,22 @@ export function createStateTransaction<S extends EngineSettings>(ports: StateTra
   // an end nor a campaign that is gone has a part in farming.
   async function withCurrentSkips(previous: S, settings: S): Promise<S> {
     if (!PLATFORMS.some((name) => settings.platform[name].skippedRewards?.length)) return settings;
-    const state = await readState();
+    // Only the read may fail: the save, which can be the one that turns farming
+    // off, goes through without the upkeep, and the next one makes up for it.
+    const state = await withLock("commit", async () => {
+      try {
+        return await ports.loadState();
+      } catch (error) {
+        ports.warn?.(`Could not bring the skipped rewards up to date: ${errorMessage(error)}`);
+        return undefined;
+      }
+    });
+    if (!state) return settings;
     const now = Date.now();
     let result = settings;
     for (const name of PLATFORMS) {
+      // An empty list, as after a lost sign-in, says nothing about any campaign.
+      if (state.campaigns[name].length === 0) continue;
       const skips = settings.platform[name].skippedRewards ?? [];
       const skippedRewards = refreshSkippedRewards(skips, listedCampaignEnds(state, name), now);
       if (skippedRewards === skips) continue;
