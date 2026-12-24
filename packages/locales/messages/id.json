@@ -2537,6 +2537,18 @@
   "watchStreakDefaultDescription": {
     "message": "Ikon api mana yang aktif sejak awal. Channel yang kamu ubah sendiri tetap sesuai pengaturanmu."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "Dapatkan channel points di channel kedua"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Saat Lurkloot menonton satu channel, Lurkloot juga menonton channel live berikutnya di Daftar pantau untuk channel points-nya. Streak tonton didahulukan."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Juga ditonton"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot juga menonton channel ini untuk channel points-nya, selain channel yang sedang ditontonnya sekarang."
+  },
   "watchStreakKeeping": {
     "message": "Sedang dijaga"
   },

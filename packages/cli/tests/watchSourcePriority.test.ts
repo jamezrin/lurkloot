@@ -63,12 +63,13 @@ describe("CLI watch-source priority", () => {
     expect(template).not.toContain('"idleWatchlistFallbackOnly"');
   });
 
-  it("generates the watch streak settings in the config template", () => {
+  it("generates the watch streak and second channel settings in the config template", () => {
     const { accounts } = parse(defaultConfigJsonc()) as {
       accounts: Record<string, Record<string, unknown>>;
     };
     expect(accounts.twitch).toMatchObject({
       watchStreakDefault: "picked",
+      watchlistSecondChannel: false,
       watchStreakChannels: [],
       watchStreakIgnoredChannels: [],
     });

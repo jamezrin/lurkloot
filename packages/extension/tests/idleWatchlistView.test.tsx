@@ -2,10 +2,16 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
+import { secondChannelWatched } from "@lurkloot/shared/secondChannel";
+import { DEFAULT_ENGINE_SETTINGS, IDLE_WATCHLIST_LIMIT } from "@lurkloot/shared/settings";
 import type { WatchStreakRow } from "@lurkloot/shared/watchStreaks";
 import { localDayKey, shiftDayKey } from "@lurkloot/shared/watchStreakHistory";
-import type { WatchSession, WatchSourceId, WatchlistStatusPoll } from "@lurkloot/shared/models";
+import type {
+  SchedulerState,
+  WatchSession,
+  WatchSourceId,
+  WatchlistStatusPoll,
+} from "@lurkloot/shared/models";
 import { I18nContext, PopupRuntimeContext } from "../../ui/src/context";
 import { WATCH_STREAK_VIEW_KEY } from "@lurkloot/shared/preferences";
 import { IdleWatchlistPanel, channelNameFromInput } from "../../ui/src/idleWatchlist";
@@ -210,6 +216,20 @@ describe("watchlist watch-streak controls (#897)", () => {
     expect(
       container.querySelector('[data-watch-streak-row="beta"] [data-watchlist-streak-toggle]'),
     ).not.toBeNull();
+  });
+
+  it("says quietly which channel is also being watched, unless it is blocked", () => {
+    const also = [{ ...streamer("alpha"), live: true, alsoWatched: true }, streamer("beta")];
+    const shown = (options: Parameters<typeof mountStreaks>[3]) =>
+      [
+        ...mountStreaks(streaks(), "twitch", undefined, options).querySelectorAll(
+          "[data-also-watching]",
+        ),
+      ].map((pill) => [pill.getAttribute("aria-label"), pill.textContent]);
+    expect(shown({ streamers: also })).toEqual([
+      ["watchlistAlsoWatchingHint", "watchlistAlsoWatching"],
+    ]);
+    expect(shown({ streamers: also, blockedChannels: ["alpha"] })).toEqual([]);
   });
 
   it("marks a channel with channel points off on both tabs, flame and all", () => {
@@ -773,6 +793,15 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
     });
   });
 
+  it("marks the channel watched beside the farmed one only while it is live", () => {
+    const item = (name: string, also?: string, now = POLL_NOW) =>
+      streamerItemFromFallback(name, idle, t, poll, now, also);
+    expect(item("Dano", "dano")).toMatchObject({ live: true, alsoWatched: true });
+    expect(item("Dano", "quiet")).not.toHaveProperty("alsoWatched");
+    expect(item("Dano")).not.toHaveProperty("alsoWatched");
+    expect(item("quiet", "quiet")).not.toHaveProperty("alsoWatched");
+  });
+
   it("says a channel has channel points off whatever the age of the answer", () => {
     const pointsPoll: WatchlistStatusPoll = {
       ...poll,
@@ -952,6 +981,58 @@ describe("watchlist rows from the Watchlist status (#1124)", () => {
       // No live answer left, so no timer keeps re-rendering it.
       act(() => vi.advanceTimersByTime(60 * 60_000));
       expect(renders).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes Also watching down once the second channel's last event is too old", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-24T12:00:00Z") });
+    document.body.innerHTML = "<div id=app></div>";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const watch = {
+      accountId: "42",
+      channelId: "1",
+      login: "dano",
+      sent: 1,
+      lastSentAt: "2026-12-24T11:59:00Z",
+    };
+    // Its live answer lasts longer than the label.
+    const answers = {
+      channels: {
+        dano: { fetchedAt: "2026-12-24T11:59:00Z", status: { live: true } },
+      },
+    } as unknown as WatchlistStatusPoll;
+    const settings = {
+      platform: {
+        ...DEFAULT_ENGINE_SETTINGS.platform,
+        twitch: { ...DEFAULT_ENGINE_SETTINGS.platform.twitch, watchlistSecondChannel: true },
+      },
+    };
+    const state = {
+      authHealth: { twitch: { status: "healthy", accountId: "42" }, kick: { status: "healthy" } },
+      sessions: { twitch: { status: "watching" } },
+      secondChannels: { twitch: watch },
+    } as unknown as SchedulerState;
+    let renders = 0;
+    function Row() {
+      renders += 1;
+      const now = useWatchlistStatusNow(answers, watch);
+      return <span>{secondChannelWatched(settings, state, "twitch", now)?.login ?? "none"}</span>;
+    }
+    const container = document.getElementById("app")!;
+    try {
+      act(() => {
+        root = createRoot(container);
+        root.render(<Row />);
+      });
+      act(() => vi.advanceTimersByTime(89_000));
+      expect(container.textContent).toBe("dano");
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(container.textContent).toBe("none");
+      // One more render for the live answer, then none.
+      act(() => vi.advanceTimersByTime(60 * 60_000));
+      expect(renders).toBe(3);
     } finally {
       vi.useRealTimers();
     }

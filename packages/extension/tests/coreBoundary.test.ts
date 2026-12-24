@@ -76,12 +76,14 @@ describe("@lurkloot/core browser-free boundary", () => {
 
   // The streak lane serves any adapter with a WatchStreakSource (#1272). What a
   // platform does differently belongs in its source.
-  it.each(["background/watchStreakLane.ts", "core/watchStreaks.ts", "core/watchCreditSlots.ts"])(
-    "names no platform in %s",
-    (file) => {
-      expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
-    },
-  );
+  it.each([
+    "background/watchStreakLane.ts",
+    "core/watchStreaks.ts",
+    "core/watchCreditSlots.ts",
+    "core/secondChannel.ts",
+  ])("names no platform in %s", (file) => {
+    expect(readFileSync(join(coreSrc, file), "utf8")).not.toMatch(/twitch|kick/i);
+  });
 
   it("writes streak state only from the streak lane", () => {
     const users = (key: RegExp) =>
@@ -103,6 +105,18 @@ describe("@lurkloot/core browser-free boundary", () => {
       "background/watchStreakLane.ts",
       "core/defaults.ts",
     ]);
+    // The second channel (#1458) shares the credited places with streaks, so it
+    // has the same single owner.
+    expect(users(/secondChannels/)).toEqual([
+      "background/platformState.ts",
+      "background/watchStreakLane.ts",
+      "core/defaults.ts",
+      "core/secondChannel.ts",
+    ]);
+    expect(users(/claimSpare\(/)).toEqual([
+      "background/watchStreakLane.ts",
+      "core/watchCreditSlots.ts",
+    ]);
   });
 
   // The record is what keeps a raid from being joined twice (#1457).
@@ -116,8 +130,10 @@ describe("@lurkloot/core browser-free boundary", () => {
     expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(/raid/i);
   });
 
-  it("keeps the scheduler out of watch streaks", () => {
-    expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(/streak/i);
+  it("keeps the scheduler out of watch streaks and the second channel", () => {
+    expect(readFileSync(join(coreSrc, "core/scheduler.ts"), "utf8")).not.toMatch(
+      /streak|secondChannel/i,
+    );
   });
 
   // A request that retried integrity could open a page to get a token.

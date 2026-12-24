@@ -2537,6 +2537,18 @@
   "watchStreakDefaultDescription": {
     "message": "الشعلات التي تكون مفعّلة منذ البداية. القناة التي تبدّلها بنفسك تبقى كما ضبطتها."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "اكسب نقاط القناة من قناة ثانية"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "أثناء مشاهدة Lurkloot لقناة واحدة، يشاهد أيضًا القناة المباشرة التالية في قائمة المشاهدة لأجل نقاط القناة. سلاسل المشاهدة لها الأولوية."
+  },
+  "watchlistAlsoWatching": {
+    "message": "يشاهد أيضًا"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "يشاهد Lurkloot هذه القناة أيضًا لأجل نقاط القناة، إلى جانب القناة التي يشاهدها الآن."
+  },
   "watchStreakKeeping": {
     "message": "تُحفظ الآن"
   },

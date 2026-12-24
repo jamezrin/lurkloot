@@ -2537,6 +2537,18 @@
   "watchStreakDefaultDescription": {
     "message": "Hangi alev simgelerinin baştan açık olacağı. Kendiniz açıp kapattığınız bir kanal, ayarladığınız gibi kalır."
   },
+  "watchlistSecondChannelTitle": {
+    "message": "İkinci bir kanaldan kanal puanı kazan"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot bir kanalı izlerken, kanal puanları için İzleme listesindeki bir sonraki canlı kanalı da izler. İzleme serileri önceliklidir."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Ayrıca izleniyor"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot bu kanalı da, şu an izlediği kanalın yanında, kanal puanları için izler."
+  },
   "watchStreakKeeping": {
     "message": "Şu an sürdürülüyor"
   },

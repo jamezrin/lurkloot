@@ -37,6 +37,7 @@
     "./campaignHolds": "./src/core/campaignHolds.ts",
     "./watchCreditSlots": "./src/core/watchCreditSlots.ts",
     "./watchStreaks": "./src/core/watchStreaks.ts",
+    "./secondChannel": "./src/core/secondChannel.ts",
     "./removedCampaigns": "./src/core/removedCampaigns.ts",
     "./obtainedRewards": "./src/core/obtainedRewards.ts",
     "./campaignHistory": "./src/core/campaignHistory.ts",

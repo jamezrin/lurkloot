@@ -882,6 +882,30 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
       ),
     };
 
+    const secondChannelEntries: SettingsEntryDef[] =
+      platform === "twitch"
+        ? [
+            {
+              id: "twitch.watchlistSecondChannel",
+              scope: scopeOf("platform"),
+              titleKey: "watchlistSecondChannelTitle",
+              descriptionKey: "watchlistSecondChannelDescription",
+              render: () => (
+                <SettingRow
+                  title={t("watchlistSecondChannelTitle")}
+                  description={t("watchlistSecondChannelDescription")}
+                  checked={settings.platform.twitch.watchlistSecondChannel}
+                  onChange={(value) =>
+                    void onSettingsChange({
+                      platform: { twitch: { watchlistSecondChannel: value } },
+                    })
+                  }
+                />
+              ),
+            },
+          ]
+        : [];
+
     // The same setting as the one at the top of the Watchlist's Streaks tab.
     const streakChoice = watchStreakChoiceFor(settings, platform);
     const streakEntries: SettingsEntryDef[] = streakChoice
@@ -1172,7 +1196,7 @@ export function buildSettingsRegistry(ctx: SettingsRegistryContext): SettingsSec
     return {
       id: platform,
       description: t(platform === "twitch" ? "twitchSectionDescription" : "kickSectionDescription"),
-      rows: [claimEntry, ...raidEntries, ...streakEntries, chatEntry],
+      rows: [claimEntry, ...raidEntries, ...streakEntries, ...secondChannelEntries, chatEntry],
       groups,
     };
   };

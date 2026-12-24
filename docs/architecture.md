@@ -250,7 +250,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `discovery.ts` | its own `discoverySlice`, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 17 |
 | `heartbeat.ts` | its own watchers, heartbeat lanes, generation high-water marks and publication leases, and the watch job (#586), `lifecycleSlice` (read) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 7 |
 | `twitchIntegrity.ts` | its own state (lifecycle generation, persisted token, refresh due, the startup load; #589), `lifecycleSlice` (read), the tab registry's token | `reporting`, `settingsTransitions`, `stateCommit` | 12 |
-| `channelPoints.ts` | its own push slot, claim gate and push-claim queue (#590), `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission` | 12 |
+| `channelPoints.ts` | its own push slot, claim gate and push-claim queue (#590), the second channel's claim gate (#1458), `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission`, `watchStreakLane` | 11 |
 | `kickRuntime.ts` | its own challenge claim gate, claim operations and job reschedule queue (#588), `lifecycleSlice` | `reporting`, `stateCommit` | 9 |
 | `authHealth.ts` | its own refresh generations (#595) | `discovery`, `discoverySignals`, `reporting`, `stateCommit` | 5 |
 | `manualWatch.ts` | the watch-tab effect handlers (#591), `lifecycleSlice` (read) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 9 |
@@ -259,7 +259,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `problemAlerts.ts` | the persisted `problemAlerts` (#1449), `lifecycleSlice` (read), a commit hook | `notifications`, `reporting`, `stateCommit` | 0 |
 | `accountProgress.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
 | `watchlistStatus.ts` | its own in-flight reads, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 3 |
-| `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels and the channels the user is playing (#1272), `lifecycleSlice` (read) | `reporting`, `stateCommit` | 6 |
+| `watchStreakLane.ts` | its own in-flight runs, the platform's credited channels, the channels the user is playing (#1272) and the second channel's failures (#1458), `lifecycleSlice` (read) | `channelPoints`, `reporting`, `stateCommit` | 6 |
 | `claimService.ts` | its own handoffs, waiting reward ids, drop-claim operations, reward claim guards and job reschedule queue (#597), `lifecycleSlice` | `heartbeat`, `lifecycle`, `reporting`, `stateCommit`, `tickAdmission` | 13 |
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
@@ -700,7 +700,8 @@ time. A channel-points push names one specific claim, so it waits for a running 
 skipping, as it used to wait behind the tick's lock. The channel-points job and push claims take no
 lock either (#590): one `ChannelPointsClaimGate` covers the tick, the job and the push, and push
 claims run one at a time from their own queue, so a job fire during a tick's claim sends nothing and
-Twitch farming never waits on a claim. An aborted tick starts no further effect:
+Twitch farming never waits on a claim. The [second Watchlist channel](#second-watchlist-channel-1458)
+claims through a gate of its own, after the farmed channel's claims. An aborted tick starts no further effect:
 `driveEffects` checks the tick's signal before each one. The in-tick `refreshCampaigns` fallback is gone: discovery reaches the tick only through the
 committed snapshot lane.
 
@@ -814,7 +815,8 @@ are also checked against the adapter the tick built (#1090).
 `packages/core/src/background/adapterSettings.ts` owns the
 table: `ADAPTER_BACKED_SETTINGS` names each per-platform field whose effect needs an adapter
 feature some host lacks (`alwaysEnterChat` → chat presence; `channelPointsPushClaim` and
-`joinRaids` → the push connection; `watchStreakDefault` and `watchStreakChannels` → the watch streak source). Every
+`joinRaids` → the push connection; `watchStreakDefault`, `watchStreakChannels` and
+`watchlistSecondChannel` → the watch streak source). Every
 candidate must differ from the platform's shared default and still request the feature.
 `adapterOffers` reads the feature from the built adapter (`createChatPresenceClient`,
 `createChannelPointsPushController`, …). `autoClaimChannelPoints` and `autoClaimChallenges`
@@ -1878,6 +1880,7 @@ tested too (#598).
 | Every `SchedulerState` key merges per platform or is global | `platformState.test.ts` |
 | Raids: one join per raid across repeats, reconnects and restarts, only for the watched channel, and a refusal that never retries, opens a page or reaches a session through hours of ticks (#1457) | `twitchRaidIntegrity.test.ts`; `backgroundController/channelPoints.test.ts` ("raids"); `twitchChannelPointsPush.test.ts` ("raid topic"); `coreBoundary.test.ts` (one writer) |
 | Watch streaks: never two events on a channel within 55 seconds nor three channels in a minute, across restarts, manual watching and tab mode; a channel that never credits stops; another account's list is never used; the heartbeat's points yield and come back (#1272) | `watchStreaks.test.ts`; `watchCreditSlots.test.ts`; `keptWatchStreaks.test.ts` (the choice and the rows); `backgroundController/watchStreakLane.test.ts`; `twitchWatchStreaks.test.ts`; `watchStreakHistory.test.tsx`; `twitchChannelPointsPush.test.ts` ("watch-streak payouts") |
+| The second Watchlist channel: nothing is sent with the option off; its event is never the third channel in 115 seconds, across switches and restarts in the middle of a minute; a due streak takes the place at once; a day of failures touches no session, auth health or backoff; its bonus is claimed after the farmed channel's and opens no page (#1458) | `backgroundController/secondChannel.test.ts`; `secondChannel.test.ts` (the choice and the stored record); `watchCreditSlots.test.ts` ("a spare place"); `adapters.test.ts` (a claim renews no token and is only for the channel watched) |
 
 ## Runtime Messages
 
@@ -2652,7 +2655,8 @@ Twitch watch streaks are kept in the background, beside whatever is being farmed
 watch source: the scheduler knows nothing about them, and a tick never writes their state.
 `background/watchStreakLane.ts` owns the feature. The rules it applies are pure, in
 `core/watchStreaks.ts`, and the credited channels are in `core/watchCreditSlots.ts`. None of the
-three names a platform. Kick's daily streak is kept by claiming a reward, so it is
+three names a platform. The lane also gives a place no streak needs to a
+[second Watchlist channel](#second-watchlist-channel-1458). Kick's daily streak is kept by claiming a reward, so it is
 [account progress](#account-progress) instead.
 
 - **Seam.** An adapter with watch streaks has the optional `watchStreaks`, a `WatchStreakSource`.
@@ -2745,6 +2749,82 @@ platform, that the scheduler does not mention streaks, and that no streak reques
 `backgroundController/watchStreakLane.test.ts` drives a channel that never credits over days,
 restarts, manual watching and tab mode. Keeping a streak from a CLI sign-in has not been verified
 live; reading the list has, for all three.
+
+## Second Watchlist channel (#1458)
+
+Twitch credits two channels at a time, and a drop uses one of them. With
+`platform.twitch.watchlistSecondChannel` on (off by default, per account), a place that nothing else
+needs goes to a live Watchlist channel for its channel points. Like streaks, this is no watch source:
+the scheduler does not know about it, and the farmed channel is chosen and watched as if it were off.
+
+- **Owner.** The watch streak lane (`background/watchStreakLane.ts`), since it already owns the
+  credited places. It runs after the streaks of the same minute and sends one event through
+  `WatchStreakSource.sendEvent`. It opens no tab and asks for no video, in tab mode too. The choice is
+  pure, in `core/secondChannel.ts`, and no file names a platform.
+- **When a place is spare.** `WatchCreditSlots.claimSpare` grants a place only when at most one other
+  channel has taken one in the last 115 seconds (`WATCH_CREDIT_SETTLE_MS`). It counts the farmed
+  channel, the reserved streaks, the channels the user plays, and everything the ledger sent.
+  Whatever cannot be known leaves the place empty: for 115 seconds after the runtime starts, since
+  what the user plays is only in memory, and for 115 seconds after the farmed channel changes.
+- **It never holds anything back.** `claim`, which the farmed channel and the streaks use, does not
+  count a spare channel. A streak that becomes due takes the place in the same run. The one overlap
+  is a channel with an event of its own seconds ago: farmed right after being the second channel, it
+  waits until 55 seconds have passed since that event.
+- **What is guaranteed.** The second channel's event is never the third channel in 115 seconds, and
+  without its events there are never three in a minute, as with the option off. Three in one minute
+  do happen when another channel takes over just after its event: farmed at 0 s, second at 10 s, new
+  farmed channel at 20 s. The newcomer is then the latest, and the second channel stays silent for
+  115 seconds. That Twitch credits the two channels it heard from last is an assumption. Nobody has
+  measured which two it counts.
+- **When it runs.** Only while the session is `watching` a channel, so it is always a second one.
+  It stops in the same cases as [streaks](#watch-streaks-897-1272) (`farmingPaused`, signed out). The
+  farmed channel may itself come from the Watchlist. The next live one then gets the second place.
+- **Which channel.** The first in Watchlist order that is live, is not farmed or played by the user,
+  is not blocked and has not turned channel points off (`nextSecondChannel`). It keeps the place for at
+  least 15 events, because points are paid every five minutes of watching and a change costs about
+  two empty minutes. Then the order decides again. It moves on at once when the channel goes offline
+  or stops being allowed. A break of 10 minutes ends the stay; a shorter one, such as a restart, does
+  not.
+- **Liveness costs no request.** It comes from [`watchlistStatus`](#watchlist-status), which is read
+  every 5 minutes anyway and is trusted for 10. A channel that went offline can therefore get a few
+  events too many. They earn nothing. After a sleep of under 10 minutes the lane may also run before a
+  stream the user plays has reported again, which can cost one event.
+- **State.** `state.secondChannels` holds one `SecondChannelWatch` per platform: the account, the
+  channel, the events attempted in this stay and the last attempt's time. Only the lane writes it,
+  before each event, on the state the choice was made from, so a failed event counts too. It merges
+  as `global`. After a restart it seeds the ledger, where only a channel's newest event counts, so a
+  minute is never sent twice.
+- **Turning it off.** The lane reads the setting once a run, so an event being prepared at that moment
+  may still go out. A claim waiting or under way is aborted.
+- **Bonus.** With **Auto-claim channel points** on, the channel-points service claims it
+  (`claimSecondChannelPoints`). It looks after the first event of a stay and then every 5th, or every
+  15th while Hermes confirms the claims topic, which announces this channel's bonuses as well. The
+  claims have a gate of their own that waits for the farmed channel's claim and never delays it. They
+  use `bestEffort`: the integrity token already held, no renewal and no page. The GQL transport still
+  repeats a request once after a transient error, or with the full query when Twitch does not know the
+  stored one. Without a valid token the bonus is missed until the next look. A look claims nothing
+  when Twitch answers for another channel id, and an announced bonus is dropped when the connection
+  that announced it has been replaced. An announced bonus waits for a claim under way on this
+  channel, which can predate it, while a look skips. After waiting, nothing is claimed when the
+  channel has been blocked or has become the farmed one.
+- **Requests.** Per hour on one channel: 60 events, 12 looks and about 4 claims; with Hermes, 60, 4
+  and 4. Each new stay looks once more. In the worst case, a new channel every two minutes, that is 30
+  looks, but then also only 30 events. None with the option off, and none while nothing is farmed.
+- **Failures.** A failed event or claim is a debug diagnostic, and a bonus Twitch refuses
+  (`CLAIM_NOT_AVAILABLE`) is not logged: never an auth status, a platform error,
+  a backoff or a critical failure. Three failed events in a row stop it for 30 minutes. The count is
+  only in memory, so a restart ends the rest and allows three more failures, after the 115 silent
+  seconds. A runtime restarted at the worst moments, every four minutes, fails about 45 times an hour,
+  which is still less than the 60 events of a working channel.
+- **Showing it.** Earned points arrive on Hermes and are recorded per channel, so Activity needs
+  nothing new. `channelIdentity` takes the name from `watchlistStatus` instead of asking for it. The
+  Watchlist marks the channel **Also watching** while `secondChannelWatched`
+  (`@lurkloot/shared/secondChannel`) says its last event was attempted under 150 seconds ago, so the
+  label can outlast the place by that long and also shows while events fail.
+- **Known limit.** The extension sees the user's own watching only in the browser it runs in, and the
+  hosts that run the CLI see none of it. A third channel then competes for the two places. The guide
+  says so. Credit for ordinary points on a second channel beside a farmed drop, over hours, has not
+  been verified on a live account.
 
 ## Tabless Watch
 
@@ -3030,8 +3110,10 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   platform: the attempt stamp `lastCheckedAt` and, per lowercase login still in the Watchlist, a
   `WatchlistChannelStatusEntry` with its own `checkedAt`, the last answer (`status`, `fetchedAt`) and
   the channel's last known profile picture (`imageUrl`). Persisted, merged as `optionalPlatform`.
-  Drop and Watchlist farming never read it. The watch streak lane reads only `pointsEnabled`, for
-  channels still in the Watchlist (`channelPointsOff`).
+  On Twitch a live answer also carries `channelId` and `stream` (the broadcast and its category),
+  which a watch event has to name. Drop and Watchlist farming never read any of it. The watch streak
+  lane reads `pointsEnabled`, for channels still in the Watchlist (`channelPointsOff`), and picks the
+  [second Watchlist channel](#second-watchlist-channel-1458) from the live answers.
 - **Adapter**: the optional `fetchWatchlistStatus(logins)`. A channel the platform did not answer
   for is left out, never reported offline. Twitch sends the anonymous `StreamInfo` batch discovery
   uses for known channels (`batchStreamInfoChecks` in probe mode: 20 channels a request, no
@@ -3049,8 +3131,8 @@ The Watchlist shows a live badge on every live channel, not only the one being w
   old and then drops it, so the row shows no badge rather than a stale one, and prunes channels no
   longer in the Watchlist. The picture is kept apart from the answer, on the entry: it never goes
   stale, so it stays until a newer answer brings another or the channel leaves the Watchlist. The age limit and its check live in `@lurkloot/shared/watchlistStatus`.
-  Like account progress, it holds no lock while reading, commits under the platform lock, and is
-  display only (a failure is a debug diagnostic). Every abort (shutdown, host reset) moves an abort
+  Like account progress, it holds no lock while reading, commits under the platform lock, and a
+  failure is only a debug diagnostic. Every abort (shutdown, host reset) moves an abort
   generation that a poll captures before it loads settings and state; a poll whose loads, read or
   commit straddle an abort, or that runs while a reset holds `observersOpen` closed, neither reads
   nor commits.
