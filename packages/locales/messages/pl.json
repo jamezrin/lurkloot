@@ -1751,6 +1751,9 @@
   "settingsImportFailed": {
     "message": "Ten plik nie jest prawidłowym eksportem ustawień Lurkloot."
   },
+  "settingsImportPauseTurnedOff": {
+    "message": "Ustawienia zaimportowano, ale ustawienie „$1” wyłączono, ponieważ nie można użyć jego godzin lub strefy czasowej."
+  },
   "settingsExportFailed": {
     "message": "Lurkloot nie mógł wyeksportować ustawień. Spróbuj ponownie."
   },

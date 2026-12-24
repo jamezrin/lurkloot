@@ -76,6 +76,10 @@ export interface SettingsImportResult {
   // values of those settings.
   settings: ExportedSettings<ExtensionSettings>;
   diagnostics: SettingsMigrationDiagnostic[];
+  // The file had the daily watch pause on with values that cannot be used, so
+  // normalization switched it off. The host says so: farming now runs through
+  // the hours the user meant to pause (#1494).
+  watchPauseTurnedOff: boolean;
 }
 
 // Re-runs the same migrate-then-normalize pipeline every host already applies
@@ -102,7 +106,15 @@ export function parseSettingsImportPayload(raw: unknown): SettingsImportResult {
 
   const migration = migrateSettings(settingsWithEnvelopeVersion(envelope));
   const settings = mergeSettings(migration.settings as Partial<ExtensionSettings>);
-  return { settings: withoutUnexportedSettings(settings), diagnostics: migration.diagnostics };
+  const filePause = migration.settings.watchPauseSchedule as
+    | { enabled?: unknown }
+    | null
+    | undefined;
+  return {
+    settings: withoutUnexportedSettings(settings),
+    diagnostics: migration.diagnostics,
+    watchPauseTurnedOff: filePause?.enabled === true && !settings.watchPauseSchedule.enabled,
+  };
 }
 
 // The envelope's version applies to its settings block. A hand-made file that

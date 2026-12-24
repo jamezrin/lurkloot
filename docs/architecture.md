@@ -3111,7 +3111,9 @@ engine, the popup and the CLI read the same answer.
   unknown zone. `normalizeWatchPauseSchedule` (every host's merge) falls back to defaults and
   switches a schedule with any issue off, so the engine never runs one. The popup editor
   (`packages/ui/src/watchPauseSettings.tsx`) saves only a valid draft and shows the issue; the CLI
-  config rejects one with an error naming the field.
+  config rejects one with an error naming the field. A settings import that switches off a pause the
+  file had on returns `watchPauseTurnedOff` from `parseSettingsImportPayload`, and the popup says so
+  beside the import button (#1494).
 - **Windows.** Each window belongs to the local date it starts on. A start after the end crosses
   midnight and ends on the next date. The start is inclusive and the end exclusive.
 - **Daylight saving.** Times are wall-clock times in the zone. A time the clock skips (spring
