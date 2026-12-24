@@ -29,7 +29,7 @@ A drop only counts on channels taking part in the campaign. By default, Lurkloot
 
 Sometimes a campaign counts no watch time on any channel. Lurkloot sets it aside and farms the next one when both of these are true:
 
-- About 20 minutes of watching earned nothing. It can take up to an hour when Twitch or Kick often fails to say how far the drop is.
+- About 20 minutes of watching earned nothing. It can take up to an hour when Twitch or Kick often fails to say how far the drop is, and longer if you raised the **Scheduler interval**: with a check every 5 minutes, about an hour.
 - That was on at least three of its channels, or on all of its live channels if there are fewer than three.
 
 Its card in the Queue says until when, and Activity gets an entry. A problem on Twitch's or Kick's side can cause this too, even for a campaign that normally counts.
@@ -38,7 +38,7 @@ Its card in the Queue says until when, and Activity gets an entry. A problem on 
 - As soon as the campaign earns a minute, it is back in its usual place.
 - If several campaigns were set aside in a row, Lurkloot tries them again early as soon as any campaign earns a minute, because Twitch or Kick was probably the problem.
 - If nothing else can be farmed, Lurkloot keeps trying it instead of waiting, and its card says so.
-- To try it again right away, pin it, or drag its pin above another one.
+- To try it again right away, pin it, or drag its pin above another one. If it is already your top pin, unpin it, wait a few seconds and pin it again.
 
 If you see this on a campaign that counts when you watch it yourself, please [report it](/guide/troubleshooting/report-a-problem).
 

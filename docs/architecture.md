@@ -2381,13 +2381,16 @@ The scheduler therefore keeps a *campaign hold* per campaign
   for a third, so it takes 54 minutes instead of 18. The evidence starts over at
   the first lower reading, and whenever the lower readings rise themselves
   (`lowerMinutes`). A reading that only alternates between the two sources is no
-  rise.
+  rise. Every retry with a lower reading takes as long, not only the first round.
 - **Setting aside.** `selectWatchTarget` decides it when a channel stalls, so
   the same tick moves on. It takes 18 minutes of evidence
   (`CAMPAIGN_HOLD_MIN_UNCREDITED_MS`), well past the few minutes by which
   platforms report late, and three channels tried, or every live one if there
   are fewer. With a check a minute that is minute 20, and it stays within the
-  hour when only one check in four can read the progress. When the farmed campaign is not at the top of the ranking, as when
+  hour when only one check in four can read the progress. A longer Scheduler
+  interval takes longer, because one reading answers for five minutes at most:
+  60, 120 or 180 minutes over three channels with a check every 5, 10 or 15
+  minutes. When the farmed campaign is not at the top of the ranking, as when
   the one above it has no live channel, a full selection runs every tick and
   passes over a stalled channel only once the campaign is in doubt
   (`campaignDoubted`): the 18 minutes are there or it was set aside before.
@@ -2406,10 +2409,13 @@ The scheduler therefore keeps a *campaign hold* per campaign
 - **Release.** `currentCampaignHolds` drops a record when the reading of any
   reward of the campaign rises above the highest one seen, which is a credited
   minute, when its reward is claimed, expired or gone, and when a repeating
-  reward starts a new window (less than half of the highest reading). The user
-  pinning the campaign, or moving its pin above another, ends the hold too. A
-  campaign that cannot be farmed for a while, or that refreshes miss before it
-  ends, keeps its record: a gap is no reason to try it sooner.
+  reward starts a new window (less than half of the highest reading, while it is
+  a watch reward: one that no drops tray lists has no minutes). The user pinning
+  the campaign, or moving its pin above another, ends the hold at once. The top
+  pin cannot move up, so it has to be unpinned and pinned again. A campaign that
+  cannot be farmed for a while, or that refreshes miss before it ends, keeps its
+  record: a gap is no reason to try it sooner. Without an end date the record
+  outlives the last watch or hold by a day.
 - **Outages.** When a platform credits nobody, campaigns are set aside one
   after another. A hold is marked `maybeOutage` until a campaign on that
   platform is credited. If two or more are marked when that happens, their
@@ -2423,7 +2429,8 @@ The scheduler therefore keeps a *campaign hold* per campaign
 - **Limits.** Progress that a platform reported in jumps of 20 minutes or more
   would look like no credit, and the campaign would be set aside again and
   again while others can be farmed. No reward has been seen to report that
-  slowly. A campaign that is never watched for five checks in a row, because a
+  slowly. Five minutes or more of failed reads followed by 15 minutes without a
+  rise can set a paying campaign aside once. A campaign that is never watched for five checks in a row, because a
   source above Drops keeps interrupting it, never stalls on a channel, so it is
   not set aside.
 - **Reporting.** Each hold emits one `campaign_set_aside` activity event. The
