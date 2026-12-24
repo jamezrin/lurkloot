@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "시청 중"
   },
+  "switchChannel": {
+    "message": "채널 전환"
+  },
+  "switchChannelSearching": {
+    "message": "다른 채널을 찾는 중…"
+  },
+  "switchChannelDone": {
+    "message": "지금 $1 시청 중"
+  },
+  "switchChannelNone": {
+    "message": "전환할 다른 채널이 없습니다"
+  },
+  "switchChannelLimited": {
+    "message": "탭을 너무 많이 열었습니다. 나중에 다시 시도하세요."
+  },
+  "switchChannelFailed": {
+    "message": "채널을 전환하지 못했습니다. 다시 시도하세요."
+  },
   "farmingLabel": {
     "message": "파밍 중"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "처음부터 켜 둘 불꽃 버튼입니다. 직접 바꾼 채널은 설정한 대로 유지됩니다."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "두 번째 채널에서 채널 포인트 얻기"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot이 한 채널을 시청하는 동안, 시청 목록에서 다음으로 방송 중인 채널도 채널 포인트를 위해 함께 시청합니다. 시청 연속 기록이 우선입니다."
+  },
+  "watchlistAlsoWatching": {
+    "message": "함께 시청 중"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot은 지금 시청 중인 채널과 함께, 이 채널도 채널 포인트를 위해 시청합니다."
   },
   "watchStreakKeeping": {
     "message": "유지 중"

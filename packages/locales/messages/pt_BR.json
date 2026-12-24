@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Assistindo"
   },
+  "switchChannel": {
+    "message": "Trocar de canal"
+  },
+  "switchChannelSearching": {
+    "message": "Procurando outro canal…"
+  },
+  "switchChannelDone": {
+    "message": "Agora assistindo $1"
+  },
+  "switchChannelNone": {
+    "message": "No momento, não há outro canal para trocar"
+  },
+  "switchChannelLimited": {
+    "message": "Muitas abas foram abertas. Tente mais tarde."
+  },
+  "switchChannelFailed": {
+    "message": "Não foi possível trocar o canal. Tente de novo."
+  },
   "farmingLabel": {
     "message": "Farmando"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Quais chamas começam ligadas. Um canal que você liga ou desliga manualmente mantém o que você definiu."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Ganhar pontos de canal em um segundo canal"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Enquanto o Lurkloot assiste a um canal, ele também assiste ao próximo canal ao vivo da sua Lista de visualização para ganhar pontos de canal. As sequências de visualização vêm primeiro."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Também assistido"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "O Lurkloot também assiste a este canal pelos pontos de canal, além do que está assistindo agora."
   },
   "watchStreakKeeping": {
     "message": "Mantendo agora"

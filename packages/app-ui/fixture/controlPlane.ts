@@ -83,6 +83,7 @@ const SUPPORTED: Partial<Record<RuntimeMessage["type"], { platform: boolean }>> 
   claimReward: { platform: true },
   removeCompletedCampaigns: { platform: true },
   selectRewardLane: { platform: true },
+  switchChannel: { platform: true },
   searchCategories: { platform: true },
   tickNow: { platform: false },
   dismissCriticalFailure: { platform: true },
@@ -440,6 +441,9 @@ async function handleMessage(id: string, body: unknown): Promise<Answer> {
       return { status: 200, body: { result: await demo.send(message) } };
     case "selectRewardLane":
       return { status: 200, body: { result: { selected: true } } };
+    // The fixture's channels never change.
+    case "switchChannel":
+      return { status: 200, body: { result: await demo.send(message) } };
     // Nothing is sent: the fixture answers as if the channel took the message.
     case "testNotificationChannel": {
       const configured =

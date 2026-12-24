@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "İzleniyor"
   },
+  "switchChannel": {
+    "message": "Kanal değiştir"
+  },
+  "switchChannelSearching": {
+    "message": "Başka bir kanal aranıyor…"
+  },
+  "switchChannelDone": {
+    "message": "Şu an $1 izleniyor"
+  },
+  "switchChannelNone": {
+    "message": "Şu an geçilecek başka bir kanal yok"
+  },
+  "switchChannelLimited": {
+    "message": "Çok fazla sekme açıldı. Daha sonra deneyin."
+  },
+  "switchChannelFailed": {
+    "message": "Kanal değiştirilemedi. Tekrar deneyin."
+  },
   "farmingLabel": {
     "message": "Toplanıyor"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Hangi alev simgelerinin baştan açık olacağı. Kendiniz açıp kapattığınız bir kanal, ayarladığınız gibi kalır."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "İkinci bir kanaldan kanal puanı kazan"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Lurkloot bir kanalı izlerken, kanal puanları için İzleme listesindeki bir sonraki canlı kanalı da izler. İzleme serileri önceliklidir."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Ayrıca izleniyor"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot bu kanalı da, şu an izlediği kanalın yanında, kanal puanları için izler."
   },
   "watchStreakKeeping": {
     "message": "Şu an sürdürülüyor"

@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "देख रहा है"
   },
+  "switchChannel": {
+    "message": "चैनल बदलें"
+  },
+  "switchChannelSearching": {
+    "message": "कोई दूसरा चैनल ढूंढ रहे हैं…"
+  },
+  "switchChannelDone": {
+    "message": "अब $1 देख रहे हैं"
+  },
+  "switchChannelNone": {
+    "message": "अभी बदलने के लिए कोई और चैनल नहीं है"
+  },
+  "switchChannelLimited": {
+    "message": "बहुत सारे टैब खोले गए। बाद में फिर कोशिश करें।"
+  },
+  "switchChannelFailed": {
+    "message": "चैनल नहीं बदला जा सका। फिर कोशिश करें।"
+  },
   "farmingLabel": {
     "message": "फ़ार्मिंग"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "कौन-सी फ़्लेम शुरू में चालू हों। जिस चैनल को आप खुद बदलते हैं, वह आपकी सेटिंग के मुताबिक़ ही रहेगा।"
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "दूसरे चैनल पर चैनल पॉइंट कमाएँ"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "जब Lurkloot एक चैनल देख रहा होता है, तब वह आपकी वॉचलिस्ट के अगले लाइव चैनल को भी उसके चैनल पॉइंट के लिए देखता है। वॉच स्ट्रीक को प्राथमिकता मिलती है।"
+  },
+  "watchlistAlsoWatching": {
+    "message": "इसे भी देख रहा है"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot इस चैनल को भी इसके चैनल पॉइंट के लिए देखता है, उस चैनल के साथ जिसे वह अभी देख रहा है।"
   },
   "watchStreakKeeping": {
     "message": "अभी जारी"

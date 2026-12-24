@@ -115,6 +115,7 @@ const MUTATIONS: Record<string, unknown> = {
   "platform.twitch.watchStreakDefault": "watchlist",
   "platform.twitch.watchStreakChannels": ["alpha"],
   "platform.twitch.watchStreakIgnoredChannels": ["gamma"],
+  "platform.twitch.watchlistSecondChannel": true,
   "platform.twitch.alwaysEnterChat": true,
   "platform.kick.enabled": false,
   "platform.kick.watchSourcePriority": ["watchlist", "drops"],

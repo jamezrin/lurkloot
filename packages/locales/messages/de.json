@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Schaut"
   },
+  "switchChannel": {
+    "message": "Kanal wechseln"
+  },
+  "switchChannelSearching": {
+    "message": "Suche nach einem anderen Kanal…"
+  },
+  "switchChannelDone": {
+    "message": "Schaut jetzt $1"
+  },
+  "switchChannelNone": {
+    "message": "Gerade gibt es keinen anderen Kanal"
+  },
+  "switchChannelLimited": {
+    "message": "Zu viele Tabs geöffnet. Versuche es später erneut."
+  },
+  "switchChannelFailed": {
+    "message": "Kanalwechsel fehlgeschlagen. Versuche es erneut."
+  },
   "farmingLabel": {
     "message": "Farmt"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Welche Flammen von Anfang an aktiv sind. Ein Kanal, den du selbst umschaltest, bleibt so, wie du ihn eingestellt hast."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Punkte auf einem zweiten Kanal sammeln"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Während Lurkloot einen Kanal schaut, schaut es auch den nächsten Live-Kanal aus deiner Watchlist, um dessen Kanalpunkte zu sammeln. Watch-Streaks haben Vorrang."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Auch geschaut"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot schaut auch diesen Kanal, um dessen Kanalpunkte zu sammeln, zusätzlich zu dem, den es gerade schaut."
   },
   "watchStreakKeeping": {
     "message": "Wird gehalten"

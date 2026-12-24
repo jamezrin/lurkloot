@@ -158,6 +158,8 @@ async function fakeServe(options: { enabled?: Record<Platform, boolean> } = {}) 
       case "setTwitchExtensionEnabled":
         change(target, { twitchExtensions: { [message.provider]: { enabled: message.enabled } } });
         return { enabled: message.enabled };
+      case "switchChannel":
+        return { outcome: "no_other_channel" };
       case "selectRewardLane":
         return { selected: true };
       case "searchCategories":
@@ -922,6 +924,7 @@ const RECIPIENTS: {
     { type: "selectRewardLane", platform: "kick", campaignId: "c", track: "t", lane: "l" },
     ["kick"],
   ],
+  switchChannel: [{ type: "switchChannel", platform: "kick", channel: "a" }, ["kick"]],
   searchCategories: [{ type: "searchCategories", platform: "kick", query: "x" }, ["kick"]],
   dismissCriticalFailure: [{ type: "dismissCriticalFailure", platform: "kick" }, ["kick"]],
   getActivity: [{ type: "getActivity", platform: "kick", category: "activity" }, ["kick"]],
@@ -1181,6 +1184,7 @@ describe("messages that are not answered with a snapshot", () => {
       { type: "selectRewardLane", platform: "twitch", campaignId: "c", track: "t", lane: "l" },
       { selected: true },
     ],
+    [{ type: "switchChannel", platform: "twitch", channel: "a" }, { outcome: "no_other_channel" }],
     [{ type: "dismissCriticalFailure", platform: "kick" }, null],
   ];
 
@@ -1276,6 +1280,7 @@ describe("an account replaced by another", () => {
       { type: "claimReward", platform: "kick", campaignId: "c", rewardId: "r" },
       { type: "removeCompletedCampaigns", platform: "kick", campaignIds: ["c"] },
       { type: "selectRewardLane", platform: "kick", campaignId: "c", track: "t", lane: "l" },
+      { type: "switchChannel", platform: "kick", channel: "a" },
       { type: "dismissCriticalFailure", platform: "kick" },
       { type: "resumeAfterManualClose", platform: "kick" },
       { type: "clearActivity" },

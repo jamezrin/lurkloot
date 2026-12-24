@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Sledování"
   },
+  "switchChannel": {
+    "message": "Přepnout kanál"
+  },
+  "switchChannelSearching": {
+    "message": "Hledám jiný kanál…"
+  },
+  "switchChannelDone": {
+    "message": "Nyní se sleduje $1"
+  },
+  "switchChannelNone": {
+    "message": "Teď není k dispozici žádný jiný kanál"
+  },
+  "switchChannelLimited": {
+    "message": "Otevřelo se příliš mnoho karet. Zkuste to později."
+  },
+  "switchChannelFailed": {
+    "message": "Kanál se nepodařilo přepnout. Zkuste to znovu."
+  },
   "farmingLabel": {
     "message": "Farmení"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Které plamínky jsou zapnuté od začátku. Kanál, který přepnete sami, zůstane tak, jak jste nastavili."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Získávat channel points na druhém kanálu"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Zatímco Lurkloot sleduje jeden kanál, sleduje také následující živý kanál ze seznamu sledování kvůli jeho channel points. Série sledování mají přednost."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Také sleduje"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot tento kanál sleduje také kvůli jeho channel points, vedle toho, který sleduje právě teď."
   },
   "watchStreakKeeping": {
     "message": "Udržuje se"

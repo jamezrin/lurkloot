@@ -20,6 +20,7 @@
     "./watchSources": "./src/watchSources.ts",
     "./blockedChannels": "./src/blockedChannels.ts",
     "./watchStreaks": "./src/watchStreaks.ts",
+    "./secondChannel": "./src/secondChannel.ts",
     "./watchStreakHistory": "./src/watchStreakHistory.ts",
     "./watchPauseSchedule": "./src/watchPauseSchedule.ts",
     "./notificationChannels": "./src/notificationChannels.ts",

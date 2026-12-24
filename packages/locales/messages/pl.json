@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Oglądanie"
   },
+  "switchChannel": {
+    "message": "Zmień kanał"
+  },
+  "switchChannelSearching": {
+    "message": "Szukanie innego kanału…"
+  },
+  "switchChannelDone": {
+    "message": "Teraz oglądane: $1"
+  },
+  "switchChannelNone": {
+    "message": "Teraz nie ma innego kanału"
+  },
+  "switchChannelLimited": {
+    "message": "Otwarto zbyt wiele kart. Spróbuj później."
+  },
+  "switchChannelFailed": {
+    "message": "Nie udało się zmienić kanału. Spróbuj ponownie."
+  },
   "farmingLabel": {
     "message": "Farmienie"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Które płomienie są włączone od początku. Kanał, który sam przełączysz, zostaje w ustawionym stanie."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Zdobywaj punkty kanału na drugim kanale"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Gdy Lurkloot ogląda jeden kanał, ogląda też kolejny nadający na żywo kanał z Watchlist dla jego punktów kanału. Serie oglądania mają pierwszeństwo."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Także oglądany"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot ogląda też ten kanał dla jego punktów kanału, oprócz tego, który ogląda teraz."
   },
   "watchStreakKeeping": {
     "message": "Podtrzymywane"

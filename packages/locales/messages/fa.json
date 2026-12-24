@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "در حال تماشا"
   },
+  "switchChannel": {
+    "message": "تغییر کانال"
+  },
+  "switchChannelSearching": {
+    "message": "در حال جستجوی کانال دیگری…"
+  },
+  "switchChannelDone": {
+    "message": "اکنون در حال تماشای $1"
+  },
+  "switchChannelNone": {
+    "message": "در حال حاضر کانال دیگری برای تغییر وجود ندارد"
+  },
+  "switchChannelLimited": {
+    "message": "برگه‌های زیادی باز شده. بعداً دوباره امتحان کنید."
+  },
+  "switchChannelFailed": {
+    "message": "تغییر کانال انجام نشد. دوباره امتحان کنید."
+  },
   "farmingLabel": {
     "message": "در حال فارم"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "کدام شعله‌ها از ابتدا روشن باشند. کانالی که خودت تغییر می‌دهی، همان‌طور که تنظیم کرده‌ای می‌ماند."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "کسب امتیاز کانال در کانال دوم"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "وقتی Lurkloot یک کانال را تماشا می‌کند، برای امتیاز کانال، کانال زنده بعدی در فهرست تماشای تو را هم تماشا می‌کند. تداوم‌های تماشا اولویت دارند."
+  },
+  "watchlistAlsoWatching": {
+    "message": "همچنین تماشا"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot این کانال را علاوه بر کانالی که اکنون تماشا می‌کند، برای امتیاز کانال هم تماشا می‌کند."
   },
   "watchStreakKeeping": {
     "message": "در حال حفظ"

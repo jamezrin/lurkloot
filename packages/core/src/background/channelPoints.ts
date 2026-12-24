@@ -2,15 +2,19 @@ import type {
   ChannelCandidate,
   ChannelIdentity,
   EngineSettings,
+  Platform,
   SchedulerState,
+  SecondChannelWatch,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
+import { isChannelBlocked } from "@lurkloot/shared/blockedChannels";
+import { secondChannelWanted, secondChannelWatched } from "@lurkloot/shared/secondChannel";
 import { autoClaimChannelPointsFor } from "@lurkloot/shared/settings";
 import { keepsAnyWatchStreak, watchStreakChoiceFor } from "@lurkloot/shared/watchStreaks";
 import { twitchExtensionProvider } from "../extensions/registry";
 import { pausedForManualWatch, recentManualWatch } from "../core/manualWatch";
 import { pausedBySchedule } from "../core/watchPause";
-import type { PlatformAdapter } from "../platforms/adapter";
+import { channelCandidateForLogin, type PlatformAdapter } from "../platforms/adapter";
 import {
   type ChannelPointsClaimNotice,
   type ChannelPointsPushController,
@@ -48,6 +52,13 @@ function eligibleTwitchChannelPointsChannel(
 // Twitch's own stream query still reports a just-ended stream as live for
 // several seconds, and a quick restart sends stream-up within the minute.
 export const TWITCH_STREAM_DOWN_CHECK_DELAY_MS = 60_000;
+
+// How often, in its watch events of a minute each, the second channel's bonus
+// is looked for (#1458). Twitch offers one about every fifteen minutes of
+// watching. While it announces them, looking is only a safety net.
+const SECOND_CHANNEL_CLAIM_EVENTS = 5;
+const SECOND_CHANNEL_CLAIM_EVENTS_ANNOUNCED = 15;
+const SECOND_CHANNEL_CLAIM_TIMEOUT_MS = 20_000;
 
 // The channel LurkLoot itself is watching on Twitch, whose playback topic the
 // Hermes connection follows. Not during a manual watch: LurkLoot is not
@@ -108,11 +119,20 @@ export class ChannelPointsClaimGate {
   }
 
   // A push names one claim, which a request already running may predate, so
-  // the push waits its turn instead. Push claims reach this one at a time
-  // (their queue in createChannelPoints), so only one ever waits here.
+  // the push waits its turn instead. The farmed channel's push claims reach this
+  // one at a time (their queue in createChannelPoints); the second channel's can
+  // wait together and are admitted one by one.
+  // The last check and the admission are one synchronous step, so this never
+  // awaits when nothing runs: a claim could start in that gap.
   async afterRunning(claim: () => Promise<boolean>): Promise<boolean> {
     while (this.running) await this.running.catch(() => undefined);
     return await this.run(claim);
+  }
+
+  // Resolves after a moment with no claim running. Another may start before the
+  // caller goes on, so it gives way to this gate's claims but admits nothing.
+  async idle(): Promise<void> {
+    while (this.running) await this.running.catch(() => undefined);
   }
 
   private async run(claim: () => Promise<boolean>): Promise<boolean> {
@@ -169,6 +189,7 @@ export function createChannelPoints<S extends EngineSettings>(
 ): Pick<
   ControllerCalls<S>,
   | "abortTwitchChannelPointsClaims"
+  | "claimSecondChannelPoints"
   | "clearTwitchChannelPointsAlarmBestEffort"
   | "reconcileTwitchChannelPointsAlarm"
   | "rescheduleTwitchChannelPointsJob"
@@ -204,6 +225,9 @@ export function createChannelPoints<S extends EngineSettings>(
     streamDownCheck = undefined;
   }
   const claims = new ChannelPointsClaimGate();
+  // The second channel's claims (#1458) have a gate of their own, so one that
+  // hangs never keeps the farmed channel's waiting.
+  const secondClaims = new ChannelPointsClaimGate();
   // Push notices whose claim is queued or running, so a repeated notice
   // coalesces into the claim already on its way.
   const pushClaimsInFlight = new Set<string>();
@@ -213,6 +237,12 @@ export function createChannelPoints<S extends EngineSettings>(
   // reset and shutdown abort them (#590); the tick's claim follows the tick's
   // own signal.
   const claimOperations = new Set<AbortController>();
+  // The second channel's own (#1458), which its option being turned off aborts
+  // too.
+  const secondClaimOperations = new Set<AbortController>();
+  // The announced bonuses of that channel still being handled. Twitch can
+  // announce one twice.
+  const secondClaimsAnnounced = new Set<string>();
   // The raid join on its way, and the last raid acted on. Updates repeat all
   // through a countdown; every one after the first ends here, unread.
   let raidJoin: { raidId: string; channelId: string; operation: AbortController } | undefined;
@@ -227,6 +257,11 @@ export function createChannelPoints<S extends EngineSettings>(
 
   function abortTwitchChannelPointsClaims(reason: string): void {
     for (const operation of claimOperations) operation.abort(new Error(reason));
+    abortSecondChannelClaims(reason);
+  }
+
+  function abortSecondChannelClaims(reason: string): void {
+    for (const operation of secondClaimOperations) operation.abort(new Error(reason));
   }
 
   // After a commit that leaves Twitch auth unhealthy (#595): logout, a
@@ -243,10 +278,13 @@ export function createChannelPoints<S extends EngineSettings>(
   });
 
   // A settings save that disables Twitch or channel-points claiming cancels a
-  // claim still in flight, once it is saved.
+  // claim still in flight, once it is saved. One that turns the second channel
+  // off cancels only that channel's.
   transaction.onCommit((change) => {
     if (change.kind !== "settings" || change.startup) return;
     abortIneligibleTwitchChannelPointsClaims(change.settings, "Channel points claiming disabled");
+    if (!secondChannelWanted(change.settings, "twitch"))
+      abortSecondChannelClaims("Second channel turned off");
   });
 
   function abortIneligibleTwitchChannelPointsClaims(
@@ -414,6 +452,17 @@ export function createChannelPoints<S extends EngineSettings>(
             login: watched.username,
             ...(watched.displayName ? { displayName: watched.displayName } : {}),
           };
+        // A live Watchlist channel, such as the second one being watched
+        // (#1458), is already known by id.
+        for (const [login, { status, imageUrl }] of Object.entries(
+          state.watchlistStatus?.twitch?.channels ?? {},
+        ))
+          if (status?.channelId === channelId)
+            return {
+              login,
+              ...(status.displayName ? { displayName: status.displayName } : {}),
+              ...(imageUrl ? { imageUrl } : {}),
+            };
         // Bounded: the GQL transport has no timeout of its own, and every later
         // gain for this channel waits on this lookup.
         const resolved = await createAdapter("twitch", settings, () => undefined).resolveChannels?.(
@@ -870,6 +919,11 @@ export function createChannelPoints<S extends EngineSettings>(
       return;
     const channel = eligibleTwitchChannelPointsChannel(settings, state);
     if (!channel) return;
+    const second = secondChannelWatched(settings, state, "twitch", Date.now());
+    if (second?.channelId === notice.channelId && channel.channelId !== notice.channelId) {
+      claimForSecondChannel("twitch", second, { controller, claimId: notice.claimId });
+      return;
+    }
     if (channel.channelId !== undefined && channel.channelId !== notice.channelId) return;
     if (!pushClaimsInFlight.has(notice.claimId)) return;
     await runClaimOperation(
@@ -889,6 +943,100 @@ export function createChannelPoints<S extends EngineSettings>(
           );
         }),
     );
+  }
+
+  function claimSecondChannelPoints(platform: Platform, watch: SecondChannelWatch): void {
+    const every = push.current?.claimsSubscribed
+      ? SECOND_CHANNEL_CLAIM_EVENTS_ANNOUNCED
+      : SECOND_CHANNEL_CLAIM_EVENTS;
+    // The first event looks too: a bonus may be waiting from before.
+    if ((watch.sent - 1) % every === 0) claimForSecondChannel(platform, watch);
+  }
+
+  // Claims the second channel's bonus, the announced one or whichever is there.
+  // The farmed channel's claims go first and never wait for this one. It renews
+  // no token and opens no page, and a failure is only worth a debug line: the
+  // next look comes in a few minutes.
+  function claimForSecondChannel(
+    platform: Platform,
+    { channelId, login, displayName }: SecondChannelWatch,
+    announced?: { controller: ChannelPointsPushController; claimId: string },
+  ): void {
+    if (announced) {
+      if (secondClaimsAnnounced.has(announced.claimId)) return;
+      secondClaimsAnnounced.add(announced.claimId);
+    }
+    const operation = new AbortController();
+    secondClaimOperations.add(operation);
+    const channel = {
+      ...channelCandidateForLogin(platform, login),
+      channelId,
+      ...(displayName ? { displayName } : {}),
+    };
+    const run = withEventCollector(async (emit, events) => {
+      try {
+        const claim = async () => {
+          await claims.idle();
+          const [settings, state] = await Promise.all([
+            ports.storage.loadSettings(),
+            ports.storage.loadState(),
+          ]);
+          operation.signal.throwIfAborted();
+          if (
+            lifecycleSlice.controllerShutdown
+            || !settings.platform[platform].enabled
+            || !autoClaimChannelPointsFor(settings, platform)
+            || secondChannelWatched(settings, state, platform, Date.now())?.channelId !== channelId
+            || isChannelBlocked(settings.platform[platform].excludedChannels, login)
+          )
+            return false;
+          // The farmed channel's own claims cover it once it has become that.
+          const farmed = eligibleTwitchChannelPointsChannel(settings, state);
+          if (
+            farmed?.channelId === channelId
+            || farmed?.username.toLowerCase() === login.toLowerCase()
+          )
+            return false;
+          const adapter = createAdapter(platform, settings, emit);
+          // As for the farmed channel: the connection that announced it may have
+          // been replaced meanwhile.
+          if (
+            announced
+            && push.observerFor(adapter.channelPointsPushRevision) !== announced.controller
+          )
+            return false;
+          return (
+            (await adapter.claimChannelPoints?.(channel, {
+              ...(announced ? { claimId: announced.claimId } : {}),
+              channelId,
+              bestEffort: true,
+              signal: AbortSignal.any([
+                operation.signal,
+                AbortSignal.timeout(SECOND_CHANNEL_CLAIM_TIMEOUT_MS),
+              ]),
+            })) ?? false
+          );
+        };
+        // An announced bonus waits: the claim under way can predate it.
+        const claimed = announced
+          ? await secondClaims.afterRunning(claim)
+          : await secondClaims.unlessRunning(claim);
+        emitClaimResult(emit, channel, claimed);
+      } catch (error) {
+        if (!operation.signal.aborted)
+          emit({
+            category: "diagnostic",
+            platform,
+            level: "debug",
+            message: `Channel points bonus for ${channel.displayName} not claimed: ${errorMessage(error)}`,
+          });
+      } finally {
+        secondClaimOperations.delete(operation);
+        if (announced) secondClaimsAnnounced.delete(announced.claimId);
+        await reportBestEffort(events);
+      }
+    });
+    trackBackgroundWork(run.catch(() => undefined));
   }
 
   // The one-minute job. It takes no lock: a tick or push claim already running
@@ -933,6 +1081,7 @@ export function createChannelPoints<S extends EngineSettings>(
 
   return {
     abortTwitchChannelPointsClaims,
+    claimSecondChannelPoints,
     clearTwitchChannelPointsAlarmBestEffort,
     reconcileTwitchChannelPointsAlarm,
     rescheduleTwitchChannelPointsJob,

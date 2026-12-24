@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Перегляд"
   },
+  "switchChannel": {
+    "message": "Змінити канал"
+  },
+  "switchChannelSearching": {
+    "message": "Шукаємо інший канал…"
+  },
+  "switchChannelDone": {
+    "message": "Зараз переглядається: $1"
+  },
+  "switchChannelNone": {
+    "message": "Зараз немає іншого каналу для перемикання"
+  },
+  "switchChannelLimited": {
+    "message": "Було відкрито забагато вкладок. Спробуйте пізніше."
+  },
+  "switchChannelFailed": {
+    "message": "Не вдалося перемкнути канал. Спробуйте ще раз."
+  },
   "farmingLabel": {
     "message": "Фарм"
   },
@@ -2614,6 +2632,18 @@
   },
   "watchStreakDefaultDescription": {
     "message": "Які вогники увімкнені одразу. Канал, який ви перемкнули самі, лишається в тому стані, що ви задали."
+  },
+  "watchlistSecondChannelTitle": {
+    "message": "Заробляти бали каналу на другому каналі"
+  },
+  "watchlistSecondChannelDescription": {
+    "message": "Поки Lurkloot дивиться один канал, він також дивиться наступний канал у мережі зі списку перегляду заради його балів каналу. Серії перегляду мають пріоритет."
+  },
+  "watchlistAlsoWatching": {
+    "message": "Також дивиться"
+  },
+  "watchlistAlsoWatchingHint": {
+    "message": "Lurkloot також дивиться цей канал заради його балів каналу, крім того, який дивиться зараз."
   },
   "watchStreakKeeping": {
     "message": "Зараз підтримується"

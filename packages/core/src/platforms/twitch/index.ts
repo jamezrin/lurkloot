@@ -1349,6 +1349,26 @@ export function createTwitchGqlTransport(
   };
 }
 
+// A live channel as a watch event names it. Undefined while the channel is
+// offline, or when the answer left its ids out.
+function liveChannelFromCheck({
+  live,
+  candidate,
+}: ChannelCheck): WatchStreakLiveChannel | undefined {
+  const { channelId, broadcastId, username, displayName, categoryId, categoryName } = candidate;
+  if (!live || !channelId || !broadcastId) return undefined;
+  return {
+    channelId,
+    login: username.toLowerCase(),
+    ...(displayName ? { displayName } : {}),
+    stream: {
+      broadcastId,
+      ...(categoryId ? { gameId: categoryId } : {}),
+      ...(categoryName ? { gameName: categoryName } : {}),
+    },
+  };
+}
+
 export class TwitchAdapter implements PlatformAdapter {
   platform = "twitch" as const;
   readonly candidateLookupConcurrency = 3 as const;
@@ -2808,10 +2828,16 @@ export class TwitchAdapter implements PlatformAdapter {
       probe,
     );
     return Object.fromEntries(
-      streams.checks.map((check) => [
-        check.candidate.username.toLowerCase(),
-        watchlistStatusFromCheck(check),
-      ]),
+      streams.checks.map((check) => {
+        const live = liveChannelFromCheck(check);
+        return [
+          check.candidate.username.toLowerCase(),
+          {
+            ...watchlistStatusFromCheck(check),
+            ...(live ? { channelId: live.channelId, stream: live.stream } : {}),
+          },
+        ];
+      }),
     );
   }
 
@@ -2852,7 +2878,8 @@ export class TwitchAdapter implements PlatformAdapter {
     read: (options) => this.readWatchStreaks(options),
     findStreams: (logins, options) => this.findStreakStreams(logins, options),
     findFollows: (channelIds, options) => this.findStreakFollows(channelIds, options),
-    sendEvent: (entry, accountId, options) => this.sendStreakWatchEvent(entry, accountId, options),
+    sendEvent: (channel, accountId, options) =>
+      this.sendStreakWatchEvent(channel, accountId, options),
   };
 
   // Plain attempts, like the list: a rejection only leaves follows unknown.
@@ -2894,39 +2921,24 @@ export class TwitchAdapter implements PlatformAdapter {
       signal,
       probe,
     );
-    return checks.flatMap(({ live, candidate }) => {
-      const { channelId, broadcastId, username, displayName, categoryId, categoryName } = candidate;
-      if (!live || !channelId || !broadcastId) return [];
-      return [
-        {
-          channelId,
-          login: username.toLowerCase(),
-          ...(displayName ? { displayName } : {}),
-          stream: {
-            broadcastId,
-            ...(categoryId ? { gameId: categoryId } : {}),
-            ...(categoryName ? { gameName: categoryName } : {}),
-          },
-        },
-      ];
-    });
+    return checks.flatMap((check) => liveChannelFromCheck(check) ?? []);
   }
 
   // Twitch answers 204 even to an event it discards, so this only says the
   // request went through.
   private async sendStreakWatchEvent(
-    entry: WatchStreakEntry,
+    { channelId, login, stream }: Pick<WatchStreakEntry, "channelId" | "login" | "stream">,
     accountId: string,
     { signal }: AdapterOperationOptions = {},
   ): Promise<void> {
-    if (!entry.stream) throw new Error("The channel is not live");
+    if (!stream) throw new Error("The channel is not live");
     const input = await buildSpadeInput({
-      broadcastId: entry.stream.broadcastId,
-      channelId: entry.channelId,
-      channelLogin: entry.login,
+      broadcastId: stream.broadcastId,
+      channelId,
+      channelLogin: login,
       userId: accountId,
-      gameId: entry.stream.gameId,
-      gameName: entry.stream.gameName,
+      gameId: stream.gameId,
+      gameName: stream.gameName,
       player: "site",
     });
     const result = await this.gql<{ sendSpadeEvents?: { statusCode?: number } }>(
@@ -4168,12 +4180,13 @@ export class TwitchAdapter implements PlatformAdapter {
       signal,
       claimId: providedClaimId,
       channelId: providedChannelId,
+      bestEffort,
     }: ChannelPointsClaimOptions = {},
   ): Promise<boolean> {
     let claimId = providedClaimId;
     let channelId = providedChannelId;
     if (!claimId || !channelId) {
-      const context = await this.gqlWithIntegrityRetry<TwitchChannelPointsData>(
+      const lookup = [
         "ChannelPointsContext",
         TWITCH_QUERIES.channelPointsHash,
         { channelLogin: channel.username },
@@ -4181,11 +4194,18 @@ export class TwitchAdapter implements PlatformAdapter {
         undefined,
         this.emit,
         signal,
-      );
+      ] as const;
+      const context = bestEffort
+        ? await this.gql<TwitchChannelPointsData>(...lookup)
+        : await this.gqlWithIntegrityRetry<TwitchChannelPointsData>(...lookup);
       channelId = context.data?.community?.channel?.id;
       claimId = context.data?.community?.channel?.self?.communityPoints?.availableClaim?.id;
       if (!channelId || !claimId) return false;
+      if (providedChannelId && channelId !== providedChannelId) return false;
     }
+
+    // With whatever token is held: getting one could open a page.
+    if (bestEffort) return await this.runChannelPointsClaim(claimId, channelId, signal);
 
     // Like a drop claim, this mutation is gated on Client-Integrity. Ensure one
     // exists first (a no-op fast path when a token is already captured), then

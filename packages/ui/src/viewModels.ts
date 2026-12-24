@@ -564,6 +564,8 @@ export function streamerItemFromFallback(
   t: TFunction,
   watchlistStatus?: WatchlistStatusPoll,
   now = Date.now(),
+  // The login of the channel watched beside the session's, if there is one.
+  alsoWatched?: string,
 ): StreamerItem {
   const channel = session.channel;
   const entry = watchlistStatus?.channels[username.trim().toLowerCase()];
@@ -609,6 +611,7 @@ export function streamerItemFromFallback(
     subtitle: status.categoryName,
     viewers: status.viewerCount,
     ...picture,
+    ...(alsoWatched === username.toLowerCase() ? { alsoWatched: true } : {}),
   };
 }
 

@@ -6,6 +6,7 @@ sidebar:
 support:
   extension: "yes"
   cli: "yes"
+  note: In the CLI, earning points on a second Twitch channel has not been confirmed yet.
 ---
 
 import GuidePopup from "../../../../components/guide/GuidePopup.astro";
@@ -30,6 +31,21 @@ The first **live** channel in the list is watched. If it goes offline, Lurkloot 
 
 By default the Watchlist comes last: it is only used when there are no drops (and, on Twitch, no extension rewards) to farm. Change that in [Watch-source priority](/guide/choosing/watch-source-priority). Move **Watchlist** above **Drops** and Lurkloot watches your channels first, and only farms drops when none of them is live.
 
+## Points on a second channel
+
+On Twitch, Lurkloot can also watch a live Watchlist channel while it is busy with something else, such as a drop. Turn on **Earn points on a second channel** in Settings, under the Twitch section. It is off by default.
+
+- The place goes to the first live channel in your list that Lurkloot is not already watching. If the channel being watched is itself from your Watchlist, the next live one gets the place.
+- The channel shows **Also watching** in the Watchlist, and the points it earns appear in **Activity**. The label can stay for about two minutes after Lurkloot has stopped watching there.
+- With **Auto-claim channel points** on, Lurkloot also claims the bonus chest there.
+- It opens no extra tab, does not join the channel's chat and does not slow down your drop.
+- [Watch streaks](/guide/farming/watch-streaks) go first. While a streak on another channel is due, the second channel waits.
+- Blocked channels and channels with **Points off** are skipped.
+
+Twitch counts two channels at a time for each account, and that includes any you watch yourself. The extension leaves the place free while you watch in the same browser. It cannot see what you watch elsewhere, such as on your phone, and the desktop app, Android app and CLI cannot see what you watch at all. If you often watch that way, one of the channels may earn no points, so you may prefer to leave this off.
+
+Lurkloot waits about two minutes before it starts, and again whenever one of the two channels changes. It also stays on the same second channel for about 15 minutes before a channel higher in your list can take over. A second channel can therefore earn less than the one being watched. This is new, and it has not been measured over many hours yet, so check **Activity** to see what it earns you.
+
 ## In the CLI
 
 The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.json`](/guide/headless/config) instead:
@@ -38,7 +54,8 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 {
   "accounts": {
     "twitch": {
-      "watchlistChannels": ["firstchoice", "secondchoice"]
+      "watchlistChannels": ["firstchoice", "secondchoice"],
+      "watchlistSecondChannel": true
     },
     "kick": {
       "watchlistChannels": ["kickchannel"]
@@ -47,7 +64,7 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
 }
 ```
 
-The list is in order: the first live channel is watched.
+The list is in order: the first live channel is watched. `watchlistSecondChannel` is **Earn points on a second channel**.
 
 ## Things to know
 
