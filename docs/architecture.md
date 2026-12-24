@@ -2804,11 +2804,14 @@ the scheduler does not know about it, and the farmed channel is chosen and watch
   repeats a request once after a transient error, or with the full query when Twitch does not know the
   stored one. Without a valid token the bonus is missed until the next look. A look claims nothing
   when Twitch answers for another channel id, and an announced bonus is dropped when the connection
-  that announced it has been replaced.
+  that announced it has been replaced. An announced bonus waits for a claim under way on this
+  channel, which can predate it, while a look skips. After waiting, nothing is claimed when the
+  channel has been blocked or has become the farmed one.
 - **Requests.** Per hour on one channel: 60 events, 12 looks and about 4 claims; with Hermes, 60, 4
   and 4. Each new stay looks once more. In the worst case, a new channel every two minutes, that is 30
   looks, but then also only 30 events. None with the option off, and none while nothing is farmed.
-- **Failures.** A failed event or claim is a debug diagnostic: never an auth status, a platform error,
+- **Failures.** A failed event or claim is a debug diagnostic, and a bonus Twitch refuses
+  (`CLAIM_NOT_AVAILABLE`) is not logged: never an auth status, a platform error,
   a backoff or a critical failure. Three failed events in a row stop it for 30 minutes. The count is
   only in memory, so a restart ends the rest and allows three more failures, after the 115 silent
   seconds. A runtime restarted at the worst moments, every four minutes, fails about 45 times an hour,

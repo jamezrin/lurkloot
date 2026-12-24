@@ -7,6 +7,7 @@ import type {
   SecondChannelWatch,
 } from "@lurkloot/shared/models";
 import type { EventEmitter } from "@lurkloot/shared/events";
+import { isChannelBlocked } from "@lurkloot/shared/blockedChannels";
 import { secondChannelWanted, secondChannelWatched } from "@lurkloot/shared/secondChannel";
 import { autoClaimChannelPointsFor } from "@lurkloot/shared/settings";
 import { keepsAnyWatchStreak, watchStreakChoiceFor } from "@lurkloot/shared/watchStreaks";
@@ -118,8 +119,9 @@ export class ChannelPointsClaimGate {
   }
 
   // A push names one claim, which a request already running may predate, so
-  // the push waits its turn instead. Push claims reach this one at a time
-  // (their queue in createChannelPoints), so only one ever waits here.
+  // the push waits its turn instead. The farmed channel's push claims reach this
+  // one at a time (their queue in createChannelPoints); the second channel's can
+  // wait together and are admitted one by one.
   // The last check and the admission are one synchronous step, so this never
   // awaits when nothing runs: a claim could start in that gap.
   async afterRunning(claim: () => Promise<boolean>): Promise<boolean> {
@@ -238,6 +240,9 @@ export function createChannelPoints<S extends EngineSettings>(
   // The second channel's own (#1458), which its option being turned off aborts
   // too.
   const secondClaimOperations = new Set<AbortController>();
+  // The announced bonuses of that channel still being handled. Twitch can
+  // announce one twice.
+  const secondClaimsAnnounced = new Set<string>();
   // The raid join on its way, and the last raid acted on. Updates repeat all
   // through a countdown; every one after the first ends here, unread.
   let raidJoin: { raidId: string; channelId: string; operation: AbortController } | undefined;
@@ -957,6 +962,10 @@ export function createChannelPoints<S extends EngineSettings>(
     { channelId, login, displayName }: SecondChannelWatch,
     announced?: { controller: ChannelPointsPushController; claimId: string },
   ): void {
+    if (announced) {
+      if (secondClaimsAnnounced.has(announced.claimId)) return;
+      secondClaimsAnnounced.add(announced.claimId);
+    }
     const operation = new AbortController();
     secondClaimOperations.add(operation);
     const channel = {
@@ -966,7 +975,7 @@ export function createChannelPoints<S extends EngineSettings>(
     };
     const run = withEventCollector(async (emit, events) => {
       try {
-        const claimed = await secondClaims.unlessRunning(async () => {
+        const claim = async () => {
           await claims.idle();
           const [settings, state] = await Promise.all([
             ports.storage.loadSettings(),
@@ -978,6 +987,14 @@ export function createChannelPoints<S extends EngineSettings>(
             || !settings.platform[platform].enabled
             || !autoClaimChannelPointsFor(settings, platform)
             || secondChannelWatched(settings, state, platform, Date.now())?.channelId !== channelId
+            || isChannelBlocked(settings.platform[platform].excludedChannels, login)
+          )
+            return false;
+          // The farmed channel's own claims cover it once it has become that.
+          const farmed = eligibleTwitchChannelPointsChannel(settings, state);
+          if (
+            farmed?.channelId === channelId
+            || farmed?.username.toLowerCase() === login.toLowerCase()
           )
             return false;
           const adapter = createAdapter(platform, settings, emit);
@@ -999,7 +1016,11 @@ export function createChannelPoints<S extends EngineSettings>(
               ]),
             })) ?? false
           );
-        });
+        };
+        // An announced bonus waits: the claim under way can predate it.
+        const claimed = announced
+          ? await secondClaims.afterRunning(claim)
+          : await secondClaims.unlessRunning(claim);
         emitClaimResult(emit, channel, claimed);
       } catch (error) {
         if (!operation.signal.aborted)
@@ -1011,6 +1032,7 @@ export function createChannelPoints<S extends EngineSettings>(
           });
       } finally {
         secondClaimOperations.delete(operation);
+        if (announced) secondClaimsAnnounced.delete(announced.claimId);
         await reportBestEffort(events);
       }
     });

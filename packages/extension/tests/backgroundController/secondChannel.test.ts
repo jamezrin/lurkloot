@@ -802,6 +802,55 @@ describe("The second channel's bonus", () => {
     expect(run.claim).toHaveBeenCalledOnce();
   });
 
+  it("is claimed once after a look that was already under way when Twitch announced it", async () => {
+    const run = scenario();
+    await run.env.controller.ensureAlarm();
+    await settle(run);
+    const look = deferred<boolean>();
+    run.claim.mockImplementation(async (_channel, options) =>
+      options?.claimId ? true : look.promise,
+    );
+    await run.minutes(3);
+    await vi.waitFor(() => expect(run.claim).toHaveBeenCalledOnce());
+    const push = run.env.channelPointsPushController;
+    push.emitClaim({ claimId: "claim-a", channelId: "a-id" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Twitch can repeat an announcement.
+    push.emitClaim({ claimId: "claim-a", channelId: "a-id" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(run.claim).toHaveBeenCalledOnce();
+    look.resolve(false);
+    await settle(run);
+    expect(run.claim.mock.calls.map(([, options]) => options?.claimId)).toEqual([
+      undefined,
+      "claim-a",
+    ]);
+  });
+
+  it.each(["was blocked", "became the farmed one"])(
+    "is not claimed when its channel %s while it waited",
+    async (change) => {
+      const run = scenario();
+      await run.env.controller.ensureAlarm();
+      await settle(run);
+      await run.minutes(3);
+      await settle(run);
+      run.claim.mockClear();
+      const farmed = deferred<boolean>();
+      run.claim.mockImplementation(async () => farmed.promise);
+      const job = run.env.controller.runTwitchChannelPointsClaim();
+      await vi.waitFor(() => expect(run.claim).toHaveBeenCalledOnce());
+      run.env.channelPointsPushController.emitClaim({ claimId: "claim-a", channelId: "a-id" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (change === "was blocked") run.env.settings.platform.twitch.excludedChannels = ["a"];
+      else run.farm("a");
+      farmed.resolve(true);
+      await job;
+      await settle(run);
+      expect(run.claim).toHaveBeenCalledOnce();
+    },
+  );
+
   it("is dropped when the option is turned off, and the farmed channel's claim goes on", async () => {
     const run = scenario();
     const farmed = deferred<boolean>();
