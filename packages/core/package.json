@@ -66,6 +66,7 @@
     "./background/manualWatch": "./src/background/manualWatch.ts",
     "./background/observerSlot": "./src/background/observerSlot.ts",
     "./background/platformState": "./src/background/platformState.ts",
+    "./background/problemAlerts": "./src/background/problemAlerts.ts",
     "./background/stateTransaction": "./src/background/stateTransaction.ts",
     "./background/supplementalSources": "./src/background/supplementalSources.ts",
     "./background/tickCommit": "./src/background/tickCommit.ts",

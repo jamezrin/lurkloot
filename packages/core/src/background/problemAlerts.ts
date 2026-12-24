@@ -5,11 +5,15 @@ import {
   type PlatformProblemAlerts,
   type SchedulerState,
 } from "@lurkloot/shared/models";
-import type { EngineNotification } from "../notifications/types";
+import type {
+  EngineNotification,
+  NotificationRelevance,
+  NotificationStillWanted,
+} from "../notifications/types";
 import {
   isNewRefusal,
   observeProblems,
-  problemStands,
+  problemRelevance,
   type ProblemAlert,
   type ProblemContext,
 } from "../core/problemAlerts";
@@ -32,6 +36,13 @@ function keyOf(
   return problem && `${alert}:${platform}:${problem}`;
 }
 
+function isOn(settings: EngineSettings, alert: ProblemAlert): boolean {
+  return (
+    settings.notifyProblems
+    && (alert !== "farming_stopped" || settings.criticalFailurePromptEnabled)
+  );
+}
+
 // Alerts about a problem the user has to act on (#1449): a sign-in the platform
 // no longer accepts, and a platform the critical failure detector flagged.
 // core/problemAlerts.ts decides from each accepted commit, so every writer of
@@ -43,7 +54,9 @@ function keyOf(
 // is sent to that channel again while its problem stands. The delivery owner
 // (notifications.ts) remembers who still owes it and when it may be tried; the
 // record mirrors that, written only when it changes, so a restart during an
-// outage does not lose the alert.
+// outage does not lose the alert. Before every request the owner asks here
+// whether the alert is still wanted, and stillWanted answers from the current
+// state and settings.
 export function bindProblemAlerts<S extends EngineSettings>(
   ports: BackgroundHostPorts<S>,
   transaction: Pick<StateTransaction<S>, "onCommit">,
@@ -74,6 +87,12 @@ export function bindProblemAlerts<S extends EngineSettings>(
 
   // The platforms whose undelivered alerts an earlier run left were taken over.
   const restored = new Set<Platform>();
+  // The record as this module last left it. A commit's own copy can be older:
+  // its hook runs after the hooks of the commits before it.
+  const lastRecords = new Map<Platform, PlatformProblemAlerts | undefined>();
+  // Bumped when the user switches an alert off. One raised before that is not
+  // sent any more, also when it is switched on again.
+  const optOuts: Record<ProblemAlert, number> = { sign_in_needed: 0, farming_stopped: 0 };
 
   function contextOf(settings: EngineSettings, platform: Platform): ProblemContext {
     return {
@@ -99,6 +118,7 @@ export function bindProblemAlerts<S extends EngineSettings>(
         ...(switchedOnAt ? { switchedOnAt } : {}),
       });
       alert = observed.alert;
+      lastRecords.set(platform, observed.record);
       if (jsonEquivalent(stored, observed.record)) return undefined;
       const problemAlerts = { ...latest.problemAlerts };
       if (observed.record) problemAlerts[platform] = observed.record;
@@ -120,7 +140,26 @@ export function bindProblemAlerts<S extends EngineSettings>(
   ): Promise<void> {
     const record = state.problemAlerts?.[platform];
     const key = record && keyOf(alert, platform, record);
-    if (key) await notify(settings, await notificationOf(platform, alert, key, record));
+    if (!key) return;
+    const stillWanted = stillWantedOf(platform, alert, key);
+    await notify(settings, await notificationOf(platform, alert, key, record), stillWanted);
+  }
+
+  function stillWantedOf(
+    platform: Platform,
+    alert: ProblemAlert,
+    key: string,
+  ): NotificationStillWanted {
+    const optOut = optOuts[alert];
+    return async (): Promise<NotificationRelevance> => {
+      const settings = await ports.storage.loadSettings();
+      if (optOut !== optOuts[alert] || !isOn(settings, alert)) return "obsolete";
+      const state = await ports.storage.loadState();
+      const record = state.problemAlerts?.[platform];
+      // The record now names another problem, or none.
+      if (!record || keyOf(alert, platform, record) !== key) return "obsolete";
+      return problemRelevance(alert, record, state, platform, contextOf(settings, platform));
+    };
   }
 
   async function notificationOf(
@@ -134,7 +173,6 @@ export function bindProblemAlerts<S extends EngineSettings>(
     return {
       type: alert,
       key,
-      standing: true,
       title: await tr(signIn ? "notificationSignInNeeded" : "notificationFarmingStopped"),
       message: await tr(
         signIn ? "notificationSignInNeededMessage" : "notificationFarmingStoppedMessage",
@@ -156,48 +194,39 @@ export function bindProblemAlerts<S extends EngineSettings>(
     state: SchedulerState,
   ): Promise<void> {
     const record = state.problemAlerts?.[platform];
-    if (!restored.has(platform)) {
-      restored.add(platform);
-      for (const [key, channels] of Object.entries(record?.undelivered ?? {}))
-        restoreUndelivered(key, channels);
-    }
+    takeOver(platform, record);
     if (!record) return;
     for (const alert of PROBLEM_ALERTS) {
       const key = keyOf(alert, platform, record);
-      if (!key || !undeliveredNotification(key).due) continue;
-      const settings = await ports.storage.loadSettings();
-      const context = contextOf(settings, platform);
-      if (
-        !settings.notifyProblems
-        || (alert === "farming_stopped" && !context.criticalFailurePromptEnabled)
-      ) {
-        forgetUndelivered(key);
-        continue;
-      }
+      if (!key) continue;
+      const { channels, due } = undeliveredNotification(key);
+      if (channels.length === 0) continue;
+      const context = { missingMeansSignedOut };
       if (alert === "sign_in_needed" && !isNewRefusal(previous, state, platform, context)) continue;
-      // `state` is from before observe() saved what this commit means, and later
-      // commits may have ended the problem since: ask the stored state.
-      const latest = await ports.storage.loadState();
-      const stored = latest.problemAlerts?.[platform];
-      if (!stored || keyOf(alert, platform, stored) !== key) continue;
-      if (problemStands(alert, stored, latest, platform, context))
-        resendNotification(settings, await notificationOf(platform, alert, key, stored));
+      const stillWanted = stillWantedOf(platform, alert, key);
+      const relevance = await stillWanted();
+      // Also when it is not due: a problem another alert covers stays covered.
+      if (relevance === "obsolete") forgetUndelivered(key);
+      if (relevance !== "wanted" || !due) continue;
+      const settings = await ports.storage.loadSettings();
+      const notification = await notificationOf(platform, alert, key, record);
+      resendNotification(settings, notification, stillWanted);
     }
     flushNotifications();
     if (jsonEquivalent(record.undelivered, undeliveredOf(platform, record))) return;
+    await mirrorUndelivered(platform);
+  }
+
+  async function mirrorUndelivered(platform: Platform): Promise<void> {
     await commitState([], undefined, (latest) => {
       const stored = latest.problemAlerts?.[platform];
       if (!stored) return undefined;
       const { undelivered: _undelivered, ...rest } = stored;
       const undelivered = undeliveredOf(platform, stored);
       if (jsonEquivalent(stored.undelivered, undelivered)) return undefined;
-      return {
-        ...latest,
-        problemAlerts: {
-          ...latest.problemAlerts,
-          [platform]: undelivered ? { ...rest, undelivered } : rest,
-        },
-      };
+      const record = undelivered ? { ...rest, undelivered } : rest;
+      lastRecords.set(platform, record);
+      return { ...latest, problemAlerts: { ...latest.problemAlerts, [platform]: record } };
     });
   }
 
@@ -213,9 +242,33 @@ export function bindProblemAlerts<S extends EngineSettings>(
     return owed.length > 0 ? Object.fromEntries(owed) : undefined;
   }
 
+  // Hands the owner what an earlier run left undelivered, once.
+  function takeOver(platform: Platform, record: PlatformProblemAlerts | undefined): void {
+    if (restored.has(platform)) return;
+    restored.add(platform);
+    for (const [key, channels] of Object.entries(record?.undelivered ?? {}))
+      restoreUndelivered(key, channels);
+  }
+
+  // The user switched `alert` off: nothing raised before that goes out any more.
+  async function withdraw(alert: ProblemAlert): Promise<void> {
+    optOuts[alert] += 1;
+    const state = await ports.storage.loadState();
+    for (const platform of PLATFORMS) {
+      const record = state.problemAlerts?.[platform];
+      takeOver(platform, record);
+      const key = record && keyOf(alert, platform, record);
+      if (!key) continue;
+      forgetUndelivered(key);
+      await mirrorUndelivered(platform);
+    }
+  }
+
   transaction.onCommit(async (change) => {
     if (lifecycleSlice.controllerShutdown) return;
     if (change.kind === "settings") {
+      for (const alert of PROBLEM_ALERTS)
+        if (isOn(change.previous, alert) && !isOn(change.settings, alert)) await withdraw(alert);
       for (const platform of PLATFORMS) {
         const { enabled } = change.settings.platform[platform];
         if (change.previous.platform[platform].enabled === enabled) continue;
@@ -227,14 +280,14 @@ export function bindProblemAlerts<S extends EngineSettings>(
     }
     for (const platform of change.platforms) {
       const { previous, state } = change;
-      const stored = state.problemAlerts?.[platform];
+      const context = { missingMeansSignedOut, enabled: true, criticalFailurePromptEnabled: true };
+      const changes = (stored: PlatformProblemAlerts | undefined) =>
+        !jsonEquivalent(stored, observeProblems(stored, previous, state, platform, context).record);
       // Most commits change nothing here. Settings are read only when one may.
-      const { record } = observeProblems(stored, previous, state, platform, {
-        missingMeansSignedOut,
-        enabled: true,
-        criticalFailurePromptEnabled: true,
-      });
-      if (!jsonEquivalent(stored, record))
+      if (
+        changes(state.problemAlerts?.[platform])
+        || (lastRecords.has(platform) && changes(lastRecords.get(platform)))
+      )
         await observe(platform, previous, state, await ports.storage.loadSettings());
       await followDeliveries(platform, previous, state);
     }

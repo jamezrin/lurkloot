@@ -36,9 +36,6 @@ interface NotificationBase<T extends NotificationType> {
   // the host has one. Never part of the deduplication key.
   accountName?: string;
   platform?: Platform;
-  // The alert is about a problem that lasts, raised once: a channel that fails
-  // to deliver it is remembered, by `key`, so the raiser can send it again.
-  standing?: true;
 }
 
 // What a reward alert can show beside its text.
@@ -65,6 +62,13 @@ interface NotificationPayloads {
 // One alert, discriminated on `type`.
 export type EngineNotification<T extends NotificationType = NotificationType> =
   T extends NotificationType ? NotificationBase<T> & NotificationPayloads[T] : never;
+
+// Whether an alert should still go out: now, not now but maybe later, or never
+// again. Whoever raises an alert about something that can end passes a function
+// that answers this from the current state; the delivery owner asks it before
+// every request and knows nothing else about the reason.
+export type NotificationRelevance = "wanted" | "later" | "obsolete";
+export type NotificationStillWanted = () => Promise<NotificationRelevance>;
 
 // What one request to a channel came to. Never carries a URL, a token or an
 // error's message.

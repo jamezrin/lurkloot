@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAILING_WINDOW_MS } from "@lurkloot/core/criticalHealth";
+import { bindProblemAlerts } from "@lurkloot/core/background/problemAlerts";
 import { observeProblems } from "@lurkloot/core/problemAlerts";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
@@ -16,7 +17,7 @@ import type {
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
 import { DEFAULT_STATE, mergeSchedulerState } from "@lurkloot/core/defaults";
 import { testCompatibility } from "../helpers/compatibility";
-import { drainMicrotasks, farming, harness } from "../helpers/backgroundController";
+import { deferred, drainMicrotasks, farming, harness } from "../helpers/backgroundController";
 
 // Problem alerts (#1449), through the controller: ticks a minute apart, with
 // the answers of the auth probe and of discovery decided by each test.
@@ -461,11 +462,12 @@ describe("alerts a channel could not deliver", () => {
 
   function withChannel(first: Reply, initialState?: SchedulerState) {
     let answer = first;
+    let wait = async () => undefined as void;
     const test = setup(
       { notifications: { discord: { webhookUrl: WEBHOOK } } },
       {
         notificationFetch: async () => answer(),
-        wait: async () => undefined,
+        wait: () => wait(),
         ...(initialState ? { initialState } : {}),
       },
     );
@@ -473,6 +475,25 @@ describe("alerts a channel could not deliver", () => {
       ...test,
       answerWith(next: Reply) {
         answer = next;
+      },
+      // Holds the wait before a second attempt until it is released.
+      holdWait() {
+        const reached = deferred<void>();
+        const released = deferred<void>();
+        wait = () => {
+          reached.resolve();
+          return released.promise;
+        };
+        return { reached: reached.promise, release: () => released.resolve() };
+      },
+      // One check outside a tick, not waiting for deliveries.
+      check(next: Answer) {
+        vi.setSystemTime(Date.now() + MINUTE);
+        vi.mocked(test.env.twitch.checkAuthHealth).mockResolvedValue({
+          ...next,
+          checkedAt: new Date().toISOString(),
+        });
+        void test.env.controller.checkAuthHealth("twitch");
       },
       requests: () => test.env.deps.notificationFetch!.mock.calls.length,
     };
@@ -656,6 +677,92 @@ describe("alerts a channel could not deliver", () => {
     }
   });
 
+  // Each happens while the first delivery waits for its second attempt. What the
+  // user or the platform said since decides, not what was true when it was queued.
+  it.each<[string, (test: ReturnType<typeof withChannel>) => void]>([
+    [
+      "Problems is turned off",
+      ({ env }) => {
+        void env.controller.handleMessage({
+          type: "saveSettings",
+          settingsPatch: { notifyProblems: false },
+        });
+      },
+    ],
+    ["the sign-in is accepted", (test) => test.check(accepted)],
+    ["another account signs in", (test) => test.check(other)],
+  ])("sends no second attempt once %s", async (_name, happen) => {
+    const test = withChannel(offline);
+    const waiting = test.holdWait();
+    await test.run(accepted, 1);
+    await test.run(refused, 10);
+    void test.run(refused, 1);
+    await waiting.reached;
+    expect(test.requests()).toBe(1);
+    happen(test);
+    await drainMicrotasks();
+    await drainMicrotasks();
+    test.answerWith(works);
+    waiting.release();
+    await test.settle();
+    expect(test.requests()).toBe(1);
+  });
+
+  it("sends no second attempt once the flag is dismissed", async () => {
+    const test = withChannel(offline);
+    vi.mocked(test.env.twitch.refreshCampaigns).mockRejectedValue(new Error("no"));
+    const waiting = test.holdWait();
+    void test.run(accepted, 2 * 60);
+    await waiting.reached;
+    void test.env.controller.handleMessage({ type: "dismissCriticalFailure", platform: "twitch" });
+    await drainMicrotasks();
+    await drainMicrotasks();
+    test.answerWith(works);
+    waiting.release();
+    await test.settle();
+    expect(test.requests()).toBe(1);
+  });
+
+  it.each(["before it is due", "after a restart"])(
+    "forgets it when Problems is turned off and on again, %s",
+    async (when) => {
+      const first = withChannel(offline);
+      await first.run(accepted, 1);
+      await first.run(refused, 13);
+      expect(first.env.state.problemAlerts?.twitch).toHaveProperty("undelivered");
+      const test =
+        when === "after a restart" ? withChannel(offline, reloaded(first.env.state)) : first;
+      for (const notifyProblems of [false, true])
+        await test.env.controller.handleMessage({
+          type: "saveSettings",
+          settingsPatch: { notifyProblems },
+        });
+      await test.settle();
+      expect(test.env.state.problemAlerts?.twitch).not.toHaveProperty("undelivered");
+      test.answerWith(works);
+      const before = test.requests();
+      await test.run(refused, 3 * 60);
+      expect(test.requests()).toBe(before);
+    },
+  );
+
+  it("does not send a farming-stopped alert that the sign-in alert covers by now", async () => {
+    const test = withChannel(offline);
+    vi.mocked(test.env.twitch.refreshCampaigns).mockRejectedValue(new Error("no"));
+    await test.run(accepted, 90);
+    expect(test.alerts()).toEqual([STOPPED]);
+    expect(test.env.state.problemAlerts?.twitch).toHaveProperty("undelivered");
+    const before = test.requests();
+    test.answerWith(works);
+    await test.run(refused, 2 * 60);
+    await test.run(accepted, 2 * 60);
+    const bodies = test.env.deps
+      .notificationFetch!.mock.calls.slice(before)
+      .map(([, init]) => String(init.body));
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toContain("in needed");
+  });
+
   it("sends it after a restart during the outage, without a second OS notification", async () => {
     const first = withChannel(offline);
     await first.run(accepted, 1);
@@ -683,6 +790,53 @@ describe("alerts a channel could not deliver", () => {
     expect(test.requests()).toBe(before + 1);
     expect(test.alerts()).toEqual([STOPPED]);
   });
+});
+
+// The hooks of two commits run in order, but the second commit can be made
+// before the first one's hook has saved the record.
+it("ends a refusal that an earlier hook recorded after the accepting commit was made", async () => {
+  let stored = { ...DEFAULT_STATE, problemAlerts: { twitch: { account: { id: "1" } } } };
+  let hook: (change: unknown) => Promise<void> = async () => undefined;
+  bindProblemAlerts(
+    {
+      storage: {
+        loadSettings: async () => farming(DEFAULT_SETTINGS),
+        loadState: async () => stored,
+      },
+    } as never,
+    { onCommit: (run: typeof hook) => ((hook = run), () => undefined) } as never,
+    { lifecycleSlice: { controllerShutdown: false } } as never,
+    {
+      commitState: async (
+        _platforms: unknown,
+        _guard: unknown,
+        mutate: (state: SchedulerState) => typeof stored | undefined,
+      ) => {
+        stored = mutate(stored) ?? stored;
+        return { status: "accepted", state: stored };
+      },
+      undeliveredNotification: () => ({ channels: [], due: false }),
+      flushNotifications: () => undefined,
+    } as never,
+  );
+  const at = (minute: number, answer: Answer): SchedulerState => ({
+    ...stored,
+    authHealth: {
+      ...DEFAULT_STATE.authHealth,
+      twitch: { ...answer, checkedAt: new Date(START + minute * MINUTE).toISOString() },
+    },
+  });
+  const states = [at(0, refused), at(1, refused), at(2, accepted)];
+  const commit = (index: number) => ({
+    kind: "state",
+    platforms: ["twitch"],
+    previous: states[index - 1],
+    state: states[index],
+  });
+  await hook(commit(1));
+  expect(stored.problemAlerts.twitch).toHaveProperty("refusedSince");
+  await hook(commit(2));
+  expect(stored.problemAlerts.twitch).not.toHaveProperty("refusedSince");
 });
 
 describe("farming-stopped alerts", () => {

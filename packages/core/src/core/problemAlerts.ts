@@ -4,6 +4,7 @@ import type {
   PlatformProblemAlerts,
   SchedulerState,
 } from "@lurkloot/shared/models";
+import type { NotificationRelevance } from "../notifications/types";
 
 // Decides when a problem the user has to act on is worth an alert (#1449), from
 // verdicts other modules own: auth health (the auth probe) and the critical
@@ -112,14 +113,9 @@ export function observeProblems(
   } else if (!context.enabled || !context.criticalFailurePromptEnabled) {
     next.toldFailure = flag;
   } else if (next.toldFailure !== flag) {
-    // Signing in again is what the user can do, so that alert speaks for both.
-    // Until a refusal has settled, the flag waits to see which one it is.
-    const signInTold = next.signInToldAt !== undefined && next.refusedSince !== undefined;
-    if (signInTold) next.toldFailure = flag;
-    else if (!refused && next.refusedSince === undefined) {
-      next.toldFailure = flag;
-      alert = "farming_stopped";
-    }
+    const relevance = failureRelevance(next, refused);
+    if (relevance !== "later") next.toldFailure = flag;
+    if (relevance === "wanted") alert = "farming_stopped";
   }
 
   return {
@@ -133,34 +129,45 @@ export function isNewRefusal(
   previous: SchedulerState,
   state: SchedulerState,
   platform: Platform,
-  context: ProblemContext,
+  context: Pick<ProblemContext, "missingMeansSignedOut">,
 ): boolean {
   const health = state.authHealth[platform];
   return isRefused(health, context) && health.checkedAt !== previous.authHealth[platform].checkedAt;
 }
 
-// Whether the problem an earlier alert told about is still there in `state`.
-export function problemStands(
+// Whether a set flag is worth an alert of its own. Signing in again is what the
+// user can do, so the sign-in alert speaks for both. Until a refusal has
+// settled, the flag waits to see which one it is.
+function failureRelevance(record: PlatformProblemAlerts, refused: boolean): NotificationRelevance {
+  if (record.signInToldAt !== undefined && record.refusedSince !== undefined) return "obsolete";
+  return refused || record.refusedSince !== undefined ? "later" : "wanted";
+}
+
+// Whether the alert about the problem in `record` should still go out, given the
+// current `state`. Decides the same way as raising it did.
+export function problemRelevance(
   alert: ProblemAlert,
   record: PlatformProblemAlerts,
   state: SchedulerState,
   platform: Platform,
   context: ProblemContext,
-): boolean {
-  if (!context.enabled) return false;
+): NotificationRelevance {
+  const refused = isRefused(state.authHealth[platform], context);
   if (alert === "farming_stopped") {
-    const flag = flagId(state, platform);
-    return flag !== undefined && flag === record.toldFailure;
+    if (record.toldFailure === undefined || flagId(state, platform) !== record.toldFailure)
+      return "obsolete";
+    return context.enabled ? failureRelevance(record, refused) : "later";
   }
-  // Without refusedSince it was accepted since, and may only be a relapse.
-  return (
-    record.signInToldAt !== undefined
-    && record.refusedSince !== undefined
-    && isRefused(state.authHealth[platform], context)
-  );
+  if (record.signInToldAt === undefined) return "obsolete";
+  // Without refusedSince it was accepted since. That ends the problem only once
+  // it has lasted, so the same refusal may come back.
+  return context.enabled && refused && record.refusedSince !== undefined ? "wanted" : "later";
 }
 
-function isRefused(health: PlatformAuthHealth, context: ProblemContext): boolean {
+function isRefused(
+  health: PlatformAuthHealth,
+  context: Pick<ProblemContext, "missingMeansSignedOut">,
+): boolean {
   return (
     health.status === "invalid_credentials"
     || (health.status === "missing_credentials" && context.missingMeansSignedOut)

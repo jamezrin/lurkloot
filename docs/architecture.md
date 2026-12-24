@@ -2705,8 +2705,11 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   per channel and flush, named by the adapter's label. Shutdown and host reset abort deliveries in
   flight. A dedupe key is held only for an alert that is queued or was requested: one dropped
   before any request (a pause, a full queue, the request limit, a reset) gives its key back, so
-  the tick that raises it again sends it. A `standing` alert is raised once, so the owner keeps
-  which channels still owe it (`undeliveredNotification`) for its raiser to send again
+  the tick that raises it again sends it. A standing alert, one raised with a
+  `stillWanted` function, is about something that can end. The owner asks that function before every
+  request, the first and the second attempt alike, and does not send on `later` or `obsolete`. It
+  knows nothing about the reason. Such an alert is raised once, so the owner keeps which channels
+  still owe it (`undeliveredNotification`) for its raiser to send again
   (`resendNotification`); only the problem alerts are.
 - **Test.** `testNotificationChannel` with a `channel` id (a `CoreRuntimeMessage`, on the CLI
   control plane's allow-list, which answers 400 `invalid_message` for an unknown id) sends a
@@ -2804,14 +2807,17 @@ out. It is the only writer of `SchedulerState.problemAlerts`.
 - **Switches.** A platform that is off alerts about nothing and restarts a refusal that was still being
   timed. With `notifyProblems` off, problems are recorded as told, so turning it on does not report
   an old one.
-- **Failed delivery.** The alert is `standing`: a notification channel that fails to deliver it, or drops
+- **Failed delivery.** A notification channel that fails to deliver it, or drops
   it, owes it until it is delivered or the service refuses it for good. While the problem stands,
   the commit hook sends it again to the channels that owe it, and to nothing else, a minute after
-  the failure and then twice as long each time, up to an hour. Whether it stands is asked of the
-  stored state right before the resend: a sign-in alert goes out only on a commit that brings a new
-  refusal, so never on the old answer after a restart or a switch-on, and a farming-stopped alert only
-  while its flag is set. If the user changed the channel's setup meanwhile, such as the webhook
-  address, the owed alert goes to the new one. `undelivered` in the record mirrors
+  the failure and then twice as long each time, up to an hour. A sign-in alert is resent only on a
+  commit that brings a new refusal, so never on the old answer after a restart or a switch-on.
+- **Still wanted.** `problemRelevance` answers the owner's `stillWanted` from the stored state and
+  settings before every request, first deliveries included: a sign-in alert needs a refusal that still
+  stands, a farming-stopped alert its flag, and the sign-in alert covers the latter here just as when
+  it is raised. Turning `notifyProblems` off (or `criticalFailurePromptEnabled`, for farming stopped)
+  withdraws what is queued or owed, also if it is turned on again. If the user changed the channel's setup meanwhile, such as the webhook
+  address, an owed alert goes to the new one. `undelivered` in the record mirrors
   what is owed. It is written when that changes, not per try, so a restart during the outage still
   sends the alert.
 - **Restart.** The record is saved before the alert is sent. A process that stops between the two, or

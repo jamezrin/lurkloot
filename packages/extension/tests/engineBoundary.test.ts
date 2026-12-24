@@ -215,7 +215,7 @@ describe("problem alerts", () => {
   it("has one writer of the record", () => {
     const users = tsFiles(coreSrc)
       .filter((file) => /\bproblemAlerts\b(?!")/.test(withoutComments(readFileSync(file, "utf8"))))
-      .map((file) => relative(coreSrc, file));
+      .map((file) => relative(coreSrc, file).replaceAll("\\", "/"));
     expect(users.sort()).toEqual([
       "background/platformState.ts",
       "background/problemAlerts.ts",

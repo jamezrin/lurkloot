@@ -7,6 +7,7 @@ import type {
   EngineNotification,
   NotificationAdapter,
   NotificationDeliveryOutcome,
+  NotificationStillWanted,
 } from "../notifications/types";
 import { type ControllerSlices, lateBound } from "./context";
 import type { BackgroundHostPorts, TestingPorts } from "./hostPorts";
@@ -39,7 +40,10 @@ import type { ControllerCalls } from "./types";
 //   dropped before any request (a pause, a full queue, the request limit, a
 //   reset) gives its key back, so the tick that emits it again can send it.
 //
-// A standing alert is raised once, so a channel that failed to deliver it, or
+// A standing alert is about something that can end, so it comes with a function
+// that says whether it is still wanted. That is asked before every request, so
+// an alert that waited in the queue, behind a pause or between two attempts is
+// not sent once it no longer applies. It is raised once, so a channel that failed to deliver it, or
 // dropped it, owes it until it is delivered, the service refuses it for good,
 // or its raiser (problemAlerts.ts) forgets it. The raiser resends it, to the
 // channels that owe it only. Retries back off per alert like an outage does,
@@ -66,6 +70,7 @@ type DropReason = "queue full" | "paused" | "request limit";
 interface QueuedNotification {
   channel: ConfiguredChannel;
   notification: EngineNotification;
+  stillWanted?: NotificationStillWanted;
   // The reset generation the alert was raised in.
   generation: number;
 }
@@ -188,8 +193,14 @@ export function createNotifications<S extends EngineSettings>(
   }
 
   // The channel did not deliver a standing alert, and may later.
-  function owe(state: ChannelState, { key, standing }: EngineNotification): void {
-    if (!key || !standing) return;
+  function owe(
+    state: ChannelState,
+    {
+      notification: { key },
+      stillWanted,
+    }: Pick<QueuedNotification, "notification" | "stillWanted">,
+  ): void {
+    if (!key || !stillWanted) return;
     const failures = (state.owed.get(key)?.failures ?? 0) + 1;
     state.owed.delete(key);
     state.owed.set(key, {
@@ -199,6 +210,13 @@ export function createNotifications<S extends EngineSettings>(
     });
     // Oldest first: one whose problem ended is never asked about again.
     if (state.owed.size > NOTIFICATION_QUEUE_LIMIT) state.owed.delete([...state.owed.keys()][0]!);
+  }
+
+  // Every attempt failed. Asked once more: a channel owes nothing that was
+  // withdrawn during its last request.
+  async function failed(state: ChannelState, item: QueuedNotification): Promise<void> {
+    if ((await item.stillWanted?.()) === "obsolete") settled(state, item.notification);
+    else owe(state, item);
   }
 
   function settled(state: ChannelState, { key }: EngineNotification): void {
@@ -221,6 +239,7 @@ export function createNotifications<S extends EngineSettings>(
     settings: EngineSettings,
     notification: EngineNotification,
     generation: number,
+    stillWanted?: NotificationStillWanted,
   ): void {
     if (!port || lifecycleSlice.controllerShutdown || generation !== resetGeneration) return;
     const now = Date.now();
@@ -230,12 +249,12 @@ export function createNotifications<S extends EngineSettings>(
       if (notification.key && isDuplicate(state, notification.key, now)) continue;
       if (now < state.pausedUntil) {
         drop(state, "paused");
-        owe(state, notification);
+        owe(state, { notification, stillWanted });
       } else if (state.queue.length >= NOTIFICATION_QUEUE_LIMIT) {
         drop(state, "queue full");
-        owe(state, notification);
+        owe(state, { notification, stillWanted });
       } else {
-        state.queue.push({ channel: configured.channel, notification, generation });
+        state.queue.push({ channel: configured.channel, notification, generation, stillWanted });
         if (notification.key)
           state.sentKeys.set(notification.key, now + NOTIFICATION_DEDUPE_TTL_MS);
       }
@@ -244,7 +263,11 @@ export function createNotifications<S extends EngineSettings>(
 
   // The single entry point for an alert: the OS notification, unchanged and
   // best-effort, then the channels. The caller flushes once no lock is held.
-  async function notify(settings: EngineSettings, notification: EngineNotification): Promise<void> {
+  async function notify(
+    settings: EngineSettings,
+    notification: EngineNotification,
+    stillWanted?: NotificationStillWanted,
+  ): Promise<void> {
     // Captured before the OS notification is awaited: a reset meanwhile drops
     // this alert instead of queueing it into the new generation.
     const generation = resetGeneration;
@@ -262,7 +285,7 @@ export function createNotifications<S extends EngineSettings>(
         // Notification delivery is best-effort and must not fail scheduler ticks.
       }
     }
-    queueNotification(settings, { ...notification, accountName }, generation);
+    queueNotification(settings, { ...notification, accountName }, generation, stillWanted);
   }
 
   // A host that names its account knows best: it says nothing when the sign-in
@@ -290,7 +313,11 @@ export function createNotifications<S extends EngineSettings>(
     };
   }
 
-  function resendNotification(settings: EngineSettings, notification: EngineNotification): void {
+  function resendNotification(
+    settings: EngineSettings,
+    notification: EngineNotification,
+    stillWanted: NotificationStillWanted,
+  ): void {
     const { key } = notification;
     if (!port || !key || lifecycleSlice.controllerShutdown) return;
     for (const state of channels.values()) {
@@ -306,6 +333,7 @@ export function createNotifications<S extends EngineSettings>(
         channel: configured.channel,
         notification: { ...notification, accountName: accountNameOf(notification) },
         generation: resetGeneration,
+        stillWanted,
       });
     }
   }
@@ -332,10 +360,17 @@ export function createNotifications<S extends EngineSettings>(
   ): Promise<void> {
     const { label } = state.adapter;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      const relevance = item.stillWanted ? await item.stillWanted() : "wanted";
+      if (relevance !== "wanted") {
+        if (relevance === "obsolete") settled(state, item.notification);
+        else owe(state, item);
+        diagnosticEvent("debug", `${label} did not send a notification (${relevance})`);
+        return;
+      }
       if (!underRequestLimit(state, Date.now())) {
         drop(state, "request limit");
         if (attempt === 1) forgetKey(state, item);
-        owe(state, item.notification);
+        owe(state, item);
         return;
       }
       state.requestTimes.push(Date.now());
@@ -344,7 +379,7 @@ export function createNotifications<S extends EngineSettings>(
       switch (outcome.kind) {
         case "aborted":
           forgetKey(state, item);
-          owe(state, item.notification);
+          owe(state, item);
           return;
         case "delivered":
           settled(state, item.notification);
@@ -372,7 +407,7 @@ export function createNotifications<S extends EngineSettings>(
             continue;
           }
           pause(state, Math.min(Math.max(outcome.retryAfterMs, MIN_PAUSE_MS), MAX_PAUSE_MS));
-          owe(state, item.notification);
+          await failed(state, item);
           diagnosticEvent(
             "warn",
             `${label} is rate limited; notifications are paused for ${Math.round(
@@ -389,7 +424,7 @@ export function createNotifications<S extends EngineSettings>(
           }
           state.outagesInARow += 1;
           pause(state, notificationOutagePauseMs(state.outagesInARow));
-          owe(state, item.notification);
+          await failed(state, item);
           diagnosticEvent(
             "warn",
             `${label} delivery failed after ${attempt} attempts (${failureLabel(
@@ -406,7 +441,7 @@ export function createNotifications<S extends EngineSettings>(
       const item = state.queue.shift()!;
       if (item.generation !== resetGeneration) {
         forgetKey(state, item);
-        owe(state, item.notification);
+        owe(state, item);
         continue;
       }
       if (item.channel.identity === state.rejectedIdentity) {
@@ -417,14 +452,15 @@ export function createNotifications<S extends EngineSettings>(
       if (Date.now() < state.pausedUntil) {
         drop(state, "paused");
         forgetKey(state, item);
-        owe(state, item.notification);
+        owe(state, item);
         continue;
       }
       try {
         await deliver(state, item, signal);
       } catch (error) {
-        // The wait before a retry was aborted.
-        owe(state, item.notification);
+        // The wait before a retry was aborted, or nobody could say whether the
+        // alert is still wanted.
+        owe(state, item);
         throw error;
       }
     }
@@ -539,7 +575,7 @@ export function createNotifications<S extends EngineSettings>(
     for (const state of channels.values()) {
       for (const item of state.queue) {
         forgetKey(state, item);
-        owe(state, item.notification);
+        owe(state, item);
       }
       state.queue.length = 0;
       state.dropped.clear();
