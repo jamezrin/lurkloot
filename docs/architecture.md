@@ -2786,43 +2786,44 @@ out. It is the only writer of `SchedulerState.problemAlerts`.
   the followed-live endpoint, without the page-tab fallback, and only its 401 means
   `invalid_credentials`. A 403 identity answer that does not say `Unauthenticated` is settled the
   same way, since Kick's edge may have refused the request.
-- **Start.** Two refused checks at least `SIGN_OUT_SETTLE_MS` (10 minutes) apart with no accepted one
-  between them, for an account a check once found signed in. An account that never was has no
+- **Start.** Two refused checks at least `SIGN_OUT_SETTLE_MS` (10 minutes) apart with no accepted
+  one between them, for an account a check once found signed in. An account that never was has no
   `account` in its record and never alerts. With no record yet (an install that just updated), the
   last check or `campaignAccounts` tells that there was a sign-in. `campaignAccounts` outlives a
   sign-out, so it counts only for `invalid_credentials`. A browser install that updates after its
-  cookie disappeared is therefore not told: the cookie does not show who ended the session. The first refusal is taken from
-  auth health once the next check does not contradict it, so a platform whose checks pass while its
-  other requests are rejected costs no extra saves.
+  cookie disappeared is therefore not told: the cookie does not show who ended the session. The
+  first refusal is taken from auth health once the next check does not contradict it, so a platform
+  whose checks pass while its other requests are rejected costs no extra saves.
 - **End.** An accepted check from another account ends the problem at once, and one from the same
   account once it has been accepted for 10 minutes. Refused again sooner, it is a relapse, and
   alerts only after `SIGN_OUT_RELAPSE_MS` (6 hours). A platform that keeps changing its answer
   therefore costs one alert, not one per turn, and a sign-in lost for good is still reported.
-- **Farming stopped.** Once per `flaggedAt` of a flagged `criticalHealth`; dismissing it makes the next
-  flag a new one. With `criticalFailurePromptEnabled` off a flag counts as told, since no view shows
-  it either. A flag that predates the record is not reported.
-- **Both at once.** Only the sign-in alert is sent, because signing in is what the user can do. A flag
-  raised while a refusal is still being timed waits: it is covered by the sign-in alert, or sent
-  once the sign-in is accepted again.
-- **Switches.** A platform that is off alerts about nothing and restarts a refusal that was still being
-  timed. With `notifyProblems` off, problems are recorded as told, so turning it on does not report
-  an old one.
-- **Failed delivery.** A notification channel that fails to deliver it, or drops
-  it, owes it until it is delivered or the service refuses it for good. While the problem stands,
-  the commit hook sends it again to the channels that owe it, and to nothing else, a minute after
-  the failure and then twice as long each time, up to an hour. A sign-in alert is resent only on a
-  commit that brings a new refusal, so never on the old answer after a restart or a switch-on.
+- **Farming stopped.** Once per `flaggedAt` of a flagged `criticalHealth`; dismissing it makes the
+  next flag a new one. With `criticalFailurePromptEnabled` off a flag counts as told, since no view
+  shows it either. A flag that predates the record is not reported.
+- **Both at once.** Only the sign-in alert is sent, because signing in is what the user can do. A
+  flag raised while a refusal is still being timed waits: it is covered by the sign-in alert, or
+  sent once the sign-in is accepted again.
+- **Switches.** A platform that is off alerts about nothing and restarts a refusal that was still
+  being timed. With `notifyProblems` off, problems are recorded as told, so turning it on does not
+  report an old one.
+- **Failed delivery.** A notification channel that fails to deliver it, or drops it, owes it until
+  it is delivered or the service refuses it for good. While the problem stands, the commit hook
+  sends it again to the channels that owe it, and to nothing else, a minute after the failure and
+  then twice as long each time, up to an hour. A sign-in alert is resent only on a commit that
+  brings a new refusal, so never on the old answer after a restart or a switch-on.
 - **Still wanted.** `problemRelevance` answers the owner's `stillWanted` from the stored state and
-  settings before every request, first deliveries included: a sign-in alert needs a refusal that still
-  stands, a farming-stopped alert its flag, and the sign-in alert covers the latter here just as when
-  it is raised. Turning `notifyProblems` off (or `criticalFailurePromptEnabled`, for farming stopped)
-  withdraws what is queued or owed, also if it is turned on again. If the user changed the channel's setup meanwhile, such as the webhook
-  address, an owed alert goes to the new one. `undelivered` in the record mirrors
-  what is owed. It is written when that changes, not per try, so a restart during the outage still
-  sends the alert.
-- **Restart.** The record is saved before the alert is sent. A process that stops between the two, or
-  before the next commit after a first failed delivery, loses that alert instead of repeating it. One
-  that stops between a late delivery and the next commit repeats it on that channel. Each CLI account has its own state, so its own record.
+  settings before every request, first deliveries included: a sign-in alert needs a refusal that
+  still stands, a farming-stopped alert its flag, and the sign-in alert covers the latter here just
+  as when it is raised. Turning `notifyProblems` off (or `criticalFailurePromptEnabled`, for farming
+  stopped) withdraws what is queued or owed, also if it is turned on again. If the user changed the
+  channel's setup meanwhile, such as the webhook address, an owed alert goes to the new one.
+  `undelivered` in the record mirrors what is owed. It is written when that changes, not per try, so
+  a restart during the outage still sends the alert.
+- **Restart.** The record is saved before the alert is sent. A process that stops between the two,
+  or before the next commit after a first failed delivery, loses that alert instead of repeating it.
+  One that stops between a late delivery and the next commit repeats it on that channel. Each CLI
+  account has its own state, so its own record.
 
 The alert carries its localized text, `platform` and the account's login, never a status, an error or
 a credential. Adapters read only the fields common to all alerts, so a new adapter needs nothing for

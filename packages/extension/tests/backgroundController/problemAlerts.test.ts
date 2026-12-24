@@ -795,7 +795,10 @@ describe("alerts a channel could not deliver", () => {
 // The hooks of two commits run in order, but the second commit can be made
 // before the first one's hook has saved the record.
 it("ends a refusal that an earlier hook recorded after the accepting commit was made", async () => {
-  let stored = { ...DEFAULT_STATE, problemAlerts: { twitch: { account: { id: "1" } } } };
+  let stored = {
+    ...DEFAULT_STATE,
+    problemAlerts: { twitch: { account: { id: "1", login: "viewer" } } },
+  };
   let hook: (change: unknown) => Promise<void> = async () => undefined;
   bindProblemAlerts(
     {
