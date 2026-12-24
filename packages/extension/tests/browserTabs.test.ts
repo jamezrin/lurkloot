@@ -1698,6 +1698,35 @@ describe("tab manager", () => {
       expect(currentManagedPageContextTabs(registry).kick).toEqual(retained);
     });
 
+    // Its sign-in may be another account's, and the answer does not say whose
+    // points it holds.
+    it.each([
+      ["a private window", { incognito: true }],
+      ["another container", { incognito: false, cookieStoreId: "firefox-container-1" }],
+    ])("never reads through a page in %s", async (_name, store) => {
+      const browser = pages();
+      browser.tabs.query.mockResolvedValue([{ id: 3, ...store }]);
+      browser.tabs.get.mockResolvedValue({
+        id: 14,
+        url: originUrl,
+        status: "complete",
+        ...store,
+      });
+      registerManagedPageContextTabs(registry, { kick: retained });
+
+      await expect(read(browser)).rejects.toBeInstanceOf(ManagedPageContextBlockedError);
+      untouched(browser);
+
+      browser.tabs.query.mockResolvedValue([
+        { id: 3, ...store },
+        { id: 4, incognito: false, cookieStoreId: "firefox-default" },
+      ]);
+      await expect(read(browser)).resolves.toEqual(answer);
+      expect(browser.scripting.executeScript).toHaveBeenLastCalledWith(
+        expect.objectContaining({ target: { tabId: 4 }, func: pageFetchJson }),
+      );
+    });
+
     it("does not count a challenge in it as a rejected managed page", async () => {
       const rejected = vi.fn(async () => undefined);
       registry.managedPageContexts = {

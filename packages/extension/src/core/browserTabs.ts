@@ -191,6 +191,15 @@ interface BrowserTab {
   status?: string;
   windowId?: number;
   mutedInfo?: { muted?: boolean };
+  incognito?: boolean;
+  // Firefox only.
+  cookieStoreId?: string;
+}
+
+// Whether a page has the cookies the extension's own requests carry, and so the
+// same sign-in: not one in a private window or in a Firefox container.
+function sharesExtensionCookies({ incognito, cookieStoreId }: BrowserTab): boolean {
+  return !incognito && (cookieStoreId === undefined || cookieStoreId === "firefox-default");
 }
 
 function platformForOrigin(origin: string): Platform | undefined {
@@ -772,8 +781,9 @@ export interface PageFetchOptions {
   requireFreshPageContext?: boolean;
   // Uses a page on the origin that is already open and usable, the user's or a
   // managed one, and otherwise fails: it opens, closes and navigates nothing,
-  // and what it finds there is no evidence about a managed page. For reads
-  // nobody is waiting for, which are not worth a tab.
+  // and what it finds there is no evidence about a managed page. Only a page with
+  // the extension's own cookies, as another may be signed in to another account.
+  // For reads nobody is waiting for, which are not worth a tab.
   existingContextOnly?: boolean;
   // Without an inspector every tab on the origin counts as a usable context.
   inspectDocument?: PageDocumentInspector;
@@ -1434,6 +1444,7 @@ async function openPageContexts(
   for (const tabId of registry.tabClosures.keys()) retainedIds.add(tabId);
   for (const tab of options?.requireFreshPageContext === true ? [] : tabs) {
     if (tab.id == null || retainedIds.has(tab.id)) continue;
+    if (options?.existingContextOnly === true && !sharesExtensionCookies(tab)) continue;
     if (!(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal)))
       return { contextPlatform, retained, userTabId: tab.id };
   }
@@ -1455,6 +1466,7 @@ async function managedContextUsable(
     && !registry.tabClosures.has(retained.tabId)
     && tab?.id === retained.tabId
     && tab.url?.startsWith(origin) === true
+    && (options?.existingContextOnly !== true || sharesExtensionCookies(tab))
     && !(await pageContextFailure(browserApi, tab.id, options?.inspectDocument, signal))
   );
 }
