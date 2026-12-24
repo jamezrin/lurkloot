@@ -61,8 +61,8 @@ import type { ControllerCalls } from "./types";
 //
 // It is the only writer of `watchStreakLists`, `watchStreaks` and
 // `secondChannels`, and it owns the platform's credited channels, which the
-// tabless heartbeat asks for through watchCreditGate. A failure here is never an auth status, a platform error or a
-// backoff, and nothing here opens a tab.
+// tabless heartbeat asks for through watchCreditGate. A failure here is never an
+// auth status, a platform error or a backoff, and nothing here opens a tab.
 
 const WATCH_STREAK_JOB_PERIOD_MINUTES = 1;
 const WATCH_STREAK_READ_INTERVAL_MS = 5 * 60 * 1000;

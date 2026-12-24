@@ -13,12 +13,13 @@ Every Twitch channel Lurkloot watches earns you that channel's channel points, w
 
 ## Settings
 
-Both are in Settings under the Twitch section, and both are on by default:
+These are in Settings under the Twitch section:
 
-| Setting | What it does |
-| --- | --- |
-| **Auto-claim channel points** | Claims the bonus chest on the channel being watched. |
-| **Claim channel points from live events** | Claims the bonus as soon as Twitch offers it. Turn this off and Lurkloot checks once a minute instead. |
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Auto-claim channel points** | On | Claims the bonus chest on the channel being watched. |
+| **Claim channel points from live events** | On | Claims the bonus as soon as Twitch offers it. Turn this off and Lurkloot checks once a minute instead. |
+| **Earn points on a second channel** | Off | Also watches a live Watchlist channel for its points. See [Points on a second channel](/guide/farming/watchlist#points-on-a-second-channel). |
 
 ## Seeing what you earned
 
@@ -33,16 +34,17 @@ The CLI's app (`lurkloot serve`) has the same controls. To set it in [`config.js
   "accounts": {
     "twitch": {
       "autoClaimChannelPoints": true,
-      "channelPointsPushClaim": true
+      "channelPointsPushClaim": true,
+      "watchlistSecondChannel": true
     }
   }
 }
 ```
 
-`channelPointsPushClaim` is **Claim channel points from live events**.
+`channelPointsPushClaim` is **Claim channel points from live events**, and `watchlistSecondChannel` is **Earn points on a second channel**.
 
 ## Things to know
 
-- Points are earned only on channels Lurkloot is actually watching. To earn on your favourite channels when there are no drops, add them to your [Watchlist](/guide/farming/watchlist).
+- Points are earned only on channels Lurkloot is actually watching. To earn on your favourite channels when there are no drops, add them to your [Watchlist](/guide/farming/watchlist). To earn on one of them while a drop is being farmed, turn on **Earn points on a second channel** too.
 - Twitch counts two channels at a time. While Lurkloot keeps two [watch streaks](/guide/farming/watch-streaks) on other channels, the channel it is watching may earn no points for a few minutes.
 - Kick has no channel points.
