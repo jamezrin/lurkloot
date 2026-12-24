@@ -352,6 +352,15 @@ describe("withoutUsernames", () => {
     );
     expect(withoutUsernames("nightowl slug 99099", names)).toBe("twitch kick kick");
   });
+
+  it("still knows the name of an account that was signed out since", () => {
+    const state = mergeSchedulerState({
+      problemAlerts: { kick: { account: { id: "99099", login: "slug" } } },
+    });
+    state.authHealth.kick = { status: "invalid_credentials" };
+    const names = knownNames([], [{ account: account("kick"), state }]);
+    expect(withoutUsernames("slug 99099", names)).toBe("kick kick");
+  });
 });
 
 describe("diagnostics export per account", () => {

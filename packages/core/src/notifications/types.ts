@@ -36,6 +36,9 @@ interface NotificationBase<T extends NotificationType> {
   // the host has one. Never part of the deduplication key.
   accountName?: string;
   platform?: Platform;
+  // The alert is about a problem that lasts, raised once: a channel that fails
+  // to deliver it is remembered, by `key`, so the raiser can send it again.
+  standing?: true;
 }
 
 // What a reward alert can show beside its text.

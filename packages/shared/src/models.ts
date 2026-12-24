@@ -61,14 +61,18 @@ export interface PlatformProblemAlerts {
   // The last account a check found signed in. Absent: none ever was, so there
   // is no sign-in to lose. Empty when the platform did not say which.
   account?: { id?: string; login?: string };
-  // The first refusal since the last accepted check.
+  // The first refusal since the last accepted check, once a second check did
+  // not contradict it. Until then auth health holds it.
   refusedSince?: string;
   // The check that settled the sign-out the user was last told about.
   signInToldAt?: string;
-  // The first accepted check since then.
+  // The first accepted check since then, the same way.
   acceptedSince?: string;
   // The flaggedAt of the critical failure the user was told about.
   toldFailure?: string;
+  // The alerts still to be delivered, by key, each with the notification
+  // channels that failed to. Kept so that a restart does not lose them.
+  undelivered?: Record<string, string[]>;
 }
 
 export type CampaignStatus = "active" | "upcoming" | "expired" | "completed";

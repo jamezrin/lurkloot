@@ -22,6 +22,7 @@
     "./authHealth": "./src/core/authHealth.ts",
     "./activityDiagnostics": "./src/core/activityDiagnostics.ts",
     "./criticalHealth": "./src/core/criticalHealth.ts",
+    "./problemAlerts": "./src/core/problemAlerts.ts",
     "./fetchError": "./src/core/fetchError.ts",
     "./watchTabError": "./src/core/watchTabError.ts",
     "./staleCache": "./src/core/staleCache.ts",

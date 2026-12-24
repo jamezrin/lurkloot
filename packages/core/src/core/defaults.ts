@@ -214,6 +214,15 @@ function normalizeProblemAlerts(value: unknown): SchedulerState["problemAlerts"]
       if (at) record[key] = at;
     }
     if (typeof stored.toldFailure === "string") record.toldFailure = stored.toldFailure;
+    if (isRecord(stored.undelivered)) {
+      const undelivered = Object.entries(stored.undelivered).flatMap(([key, channels]) => {
+        const ids = Array.isArray(channels)
+          ? channels.filter((id): id is string => typeof id === "string")
+          : [];
+        return ids.length > 0 ? [[key, ids] as const] : [];
+      });
+      if (undelivered.length > 0) record.undelivered = Object.fromEntries(undelivered);
+    }
     if (Object.keys(record).length > 0) normalized[platform] = record;
   }
   return Object.keys(normalized).length > 0 ? normalized : undefined;

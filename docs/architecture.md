@@ -291,7 +291,7 @@ each account's `state.json` in its folder on the CLI).
 | Heartbeat lanes, watchers and publication leases (`heartbeatLanes`, `tablessWatchers`, private to `heartbeat.ts` since #586) | In memory, with the heartbeat cadence persisted in the session | `requestPlatformHeartbeat`, `reserveTablessWatchers` (inside the tick lock) and its `publish` (after the commit), restart recovery, `commitHeartbeatResult` | Session changes, `clearHeartbeatOwnership`, shutdown | `withHeartbeatLane`, which never spans watcher I/O (#586), then a transaction commit **without** the platform lock | `reconcileStartup` releases ownership on both hosts | Both |
 | Discovery-signal controllers (`discoverySignalSlots`, one `ObserverSlot` per platform, gated by `lifecycleSlice.observersOpen`; a failed start is stopped and cleared, and the next tick starts a fresh observer) | In memory | The discovery-signal service's `onTickConcluded` hook (after a tick commits, against the committed state; a stop since the commit bumps the slot's epoch, so the observer backs off) | Auth transitions, tab removal, settings, reset, shutdown | None | Recreated by the next tick | Both, when the adapter provides a factory |
 | Auth health (`authHealth`; the service's refresh generations) | Health persisted, generations in memory | `probeAuthHealth`, `refreshAuthHealth`, `persistAuthHealth`, `invalidateAuthHealth` | A newer refresh generation | `persistAuthHealth` under the platform lock, then a transaction commit; dependents react from their commit hooks (#595) | Health reloaded, then re-probed | Both. Credentials come from cookies (extension) or the credential store (CLI) |
-| Problem alerts (`problemAlerts`: per platform, the last signed-in account, a refusal being timed, and which sign-out and critical failure the user was told about) | Persisted | `problemAlerts.ts`, from its commit hook | An accepted check, a dismissed flag, the platform being switched off | A commit under no platform, like farming sessions | Reloaded, so an alert is not repeated | Both |
+| Problem alerts (`problemAlerts`: per platform, the last signed-in account, a refusal being timed, and which sign-out and critical failure the user was told about, and the channels that could not deliver it) | Persisted | `problemAlerts.ts`, from its commit hook | An accepted check, a dismissed flag, the platform being switched off | A commit under no platform, like farming sessions | Reloaded, so an alert is not repeated | Both |
 | Manual watch (`manualWatch`, `manualWatchTabs`, `manualClosePause`, playback telemetry) | Persisted | `recordPlaybackTelemetry`, `handleTabUpdated`, `handleTabRemoved`, `resumeAfterManualClose` | Tab events, resume, TTL | Platform lock; dependents react from their commit hooks (#596) | Reloaded | Extension only; the CLI has no tabs |
 | Settings (the Twitch integrity service's `settingsTransitionGeneration`) | Settings persisted, transition generation in memory | `commitSettings` (every popup write, `updateIdleWatchlist`), `normalizeStartupSettings` | Each settings commit. Its per-platform effect decides: `selection` (ranking-only, `isRankingOnlyPatch`) keeps discovery, `discovery` invalidates both | The transaction's settings lock | Reloaded and migrated (schema v7) | Both. A CLI engine has its account's view of an injectable `AccountsSettingsStore`; the default store (`run`) drops saves and applies no patch. `serve` uses the config-file store (`packages/cli/src/settingsStore.ts`, #1000), which applies and saves them |
 | Page contexts and Kick recovery evidence | The controller's tab registry (`createTabRegistry`, one per controller; the extension host passes the one its tab mechanics write to), mirrored in persisted `managedPageContextTabs`. Recovery evidence in the extension host (`kickPageContextRecovery`) | The Kick runtime's `releasePageContexts` effect handler (#588), `registerManagedPageContextTabs`, host fetch fallbacks | Release, reset, restart without auto-start, removal of the context's tab (forgotten whoever closed it, without pausing; #588) | Mirrored into `SchedulerState` by the controller and its state transaction. The tab owner records physical opens before inspection. | Hydrated from storage before the first probe or acquisition in a worker | Extension only |
@@ -2705,7 +2705,9 @@ A channel has two halves, a spec (config) and an adapter (sending), joined by it
   per channel and flush, named by the adapter's label. Shutdown and host reset abort deliveries in
   flight. A dedupe key is held only for an alert that is queued or was requested: one dropped
   before any request (a pause, a full queue, the request limit, a reset) gives its key back, so
-  the tick that raises it again sends it.
+  the tick that raises it again sends it. A `standing` alert is raised once, so the owner keeps
+  which channels still owe it (`undeliveredNotification`) for its raiser to send again
+  (`resendNotification`); only the problem alerts are.
 - **Test.** `testNotificationChannel` with a `channel` id (a `CoreRuntimeMessage`, on the CLI
   control plane's allow-list, which answers 400 `invalid_message` for an unknown id) sends a
   fixed test message past the dedupe, any pause and the latch, but within the request limit (it
@@ -2766,17 +2768,27 @@ environment and the store.
 has a detector of its own. `packages/core/src/core/problemAlerts.ts` is a pure function from an
 accepted commit's auth health and `criticalHealth` flag to an alert, and
 `packages/core/src/background/problemAlerts.ts` runs it from an after-commit hook. So every writer of
-those states is covered (the auth probe, a tick's own rejection, the page-context accounting) and a
-rolled-back tick alerts about nothing. It is the only writer of `SchedulerState.problemAlerts`.
+those states is covered (the auth probe, the page-context accounting) and a rolled-back tick alerts
+about nothing. A tick's own rejection writes auth health too, but does not lead to an alert while
+the checks pass: the next accepted check clears it, and the failure detector leaves auth rejections
+out. It is the only writer of `SchedulerState.problemAlerts`.
 
 - **What means "sign in again".** `invalid_credentials` on every host. `missing_credentials` only
   where the credentials port sets `platformRemovesCredentials`: a browser cookie that is gone was
   ended by the site, while in the CLI only the user's own sign-out removes a credential, which
   clears the record instead. `unavailable` (network, outage, challenge, unreadable credential),
   `blocked` and `checking` say nothing either way: they neither start, reset nor confirm a sign-out.
+- **Kick.** Its identity endpoint answers a token it no longer accepts with `200 {}`, the same as a
+  request that lost its credentials, so that body alone stays `unavailable`. `KickAdapter` then asks
+  the followed-live endpoint, without the page-tab fallback, and only its 401 means
+  `invalid_credentials`. A 403 identity answer that does not say `Unauthenticated` is settled the
+  same way, since Kick's edge may have refused the request.
 - **Start.** Two refused checks at least `SIGN_OUT_SETTLE_MS` (10 minutes) apart with no accepted one
   between them, for an account a check once found signed in. An account that never was has no
-  `account` in its record and never alerts.
+  `account` in its record and never alerts. With no record yet (an install that just updated), the
+  last check or `campaignAccounts` tells that there was a sign-in. The first refusal is taken from
+  auth health once the next check does not contradict it, so a platform whose checks pass while its
+  other requests are rejected costs no extra saves.
 - **End.** An accepted check from another account ends the problem at once, and one from the same
   account once it has been accepted for 10 minutes. Refused again sooner, it is a relapse, and
   alerts only after `SIGN_OUT_RELAPSE_MS` (6 hours). A platform that keeps changing its answer
@@ -2790,8 +2802,15 @@ rolled-back tick alerts about nothing. It is the only writer of `SchedulerState.
 - **Switches.** A platform that is off alerts about nothing and restarts a refusal that was still being
   timed. With `notifyProblems` off, problems are recorded as told, so turning it on does not report
   an old one.
-- **Restart.** The record is saved before the alert is sent. A process that dies between the two loses
-  that alert instead of repeating it. Each CLI account has its own state, so its own record.
+- **Failed delivery.** The alert is `standing`: a notification channel that fails to deliver it, or drops
+  it, owes it until it is delivered or the service refuses it for good. While the problem stands,
+  the commit hook sends it again to the channels that owe it, and to nothing else, a minute after
+  the failure and then twice as long each time, up to an hour. `undelivered` in the record mirrors
+  what is owed. It is written when that changes, not per try, so a restart during the outage still
+  sends the alert.
+- **Restart.** The record is saved before the alert is sent. A process that stops between the two, or
+  before the next commit after a first failed delivery, loses that alert instead of repeating it. One
+  that stops between a late delivery and the next commit repeats it on that channel. Each CLI account has its own state, so its own record.
 
 The alert carries its localized text, `platform` and the account's login, never a status, an error or
 a credential. Adapters read only the fields common to all alerts, so a new adapter needs nothing for

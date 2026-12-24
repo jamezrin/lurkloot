@@ -34,6 +34,8 @@ export interface ProblemContext {
   // Off: the platform is switched off, so nothing on it is a problem.
   enabled: boolean;
   criticalFailurePromptEnabled: boolean;
+  // Set for the commit that switched the platform on, with its time.
+  switchedOnAt?: string;
 }
 
 function accountOf(health: PlatformAuthHealth): NonNullable<PlatformProblemAlerts["account"]> {
@@ -52,10 +54,18 @@ function lasted(since: string, at: string, ms: number): boolean {
   return Date.parse(at) - Date.parse(since) >= ms;
 }
 
-// The earlier of the two, so a clock set back restarts the wait instead of
-// prolonging it.
-function earliest(since: string | undefined, at: string): string {
-  return since && Date.parse(since) <= Date.parse(at) ? since : at;
+// Notes when an answer that still stands at `checkedAt` was first given: as
+// recorded, or else at the check in `before` if that one gave it. Never later
+// than `checkedAt`, so a clock set back restarts the wait instead of prolonging it.
+function noteSince(
+  next: PlatformProblemAlerts,
+  key: "refusedSince" | "acceptedSince",
+  before: PlatformAuthHealth,
+  gaveIt: boolean,
+  checkedAt: string,
+): void {
+  const first = next[key] ?? (gaveIt ? before.checkedAt : undefined);
+  if (first) next[key] = Date.parse(first) <= Date.parse(checkedAt) ? first : checkedAt;
 }
 
 // What one accepted commit means for `platform`. `record` is what this function
@@ -71,18 +81,24 @@ export function observeProblems(
   const before = previous.authHealth[platform];
   const health = state.authHealth[platform];
   const missing = health.status === "missing_credentials";
-  const refused =
-    health.status === "invalid_credentials" || (missing && context.missingMeansSignedOut);
-  // An account that was signed in before this version kept a record counts too.
+  const refused = isRefused(health, context);
+  // An account that was signed in before this version kept a record counts too:
+  // the last check says so, or the account its stored campaigns belong to does.
+  const campaignAccount = state.campaignAccounts?.[platform];
   if (!next.account && before.status === "healthy") next.account = accountOf(before);
+  else if (!record && campaignAccount) next.account = { id: campaignAccount };
 
   let alert: ProblemAlert | undefined;
   if (!context.enabled) {
     // A refusal the user was told about stays the same problem when the platform
     // comes back on. One that was still being timed starts over.
     if (next.signInToldAt === undefined) delete next.refusedSince;
+  } else if (context.switchedOnAt) {
+    // The refusal from before the switch does not count towards the wait.
+    if (refused && next.account && next.signInToldAt === undefined)
+      next.refusedSince = context.switchedOnAt;
   } else if (health.status !== before.status || health.checkedAt !== before.checkedAt) {
-    alert = observeSignIn(next, health, refused, missing);
+    alert = observeSignIn(next, before, health, refused, missing, context);
   }
 
   const flag = flagId(state, platform);
@@ -109,26 +125,42 @@ export function observeProblems(
   };
 }
 
+function isRefused(health: PlatformAuthHealth, context: ProblemContext): boolean {
+  return (
+    health.status === "invalid_credentials"
+    || (health.status === "missing_credentials" && context.missingMeansSignedOut)
+  );
+}
+
 // Applies one new check to `next`, and says whether it settles a sign-out.
+//
+// The first refusal, or the first accepted check after an alert, is read from
+// `before` once the next check does not contradict it. Auth health is persisted
+// itself, so nothing is lost, and a sign-in whose checks pass while the tick's
+// own requests are rejected (two contradicting commits per tick) costs no saves
+// of its own.
 function observeSignIn(
   next: PlatformProblemAlerts,
+  before: PlatformAuthHealth,
   health: PlatformAuthHealth,
   refused: boolean,
   missing: boolean,
+  context: ProblemContext,
 ): ProblemAlert | undefined {
   const { checkedAt } = health;
+  const accepted = before.status === "healthy";
+  const wasRefused = isRefused(before, context);
   if (health.status === "healthy") {
     const account = accountOf(health);
     const switched = Boolean(account.id && next.account?.id && account.id !== next.account.id);
     next.account = account;
     delete next.refusedSince;
     if (next.signInToldAt === undefined) return undefined;
-    if (checkedAt) next.acceptedSince = earliest(next.acceptedSince, checkedAt);
+    if (checkedAt) noteSince(next, "acceptedSince", before, accepted, checkedAt);
     if (
       switched
       || !checkedAt
-      || !next.acceptedSince
-      || lasted(next.acceptedSince, checkedAt, SIGN_OUT_SETTLE_MS)
+      || (next.acceptedSince && lasted(next.acceptedSince, checkedAt, SIGN_OUT_SETTLE_MS))
     ) {
       delete next.signInToldAt;
       delete next.acceptedSince;
@@ -144,9 +176,12 @@ function observeSignIn(
     return undefined;
   }
   // Never signed in: there is no sign-in to lose.
-  if (!refused || !checkedAt || !next.account) return undefined;
-  delete next.acceptedSince;
-  next.refusedSince = earliest(next.refusedSince, checkedAt);
+  if (!checkedAt || !next.account) return undefined;
+  if (refused) delete next.acceptedSince;
+  else if (next.signInToldAt !== undefined)
+    noteSince(next, "acceptedSince", before, accepted, checkedAt);
+  noteSince(next, "refusedSince", before, wasRefused, checkedAt);
+  if (!refused || !next.refusedSince) return undefined;
   const told = next.signInToldAt;
   // Still the refusal the user was told about.
   if (told !== undefined && Date.parse(next.refusedSince) <= Date.parse(told)) return undefined;

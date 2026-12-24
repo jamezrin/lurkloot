@@ -1,15 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAILING_WINDOW_MS } from "@lurkloot/core/criticalHealth";
+import { observeProblems } from "@lurkloot/core/problemAlerts";
 import type { CredentialAvailability } from "@lurkloot/core/controller";
 import { SafeFetchError } from "@lurkloot/core/fetchError";
+import { ignoreEvent } from "@lurkloot/core/adapter";
+import { KickAdapter } from "@lurkloot/core/kick";
+import { kickHttpError } from "@lurkloot/core/kick/transport";
 import type {
   ExtensionSettings,
   Platform,
   PlatformAuthHealth,
+  PlatformProblemAlerts,
   SchedulerState,
 } from "@lurkloot/shared/models";
 import { DEFAULT_SETTINGS } from "@lurkloot/shared/settings";
-import { mergeSchedulerState } from "@lurkloot/core/defaults";
+import { DEFAULT_STATE, mergeSchedulerState } from "@lurkloot/core/defaults";
+import { testCompatibility } from "../helpers/compatibility";
 import { drainMicrotasks, farming, harness } from "../helpers/backgroundController";
 
 // Problem alerts (#1449), through the controller: ticks a minute apart, with
@@ -152,6 +158,87 @@ describe("sign-in alerts", () => {
     expect(test.alerts()).toEqual([SIGN_IN]);
   });
 
+  // An install that updates while it is already signed out: no healthy check is
+  // left in the state, only whose campaigns it stores.
+  it.each<[string, Platform, PlatformAuthHealth]>([
+    ["a refusal", "twitch", { ...refused, checkedAt: "2026-12-24T09:59:00.000Z" }],
+    [
+      "a network failure",
+      "twitch",
+      {
+        status: "unavailable",
+        reasonCode: "network_unavailable",
+        checkedAt: "2026-12-24T09:59:00.000Z",
+      },
+    ],
+    ["a refusal", "kick", { ...refused, checkedAt: "2026-12-24T09:59:00.000Z" }],
+  ])("alerts after an update that found %s on %s", async (_name, platform, health) => {
+    const base = farming(DEFAULT_SETTINGS);
+    const env = harness(
+      {
+        ...base,
+        platform: {
+          twitch: { ...base.platform.twitch, enabled: platform === "twitch" },
+          kick: { ...base.platform.kick, enabled: platform === "kick" },
+        },
+      },
+      {
+        initialState: mergeSchedulerState({
+          campaignAccounts: { [platform]: "1" },
+          authHealth: { ...DEFAULT_STATE.authHealth, [platform]: health },
+        }),
+      },
+    );
+    vi.mocked(env[platform].checkAuthHealth).mockImplementation(async () => ({
+      ...refused,
+      checkedAt: new Date().toISOString(),
+    }));
+    for (let minute = 0; minute < 60; minute += 1) {
+      vi.setSystemTime(Date.now() + MINUTE);
+      await env.controller.tick([platform]);
+      await drainMicrotasks();
+      await env.controller.settleBackgroundWork();
+    }
+    await drainMicrotasks();
+    const titles = env.deps.createNotification.mock.calls.map(([{ title }]) => title);
+    expect(titles.filter((title) => title === SIGN_IN.title)).toHaveLength(1);
+  });
+
+  // Every change of the record is a save. A tick commits the accepted check and
+  // then the refusal of its own request.
+  it.each([
+    ["before an alert", undefined],
+    ["after one", "2026-12-24T09:00:00.000Z"],
+  ])("leaves the record alone while checks and requests disagree, %s", (_name, signInToldAt) => {
+    const at = (minute: number, answer: Answer): SchedulerState => ({
+      ...DEFAULT_STATE,
+      authHealth: {
+        ...DEFAULT_STATE.authHealth,
+        twitch: { ...answer, checkedAt: new Date(START + minute * MINUTE).toISOString() },
+      },
+    });
+    let record: PlatformProblemAlerts | undefined = {
+      account: { id: "1", login: "viewer" },
+      ...(signInToldAt ? { signInToldAt } : {}),
+    };
+    const first = JSON.stringify(record);
+    let previous = at(0, refused);
+    for (let minute = 1; minute < 8 * 60; minute += 1) {
+      for (const answer of [accepted, refused]) {
+        const state = at(minute, answer);
+        const observed = observeProblems(record, previous, state, "twitch", {
+          missingMeansSignedOut: true,
+          enabled: true,
+          criticalFailurePromptEnabled: true,
+        });
+        expect(observed.alert).toBeUndefined();
+        expect(JSON.stringify(observed.record)).toBe(first);
+        ({ record } = observed);
+        previous = state;
+      }
+    }
+  });
+
   it("neither repeats nor forgets across a restart", async () => {
     const first = setup();
     await first.run(accepted, 1);
@@ -266,6 +353,203 @@ describe("sign-in alerts", () => {
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toContain("### Twitch Sign\\\\-in needed");
     expect(bodies[0]).toContain("-# viewer");
+  });
+});
+
+// Kick through its real adapter: a token it no longer accepts gets `200 {}` from
+// the identity endpoint and a 401 only from the followed-live one.
+describe("a rejected Kick sign-in", () => {
+  async function alertsAfter(followed: () => unknown, extension: boolean) {
+    let signedIn = true;
+    const base = farming(DEFAULT_SETTINGS);
+    const env = harness(
+      {
+        ...base,
+        platform: { ...base.platform, twitch: { ...base.platform.twitch, enabled: false } },
+      },
+      extension ? {} : { capabilities: { browserTabs: false } },
+    );
+    const adapter = new KickAdapter(
+      {
+        fetchJson: async <T>(url: string): Promise<T> => {
+          if (url.endsWith("/api/v1/user"))
+            return (signedIn ? { id: 7, username: "viewer" } : {}) as T;
+          return followed() as T;
+        },
+      },
+      undefined,
+      { compatibility: testCompatibility().kick },
+      ignoreEvent,
+    );
+    vi.mocked(env.kick.checkAuthHealth).mockImplementation((signal) =>
+      adapter.checkAuthHealth(signal),
+    );
+    for (let minute = 0; minute < 60; minute += 1) {
+      if (minute === 2) signedIn = false;
+      vi.setSystemTime(Date.now() + MINUTE);
+      await env.controller.tick(["kick"]);
+      await drainMicrotasks();
+      await env.controller.settleBackgroundWork();
+    }
+    await drainMicrotasks();
+    return env.deps.createNotification.mock.calls
+      .map(([notification]) => notification)
+      .filter(({ title }) => title === SIGN_IN.title);
+  }
+
+  it.each([true, false])("alerts once (extension: %s)", async (extension) => {
+    const unauthenticated = () => {
+      throw kickHttpError(401, JSON.stringify({ message: "Unauthenticated." }));
+    };
+    expect(await alertsAfter(unauthenticated, extension)).toEqual([
+      {
+        title: SIGN_IN.title,
+        message: "Your Kick account is signed out. Sign in to Kick again to keep farming.",
+        accountName: "viewer",
+      },
+    ]);
+  });
+
+  it.each<[string, () => unknown]>([
+    ["accepts the token", () => ({ data: [] })],
+    [
+      "is blocked",
+      () => {
+        throw kickHttpError(403, JSON.stringify({ error: "Request blocked by security policy." }));
+      },
+    ],
+    [
+      "is down",
+      () => {
+        throw kickHttpError(503, "");
+      },
+    ],
+  ])("does not alert when the second endpoint %s", async (_name, followed) => {
+    expect(await alertsAfter(followed, false)).toEqual([]);
+  });
+});
+
+describe("alerts a channel could not deliver", () => {
+  type Reply = () => Promise<Response>;
+  const reply =
+    (status: number, headers?: Record<string, string>): Reply =>
+    async () =>
+      new Response(null, { status, headers });
+  const works = reply(204);
+  const offline: Reply = async () => {
+    throw new TypeError("offline");
+  };
+
+  function withChannel(first: Reply, initialState?: SchedulerState) {
+    let answer = first;
+    const test = setup(
+      { notifications: { discord: { webhookUrl: WEBHOOK } } },
+      {
+        notificationFetch: async () => answer(),
+        wait: async () => undefined,
+        ...(initialState ? { initialState } : {}),
+      },
+    );
+    return {
+      ...test,
+      answerWith(next: Reply) {
+        answer = next;
+      },
+      requests: () => test.env.deps.notificationFetch!.mock.calls.length,
+    };
+  }
+
+  it.each<[string, Reply]>([
+    ["a 503", reply(503)],
+    ["a network error", offline],
+    ["a long 429", reply(429, { "retry-after": "1800" })],
+  ])("sends it once the channel recovers from %s, and nothing else twice", async (_n, fails) => {
+    const test = withChannel(fails);
+    await test.run(accepted, 1);
+    await test.run(refused, 60);
+    expect(test.requests()).toBeGreaterThan(1);
+
+    test.answerWith(works);
+    const before = test.requests();
+    await test.run(refused, 3 * 60);
+    expect(test.requests()).toBe(before + 1);
+    expect(test.alerts()).toEqual([SIGN_IN]);
+    expect(test.env.state.problemAlerts?.twitch).not.toHaveProperty("undelivered");
+  });
+
+  it("tries at most about once an hour while the outage lasts", async () => {
+    const test = withChannel(reply(503));
+    await test.run(accepted, 1);
+    await test.run(refused, 6 * 60);
+    const settled = test.requests();
+    const saves = test.env.deps.saveState.mock.calls.length;
+    await test.run(refused, 6 * 60);
+    // Two requests a try.
+    expect(test.requests() - settled).toBeLessThanOrEqual(12);
+    expect(test.requests() - settled).toBeGreaterThanOrEqual(8);
+    // Only the check and the tick save, never the retries.
+    expect(test.env.deps.saveState.mock.calls.length - saves).toBeLessThanOrEqual(2 * 6 * 60);
+    expect(test.alerts()).toEqual([SIGN_IN]);
+  });
+
+  it("does not try again once the service refused the message for good", async () => {
+    for (const status of [400, 404]) {
+      const test = withChannel(reply(status));
+      await test.run(accepted, 1);
+      await test.run(refused, 3 * 60);
+      expect(test.requests()).toBe(1);
+    }
+  });
+
+  it("does not send it after the problem ended or the switch was turned off", async () => {
+    const ended = withChannel(offline);
+    await ended.run(accepted, 1);
+    await ended.run(refused, 12);
+    ended.answerWith(works);
+    const before = ended.requests();
+    await ended.run(accepted, 90);
+    expect(ended.requests()).toBe(before);
+    expect(ended.env.state.problemAlerts?.twitch).not.toHaveProperty("undelivered");
+
+    const off = withChannel(offline);
+    await off.run(accepted, 1);
+    await off.run(refused, 12);
+    await off.env.controller.handleMessage({
+      type: "saveSettings",
+      settingsPatch: { notifyProblems: false },
+    });
+    off.answerWith(works);
+    const requests = off.requests();
+    await off.run(refused, 90);
+    expect(off.requests()).toBe(requests);
+  });
+
+  it("sends it after a restart during the outage, without a second OS notification", async () => {
+    const first = withChannel(offline);
+    await first.run(accepted, 1);
+    await first.run(refused, 14);
+    expect(first.alerts()).toEqual([SIGN_IN]);
+
+    const second = withChannel(works, reloaded(first.env.state));
+    await second.run(refused, 60);
+    expect(second.requests()).toBe(1);
+    expect(second.alerts()).toEqual([]);
+
+    const third = withChannel(works, reloaded(second.env.state));
+    await third.run(refused, 60);
+    expect(third.requests()).toBe(0);
+  });
+
+  it("sends a farming-stopped alert the same way", async () => {
+    const test = withChannel(offline);
+    vi.mocked(test.env.twitch.refreshCampaigns).mockRejectedValue(new Error("no"));
+    await test.run(accepted, 2 * 60);
+    expect(test.alerts()).toEqual([STOPPED]);
+    test.answerWith(works);
+    const before = test.requests();
+    await test.run(accepted, 2 * 60);
+    expect(test.requests()).toBe(before + 1);
+    expect(test.alerts()).toEqual([STOPPED]);
   });
 });
 

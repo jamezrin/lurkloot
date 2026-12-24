@@ -28,7 +28,7 @@ Problem alerts are useful where nobody has the app open, such as a server:
 - *Sign-in needed*: Twitch or Kick has refused the account's sign-in for about ten minutes. Sign in to that account again under **Accounts** in the app, or with `lurkloot auth`. A network failure or an outage does not raise it, and neither does signing an account out yourself.
 - *Farming stopped working*: Lurkloot kept failing on that platform for a long time. Open the app, or read the log, to see what went wrong.
 
-Each problem is posted once, even if Lurkloot restarts. If the account is signed out and farming fails too, only *Sign-in needed* is posted.
+Each problem is posted once, even if Lurkloot restarts. If Discord cannot be reached, Lurkloot tries again, at most an hour apart, while the problem lasts. If the account is signed out and farming fails too, only *Sign-in needed* is posted.
 
 ## Get a webhook URL
 
