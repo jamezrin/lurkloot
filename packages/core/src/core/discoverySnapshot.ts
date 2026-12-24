@@ -17,7 +17,7 @@ import {
   type PlatformAdapter,
 } from "../platforms/adapter";
 import { errorMessage } from "@lurkloot/shared/errors";
-import { heldLogins, noProgressEntries } from "./noProgressHold";
+import { heldLoginGroups, noProgressEntries } from "./noProgressHold";
 
 export type ChannelEligibility = true | false | "unknown";
 
@@ -45,6 +45,9 @@ export interface DiscoveryRefreshMetrics {
   cacheMisses: number;
   batchRequests: number;
   singleFallbacks: number;
+  // Channels that may count for the drop the user asked to move (#1456), but
+  // whose best-effort check failed. Absent when there are none.
+  uncheckedAlternatives?: number;
 }
 
 export interface DiscoverySnapshot {
@@ -55,6 +58,10 @@ export interface DiscoverySnapshot {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
+  // The id of the request to leave the current channel this refresh was made
+  // for (WatchSession.channelSwitch), so it looked past that channel for another
+  // one. For any other request the snapshot cannot say that there is none.
+  switchId?: string;
   // Only a tick-local startup view can have channel work outstanding.
   complete: boolean;
   metrics: DiscoveryRefreshMetrics;
@@ -84,6 +91,7 @@ export interface DiscoveryRefreshResult {
   campaigns: DiscoveryCampaignObservation[];
   idleCandidates: DiscoveryCandidateObservation[];
   followedChannels: string[];
+  switchId?: string;
   complete: boolean;
   failure?: string;
   metrics: DiscoveryRefreshMetrics;
@@ -143,6 +151,8 @@ export async function collectDiscoverySnapshot(
   const triedLogins = triedChannels?.(campaigns);
   const followedChannels = followedResult.value;
   const excluded = new Set(settings?.platform[adapter.platform].excludedChannels);
+  const switchFrom = session?.channelSwitch?.from;
+  let uncheckedAlternatives = 0;
   const knownChannels = new Map<string, ChannelCandidate>();
   if (preferKnownChannels) {
     const limit = adapter.knownChannelLimit ?? 100;
@@ -262,27 +272,28 @@ export async function collectDiscoverySnapshot(
     // first. Once a progress reading came back flat, the no-progress rotation
     // may need an alternative, so the current channel no longer stops the
     // chain: it is still checked (its liveness is what offline detection
-    // reads), and the rest are checked after it. Channels this campaign was
-    // watched on without credit go after the ones it was not, and channels on
-    // hold for it go last, reached only when nothing else is live. The
-    // selection ranks them the same way (selectWatchTarget).
+    // reads), and the rest are checked after it. A channel the user asked to
+    // leave does not stop the chain either (#1456). Channels this campaign was
+    // watched on without credit go after the ones it was not. Channels on hold
+    // for it go last, reached only when nothing else is live, those the user
+    // left before those that stalled. The selection ranks them the same way
+    // (selectWatchTarget).
     const stalling =
       current && (session?.noProgressChecks ?? 0) > 0 ? current.username.toLowerCase() : undefined;
     const record = session?.noProgressChannels;
-    const held = new Set(
-      record?.campaignId === campaign.id
-        ? heldLogins(noProgressEntries(record, record), eligibilityTime)
-        : [],
+    const [left, stalled] = heldLoginGroups(
+      record?.campaignId === campaign.id ? noProgressEntries(record, record) : [],
+      eligibilityTime,
     );
     const tried = triedLogins?.get(campaign.id) ?? [];
-    if (held.size > 0 || tried.length > 0) {
+    if (left.size + stalled.size > 0 || tried.length > 0) {
+      const place = (login: string) => (stalled.has(login) ? 2 : left.has(login) ? 1 : 0);
       // The current channel keeps its place unless it is held: a match before
       // it would leave its liveness unread.
       const attempt = (login: string) =>
         login === current?.username.toLowerCase() ? -1 : tried.indexOf(login);
       const ordered = [...listed].sort(
-        ([left], [right]) =>
-          Number(held.has(left)) - Number(held.has(right)) || attempt(left) - attempt(right),
+        ([a], [b]) => place(a) - place(b) || attempt(a) - attempt(b),
       );
       listed.clear();
       for (const [login, candidate] of ordered) listed.set(login, candidate);
@@ -298,7 +309,7 @@ export async function collectDiscoverySnapshot(
           campaign: watchCampaign,
           ...(includeKnown && knownChannels.has(login)
             ? { alwaysCheck: true, bestEffort: true }
-            : login === stalling
+            : login === stalling || login === switchFrom
               ? { alwaysCheck: true }
               : {}),
         });
@@ -345,7 +356,12 @@ export async function collectDiscoverySnapshot(
         candidatesChecked += 1;
         checkedLogins.add(login);
         observed.push(observe(check, watchCampaign));
-        if (!(includeKnown && knownChannels.has(login)) && login !== stalling && passes(check))
+        if (
+          !(includeKnown && knownChannels.has(login))
+          && login !== stalling
+          && login !== switchFrom
+          && passes(check)
+        )
           break;
       }
     }
@@ -413,7 +429,14 @@ export async function collectDiscoverySnapshot(
     for (const [index, request] of batchRequestsToCheck.entries()) {
       const check = batch.checks[index];
       if (!check) {
-        if (request.bestEffort) continue;
+        if (request.bestEffort) {
+          if (
+            request.campaign?.id === session?.channelSwitch?.campaignId
+            && request.channel.username.toLowerCase() !== switchFrom
+          )
+            uncheckedAlternatives += 1;
+          continue;
+        }
         if (
           request.alwaysCheck
           || !request.campaign
@@ -449,6 +472,7 @@ export async function collectDiscoverySnapshot(
     campaigns: observations,
     idleCandidates: observedIdleCandidates,
     followedChannels,
+    ...(session?.channelSwitch ? { switchId: session.channelSwitch.id } : {}),
     complete: true,
     metrics: {
       campaigns: campaigns.length,
@@ -459,6 +483,7 @@ export async function collectDiscoverySnapshot(
       cacheMisses,
       batchRequests,
       singleFallbacks,
+      ...(uncheckedAlternatives > 0 ? { uncheckedAlternatives } : {}),
     },
   };
 }
@@ -690,6 +715,7 @@ export class DiscoverySnapshotLane<TRequest = undefined> {
             campaigns: result.campaigns,
             idleCandidates: result.idleCandidates,
             followedChannels: result.followedChannels,
+            ...(result.switchId ? { switchId: result.switchId } : {}),
             complete: true,
             metrics: result.metrics,
           },

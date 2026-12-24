@@ -247,7 +247,7 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `reporting.ts` | `reportingSlice` | `discovery` | 14 |
 | `tickAdmission.ts` | `tickSlice` (with `tickRun`, the tick coordinator), `lifecycleSlice` (read), a commit hook | `claimService`, `discovery`, `discoverySignals`, `reporting`, `stateCommit`, `tickRun` | 18 |
 | `tickRun.ts` | `tickSlice` (with `tickAdmission`) | `authHealth`, `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `heartbeat`, `kickRuntime`, `manualWatch`, `reporting`, `stateCommit`, `tickAdmission`, `twitchIntegrity` | 1 |
-| `discovery.ts` | its own `discoverySlice`, `lifecycleSlice` (read) | `reporting`, `stateCommit` | 17 |
+| `discovery.ts` | its own `discoverySlice`, `lifecycleSlice` (read) | `channelSwitch`, `reporting`, `stateCommit` | 17 |
 | `heartbeat.ts` | its own watchers, heartbeat lanes, generation high-water marks and publication leases, and the watch job (#586), `lifecycleSlice` (read) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 7 |
 | `twitchIntegrity.ts` | its own state (lifecycle generation, persisted token, refresh due, the startup load; #589), `lifecycleSlice` (read), the tab registry's token | `reporting`, `settingsTransitions`, `stateCommit` | 12 |
 | `channelPoints.ts` | its own push slot, claim gate and push-claim queue (#590), the second channel's claim gate (#1458), `lifecycleSlice` (read), a commit hook | `reporting`, `stateCommit`, `tickAdmission`, `watchStreakLane` | 11 |
@@ -264,7 +264,8 @@ The per-module slices and calls below are where #591's dependency check starts:
 | `discoverySignals.ts` | `signalSlice`, `lifecycleSlice` (read), a commit hook | `reporting`, `tickAdmission` | 13 |
 | `settingsTransitions.ts` | the transaction, `policySlice` (each platform's switch transition and settings-commit participants; Twitch's settings-transition generation is in `twitchIntegrity.ts`), `lifecycleSlice` (read) | `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `kickRuntime`, `lifecycle`, `stateCommit`, `tickAdmission` | 8 |
 | `lifecycle.ts` | `lifecycleSlice` | `authHealth`, `channelPoints`, `claimService`, `discovery`, `discoverySignals`, `heartbeat`, `kickRuntime`, `reporting`, `settingsTransitions`, `stateCommit`, `tickAdmission`, `twitchIntegrity` | 9 |
-| `messages.ts` | none: a routing table, one entry per runtime message (#591) | `claimService`, `discovery`, `manualWatch`, `removedCampaigns`, `reporting`, `settingsTransitions`, `tickAdmission` | 1 |
+| `channelSwitch.ts` | the press running on each platform and its request id (#1456) | `discovery`, `reporting`, `stateCommit`, `tickAdmission` | 2 |
+| `messages.ts` | none: a routing table, one entry per runtime message (#591) | `channelSwitch`, `claimService`, `discovery`, `manualWatch`, `removedCampaigns`, `reporting`, `settingsTransitions`, `tickAdmission` | 1 |
 
 Each module changes only its own state (#591). Where another module needs to change it, the
 owner provides a narrow method: tick admission's `trackBackgroundWork`, `suspendTickAdmission`
@@ -1886,7 +1887,7 @@ tested too (#598).
 
 The popup and content scripts do not call adapters directly. They send typed runtime messages from `@lurkloot/shared/messages`:
 
-- Popup messages: `getSnapshot`, `saveSettings`, `setPlatformEnabled`, `setAutomation`, `tickNow`, and `claimReward`.
+- Popup messages: `getSnapshot`, `saveSettings`, `setPlatformEnabled`, `setAutomation`, `tickNow`, `switchChannel`, and `claimReward`.
 - Content-script messages: `getPlaybackControl`, `playbackTelemetry`, `getTabId` and `updateIdleWatchlist`.
 
 The extension's dispatcher checks the sender before any handler runs. `src/core/messageSenders.ts` tells the popup and the app tab (`page`), the in-page panel (`panel`) and everything else (`content`) apart by the document address the browser reports, and names the senders of every message type. Only `page` may export credentials or diagnostics, or reset the extension. A content script's `updateIdleWatchlist` is answered without the snapshot other senders get. The check sits in the background because hiding an action in the panel's adapter does not stop that document from sending the message, and a content script shares its process with the page. A new message type does not compile until its senders are named, and a new extension page counts as `content` until it is added. `activityMessages.test.ts` guards this.
@@ -2484,6 +2485,75 @@ loop. `campaignHolds.test.ts` drives this for up to 48 hours of ticks,
 `campaignHoldProgressReads.test.ts` does it with the real adapters reading the
 progress, and `backgroundController/campaignHolds.test.ts` through the whole
 tick.
+
+### Switching channel by hand
+
+**Switch channel** in the status strip moves the drop being farmed to another
+channel (#1456). Nothing but the platform's tick starts or moves a watch, so the
+button only leaves a request for it:
+
+- **Request.** `switchChannel` names the channel the user saw. `channelSwitch.ts`
+  puts `WatchSession.channelSwitch = { id, from, campaignId, rewardId }` on the
+  session, so the request is for one drop on one channel, runs the
+  platform's tick at once (trigger `channel_switch`) and replies with what came
+  of it. If the watch has already left that channel, for another client's press
+  say, nothing more happens. A press while one is running for the same channel
+  gets that one's answer, and so does one within ten seconds of "no other
+  channel", as long as the same drop is still watched there.
+- **Lifetime.** The `id` belongs to one press, and only the process that took the
+  press knows it (`runningSwitchId`, in memory). Discovery and selection see the
+  request only while that press waits (`requestedSession` in `discovery.ts`).
+  The request stays on the session until a selection has evaluated it
+  (`SnapshotSelectionResult.channelSwitch` is set). A tick that was already
+  running when the user pressed selects from an older state and says nothing about
+  it, so it leaves the request for the press's own tick. A press runs three ticks
+  at most. When it ends without an answer, the request is withdrawn. When the
+  process dies first, the request stays in storage, but the next process ignores
+  it and its first tick removes it. Either way it never moves the watch later on.
+- **Discovery.** Discovery normally stops at the channel being watched, so with a
+  request it looks past it and marks the snapshot with the request's id
+  (`switchId`). Only that snapshot can answer. One collected before the press, or
+  for an earlier one, says nothing about other channels now. A refresh that failed
+  gives the answer `failed`, never "no other channel". So does one that found no
+  other channel but could not check one that may be (a best-effort check that
+  failed, `uncheckedAlternatives` in the refresh metrics). `failed` is not
+  repeated without a search.
+- **Selection.** `answerChannelSwitch` in `scheduler.ts` runs after the ordinary
+  selection. A reward that finished, a campaign that ended and a higher-ranked
+  campaign are handled as on any tick, and the drop that follows is not moved: the
+  answer is `not_watching`. Only the drop the request names, while it would stay
+  on that channel, is moved, by the ordinary channel ranking without the channel being
+  left and those on hold for the reward. As in every selection, channels the
+  campaign was already watched on without credit (`triedChannels`) go last. If
+  none remains, the watch goes on
+  untouched.
+- **No evidence.** This tick comes seconds after another one, so minutes that did
+  not move are not a reading. `shouldKeepWatching` leaves `offlineChecks`,
+  `playbackChecks`, `noProgressChecks` and the minutes baseline as they were, and
+  never calls the channel stalled, and `uncreditedWatch` adds nothing to the
+  campaign hold's evidence. A channel confirmed offline, or one that left
+  the category, is still left as usual.
+- **Hold.** The channel that is left gets the no-progress hold's shortest length,
+  30 minutes. It adds no stall, so it does not lengthen a later hold, and it is
+  not evidence that the channel earns nothing. So once no other channel is live,
+  the channels the user left (`stalls: 0`) are tried before the one that stalls
+  now and those that stalled earlier, whatever their viewers
+  (`heldLoginGroups` in `noProgressHold.ts`, used by selection and discovery
+  alike). A drop moved to a channel that does not pay goes back at the first
+  stall. The reason code is `channel_switched`.
+- **Tabs.** The tick reuses the managed tab, as for any change of channel. A move
+  can still open one, when the old tab is gone or the new channel cannot be
+  watched without it. `hasRoomForExtraTick` in `criticalHealth.ts` therefore
+  reads the churn detector's own evidence and refuses a press unless a watch tab
+  and a page context both still fit under its limit. It counts the tab that was
+  already open, every reward and rejected page contexts, so presses alone cannot
+  trip the detector. With `criticalFailurePromptEnabled` off the scheduler ignores
+  the detector, and so does a press.
+
+`backgroundController/channelSwitch.test.ts`, `discoverySnapshot.test.ts` ("a
+request to leave the current channel") and `scheduler.test.ts` cover this.
+`channelSwitchPopup.test.tsx` covers the button. It shows only for a drop
+(`canSwitchChannel`), and not when the campaign is limited to one channel.
 
 For exactly how a campaign's farmability (`campaignFarmable`, feeding `isEligible`) and the popup list it lands in (`campaignSection`) are decided — and why they deliberately diverge on reward timing — see [`campaign-farmability-visibility.md`](campaign-farmability-visibility.md).
 

@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "يشاهد"
   },
+  "switchChannel": {
+    "message": "تبديل القناة"
+  },
+  "switchChannelSearching": {
+    "message": "جارٍ البحث عن قناة أخرى…"
+  },
+  "switchChannelDone": {
+    "message": "يشاهد $1 الآن"
+  },
+  "switchChannelNone": {
+    "message": "لا توجد قناة أخرى للتبديل إليها الآن"
+  },
+  "switchChannelLimited": {
+    "message": "تم فتح علامات تبويب كثيرة. حاول لاحقًا."
+  },
+  "switchChannelFailed": {
+    "message": "تعذّر تبديل القناة. حاول مرة أخرى."
+  },
   "farmingLabel": {
     "message": "يفارم"
   },

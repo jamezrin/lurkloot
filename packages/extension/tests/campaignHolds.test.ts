@@ -952,6 +952,79 @@ describe("the startup search", () => {
   });
 });
 
+describe("a switch by hand (#1456)", () => {
+  it("prefers a channel the doubted campaign was not watched on yet", async () => {
+    const live = (login: string, viewerCount: number) => ({
+      candidate: { ...channel(login), viewerCount },
+      live: true,
+      categoryMatches: true,
+      eligible: true,
+      observedAt: Date.now(),
+    });
+    const channelSwitch = {
+      id: "press",
+      from: "dead0",
+      campaignId: "dead",
+      rewardId: "reward-dead",
+    };
+    const press = (campaignHolds: CampaignHold[]) =>
+      selectWatchTargetFromSnapshot({
+        snapshot: {
+          platform: "twitch",
+          revision: 1,
+          observedAt: Date.now(),
+          campaigns: [
+            {
+              campaign: campaign("dead"),
+              candidates: [live("dead0", 30), live("dead1", 20), live("dead2", 10)],
+            },
+          ],
+          idleCandidates: [],
+          followedChannels: [],
+          complete: true,
+          switchId: channelSwitch.id,
+          metrics: {
+            campaigns: 1,
+            candidates: 3,
+            cacheHits: 0,
+            cacheMisses: 0,
+            batchRequests: 0,
+            singleFallbacks: 0,
+          },
+        },
+        previous: {
+          platform: "twitch",
+          status: "watching",
+          offlineChecks: 0,
+          channel: channel("dead0"),
+          campaignId: "dead",
+          rewardId: "reward-dead",
+          channelSwitch,
+        },
+        previousCampaigns: [],
+        settings: mergeSettings({ platform: { twitch: { enabled: true } } } as never),
+        campaignHolds,
+      });
+    const doubted: CampaignHold = {
+      campaignId: "dead",
+      rewardId: "reward-dead",
+      watched: {},
+      uncreditedMs: 20 * MINUTE,
+      channels: ["dead0", "dead1"],
+      holds: 0,
+    };
+
+    const ordinary = await press([]);
+    expect(ordinary.channelSwitch).toBe("moved");
+    expect(ordinary.decision.channel?.username).toBe("dead1");
+    const untried = await press([doubted]);
+    expect(untried.channelSwitch).toBe("moved");
+    expect(untried.decision.channel?.username).toBe("dead2");
+    // The press itself is no evidence against the campaign.
+    expect(untried.setAside).toBeUndefined();
+  });
+});
+
 describe("campaign hold records", () => {
   const now = Date.parse("2026-12-24T00:00:00Z");
   const scope = { pins: [], accountId: undefined };

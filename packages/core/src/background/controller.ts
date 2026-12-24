@@ -1,6 +1,7 @@
 import type { EngineSettings } from "@lurkloot/shared/models";
 import { createAuthHealth } from "./authHealth";
 import { createChannelPoints } from "./channelPoints";
+import { createChannelSwitch } from "./channelSwitch";
 import { createChatPresence } from "./chatPresence";
 import { createClaimService } from "./claimService";
 import {
@@ -170,6 +171,7 @@ export function createBackgroundController<S extends EngineSettings = EngineSett
     ...createSettingsTransitions(transaction, { policySlice }, calls),
     ...createLifecycle(ports, { lifecycleSlice, tabRegistry }, calls),
     ...createRemovedCampaigns(calls),
+    ...createChannelSwitch(calls),
     ...createMessageHandler(calls),
   } satisfies ControllerCalls<S>);
 

@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Sledování"
   },
+  "switchChannel": {
+    "message": "Přepnout kanál"
+  },
+  "switchChannelSearching": {
+    "message": "Hledám jiný kanál…"
+  },
+  "switchChannelDone": {
+    "message": "Nyní se sleduje $1"
+  },
+  "switchChannelNone": {
+    "message": "Teď není k dispozici žádný jiný kanál"
+  },
+  "switchChannelLimited": {
+    "message": "Otevřelo se příliš mnoho karet. Zkuste to později."
+  },
+  "switchChannelFailed": {
+    "message": "Kanál se nepodařilo přepnout. Zkuste to znovu."
+  },
   "farmingLabel": {
     "message": "Farmení"
   },

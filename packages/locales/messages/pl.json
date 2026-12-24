@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Oglądanie"
   },
+  "switchChannel": {
+    "message": "Zmień kanał"
+  },
+  "switchChannelSearching": {
+    "message": "Szukanie innego kanału…"
+  },
+  "switchChannelDone": {
+    "message": "Teraz oglądane: $1"
+  },
+  "switchChannelNone": {
+    "message": "Teraz nie ma innego kanału"
+  },
+  "switchChannelLimited": {
+    "message": "Otwarto zbyt wiele kart. Spróbuj później."
+  },
+  "switchChannelFailed": {
+    "message": "Nie udało się zmienić kanału. Spróbuj ponownie."
+  },
   "farmingLabel": {
     "message": "Farmienie"
   },

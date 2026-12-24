@@ -3,6 +3,7 @@ import type {
   CoreRuntimeMessage,
   NotificationTestResult,
   PlaybackControl,
+  ChannelSwitchResult,
   RewardLaneSelection,
   RuntimeSnapshot,
 } from "@lurkloot/shared/messages";
@@ -65,6 +66,8 @@ export type TickTrigger =
   | "tabless_fallback"
   // The watched Twitch channel's playback topic said its stream ended (#759).
   | "stream_offline"
+  // The user asked to move the drop to another channel (#1456).
+  | "channel_switch"
   // A daily watch pause window started or ended (#1162).
   | "watch_pause"
   | "claim_handoff"
@@ -602,6 +605,11 @@ export interface ControllerCalls<S extends EngineSettings> {
   selectRewardLane(
     message: Extract<CoreRuntimeMessage, { type: "selectRewardLane" }>,
   ): Promise<boolean>;
+  // channelSwitch.ts
+  switchChannel(
+    message: Extract<CoreRuntimeMessage, { type: "switchChannel" }>,
+  ): Promise<ChannelSwitchResult>;
+  runningSwitchId(platform: Platform): string | undefined;
   tickNow(): Promise<RuntimeSnapshot<S>>;
   runDropClaims(platform: Platform): Promise<void>;
 
@@ -719,6 +727,7 @@ export interface ControllerCalls<S extends EngineSettings> {
     | PlaybackControl
     | CategorySearchResult
     | RewardLaneSelection
+    | ChannelSwitchResult
     | NotificationTestResult
     | void
   >;

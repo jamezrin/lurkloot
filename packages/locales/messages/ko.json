@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "시청 중"
   },
+  "switchChannel": {
+    "message": "채널 전환"
+  },
+  "switchChannelSearching": {
+    "message": "다른 채널을 찾는 중…"
+  },
+  "switchChannelDone": {
+    "message": "지금 $1 시청 중"
+  },
+  "switchChannelNone": {
+    "message": "전환할 다른 채널이 없습니다"
+  },
+  "switchChannelLimited": {
+    "message": "탭을 너무 많이 열었습니다. 나중에 다시 시도하세요."
+  },
+  "switchChannelFailed": {
+    "message": "채널을 전환하지 못했습니다. 다시 시도하세요."
+  },
   "farmingLabel": {
     "message": "파밍 중"
   },

@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Visionnage"
   },
+  "switchChannel": {
+    "message": "Changer de chaîne"
+  },
+  "switchChannelSearching": {
+    "message": "Recherche d'une autre chaîne…"
+  },
+  "switchChannelDone": {
+    "message": "Visionnage : $1"
+  },
+  "switchChannelNone": {
+    "message": "Aucune autre chaîne disponible pour le moment"
+  },
+  "switchChannelLimited": {
+    "message": "Trop d'onglets ont été ouverts. Réessayez plus tard."
+  },
+  "switchChannelFailed": {
+    "message": "Impossible de changer de chaîne. Réessayez."
+  },
   "farmingLabel": {
     "message": "Farm"
   },

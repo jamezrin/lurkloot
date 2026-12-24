@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Menonton"
   },
+  "switchChannel": {
+    "message": "Ganti saluran"
+  },
+  "switchChannelSearching": {
+    "message": "Mencari saluran lain…"
+  },
+  "switchChannelDone": {
+    "message": "Sekarang menonton $1"
+  },
+  "switchChannelNone": {
+    "message": "Tidak ada saluran lain untuk diganti saat ini"
+  },
+  "switchChannelLimited": {
+    "message": "Terlalu banyak tab dibuka. Coba lagi nanti."
+  },
+  "switchChannelFailed": {
+    "message": "Tidak dapat mengganti saluran. Coba lagi."
+  },
   "farmingLabel": {
     "message": "Farming"
   },

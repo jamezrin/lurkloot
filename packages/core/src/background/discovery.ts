@@ -5,6 +5,7 @@ import {
   type EngineSettings,
   type Platform,
   type SchedulerState,
+  type WatchSession,
 } from "@lurkloot/shared/models";
 import type { EngineEvent } from "@lurkloot/shared/events";
 import type { CategorySearchResult, CoreRuntimeMessage } from "@lurkloot/shared/messages";
@@ -46,6 +47,7 @@ export function createDiscovery<S extends EngineSettings>(
     | "readSettingsAndState"
     | "createAdapters"
     | "reportBestEffort"
+    | "runningSwitchId"
   >,
 ): Pick<
   ControllerCalls<S>,
@@ -74,6 +76,7 @@ export function createDiscovery<S extends EngineSettings>(
     withEventCollector,
     createAdapters,
     reportBestEffort,
+    runningSwitchId,
   } = lateBound(calls);
 
   // Created here rather than in context.ts: each lane refreshes through this
@@ -99,6 +102,17 @@ export function createDiscovery<S extends EngineSettings>(
     }
     return (hash >>> 0).toString(16).padStart(8, "0");
   };
+
+  // The session as discovery and selection see it: with the request to leave its
+  // channel only while the press that made it waits for the answer (#1456). One
+  // stored by a process that is gone must neither widen a search nor move a
+  // watch.
+  function requestedSession(platform: Platform, state: SchedulerState): WatchSession {
+    const { channelSwitch, ...session } = state.sessions[platform];
+    return channelSwitch && channelSwitch.id === runningSwitchId(platform)
+      ? { ...session, channelSwitch }
+      : session;
+  }
 
   function createDiscoveryLane(
     platform: Platform,
@@ -133,7 +147,7 @@ export function createDiscovery<S extends EngineSettings>(
             const accountId = campaignAccountId(state.authHealth[platform]);
             const result = await collectDiscoverySnapshot(
               adapter,
-              state.sessions[platform],
+              requestedSession(platform, state),
               signal,
               Date.now,
               settings.preferKnownChannels,
@@ -266,7 +280,7 @@ export function createDiscovery<S extends EngineSettings>(
     settings: S,
     state: SchedulerState,
   ): string {
-    const session = state.sessions[platform];
+    const session = requestedSession(platform, state);
     const accountId = campaignAccountId(state.authHealth[platform]);
     const campaignHolds = state.campaignHolds?.[platform];
     return JSON.stringify({
@@ -308,6 +322,7 @@ export function createDiscovery<S extends EngineSettings>(
         lastHeartbeatOk: session.lastHeartbeatOk,
         noProgressChecks: session.noProgressChecks,
         lastWatchedMinutes: session.lastWatchedMinutes,
+        channelSwitch: session.channelSwitch,
       },
     });
   }
@@ -368,7 +383,7 @@ export function createDiscovery<S extends EngineSettings>(
     const startedAt = Date.now();
     const result = await select({
       snapshot: input.snapshot,
-      previous: input.state.sessions[input.platform],
+      previous: requestedSession(input.platform, input.state),
       previousCampaigns: rememberedClaims(
         input.state,
         input.platform,
@@ -528,6 +543,8 @@ export function createDiscovery<S extends EngineSettings>(
       return undefined;
     return {
       ...prepared.result,
+      // It answered nothing about a request that is on the session now (#1456).
+      channelSwitch: undefined,
       decision: {
         ...decision,
         reason: "Keeping already committed snapshot selection",

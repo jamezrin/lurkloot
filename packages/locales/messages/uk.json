@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "Перегляд"
   },
+  "switchChannel": {
+    "message": "Змінити канал"
+  },
+  "switchChannelSearching": {
+    "message": "Шукаємо інший канал…"
+  },
+  "switchChannelDone": {
+    "message": "Зараз переглядається: $1"
+  },
+  "switchChannelNone": {
+    "message": "Зараз немає іншого каналу для перемикання"
+  },
+  "switchChannelLimited": {
+    "message": "Було відкрито забагато вкладок. Спробуйте пізніше."
+  },
+  "switchChannelFailed": {
+    "message": "Не вдалося перемкнути канал. Спробуйте ще раз."
+  },
   "farmingLabel": {
     "message": "Фарм"
   },

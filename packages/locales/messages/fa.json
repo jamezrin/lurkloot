@@ -305,6 +305,24 @@
   "watchingLabel": {
     "message": "در حال تماشا"
   },
+  "switchChannel": {
+    "message": "تغییر کانال"
+  },
+  "switchChannelSearching": {
+    "message": "در حال جستجوی کانال دیگری…"
+  },
+  "switchChannelDone": {
+    "message": "اکنون در حال تماشای $1"
+  },
+  "switchChannelNone": {
+    "message": "در حال حاضر کانال دیگری برای تغییر وجود ندارد"
+  },
+  "switchChannelLimited": {
+    "message": "برگه‌های زیادی باز شده. بعداً دوباره امتحان کنید."
+  },
+  "switchChannelFailed": {
+    "message": "تغییر کانال انجام نشد. دوباره امتحان کنید."
+  },
   "farmingLabel": {
     "message": "در حال فارم"
   },

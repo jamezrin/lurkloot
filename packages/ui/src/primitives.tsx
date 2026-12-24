@@ -202,12 +202,16 @@ export function IconButton({
   children,
   label,
   active,
+  busy,
   disabled,
   onClick,
 }: {
   children: React.ReactNode;
   label: string;
   active?: boolean;
+  // Working on the last press. It takes no other one, and keeps the keyboard
+  // focus that a disabled button would lose.
+  busy?: boolean;
   disabled?: boolean;
   onClick(): void;
 }) {
@@ -216,7 +220,9 @@ export function IconButton({
       <button
         type="button"
         aria-label={label}
-        onClick={onClick}
+        aria-busy={busy || undefined}
+        aria-disabled={busy || undefined}
+        onClick={busy ? undefined : onClick}
         disabled={disabled}
         className={cn(
           "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)]",
